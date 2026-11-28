@@ -22,6 +22,7 @@ package notify
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -117,6 +118,34 @@ func ExportResolveDisplayName(
 	value []byte,
 ) string {
 	return resolveDisplayName(componentType, identifier, value)
+}
+
+// SetNowFn replaces the clock of the watchers.
+func SetNowFn(
+	fn func() time.Time,
+) {
+	nowFn = fn
+}
+
+// ResetNowFn puts time.Now back as the clock of the watchers.
+func ResetNowFn() {
+	nowFn = time.Now
+}
+
+// WatcherTracked is the keys that w keeps a name or an unreachable mark
+// for.
+func WatcherTracked(
+	w *Watcher,
+) []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	keys := make([]string, 0, len(w.seen))
+	for k := range w.seen {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	return keys
 }
 
 // WatcherHandleDelete exposes the private handleDelete method for testing.

@@ -55,6 +55,9 @@ type bucket struct {
 	getErr, createErr, updateErr, delErr, keysErr error
 	// beforeUpdate runs before each update, for a test of a race.
 	beforeUpdate func()
+	// gone are keys that KVKeys lists and that are not there, as after a
+	// revoke between the keys and the read.
+	gone []string
 }
 
 func (b *bucket) KVGet(_ context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
@@ -115,7 +118,7 @@ func (b *bucket) KVKeys(_ context.Context, _ string, _ ...string) ([]string, err
 	if len(b.data) == 0 {
 		return nil, jetstream.ErrNoKeysFound
 	}
-	out := []string{}
+	out := append([]string{}, b.gone...)
 	for k := range b.data {
 		out = append(out, k)
 	}
@@ -162,6 +165,18 @@ func (s *JoinTokenPublicTestSuite) TestCreate() {
 	s.kv.createErr = errors.New("kv down")
 	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
 	s.ErrorContains(err, "store the join token")
+	s.kv.createErr = nil
+
+	// A create prunes the tokens that admit no one, and a prune that
+	// fails fails the create.
+	s.now = s.now.Add(2 * time.Hour)
+	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
+	s.Require().NoError(err)
+	s.NotContains(s.kv.data, "jointoken."+t.ID)
+	s.kv.keysErr = errors.New("kv down")
+	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
+	s.ErrorContains(err, "list the join tokens")
+	s.kv.keysErr = nil
 
 	for _, bad := range []struct {
 		expires time.Duration
@@ -363,15 +378,57 @@ func (s *JoinTokenPublicTestSuite) TestListAndRevoke() {
 	s.now = s.now.Add(time.Minute)
 	_, second, err := s.store.Create(ctx, time.Hour, 1, nil)
 	s.Require().NoError(err)
-	s.kv.data["jointoken.bad"] = entry{value: []byte("not json"), rev: 1}
 
 	got, err = s.store.List(ctx)
 	s.Require().NoError(err)
 	s.Equal(
 		[]string{first.ID, second.ID},
 		[]string{got[0].ID, got[1].ID},
-		"by when it was made; a bad one is left out",
+		"by when it was made",
 	)
+
+	// A token that a revoke removed after the keys were read is left out.
+	s.kv.gone = []string{"jointoken.revoked"}
+	got, err = s.store.List(ctx)
+	s.Require().NoError(err)
+	s.Len(got, 2)
+	s.kv.gone = nil
+
+	// A token that cannot be read is the error of the list, not left out.
+	s.kv.data["jointoken.bad"] = entry{value: []byte("not json"), rev: 1}
+	_, err = s.store.List(ctx)
+	s.ErrorContains(err, "list the join token bad: read the join token")
+	delete(s.kv.data, "jointoken.bad")
+
+	// A token that expired admits no one: a list deletes it. A token with
+	// no use left stays until it expires, so a use that a join gives back
+	// counts; a delete that fails is the error.
+	usedToken, used, err := s.store.Create(ctx, 2*time.Hour, 1, nil)
+	s.Require().NoError(err)
+	_, err = s.store.Consume(ctx, usedToken)
+	s.Require().NoError(err)
+	got, err = s.store.List(ctx)
+	s.Require().NoError(err)
+	s.Len(got, 3)
+	s.Contains(s.kv.data, "jointoken."+used.ID)
+	s.now = s.now.Add(150 * time.Minute)
+	got, err = s.store.List(ctx)
+	s.Require().NoError(err)
+	s.Empty(got)
+	s.NotContains(s.kv.data, "jointoken."+used.ID)
+	s.NotContains(s.kv.data, "jointoken."+first.ID)
+	s.now = s.now.Add(-60 * time.Minute)
+	s.now = s.now.Add(-90 * time.Minute)
+	_, first, err = s.store.Create(ctx, time.Hour, 1, nil)
+	s.Require().NoError(err)
+	_, second, err = s.store.Create(ctx, 2*time.Hour, 1, nil)
+	s.Require().NoError(err)
+	s.now = s.now.Add(90 * time.Minute)
+	s.kv.delErr = errors.New("kv down")
+	_, err = s.store.List(ctx)
+	s.ErrorContains(err, "prune the join token "+first.ID+": kv down")
+	s.kv.delErr = nil
+	s.now = s.now.Add(-90 * time.Minute)
 
 	s.Require().NoError(s.store.Revoke(ctx, first.ID))
 	s.ErrorIs(s.store.Revoke(ctx, first.ID), jointoken.ErrInvalid, "a revoked token is gone")
