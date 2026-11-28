@@ -745,7 +745,7 @@ func (s *AgentPublicTestSuite) TestLifecycle() {
 func (s *AgentPublicTestSuite) TestStateUnderConcurrentAccess() {
 	s.mockJobClient.EXPECT().
 		CheckDrainFlag(gomock.Any(), "test-machine-id").
-		Return(false).
+		Return(false, nil).
 		AnyTimes()
 
 	const iterations = 50
