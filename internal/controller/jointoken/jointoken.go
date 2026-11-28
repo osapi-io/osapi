@@ -124,6 +124,11 @@ func (s Store) create(
 	if uses < 1 || expires <= 0 {
 		return "", Token{}, fmt.Errorf("%w: uses %d, expires %s", ErrBounds, uses, expires)
 	}
+	// Each create prunes the tokens that admit no one, so the bucket does
+	// not keep every token ever made.
+	if _, err := s.list(ctx); err != nil {
+		return "", Token{}, err
+	}
 	id := make([]byte, 4)
 	secret := make([]byte, 32)
 	if _, err := randRead(id); err != nil {
@@ -149,7 +154,12 @@ func (s Store) create(
 	return tokenPrefix + t.ID + "." + base64.RawURLEncoding.EncodeToString(secret), t, nil
 }
 
-// List is each token that the controller keeps, by when it was made.
+// List is each token that the controller keeps, by when it was made. A
+// token that expired admits no one, so list deletes it. A token with no use
+// left stays until it expires: a join that took its last use and then
+// could not admit gives the use back (Release), and nats-client has no
+// delete at a revision, so a delete could remove that use. Each token
+// expires, so the bucket still does not keep every token.
 func (s Store) list(
 	ctx context.Context,
 ) ([]Token, error) {
@@ -159,8 +169,20 @@ func (s Store) list(
 	}
 	out := []Token{}
 	for _, k := range keys {
-		t, _, err := s.get(ctx, strings.TrimPrefix(k, prefix))
+		id := strings.TrimPrefix(k, prefix)
+		t, _, err := s.get(ctx, id)
+		if errors.Is(err, ErrInvalid) {
+			// A revoke between the keys and the read.
+			continue
+		}
 		if err != nil {
+			return nil, fmt.Errorf("list the join token %s: %w", id, err)
+		}
+		if !s.Now().Before(t.ExpiresAt) {
+			if err := s.KV.KVDelete(ctx, s.Bucket, k); err != nil {
+				return nil, fmt.Errorf("prune the join token %s: %w", t.ID, err)
+			}
+
 			continue
 		}
 		out = append(out, t)
