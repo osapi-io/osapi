@@ -41,7 +41,7 @@ Thank you for your contribution to osapi.
   `osapi sdk` and `osapi agent collector`, each with `list`, `get --name`,
   `spec get` and `validate`. Change the data (a spec term, a check, a doc
   comment, an example), never a copy of it. A new part that describes itself
-  gets the four commands in the same change, and `cmd/describe_test.go` fails
+  gets the four commands in the same change, and `cmd/root_test.go` fails
   without them. A change to a collector goes in gohai first. The rule is in
   [Keep the descriptions in sync](https://github.com/osapi-io/specs/blob/main/CONTRIBUTING.md#keep-the-descriptions-in-sync).
 
@@ -275,7 +275,7 @@ command, or the command in `cmd/` when no definition makes it, then run
   `create`, `update` or `delete`, or an action that a CRUD verb does not say,
   such as `drain`, `exec` or `restart`. A noun is never the verb: list a noun's
   items with `list` under it. A local command has the same shape, such as
-  `controller role list`. `TestCommandShape` in `cmd/help_style_test.go` and
+  `controller role list`. `TestCommandShape` in `cmd/root_test.go` and
   `osapi dsl command validate` fail on a verb that is not in `command.Verbs` or
   `command.Actions`, in `internal/cli/command/validate.go`. Add an action there
   only for a real action.
@@ -531,8 +531,9 @@ The [constitution] has the rule.
   `opspan.End(span, err)`, so an error marks it failed. Name attributes
   `osapi.<thing>`, such as `osapi.agent.machine_id`.
 - **No secret.** A span or an audit entry never holds the value of a secret, a
-  token or a key: name it by its ID. `internal/audit/span_public_test.go` and
-  the redaction guard show how a test checks it.
+  token or a key: name it by its ID.
+  `internal/audit/stream_store_public_test.go` and the redaction guard show how
+  a test checks it.
 - **Test them.** A test of the change asserts its span, and its audit entry.
 
 ### Lifecycle

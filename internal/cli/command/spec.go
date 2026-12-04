@@ -434,7 +434,7 @@ var Spec = guide.Spec{
 			Kind: KindCheck,
 			Name: "TestCommandShape",
 			Does: "Holds each command under osapi client, and each command of a local group, to <resource> <verb>, with the verbs and actions of command.Verbs and command.Actions.",
-			When: "It is in cmd/help_style_test.go. A new action goes in command.Actions; a noun does not.",
+			When: "It is in cmd/root_test.go. A new action goes in command.Actions; a noun does not.",
 		},
 		{
 			Kind: KindCheck,
