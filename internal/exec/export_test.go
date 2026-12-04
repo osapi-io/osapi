@@ -61,10 +61,10 @@ func SetKillGroup(
 	return func() { killGroup, waitDelay = oldKill, oldDelay }
 }
 
-// NewOutput returns the writer of a command's output with a limit of max
-// bytes.
+// NewOutput returns the writer of a command's output with a limit of
+// limit bytes.
 func NewOutput(
-	max int,
+	limit int,
 ) *output {
-	return &output{max: max}
+	return &output{max: limit}
 }
