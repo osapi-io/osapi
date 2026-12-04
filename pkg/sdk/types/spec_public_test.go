@@ -28,17 +28,17 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-type EnumsPublicTestSuite struct {
+type SpecPublicTestSuite struct {
 	suite.Suite
 }
 
 // TestDoc: a type that describes itself in the spec says what it is.
-func (s *EnumsPublicTestSuite) TestDoc() {
+func (s *SpecPublicTestSuite) TestDoc() {
 	s.Contains(types.ContentRaw.Doc(), "how a deploy treats a file")
 }
 
 // TestValid: a value of a closed set is valid when its type lists it.
-func (s *EnumsPublicTestSuite) TestValid() {
+func (s *SpecPublicTestSuite) TestValid() {
 	tests := []struct {
 		name  string
 		valid func() bool
@@ -105,15 +105,15 @@ func (s *EnumsPublicTestSuite) TestValid() {
 	}
 }
 
-func TestEnumsPublicTestSuite(
+func TestSpecPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(EnumsPublicTestSuite))
+	suite.Run(t, new(SpecPublicTestSuite))
 }
 
 // TestAll: each closed set of the SDK is listed once, says what it is, and
 // lists values that it holds valid.
-func (s *EnumsPublicTestSuite) TestAll() {
+func (s *SpecPublicTestSuite) TestAll() {
 	all := types.All()
 	s.NotEmpty(all)
 	seen := map[string]bool{}
