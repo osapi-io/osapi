@@ -542,7 +542,7 @@ an error at a specified operation. Do not use `afero`.
 ## Tests
 
 ```bash
-just test           # Run all tests (lint + unit + coverage)
+just test           # Run all tests (lint + unit + coverage + markdown format)
 just go-unit       # Run unit tests only
 just go-unit-cov   # Generate coverage report
 just go-unit-int   # Run integration tests
