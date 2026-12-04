@@ -60,3 +60,14 @@ func SetKillGroup(
 
 	return func() { killGroup, waitDelay = oldKill, oldDelay }
 }
+
+// NewOutput returns the writer of a command's output, which keeps the first
+// max bytes and counts the rest.
+func NewOutput(
+	maxBytes int,
+) interface {
+	Write(p []byte) (int, error)
+	String() string
+} {
+	return &output{max: maxBytes}
+}
