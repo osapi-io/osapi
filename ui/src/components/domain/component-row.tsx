@@ -8,7 +8,8 @@ interface ComponentRowProps {
   status: string;
   address?: string;
   // Where a person opens the component, from its url config key. An http or
-  // https url is a link; another scheme, such as nats://, is text.
+  // https url is a link; another scheme, such as nats://, is text. Both have
+  // the link color, so each url on a card looks the same.
   url?: string;
   isLast?: boolean;
 }
@@ -60,7 +61,7 @@ export function ComponentRow({
               {url}
             </a>
           ) : (
-            <Text className="truncate" title={url}>
+            <Text className="truncate text-heading-1" title={url}>
               {url}
             </Text>
           )}
