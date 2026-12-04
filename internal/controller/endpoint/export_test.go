@@ -19,7 +19,11 @@
 // DEALINGS IN THE SOFTWARE.
 package endpoint
 
-import "github.com/dave/jennifer/jen"
+import (
+	"time"
+
+	"github.com/dave/jennifer/jen"
+)
 
 // groupScaffoldGo is the scaffold's real sources, put back after a test
 // swaps them.
@@ -39,4 +43,16 @@ func BreakScaffold() {
 // ResetScaffold puts the scaffold's real sources back.
 func ResetScaffold() {
 	scaffoldSources = groupScaffoldGo
+}
+
+// SetNowFn replaces the clock of the scaffold, for testing.
+func SetNowFn(
+	fn func() time.Time,
+) {
+	now = fn
+}
+
+// ResetNowFn puts the real clock of the scaffold back.
+func ResetNowFn() {
+	now = time.Now
 }

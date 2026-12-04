@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
@@ -41,9 +42,19 @@ const (
 	suitePath        = "github.com/stretchr/testify/suite"
 )
 
+// now is the clock of the scaffold. A test sets it, so that the year in the
+// header of a golden file stays the same.
+var now = time.Now
+
 // license heads every file the scaffold writes, as it heads every Go file in
-// the repository.
-const license = `// Copyright (c) 2026 John Dewey
+// the repository. Its year is the year that the scaffold writes the file,
+// because the year of a header is the year that its file was created.
+func license() string {
+	return fmt.Sprintf(licenseText, now().Year())
+}
+
+// licenseText is the license header, with a verb for the year.
+const licenseText = `// Copyright (c) %d John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -127,7 +138,7 @@ func renderGo(
 // newFile is a file of the behavior's package.
 func (sc scaffold) newFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg(), sc.goPackage)
-	f.HeaderComment(license)
+	f.HeaderComment(license())
 	f.ImportName(areaPath, "area")
 	f.ImportName(behaviorPath, "behavior")
 	for _, r := range sc.requires {
@@ -140,7 +151,7 @@ func (sc scaffold) newFile() *jen.File {
 // newTestFile is a file of the behavior's external test package.
 func (sc scaffold) newTestFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg()+"_test", sc.goPackage+"_test")
-	f.HeaderComment(license)
+	f.HeaderComment(license())
 	f.ImportName(sc.pkg(), sc.goPackage)
 	f.ImportName(sc.pkg()+"/mocks", "mocks")
 	f.ImportName(suitePath, "suite")
@@ -542,7 +553,7 @@ func (sc scaffold) debianFile() *jen.File {
 
 func (sc scaffold) mocksFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg()+"/mocks", "mocks")
-	f.HeaderComment(license)
+	f.HeaderComment(license())
 	f.PackageComment("Package mocks holds the generated double of the " + sc.name +
 		" provider, for the")
 	f.PackageComment("methods' tests.")

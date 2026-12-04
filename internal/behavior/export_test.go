@@ -20,7 +20,11 @@
 
 package behavior
 
-import "github.com/dave/jennifer/jen"
+import (
+	"time"
+
+	"github.com/dave/jennifer/jen"
+)
 
 // ResetInstruments drops the instruments, so a test can exercise the first
 // call falling back to the global meter provider.
@@ -51,3 +55,15 @@ func ResetScaffold() {
 
 // ExportSchemaNameProblems exposes schemaNameProblems for testing.
 var ExportSchemaNameProblems = schemaNameProblems
+
+// SetNowFn replaces the clock of the scaffold, for testing.
+func SetNowFn(
+	fn func() time.Time,
+) {
+	now = fn
+}
+
+// ResetNowFn puts the real clock of the scaffold back.
+func ResetNowFn() {
+	now = time.Now
+}

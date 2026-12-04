@@ -23,7 +23,9 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -50,6 +52,7 @@ type ScaffoldPublicTestSuite struct {
 
 func (s *ScaffoldPublicTestSuite) TearDownSubTest() {
 	command.ResetScaffold()
+	command.ResetNowFn()
 }
 
 // checkout makes a minimal osapi checkout: its go.mod and the registry.
@@ -72,22 +75,60 @@ func (s *ScaffoldPublicTestSuite) checkout(
 // testdata/scaffold, so a change to the scaffold shows in the diff of the
 // files a person gets.
 func (s *ScaffoldPublicTestSuite) TestGolden() {
-	root := s.checkout(allGo)
+	tests := []struct {
+		name         string
+		year         int
+		validateFunc func(root string, files []string)
+	}{
+		{
+			name: "each file is the same as its golden file",
+			year: 2026,
+			validateFunc: func(root string, files []string) {
+				for _, rel := range files {
+					got, err := os.ReadFile(filepath.Join(root, rel))
+					s.Require().NoError(err)
+					golden := filepath.Join("testdata", "scaffold", rel+".golden")
+					if *update {
+						s.Require().NoError(os.MkdirAll(filepath.Dir(golden), 0o755))
+						s.Require().NoError(os.WriteFile(golden, got, 0o644))
+					}
+					want, err := os.ReadFile(golden)
+					s.Require().NoError(err, "no golden file; run with -update")
+					s.Equal(string(want), string(got), rel)
+				}
+			},
+		},
+		{
+			name: "a new file has the year that the scaffold writes it",
+			year: 2031,
+			validateFunc: func(root string, files []string) {
+				got, err := os.ReadFile(filepath.Join(root, files[0]))
+				s.Require().NoError(err)
+				s.Equal(
+					"// Copyright (c) 2031 John Dewey",
+					strings.SplitN(string(got), "\n", 2)[0],
+				)
+			},
+		},
+	}
 
-	files, err := command.Scaffold(root, "widget", "Widgets of this host", command.ParentController)
-	s.Require().NoError(err)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			command.SetNowFn(func() time.Time {
+				return time.Date(tc.year, time.January, 1, 0, 0, 0, 0, time.UTC)
+			})
+			root := s.checkout(allGo)
 
-	for _, rel := range files {
-		got, err := os.ReadFile(filepath.Join(root, rel))
-		s.Require().NoError(err)
-		golden := filepath.Join("testdata", "scaffold", rel+".golden")
-		if *update {
-			s.Require().NoError(os.MkdirAll(filepath.Dir(golden), 0o755))
-			s.Require().NoError(os.WriteFile(golden, got, 0o644))
-		}
-		want, err := os.ReadFile(golden)
-		s.Require().NoError(err, "no golden file; run with -update")
-		s.Equal(string(want), string(got), rel)
+			files, err := command.Scaffold(
+				root,
+				"widget",
+				"Widgets of this host",
+				command.ParentController,
+			)
+			s.Require().NoError(err)
+
+			tc.validateFunc(root, files)
+		})
 	}
 }
 
