@@ -164,7 +164,7 @@ message internal/guide/guide_public_test.go 2
 message internal/guide/sdktypes/sdktypes_public_test.go 1
 message internal/initsys/initsys_public_test.go 1
 message internal/job/client/agent_public_test.go 4
-message internal/job/client/client_public_test.go 7
+message internal/job/client/client_public_test.go 6
 message internal/job/client/connect_public_test.go 2
 message internal/job/client/deadletters_public_test.go 1
 message internal/job/client/jobs_public_test.go 7
