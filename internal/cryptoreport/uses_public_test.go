@@ -37,11 +37,11 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// OnlyModePublicTestSuite holds each use's OnlyMode to what the code does.
+// UsesPublicTestSuite holds each use's OnlyMode to what the code does.
 // The fips140=only CI job runs it (go_fips_packages in the justfile), where
 // each probe of a use that fails there must fail, so a fix upstream fails
 // this suite until the use says that it works.
-type OnlyModePublicTestSuite struct {
+type UsesPublicTestSuite struct {
 	suite.Suite
 }
 
@@ -86,7 +86,7 @@ func storeSeal() error {
 	return nil
 }
 
-func (s *OnlyModePublicTestSuite) TestProbes() {
+func (s *UsesPublicTestSuite) TestProbes() {
 	tests := []struct {
 		name  string
 		use   cryptoreport.Algorithm
@@ -120,7 +120,7 @@ func (s *OnlyModePublicTestSuite) TestProbes() {
 
 // TestOnlyModeIsTested: each use that claims to work in only mode is in a
 // package that the fips140=only CI job tests.
-func (s *OnlyModePublicTestSuite) TestOnlyModeIsTested() {
+func (s *UsesPublicTestSuite) TestOnlyModeIsTested() {
 	data, err := os.ReadFile("../../justfile")
 	s.Require().NoError(err)
 	m := regexp.MustCompile(`(?m)^go_fips_packages := "([^"]+)"`).FindSubmatch(data)
@@ -150,7 +150,7 @@ func (s *OnlyModePublicTestSuite) TestOnlyModeIsTested() {
 }
 
 // TestMode: the report reads the mode that Go runs the process in.
-func (s *OnlyModePublicTestSuite) TestMode() {
+func (s *UsesPublicTestSuite) TestMode() {
 	cryptoreport.ResetMode()
 	s.Equal(cryptoreport.ModeOf(fips140.Enabled(), fips140.Enforced()),
 		cryptoreport.New(nil, nil).Mode)
@@ -171,8 +171,8 @@ func (s *OnlyModePublicTestSuite) TestMode() {
 	}
 }
 
-func TestOnlyModePublicTestSuite(
+func TestUsesPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(OnlyModePublicTestSuite))
+	suite.Run(t, new(UsesPublicTestSuite))
 }

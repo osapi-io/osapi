@@ -531,3 +531,25 @@ func (s *StorePublicTestSuite) TestWriteFailures() {
 		s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "delete failed")
 	})
 }
+
+// TestRemovalDuringLookup: a lookup that read the record before a removal,
+// and caches it after, must not keep the removed key verifying.
+func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
+	s.Run("a removal between the read and the cache wins", func() {
+		ctx := context.Background()
+		s.put("accepted.m-1", map[string]any{"machine_id": "m-1", "hostname": "web-01"})
+		removed := false
+		s.kv.beforeGet = func(key string) {
+			if key == "accepted.m-1" && !removed {
+				removed = true
+				// The revocation runs while this read is in flight.
+				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-1"))
+			}
+		}
+		_, _ = s.watcher.LookupAgentKey(ctx, "m-1")
+		s.kv.beforeGet = nil
+
+		_, err := s.watcher.LookupAgentKey(ctx, "m-1")
+		s.Error(err, "the removed key must not verify")
+	})
+}

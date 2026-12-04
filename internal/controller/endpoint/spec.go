@@ -608,7 +608,7 @@ var Spec = guide.Spec{
 			Kind: KindCheck,
 			Name: "TestEndpointParity",
 			Does: "Compares the contract of a group's spec with its hand-written spec, line by line: tags, operations, parameters, auth, bodies, responses and schemas. Prose is not compared.",
-			When: "Add a row to moving in internal/controller/endpoints/all/parity_public_test.go for a group that moves. A difference on purpose is accepted with its reason and an issue.",
+			When: "Add a row to moving in internal/controller/endpoints/all/all_public_test.go for a group that moves. A difference on purpose is accepted with its reason and an issue.",
 		},
 		{
 			Kind: KindCheck,

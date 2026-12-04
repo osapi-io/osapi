@@ -167,8 +167,8 @@ the method and the path.
 
 - The hand-written files have 100% coverage, with `httptest.Server`.
 - `.coverignore` leaves the generated `*.gen.go` files out of the total.
-  `send_public_test.go` sends a request through generated methods of each shape:
-  a parameter of the path, a body, a query, and an answer with no body.
+  `request_public_test.go` sends a request through generated methods of each
+  shape: a parameter of the path, a body, a query, and an answer with no body.
 - `internal/sdk/gen/sdkmodel` has its own tests: the names, the signatures and
   the types that it makes from a spec.
 

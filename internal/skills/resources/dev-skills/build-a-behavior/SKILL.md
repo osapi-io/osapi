@@ -130,8 +130,8 @@ Name each method for the command it becomes: each command under `osapi client`
 is `<resource> <verb>`. The verb is `list`, `get`, `create`, `update` or
 `delete`, or an action that a CRUD verb does not say, such as `restart`. A noun
 is never the verb. A required input is `validate:"required"`; `--help` marks it,
-so its `doc` does not say so. `TestCommandShape` in `cmd/help_style_test.go`
-fails on a command that breaks either rule.
+so its `doc` does not say so. `TestCommandShape` in `cmd/root_test.go` fails on
+a command that breaks either rule.
 
 Each input field has a `validate` tag, such as
 `validate:"required,min=1,max=255"`. A field with no limit is

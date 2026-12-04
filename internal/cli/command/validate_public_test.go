@@ -23,6 +23,7 @@ package command_test
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -592,13 +593,94 @@ func (s *ValidatePublicTestSuite) TestRootGroups() {
 	s.Equal("Help about any command", other.Short, "a word of cobra keeps its help")
 }
 
+// spanSecretIn records its secret on a span, which the secret rule refuses.
+type spanSecretIn struct {
+	Token secret.Value `json:"token" validate:"omitempty" doc:"The token" telemetry:"attr"`
+}
+
+// ValidatePublicTestSuite covers the checks the CLI owns and the behavior DSL
+// asks of it (osapi #973, #981): which types a flag holds, and which
+// output tags the output knows.
+
+func (s *ValidatePublicTestSuite) TestFlaggable() {
+	for t, want := range map[reflect.Type]bool{
+		reflect.TypeFor[string]():            true,
+		reflect.TypeFor[bool]():              true,
+		reflect.TypeFor[int]():               true,
+		reflect.TypeFor[[]string]():          true,
+		reflect.TypeFor[map[string]string](): true,
+		reflect.TypeFor[[]byte]():            true,
+		reflect.TypeFor[command.Parent]():    true,
+		reflect.TypeFor[int64]():             false,
+		reflect.TypeFor[float64]():           false,
+		reflect.TypeFor[[]int]():             false,
+	} {
+		s.Equal(want, command.Flaggable(t), t.String())
+	}
+}
+
+func (s *ValidatePublicTestSuite) TestNamedString() {
+	for t, want := range map[reflect.Type]bool{
+		reflect.TypeFor[command.Parent](): true,
+		reflect.TypeFor[string]():         false,
+		reflect.TypeFor[secret.Value]():   false,
+		reflect.TypeFor[int]():            false,
+	} {
+		s.Equal(want, command.NamedString(t), t.String())
+	}
+}
+
+func (s *ValidatePublicTestSuite) TestTagProblems() {
+	type out struct {
+		Size int `json:"size" render:"bytes"`
+		Odd  int `json:"odd"  render:"furlongs"`
+	}
+	got := command.TagProblems(reflect.TypeFor[out]())
+	s.Len(got, 1)
+	s.Contains(got[0], `render:"furlongs"`)
+}
+
+func (s *ValidatePublicTestSuite) TestTagKeys() {
+	tests := []struct {
+		name string
+		tag  reflect.StructTag
+		want []string
+	}{
+		{
+			name: "when the tag has keys, each in order",
+			tag:  `json:"a" doc:"The \"a\""`,
+			want: []string{"json", "doc"},
+		},
+		{
+			name: "when the tag ends in a space, it stops there",
+			tag:  `json:"a" `,
+			want: []string{"json"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, command.TagKeys(tc.tag))
+		})
+	}
+}
+
+func (s *ValidatePublicTestSuite) TestCommandFlags() {
+	type body struct {
+		Reason string `json:"reason"`
+	}
+	type in struct {
+		Hostname string `json:"hostname" flag:"target" short:"T"`
+		MaxJobs  int    `json:"max_jobs"`
+		Body     body   `                                        in:"body"`
+		Hidden   string `json:"-"`
+	}
+	s.Equal(map[string]bool{"target": true, "T": true, "max-jobs": true, "reason": true},
+		command.InputFlags(reflect.TypeFor[in]()))
+}
+
 func TestValidatePublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(ValidatePublicTestSuite))
-}
-
-// spanSecretIn records its secret on a span, which the secret rule refuses.
-type spanSecretIn struct {
-	Token secret.Value `json:"token" validate:"omitempty" doc:"The token" telemetry:"attr"`
 }

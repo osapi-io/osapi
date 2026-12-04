@@ -22,6 +22,10 @@ import? '.just/remote/just.just'
 
 import? '.just/remote/react.just'
 
+# test/integration is the integration suite: it tests the whole system and
+# has no production file of its own, so go-test-name-check skips it.
+go_test_name_skip := "test/integration"
+
 # --- Fetch ---
 
 # List the recipes
@@ -75,11 +79,13 @@ test: linux-tune
     just go-test
     just md-fmt-check
 
-# The checks of `just test`, which the shared go-test runs. In CI the quick
-# checks share one job; .github/workflows/go.yml names each slow check, and
-# its quick job fails when a check here is not in the workflow.
-go_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-mod-check go-pkg-check"
-go_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check behavior-cover-check go-fmt-check go-vet examples-check spec-client-check sdk-gen-check go-dead-check"
+# The checks of this repository, after the shared checks of the go module
+# (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
+# both, so a check that the go module adds later runs here too. In CI the
+# quick checks share one job; .github/workflows/go.yml names each slow check,
+# and its quick job fails when a slow check is not in the workflow.
+go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check"
+go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
 # and the shared 20000 gave 7 shards of over 3 minutes each.

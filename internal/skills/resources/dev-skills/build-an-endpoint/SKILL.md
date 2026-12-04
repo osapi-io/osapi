@@ -162,7 +162,7 @@ The spec:
    status whose body is the method's output, such as a probe's 503, is
    `.Answers`, not an error.
 4. Add the import to `internal/controller/endpoints/all/all.go`, and a row to
-   `moving` in `internal/controller/endpoints/all/parity_public_test.go`.
+   `moving` in `internal/controller/endpoints/all/all_public_test.go`.
 5. Run the checks until they pass.
 
 The switch:
@@ -175,7 +175,7 @@ The switch:
    message names what the method was called with. A failure of the controller is
    a plain error, which is a 500.
 3. Move each case of the hand-written handler tests into
-   `methods_public_test.go`, on mocks, or into `http_public_test.go`, through
+   `methods_public_test.go`, on mocks, or into `<group>_public_test.go`, through
    the generated routes. Auth, 400 and each status go there.
 4. Run `go generate ./internal/controller/endpoints/all`. It writes `gen/`.
 5. Give the group's `Deps` in `internal/controller/handlers.go`, as `agentDeps`

@@ -31,6 +31,9 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 )
@@ -391,4 +394,41 @@ func (s *JoinTokenPublicTestSuite) TestID() {
 
 func TestJoinTokenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(JoinTokenPublicTestSuite))
+}
+
+// TestSpans: each operation of the store opens its span, which names the
+// token's ID, never the token (osapi-io/osapi#1426).
+func (s *JoinTokenPublicTestSuite) TestSpans() {
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	defer otel.SetTracerProvider(previous)
+	// A span opens under the request's, as in the controller.
+	ctx, root := otel.Tracer("test").Start(context.Background(), "request")
+	defer root.End()
+
+	token, t, err := s.store.Create(ctx, time.Hour, 2, nil)
+	s.Require().NoError(err)
+	_, err = s.store.Consume(ctx, token)
+	s.Require().NoError(err)
+	_, err = s.store.List(ctx)
+	s.Require().NoError(err)
+	s.Require().NoError(s.store.Revoke(ctx, t.ID))
+
+	secret := token[strings.Index(token, ".")+1:]
+	seen := map[string]bool{}
+	for _, sp := range recorder.Ended() {
+		seen[sp.Name()] = true
+		for _, a := range sp.Attributes() {
+			s.False(
+				strings.Contains(a.Value.String(), secret),
+				"%s holds the token in %s",
+				sp.Name(),
+				a.Key,
+			)
+		}
+	}
+	for _, name := range []string{"jointoken.create", "jointoken.consume", "jointoken.list", "jointoken.revoke"} {
+		s.True(seen[name], name)
+	}
 }

@@ -33,17 +33,17 @@ import (
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 )
 
-// SharedTestSuite covers the types of pkg/sdk/types, which the client refers
+// RenderTestSuite covers the types of pkg/sdk/types, which the client refers
 // to and does not write, and the constants of an enum that it writes.
-type SharedTestSuite struct {
+type RenderTestSuite struct {
 	genSuite
 }
 
-func (s *SharedTestSuite) TearDownTest() {
+func (s *RenderTestSuite) TearDownTest() {
 	shared = map[string]bool{}
 }
 
-func (s *SharedTestSuite) TestDeclaredTypes() {
+func (s *RenderTestSuite) TestDeclaredTypes() {
 	tests := []struct {
 		name    string
 		setup   func() string
@@ -134,7 +134,7 @@ func f() {}
 	}
 }
 
-func (s *SharedTestSuite) TestRunSharedType() {
+func (s *RenderTestSuite) TestRunSharedType() {
 	s.write(typesDir+"/types.go", "package types\n\ntype FileUploadResponse struct {\n"+
 		"\tSHA256 string `json:\"sha256\"`\n\tSize int64 `json:\"size\"`\n}\n")
 
@@ -154,7 +154,7 @@ func (s *SharedTestSuite) TestRunSharedType() {
 		"the client refers to the type of pkg/sdk/types")
 }
 
-func (s *SharedTestSuite) TestRunSharedTypeDiffers() {
+func (s *RenderTestSuite) TestRunSharedTypeDiffers() {
 	tests := []struct {
 		name    string
 		source  string
@@ -200,7 +200,7 @@ func (s *SharedTestSuite) TestRunSharedTypeDiffers() {
 	}
 }
 
-func (s *SharedTestSuite) TestPagesKnowTheSharedTypes() {
+func (s *RenderTestSuite) TestPagesKnowTheSharedTypes() {
 	s.write(typesDir+"/types.go", "package types\n\ntype ContentType string\n")
 	s.write(
 		pageDir+"/"+indexPage,
@@ -213,13 +213,13 @@ func (s *SharedTestSuite) TestPagesKnowTheSharedTypes() {
 		"the pages write a value of a shared type as types.X, as the examples do")
 }
 
-func (s *SharedTestSuite) TestRunTypesDirError() {
+func (s *RenderTestSuite) TestRunTypesDirError() {
 	s.write(typesDir+"/bad.go", "package types\n\ntype {\n")
 
 	s.Error(generate(s.root, false))
 }
 
-func (s *SharedTestSuite) TestTypeCode() {
+func (s *RenderTestSuite) TestTypeCode() {
 	shared = map[string]bool{"Step": true}
 
 	s.Equal(
@@ -238,7 +238,7 @@ func (s *SharedTestSuite) TestTypeCode() {
 	)
 }
 
-func (s *SharedTestSuite) TestWriteEnum() {
+func (s *RenderTestSuite) TestWriteEnum() {
 	tests := []struct {
 		name string
 		typ  *sdkmodel.Type
@@ -280,7 +280,7 @@ func (s *SharedTestSuite) TestWriteEnum() {
 	}
 }
 
-func (s *SharedTestSuite) TestNamedValue() {
+func (s *RenderTestSuite) TestNamedValue() {
 	named := &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "ContentType"}
 
 	shared = map[string]bool{"ContentType": true}
@@ -299,7 +299,7 @@ func (s *SharedTestSuite) TestNamedValue() {
 	s.Equal("", zeroJSON(named))
 }
 
-func (s *SharedTestSuite) TestPathCodeEnum() {
+func (s *RenderTestSuite) TestPathCodeEnum() {
 	mode := &sdkmodel.Param{
 		Name:    "mode",
 		ArgName: "mode",
@@ -314,8 +314,8 @@ func (s *SharedTestSuite) TestPathCodeEnum() {
 	)
 }
 
-func TestSharedTestSuite(
+func TestRenderTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(SharedTestSuite))
+	suite.Run(t, new(RenderTestSuite))
 }

@@ -21,12 +21,14 @@
 package all_test
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/labstack/echo/v5"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
@@ -154,4 +156,34 @@ func TestAllPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(AllPublicTestSuite))
+}
+
+// repoRoot is the repository root, from this package's directory.
+const repoRoot = "../../.."
+
+// TestSpec loads every spec the behaviors' endpoint groups produced, each
+// behavior's gen/api.yaml, with kin-openapi, the library
+// oapi-codegen reads specs with, and validates it, references to the shared
+// spec included.
+func (s *AllPublicTestSuite) TestSpec() {
+	var specs []string
+	for _, pattern := range []string{
+		"internal/behaviors/*/gen/api*.yaml",
+		"internal/behaviors/*/*/gen/api*.yaml",
+	} {
+		found, err := filepath.Glob(filepath.Join(repoRoot, pattern))
+		s.Require().NoError(err)
+		specs = append(specs, found...)
+	}
+	s.Require().NotEmpty(specs)
+
+	for _, spec := range specs {
+		s.Run(spec, func() {
+			loader := openapi3.NewLoader()
+			loader.IsExternalRefsAllowed = true
+			doc, err := loader.LoadFromFile(spec)
+			s.Require().NoError(err)
+			s.NoError(doc.Validate(context.Background()))
+		})
+	}
 }

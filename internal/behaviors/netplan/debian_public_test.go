@@ -402,3 +402,18 @@ func TestDebianPublicTestSuite(
 ) {
 	suite.Run(t, new(DebianPublicTestSuite))
 }
+
+func (s *DebianPublicTestSuite) TestSection() {
+	for t, want := range map[string]string{
+		"wifi":         "wifis",
+		"bridge":       "bridges",
+		"bond":         "bonds",
+		"tunnel":       "tunnels",
+		"vxlan":        "tunnels",
+		"dummy-device": "dummy-devices",
+		"ethernet":     "ethernets",
+		"":             "ethernets",
+	} {
+		s.Equal(want, netplan.Section(t), t)
+	}
+}

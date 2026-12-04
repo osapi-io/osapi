@@ -31,11 +31,11 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 )
 
-// LocalAuditTestSuite holds that a local command on an agent host, whose
+// CommandsTestSuite holds that a local command on an agent host, whose
 // config file sets no controller, does not try the controller's NATS
 // settings for its audit entry. It warned "the change is not in the audit
 // log" on each such host (osapi-io/osapi#1552).
-type LocalAuditTestSuite struct {
+type CommandsTestSuite struct {
 	suite.Suite
 
 	logs      bytes.Buffer
@@ -44,7 +44,7 @@ type LocalAuditTestSuite struct {
 	oldInFile func() bool
 }
 
-func (s *LocalAuditTestSuite) SetupTest() {
+func (s *CommandsTestSuite) SetupTest() {
 	s.logs.Reset()
 	s.oldLogger, s.oldConfig, s.oldInFile = logger, appConfig, controllerInFile
 	logger = slog.New(slog.NewTextHandler(&s.logs, nil))
@@ -59,11 +59,11 @@ func (s *LocalAuditTestSuite) SetupTest() {
 	appConfig.Controller.NATS.TLS.CAFile = "/no/such/nats.crt"
 }
 
-func (s *LocalAuditTestSuite) TearDownTest() {
+func (s *CommandsTestSuite) TearDownTest() {
 	logger, appConfig, controllerInFile = s.oldLogger, s.oldConfig, s.oldInFile
 }
 
-func (s *LocalAuditTestSuite) TestLocalAudit() {
+func (s *CommandsTestSuite) TestLocalAudit() {
 	tests := []struct {
 		name         string
 		inFile       bool
@@ -98,6 +98,6 @@ func (s *LocalAuditTestSuite) TestLocalAudit() {
 	}
 }
 
-func TestLocalAuditTestSuite(t *testing.T) {
-	suite.Run(t, new(LocalAuditTestSuite))
+func TestCommandsTestSuite(t *testing.T) {
+	suite.Run(t, new(CommandsTestSuite))
 }

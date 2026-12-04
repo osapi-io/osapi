@@ -603,8 +603,8 @@ Holds each command under osapi client, and each command of a local group, to
 &lt;resource&gt; &lt;verb&gt;, with the verbs and actions of command.Verbs and
 command.Actions.
 
-Use: It is in cmd/help_style_test.go. A new action goes in command.Actions; a
-noun does not.
+Use: It is in cmd/root_test.go. A new action goes in command.Actions; a noun
+does not.
 
 ### `go generate ./internal/cli/commands/all`
 

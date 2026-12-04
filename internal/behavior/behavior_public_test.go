@@ -22,8 +22,12 @@ package behavior_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -628,4 +632,76 @@ func TestBehaviorPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(BehaviorPublicTestSuite))
+}
+
+// counting is a provider that records how many calls run at once, and the
+// most that ever did. Each call takes long enough for the others to start.
+type counting struct {
+	active *atomic.Int32
+	peak   *atomic.Int32
+}
+
+func (c counting) enter() {
+	n := c.active.Add(1)
+	for {
+		p := c.peak.Load()
+		if n <= p || c.peak.CompareAndSwap(p, n) {
+			break
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	c.active.Add(-1)
+}
+
+func countingRead(
+	_ context.Context,
+	c counting,
+	in getIn,
+) (entry, error) {
+	c.enter()
+
+	return entry{Key: in.Key}, nil
+}
+
+func countingWrite(
+	_ context.Context,
+	c counting,
+	in getIn,
+) (result, error) {
+	c.enter()
+
+	return result{Key: in.Key, Changed: true}, nil
+}
+
+// TestWrites: jobs that write one behavior run one at a time, as the agent
+// runs several jobs at once; reads of it run together.
+func (s *BehaviorPublicTestSuite) TestWrites() {
+	b := behavior.Define("locktest", "A behavior whose calls count",
+		behavior.Node,
+		behavior.Read("get", countingRead).Key("key"),
+		behavior.Write("update", countingWrite).Key("key"),
+	)
+	input, err := json.Marshal(getIn{Key: "k"})
+	s.Require().NoError(err)
+
+	for _, tc := range []struct {
+		method string
+		want   func(peak int32)
+	}{
+		{method: "update", want: func(peak int32) { s.Equal(int32(1), peak, "one write at a time") }},
+		{method: "get", want: func(peak int32) { s.Greater(peak, int32(1), "reads run together") }},
+	} {
+		s.Run(tc.method, func() {
+			c := counting{active: &atomic.Int32{}, peak: &atomic.Int32{}}
+			var wg sync.WaitGroup
+			for range 4 {
+				wg.Go(func() {
+					_, err := b.Method(tc.method).Invoke(context.Background(), c, input)
+					s.NoError(err)
+				})
+			}
+			wg.Wait()
+			tc.want(c.peak.Load())
+		})
+	}
 }

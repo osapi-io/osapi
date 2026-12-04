@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -362,4 +363,8 @@ func TestSecretPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(SecretPublicTestSuite))
+}
+
+func reflectTypeOf[T any]() reflect.Type {
+	return reflect.TypeFor[T]()
 }

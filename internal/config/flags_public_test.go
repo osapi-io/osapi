@@ -27,6 +27,9 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 
+	// Each command group registers the owner of each section of the config
+	// and its defaults (command.Config), as the binary does.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/wiring"
 )
