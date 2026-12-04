@@ -41,11 +41,11 @@ examples make.
 
 ### Types (3)
 
-| NAME                     | INPUT                                                                              | OUTPUT                                       |
-| ------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------- |
-| [get](#method-get)       | GetInput &#123; interface_name\* &#125;                                            | Entry &#123; servers, search_domains &#125;  |
-| [update](#method-update) | UpdateInput &#123; interface_name\*, servers, search_domains, override_dhcp &#125; | Result &#123; interface_name, changed &#125; |
-| [delete](#method-delete) | DeleteInput &#123; interface_name\* &#125;                                         | Result &#123; interface_name, changed &#125; |
+| NAME                     | INPUT                                                                                            | OUTPUT                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; interface_name\* &#125;                                                          | Entry &#123; servers, search_domains &#125;  |
+| [update](#method-update) | UpdateInput &#123; interface_name\*, servers, search_domains, override_dhcp, rescue_after &#125; | Result &#123; interface_name, changed &#125; |
+| [delete](#method-delete) | DeleteInput &#123; interface_name\*, rescue_after &#125;                                         | Result &#123; interface_name, changed &#125; |
 
 ### Settings (0)
 
@@ -53,13 +53,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                                         |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                           |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                     |
-| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                                                |
+|                 |                                                                                                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                                                         |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                           |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                     |
+| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                                                                |
 
 ## Method get
 
@@ -112,14 +112,15 @@ None. Declare them with behavior.Config.
 | Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-### Input (4)
+### Input (5)
 
-| FIELD          | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                            |
-| -------------- | ------- | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| interface_name | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
-| servers        | array   | no       |                                                                              | The DNS servers, IPv4 or IPv6; the interface's own when empty          |
-| search_domains | array   | no       |                                                                              | The search domains; the interface's own when empty                     |
-| override_dhcp  | boolean | no       |                                                                              | Use only these servers: drop the ones DHCP gives                       |
+| FIELD          | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| interface_name | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| servers        | array   | no       |                                                                              | The DNS servers, IPv4 or IPv6; the interface's own when empty                                                                         |
+| search_domains | array   | no       |                                                                              | The search domains; the interface's own when empty                                                                                    |
+| override_dhcp  | boolean | no       |                                                                              | Use only these servers: drop the ones DHCP gives                                                                                      |
+| rescue_after   | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -151,11 +152,12 @@ None. Declare them with behavior.Config.
 | Input type  | DeleteInput                                                                                                       |
 | Output type | Result                                                                                                            |
 
-### Input (1)
+### Input (2)
 
-| FIELD          | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                            |
-| -------------- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| interface_name | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
+| FIELD          | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| -------------- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| interface_name | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| rescue_after   | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

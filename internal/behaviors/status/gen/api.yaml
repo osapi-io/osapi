@@ -107,6 +107,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     StatusEntry:
       properties:

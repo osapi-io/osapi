@@ -11,11 +11,11 @@ host.
 
 ## Methods
 
-| Method                                            | Returns                            | Permission  | Description                                       |
-| ------------------------------------------------- | ---------------------------------- | ----------- | ------------------------------------------------- |
-| [`Get(ctx, hostname, interfaceName)`](#get)       | `*Response[Collection[DnsEntry]]`  | `dns:read`  | Get the DNS resolvers of an interface.            |
-| [`Update(ctx, hostname, input)`](#update)         | `*Response[Collection[DnsResult]]` | `dns:write` | Set the DNS resolvers of an interface.            |
-| [`Delete(ctx, hostname, interfaceName)`](#delete) | `*Response[Collection[DnsResult]]` | `dns:write` | Drop the DNS resolvers osapi set on an interface. |
+| Method                                      | Returns                            | Permission  | Description                                       |
+| ------------------------------------------- | ---------------------------------- | ----------- | ------------------------------------------------- |
+| [`Get(ctx, hostname, interfaceName)`](#get) | `*Response[Collection[DnsEntry]]`  | `dns:read`  | Get the DNS resolvers of an interface.            |
+| [`Update(ctx, hostname, input)`](#update)   | `*Response[Collection[DnsResult]]` | `dns:write` | Set the DNS resolvers of an interface.            |
+| [`Delete(ctx, hostname, input)`](#delete)   | `*Response[Collection[DnsResult]]` | `dns:write` | Drop the DNS resolvers osapi set on an interface. |
 
 ### Get
 
@@ -113,7 +113,7 @@ resp, err := c.DNS.Update(ctx, target, client.DNSUpdateInput{
 func (s *DNSService) Delete(
 	ctx context.Context,
 	hostname string,
-	interfaceName string,
+	input DNSDeleteInput,
 ) (*Response[Collection[DnsResult]], error)
 ```
 
@@ -130,21 +130,29 @@ The examples of the method's definition:
 An interface osapi set, `go run dns.go delete`:
 
 ```go
-resp, err := c.DNS.Delete(ctx, target, "osapi0")
+resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"})
 ```
 
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
 
+### DNSDeleteInput
+
+| Field           | Type     | Description                                                                                                                            |
+| --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `InterfaceName` | `string` | The interface_name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                |
+| `RescueAfter`   | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+
 ### DNSUpdateInput
 
-| Field           | Type       | Description                                                                                             |
-| --------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
-| `InterfaceName` | `string`   | The interface_name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `OverrideDHCP`  | `bool`     | Use only these servers: drop the ones DHCP gives.                                                       |
-| `SearchDomains` | `[]string` | The search domains; the interface's own when empty.                                                     |
-| `Servers`       | `[]string` | The DNS servers, IPv4 or IPv6; the interface's own when empty.                                          |
+| Field           | Type       | Description                                                                                                                            |
+| --------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `InterfaceName` | `string`   | The interface_name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                |
+| `OverrideDHCP`  | `bool`     | Use only these servers: drop the ones DHCP gives.                                                                                      |
+| `RescueAfter`   | `string`   | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+| `SearchDomains` | `[]string` | The search domains; the interface's own when empty.                                                                                    |
+| `Servers`       | `[]string` | The DNS servers, IPv4 or IPv6; the interface's own when empty.                                                                         |
 
 ### DnsEntry
 
@@ -172,7 +180,7 @@ What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host's OS family does not support it; timeout,
 the host did not answer, so nobody knows whether it ran.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`.
+A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 ## Example
 

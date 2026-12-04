@@ -152,12 +152,18 @@ const (
 		"justfile run it in a copy"
 	skipService = "installs or removes a system service on the host: the agent service scenario " +
 		"installs one with a fixture's join string, as root on Linux"
+	skipRescue = "rolls back a pending change of a host, and checks a request that an agent " +
+		"wrote for a netplan change: with none pending it has nothing to check, and the " +
+		"netplan scenario runs it"
 	// joinSuite runs the admission commands and the processes against a
 	// fixture server of its own.
 	joinSuite = "the join scenario in scenarios_test.go, against the fixture of fixture_test.go"
 	// pkiScenario makes an agent's keys in a new directory, and refuses a
 	// second create.
 	pkiScenario = "the pki scenario in scenarios_test.go, against a fixture"
+	// pendingSuite changes the netplan config of the host, and each unit of
+	// the rescue and the check runs in it.
+	pendingSuite = "the pending scenarios in pending_scenarios_test.go"
 	// serviceSuite installs and removes the agent's service.
 	serviceSuite = "the agent service scenario in scenarios_test.go"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
@@ -177,6 +183,7 @@ var cliPolicies = map[string]cliPolicy{
 	"client admission reject": {skip: skipAdmission, elsewhere: joinSuite},
 	"client admission revoke": {skip: skipAdmission, elsewhere: joinSuite},
 	"client admission delete": {skip: skipAdmission, elsewhere: joinSuite},
+	"agent rescue":            {skip: skipRescue, elsewhere: pendingSuite},
 	"agent service install":   {skip: skipService, elsewhere: serviceSuite},
 	"agent service uninstall": {skip: skipService, elsewhere: serviceSuite},
 	"dsl behavior create":     {skip: skipScaffold, elsewhere: scaffoldChecks},

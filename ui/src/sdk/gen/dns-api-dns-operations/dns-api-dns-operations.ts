@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DnsDeleteRequest,
   DnsDeleteResponse,
   DnsGetResponse,
   DnsUpdateRequest,
@@ -92,14 +93,15 @@ export const getDeleteNodeDnsUrl = (hostname: string,
  * @summary Drop the DNS resolvers osapi set on an interface
  */
 export const deleteNodeDns = async (hostname: string,
-    interfaceName: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDnsResponse> => {
+    interfaceName: string,
+    dnsDeleteRequest: DnsDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDnsResponse> => {
 
   return apiFetch<deleteNodeDnsResponse>(getDeleteNodeDnsUrl(hostname,interfaceName),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dnsDeleteRequest)
   }
 );}
 

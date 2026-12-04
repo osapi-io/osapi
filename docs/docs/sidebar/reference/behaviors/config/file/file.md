@@ -84,11 +84,11 @@ None. Declare them with behavior.Config.
 
 ### Output (3)
 
-| FIELD  | TYPE   | DESCRIPTION                                       |
-| ------ | ------ | ------------------------------------------------- |
-| path   | string | Absolute path of the file                         |
-| state  | string | in-sync, drifted, missing or unmanaged            |
-| sha256 | string | SHA-256 of the file on the host, when it is there |
+| FIELD  | TYPE   | DESCRIPTION                                                                                        |
+| ------ | ------ | -------------------------------------------------------------------------------------------------- |
+| path   | string | Absolute path of the file                                                                          |
+| state  | string | in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm |
+| sha256 | string | SHA-256 of the file on the host, when it is there                                                  |
 
 ### Examples (3)
 

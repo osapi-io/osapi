@@ -510,6 +510,8 @@ components:
         - GetNodePackage
         - GetNodePackageByKey
         - GetNodePackageUpdates
+        - GetNodePending
+        - GetNodePendingByKey
         - GetNodeProcess
         - GetNodeProcessByKey
         - GetNodeSchedule
@@ -628,6 +630,7 @@ components:
         - os:read
         - package:read
         - package:write
+        - pending:read
         - power:execute
         - process:read
         - process:execute

@@ -16,4 +16,5 @@ export const RowStatus = {
   failed: 'failed',
   skipped: 'skipped',
   timeout: 'timeout',
+  pending: 'pending',
 } as const;

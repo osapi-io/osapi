@@ -121,7 +121,7 @@ components:
           description: SHA-256 of the file on the host, when it is there
           type: string
         state:
-          description: in-sync, drifted, missing or unmanaged
+          description: in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
@@ -221,6 +221,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
   securitySchemes:
     BearerAuth:

@@ -39,6 +39,14 @@ import (
 // Its operation is "<behavior>.<method>", such as "sysctl.get".
 const CategoryBehavior = "behavior"
 
+// PendingCategory is the job category of the controller's confirm of a
+// pending change, which the agent runs.
+const PendingCategory = "pending"
+
+// PendingConfirm is the operation of PendingCategory that confirms the
+// pending change of a job.
+const PendingConfirm = "confirm"
+
 // StatusPriority is the rank of each status event of a host, which the
 // controller uses to compute the state of the host from append-only events.
 // A higher rank takes precedence: a completed event (4) is never
@@ -47,12 +55,15 @@ var StatusPriority = map[types.AgentJobStatus]int{
 	types.AgentJobStatusSubmitted:    0,
 	types.AgentJobStatusAcknowledged: 1,
 	types.AgentJobStatusStarted:      2,
-	types.AgentJobStatusFailed:       3,
-	types.AgentJobStatusSkipped:      3,
-	types.AgentJobStatusCompleted:    4,
-	types.AgentJobStatusRetried:      4,
+	// A pending change ranks under its final result, which a confirm or
+	// the rescue writes after it.
+	types.AgentJobStatusPending:   3,
+	types.AgentJobStatusFailed:    4,
+	types.AgentJobStatusSkipped:   4,
+	types.AgentJobStatusCompleted: 5,
+	types.AgentJobStatusRetried:   5,
 	// The controller's refusal of the result outranks what the agent said.
-	types.AgentJobStatusRefused: 5,
+	types.AgentJobStatusRefused: 6,
 }
 
 // SignedEnvelope wraps a job or response payload with an Ed25519 signature.

@@ -109,6 +109,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=68,max=9000
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         type:
           $ref: '#/components/schemas/InterfaceType'
         wakeonlan:
@@ -132,6 +137,14 @@ components:
           type: array
       required:
         - results
+      type: object
+    InterfaceDeleteRequest:
+      properties:
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
       type: object
     InterfaceDeleteResponse:
       properties:
@@ -280,6 +293,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=68,max=9000
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         type:
           $ref: '#/components/schemas/InterfaceType'
         wakeonlan:
@@ -311,6 +329,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
   securitySchemes:
     BearerAuth:
@@ -391,6 +410,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Hostname'
         - $ref: '#/components/parameters/InterfaceName'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterfaceDeleteRequest'
+        required: true
       responses:
         "200":
           content:

@@ -17,7 +17,7 @@ host.
 | [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | Get a network interface of the host.                |
 | [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Configure a network interface.                      |
 | [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Change the config osapi has of a network interface. |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[InterfaceResult]]` | `interface:write` | Drop the config osapi has of a network interface.   |
+| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Drop the config osapi has of a network interface.   |
 
 ### List
 
@@ -177,7 +177,7 @@ resp, err := c.Interface.Update(ctx, target, client.InterfaceUpdateInput{
 func (s *InterfaceService) Delete(
 	ctx context.Context,
 	hostname string,
-	name string,
+	input InterfaceDeleteInput,
 ) (*Response[Collection[InterfaceResult]], error)
 ```
 
@@ -195,7 +195,7 @@ The examples of the method's definition:
 A dummy interface osapi configures, `go run interface.go delete`:
 
 ```go
-resp, err := c.Interface.Delete(ctx, target, "osapi0")
+resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"})
 ```
 
 ## Types
@@ -204,18 +204,26 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### InterfaceCreateInput
 
-| Field        | Type            | Description                                                                                   |
-| ------------ | --------------- | --------------------------------------------------------------------------------------------- |
-| `Name`       | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `Addresses`  | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                  |
-| `DHCP4`      | `bool`          | Take an IPv4 address from DHCP.                                                               |
-| `DHCP6`      | `bool`          | Take an IPv6 address from DHCP.                                                               |
-| `Gateway4`   | `string`        | The IPv4 default gateway.                                                                     |
-| `Gateway6`   | `string`        | The IPv6 default gateway.                                                                     |
-| `MACAddress` | `string`        | The MAC address to set.                                                                       |
-| `MTU`        | `int`           | The MTU, from 68 to 9000.                                                                     |
-| `Type`       | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                          |
-| `Wakeonlan`  | `bool`          | Turn on wake-on-LAN.                                                                          |
+| Field         | Type            | Description                                                                                                                            |
+| ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                                                           |
+| `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
+| `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
+| `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |
+| `Gateway6`    | `string`        | The IPv6 default gateway.                                                                                                              |
+| `MACAddress`  | `string`        | The MAC address to set.                                                                                                                |
+| `MTU`         | `int`           | The MTU, from 68 to 9000.                                                                                                              |
+| `RescueAfter` | `string`        | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+| `Type`        | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                                                                   |
+| `Wakeonlan`   | `bool`          | Turn on wake-on-LAN.                                                                                                                   |
+
+### InterfaceDeleteInput
+
+| Field         | Type     | Description                                                                                                                            |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
 
 ### InterfaceEntry
 
@@ -252,18 +260,19 @@ A `string`, one of `ethernet`, `dummy`.
 
 ### InterfaceUpdateInput
 
-| Field        | Type            | Description                                                                                   |
-| ------------ | --------------- | --------------------------------------------------------------------------------------------- |
-| `Name`       | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `Addresses`  | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                  |
-| `DHCP4`      | `bool`          | Take an IPv4 address from DHCP.                                                               |
-| `DHCP6`      | `bool`          | Take an IPv6 address from DHCP.                                                               |
-| `Gateway4`   | `string`        | The IPv4 default gateway.                                                                     |
-| `Gateway6`   | `string`        | The IPv6 default gateway.                                                                     |
-| `MACAddress` | `string`        | The MAC address to set.                                                                       |
-| `MTU`        | `int`           | The MTU, from 68 to 9000.                                                                     |
-| `Type`       | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                          |
-| `Wakeonlan`  | `bool`          | Turn on wake-on-LAN.                                                                          |
+| Field         | Type            | Description                                                                                                                            |
+| ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                                                           |
+| `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
+| `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
+| `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |
+| `Gateway6`    | `string`        | The IPv6 default gateway.                                                                                                              |
+| `MACAddress`  | `string`        | The MAC address to set.                                                                                                                |
+| `MTU`         | `int`           | The MTU, from 68 to 9000.                                                                                                              |
+| `RescueAfter` | `string`        | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+| `Type`        | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                                                                   |
+| `Wakeonlan`   | `bool`          | Turn on wake-on-LAN.                                                                                                                   |
 
 ### RowStatus
 
@@ -271,7 +280,7 @@ What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host's OS family does not support it; timeout,
 the host did not answer, so nobody knows whether it ran.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`.
+A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 ## Example
 

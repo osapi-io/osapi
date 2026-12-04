@@ -22,6 +22,14 @@ components:
       x-oapi-codegen-extra-tags:
         validate: required,min=1,valid_target
   schemas:
+    DnsDeleteRequest:
+      properties:
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
+      type: object
     DnsDeleteResponse:
       properties:
         job_id:
@@ -105,6 +113,11 @@ components:
           type: boolean
           x-oapi-codegen-extra-tags:
             validate: omitempty
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         search_domains:
           description: The search domains; the interface's own when empty
           items:
@@ -172,6 +185,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
   securitySchemes:
     BearerAuth:
@@ -191,6 +205,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Hostname'
         - $ref: '#/components/parameters/DnsInterface_name'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsDeleteRequest'
+        required: true
       responses:
         "200":
           content:

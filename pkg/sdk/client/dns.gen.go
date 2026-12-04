@@ -40,6 +40,10 @@ type DNSUpdateInput struct {
 	// Use only these servers: drop the ones DHCP gives.
 	OverrideDHCP bool `json:"override_dhcp,omitempty"`
 
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+
 	// The search domains; the interface's own when empty.
 	SearchDomains []string `json:"search_domains,omitempty"`
 
@@ -69,6 +73,18 @@ func (s *DNSService) Update(
 	return send[Collection[DnsResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), nil, input)
 }
 
+// DNSDeleteInput is the input of DNSService.Delete. A field of the path goes
+// in the path, and each other field in the body.
+type DNSDeleteInput struct {
+	// The interface_name of the path: the interface, such as eth0, or a fact such
+	// as @fact.interface.primary.
+	InterfaceName string `json:"-"`
+
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+}
+
 // Delete is the operation DeleteNodeDns: drop the DNS resolvers osapi set on
 // an interface.
 //
@@ -80,7 +96,7 @@ func (s *DNSService) Update(
 func (s *DNSService) Delete(
 	ctx context.Context,
 	hostname string,
-	interfaceName string,
+	input DNSDeleteInput,
 ) (*Response[Collection[DnsResult]], error) {
-	return send[Collection[DnsResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(interfaceName), nil, nil)
+	return send[Collection[DnsResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), nil, input)
 }

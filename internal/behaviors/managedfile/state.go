@@ -47,6 +47,19 @@ type State struct {
 	ContentType  types.ContentType `json:"content_type"`
 	UndeployedAt string            `json:"undeployed_at,omitempty"`
 	Metadata     map[string]string `json:"metadata,omitempty"`
+	// Pending is a change of the file that the controller has not
+	// confirmed. The fields above stay the managed version until it does.
+	Pending *PendingState `json:"pending,omitempty"`
+}
+
+// PendingState is a change of a file that is pending: the content that is on
+// disk now, or its removal, and the job that made it.
+type PendingState struct {
+	SHA256   string            `json:"sha256,omitempty"`
+	Metadata map[string]string `json:"metadata,omitempty"`
+	Removal  bool              `json:"removal,omitempty"`
+	JobID    string            `json:"job_id"`
+	RescueAt string            `json:"rescue_at"`
 }
 
 // StateKey is where a file's State is kept: the host's name and the SHA-256

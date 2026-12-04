@@ -1,0 +1,113 @@
+# Rescue
+
+Roll back a pending change on this host.
+
+The rescue unit of a pending change, osapi-rescue@&lt;job&gt;, runs this as root
+with --wait: it waits for the rescue time of the change, and rolls the change
+back when the controller did not confirm it. The rollback puts back each file of
+the snapshot in /var/lib/osapi/pending and applies the restored config. With
+--all it rolls back each pending change, as the boot does. The agent reports the
+rollback as the failure of the change's job. An agent host keeps no audit log,
+so the controller records the report as the audit entry pending.rollback. The
+rescue unit is Type=notify: the command tells systemd that it is ready after it
+loaded the job. With --check it runs as the check unit instead, which validates
+the new config that the agent asked for, and fails when the config is refused.
+
+```bash
+osapi agent rescue [flags]
+```
+
+## Examples
+
+```bash
+osapi agent rescue --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+osapi agent rescue --all
+osapi agent rescue --wait --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+osapi agent rescue --check --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi agent rescue --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+[1;38;2;0;213;255mRolled back:[0m
+  [38;2;10;143;176mRolled back:[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "rolled_back": ["9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"]
+}
+```
+
+The command prints:
+
+```ansi
+$ osapi agent rescue --all
+[1;38;2;0;213;255mRolled back:[0m
+  [38;2;10;143;176mRolled back:[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "rolled_back": ["9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"]
+}
+```
+
+The command prints:
+
+```ansi
+$ osapi agent rescue --wait --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+[1;38;2;0;213;255mRolled back:[0m
+  [38;2;10;143;176mRolled back:[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "rolled_back": ["9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"]
+}
+```
+
+The command prints:
+
+```ansi
+$ osapi agent rescue --check --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+[1;38;2;0;213;255mRolled back:[0m
+  [38;2;10;143;176mRolled back:[0m
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "rolled_back": []
+}
+```
+
+## Flags
+
+| Flag      | Description                                                                                           | Default |
+| --------- | ----------------------------------------------------------------------------------------------------- | ------- |
+| `--all`   | Roll back each pending change, as the boot does                                                       |         |
+| `--check` | Check the new config that the job asked for, as the check unit does, and fail when netplan refuses it |         |
+| `--job`   | The job whose pending change to roll back                                                             |         |
+| `--wait`  | Wait until the rescue time of the job, then roll it back, as the rescue unit does                     |         |
+
+## Global flags
+
+| Flag               | Description                                                                                                             | Default                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                                                            |                         |
+| `-j, --json`       | Enable JSON output                                                                                                      |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults                                        | `/etc/osapi/osapi.yaml` |
+| `--sysctl-dir`     | Directory the agent writes osapi's kernel parameter files to, one osapi-&lt;key&gt;.conf per key (behaviors.sysctl.dir) | `/etc/sysctl.d`         |
+
+[Output](../output.md) tells how the result is printed, and what `--json` gives.

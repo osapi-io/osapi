@@ -15,6 +15,7 @@ export const AgentJobStatus = {
   submitted: 'submitted',
   acknowledged: 'acknowledged',
   started: 'started',
+  pending: 'pending',
   completed: 'completed',
   failed: 'failed',
   skipped: 'skipped',

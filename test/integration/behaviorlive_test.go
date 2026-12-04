@@ -92,7 +92,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 						return
 					}
 					for _, row := range rows {
-						if row["status"] == "ok" {
+						if row["status"] == "ok" || row["status"] == "pending" {
 							s.Failf("a refusal succeeded",
 								"%s: %v", strings.Join(c.args, " "), row)
 						}

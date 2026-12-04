@@ -2,12 +2,12 @@ op DELETE /api/admission/{machine_id} id=DeleteMachine tags=[Admission_API_admis
 op DELETE /api/file/{name} id=DeleteFileByName tags=[File_Management_API_file_operations] auth=BearerAuth:file:write params=[path:name!:string] body= responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
 op DELETE /api/job/{id} id=DeleteJobByID tags=[Job_Management_API_job_operations] auth=BearerAuth:job:write params=[path:id!:string/uuid] body= responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/certificate/{name} id=DeleteNodeCertificate tags=[Certificate_API_certificate_operations] auth=BearerAuth:certificate:write params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:CertificateDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
-op DELETE /api/node/{hostname}/dns/{interface_name} id=DeleteNodeDns tags=[Dns_API_dns_operations] auth=BearerAuth:dns:write params=[path:hostname!:string path:interface_name!:string] body= responses=[200=application/json:DnsDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op DELETE /api/node/{hostname}/dns/{interface_name} id=DeleteNodeDns tags=[Dns_API_dns_operations] auth=BearerAuth:dns:write params=[path:hostname!:string path:interface_name!:string] body=application/json:DnsDeleteRequest! responses=[200=application/json:DnsDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/docker/{name} id=DeleteNodeDocker tags=[Docker_API_docker_operations] auth=BearerAuth:docker:write params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:DockerDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/file id=DeleteNodeFile tags=[File_API_file_operations] auth=BearerAuth:file:write params=[path:hostname!:string] body=application/json:FileDeleteRequest! responses=[200=application/json:FileDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/group/{name} id=DeleteNodeGroup tags=[Group_API_group_operations] auth=BearerAuth:group:write params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:GroupDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/image/{image} id=DeleteNodeImage tags=[Image_API_image_operations] auth=BearerAuth:image:write params=[path:hostname!:string path:image!:string] body=application/json:ImageDeleteRequest! responses=[200=application/json:ImageDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
-op DELETE /api/node/{hostname}/interface/{name} id=DeleteNodeInterface tags=[Interface_API_interface_operations] auth=BearerAuth:interface:write params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:InterfaceDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op DELETE /api/node/{hostname}/interface/{name} id=DeleteNodeInterface tags=[Interface_API_interface_operations] auth=BearerAuth:interface:write params=[path:hostname!:string path:name!:string] body=application/json:InterfaceDeleteRequest! responses=[200=application/json:InterfaceDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/interface/{name}/route id=DeleteNodeInterfaceRoute tags=[Route_API_route_operations] auth=BearerAuth:interface:write params=[path:hostname!:string path:name!:string] body=application/json:InterfaceRouteDeleteRequest! responses=[200=application/json:InterfaceRouteDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/ntp id=DeleteNodeNtp tags=[Ntp_API_ntp_operations] auth=BearerAuth:ntp:write params=[path:hostname!:string] body= responses=[200=application/json:NtpDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op DELETE /api/node/{hostname}/package/{name} id=DeleteNodePackage tags=[Package_API_package_operations] auth=BearerAuth:package:write params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:PackageDeleteResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
@@ -59,6 +59,8 @@ op GET /api/node/{hostname}/os id=GetNodeOs tags=[Os_API_os_operations] auth=Bea
 op GET /api/node/{hostname}/package id=GetNodePackage tags=[Package_API_package_operations] auth=BearerAuth:package:read params=[path:hostname!:string] body= responses=[200=application/json:PackageCollectionResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/node/{hostname}/package/updates id=GetNodePackageUpdates tags=[Updates_API_updates_operations] auth=BearerAuth:package:read params=[path:hostname!:string] body= responses=[200=application/json:PackageUpdatesCollectionResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/node/{hostname}/package/{name} id=GetNodePackageByKey tags=[Package_API_package_operations] auth=BearerAuth:package:read params=[path:hostname!:string path:name!:string] body= responses=[200=application/json:PackageGetResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op GET /api/node/{hostname}/pending id=GetNodePending tags=[Pending_API_pending_operations] auth=BearerAuth:pending:read params=[path:hostname!:string] body= responses=[200=application/json:PendingCollectionResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op GET /api/node/{hostname}/pending/{job} id=GetNodePendingByKey tags=[Pending_API_pending_operations] auth=BearerAuth:pending:read params=[path:hostname!:string path:job!:string/uuid] body= responses=[200=application/json:PendingGetResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/node/{hostname}/process id=GetNodeProcess tags=[Process_API_process_operations] auth=BearerAuth:process:read params=[path:hostname!:string] body= responses=[200=application/json:ProcessCollectionResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/node/{hostname}/process/{pid} id=GetNodeProcessByKey tags=[Process_API_process_operations] auth=BearerAuth:process:read params=[path:hostname!:string path:pid!:integer] body= responses=[200=application/json:ProcessGetResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/node/{hostname}/schedule id=GetNodeSchedule tags=[Schedule_API_schedule_operations] auth=BearerAuth:schedule:read params=[path:hostname!:string] body= responses=[200=application/json:ScheduleCollectionResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
@@ -205,7 +207,7 @@ schema AgentInfo.timeline = [TimelineEvent]
 schema AgentInfo.uptime = string
 schema AgentInfo.verified = boolean
 schema AgentInfo.version = string
-schema AgentJobStatus = string(submitted|acknowledged|started|completed|failed|skipped|retried|timeout|refused)
+schema AgentJobStatus = string(submitted|acknowledged|started|pending|completed|failed|skipped|retried|timeout|refused)
 schema AgentState = string(Ready|Draining|Cordoned|Pending|Refused)
 schema AgentStats.agents = [AgentDetail]
 schema AgentStats.ready! = integer
@@ -433,6 +435,7 @@ schema DiskEntry.hostname! = string
 schema DiskEntry.status! = RowStatus
 schema DiskGetResponse.job_id = string/uuid
 schema DiskGetResponse.results! = [DiskEntry]
+schema DnsDeleteRequest.rescue_after = string
 schema DnsDeleteResponse.job_id = string/uuid
 schema DnsDeleteResponse.results! = [DnsResult]
 schema DnsEntry.error = string
@@ -448,6 +451,7 @@ schema DnsResult.hostname! = string
 schema DnsResult.interface_name = string
 schema DnsResult.status! = RowStatus
 schema DnsUpdateRequest.override_dhcp = boolean
+schema DnsUpdateRequest.rescue_after = string
 schema DnsUpdateRequest.search_domains = [string/hostname]
 schema DnsUpdateRequest.servers = [string/ip]
 schema DnsUpdateResponse.job_id = string/uuid
@@ -643,10 +647,12 @@ schema InterfaceCreateRequest.gateway4 = string/ipv4
 schema InterfaceCreateRequest.gateway6 = string/ipv6
 schema InterfaceCreateRequest.mac_address = string
 schema InterfaceCreateRequest.mtu = integer
+schema InterfaceCreateRequest.rescue_after = string
 schema InterfaceCreateRequest.type = InterfaceType
 schema InterfaceCreateRequest.wakeonlan = boolean
 schema InterfaceCreateResponse.job_id = string/uuid
 schema InterfaceCreateResponse.results! = [InterfaceResult]
+schema InterfaceDeleteRequest.rescue_after = string
 schema InterfaceDeleteResponse.job_id = string/uuid
 schema InterfaceDeleteResponse.results! = [InterfaceResult]
 schema InterfaceEntry.addresses = [string]
@@ -672,10 +678,12 @@ schema InterfaceRouteCollectionResponse.job_id = string/uuid
 schema InterfaceRouteCollectionResponse.results! = [InterfaceRouteEntry]
 schema InterfaceRouteCreateRequest.destination! = string/cidr
 schema InterfaceRouteCreateRequest.metric = integer
+schema InterfaceRouteCreateRequest.rescue_after = string
 schema InterfaceRouteCreateRequest.via! = string/ip
 schema InterfaceRouteCreateResponse.job_id = string/uuid
 schema InterfaceRouteCreateResponse.results! = [InterfaceRouteResult]
 schema InterfaceRouteDeleteRequest.destination! = string/cidr
+schema InterfaceRouteDeleteRequest.rescue_after = string
 schema InterfaceRouteDeleteResponse.job_id = string/uuid
 schema InterfaceRouteDeleteResponse.results! = [InterfaceRouteResult]
 schema InterfaceRouteEntry.destination = string
@@ -695,6 +703,7 @@ schema InterfaceRouteResult.hostname! = string
 schema InterfaceRouteResult.status! = RowStatus
 schema InterfaceRouteUpdateRequest.destination! = string/cidr
 schema InterfaceRouteUpdateRequest.metric = integer
+schema InterfaceRouteUpdateRequest.rescue_after = string
 schema InterfaceRouteUpdateRequest.via! = string/ip
 schema InterfaceRouteUpdateResponse.job_id = string/uuid
 schema InterfaceRouteUpdateResponse.results! = [InterfaceRouteResult]
@@ -706,6 +715,7 @@ schema InterfaceUpdateRequest.gateway4 = string/ipv4
 schema InterfaceUpdateRequest.gateway6 = string/ipv6
 schema InterfaceUpdateRequest.mac_address = string
 schema InterfaceUpdateRequest.mtu = integer
+schema InterfaceUpdateRequest.rescue_after = string
 schema InterfaceUpdateRequest.type = InterfaceType
 schema InterfaceUpdateRequest.wakeonlan = boolean
 schema InterfaceUpdateResponse.job_id = string/uuid
@@ -825,7 +835,7 @@ schema OSInfoResponse.family = string
 schema OSInfoResponse.version! = string
 schema ObjectStoreInfo.name! = string
 schema ObjectStoreInfo.size! = integer
-schema OperationID = string(AdmitMachine|DeleteFileByName|DeleteJobByID|DeleteMachine|DeleteNodeCertificate|DeleteNodeDns|DeleteNodeDocker|DeleteNodeFile|DeleteNodeGroup|DeleteNodeImage|DeleteNodeInterface|DeleteNodeInterfaceRoute|DeleteNodeNtp|DeleteNodePackage|DeleteNodeSchedule|DeleteNodeService|DeleteNodeSysctl|DeleteNodeUser|DeleteNodeUserSshkey|DeleteSecret|DrainAgent|GetAdmission|GetAdmissions|GetAgentConfig|GetAgentDetails|GetAgentFacts|GetAgents|GetAuditExport|GetAuditLogByID|GetAuditLogs|GetCatalog|GetFileByName|GetFileStale|GetFiles|GetHealthStatus|GetJobByID|GetJobs|GetNodeCertificate|GetNodeCertificateByKey|GetNodeDisk|GetNodeDnsByKey|GetNodeDocker|GetNodeDockerByKey|GetNodeFile|GetNodeGroup|GetNodeGroupByKey|GetNodeHostname|GetNodeImage|GetNodeInterface|GetNodeInterfaceByKey|GetNodeInterfaceRoute|GetNodeLoad|GetNodeLog|GetNodeLogSource|GetNodeMemory|GetNodeNtp|GetNodeOs|GetNodePackage|GetNodePackageByKey|GetNodePackageUpdates|GetNodeProcess|GetNodeProcessByKey|GetNodeSchedule|GetNodeScheduleByKey|GetNodeService|GetNodeServiceByKey|GetNodeStatus|GetNodeSysctl|GetNodeSysctlByKey|GetNodeTimezone|GetNodeUptime|GetNodeUser|GetNodeUserByKey|GetNodeUserSshkey|GetPKICert|GetPKIKeyRotation|GetPKINATSCertRotation|GetPKITLS|GetSecret|GetSecretValue|GetSecretVaults|GetSecrets|GetTrace|ListDeadLetters|ListPKICerts|ListPKITLS|PostFile|PostNodeCertificate|PostNodeCommandExec|PostNodeCommandShell|PostNodeConnectivityPing|PostNodeDocker|PostNodeDockerExec|PostNodeDockerStart|PostNodeDockerStop|PostNodeGroup|PostNodeImagePull|PostNodeInterface|PostNodeInterfaceRoute|PostNodeNtp|PostNodePackage|PostNodePowerReboot|PostNodePowerShutdown|PostNodeProcessSignal|PostNodeSchedule|PostNodeService|PostNodeServiceDisable|PostNodeServiceEnable|PostNodeServiceRestart|PostNodeServiceStart|PostNodeServiceStop|PostNodeSysctl|PostNodeUser|PostNodeUserSshkey|PostSecret|PutAgentConfig|PutFileByName|PutNodeCertificate|PutNodeDns|PutNodeFile|PutNodeGroup|PutNodeHostname|PutNodeInterface|PutNodeInterfaceRoute|PutNodeNtp|PutNodePackageUpdates|PutNodeSchedule|PutNodeService|PutNodeSysctl|PutNodeTimezone|PutNodeUser|PutNodeUserPassword|PutSecret|RejectMachine|RetryJobByID|RevokeMachine|RotatePKIKey|RotatePKINATSCert|UndrainAgent)
+schema OperationID = string(AdmitMachine|DeleteFileByName|DeleteJobByID|DeleteMachine|DeleteNodeCertificate|DeleteNodeDns|DeleteNodeDocker|DeleteNodeFile|DeleteNodeGroup|DeleteNodeImage|DeleteNodeInterface|DeleteNodeInterfaceRoute|DeleteNodeNtp|DeleteNodePackage|DeleteNodeSchedule|DeleteNodeService|DeleteNodeSysctl|DeleteNodeUser|DeleteNodeUserSshkey|DeleteSecret|DrainAgent|GetAdmission|GetAdmissions|GetAgentConfig|GetAgentDetails|GetAgentFacts|GetAgents|GetAuditExport|GetAuditLogByID|GetAuditLogs|GetCatalog|GetFileByName|GetFileStale|GetFiles|GetHealthStatus|GetJobByID|GetJobs|GetNodeCertificate|GetNodeCertificateByKey|GetNodeDisk|GetNodeDnsByKey|GetNodeDocker|GetNodeDockerByKey|GetNodeFile|GetNodeGroup|GetNodeGroupByKey|GetNodeHostname|GetNodeImage|GetNodeInterface|GetNodeInterfaceByKey|GetNodeInterfaceRoute|GetNodeLoad|GetNodeLog|GetNodeLogSource|GetNodeMemory|GetNodeNtp|GetNodeOs|GetNodePackage|GetNodePackageByKey|GetNodePackageUpdates|GetNodePending|GetNodePendingByKey|GetNodeProcess|GetNodeProcessByKey|GetNodeSchedule|GetNodeScheduleByKey|GetNodeService|GetNodeServiceByKey|GetNodeStatus|GetNodeSysctl|GetNodeSysctlByKey|GetNodeTimezone|GetNodeUptime|GetNodeUser|GetNodeUserByKey|GetNodeUserSshkey|GetPKICert|GetPKIKeyRotation|GetPKINATSCertRotation|GetPKITLS|GetSecret|GetSecretValue|GetSecretVaults|GetSecrets|GetTrace|ListDeadLetters|ListPKICerts|ListPKITLS|PostFile|PostNodeCertificate|PostNodeCommandExec|PostNodeCommandShell|PostNodeConnectivityPing|PostNodeDocker|PostNodeDockerExec|PostNodeDockerStart|PostNodeDockerStop|PostNodeGroup|PostNodeImagePull|PostNodeInterface|PostNodeInterfaceRoute|PostNodeNtp|PostNodePackage|PostNodePowerReboot|PostNodePowerShutdown|PostNodeProcessSignal|PostNodeSchedule|PostNodeService|PostNodeServiceDisable|PostNodeServiceEnable|PostNodeServiceRestart|PostNodeServiceStart|PostNodeServiceStop|PostNodeSysctl|PostNodeUser|PostNodeUserSshkey|PostSecret|PutAgentConfig|PutFileByName|PutNodeCertificate|PutNodeDns|PutNodeFile|PutNodeGroup|PutNodeHostname|PutNodeInterface|PutNodeInterfaceRoute|PutNodeNtp|PutNodePackageUpdates|PutNodeSchedule|PutNodeService|PutNodeSysctl|PutNodeTimezone|PutNodeUser|PutNodeUserPassword|PutSecret|RejectMachine|RetryJobByID|RevokeMachine|RotatePKIKey|RotatePKINATSCert|UndrainAgent)
 schema OsEntry.error = string
 schema OsEntry.hostname! = string
 schema OsEntry.os_info = Release
@@ -929,7 +939,29 @@ schema PackageUpdatesResult.hostname! = string
 schema PackageUpdatesResult.status! = RowStatus
 schema PackageUpdatesUpdateResponse.job_id = string/uuid
 schema PackageUpdatesUpdateResponse.results! = [PackageUpdatesResult]
-schema Permission = string(health:read|trace:read|secret:use|secret:reveal|certificate:read|certificate:write|command:execute|command:shell|connectivity:execute|disk:read|dns:read|dns:write|docker:read|docker:write|docker:execute|docker:exec|file:read|file:write|group:read|group:write|hostname:read|hostname:write|image:read|image:execute|image:write|interface:read|interface:write|load:read|log:read|memory:read|ntp:read|ntp:write|os:read|package:read|package:write|power:execute|process:read|process:execute|schedule:read|schedule:write|service:read|service:write|service:execute|status:read|sysctl:read|sysctl:write|timezone:read|timezone:write|uptime:read|user:read|user:write|admission:read|admission:write|agent:read|agent:write|audit:read|catalog:read|job:read|job:write|pki:read|pki:write|secret:read|secret:write)
+schema PendingCollectionResponse.job_id = string/uuid
+schema PendingCollectionResponse.results! = [PendingEntry]
+schema PendingDetail.behavior = string
+schema PendingDetail.error = string
+schema PendingDetail.hostname! = string
+schema PendingDetail.job = string
+schema PendingDetail.rescue = [string]
+schema PendingDetail.rescue_at = string
+schema PendingDetail.seconds_left = integer
+schema PendingDetail.started = string
+schema PendingDetail.status! = RowStatus
+schema PendingDetail.summary = string
+schema PendingEntry.behavior = string
+schema PendingEntry.error = string
+schema PendingEntry.hostname! = string
+schema PendingEntry.job = string
+schema PendingEntry.rescue_at = string
+schema PendingEntry.seconds_left = integer
+schema PendingEntry.status! = RowStatus
+schema PendingEntry.summary = string
+schema PendingGetResponse.job_id = string/uuid
+schema PendingGetResponse.results! = [PendingDetail]
+schema Permission = string(health:read|trace:read|secret:use|secret:reveal|certificate:read|certificate:write|command:execute|command:shell|connectivity:execute|disk:read|dns:read|dns:write|docker:read|docker:write|docker:execute|docker:exec|file:read|file:write|group:read|group:write|hostname:read|hostname:write|image:read|image:execute|image:write|interface:read|interface:write|load:read|log:read|memory:read|ntp:read|ntp:write|os:read|package:read|package:write|pending:read|power:execute|process:read|process:execute|schedule:read|schedule:write|service:read|service:write|service:execute|status:read|sysctl:read|sysctl:write|timezone:read|timezone:write|uptime:read|user:read|user:write|admission:read|admission:write|agent:read|agent:write|audit:read|catalog:read|job:read|job:write|pki:read|pki:write|secret:read|secret:write)
 schema PowerRebootRequest.delay = integer
 schema PowerRebootRequest.message = string
 schema PowerRebootResponse.job_id = string/uuid
@@ -981,7 +1013,7 @@ schema RouteResponse.gateway! = string
 schema RouteResponse.interface! = string
 schema RouteResponse.mask = string
 schema RouteResponse.metric = integer
-schema RowStatus = string(ok|failed|skipped|timeout)
+schema RowStatus = string(ok|failed|skipped|timeout|pending)
 schema ScheduleCollectionResponse.job_id = string/uuid
 schema ScheduleCollectionResponse.results! = [ScheduleEntry]
 schema ScheduleCreateRequest.content_type = ContentType
@@ -1287,6 +1319,7 @@ tag Os_API_os_operations
 tag PKI_API_pki_operations
 tag Package_API_package_operations
 tag Password_API_password_operations
+tag Pending_API_pending_operations
 tag Power_API_power_operations
 tag Process_API_process_operations
 tag Route_API_route_operations

@@ -109,6 +109,18 @@ func (s *ErrorsPublicTestSuite) TestResponseError() {
 			},
 		},
 		{
+			name: "a pending change that the rescue rolled back",
+			resp: &job.Response{
+				Status:    types.AgentJobStatusFailed,
+				Error:     "rolled back: the controller did not hear from web-02 within 1m30s",
+				ErrorCode: job.ErrorCodeRolledBack,
+				Hostname:  "web-02",
+			},
+			validateFunc: func(err error) {
+				s.Require().ErrorIs(err, job.ErrRolledBack)
+			},
+		},
+		{
 			name: "a failure with no cause the API distinguishes",
 			resp: &job.Response{
 				Error: "apt-get returned 100",

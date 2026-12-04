@@ -72,6 +72,8 @@ export const OperationID = {
   GetNodePackage: 'GetNodePackage',
   GetNodePackageByKey: 'GetNodePackageByKey',
   GetNodePackageUpdates: 'GetNodePackageUpdates',
+  GetNodePending: 'GetNodePending',
+  GetNodePendingByKey: 'GetNodePendingByKey',
   GetNodeProcess: 'GetNodeProcess',
   GetNodeProcessByKey: 'GetNodeProcessByKey',
   GetNodeSchedule: 'GetNodeSchedule',

@@ -23,6 +23,7 @@ export * from './ntp-api-ntp-operations/ntp-api-ntp-operations';
 export * from './os-api-os-operations/os-api-os-operations';
 export * from './package-api-package-operations/package-api-package-operations';
 export * from './password-api-password-operations/password-api-password-operations';
+export * from './pending-api-pending-operations/pending-api-pending-operations';
 export * from './pki-api-pki-operations/pki-api-pki-operations';
 export * from './power-api-power-operations/power-api-power-operations';
 export * from './process-api-process-operations/process-api-process-operations';

@@ -1,1 +1,1 @@
-{"title":"Body"}
+{"title":"Body","body":{"content":{"application/json":{"schema":{"properties":{"rescue_after":{"description":"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty","type":"string","x-oapi-codegen-extra-tags":{"validate":"omitempty,go_duration"}}},"type":"object","title":"InterfaceDeleteRequest"}}},"required":true}}

@@ -164,6 +164,10 @@ func newController(
 		return nil, err
 	}
 
+	// The controller confirms each pending change that an agent reports:
+	// a change that can cut a host off, such as a netplan change.
+	background(ctx, log, "pending confirm", conn.Jobs.ConfirmPending)
+
 	vaults, err := openVaults(ctx, log, conn, cfg)
 	if err != nil {
 		return nil, err

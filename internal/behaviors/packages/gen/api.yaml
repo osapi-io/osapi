@@ -191,6 +191,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
   securitySchemes:
     BearerAuth:

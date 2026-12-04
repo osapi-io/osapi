@@ -43,13 +43,13 @@ examples make.
 
 ### Types (5)
 
-| NAME                     | INPUT                                                                                                            | OUTPUT                                                                              |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [list](#method-list)     | ListInput                                                                                                        | \[]Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                    | Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan &#125; | Result &#123; name, changed &#125;                                                  |
-| [update](#method-update) | UpdateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan &#125; | Result &#123; name, changed &#125;                                                  |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                                                 | Result &#123; name, changed &#125;                                                  |
+| NAME                     | INPUT                                                                                                                          | OUTPUT                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [list](#method-list)     | ListInput                                                                                                                      | \[]Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                                  | Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                  |
+| [update](#method-update) | UpdateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                  |
+| [delete](#method-delete) | DeleteInput &#123; name\*, rescue_after &#125;                                                                                 | Result &#123; name, changed &#125;                                                  |
 
 ### Settings (0)
 
@@ -57,13 +57,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Span            | behavior.interface.&lt;method&gt;                                                                                                                                                                                  |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                          |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                    |
-| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                                 |
+|                 |                                                                                                                                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.interface.&lt;method&gt;                                                                                                                                                                                                  |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                          |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                    |
+| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                                                 |
 
 ## Method list
 
@@ -162,20 +162,21 @@ None. The method takes no input; its command needs only --target.
 | Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
-### Input (10)
+### Input (11)
 
-| FIELD       | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                       |
-| ----------- | ------- | -------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| name        | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                            |
-| type        | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes |
-| dhcp4       | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                    |
-| dhcp6       | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                    |
-| addresses   | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                       |
-| gateway4    | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                          |
-| gateway6    | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                          |
-| mtu         | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                          |
-| mac_address | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                            |
-| wakeonlan   | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                               |
+| FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| type         | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes                     |
+| dhcp4        | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                                        |
+| dhcp6        | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                                        |
+| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                                           |
+| gateway4     | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                                              |
+| gateway6     | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                                              |
+| mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |
+| mac_address  | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                                                |
+| wakeonlan    | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                                                   |
+| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -208,20 +209,21 @@ None. The method takes no input; its command needs only --target.
 | Input type  | UpdateInput                                                                                                                                                                                                                                                                                                            |
 | Output type | Result                                                                                                                                                                                                                                                                                                                 |
 
-### Input (10)
+### Input (11)
 
-| FIELD       | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                       |
-| ----------- | ------- | -------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| name        | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                            |
-| type        | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes |
-| dhcp4       | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                    |
-| dhcp6       | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                    |
-| addresses   | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                       |
-| gateway4    | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                          |
-| gateway6    | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                          |
-| mtu         | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                          |
-| mac_address | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                            |
-| wakeonlan   | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                               |
+| FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| type         | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes                     |
+| dhcp4        | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                                        |
+| dhcp6        | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                                        |
+| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                                           |
+| gateway4     | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                                              |
+| gateway6     | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                                              |
+| mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |
+| mac_address  | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                                                |
+| wakeonlan    | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                                                   |
+| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -251,11 +253,12 @@ None. The method takes no input; its command needs only --target.
 | Input type  | DeleteInput                                                                                                                                                                                                          |
 | Output type | Result                                                                                                                                                                                                               |
 
-### Input (1)
+### Input (2)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                            |
-| ----- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| rescue_after | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

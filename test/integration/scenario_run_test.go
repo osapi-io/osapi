@@ -316,7 +316,7 @@ func (r *run) judge(
 	stderr string,
 	code int,
 ) string {
-	if len(st.exec) == 0 {
+	if len(st.exec) == 0 && !st.anyExit {
 		switch {
 		case st.fails && code == 0:
 			return "the command succeeded, but it must fail: " + redact(clip(stdout))

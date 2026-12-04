@@ -928,7 +928,7 @@ AgentJobStatus is the status of a job on one host: the event that a status key
 of the job records, the state of an agent, and the status of an agent's
 response. The controller records submitted and retried for the host _api, and an
 agent records the others. It is one of Values. Values: submitted, acknowledged,
-started, completed, failed, skipped, retried, timeout, refused.
+started, pending, completed, failed, skipped, retried, timeout, refused.
 
 Use: A field that takes one of these values: types.AgentJobStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -1082,12 +1082,12 @@ disk:read, dns:read, dns:write, docker:read, docker:write, docker:execute,
 docker:exec, file:read, file:write, group:read, group:write, hostname:read,
 hostname:write, image:read, image:execute, image:write, interface:read,
 interface:write, load:read, log:read, memory:read, ntp:read, ntp:write, os:read,
-package:read, package:write, power:execute, process:read, process:execute,
-schedule:read, schedule:write, service:read, service:write, service:execute,
-status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
-uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
-agent:write, audit:read, catalog:read, job:read, job:write, pki:read, pki:write,
-secret:read, secret:write.
+package:read, package:write, pending:read, power:execute, process:read,
+process:execute, schedule:read, schedule:write, service:read, service:write,
+service:execute, status:read, sysctl:read, sysctl:write, timezone:read,
+timezone:write, uptime:read, user:read, user:write, admission:read,
+admission:write, agent:read, agent:write, audit:read, catalog:read, job:read,
+job:write, pki:read, pki:write, secret:read, secret:write.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -1107,7 +1107,7 @@ Valid in the package's types.go; validate refuses oneof.
 ### `types.RowStatus`
 
 RowStatus is the status of one host in the answer of a behavior method: what
-happened on that host. Values: ok, failed, skipped, timeout.
+happened on that host. Values: ok, failed, skipped, timeout, pending.
 
 Use: A field that takes one of these values: types.RowStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

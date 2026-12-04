@@ -172,19 +172,21 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### InterfaceRouteCreateInput
 
-| Field         | Type     | Description                                                                                   |
-| ------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `Destination` | `string` | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route.              |
-| `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                          |
-| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                     |
+| Field         | Type     | Description                                                                                                                            |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `Destination` | `string` | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route.                                                       |
+| `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                                                                   |
+| `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                                                              |
 
 ### InterfaceRouteDeleteInput
 
-| Field         | Type     | Description                                                                                   |
-| ------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `Destination` | `string` | The destination of the route, in CIDR notation, such as 10.0.0.0/8.                           |
+| Field         | Type     | Description                                                                                                                            |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `Destination` | `string` | The destination of the route, in CIDR notation, such as 10.0.0.0/8.                                                                    |
+| `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
 
 ### InterfaceRouteEntry
 
@@ -213,12 +215,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### InterfaceRouteUpdateInput
 
-| Field         | Type     | Description                                                                                   |
-| ------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary. |
-| `Destination` | `string` | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route.              |
-| `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                          |
-| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                     |
+| Field         | Type     | Description                                                                                                                            |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string` | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
+| `Destination` | `string` | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route.                                                       |
+| `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                                                                   |
+| `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
+| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                                                              |
 
 ### RowStatus
 
@@ -226,7 +229,7 @@ What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host's OS family does not support it; timeout,
 the host did not answer, so nobody knows whether it ran.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`.
+A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 ## Example
 

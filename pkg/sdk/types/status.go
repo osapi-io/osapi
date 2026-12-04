@@ -82,6 +82,10 @@ const (
 	AgentJobStatusCompleted AgentJobStatus = "completed"
 	// AgentJobStatusFailed is an agent on which the operation failed.
 	AgentJobStatusFailed AgentJobStatus = "failed"
+	// AgentJobStatusPending is a change that can cut the host off, which ran
+	// and waits for the controller to confirm it. A confirm or the rescue on
+	// the host writes the final result after it.
+	AgentJobStatusPending AgentJobStatus = "pending"
 	// AgentJobStatusSkipped is an agent that skipped the operation, because
 	// it is not supported on the OS family of the host.
 	AgentJobStatusSkipped AgentJobStatus = "skipped"
@@ -106,6 +110,7 @@ func (AgentJobStatus) Values() []AgentJobStatus {
 		AgentJobStatusSubmitted,
 		AgentJobStatusAcknowledged,
 		AgentJobStatusStarted,
+		AgentJobStatusPending,
 		AgentJobStatusCompleted,
 		AgentJobStatusFailed,
 		AgentJobStatusSkipped,

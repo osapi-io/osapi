@@ -143,7 +143,7 @@ A `string`, one of `raw`, `template`.
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
 | `Path`     | `string`    | Absolute path of the file.                                                                                                                                                                                               |
 | `SHA256`   | `string`    | SHA-256 of the file on the host, when it is there.                                                                                                                                                                       |
-| `State`    | `string`    | in-sync, drifted, missing or unmanaged.                                                                                                                                                                                  |
+| `State`    | `string`    | in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm.                                                                                                                      |
 | `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 
 ### FileUpdateResult
@@ -181,7 +181,7 @@ What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host's OS family does not support it; timeout,
 the host did not answer, so nobody knows whether it ran.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`.
+A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 ## Example
 
