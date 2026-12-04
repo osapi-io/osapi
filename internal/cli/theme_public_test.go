@@ -393,16 +393,60 @@ func (suite *ThemePublicTestSuite) TestStatusCellStyledInParts() {
 	}
 }
 
-func TestThemePublicTestSuite(
-	t *testing.T,
-) {
-	suite.Run(t, new(ThemePublicTestSuite))
-}
-
 func (suite *ThemePublicTestSuite) TestPrintJSON() {
 	assert.Equal(
 		suite.T(),
 		"{\"a\":1}\n",
 		captureStdout(func() { cli.PrintJSON([]byte(`{"a":1}`)) }),
 	)
+}
+
+// ThemePublicTestSuite holds the rows of a tree in a table: the tree lines
+// keep their spacing, and they are dim in any column.
+
+func (s *ThemePublicTestSuite) TestTreeCell() {
+	s.Equal("job.publish", ansi(cli.ExportRenderCell("SPAN", "job.publish")))
+	s.Equal("│  └─ job.process", ansi(cli.ExportRenderCell("SPAN", "│  └─ job.process")))
+	s.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")), "a tree in any column")
+	s.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")), "spaces alone are no tree")
+}
+
+func (s *ThemePublicTestSuite) TestTreeSpacingIsKept() {
+	out := cli.Capture(func() {
+		cli.PrintCompactTable([]cli.Section{{
+			Title:     "Spans",
+			Headers:   []string{"TYPE", "DETAIL"},
+			Rows:      [][]string{{"│     └─ file.write", "a  b"}, {"two\nlines", "x"}},
+			Reference: true,
+		}})
+	})
+
+	plain := ansi(out)
+	s.Contains(plain, "│     └─ file.write")
+	s.Contains(plain, "a b", "other cells are still flattened")
+	s.Contains(plain, "two lines")
+}
+
+// ansi drops the color codes of s.
+func ansi(
+	s string,
+) string {
+	var b strings.Builder
+	skip := false
+	for _, r := range s {
+		switch {
+		case r == '\x1b':
+			skip = true
+		case skip && r == 'm':
+			skip = false
+		case !skip:
+			b.WriteRune(r)
+		}
+	}
+
+	return b.String()
+}
+
+func TestThemePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(ThemePublicTestSuite))
 }

@@ -31,6 +31,9 @@ import (
 
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	// Each command group registers the owner of each section of the config
+	// and its defaults (command.Config), as the binary does.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/cli/commands/config"
 	osapiconfig "github.com/osapi-io/osapi/internal/config"
 )
@@ -217,3 +220,4 @@ func TestMethodsPublicTestSuite(
 ) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }
+
