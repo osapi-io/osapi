@@ -67,11 +67,13 @@ build:
 # the only pre-merge gate those fixes get. Three of them left five pages
 # unformatted and broke Docusaurus Lint on main in September 2026.
 #
-# md-fmt-check is deliberately absent: it needs uv, which the Go workflow does
-# not install, and Markdown Lint already runs it with uv available.
+# md-fmt-check runs here, not in go_slow_checks: CI checks markdown in its own
+# workflow, and the Go check jobs have no uv. Without it, a page that is not
+# formatted passed the local gate (osapi-io/gohai#790).
 test: linux-tune
     just react-build
     just go-test
+    just md-fmt-check
 
 # The checks of `just test`, which the shared go-test runs. In CI the quick
 # checks share one job; .github/workflows/go.yml names each slow check, and
