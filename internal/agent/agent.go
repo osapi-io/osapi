@@ -129,9 +129,10 @@ func (a *Agent) SetMeterProvider(
 // LastHeartbeatTime returns the timestamp of the last successful
 // heartbeat write. Returns zero time if no heartbeat has been written.
 func (a *Agent) LastHeartbeatTime() time.Time {
-	if t, ok := a.lastHeartbeatTime.Load().(time.Time); ok {
-		return t
+	if t := a.lastHeartbeatTime.Load(); t != nil {
+		return *t
 	}
+
 	return time.Time{}
 }
 

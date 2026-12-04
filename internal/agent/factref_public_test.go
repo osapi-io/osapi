@@ -133,12 +133,12 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			},
 		},
 		{
-			name:        "when os substitution returns error",
+			name:        "when os, which is not a fact key, is an unknown key",
 			params:      map[string]any{"os": "@fact.os"},
 			facts:       &job.FactsRegistration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "os fact not available",
+			errContains: `unknown fact key "os"`,
 		},
 		{
 			name: "when custom fact substitution",

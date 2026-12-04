@@ -432,26 +432,51 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "invalid duration in config",
+			name:          "an ack wait that does not parse is the error, not 0",
 			streamName:    "test-stream",
 			consumerName:  "test-consumer",
 			filterSubject: "jobs.query._any",
-			agentConsumer: config.AgentConsumer{
-				AckWait:           "invalid-duration",
-				BackOff:           []string{"invalid", "2s"},
-				MaxDeliver:        3,
-				MaxAckPending:     10,
-				ReplayPolicy:      "instant",
-				InactiveThreshold: "invalid",
+			agentConsumer: config.AgentConsumer{AckWait: "invalid-duration"},
+			setupMocks:    func() {},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "agent.consumer.ack_wait: time: invalid duration")
 			},
+		},
+		{
+			name:          "a back-off that does not parse is the error, not left out",
+			streamName:    "test-stream",
+			consumerName:  "test-consumer",
+			filterSubject: "jobs.query._any",
+			agentConsumer: config.AgentConsumer{AckWait: "30s", BackOff: []string{"invalid", "2s"}},
+			setupMocks:    func() {},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "agent.consumer.back_off: time: invalid duration")
+			},
+		},
+		{
+			name:          "an inactive threshold that does not parse is the error, not 0",
+			streamName:    "test-stream",
+			consumerName:  "test-consumer",
+			filterSubject: "jobs.query._any",
+			agentConsumer: config.AgentConsumer{AckWait: "30s", InactiveThreshold: "invalid"},
+			setupMocks:    func() {},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "agent.consumer.inactive_threshold: time: invalid duration")
+			},
+		},
+		{
+			name:          "empty durations are 0",
+			streamName:    "test-stream",
+			consumerName:  "test-consumer",
+			filterSubject: "jobs.query._any",
+			agentConsumer: config.AgentConsumer{ReplayPolicy: "instant"},
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Do(func(_ context.Context, _ string, cfg jetstream.ConsumerConfig) {
-						// Should have default AckWait (0) and only valid BackOff durations
 						s.Equal(time.Duration(0), cfg.AckWait)
 						s.Equal(time.Duration(0), cfg.InactiveThreshold)
-						s.Len(cfg.BackOff, 1) // Only valid "2s" should be included
+						s.Empty(cfg.BackOff)
 					}).
 					Return(nil)
 			},

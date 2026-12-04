@@ -130,7 +130,7 @@ func (a *Agent) Start() error {
 	a.startRenewal(a.ctx)
 
 	// Collect and publish system facts.
-	a.startFacts(a.ctx, a.machineID, a.currentHostname())
+	a.startFacts(a.ctx, a.machineID)
 
 	if pending {
 		a.logger.Info(
