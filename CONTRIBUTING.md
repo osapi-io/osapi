@@ -576,11 +576,16 @@ agree with the gate.
 
 ### How CI runs the tests
 
-`just test` runs the checks of `go_quick_checks` and `go_slow_checks` in the
-justfile, then the unit tests and the coverage gate. CI runs the same checks in
-parallel jobs (`.github/workflows/go.yml`). Thus a check that you add to a list
-runs on your machine and in CI. The recipes are in the shared `go` module of
-osapi-justfiles, and each Go repository of osapi-io has the same workflow:
+`just test` runs the checks of `go_quick_checks` and `go_slow_checks`, then the
+unit tests and the coverage gate. Each list is the shared checks of the `go`
+module, then the checks of this repository, which the justfile names in
+`go_extra_quick_checks` and `go_extra_slow_checks`. Add a check of this
+repository to an extra list, not to `go_quick_checks` or `go_slow_checks`, so
+that a check that the `go` module adds later runs here too. CI runs the same
+checks in parallel jobs (`.github/workflows/go.yml`). Thus a check that you add
+to a list runs on your machine and in CI. The recipes are in the shared `go`
+module of osapi-justfiles, and each Go repository of osapi-io has the same
+workflow:
 
 - `just go-ci-checks` prints the lists as a job matrix. The quick checks share
   one job, and each slow check is a job.
