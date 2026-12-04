@@ -79,9 +79,8 @@ func (a *Agent) currentFactsInterval() time.Duration {
 func (a *Agent) startFacts(
 	ctx context.Context,
 	machineID string,
-	hostname string,
 ) {
-	a.writeFacts(ctx, machineID, hostname)
+	a.writeFacts(ctx, machineID)
 
 	a.lifecycleMu.Lock()
 	interval := a.currentFactsInterval()
@@ -102,7 +101,7 @@ func (a *Agent) startFacts(
 				// The controller's config gave a new interval.
 				ticker.Reset(d)
 			case <-ticker.C:
-				a.writeFacts(ctx, machineID, hostname)
+				a.writeFacts(ctx, machineID)
 			}
 		}
 	}()
@@ -115,7 +114,6 @@ func (a *Agent) startFacts(
 func (a *Agent) writeFacts(
 	ctx context.Context,
 	machineID string,
-	hostname string,
 ) {
 	f, err := collectFactsFn()
 	if err != nil {
@@ -143,7 +141,7 @@ func (a *Agent) writeFacts(
 		a.factsLogger.Warn(
 			"failed to marshal facts",
 			slog.String("machine_id", machineID),
-			slog.String("hostname", hostname),
+			slog.String("hostname", a.currentHostname()),
 			slog.String("error", err.Error()),
 		)
 		return
@@ -154,7 +152,7 @@ func (a *Agent) writeFacts(
 		a.factsLogger.Warn(
 			"failed to write facts",
 			slog.String("machine_id", machineID),
-			slog.String("hostname", hostname),
+			slog.String("hostname", a.currentHostname()),
 			slog.String("key", key),
 			slog.String("error", err.Error()),
 		)

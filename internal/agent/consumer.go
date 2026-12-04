@@ -30,7 +30,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -245,11 +244,7 @@ func (a *Agent) consumerRecovered(
 func (a *Agent) consumersCondition() job.Condition {
 	a.consumerErrMu.Lock()
 	failed := len(a.consumerErrs)
-	names := make([]string, 0, failed)
-	for name := range a.consumerErrs {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(a.consumerErrs))
 	var reason string
 	if failed > 0 {
 		reason = fmt.Sprintf(
@@ -366,25 +361,52 @@ func (a *Agent) consumerNamePrefix() string {
 	return ""
 }
 
+// durationOf is s, the Go duration of the setting name, or 0 when s is
+// empty.
+func durationOf(
+	name string,
+	s string,
+) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", name, err)
+	}
+
+	return d, nil
+}
+
 // createConsumer creates a durable JetStream consumer for the agent.
 func (a *Agent) createConsumer(
 	ctx context.Context,
 	streamName, consumerName, filterSubject string,
 ) error {
-	// Parse AckWait duration from config
-	ackWait, _ := time.ParseDuration(a.appConfig.Agent.Consumer.AckWait)
-
-	// Parse BackOff durations from config
-	var backOff []time.Duration
-	for _, duration := range a.appConfig.Agent.Consumer.BackOff {
-		if d, err := time.ParseDuration(duration); err == nil {
-			backOff = append(backOff, d)
+	// A duration that does not parse is an error, not 0: 0 is no limit to
+	// NATS.
+	cfg := a.appConfig.Agent.Consumer
+	ackWait, err := durationOf("agent.consumer.ack_wait", cfg.AckWait)
+	if err != nil {
+		return err
+	}
+	backOff := make([]time.Duration, 0, len(cfg.BackOff))
+	for _, s := range cfg.BackOff {
+		d, err := durationOf("agent.consumer.back_off", s)
+		if err != nil {
+			return err
 		}
+		backOff = append(backOff, d)
 	}
 
 	// An idle consumer, such as one of a host that has a new machine ID,
 	// is removed by NATS after this time. Empty keeps it.
-	inactiveThreshold, _ := time.ParseDuration(a.appConfig.Agent.Consumer.InactiveThreshold)
+	inactiveThreshold, err := durationOf(
+		"agent.consumer.inactive_threshold", cfg.InactiveThreshold,
+	)
+	if err != nil {
+		return err
+	}
 
 	// Parse replay policy
 	var replayPolicy jetstream.ReplayPolicy

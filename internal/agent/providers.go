@@ -52,18 +52,22 @@ type hostEnv struct {
 	objects host.Objects
 }
 
+// host is the provider of the host's name, OS and uptime.
 func (e hostEnv) host() nodeHost.Provider {
 	return nodeHost.New()
 }
 
+// disk is the provider of the disk usage of the host.
 func (e hostEnv) disk() disk.Provider {
 	return disk.New()
 }
 
+// memory is the provider of the memory of the host.
 func (e hostEnv) memory() memory.Provider {
 	return memory.New()
 }
 
+// load is the provider of the load averages of the host.
 func (e hostEnv) load() load.Provider {
 	return load.New()
 }

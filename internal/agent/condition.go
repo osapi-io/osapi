@@ -60,6 +60,9 @@ func transitionTime(
 	return time.Now()
 }
 
+// evaluateMemoryPressure is the MemoryPressure condition of stats: true
+// when more than threshold percent of the memory is used. prev are the
+// conditions of the last heartbeat, for the time of the transition.
 func evaluateMemoryPressure(
 	stats *memory.Result,
 	threshold int,
@@ -85,6 +88,9 @@ func evaluateMemoryPressure(
 	return c
 }
 
+// evaluateHighLoad is the HighLoad condition of loadAvg: true when the
+// load of one minute is above cpuCount times multiplier. prev are the
+// conditions of the last heartbeat, for the time of the transition.
 func evaluateHighLoad(
 	loadAvg *load.Result,
 	cpuCount int,
@@ -108,6 +114,10 @@ func evaluateHighLoad(
 	return c
 }
 
+// evaluateDiskPressure is the DiskPressure condition of disks: true when a
+// disk has more than threshold percent used, with the first such disk as
+// the reason. prev are the conditions of the last heartbeat, for the time
+// of the transition.
 func evaluateDiskPressure(
 	disks []disk.Result,
 	threshold int,

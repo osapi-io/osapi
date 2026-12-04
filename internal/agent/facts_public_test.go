@@ -233,7 +233,6 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				context.Background(),
 				s.testAgent,
 				"test-machine-id",
-				"test-agent",
 			)
 			if tt.validateFunc != nil {
 				tt.validateFunc()
@@ -272,7 +271,7 @@ func (s *FactsPublicTestSuite) TestStartFactsRefresh() {
 			agent.SetDefaultFactsInterval(10 * time.Millisecond)
 
 			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id", "test-agent")
+			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
 
 			// Wait for at least one ticker refresh
 			time.Sleep(50 * time.Millisecond)
@@ -293,7 +292,7 @@ func (s *FactsPublicTestSuite) TestStartFactsReset() {
 		agent.SetDefaultFactsInterval(time.Hour)
 
 		ctx, cancel := context.WithCancel(context.Background())
-		agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id", "test-agent")
+		agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
 		agent.SendFactsReset(s.testAgent, 10*time.Millisecond)
 		time.Sleep(60 * time.Millisecond)
 		cancel()
@@ -356,7 +355,7 @@ func (s *FactsPublicTestSuite) TestStartFactsInterval() {
 			agent.SetAgentAppConfig(s.testAgent, cfg)
 
 			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id", "test-agent")
+			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
 
 			// Wait for at least one ticker refresh
 			time.Sleep(50 * time.Millisecond)
