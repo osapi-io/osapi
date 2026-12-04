@@ -22,6 +22,10 @@ import? '.just/remote/just.just'
 
 import? '.just/remote/react.just'
 
+# test/integration is the integration suite: it tests the whole system and
+# has no production file of its own, so go-test-name-check skips it.
+go_test_name_skip := "test/integration"
+
 # --- Fetch ---
 
 # List the recipes
