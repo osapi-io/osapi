@@ -401,17 +401,16 @@ func (suite *ThemePublicTestSuite) TestPrintJSON() {
 	)
 }
 
-// ThemePublicTestSuite holds the rows of a tree in a table: the tree lines
-// keep their spacing, and they are dim in any column.
-
-func (s *ThemePublicTestSuite) TestTreeCell() {
-	s.Equal("job.publish", ansi(cli.ExportRenderCell("SPAN", "job.publish")))
-	s.Equal("│  └─ job.process", ansi(cli.ExportRenderCell("SPAN", "│  └─ job.process")))
-	s.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")), "a tree in any column")
-	s.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")), "spaces alone are no tree")
+// TestTreeCell holds the rows of a tree in a table: the tree lines keep
+// their spacing, and they are dim in any column.
+func (suite *ThemePublicTestSuite) TestTreeCell() {
+	suite.Equal("job.publish", ansi(cli.ExportRenderCell("SPAN", "job.publish")))
+	suite.Equal("│  └─ job.process", ansi(cli.ExportRenderCell("SPAN", "│  └─ job.process")))
+	suite.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")), "a tree in any column")
+	suite.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")), "spaces alone are no tree")
 }
 
-func (s *ThemePublicTestSuite) TestTreeSpacingIsKept() {
+func (suite *ThemePublicTestSuite) TestTreeSpacingIsKept() {
 	out := cli.Capture(func() {
 		cli.PrintCompactTable([]cli.Section{{
 			Title:     "Spans",
@@ -422,9 +421,9 @@ func (s *ThemePublicTestSuite) TestTreeSpacingIsKept() {
 	})
 
 	plain := ansi(out)
-	s.Contains(plain, "│     └─ file.write")
-	s.Contains(plain, "a b", "other cells are still flattened")
-	s.Contains(plain, "two lines")
+	suite.Contains(plain, "│     └─ file.write")
+	suite.Contains(plain, "a b", "other cells are still flattened")
+	suite.Contains(plain, "two lines")
 }
 
 // ansi drops the color codes of s.
