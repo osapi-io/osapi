@@ -30,13 +30,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	templateMocks "github.com/osapi-io/osapi/internal/templates/mocks"
-
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/templates"
+	templateMocks "github.com/osapi-io/osapi/internal/templates/mocks"
 )
 
 // SeedPublicTestSuite tests the exported SeedSystemTemplates function.

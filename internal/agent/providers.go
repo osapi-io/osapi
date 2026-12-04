@@ -23,13 +23,11 @@ package agent
 import (
 	"log/slog"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-
-	"github.com/osapi-io/osapi/internal/provider"
-
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"

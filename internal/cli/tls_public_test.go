@@ -34,12 +34,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/internal/tlspolicy"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/tlspolicy"
 )
 
 type TLSPublicTestSuite struct {

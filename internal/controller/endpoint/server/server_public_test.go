@@ -29,8 +29,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 
@@ -40,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var signingKey = authtoken.Key{ID: "test", Secret: "test-signing-key-for-the-endpoint-server"}

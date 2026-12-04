@@ -35,8 +35,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // ErrNotFound is returned when the backend has no trace with the ID. The

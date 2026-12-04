@@ -26,8 +26,6 @@ import (
 	"errors"
 	"testing"
 
-	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
-
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -37,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 )
 
 const path = "/etc/osapi/example.conf"

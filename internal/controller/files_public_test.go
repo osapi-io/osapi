@@ -25,15 +25,13 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/templates"
-
 	"github.com/nats-io/nats.go/jetstream"
-
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
+	"github.com/osapi-io/osapi/internal/templates"
 )
 
 type FilesPublicTestSuite struct {

@@ -37,12 +37,12 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
-	"go.uber.org/mock/gomock"
 )
 
 type AuditMiddlewarePublicTestSuite struct {

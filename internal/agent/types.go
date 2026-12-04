@@ -27,14 +27,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nats-io/nats.go/jetstream"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	natsclient "github.com/osapi-io/nats-client/pkg/client"
-
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/config"
@@ -47,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // NATSClient is the access to NATS that the agent uses itself: the core

@@ -24,11 +24,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 type RulePublicTestSuite struct {

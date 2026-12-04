@@ -29,22 +29,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
-	"github.com/osapi-io/osapi/internal/natscallout"
 
 	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/internal/controller/jointoken"
-
-	"github.com/avfs/avfs/vfs/osfs"
-
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
+	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/natscallout"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/pki"

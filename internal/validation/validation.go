@@ -31,14 +31,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
 	"github.com/go-playground/validator/v10"
 	cronparser "github.com/robfig/cron/v3"
 
 	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var instance = validator.New()

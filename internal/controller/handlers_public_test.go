@@ -26,8 +26,6 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/telemetry/traces"
-
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -36,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

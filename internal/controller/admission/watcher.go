@@ -30,15 +30,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
+	"github.com/nats-io/nats.go"
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
-
-	"github.com/nats-io/nats.go"
-
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // marshalFn is the JSON marshal function (injectable for testing).

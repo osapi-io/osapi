@@ -25,9 +25,8 @@ import (
 	"crypto/ed25519"
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
-	"github.com/osapi-io/osapi/internal/pki"
-
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 // Deps is what the agent group's handlers use. The controller gives it at

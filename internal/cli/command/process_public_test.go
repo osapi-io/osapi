@@ -27,13 +27,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/cli/command/mocks"
-	"go.uber.org/mock/gomock"
-
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/cli/command/mocks"
 )
 
 type ProcessPublicTestSuite struct {

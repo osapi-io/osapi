@@ -24,10 +24,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 )
 

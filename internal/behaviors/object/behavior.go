@@ -25,9 +25,8 @@ package object
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // unit is the object of the examples: a systemd unit, uploaded raw.

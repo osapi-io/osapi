@@ -25,17 +25,16 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
-	netplanmocks "github.com/osapi-io/osapi/internal/behaviors/netplan/mocks"
-	"go.uber.org/mock/gomock"
-
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	netplanmocks "github.com/osapi-io/osapi/internal/behaviors/netplan/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/route"
 )
 

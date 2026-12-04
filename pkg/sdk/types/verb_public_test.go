@@ -23,8 +23,9 @@ package types_test
 import (
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type VerbPublicTestSuite struct {

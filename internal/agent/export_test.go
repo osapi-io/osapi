@@ -30,12 +30,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/secret/seal"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/behavior"
-
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/cpu"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/hostname"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/initd"
@@ -43,18 +42,12 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/packagemgr"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/virtualization"
-
-	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
-
-	"github.com/avfs/avfs"
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/osapi-io/osapi/internal/agent/identity"
+	"github.com/osapi-io/osapi/internal/behavior"
 	behaviorHost "github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
@@ -65,6 +58,8 @@ import (
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	memProv "github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/secret/seal"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ExportProcessJobOperation exposes the private processJobOperation method for testing.

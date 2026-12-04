@@ -25,33 +25,25 @@ import (
 	"log/slog"
 	"os"
 
-	natsclient "github.com/osapi-io/nats-client/pkg/client"
-
-	"github.com/osapi-io/osapi/internal/controller/admission"
-
-	"github.com/osapi-io/osapi/internal/templates"
-
-	"github.com/osapi-io/osapi/internal/controller/api"
-
 	"github.com/avfs/avfs"
-
-	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
-	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
-	"github.com/osapi-io/osapi/internal/secret/vault"
-
-	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
-
-	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
-
 	"github.com/labstack/echo/v5"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controller/admission"
+	"github.com/osapi-io/osapi/internal/controller/api"
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
+	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
+	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/templates"
 )
 
 // ExportNewMetricsProvider calls newMetricsProvider.

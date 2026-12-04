@@ -27,10 +27,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // ensure StreamStore implements Store at compile time.

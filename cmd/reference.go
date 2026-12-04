@@ -25,12 +25,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/cli"
-
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	behaviorcommand "github.com/osapi-io/osapi/internal/behavior/command"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/chain"

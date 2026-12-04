@@ -25,13 +25,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-
 	"github.com/spf13/cobra"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
+	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 )
 
 // The layers that make a command.

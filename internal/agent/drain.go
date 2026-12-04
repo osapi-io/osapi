@@ -26,9 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // checkDrainFlag checks the drain flag via the job client. Drain flags

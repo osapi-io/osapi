@@ -28,9 +28,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/initsys"
-
 	"gopkg.in/yaml.v3"
+
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // The files of the service on each platform, and the name of the service.

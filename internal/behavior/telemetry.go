@@ -29,14 +29,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Every method call gets the same telemetry, written here once so a behavior

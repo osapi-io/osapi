@@ -39,11 +39,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
-
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 // prefix is the prefix of a token's key in the enrollment bucket.

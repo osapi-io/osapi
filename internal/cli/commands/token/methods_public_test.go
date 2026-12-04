@@ -26,21 +26,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
-
 	// The endpoint groups declare their permissions, as in the binary.
 	"github.com/osapi-io/osapi/internal/cli/commands/token/mocks"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var (

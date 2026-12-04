@@ -26,11 +26,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	"github.com/osapi-io/osapi/internal/config"
 )

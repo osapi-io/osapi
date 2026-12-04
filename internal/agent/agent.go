@@ -39,9 +39,8 @@ import (
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
-	"github.com/osapi-io/osapi/internal/telemetry/process"
-
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
+	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
 
 // New creates a new agent instance.

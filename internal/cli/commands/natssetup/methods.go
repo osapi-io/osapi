@@ -25,7 +25,6 @@ import (
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 )

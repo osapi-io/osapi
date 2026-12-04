@@ -27,10 +27,7 @@ import (
 	"strings"
 	"testing"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/spf13/cobra"
-
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
@@ -40,8 +37,10 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/cli"
+	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 

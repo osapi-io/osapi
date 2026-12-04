@@ -27,14 +27,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
-	"go.uber.org/mock/gomock"
-
 	"github.com/avfs/avfs"
 	"github.com/stretchr/testify/suite"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 )
 

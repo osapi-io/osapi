@@ -43,7 +43,6 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/telemetry/httplog"
-
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 )
 

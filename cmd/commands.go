@@ -29,42 +29,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
-	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
-	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
-	"github.com/osapi-io/osapi/internal/cli/commands/pkilist"
-	osapiexec "github.com/osapi-io/osapi/internal/exec"
-
-	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/internal/controller/certrotation"
-	"github.com/osapi-io/osapi/internal/controller/jointoken"
-
-	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/cli/commands/chain"
-
 	"github.com/avfs/avfs/vfs/osfs"
-
 	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/agent/identity"
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
-
+	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
 	// The generated command groups register themselves in their init.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all/gen"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
+	"github.com/osapi-io/osapi/internal/cli/commands/chain"
 	"github.com/osapi-io/osapi/internal/cli/commands/clidocs"
 	"github.com/osapi-io/osapi/internal/cli/commands/commanddsl"
 	configcmd "github.com/osapi-io/osapi/internal/cli/commands/config"
@@ -75,6 +58,9 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/natsperms"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
+	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
+	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
+	"github.com/osapi-io/osapi/internal/cli/commands/pkilist"
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
@@ -82,12 +68,18 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	osapiexec "github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/skills"
+	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The commands of the local groups, which run in the CLI with no API, go

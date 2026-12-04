@@ -26,13 +26,12 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/cli/commands/natsserver/mocks"
-	"go.uber.org/mock/gomock"
-
 	"github.com/stretchr/testify/suite"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	"github.com/osapi-io/osapi/internal/cli/commands/natsserver/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 )

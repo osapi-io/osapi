@@ -27,9 +27,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
-
 	"github.com/stretchr/testify/suite"
+	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"

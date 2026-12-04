@@ -26,12 +26,11 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd/mocks"
+	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/stretchr/testify/suite"
-
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 )

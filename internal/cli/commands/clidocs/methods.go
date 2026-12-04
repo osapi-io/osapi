@@ -31,10 +31,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
-
-	"github.com/osapi-io/osapi/internal/guide"
-
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/guide"
 )
 
 // The directories of the generated pages, under the root of the repository.

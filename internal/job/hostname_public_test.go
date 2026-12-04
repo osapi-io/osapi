@@ -24,16 +24,14 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/provider/gohaitest"
-
 	"github.com/avfs/avfs/vfs/memfs"
-
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/job"
 	hostnamemocks "github.com/osapi-io/osapi/internal/job/mocks/hostname"
+	"github.com/osapi-io/osapi/internal/provider/gohaitest"
 )
 
 type HostnamePublicTestSuite struct {

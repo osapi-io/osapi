@@ -27,16 +27,14 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
-
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"

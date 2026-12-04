@@ -31,13 +31,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // maxAuditBodyBytes bounds what the middleware will read of a request body. A

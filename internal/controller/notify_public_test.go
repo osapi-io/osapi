@@ -26,14 +26,13 @@ import (
 	"testing"
 	"time"
 
-	notifymocks "github.com/osapi-io/osapi/internal/controller/notify/mocks"
-
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	notifymocks "github.com/osapi-io/osapi/internal/controller/notify/mocks"
 )
 
 type NotifyPublicTestSuite struct {

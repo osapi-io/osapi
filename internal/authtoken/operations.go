@@ -24,9 +24,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/dsl"
-
 	"gopkg.in/yaml.v3"
+
+	"github.com/osapi-io/osapi/internal/dsl"
 )
 
 // methods are the keys of a path item that are operations.

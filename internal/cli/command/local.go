@@ -29,10 +29,8 @@ import (
 	"sync"
 
 	"github.com/osapi-io/osapi/internal/settings"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // LocalGroup is a group of local commands: commands that run in the CLI

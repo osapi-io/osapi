@@ -27,8 +27,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -39,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var signingKey = authtoken.Key{ID: "test", Secret: "test-signing-key-for-the-health-group"}

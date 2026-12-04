@@ -24,10 +24,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsauth"
 )

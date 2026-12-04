@@ -31,16 +31,13 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/gohai/pkg/gohai/source"
-
-	"github.com/osapi-io/osapi/internal/provider"
-
 	"github.com/avfs/avfs"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/provider"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrCommandDisabled is the refusal of a command that a caller supplies, such

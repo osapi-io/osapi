@@ -28,8 +28,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -40,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry/mocks"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 const (

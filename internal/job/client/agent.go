@@ -31,17 +31,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
-	"go.opentelemetry.io/otel/attribute"
-
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // HasJobResponse reports whether this agent has already written a response

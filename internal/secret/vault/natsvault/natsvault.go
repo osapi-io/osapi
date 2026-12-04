@@ -35,13 +35,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
-
-	"github.com/nats-io/nats.go/jetstream"
-
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // TypeName is the name of the type, as the type of a vault names it.

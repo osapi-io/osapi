@@ -27,7 +27,6 @@ package endpointdsl
 import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
-
 	// Each endpoint group registers itself, so these commands read them.
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 )

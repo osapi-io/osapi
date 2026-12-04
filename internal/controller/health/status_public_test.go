@@ -29,8 +29,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -39,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/health"
 	healthmocks "github.com/osapi-io/osapi/internal/controller/health/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type HealthStatusGetPublicTestSuite struct {

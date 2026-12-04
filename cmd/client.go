@@ -26,20 +26,19 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 
+	// Every behavior with a CLI registers its generated commands.
+	_ "github.com/osapi-io/osapi/internal/behaviors/all/gen"
 	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
-
-	// Every behavior with a CLI registers its generated commands.
-	_ "github.com/osapi-io/osapi/internal/behaviors/all/gen"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 var (

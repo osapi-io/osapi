@@ -24,8 +24,8 @@ import (
 	"context"
 
 	"github.com/avfs/avfs"
-	"github.com/osapi-io/osapi/internal/audit"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 )
 

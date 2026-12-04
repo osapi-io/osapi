@@ -39,10 +39,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
@@ -51,6 +48,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type AllPublicTestSuite struct {

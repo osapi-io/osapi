@@ -26,12 +26,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type AuthTokenPublicTestSuite struct {

@@ -24,12 +24,11 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/validation/rule"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Runs are the runs of the examples of a behavior, with the calls that each

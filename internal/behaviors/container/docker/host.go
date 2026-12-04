@@ -30,14 +30,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	gohaidocker "github.com/osapi-io/gohai/pkg/gohai/collectors/docker"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // cli reads the containers through gohai's docker collector, and changes

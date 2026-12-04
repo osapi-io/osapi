@@ -26,12 +26,11 @@ import (
 	"strings"
 	"testing"
 
-	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
-
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 )
 
 type ProvidersPublicTestSuite struct {

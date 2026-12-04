@@ -27,10 +27,9 @@ import (
 	"crypto/ed25519"
 	"time"
 
-	natsclient "github.com/osapi-io/nats-client/pkg/client"
-
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 )
 
 // PendingAgent represents an agent awaiting enrollment acceptance.

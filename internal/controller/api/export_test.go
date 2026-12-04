@@ -26,12 +26,11 @@ import (
 	"net"
 	"os"
 
-	"github.com/osapi-io/osapi/internal/config"
-
 	"github.com/labstack/echo/v5"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/config"
 )
 
 // ExportAuditMiddleware exposes the private auditMiddleware for testing,

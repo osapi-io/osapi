@@ -28,11 +28,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/nats-io/nats.go"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
