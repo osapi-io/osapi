@@ -20,10 +20,33 @@
 package cmd
 
 import (
+	"io/fs"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
+	"unicode"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/skills"
+	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 )
+
+type RootTestSuite struct {
+	suite.Suite
+}
+
+func TestRootTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(RootTestSuite))
+}
 
 // TestSkipConfig: a command that reads no config is matched by its path,
 // so osapi client agent config, a command of the API, reads the config and
@@ -42,6 +65,294 @@ func TestSkipConfig(t *testing.T) {
 		os.Args = append([]string{"osapi"}, strings.Fields(args)...)
 		if got := skipConfig(); got != want {
 			t.Errorf("osapi %s: skipConfig is %v, want %v", args, got, want)
+		}
+	}
+}
+
+// describers are the groups of a part of osapi-io that describes itself:
+// each DSL, the Go SDK and gohai's collectors. CONTRIBUTING.md of the specs
+// says each has the same four commands.
+var describers = []string{
+	"dsl behavior", "dsl endpoint", "dsl command", "dsl chain", "sdk", "agent collector", "config",
+}
+
+// TestFourCommands: each group that describes a part of osapi-io has list,
+// get, spec get and validate, each with --json, so a person or an agent
+// reads each part the same way.
+func (s *RootTestSuite) TestFourCommands() {
+	for _, g := range describers {
+		for _, sub := range []string{"list", "get", "spec get", "validate"} {
+			path := strings.Fields(g + " " + sub)
+			c, rest, err := rootCmd.Find(path)
+			s.Require().NoError(err, "osapi %s", strings.Join(path, " "))
+			s.Empty(rest)
+			s.Equal(path[len(path)-1], c.Name(), "osapi %s is a command", strings.Join(path, " "))
+			s.NotNil(c.Flag("json"), "osapi %s has --json", strings.Join(path, " "))
+		}
+	}
+}
+
+// TestEveryCommand: the help of every command is held to one style, whether
+// a person wrote it or a definition made it: the one line and each flag's
+// help start with a capital letter and have no period at the end, as
+// cobra's own lines have none. The long help is sentences.
+func (s *RootTestSuite) TestEveryCommand() {
+	// The root is a closed list: each word under it is one of
+	// command.RootGroups, with its purpose as its help. help and completion
+	// are cobra's own.
+	for _, c := range rootCmd.Commands() {
+		if c.Name() == "help" || c.Name() == "completion" {
+			continue
+		}
+		r, ok := command.Root(c.Name())
+		s.Truef(ok, "osapi %s: %q is not a word of command.RootGroups", c.Name(), c.Name())
+		s.Equalf(
+			r.Purpose,
+			c.Short,
+			"osapi %s: the help is the purpose in command.RootGroups",
+			c.Name(),
+		)
+	}
+
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		path := c.CommandPath()
+		if c.Name() == "help" || c.Name() == "completion" || c.Hidden {
+			return
+		}
+		s.styled(path, "short help", c.Short)
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if f.Name != "help" && !f.Hidden {
+				s.styled(path+" --"+f.Name, "flag help", f.Usage)
+			}
+		})
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(rootCmd)
+}
+
+// TestCommandShape holds each command under osapi client, and each command
+// of a local group, to <resource> <verb>, with the verbs and actions of the
+// command layer, each word of the root to command.RootGroups, and each flag's help to its own words: a required flag is
+// marked by MarkFlagRequired, which --help shows, not by its text.
+func (s *RootTestSuite) TestCommandShape() {
+	client, _, err := rootCmd.Find([]string{"client"})
+	s.Require().NoError(err)
+	roots := make([]*cobra.Command, 0, 1+len(command.All()))
+	roots = append(roots, client)
+	s.Require().NotEmpty(command.All())
+	for _, g := range command.All() {
+		// A flat group adds no word: each of its commands is under its
+		// parent, so each is a root of the walk.
+		if g.Flat {
+			for _, m := range g.Methods {
+				c, _, err := rootCmd.Find(append(g.CommandPath(), m.Name))
+				s.Require().NoError(err)
+				roots = append(roots, c)
+			}
+
+			continue
+		}
+		c, _, err := rootCmd.Find(g.CommandPath())
+		s.Require().NoError(err)
+		roots = append(roots, c)
+	}
+
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if c.Name() == "help" || c.Hidden {
+			return
+		}
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			s.NotContainsf(
+				f.Usage,
+				"(required",
+				"%s --%s: say that a flag is required with MarkFlagRequired",
+				c.CommandPath(),
+				f.Name,
+			)
+		})
+		if len(c.Commands()) == 0 && c.Runnable() && c.Parent() == rootCmd {
+			r, _ := command.Root(c.Name())
+			s.Truef(r.Leaf,
+				"%s: %q is not a leaf of command.RootGroups, for a command of the root",
+				c.CommandPath(), c.Name())
+		} else if len(c.Commands()) == 0 && c.Runnable() {
+			s.Truef(command.Verbs[c.Name()] || command.Actions[c.Name()],
+				"%s: %q is not a verb; a command is <resource> <verb>, such as agent facts list",
+				c.CommandPath(), c.Name())
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	for _, r := range roots {
+		walk(r)
+	}
+}
+
+// styled fails on text that is empty, starts with a small letter, or ends
+// with a period.
+func (s *RootTestSuite) styled(
+	where string,
+	what string,
+	text string,
+) {
+	if text == "" {
+		s.Failf("empty", "%s: %s is empty", where, what)
+
+		return
+	}
+	first := []rune(text)[0]
+	s.Falsef(unicode.IsLower(first), "%s: %s starts with a small letter: %q", where, what, text)
+	s.Falsef(strings.HasSuffix(text, "."), "%s: %s ends with a period: %q", where, what, text)
+}
+
+// TestNamesUnique: no two commands under one parent have one name.
+// Cobra runs the first of them and hides the other: when a definition's
+// group goes Under a command written by hand that AttachLocal is not given,
+// the definition makes a second command of that name, and each command
+// under the hand-written one is gone.
+func (s *RootTestSuite) TestNamesUnique() {
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		seen := map[string]bool{}
+		for _, sub := range c.Commands() {
+			s.False(seen[sub.Name()], "%s has two %s commands", c.CommandPath(), sub.Name())
+			seen[sub.Name()] = true
+			walk(sub)
+		}
+	}
+	walk(rootCmd)
+}
+
+// TestEveryBehaviorCommandIsAttached finds each behavior command in the
+// binary's own tree. The behaviors' generated commands register through
+// the import of internal/behaviors/all/gen in client.go: without it they
+// are in no tree, and a test in their own package still passes.
+func (s *RootTestSuite) TestEveryBehaviorCommandIsAttached() {
+	for _, b := range behavior.All() {
+		if !b.CLI {
+			continue
+		}
+		for _, m := range b.Methods {
+			words := strings.Fields(b.Command(m))[1:]
+			found, _, err := rootCmd.Find(words)
+			s.Require().NoError(err, b.Command(m))
+			s.Equal(m.Name, found.Name(), "%s is not in the tree", b.Command(m))
+		}
+	}
+}
+
+// userSkillsText is the text of each skill that a user installs.
+func userSkillsText(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	err := fs.WalkDir(skills.Installed(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(skills.Installed(), p)
+		b.Write(data)
+
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return b.String()
+}
+
+// groups is the path of each command that has commands under it, below root.
+func groups(c *cobra.Command, out map[string]bool) {
+	for _, sub := range c.Commands() {
+		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
+			continue
+		}
+		if sub.HasSubCommands() {
+			out[strings.TrimPrefix(sub.CommandPath(), "osapi ")] = true
+			groups(sub, out)
+		}
+	}
+}
+
+// taughtAsASet are the groups whose commands a skill teaches through a
+// catalog of the binary, not one by one, and why.
+var taughtAsASet = map[string]string{
+	"client node": "behaviors: osapi dsl behavior list|get reads each one's definition, " +
+		"and the osapi skill routes to it",
+	"dsl": "authoring osapi: the dev skills teach it, to a person with the source",
+}
+
+// TestSkillsTeachEachGroup: each command group is named by a skill that a
+// user installs, or is under a group that a catalog teaches, so a person with
+// only the binary can learn it (osapi-io/osapi#1473).
+func TestSkillsTeachEachGroup(t *testing.T) {
+	text := userSkillsText(t)
+	all := map[string]bool{}
+	groups(rootCmd, all)
+	var missing []string
+	for g := range all {
+		if strings.Contains(text, "osapi "+g) || inSet(g) {
+			continue
+		}
+		missing = append(missing, g)
+	}
+	sort.Strings(missing)
+	for _, g := range missing {
+		t.Errorf("osapi %s: no skill that a user installs names it; add it to a reference of "+
+			"osapi-operations or osapi, with its --json use", g)
+	}
+	for set := range taughtAsASet {
+		if !strings.Contains(text, "osapi "+set) {
+			t.Errorf("osapi %s: a skill must teach the set", set)
+		}
+	}
+}
+
+// inSet is whether g is under a group that a catalog teaches.
+func inSet(
+	g string,
+) bool {
+	for set := range taughtAsASet {
+		if strings.HasPrefix(g, set+" ") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestSkillsTeachTheSDK: the SDK skill teaches each service from the SDK's
+// catalog, and each service in it has a doc to teach.
+func TestSkillsTeachTheSDK(t *testing.T) {
+	text := userSkillsText(t)
+	for _, c := range []string{"osapi sdk list", "osapi sdk get"} {
+		if !strings.Contains(text, c) {
+			t.Errorf("the osapi-sdk skill must teach %s, the catalog of each service", c)
+		}
+	}
+	for _, svc := range sdkclient.Services() {
+		if strings.TrimSpace(svc.Doc) == "" {
+			t.Errorf("SDK service %s has no doc in the catalog", svc.Name)
+		}
+	}
+}
+
+// repoPath is a path into osapi's repository, which a user does not have.
+var repoPath = regexp.MustCompile(
+	`(^|[\s(\x60])(internal|cmd|test|ui/src|docs/docs)/[\w./-]+|\.go\b`,
+)
+
+// TestSkillsPointAtNoSource: a skill that a user installs names no file of
+// the repository: a Go import path is the only path it has.
+func TestSkillsPointAtNoSource(t *testing.T) {
+	for _, line := range strings.Split(userSkillsText(t), "\n") {
+		if repoPath.MatchString(line) {
+			t.Errorf("a user skill points at the source: %q", strings.TrimSpace(line))
 		}
 	}
 }

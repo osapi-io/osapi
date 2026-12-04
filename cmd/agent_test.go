@@ -29,21 +29,21 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 )
 
-// KeyDirsTestSuite holds that the agent keeps its keys in a directory of its
+// AgentTestSuite holds that the agent keeps its keys in a directory of its
 // own. A default of /etc/osapi/pki, the controller's and the NATS server's,
 // made an agent that had keys there from an older install sign with them,
 // so the controller refused each of its results (osapi-io/osapi#1393).
-type KeyDirsTestSuite struct {
+type AgentTestSuite struct {
 	suite.Suite
 }
 
-func (s *KeyDirsTestSuite) TestAgentKeyDirIsItsOwn() {
+func (s *AgentTestSuite) TestAgentKeyDirIsItsOwn() {
 	s.Equal("/etc/osapi/pki/agent", agentcmd.Defaults.PKI.KeyDir,
 		"the docs and existing agents use this directory")
 	s.NotEqual(controllercmd.Defaults.PKI.KeyDir, agentcmd.Defaults.PKI.KeyDir)
 	s.NotEqual(natsserver.Defaults.Server.KeyDir, agentcmd.Defaults.PKI.KeyDir)
 }
 
-func TestKeyDirsTestSuite(t *testing.T) {
-	suite.Run(t, new(KeyDirsTestSuite))
+func TestAgentTestSuite(t *testing.T) {
+	suite.Run(t, new(AgentTestSuite))
 }
