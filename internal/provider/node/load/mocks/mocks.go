@@ -40,7 +40,7 @@ func NewDefaultMockProvider(
 	mock := NewMockProvider(ctrl)
 
 	mock.EXPECT().
-		GetAverageStats().
+		GetAverageStats(gomock.Any()).
 		Return(&load.Result{
 			Load1:  1.0,
 			Load5:  0.5,

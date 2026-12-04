@@ -41,10 +41,10 @@ func NewDefaultMockProvider(
 ) *MockProvider {
 	mock := NewMockProvider(ctrl)
 
-	mock.EXPECT().GetUptime().Return(time.Hour*5, nil).AnyTimes()
-	mock.EXPECT().GetHostname().Return("default-hostname", nil).AnyTimes()
+	mock.EXPECT().GetUptime(gomock.Any()).Return(time.Hour*5, nil).AnyTimes()
+	mock.EXPECT().GetHostname(gomock.Any()).Return("default-hostname", nil).AnyTimes()
 
-	mock.EXPECT().GetOSInfo().Return(&host.Result{
+	mock.EXPECT().GetOSInfo(gomock.Any()).Return(&host.Result{
 		Distribution: "Ubuntu",
 		Version:      "24.04",
 	}, nil).AnyTimes()

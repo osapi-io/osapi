@@ -20,17 +20,20 @@
 
 package host
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Provider implements the methods to interact with various Host components.
 type Provider interface {
 	// GetUptime retrieves the system uptime.
-	GetUptime() (time.Duration, error)
+	GetUptime(ctx context.Context) (time.Duration, error)
 	// GetHostname retrieves the hostname of the system.
-	GetHostname() (string, error)
+	GetHostname(ctx context.Context) (string, error)
 	// GetOSInfo retrieves information about the operating system, including the
 	// distribution name and version.
-	GetOSInfo() (*Result, error)
+	GetOSInfo(ctx context.Context) (*Result, error)
 }
 
 // Result represents the operating system information.

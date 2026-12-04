@@ -23,10 +23,11 @@ package disk
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/filesystem"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+
+	"github.com/osapi-io/osapi/internal/provider/node/collected"
 )
 
 var _ Provider = (*Gohai)(nil)
@@ -53,13 +54,16 @@ func New() *Gohai {
 // GetLocalUsageStats is the total, used and free bytes of each local
 // disk's mount. A mount without sizes, such as one that df cannot read,
 // is left out.
-func (g *Gohai) GetLocalUsageStats() ([]Result, error) {
-	got, err := filesystem.NewWith(g.Sources).Collect(context.Background(), nil)
+func (g *Gohai) GetLocalUsageStats(
+	ctx context.Context,
+) ([]Result, error) {
+	got, err := filesystem.NewWith(g.Sources).Collect(ctx, nil)
+	info, err := collected.As[filesystem.Info](got, err, "disk usage")
 	if err != nil {
-		return nil, fmt.Errorf("get disk usage: %w", err)
+		return nil, err
 	}
 	out := []Result{}
-	for _, m := range got.(*filesystem.Info).Mounts {
+	for _, m := range info.Mounts {
 		if m.Device == "" || !localTypes[m.Type] || m.Total == 0 {
 			continue
 		}

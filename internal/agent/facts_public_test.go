@@ -172,7 +172,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			setupMock: func() {
 				last := &job.FactsRegistration{Architecture: "arm64", CPUCount: 8}
 				agent.SetAgentCachedFacts(s.testAgent, last)
-				agent.SetCollectFactsFn(func() (*gohai.Facts, error) {
+				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return nil, errors.New("collect failed")
 				})
 				// No KVPut: the bucket keeps the last facts.
@@ -189,7 +189,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			setupMock: func() {
 				agent.SetAgentCachedFacts(s.testAgent, nil)
 				agent.SetFactsBucket(s.testAgent, "")
-				agent.SetCollectFactsFn(func() (*gohai.Facts, error) {
+				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return &gohai.Facts{}, nil
 				})
 			},
@@ -203,7 +203,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		{
 			name: "when a collector failed its fields stay empty",
 			setupMock: func() {
-				agent.SetCollectFactsFn(func() (*gohai.Facts, error) {
+				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return &gohai.Facts{}, nil
 				})
 				s.mockFactsKV.EXPECT().
@@ -242,7 +242,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 }
 
 func (s *FactsPublicTestSuite) TestCollectFacts() {
-	f, err := agent.ExportCollectFacts()
+	f, err := agent.ExportCollectFacts(context.Background())
 	s.Require().NoError(err, "gohai collects this host's facts")
 	s.NotNil(f.Kernel)
 }

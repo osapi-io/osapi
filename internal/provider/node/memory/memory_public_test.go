@@ -21,6 +21,7 @@
 package memory_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -43,7 +44,7 @@ func (s *MemoryPublicTestSuite) TestGetStats() {
 	g := &memory.Gohai{Sources: gohaitest.Linux(s.T(), map[string]string{
 		"/proc/meminfo": "MemTotal: 4096 kB\nMemFree: 1024 kB\nMemAvailable: 2048 kB\nCached: 512 kB\nSReclaimable: 0 kB\n",
 	}, nil)}
-	got, err := g.GetStats()
+	got, err := g.GetStats(context.Background())
 	s.Require().NoError(err)
 	s.Equal(
 		&memory.Result{
@@ -55,7 +56,9 @@ func (s *MemoryPublicTestSuite) TestGetStats() {
 		got,
 	)
 
-	_, err = (&memory.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetStats()
+	_, err = (&memory.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetStats(
+		context.Background(),
+	)
 	s.ErrorContains(err, "get memory")
 
 	s.NotNil(memory.New())
