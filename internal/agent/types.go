@@ -241,8 +241,9 @@ type Agent struct {
 	jobsActive    metric.Int64UpDownCounter
 	jobDuration   metric.Float64Histogram
 
-	// lastHeartbeatTime stores time.Time of the last successful heartbeat write.
-	lastHeartbeatTime atomic.Value
+	// lastHeartbeatTime is the time of the last successful heartbeat write,
+	// nil before the first.
+	lastHeartbeatTime atomic.Pointer[time.Time]
 }
 
 // JobContext contains the context and data for a single job execution.

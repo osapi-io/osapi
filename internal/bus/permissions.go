@@ -21,6 +21,7 @@
 package bus
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -138,7 +139,7 @@ func RolePermissions(
 }
 
 // ErrRole is a role that osapi does not have.
-var ErrRole = fmt.Errorf("no such role")
+var ErrRole = errors.New("no such role")
 
 // infra is the name of each stream and bucket of osapi under a namespace.
 type infra struct {

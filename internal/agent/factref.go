@@ -150,8 +150,6 @@ func lookupFact(
 			return "", fmt.Errorf("architecture not set")
 		}
 		return f.Architecture, nil
-	case "os":
-		return "", fmt.Errorf("os fact not available in FactsRegistration")
 	case facts.KeyKernel:
 		if f.KernelVersion == "" {
 			return "", fmt.Errorf("kernel version not set")

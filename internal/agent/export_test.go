@@ -236,9 +236,8 @@ func ExportWriteFacts(
 	ctx context.Context,
 	a *Agent,
 	machineID string,
-	hostname string,
 ) {
-	a.writeFacts(ctx, machineID, hostname)
+	a.writeFacts(ctx, machineID)
 }
 
 // ExportStartFacts exposes the private startFacts method for testing.
@@ -246,9 +245,8 @@ func ExportStartFacts(
 	ctx context.Context,
 	a *Agent,
 	machineID string,
-	hostname string,
 ) {
-	a.startFacts(ctx, machineID, hostname)
+	a.startFacts(ctx, machineID)
 }
 
 // ExportFactsKey exposes the private factsKey function for testing.

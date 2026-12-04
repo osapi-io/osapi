@@ -298,7 +298,8 @@ func (a *Agent) writeRegistration(
 			slog.String("error", err.Error()),
 		)
 	} else {
-		a.lastHeartbeatTime.Store(time.Now())
+		now := time.Now()
+		a.lastHeartbeatTime.Store(&now)
 	}
 }
 
