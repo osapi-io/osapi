@@ -27,9 +27,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/agent/identity"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // getIdentityFn dispatches to the identity resolution function.

@@ -28,14 +28,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type StreamStorePublicTestSuite struct {

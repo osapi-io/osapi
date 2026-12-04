@@ -24,10 +24,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
@@ -35,6 +31,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ValidatePublicTestSuite struct {

@@ -23,9 +23,8 @@ package behavior
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // The kinds of term in Spec, in the order that a behavior is written.

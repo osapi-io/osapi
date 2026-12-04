@@ -25,13 +25,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/telemetry/respspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Context key constants for injecting user identity into handlers.

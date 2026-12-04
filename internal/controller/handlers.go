@@ -40,6 +40,8 @@ import (
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	admissionEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
+	// Registers the routes of every endpoint group that is served.
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
@@ -53,9 +55,6 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	uiassets "github.com/osapi-io/osapi/ui"
-
-	// Registers the routes of every endpoint group that is served.
-	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 )
 
 // handlerDeps is what the REST API handlers use.

@@ -23,9 +23,9 @@ package authtoken
 import (
 	"log/slog"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/golang-jwt/jwt/v4"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Token implementation of the token operations.

@@ -26,12 +26,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The commands that gohai runs to read the services, and what they print on

@@ -25,9 +25,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/sshkey"

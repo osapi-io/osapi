@@ -27,10 +27,11 @@ import (
 	"slices"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
-	"gopkg.in/yaml.v3"
 )
 
 // List is each behavior, with the names of its methods.

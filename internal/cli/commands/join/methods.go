@@ -31,19 +31,16 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/internal/tlspolicy"
-
-	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/nats-io/nats.go"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
-	"github.com/osapi-io/osapi/internal/natsjwt"
-
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsjwt"
+	"github.com/osapi-io/osapi/internal/tlspolicy"
 )
 
 // errNoTLS is the error of create on a controller that does not serve

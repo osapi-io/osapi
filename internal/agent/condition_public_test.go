@@ -24,8 +24,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -33,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ConditionPublicTestSuite struct {

@@ -31,10 +31,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/guide"
-
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/osapi-io/osapi/internal/guide"
 )
 
 // The keys of the annotations of a command that its page shows. --help does

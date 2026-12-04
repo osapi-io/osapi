@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 )

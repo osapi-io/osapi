@@ -24,8 +24,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -36,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type DebianPublicTestSuite struct {

@@ -24,10 +24,8 @@ import (
 	"context"
 
 	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what the token group's methods use. The CLI gives it with

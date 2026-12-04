@@ -28,12 +28,11 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go"
 
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // EnrolledControllerKey is the file in agent.pki.key_dir of the controller's

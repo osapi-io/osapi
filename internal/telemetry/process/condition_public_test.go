@@ -24,12 +24,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ConditionPublicTestSuite struct {

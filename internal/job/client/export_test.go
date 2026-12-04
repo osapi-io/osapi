@@ -26,10 +26,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret/seal"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ExportSanitizeKeyForNATS exposes the private sanitizeKeyForNATS for testing.

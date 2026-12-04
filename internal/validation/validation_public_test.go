@@ -25,14 +25,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
-	"github.com/stretchr/testify/suite"
-
 	"github.com/go-playground/validator/v10"
+	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

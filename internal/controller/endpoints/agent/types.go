@@ -25,7 +25,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/secret"
-
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

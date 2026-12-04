@@ -28,7 +28,6 @@ import (
 	"sort"
 
 	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/osapi-io/osapi/internal/authtoken"
 )
 

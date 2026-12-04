@@ -24,9 +24,9 @@ package authtoken
 import (
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/golang-jwt/jwt/v4"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Generate generates a JWT signed with key, with the given roles, optional

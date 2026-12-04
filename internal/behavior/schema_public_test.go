@@ -24,13 +24,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/validation/rule"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // onOff is a switch, a closed set for the enum rule.

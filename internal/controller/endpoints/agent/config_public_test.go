@@ -23,13 +23,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 func (s *MethodsPublicTestSuite) TestConfig() {

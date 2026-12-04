@@ -23,13 +23,12 @@ package power_test
 import (
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/power"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type BehaviorPublicTestSuite struct {

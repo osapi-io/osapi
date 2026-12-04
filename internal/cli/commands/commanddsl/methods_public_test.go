@@ -27,15 +27,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/commanddsl"
+	"github.com/osapi-io/osapi/internal/guide/sdktypes"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodsPublicTestSuite struct {

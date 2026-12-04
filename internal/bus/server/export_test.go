@@ -26,12 +26,11 @@ import (
 	"os"
 
 	"github.com/avfs/avfs"
-	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/internal/natsauth"
-
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/natsauth"
 )
 
 // SetHostnameFn replaces the function that returns the name of the host.

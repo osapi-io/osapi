@@ -29,8 +29,6 @@ import (
 	"strings"
 	"testing"
 
-	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
-
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
@@ -42,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 )
 
 const testHostname = "test-host"

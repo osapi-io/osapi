@@ -26,10 +26,10 @@ import (
 	"os/user"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Actor is the kind of who made a change that did not go through the API.

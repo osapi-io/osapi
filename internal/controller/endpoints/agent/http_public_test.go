@@ -26,8 +26,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -38,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var signingKey = authtoken.Key{ID: "test", Secret: "test-signing-key-for-the-agent-group"}

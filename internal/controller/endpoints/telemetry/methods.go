@@ -25,11 +25,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Get is the spans of a trace, read from the tracing backend.

@@ -34,14 +34,13 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // RowStatusDoc is the description of types.RowStatus in the spec.

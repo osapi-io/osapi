@@ -26,11 +26,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/dave/jennifer/jen"
 
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // exampleDir is the module of the SDK's examples, from the root of the

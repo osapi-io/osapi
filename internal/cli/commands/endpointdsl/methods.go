@@ -27,15 +27,13 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-
-	"github.com/osapi-io/osapi/internal/behavior"
-
 	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 )
 
 // List is each endpoint group, with the names of its methods.

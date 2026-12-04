@@ -56,9 +56,20 @@ linters:
 
 formatters:
   enable:
+    - gci
     - gofumpt
-    - goimports
     - golines
+  settings:
+    # The three import groups of CONTRIBUTING, in this order. gci sorts
+    # and groups the imports, so goimports, which only split the standard
+    # library from the rest, is not run beside it: the two disagreed on a
+    # commented import.
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/osapi-io/osapi)
+      custom-order: true
   exclusions:
     paths:
       # Go shipped inside a JS package. Not ours, and not tracked in git.

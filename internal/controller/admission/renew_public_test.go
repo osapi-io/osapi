@@ -27,10 +27,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	"github.com/nats-io/nats.go"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/pki"
 )

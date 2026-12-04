@@ -34,14 +34,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/provider"
-
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/provider"
 )
 
 // marshalJSON is a package-level variable for testing the marshal error path.

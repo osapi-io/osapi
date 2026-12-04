@@ -29,12 +29,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/go-playground/validator/v10"
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/go-playground/validator/v10"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // AgentTarget holds the routing-relevant fields of an active agent.

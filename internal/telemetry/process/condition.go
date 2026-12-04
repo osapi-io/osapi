@@ -26,9 +26,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ConditionThresholds holds thresholds for process-level conditions.

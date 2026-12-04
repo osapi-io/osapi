@@ -24,10 +24,9 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/settings"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/settings"
 )
 
 // EnvPrefix is the prefix of every environment variable that sets a key.

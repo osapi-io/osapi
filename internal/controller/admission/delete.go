@@ -27,14 +27,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Seen tells whether an admitted machine still reports: the agents in the

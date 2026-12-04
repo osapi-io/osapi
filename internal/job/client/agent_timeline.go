@@ -28,10 +28,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // WriteAgentTimelineEvent writes an append-only timeline event for an

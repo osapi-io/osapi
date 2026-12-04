@@ -27,11 +27,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // exampleHost is the target of each example command, and exampleJobID and

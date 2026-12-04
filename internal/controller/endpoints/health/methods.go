@@ -24,9 +24,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Liveness says the process is alive. It checks nothing.

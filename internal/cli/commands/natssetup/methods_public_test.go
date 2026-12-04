@@ -26,11 +26,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
 	"github.com/osapi-io/osapi/internal/config"
 )

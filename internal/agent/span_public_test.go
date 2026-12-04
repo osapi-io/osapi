@@ -24,11 +24,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
-	natsclient "github.com/osapi-io/nats-client/pkg/client"
-
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -46,6 +43,7 @@ import (
 	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type SpanPublicTestSuite struct {

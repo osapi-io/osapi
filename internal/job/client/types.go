@@ -26,15 +26,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/audit"
-
-	"github.com/osapi-io/osapi/pkg/sdk/types"
-
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // PKISigner signs and verifies payloads. Nil until the controller, or the

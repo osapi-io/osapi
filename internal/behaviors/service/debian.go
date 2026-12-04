@@ -27,14 +27,13 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/initsys"
-
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // initsys.SystemdDir is where systemd reads the units of the administrator, and prefix

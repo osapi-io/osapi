@@ -27,13 +27,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/endpointdsl"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 )
 
 type MethodsPublicTestSuite struct {

@@ -31,7 +31,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
-
 	"github.com/osapi-io/osapi/internal/wiring"
 )
 
