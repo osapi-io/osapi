@@ -39,7 +39,7 @@ func NewDefaultMockProvider(
 ) *MockProvider {
 	mock := NewMockProvider(ctrl)
 
-	mock.EXPECT().GetLocalUsageStats().Return([]disk.Result{
+	mock.EXPECT().GetLocalUsageStats(gomock.Any()).Return([]disk.Result{
 		{
 			Name:  "/dev/disk1",
 			Total: 500000000000,

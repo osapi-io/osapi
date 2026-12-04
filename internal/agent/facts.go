@@ -41,9 +41,12 @@ var factCollectors = []string{
 // collectFactsFn collects the facts of the host (injectable for testing).
 var collectFactsFn = collectFacts
 
-// collectFacts collects the facts of the host with gohai's factCollectors.
-func collectFacts() (*gohai.Facts, error) {
-	return gohaiFacts(gohai.WithCollectors(factCollectors...))
+// collectFacts collects the facts of the host with gohai's factCollectors,
+// until ctx ends.
+func collectFacts(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return gohaiFacts(ctx, gohai.WithCollectors(factCollectors...))
 }
 
 // defaultFactsInterval is the fallback fact refresh period when no config
@@ -115,7 +118,7 @@ func (a *Agent) writeFacts(
 	ctx context.Context,
 	machineID string,
 ) {
-	f, err := collectFactsFn()
+	f, err := collectFactsFn(ctx)
 	if err != nil {
 		a.factsLogger.Warn(
 			"failed to collect facts, keeping the last ones",

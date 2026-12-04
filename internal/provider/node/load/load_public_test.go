@@ -21,6 +21,7 @@
 package load_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -43,11 +44,13 @@ func (s *LoadPublicTestSuite) TestGetAverageStats() {
 	g := &load.Gohai{Sources: gohaitest.Linux(s.T(), map[string]string{
 		"/proc/loadavg": "1.00 0.50 0.25 1/100 1234\n",
 	}, nil)}
-	got, err := g.GetAverageStats()
+	got, err := g.GetAverageStats(context.Background())
 	s.Require().NoError(err)
 	s.Equal(&load.Result{Load1: 1, Load5: 0.5, Load15: 0.25}, got)
 
-	_, err = (&load.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetAverageStats()
+	_, err = (&load.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetAverageStats(
+		context.Background(),
+	)
 	s.ErrorContains(err, "get load")
 
 	s.NotNil(load.New())

@@ -146,5 +146,5 @@ func (a *Agent) join(
 		return fmt.Errorf("the controller's key: %w", err)
 	}
 
-	return a.keepControllerKey(key)
+	return a.keepControllerKey(ctx, key)
 }

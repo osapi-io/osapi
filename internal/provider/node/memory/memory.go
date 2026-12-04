@@ -23,10 +23,11 @@ package memory
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/memory"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+
+	"github.com/osapi-io/osapi/internal/provider/node/collected"
 )
 
 var _ Provider = (*Gohai)(nil)
@@ -45,12 +46,14 @@ func New() *Gohai {
 }
 
 // GetStats is the total, available, free and cached memory, in bytes.
-func (g *Gohai) GetStats() (*Result, error) {
-	got, err := memory.NewWith(g.Sources).Collect(context.Background(), nil)
+func (g *Gohai) GetStats(
+	ctx context.Context,
+) (*Result, error) {
+	got, err := memory.NewWith(g.Sources).Collect(ctx, nil)
+	m, err := collected.As[memory.Info](got, err, "memory")
 	if err != nil {
-		return nil, fmt.Errorf("get memory: %w", err)
+		return nil, err
 	}
-	m := got.(*memory.Info)
 
 	return &Result{Total: m.Total, Available: m.Available, Free: m.Free, Cached: m.Cached}, nil
 }

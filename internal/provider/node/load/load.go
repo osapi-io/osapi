@@ -23,10 +23,11 @@ package load
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/load"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+
+	"github.com/osapi-io/osapi/internal/provider/node/collected"
 )
 
 var _ Provider = (*Gohai)(nil)
@@ -45,12 +46,14 @@ func New() *Gohai {
 }
 
 // GetAverageStats is the 1, 5 and 15 minute load averages.
-func (g *Gohai) GetAverageStats() (*Result, error) {
-	got, err := load.NewWith(g.Sources).Collect(context.Background(), nil)
+func (g *Gohai) GetAverageStats(
+	ctx context.Context,
+) (*Result, error) {
+	got, err := load.NewWith(g.Sources).Collect(ctx, nil)
+	l, err := collected.As[load.Info](got, err, "load")
 	if err != nil {
-		return nil, fmt.Errorf("get load: %w", err)
+		return nil, err
 	}
-	l := got.(*load.Info)
 
 	return &Result{Load1: float32(l.One), Load5: float32(l.Five), Load15: float32(l.Fifteen)}, nil
 }

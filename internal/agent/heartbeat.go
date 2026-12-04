@@ -96,7 +96,7 @@ func (a *Agent) startHeartbeat(
 			case <-ticker.C:
 				hostname = a.refreshHostname(hostname)
 				a.writeRegistration(ctx, machineID, hostname)
-				a.retryEnrollmentIfPending()
+				a.retryEnrollmentIfPending(ctx)
 
 				a.heartbeatLogger.Info(
 					"heartbeat refreshed",
@@ -194,29 +194,29 @@ func (a *Agent) writeRegistration(
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	reg.NATSCertNext = a.natsCertNext
 
-	if info, err := a.hostProvider.GetOSInfo(); err == nil {
+	if info, err := a.hostProvider.GetOSInfo(ctx); err == nil {
 		info.Family = detectFn()
 		reg.OSInfo = info
 	}
 
-	if uptime, err := a.hostProvider.GetUptime(); err == nil {
+	if uptime, err := a.hostProvider.GetUptime(ctx); err == nil {
 		reg.Uptime = uptime
 	}
 
 	var loadAvg *load.Result
-	if avg, err := a.loadProvider.GetAverageStats(); err == nil {
+	if avg, err := a.loadProvider.GetAverageStats(ctx); err == nil {
 		loadAvg = avg
 		reg.LoadAverages = avg
 	}
 
 	var memStats *memory.Result
-	if stats, err := a.memoryProvider.GetStats(); err == nil {
+	if stats, err := a.memoryProvider.GetStats(ctx); err == nil {
 		memStats = stats
 		reg.MemoryStats = stats
 	}
 
 	var diskStats []disk.Result
-	if stats, err := a.diskProvider.GetLocalUsageStats(); err == nil {
+	if stats, err := a.diskProvider.GetLocalUsageStats(ctx); err == nil {
 		diskStats = stats
 	}
 

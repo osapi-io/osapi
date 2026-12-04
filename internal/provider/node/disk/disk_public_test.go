@@ -21,6 +21,7 @@
 package disk_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -55,12 +56,14 @@ func (s *DiskPublicTestSuite) TestGetLocalUsageStats() {
 		"df -akP -- /mnt/nfs": dfHead +
 			"server:/export 1000 1 999 1% /mnt/nfs\n",
 	})}
-	got, err := g.GetLocalUsageStats()
+	got, err := g.GetLocalUsageStats(context.Background())
 	s.Require().NoError(err)
 	s.Equal([]disk.Result{{Name: "/", Total: 100 * 1024, Used: 40 * 1024, Free: 60 * 1024}}, got,
 		"tmpfs and nfs are not local; /data has no sizes")
 
-	_, err = (&disk.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetLocalUsageStats()
+	_, err = (&disk.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetLocalUsageStats(
+		context.Background(),
+	)
 	s.ErrorContains(err, "get disk usage")
 
 	s.NotNil(disk.New())

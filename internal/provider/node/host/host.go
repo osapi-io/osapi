@@ -24,13 +24,14 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/hostname"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/uptime"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+
+	"github.com/osapi-io/osapi/internal/provider/node/collected"
 )
 
 var _ Provider = (*Gohai)(nil)
@@ -48,32 +49,51 @@ func New() *Gohai {
 	return &Gohai{}
 }
 
+// collectPlatform runs gohai's platform collector on src (injectable for
+// testing).
+var collectPlatform = func(
+	ctx context.Context,
+	src source.Sources,
+) (any, error) {
+	return platform.NewWith(src).Collect(ctx, nil)
+}
+
 // GetHostname is the host's name, as `hostname` prints it.
-func (g *Gohai) GetHostname() (string, error) {
-	got, err := hostname.NewWith(g.Sources).Collect(context.Background(), nil)
+func (g *Gohai) GetHostname(
+	ctx context.Context,
+) (string, error) {
+	got, err := hostname.NewWith(g.Sources).Collect(ctx, nil)
+	info, err := collected.As[hostname.Info](got, err, "hostname")
 	if err != nil {
-		return "", fmt.Errorf("get hostname: %w", err)
+		return "", err
 	}
 
-	return got.(*hostname.Info).MachineName, nil
+	return info.MachineName, nil
 }
 
 // GetOSInfo is the distribution and its version, as gohai's platform
 // collector names them: ubuntu 24.04, rocky 9.4.
-func (g *Gohai) GetOSInfo() (*Result, error) {
-	// The platform collector reads what it can, and does not fail.
-	got, _ := platform.NewWith(g.Sources).Collect(context.Background(), nil)
-	info, _ := got.(*platform.Info)
+func (g *Gohai) GetOSInfo(
+	ctx context.Context,
+) (*Result, error) {
+	got, err := collectPlatform(ctx, g.Sources)
+	info, err := collected.As[platform.Info](got, err, "OS")
+	if err != nil {
+		return nil, err
+	}
 
 	return &Result{Distribution: info.Name, Version: info.Version}, nil
 }
 
 // GetUptime is the time since the host booted.
-func (g *Gohai) GetUptime() (time.Duration, error) {
-	got, err := uptime.NewWith(g.Sources).Collect(context.Background(), nil)
+func (g *Gohai) GetUptime(
+	ctx context.Context,
+) (time.Duration, error) {
+	got, err := uptime.NewWith(g.Sources).Collect(ctx, nil)
+	info, err := collected.As[uptime.Info](got, err, "uptime")
 	if err != nil {
-		return 0, fmt.Errorf("get uptime: %w", err)
+		return 0, err
 	}
 
-	return time.Duration(got.(*uptime.Info).Seconds) * time.Second, nil
+	return time.Duration(info.Seconds) * time.Second, nil
 }

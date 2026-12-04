@@ -20,10 +20,12 @@
 
 package memory
 
+import "context"
+
 // Provider implements the methods to interact with various Mem components.
 type Provider interface {
 	// GetStats retrieves memory statistics of the system.
-	GetStats() (*Result, error)
+	GetStats(ctx context.Context) (*Result, error)
 }
 
 // Result holds memory information in bytes.

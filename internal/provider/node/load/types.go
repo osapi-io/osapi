@@ -20,10 +20,12 @@
 
 package load
 
+import "context"
+
 // Provider implements the methods to interact with various Load components.
 type Provider interface {
 	// GetAverageStats retrieves the system load averages.
-	GetAverageStats() (*Result, error)
+	GetAverageStats(ctx context.Context) (*Result, error)
 }
 
 // Result represents the system load averages over 1, 5, and 15 minutes.

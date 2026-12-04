@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	load "github.com/osapi-io/osapi/internal/provider/node/load"
@@ -41,16 +42,16 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // GetAverageStats mocks base method.
-func (m *MockProvider) GetAverageStats() (*load.Result, error) {
+func (m *MockProvider) GetAverageStats(ctx context.Context) (*load.Result, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAverageStats")
+	ret := m.ctrl.Call(m, "GetAverageStats", ctx)
 	ret0, _ := ret[0].(*load.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAverageStats indicates an expected call of GetAverageStats.
-func (mr *MockProviderMockRecorder) GetAverageStats() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetAverageStats(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAverageStats", reflect.TypeOf((*MockProvider)(nil).GetAverageStats))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAverageStats", reflect.TypeOf((*MockProvider)(nil).GetAverageStats), ctx)
 }

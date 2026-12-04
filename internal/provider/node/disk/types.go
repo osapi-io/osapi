@@ -20,10 +20,12 @@
 
 package disk
 
+import "context"
+
 // Provider implements the methods to interact with various Disk components.
 type Provider interface {
 	// GetLocalUsageStats retrieves disk space statistics.
-	GetLocalUsageStats() ([]Result, error)
+	GetLocalUsageStats(ctx context.Context) ([]Result, error)
 }
 
 // Result holds information about disk space usage.

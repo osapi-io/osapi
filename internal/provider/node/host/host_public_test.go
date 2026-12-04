@@ -21,9 +21,12 @@
 package host_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/provider/gohaitest"
@@ -50,15 +53,15 @@ func (s *HostPublicTestSuite) TestRead() {
 		"hostname":    "osapi-test.invalid\n",
 	})}
 
-	name, err := g.GetHostname()
+	name, err := g.GetHostname(context.Background())
 	s.Require().NoError(err)
 	s.Equal("osapi-test.invalid", name)
 
-	os, err := g.GetOSInfo()
+	os, err := g.GetOSInfo(context.Background())
 	s.Require().NoError(err)
 	s.Equal(&host.Result{Distribution: "ubuntu", Version: "24.04"}, os)
 
-	up, err := g.GetUptime()
+	up, err := g.GetUptime(context.Background())
 	s.Require().NoError(err)
 	s.Equal(3600*time.Second, up)
 }
@@ -66,15 +69,48 @@ func (s *HostPublicTestSuite) TestRead() {
 func (s *HostPublicTestSuite) TestEmptyHost() {
 	g := &host.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}
 
-	_, err := g.GetHostname()
+	_, err := g.GetHostname(context.Background())
 	s.ErrorContains(err, "get hostname")
 
-	_, err = g.GetUptime()
+	_, err = g.GetUptime(context.Background())
 	s.ErrorContains(err, "get uptime")
 
-	os, err := g.GetOSInfo()
+	os, err := g.GetOSInfo(context.Background())
 	s.Require().NoError(err, "the platform collector reads what it can")
 	s.Empty(os.Distribution)
+}
+
+func (s *HostPublicTestSuite) TestGetOSInfo() {
+	tests := []struct {
+		name         string
+		got          any
+		err          error
+		validateFunc func(*host.Result, error)
+	}{
+		{
+			name: "a platform collector that fails is the error",
+			err:  errors.New("no os-release"),
+			validateFunc: func(_ *host.Result, err error) {
+				s.EqualError(err, "get OS: no os-release")
+			},
+		},
+		{
+			name: "a result of a different type is an error, not a panic",
+			got:  "ubuntu",
+			validateFunc: func(_ *host.Result, err error) {
+				s.EqualError(err, "get OS: the collector gave string")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer host.SetCollectPlatform(func(context.Context, source.Sources) (any, error) {
+				return tc.got, tc.err
+			})()
+
+			tc.validateFunc((&host.Gohai{}).GetOSInfo(context.Background()))
+		})
+	}
 }
 
 func (s *HostPublicTestSuite) TestNew() {

@@ -39,7 +39,7 @@ func NewDefaultMockProvider(
 ) *MockProvider {
 	mock := NewMockProvider(ctrl)
 
-	mock.EXPECT().GetStats().Return(&memory.Result{
+	mock.EXPECT().GetStats(gomock.Any()).Return(&memory.Result{
 		Total:  8388608,
 		Free:   4194304,
 		Cached: 2097152,

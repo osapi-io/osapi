@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	memory "github.com/osapi-io/osapi/internal/provider/node/memory"
@@ -41,16 +42,16 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // GetStats mocks base method.
-func (m *MockProvider) GetStats() (*memory.Result, error) {
+func (m *MockProvider) GetStats(ctx context.Context) (*memory.Result, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetStats")
+	ret := m.ctrl.Call(m, "GetStats", ctx)
 	ret0, _ := ret[0].(*memory.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetStats indicates an expected call of GetStats.
-func (mr *MockProviderMockRecorder) GetStats() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetStats(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetStats", reflect.TypeOf((*MockProvider)(nil).GetStats))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetStats", reflect.TypeOf((*MockProvider)(nil).GetStats), ctx)
 }

@@ -118,7 +118,7 @@ func (a *Agent) handlePKIEnrollment(
 	}
 
 	// Not enrolled — publish enrollment request and enter pending state.
-	if err := a.publishEnrollmentRequest(); err != nil {
+	if err := a.publishEnrollmentRequest(ctx); err != nil {
 		a.pkiLogger.Warn(
 			"failed to publish enrollment request",
 			slog.String("error", err.Error()),
@@ -153,12 +153,14 @@ func (a *Agent) handlePKIEnrollment(
 //
 // Called from the heartbeat, which runs while Pending precisely so the agent stays
 // visible.
-func (a *Agent) retryEnrollmentIfPending() {
+func (a *Agent) retryEnrollmentIfPending(
+	ctx context.Context,
+) {
 	if a.State() != types.AgentPending {
 		return
 	}
 
-	if err := a.publishEnrollmentRequest(); err != nil {
+	if err := a.publishEnrollmentRequest(ctx); err != nil {
 		a.pkiLogger.Warn(
 			"failed to republish enrollment request",
 			slog.String("error", err.Error()),
@@ -175,7 +177,9 @@ func (a *Agent) retryEnrollmentIfPending() {
 
 // publishEnrollmentRequest sends the agent's enrollment request to the
 // controller via core NATS (not JetStream).
-func (a *Agent) publishEnrollmentRequest() error {
+func (a *Agent) publishEnrollmentRequest(
+	ctx context.Context,
+) error {
 	if a.natsClient == nil {
 		return fmt.Errorf("NATS client not available")
 	}
@@ -199,7 +203,7 @@ func (a *Agent) publishEnrollmentRequest() error {
 		subject = namespace + "." + subject
 	}
 
-	if err := a.natsClient.PublishCore(context.Background(), subject, data); err != nil {
+	if err := a.natsClient.PublishCore(ctx, subject, data); err != nil {
 		return fmt.Errorf("publish enrollment request: %w", err)
 	}
 
@@ -230,8 +234,8 @@ func (a *Agent) startEnrollmentListener(
 		subject = namespace + "." + subject
 	}
 
-	sub, err := a.natsClient.Subscribe(ctx, subject, func(_ context.Context, msg *nats.Msg) {
-		a.handleEnrollmentResponse(msg)
+	sub, err := a.natsClient.Subscribe(ctx, subject, func(msgCtx context.Context, msg *nats.Msg) {
+		a.handleEnrollmentResponse(msgCtx, msg)
 	})
 	if err != nil {
 		a.pkiLogger.Warn(
@@ -260,6 +264,7 @@ func (a *Agent) startEnrollmentListener(
 // handleEnrollmentResponse processes the controller's enrollment response.
 // On acceptance, it saves the controller public key and transitions to Ready.
 func (a *Agent) handleEnrollmentResponse(
+	ctx context.Context,
 	msg *nats.Msg,
 ) {
 	// Only an agent that waits for admission takes a response. A response
@@ -304,7 +309,7 @@ func (a *Agent) handleEnrollmentResponse(
 		return
 	}
 
-	if err := a.keepControllerKey(ed25519.PublicKey(resp.ControllerPublicKey)); err != nil {
+	if err := a.keepControllerKey(ctx, ed25519.PublicKey(resp.ControllerPublicKey)); err != nil {
 		a.pkiLogger.Error("failed to save controller public key", slog.String("error", err.Error()))
 
 		return
@@ -327,10 +332,11 @@ func (a *Agent) handleEnrollmentResponse(
 // when it was admitted, and saves it as EnrolledControllerKey, so that the
 // agent is admitted at its next start too.
 func (a *Agent) keepControllerKey(
+	ctx context.Context,
 	key ed25519.PublicKey,
 ) error {
 	a.pkiManager.SetControllerPublicKey(key)
 	path := filepath.Join(a.appConfig.Agent.PKI.KeyDir, EnrolledControllerKey)
 
-	return writeControllerKey(context.Background(), a.appFs, path, key)
+	return writeControllerKey(ctx, a.appFs, path, key)
 }

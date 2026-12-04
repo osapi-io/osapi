@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	disk "github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -41,16 +42,16 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // GetLocalUsageStats mocks base method.
-func (m *MockProvider) GetLocalUsageStats() ([]disk.Result, error) {
+func (m *MockProvider) GetLocalUsageStats(ctx context.Context) ([]disk.Result, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetLocalUsageStats")
+	ret := m.ctrl.Call(m, "GetLocalUsageStats", ctx)
 	ret0, _ := ret[0].([]disk.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetLocalUsageStats indicates an expected call of GetLocalUsageStats.
-func (mr *MockProviderMockRecorder) GetLocalUsageStats() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetLocalUsageStats(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLocalUsageStats", reflect.TypeOf((*MockProvider)(nil).GetLocalUsageStats))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLocalUsageStats", reflect.TypeOf((*MockProvider)(nil).GetLocalUsageStats), ctx)
 }

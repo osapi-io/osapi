@@ -259,7 +259,7 @@ func (s *SetupPublicTestSuite) TestInContainer() {
 				s.Require().NoError(fs.MkdirAll(filepath.Dir(path), 0o755))
 				s.Require().NoError(fs.WriteFile(path, []byte(content), 0o644))
 			}
-			got := agent.ExportInContainer(source.Sources{
+			got := agent.ExportInContainer(context.Background(), source.Sources{
 				FS: fs, Exec: gohaitest.Commands(s.T(), nil), Family: "debian",
 			})
 			s.Equal(tt.want, got)
@@ -275,14 +275,17 @@ func (s *SetupPublicTestSuite) TestDefaultContainerFn() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			want := agent.ExportInContainer(source.Sources{})
-			s.Equal(want, agent.ExportDefaultContainerFn())
+			want := agent.ExportInContainer(context.Background(), source.Sources{})
+			s.Equal(want, agent.ExportDefaultContainerFn(context.Background()))
 		})
 	}
 }
 
 func (s *SetupPublicTestSuite) TestGohaiFacts() {
-	_, err := agent.ExportGohaiFacts(gohai.WithCollectors("no-such-collector"))
+	_, err := agent.ExportGohaiFacts(
+		context.Background(),
+		gohai.WithCollectors("no-such-collector"),
+	)
 	s.Error(err)
 }
 
