@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
@@ -72,6 +73,7 @@ func (s *ScaffoldPublicTestSuite) SetupSubTest() {
 
 func (s *ScaffoldPublicTestSuite) TearDownSubTest() {
 	behavior.ResetScaffold()
+	behavior.ResetNowFn()
 }
 
 // checkout makes a minimal osapi checkout: its go.mod and internal/behaviors/all.
@@ -416,36 +418,12 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 // copies are where a reader sees them, and a change to the scaffold shows in
 // the diff of its golden files.
 func (s *ScaffoldPublicTestSuite) TestGolden() {
-	tests := []struct {
-		name     string
-		bname    string
-		doc      string
-		requires []string
-	}{
-		{
-			name:  "motd",
-			bname: "motd",
-			doc:   `The "message" shown at login`,
-		},
-		{
-			name:     "ntpconf",
-			bname:    "ntpconf",
-			doc:      "The NTP config",
-			requires: []string{"managedfile"},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			root := s.checkout(allGo)
-
-			files, err := behavior.Scaffold(root, tc.bname, "", tc.doc, tc.requires)
-			s.Require().NoError(err)
-
+	golden := func(name string) func(root string, files []string) {
+		return func(root string, files []string) {
 			for _, rel := range files {
 				got, err := s.fs.ReadFile(filepath.Join(root, rel))
 				s.Require().NoError(err)
-				golden := filepath.Join("testdata", "scaffold", tc.name, rel+".golden")
+				golden := filepath.Join("testdata", "scaffold", name, rel+".golden")
 				if *update {
 					s.Require().NoError(s.fs.MkdirAll(filepath.Dir(golden), 0o755))
 					s.Require().NoError(s.fs.WriteFile(golden, got, 0o644))
@@ -454,6 +432,59 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 				s.Require().NoError(err, "no golden file; run with -update")
 				s.Equal(string(want), string(got), rel)
 			}
+		}
+	}
+
+	tests := []struct {
+		name         string
+		bname        string
+		doc          string
+		requires     []string
+		year         int
+		validateFunc func(root string, files []string)
+	}{
+		{
+			name:         "motd",
+			bname:        "motd",
+			doc:          `The "message" shown at login`,
+			year:         2026,
+			validateFunc: golden("motd"),
+		},
+		{
+			name:         "ntpconf",
+			bname:        "ntpconf",
+			doc:          "The NTP config",
+			requires:     []string{"managedfile"},
+			year:         2026,
+			validateFunc: golden("ntpconf"),
+		},
+		{
+			name:  "a new file has the year that the scaffold writes it",
+			bname: "motd",
+			doc:   "The message shown at login",
+			year:  2031,
+			validateFunc: func(root string, files []string) {
+				got, err := s.fs.ReadFile(filepath.Join(root, files[0]))
+				s.Require().NoError(err)
+				s.Equal(
+					"// Copyright (c) 2031 John Dewey",
+					strings.SplitN(string(got), "\n", 2)[0],
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			behavior.SetNowFn(func() time.Time {
+				return time.Date(tc.year, time.January, 1, 0, 0, 0, 0, time.UTC)
+			})
+			root := s.checkout(allGo)
+
+			files, err := behavior.Scaffold(root, tc.bname, "", tc.doc, tc.requires)
+			s.Require().NoError(err)
+
+			tc.validateFunc(root, files)
 		})
 	}
 }

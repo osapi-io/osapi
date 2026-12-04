@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
@@ -34,9 +35,19 @@ const (
 	suitePath   = "github.com/stretchr/testify/suite"
 )
 
+// now is the clock of the scaffold. A test sets it, so that the year in the
+// header of a golden file stays the same.
+var now = time.Now
+
 // license heads every file the scaffold writes, as it heads every Go file in
-// the repository.
-const license = `// Copyright (c) 2026 John Dewey
+// the repository. Its year is the year that the scaffold writes the file,
+// because the year of a header is the year that its file was created.
+func license() string {
+	return fmt.Sprintf(licenseText, now().Year())
+}
+
+// licenseText is the license header, with a verb for the year.
+const licenseText = `// Copyright (c) %d John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -113,7 +124,7 @@ func renderGo(
 
 func (sc groupScaffold) newFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg(), sc.name)
-	f.HeaderComment(license)
+	f.HeaderComment(license())
 	f.ImportName(commandPath, "command")
 
 	return f
@@ -293,7 +304,7 @@ func (sc groupScaffold) methodsFile() *jen.File {
 
 func (sc groupScaffold) methodsTestFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg()+"_test", sc.name+"_test")
-	f.HeaderComment(license)
+	f.HeaderComment(license())
 	f.ImportName(sc.pkg(), sc.name)
 	f.ImportName(suitePath, "suite")
 	q := func(name string) *jen.Statement { return jen.Qual(sc.pkg(), name) }
