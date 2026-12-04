@@ -43,12 +43,12 @@ examples make.
 
 ### Types (4)
 
-| NAME                     | INPUT                                                          | OUTPUT                                                                               |
-| ------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [list](#method-list)     | ListInput &#123; name\* &#125;                                 | \[]Entry &#123; destination, gateway, interface, family, metric, proto, scope &#125; |
-| [create](#method-create) | CreateInput &#123; name\*, destination\*, via\*, metric &#125; | Result &#123; destination, changed &#125;                                            |
-| [update](#method-update) | UpdateInput &#123; name\*, destination\*, via\*, metric &#125; | Result &#123; destination, changed &#125;                                            |
-| [delete](#method-delete) | DeleteInput &#123; name\*, destination\* &#125;                | Result &#123; destination, changed &#125;                                            |
+| NAME                     | INPUT                                                                        | OUTPUT                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [list](#method-list)     | ListInput &#123; name\* &#125;                                               | \[]Entry &#123; destination, gateway, interface, family, metric, proto, scope &#125; |
+| [create](#method-create) | CreateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                            |
+| [update](#method-update) | UpdateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                            |
+| [delete](#method-delete) | DeleteInput &#123; name\*, destination\*, rescue_after &#125;                | Result &#123; destination, changed &#125;                                            |
 
 ### Settings (0)
 
@@ -56,13 +56,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                                      |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                          |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                    |
-| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                                          |
+|                 |                                                                                                                                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                                                      |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                          |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                    |
+| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                                                          |
 
 ## Method list
 
@@ -120,14 +120,15 @@ None. Declare them with behavior.Config.
 | Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-### Input (4)
+### Input (5)
 
-| FIELD       | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                     |
-| ----------- | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| name        | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary          |
-| destination | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route |
-| via         | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1        |
-| metric      | integer | no       | min 0, max 4.294967295e+09                                                   | The metric, from 0 to 4294967295; none when it is 0                             |
+| FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route                                                       |
+| via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1                                                              |
+| metric       | integer | no       | min 0, max 4.294967295e+09                                                   | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
+| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -159,14 +160,15 @@ None. Declare them with behavior.Config.
 | Input type  | UpdateInput                                                                                                                                        |
 | Output type | Result                                                                                                                                             |
 
-### Input (4)
+### Input (5)
 
-| FIELD       | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                     |
-| ----------- | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| name        | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary          |
-| destination | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route |
-| via         | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1        |
-| metric      | integer | no       | min 0, max 4.294967295e+09                                                   | The metric, from 0 to 4294967295; none when it is 0                             |
+| FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route                                                       |
+| via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1                                                              |
+| metric       | integer | no       | min 0, max 4.294967295e+09                                                   | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
+| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -196,12 +198,13 @@ None. Declare them with behavior.Config.
 | Input type  | DeleteInput                                                                                                                                               |
 | Output type | Result                                                                                                                                                    |
 
-### Input (2)
+### Input (3)
 
-| FIELD       | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                            |
-| ----------- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| name        | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
-| destination | string | yes      | format cidr                                                                  | The destination of the route, in CIDR notation, such as 10.0.0.0/8     |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
+| ------------ | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| name         | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
+| destination  | string | yes      | format cidr                                                                  | The destination of the route, in CIDR notation, such as 10.0.0.0/8                                                                    |
+| rescue_after | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

@@ -176,6 +176,8 @@ The command fails in these cases:
 | More than 16 servers                                        | `--interface-name osapi0 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1 --servers 1.1.1.1`                                                    | Servers                        |
 | More than 16 search domains                                 | `--interface-name osapi0 --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b --search-domains a.b` | SearchDomains                  |
 | An interface name that is not alphanumeric                  | `--interface-name 'osapi0;reboot' --servers 9.9.9.9`                                                                                                                                                                                                                                                                                                                                           | InterfaceName                  |
+| A rescue delay that is not a duration                       | `--interface-name osapi0 --servers 9.9.9.9 --rescue-after soon`                                                                                                                                                                                                                                                                                                                                | RescueAfter                    |
+| A rescue delay under 15s                                    | `--interface-name osapi0 --servers 9.9.9.9 --rescue-after 5s`                                                                                                                                                                                                                                                                                                                                  | from 15s to 10m                |
 
 ## Permission
 
@@ -184,13 +186,14 @@ shows what a role grants.
 
 ## Flags
 
-| Flag               | Description                                                                       | Default |
-| ------------------ | --------------------------------------------------------------------------------- | ------- |
-| `--interface-name` | The interface, such as eth0, or a fact such as @fact.interface.primary (required) |         |
-| `--override-dhcp`  | Use only these servers: drop the ones DHCP gives                                  |         |
-| `--search-domains` | The search domains; the interface's own when empty                                |         |
-| `--servers`        | The DNS servers, IPv4 or IPv6; the interface's own when empty                     |         |
-| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev)                            | `_all`  |
+| Flag               | Description                                                                                                                           | Default |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--interface-name` | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
+| `--override-dhcp`  | Use only these servers: drop the ones DHCP gives                                                                                      |         |
+| `--rescue-after`   | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
+| `--search-domains` | The search domains; the interface's own when empty                                                                                    |         |
+| `--servers`        | The DNS servers, IPv4 or IPv6; the interface's own when empty                                                                         |         |
+| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev)                                                                                | `_all`  |
 
 ## Global flags
 

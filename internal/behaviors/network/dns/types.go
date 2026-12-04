@@ -31,11 +31,13 @@ type UpdateInput struct {
 	Servers       []string `json:"servers,omitempty"        validate:"omitempty,max=16,dive,ip"       doc:"The DNS servers, IPv4 or IPv6; the interface's own when empty"`
 	SearchDomains []string `json:"search_domains,omitempty" validate:"omitempty,max=16,dive,hostname" doc:"The search domains; the interface's own when empty"`
 	OverrideDHCP  bool     `json:"override_dhcp,omitempty"  validate:"omitempty"                      doc:"Use only these servers: drop the ones DHCP gives"`
+	RescueAfter   string   `json:"rescue_after,omitempty"   validate:"omitempty,go_duration"          doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // DeleteInput names the interface whose resolvers osapi set.
 type DeleteInput struct {
-	InterfaceName string `json:"interface_name" validate:"required,interface_name" doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"`
+	InterfaceName string `json:"interface_name"         validate:"required,interface_name" doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"`
+	RescueAfter   string `json:"rescue_after,omitempty" validate:"omitempty,go_duration"   doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // Entry is the resolvers of an interface.

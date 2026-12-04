@@ -10,6 +10,7 @@ import { LabelTag } from "@/components/ui/label-tag";
 import { ConditionAlert } from "@/components/ui/condition-alert";
 import { FIPSLine } from "@/components/domain/registry-header";
 import { TLSSummary } from "@/components/domain/tls-section";
+import { PendingBadge } from "@/components/domain/pending-changes";
 import { CopyField } from "@/components/ui/copy-field";
 import { MetricValue } from "@/components/ui/metric-value";
 import { KVList } from "@/components/ui/kv-list";
@@ -20,6 +21,7 @@ import { Monitor, Clock, Cpu, Pause, Play, Loader2 } from "lucide-react";
 import type {
   AgentInfo,
   ComponentEntry,
+  PendingEntry,
   PKITLSSection,
 } from "@/sdk/gen/schemas";
 import { useStatus } from "@/hooks/use-status";
@@ -34,6 +36,8 @@ interface AgentCardProps {
   controllerVersion?: string;
   // tls is the agent's TLS section, which its summary opens.
   tls?: PKITLSSection;
+  // changes are the host's changes that wait for the controller's confirm.
+  changes?: PendingEntry[];
   onRefresh?: () => void;
 }
 
@@ -46,6 +50,7 @@ export function AgentCard({
   components,
   controllerVersion,
   tls,
+  changes,
   onRefresh,
 }: AgentCardProps) {
   const { canCall } = useAuth();
@@ -80,6 +85,7 @@ export function AgentCard({
           {agent.hostname}
         </CardTitle>
         <div className="ml-auto flex items-center gap-1.5">
+          <PendingBadge hostname={agent.hostname} changes={changes ?? []} />
           {shownState && shownState !== AgentState.Ready ? (
             <Badge
               variant={pending ? "pending" : statusColor.variant(shownState)}

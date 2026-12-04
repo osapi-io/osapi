@@ -596,6 +596,15 @@ type AgentConsumer struct {
 	InactiveThreshold string `mapstructure:"inactive_threshold" doc:"How long a job consumer can be idle before NATS removes it (Go duration). Empty keeps it." validate:"omitempty,go_duration"` // e.g. "24h"
 }
 
+// AgentPending configures the changes that can cut the agent off from osapi,
+// such as a netplan change, which stay pending until the controller confirms
+// them.
+type AgentPending struct {
+	// RescueAfter is how long a change stays pending before the rescue on
+	// the host rolls it back.
+	RescueAfter string `mapstructure:"rescue_after" doc:"How long a change that can cut the agent off, such as a netplan change, stays pending before the rescue on the host rolls it back, unless the controller confirms it. Go duration format." validate:"omitempty,go_duration"`
+}
+
 // AgentFacts configuration for the agent's facts collection settings.
 type AgentFacts struct {
 	// Interval is how often the agent collects and publishes facts.
@@ -672,6 +681,8 @@ type AgentConfig struct {
 	Consumer AgentConsumer `mapstructure:"consumer,omitempty"`
 	// Facts settings for the agent's facts collection.
 	Facts AgentFacts `mapstructure:"facts,omitempty"`
+	// Pending settings for the changes that can cut the agent off.
+	Pending AgentPending `mapstructure:"pending,omitempty"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
 	// MaxJobs maximum number of concurrent jobs to process.

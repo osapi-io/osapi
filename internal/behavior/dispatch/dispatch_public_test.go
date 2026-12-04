@@ -222,6 +222,25 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				`{"error":"","hostname":"server3","status":"timeout"}]}`,
 		},
 		{
+			name:   "when a change is pending, its row has the output and when it rolls back",
+			method: "set",
+			target: "_all",
+			setup: func() {
+				s.jobs.EXPECT().
+					ModifyBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("job-1", map[string]*job.Response{
+						"server1": {
+							Hostname: "server1",
+							Status:   types.AgentJobStatusPending,
+							Data:     []byte(`{"key":"a"}`),
+							Error:    "pending: at noon",
+						},
+					}, nil)
+			},
+			wantBody: `{"job_id":"job-1","results":[` +
+				`{"error":"pending: at noon","hostname":"server1","key":"a","status":"pending"}]}`,
+		},
+		{
 			name: "when a broadcast fails, it is an internal error", method: "get", target: "_all",
 			setup: func() {
 				s.jobs.EXPECT().

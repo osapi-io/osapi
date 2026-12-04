@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/provider"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // marshalJSON is a package-level variable for testing the marshal error path.
@@ -155,6 +156,11 @@ func (d *debian) Write(
 	if !f.Secret {
 		state.SHA256 = checksum(f.Content)
 		state.ObjectSHA256 = f.ObjectSHA256
+	}
+	if j := rescue.FromContext(ctx); j != nil && j.Began() {
+		if state, err = d.pendingWrite(ctx, state, j); err != nil {
+			return false, err
+		}
 	}
 	data, err := marshalJSON(state)
 	if err != nil {
@@ -280,7 +286,13 @@ func (d *debian) Remove(
 		changed = true
 	}
 
-	state.UndeployedAt = time.Now().UTC().Format(time.RFC3339)
+	if j := rescue.FromContext(ctx); j != nil && j.Began() {
+		state.Pending = &PendingState{
+			Removal: true, JobID: j.ID, RescueAt: j.RescueAt().Format(time.RFC3339),
+		}
+	} else {
+		state.UndeployedAt = time.Now().UTC().Format(time.RFC3339)
+	}
 	data, err := marshalJSON(state)
 	if err != nil {
 		return false, fmt.Errorf("marshal state: %w", err)
@@ -310,13 +322,55 @@ func (d *debian) Read(
 		return Record{}, fmt.Errorf("%s: %w", path, ErrUnreadable)
 	}
 
-	return Record{
+	r := Record{
 		Path:         path,
 		SHA256:       state.SHA256,
 		Metadata:     state.Metadata,
 		Undeployed:   state.UndeployedAt != "",
 		ObjectSHA256: state.ObjectSHA256,
-	}, nil
+	}
+	if p := state.Pending; p != nil {
+		r.PendingJob = p.JobID
+		r.PendingSHA256 = p.SHA256
+		r.PendingRemoval = p.Removal
+		r.PendingRescueAt = p.RescueAt
+	}
+
+	return r, nil
+}
+
+// pendingWrite is the record of a write in a pending change: the managed
+// version stays as the record had it, and next holds the new content as
+// pending. A file with no record is not managed until the controller
+// confirms it.
+func (d *debian) pendingWrite(
+	ctx context.Context,
+	next State,
+	j *rescue.Job,
+) (State, error) {
+	ps := &PendingState{
+		SHA256:   next.SHA256,
+		Metadata: next.Metadata,
+		JobID:    j.ID,
+		RescueAt: j.RescueAt().Format(time.RFC3339),
+	}
+	entry, err := d.record(ctx, next.Path)
+	if err != nil {
+		return State{}, err
+	}
+	var prev State
+	if entry == nil || json.Unmarshal(entry.Value(), &prev) != nil {
+		next.SHA256 = ""
+		next.ObjectSHA256 = ""
+		next.Metadata = nil
+		next.UndeployedAt = next.DeployedAt
+		next.Pending = ps
+
+		return next, nil
+	}
+	prev.Pending = ps
+
+	return prev, nil
 }
 
 func checksum(

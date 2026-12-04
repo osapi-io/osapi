@@ -76,6 +76,10 @@ type InterfaceCreateInput struct {
 	// The MTU, from 68 to 9000.
 	MTU int `json:"mtu,omitempty"`
 
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+
 	// InterfaceType is the type of a network interface that osapi manages.
 	Type types.InterfaceType `json:"type,omitzero"`
 
@@ -137,6 +141,10 @@ type InterfaceUpdateInput struct {
 	// The MTU, from 68 to 9000.
 	MTU int `json:"mtu,omitempty"`
 
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+
 	// InterfaceType is the type of a network interface that osapi manages.
 	Type types.InterfaceType `json:"type,omitzero"`
 
@@ -163,6 +171,18 @@ func (s *InterfaceService) Update(
 	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), nil, input)
 }
 
+// InterfaceDeleteInput is the input of InterfaceService.Delete. A field of the
+// path goes in the path, and each other field in the body.
+type InterfaceDeleteInput struct {
+	// The name of the path: the interface, such as eth0, or a fact such as
+	// @fact.interface.primary.
+	Name string `json:"-"`
+
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+}
+
 // Delete is the operation DeleteNodeInterface: drop the config osapi has of a
 // network interface.
 //
@@ -175,7 +195,7 @@ func (s *InterfaceService) Update(
 func (s *InterfaceService) Delete(
 	ctx context.Context,
 	hostname string,
-	name string,
+	input InterfaceDeleteInput,
 ) (*Response[Collection[InterfaceResult]], error) {
-	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name), nil, nil)
+	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), nil, input)
 }

@@ -171,3 +171,18 @@ func TimeoutOf(
 ) time.Duration {
 	return c.timeout
 }
+
+// SetConfirmFn replaces what sends the confirm of a pending change.
+func SetConfirmFn(
+	fn func(ctx context.Context, c *Client, hostname string, jobID string) error,
+) {
+	confirmFn = fn
+}
+
+// ResetConfirmFn restores the confirm that pending.go sends.
+func ResetConfirmFn() {
+	confirmFn = sendConfirm
+}
+
+// ExportDefaultConfirmFn sends the confirm as pending.go does.
+var ExportDefaultConfirmFn = sendConfirm

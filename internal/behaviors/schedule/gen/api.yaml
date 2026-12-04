@@ -69,6 +69,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     ScheduleCollectionResponse:
       properties:

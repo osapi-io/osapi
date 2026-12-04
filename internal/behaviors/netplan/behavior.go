@@ -47,7 +47,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Internal,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Sudo("netplan"),
+	behavior.Sudo("netplan", "systemctl"),
 	behavior.Runs("netplan", "ip"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(Dir+"/osapi-*.yaml"),

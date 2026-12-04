@@ -448,6 +448,31 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Pending",
+          key: "node-pending",
+          link: {
+            type: "doc",
+            id: "gen/api/pending-api-pending-operations",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-node-pending",
+              label: "List the changes that wait for the controller's confirm",
+              className: "api-method get",
+              key: "node-pending-api-pending-operations-gen-api-get-node-pending",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-node-pending-by-key",
+              label: "Get a pending change, and what its rescue does",
+              className: "api-method get",
+              key: "node-pending-api-pending-operations-gen-api-get-node-pending-by-key",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Power",
           key: "node-power",
           link: {

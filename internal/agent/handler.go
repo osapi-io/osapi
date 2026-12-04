@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -39,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/provider"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -519,14 +521,37 @@ func (a *Agent) handleJobMessage(
 	// Fact resolution errors flow through the same path as processing errors
 	// so the error is written to KV and clients get it instead of timing out.
 	var result json.RawMessage
+	var pj *rescue.Job
 	if resolveFactsErr != nil {
 		err = resolveFactsErr
 	} else {
 		// Extend the ack deadline periodically while the operation runs, so
 		// an operation that outlives AckWait is not redelivered mid-flight.
-		stopKeepAlive := a.startInProgressKeepAlive(ctx, msg)
-		result, response.Steps, err = a.runJob(ctx, jobRequest)
+		var stopOnce sync.Once
+		keepAlive := a.startInProgressKeepAlive(ctx, msg)
+		stopKeepAlive := func() { stopOnce.Do(keepAlive) }
+		// A change that can cut the host off acknowledges the message
+		// before it changes the host: NATS must not send it again at
+		// reconnect, and the confirm or the rescue writes its final result.
+		pj = a.pendingJob(jobKey, func() {
+			stopKeepAlive()
+			if ackErr := msg.Ack(); ackErr != nil {
+				a.logger.WarnContext(ctx, "failed to acknowledge a pending change",
+					slog.String("job_id", jobKey), slog.String("error", ackErr.Error()))
+			}
+		})
+		jobCtx := ctx
+		if pj != nil {
+			jobCtx = rescue.WithJob(ctx, pj)
+		}
+		result, response.Steps, err = a.runJob(jobCtx, jobRequest)
 		stopKeepAlive()
+	}
+	if pj != nil && pj.Aborted() {
+		if settleErr := a.settle(ctx, pj.Files(), jobKey, false); settleErr != nil {
+			a.logger.ErrorContext(ctx, "the records of a rolled-back change were not settled",
+				slog.String("job_id", jobKey), slog.String("error", settleErr.Error()))
+		}
 	}
 	if err != nil && errors.Is(err, provider.ErrUnsupported) {
 		a.logger.WarnContext(
@@ -552,6 +577,37 @@ func (a *Agent) handleJobMessage(
 		response.Status = types.AgentJobStatusFailed
 		response.Error = err.Error()
 		response.ErrorCode = classifyProviderError(err)
+	} else if pj != nil && pj.Follows() != "" {
+		// A repeat of a change that is pending waits for that change.
+		// The confirm and the report of a rollback hold the same lock, so
+		// each sees this repeat only after its pending result is written,
+		// and none writes a final result that the pending one then replaces.
+		a.finishing.Lock()
+		defer a.finishing.Unlock()
+		if followErr := a.pending.Follow(pj.Follows(), jobKey, result); followErr != nil {
+			response.Status = types.AgentJobStatusFailed
+			response.Error = fmt.Sprintf(
+				"the pending change of job %s ended before this repeat was recorded: send it again",
+				pj.Follows(),
+			)
+			response.ErrorCode = classifyProviderError(followErr)
+		} else {
+			unchanged := false
+			response.Status = types.AgentJobStatusPending
+			response.Data = result
+			response.Changed = &unchanged
+			response.Error = pendingMessage(pj.RescueAt())
+		}
+	} else if pj != nil && pj.Began() {
+		// The change waits for the controller's confirm. The result is
+		// kept for the confirm, which writes it as the final result.
+		response.Status = types.AgentJobStatusPending
+		response.Data = result
+		response.Error = pendingMessage(pj.RescueAt())
+		if saveErr := a.pending.SaveResult(jobKey, result); saveErr != nil {
+			a.logger.ErrorContext(ctx, "the result of a pending change was not kept",
+				slog.String("job_id", jobKey), slog.String("error", saveErr.Error()))
+		}
 	} else {
 		response.Status = types.AgentJobStatusCompleted
 		response.Data = result
@@ -593,6 +649,11 @@ func (a *Agent) handleJobMessage(
 	err = a.jobClient.WriteJobResponse(ctx, jobKey, hostname,
 		response.Data, response.Status, errorMsg, response.ErrorCode, response.Changed,
 		response.Steps)
+	if response.Status == types.AgentJobStatusPending && pj.Follows() == "" {
+		// The reporter writes the pending result again only after this
+		// write was tried, so it does not write a second one beside it.
+		_ = a.pending.MarkHandled(jobKey)
+	}
 	if err != nil {
 		// The operation already ran. Returning an error here would leave
 		// the message unacked, and JetStream would redeliver it — but
@@ -602,6 +663,19 @@ func (a *Agent) handleJobMessage(
 		// failure is recorded as best-effort and the message is still
 		// acked; the caller sees a failed or timed-out job rather than a
 		// second execution.
+		if response.Status == types.AgentJobStatusPending {
+			// The change can have cut NATS. The snapshot is not marked
+			// announced, so the reporter writes the pending result again
+			// when NATS answers, before the rescue or after it.
+			a.logger.WarnContext(
+				ctx,
+				"the pending result was not written; the agent tries again",
+				slog.String("job_id", jobKey),
+				slog.String("error", err.Error()),
+			)
+
+			return nil
+		}
 		a.logger.ErrorContext(
 			ctx,
 			"failed to store job response",
@@ -628,6 +702,25 @@ func (a *Agent) handleJobMessage(
 
 	// Write terminal status event after the response is persisted.
 	switch response.Status {
+	case types.AgentJobStatusPending:
+		if pj.Follows() == "" {
+			_ = a.pending.MarkAnnounced(jobKey)
+		}
+		if err := a.writeStatusEvent(
+			ctx,
+			jobKey,
+			types.AgentJobStatusPending,
+			map[string]interface{}{
+				"rescue_at":   pj.RescueAt().UTC().Format(time.RFC3339),
+				"duration_ms": time.Since(startTime).Milliseconds(),
+			},
+		); err != nil {
+			a.logger.ErrorContext(
+				ctx,
+				"failed to write pending event",
+				slog.String("error", err.Error()),
+			)
+		}
 	case types.AgentJobStatusFailed:
 		if err := a.writeStatusEvent(
 			ctx,

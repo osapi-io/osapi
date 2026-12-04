@@ -1,0 +1,53 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package rescue
+
+import "time"
+
+// SetAbortTiming sets how often the unit looks for an abort and how long
+// Abort waits, and gives what puts them back.
+func SetAbortTiming(
+	poll time.Duration,
+	wait time.Duration,
+) func() {
+	oldPoll, oldWait := abortPoll, abortWait
+	abortPoll, abortWait = poll, wait
+
+	return func() { abortPoll, abortWait = oldPoll, oldWait }
+}
+
+// SetStepHook sets a function that runs before the read of a snapshot opens
+// each component, and a test uses it to swap a link in between steps.
+func (s *Store) SetStepHook(
+	f func(string),
+) {
+	s.onStep = f
+}
+
+// OwnerOK is ownerOK, for a test.
+var OwnerOK = ownerOK
+
+// SetOwnerCheck replaces the owner check of the read of a snapshot.
+func (s *Store) SetOwnerCheck(
+	f func(uid, rootUID uint32) bool,
+) {
+	s.owner = f
+}

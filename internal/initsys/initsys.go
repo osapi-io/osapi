@@ -30,6 +30,8 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"net"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -79,6 +81,59 @@ func SystemdUnit(
 		s.Description,
 		execStart(s.Args),
 	)
+
+	return []byte(b.String())
+}
+
+// SystemdOneshot is the unit file of s as a step of the boot: it runs one
+// time, after the network units and before the service before.
+func SystemdOneshot(
+	s Service,
+	before string,
+) []byte {
+	var b strings.Builder
+	for _, l := range s.Header {
+		b.WriteString("# " + l + "\n")
+	}
+	fmt.Fprintf(
+		&b,
+		"[Unit]\nDescription=%s\nAfter=network.target\nBefore=%s.service\n\n"+
+			"[Service]\nType=oneshot\nExecStart=%s\n\n"+
+			"[Install]\nWantedBy=multi-user.target\n",
+		s.Description,
+		before,
+		execStart(s.Args),
+	)
+
+	return []byte(b.String())
+}
+
+// SystemdInstance is the unit file of the template s, whose instance is the
+// last argument of the program: ExecStart runs s.Args and then the
+// instance, written as %i, which systemd fills with the part of the unit
+// name after the @. Nothing starts it at boot: a caller starts an instance by
+// name, such as osapi-rescue@<job>.service. settings are the lines of the
+// [Service] section after ExecStart, such as Type=notify.
+func SystemdInstance(
+	s Service,
+	flag string,
+	settings ...string,
+) []byte {
+	var b strings.Builder
+	for _, l := range s.Header {
+		b.WriteString("# " + l + "\n")
+	}
+	fmt.Fprintf(
+		&b,
+		"[Unit]\nDescription=%s %%i\nAfter=network.target\n\n"+
+			"[Service]\nExecStart=%s %s %%i\n",
+		s.Description,
+		execStart(s.Args),
+		flag,
+	)
+	for _, l := range settings {
+		b.WriteString(l + "\n")
+	}
 
 	return []byte(b.String())
 }
@@ -215,4 +270,29 @@ func esc(
 	_ = xml.EscapeText(&b, []byte(s))
 
 	return b.String()
+}
+
+// Notify tells systemd the state of this process, such as READY=1, through
+// the socket in NOTIFY_SOCKET. A process that systemd did not start with a
+// socket has nothing to tell, and Notify does nothing for it.
+func Notify(
+	state string,
+) error {
+	addr := os.Getenv("NOTIFY_SOCKET")
+	if addr == "" {
+		return nil
+	}
+	if strings.HasPrefix(addr, "@") {
+		addr = "\x00" + addr[1:]
+	}
+	conn, err := net.Dial("unixgram", addr)
+	if err != nil {
+		return fmt.Errorf("notify systemd: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := conn.Write([]byte(state)); err != nil {
+		return fmt.Errorf("notify systemd: %w", err)
+	}
+
+	return nil
 }

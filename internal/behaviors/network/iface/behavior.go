@@ -146,6 +146,7 @@ func refuse(
 		{"More than 16 addresses", Config{Addresses: seventeen}, "Addresses"},
 		{"An IPv4 gateway that is not IPv4", Config{Gateway4: "fe80::1"}, "Gateway4"},
 		{"An IPv6 gateway that is not IPv6", Config{Gateway6: "10.0.1.1"}, "Gateway6"},
+		{"A rescue delay that is not a duration", Config{RescueAfter: "soon"}, "RescueAfter"},
 		{"An MTU below 68", Config{MTU: 10}, "MTU"},
 		{"An MTU above 9000", Config{MTU: 9001}, "MTU"},
 		{"A MAC address netplan does not take", Config{MACAddress: "0000.5e00.5301"}, "MACAddress"},
@@ -270,7 +271,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints("netplan status --format json", `{"enp0s1":{"type":"ethernet","id":"all"}}`),
 		).
 		Fails("An interface the host does not have", CreateInput{Name: "eth9", DHCP4: true}, "not found",
-			osapi0Host...),
+			osapi0Host...).
+		Fails("A rescue delay under 15s", CreateInput{Name: "osapi0", DHCP4: true, RescueAfter: "5s"},
+			"from 15s to 10m"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).Key("name").
 		On(behavior.PlatformDebian).
@@ -291,7 +294,9 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Fails("An interface osapi does not configure", UpdateInput{Name: "osapi0", DHCP4: true},
-			"not found"),
+			"not found").
+		Fails("A rescue delay over 10m", UpdateInput{Name: "osapi0", DHCP4: true, RescueAfter: "11m"},
+			"from 15s to 10m"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).Key("name").
 		On(behavior.PlatformDebian).
@@ -313,5 +318,9 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapi0"},
 			behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
 		).
-		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot"}, "Name"),
+		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot"}, "Name").
+		Fails("A rescue delay that is not a duration", DeleteInput{Name: "osapi0", RescueAfter: "soon"},
+			"RescueAfter").
+		Fails("A rescue delay under 15s", DeleteInput{Name: "osapi0", RescueAfter: "5s"},
+			"from 15s to 10m"),
 ))

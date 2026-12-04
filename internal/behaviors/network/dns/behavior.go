@@ -211,7 +211,13 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{
 				InterfaceName: "osapi0;reboot",
 				Servers:       []string{"9.9.9.9"},
-			}, "InterfaceName"),
+			}, "InterfaceName").
+		Fails("A rescue delay that is not a duration",
+			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "soon"},
+			"RescueAfter").
+		Fails("A rescue delay under 15s",
+			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
+			"from 15s to 10m"),
 	behavior.Write("delete", Delete).Key("interface_name").
 		On(behavior.PlatformDebian).
 		Describe("Drop the DNS resolvers osapi set on an interface").
@@ -233,5 +239,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
 		).
 		Fails("An interface name that is not alphanumeric", DeleteInput{InterfaceName: "osapi0;reboot"},
-			"InterfaceName"),
+			"InterfaceName").
+		Fails("A rescue delay that is not a duration",
+			DeleteInput{InterfaceName: "osapi0", RescueAfter: "soon"}, "RescueAfter").
+		Fails("A rescue delay under 15s",
+			DeleteInput{InterfaceName: "osapi0", RescueAfter: "5s"}, "from 15s to 10m"),
 ))

@@ -1,0 +1,1390 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package rescue
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/avfs/avfs"
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+)
+
+const (
+	tracer = "osapi-rescue"
+
+	changeFile     = "change.json"
+	resultFile     = "result.json"
+	announcedFile  = "announced"
+	handledFile    = "handled"
+	outcomeFile    = "rolled-back.json"
+	oldDir         = "old"
+	followersDir   = "followers"
+	stateName      = "state"
+	confirmSuffix  = ".confirm"
+	rescueSuffix   = ".rescue"
+	rolledBackName = ".rolled-back"
+	reportedSuffix = ".reported"
+	checkSuffix    = ".check"
+	abortFile      = "abort"
+	requestFile    = "request.json"
+	// checkOutput is the suffix of the file in CheckDir with the output of a
+	// check that failed, and maxOutput is the most of it that the agent gets.
+	checkOutput = ".output"
+	maxOutput   = 64 << 10
+	maxFile     = 1 << 20
+
+	// RescueDir is where the rescue keeps what it writes: the copy of the
+	// tried config, and its outcome. Root makes it, and the agent can read it
+	// and cannot write in it, so root never writes through a link of the
+	// agent. The agent keeps its own files in Dir.
+	RescueDir = "/var/lib/osapi-rescue"
+	// CheckDir is where root builds the tree of a check of a new config.
+	CheckDir = "/run/osapi-rescue-check"
+)
+
+// abortPoll is how often the rescue unit looks for the abort of its change.
+var abortPoll = 200 * time.Millisecond
+
+// abortWait is how long Abort waits for the rescue unit to roll back.
+var abortWait = 30 * time.Second
+
+var (
+	// ErrNotPending is a job that has no pending change on the host: it was
+	// confirmed, or it never made one.
+	ErrNotPending = errors.New("no pending change")
+	// ErrRolledBack is a job whose change the rescue already rolled back.
+	ErrRolledBack = errors.New("the change was already rolled back")
+)
+
+// rescuer is how the rescue of a behavior applies the restored state: the
+// directory of the config that the change tried, which the rescue copies
+// before it restores the files, and the command that it then runs with that
+// copy. The rescue takes both from here, not from the snapshot, so the
+// snapshot cannot name a command.
+type rescuer struct {
+	configDir string
+	command   func(stateDir string) []string
+	// check is the command that validates a tree of the config, rooted at
+	// root.
+	check func(root string) []string
+	// extension is the suffix of the config files that a check copies.
+	extension string
+}
+
+// rescuers is the rescue of each behavior. netplan apply --state deletes
+// each virtual interface that the tried config defines and the restored one
+// does not, as the revert of netplan try does: a plain netplan apply leaves
+// it. osapi itself never deletes an interface.
+var rescuers = map[string]rescuer{
+	"netplan": {
+		configDir: "/etc/netplan",
+		command: func(stateDir string) []string {
+			return []string{"netplan", "apply", "--state", stateDir}
+		},
+		extension: ".yaml",
+		check: func(root string) []string {
+			return []string{"netplan", "generate", "--root-dir", root}
+		},
+	},
+}
+
+// Reapply is the command that the rescue of a change of behavior runs, with
+// the copy of the tried config in stateDir, or nil when it runs none.
+func Reapply(
+	behavior string,
+	stateDir string,
+) []string {
+	r, ok := rescuers[behavior]
+	if !ok {
+		return nil
+	}
+
+	return r.command(stateDir)
+}
+
+// Store keeps the snapshots of the pending changes in a directory, and
+// starts and stops their rescue units.
+type Store struct {
+	fs  avfs.VFS
+	run Runner
+	dir string
+	now func() time.Time
+	// onStep is a hook of tests: it runs before each component of a read of the
+	// snapshot is opened.
+	onStep func(string)
+	// owner replaces the owner check in tests.
+	owner func(uid, rootUID uint32) bool
+}
+
+// New is the store in Dir.
+func New(
+	vfs avfs.VFS,
+	run Runner,
+) *Store {
+	return NewAt(vfs, run, Dir, time.Now)
+}
+
+// NewAt is the store in dir, with the clock now.
+func NewAt(
+	vfs avfs.VFS,
+	run Runner,
+	dir string,
+	now func() time.Time,
+) *Store {
+	return &Store{fs: vfs, run: run, dir: dir, now: now}
+}
+
+// Now is the time of the store's clock.
+func (s *Store) Now() time.Time {
+	return s.now()
+}
+
+// TemplateUnit is the systemd template of the rescue of a job, which
+// osapi agent service install writes: its instance is the job. The unit
+// runs osapi agent rescue --wait --job <job>, so the command that root runs
+// is in a file that the agent cannot change.
+const TemplateUnit = "osapi-rescue@"
+
+// UnitPattern is the sudoers form of Unit(job) for any job: the unit name with
+// bracket classes in the place of the lowercase UUID. A bracket class does not
+// match a space, and sudoers matches the arguments as one string, so the rule
+// names exactly one unit. The page of agent hardening has it, and a test holds
+// the two together.
+func UnitPattern() string {
+	hex := func(n int) string { return strings.Repeat("[0-9a-f]", n) }
+
+	return TemplateUnit + hex(8) + "-" + hex(4) + "-" + hex(4) + "-" + hex(4) + "-" + hex(12) +
+		".service"
+}
+
+// Unit is the instance of the rescue unit for job: it waits until the
+// rescue time, then rolls the change back. Stopping it disarms the rescue.
+func Unit(
+	job string,
+) string {
+	return TemplateUnit + job + ".service"
+}
+
+// Begin writes the snapshot of c, with the old content of each file that
+// existed, and starts the rescue unit of the job, which rolls the change
+// back at c.RescueAt. The unit is Type=notify: systemctl start returns when
+// the unit loaded and checked the job, so a unit that ends at once fails
+// the start. When the unit does not start, the snapshot is removed and the
+// change must not be made.
+func (s *Store) Begin(
+	ctx context.Context,
+	c Change,
+	old map[string][]byte,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracer, "pending.begin",
+		attribute.String("osapi.job.id", c.JobID),
+		attribute.String("osapi.pending.behavior", c.Behavior),
+		attribute.String("osapi.pending.rescue_at", c.RescueAt.UTC().Format(time.RFC3339)),
+	)
+	defer func() { _ = opspan.End(span, err) }()
+
+	if err := validJob(c.JobID); err != nil {
+		return err
+	}
+	p := s.path(c.JobID, "")
+	if err := s.fs.MkdirAll(filepath.Join(p, oldDir), 0o700); err != nil {
+		return fmt.Errorf("make the snapshot of %s: %w", c.JobID, err)
+	}
+	if err := s.writeOld(p, c.Files, old, 0); err != nil {
+		_ = s.fs.RemoveAll(p)
+
+		return err
+	}
+	if err := s.writeJSON(filepath.Join(p, changeFile), c); err != nil {
+		_ = s.fs.RemoveAll(p)
+
+		return err
+	}
+	out, err := s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"start", Unit(c.JobID)})
+	if err != nil {
+		_ = s.fs.RemoveAll(p)
+
+		return fmt.Errorf("start the rescue unit %s: %w", Unit(c.JobID), withOutput(err, out))
+	}
+	return nil
+}
+
+// Extend adds files to the pending change of job, when one job makes more
+// than one change. The timer stays as it is.
+func (s *Store) Extend(
+	ctx context.Context,
+	job string,
+	files []File,
+	old map[string][]byte,
+) (err error) {
+	_, span := opspan.Start(ctx, tracer, "pending.extend", attribute.String("osapi.job.id", job))
+	defer func() { _ = opspan.End(span, err) }()
+
+	p := s.path(job, "")
+	c, err := s.readChange(p)
+	if err != nil {
+		return err
+	}
+	if err := s.writeOld(p, files, old, len(c.Files)); err != nil {
+		return err
+	}
+	c.Files = append(c.Files, files...)
+
+	return s.writeJSON(filepath.Join(p, changeFile), c)
+}
+
+// Confirm makes the change of job managed: it stops the rescue unit and
+// keeps the snapshot as a confirm that is not finished. It gives the change
+// and the result that the job saved. The caller settles the records and
+// writes the final result, then calls FinishConfirm: a confirm that fails
+// or is interrupted before then is given again, by Confirm or by Confirmed,
+// until it finishes. A change that the rescue rolled back is ErrRolledBack,
+// and one that is not pending, or whose confirm finished, is ErrNotPending.
+func (s *Store) Confirm(
+	ctx context.Context,
+	job string,
+) (c Change, result []byte, err error) {
+	ctx, span := opspan.Start(ctx, tracer, "pending.confirm", attribute.String("osapi.job.id", job))
+	defer func() { _ = opspan.End(span, err) }()
+
+	if err := validJob(job); err != nil {
+		return Change{}, nil, err
+	}
+	p := s.path(job, confirmSuffix)
+	// The rename decides between the confirm and the rescue: the one that
+	// renames the snapshot first has it. A confirm that began and did not
+	// finish has the snapshot already.
+	if err := s.fs.Rename(s.path(job, ""), p); err != nil {
+		if _, statErr := s.fs.Stat(p); statErr != nil {
+			if _, statErr := s.fs.Stat(s.path(job, rolledBackName)); statErr == nil {
+				return Change{}, nil, ErrRolledBack
+			}
+
+			return Change{}, nil, ErrNotPending
+		}
+	}
+	s.disarm(ctx, job)
+
+	return s.confirmed(p)
+}
+
+// Confirmed is the confirm of job that began and did not finish, with the
+// change and the result that the job saved, or ErrNotPending.
+func (s *Store) Confirmed(
+	job string,
+) (Change, []byte, error) {
+	if err := validJob(job); err != nil {
+		return Change{}, nil, err
+	}
+
+	return s.confirmed(s.path(job, confirmSuffix))
+}
+
+func (s *Store) confirmed(
+	p string,
+) (Change, []byte, error) {
+	if _, err := s.fs.Stat(p); err != nil {
+		return Change{}, nil, ErrNotPending
+	}
+	c, err := s.readChange(p)
+	result, _ := s.fs.ReadFile(filepath.Join(p, resultFile))
+
+	return c, result, err
+}
+
+// ConfirmFollowers is each job that repeated the change of job while it was
+// pending, for the confirm of job that did not finish.
+func (s *Store) ConfirmFollowers(
+	job string,
+) []Follower {
+	if validJob(job) != nil {
+		return nil
+	}
+
+	return s.followers(s.path(job, confirmSuffix))
+}
+
+// Follow records that follower repeated the change that job has pending, so
+// the confirm or the rescue of job gives follower its final result. It adds
+// the result of the repeat when called again. A job whose confirm or rescue is
+// finished and reported is ErrNotPending: the repeat then fails, and the
+// caller sends it again.
+func (s *Store) Follow(
+	job string,
+	follower string,
+	result []byte,
+) error {
+	if err := validJob(job); err != nil {
+		return err
+	}
+	if err := validJob(follower); err != nil {
+		return err
+	}
+	// A change whose confirm or rescue is not reported yet still takes the
+	// follower, which the agent finishes in the same step as the change.
+	p := ""
+	for _, suffix := range []string{"", confirmSuffix, rescueSuffix, rolledBackName} {
+		if suffix == rolledBackName && s.Reported(job) {
+			continue
+		}
+		if _, err := s.fs.Stat(s.path(job, suffix)); err == nil {
+			p = s.path(job, suffix)
+
+			break
+		}
+	}
+	if p == "" {
+		return ErrNotPending
+	}
+	if err := s.fs.MkdirAll(filepath.Join(p, followersDir), 0o700); err != nil {
+		return fmt.Errorf("follow %s: %w", job, err)
+	}
+	if err := s.fs.WriteFile(filepath.Join(p, followersDir, follower), result, 0o600); err != nil {
+		return fmt.Errorf("follow %s: %w", job, err)
+	}
+
+	return nil
+}
+
+// followers is each follower that the snapshot in p has.
+func (s *Store) followers(
+	p string,
+) []Follower {
+	entries, err := s.fs.ReadDir(filepath.Join(p, followersDir))
+	if err != nil {
+		return nil
+	}
+	var out []Follower
+	for _, e := range entries {
+		if !e.Type().IsRegular() || validJob(e.Name()) != nil {
+			continue
+		}
+		data, _ := s.fs.ReadFile(filepath.Join(p, followersDir, e.Name()))
+		out = append(out, Follower{Job: e.Name(), Result: data})
+	}
+
+	return out
+}
+
+// Confirming is each job whose confirm began and did not finish, such as one
+// that an agent restart or a failed write stopped. The agent finishes each.
+func (s *Store) Confirming() ([]string, error) {
+	entries, err := s.fs.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.dir, err)
+	}
+	var jobs []string
+	for _, e := range entries {
+		if job, ok := strings.CutSuffix(e.Name(), confirmSuffix); ok {
+			jobs = append(jobs, job)
+		}
+	}
+
+	return jobs, nil
+}
+
+// FinishConfirm removes the snapshot of the confirm of job, after the
+// records are settled and the final result is written.
+func (s *Store) FinishConfirm(
+	job string,
+) error {
+	if err := validJob(job); err != nil {
+		return err
+	}
+	if err := s.fs.RemoveAll(s.path(job, confirmSuffix)); err != nil {
+		return fmt.Errorf("remove the snapshot of %s: %w", job, err)
+	}
+
+	return nil
+}
+
+// Rescue rolls the change of job back, as root: it copies the config that the
+// change tried, puts back each file, and runs the command of the behavior
+// with the copy. It keeps what it did for the agent, which reports it and
+// calls Forget. A job with no pending change is ErrNotPending. A rescue that
+// an earlier run left half done is finished first.
+func (s *Store) Rescue(
+	ctx context.Context,
+	job string,
+	reason string,
+) (Outcome, error) {
+	if err := validJob(job); err != nil {
+		return Outcome{}, err
+	}
+	p := s.path(job, rescueSuffix)
+	if _, err := s.fs.Lstat(p); err != nil {
+		if err := s.fs.Rename(s.path(job, ""), p); err != nil {
+			return Outcome{}, ErrNotPending
+		}
+	}
+	s.disarm(ctx, job)
+
+	return s.finish(ctx, job, p, reason)
+}
+
+// RescueWhenDue waits until the rescue time of the change of job, then rolls
+// it back, as the rescue unit of the job does. ready is called when the job
+// is loaded and checked, which is when the unit tells systemd that it runs.
+// It does not stop the unit, which is the process that runs it. A change
+// that Abort asked to roll back at once is rolled back at once. A rescue that
+// an earlier run left half done is finished first, with no wait. It gives
+// whether it rolled the change back: a job whose change is confirmed first
+// is ErrNotPending, and a ctx that ends first, as it does when a confirm stops
+// the unit, is not an error.
+func (s *Store) RescueWhenDue(
+	ctx context.Context,
+	job string,
+	ready func(),
+) (bool, error) {
+	if err := validJob(job); err != nil {
+		return false, err
+	}
+	p := s.path(job, rescueSuffix)
+	if _, err := s.fs.Lstat(p); err == nil {
+		ready()
+		_, err := s.finish(ctx, job, p, "")
+
+		return err == nil, err
+	}
+	c, err := s.Get(job)
+	if err != nil {
+		return false, err
+	}
+	if _, ok := rescuers[c.Behavior]; !ok {
+		return false, fmt.Errorf("behavior %q has no rescue", c.Behavior)
+	}
+	ready()
+	reason := ""
+	for s.now().Before(c.RescueAt) {
+		if r, aborted := s.aborted(job); aborted {
+			reason = r
+
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return false, nil
+		case <-time.After(min(abortPoll, c.RescueAt.Sub(s.now()))):
+		}
+	}
+	if err := s.fs.Rename(s.path(job, ""), p); err != nil {
+		return false, ErrNotPending
+	}
+	_, err = s.finish(ctx, job, p, reason)
+
+	return err == nil, err
+}
+
+// aborted is whether Abort asked the unit of job to roll the change back at
+// once, with its reason.
+func (s *Store) aborted(
+	job string,
+) (string, bool) {
+	data, err := s.readRegular(filepath.Join(s.path(job, ""), abortFile))
+	if err != nil {
+		return "", false
+	}
+
+	return string(data), true
+}
+
+// RescueAll rolls back each pending change, as the boot does: after a
+// reboot the controller cannot confirm a change from before it. It also
+// finishes a rescue that a reboot or a kill stopped. It leaves a confirm that
+// a reboot stopped: the change is confirmed, and the agent finishes it. It
+// gives each job that it rolled back.
+func (s *Store) RescueAll(
+	ctx context.Context,
+	reason string,
+) ([]string, error) {
+	entries, err := s.fs.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.dir, err)
+	}
+	var jobs []string
+	var errs []error
+	for _, e := range entries {
+		name := e.Name()
+		job, suffix, _ := strings.Cut(name, ".")
+		switch "." + suffix {
+		case ".", rescueSuffix:
+			if _, err := s.Rescue(ctx, job, reason); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", job, err))
+
+				continue
+			}
+			jobs = append(jobs, job)
+		}
+	}
+
+	return jobs, errors.Join(errs...)
+}
+
+// Abort rolls the change of job back at once, for a change whose own step
+// failed, such as netplan apply, and removes what the rescue kept: the job
+// reports the failure itself. The rescue unit of the job does the roll back,
+// because it runs as root and the agent may not: Abort asks it with a file in
+// the snapshot, and waits for it.
+func (s *Store) Abort(
+	ctx context.Context,
+	job string,
+	reason string,
+) error {
+	if err := validJob(job); err != nil {
+		return err
+	}
+	if _, err := s.fs.Stat(s.path(job, "")); err != nil {
+		return ErrNotPending
+	}
+	if err := s.fs.WriteFile(
+		filepath.Join(s.path(job, ""), abortFile),
+		[]byte(reason),
+		0o600,
+	); err != nil {
+		return fmt.Errorf("ask the rescue of %s to roll back: %w", job, err)
+	}
+	deadline := time.Now().Add(abortWait)
+	for {
+		if _, err := s.fs.Stat(s.path(job, rolledBackName)); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the rescue unit of %s did not roll the change back: "+
+				"it does at the rescue time", job)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(abortPoll / 4):
+		}
+	}
+	o := s.outcome(job)
+	_ = s.Forget(job)
+	if len(o.Errors) > 0 {
+		return fmt.Errorf("roll back: %s", strings.Join(o.Errors, "; "))
+	}
+
+	return nil
+}
+
+// List is each pending change, the first rescue first.
+func (s *Store) List() ([]Change, error) {
+	entries, err := s.fs.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []Change{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.dir, err)
+	}
+	changes := []Change{}
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".") {
+			continue
+		}
+		c, err := s.readChange(filepath.Join(s.dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		changes = append(changes, c)
+	}
+	sort.Slice(
+		changes,
+		func(i, j int) bool { return changes[i].RescueAt.Before(changes[j].RescueAt) },
+	)
+
+	return changes, nil
+}
+
+// Get is the pending change of job, or ErrNotPending.
+func (s *Store) Get(
+	job string,
+) (Change, error) {
+	if err := validJob(job); err != nil {
+		return Change{}, err
+	}
+	c, err := s.readChange(s.path(job, ""))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Change{}, ErrNotPending
+	}
+
+	return c, err
+}
+
+// SaveResult keeps the result of job, which the confirm writes as its final
+// result.
+func (s *Store) SaveResult(
+	job string,
+	result []byte,
+) error {
+	if err := s.fs.WriteFile(
+		filepath.Join(s.path(job, ""), resultFile),
+		result,
+		0o600,
+	); err != nil {
+		return fmt.Errorf("save the result of %s: %w", job, err)
+	}
+
+	return nil
+}
+
+// Result is the result that job saved.
+func (s *Store) Result(
+	job string,
+) ([]byte, error) {
+	return s.fs.ReadFile(filepath.Join(s.path(job, ""), resultFile))
+}
+
+// Announced is whether the controller has the pending result of job.
+func (s *Store) Announced(
+	job string,
+) bool {
+	_, err := s.fs.Stat(filepath.Join(s.path(job, ""), announcedFile))
+
+	return err == nil
+}
+
+// MarkAnnounced records that the controller has the pending result of job.
+func (s *Store) MarkAnnounced(
+	job string,
+) error {
+	return s.fs.WriteFile(filepath.Join(s.path(job, ""), announcedFile), nil, 0o600)
+}
+
+// Handled is whether the job of the change tried to write its pending
+// result. Until then, the job runs, and the reporter writes nothing.
+func (s *Store) Handled(
+	job string,
+) bool {
+	_, err := s.fs.Stat(filepath.Join(s.path(job, ""), handledFile))
+
+	return err == nil
+}
+
+// MarkHandled records that the job of the change tried to write its pending
+// result.
+func (s *Store) MarkHandled(
+	job string,
+) error {
+	return s.fs.WriteFile(filepath.Join(s.path(job, ""), handledFile), nil, 0o600)
+}
+
+// RolledBack is each change that the rescue rolled back and that the agent
+// has not reported.
+func (s *Store) RolledBack() ([]RolledBack, error) {
+	entries, err := s.fs.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.dir, err)
+	}
+	var out []RolledBack
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), rolledBackName) {
+			continue
+		}
+		p := filepath.Join(s.dir, e.Name())
+		c, err := s.readChange(p)
+		if err != nil {
+			c = Change{JobID: strings.TrimSuffix(e.Name(), rolledBackName)}
+		}
+		out = append(out, RolledBack{
+			Change:    c,
+			Outcome:   s.outcome(strings.TrimSuffix(e.Name(), rolledBackName)),
+			Followers: s.followers(p),
+		})
+	}
+
+	return out, nil
+}
+
+// Forget removes what the rescue kept of job, after the agent reported it,
+// and the mark that it reported it.
+func (s *Store) Forget(
+	job string,
+) error {
+	if err := s.fs.RemoveAll(s.path(job, rolledBackName)); err != nil {
+		return fmt.Errorf("remove the rescue of %s: %w", job, err)
+	}
+	_ = s.fs.Remove(s.path(job, reportedSuffix))
+
+	return nil
+}
+
+// Reported is whether the agent wrote the final result of the rescue of
+// job. The mark is a file in the store directory, which the agent owns, so
+// it can write it also when it cannot remove what the rescue kept.
+func (s *Store) Reported(
+	job string,
+) bool {
+	_, err := s.fs.Stat(s.path(job, reportedSuffix))
+
+	return err == nil
+}
+
+// MarkReported records that the agent wrote the final result of the rescue
+// of job, so the agent does not write it again.
+func (s *Store) MarkReported(
+	job string,
+) error {
+	if err := validJob(job); err != nil {
+		return err
+	}
+
+	return s.fs.WriteFile(s.path(job, reportedSuffix), nil, 0o600)
+}
+
+// outcome is what the rescue of job did, from the directory of the rescue.
+func (s *Store) outcome(
+	job string,
+) Outcome {
+	var o Outcome
+	if data, err := s.fs.ReadFile(filepath.Join(s.rescueDir(job), outcomeFile)); err == nil {
+		_ = json.Unmarshal(data, &o)
+	}
+
+	return o
+}
+
+func (s *Store) rescueDir(
+	job string,
+) string {
+	return filepath.Join(RescueDir, job)
+}
+
+// finish runs the rescue of the change in p, the snapshot that Rescue renamed
+// to <job>.rescue. It can run again on the same p: a rescue that was killed
+// resumes, and each step does its work the same way a second time. What it
+// writes goes in the directory of the rescue, which root made; it opens what
+// it reads from the snapshot, which the agent owns, without following a link.
+func (s *Store) finish(
+	ctx context.Context,
+	job string,
+	p string,
+	reason string,
+) (o Outcome, err error) {
+	ctx, span := opspan.Start(ctx, tracer, "pending.rescue",
+		attribute.String("osapi.job.id", job),
+		attribute.String("osapi.pending.reason", reason),
+	)
+	defer func() { _ = opspan.End(span, err) }()
+
+	root := s.rescueDir(job)
+	if err := s.makeDir(RescueDir); err != nil {
+		return Outcome{}, err
+	}
+	s.prune()
+	if err := s.makeDir(root); err != nil {
+		return Outcome{}, err
+	}
+	o = Outcome{At: s.now().UTC(), Reason: reason}
+	err = s.requireDir(p)
+	var c Change
+	if err == nil {
+		c, err = s.readChange(p)
+	}
+	if err == nil {
+		err = s.requireDir(filepath.Join(p, oldDir))
+	}
+	if err != nil {
+		o.Errors = append(o.Errors, err.Error())
+	} else {
+		o.Errors = append(o.Errors, s.rollBack(ctx, p, root, c)...)
+	}
+	if err := s.writeRoot(filepath.Join(root, outcomeFile), o); err != nil {
+		return o, err
+	}
+	kept := s.path(job, rolledBackName)
+	if err := s.fs.Rename(p, kept); err != nil {
+		return o, fmt.Errorf("keep the rescue of %s: %w", job, err)
+	}
+
+	return o, nil
+}
+
+// rollBack puts back each file of c and applies the result, and gives each
+// step that failed.
+func (s *Store) rollBack(
+	ctx context.Context,
+	p string,
+	root string,
+	c Change,
+) []string {
+	var errs []string
+	r, known := rescuers[c.Behavior]
+	if !known {
+		return []string{fmt.Sprintf("behavior %q has no rescue", c.Behavior)}
+	}
+	stateDir := filepath.Join(root, stateName)
+	if err := s.keepTried(r, root); err != nil {
+		errs = append(errs, err.Error())
+	}
+	for i, f := range c.Files {
+		if err := s.restore(ctx, p, i, r.configDir, f); err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
+	if argv := r.command(stateDir); len(argv) > 0 {
+		if out, err := s.run.RunPrivilegedCmd(ctx, argv[0], argv[1:]); err != nil {
+			errs = append(errs, strings.Join(argv, " ")+": "+withOutput(err, out).Error())
+		}
+	}
+
+	return errs
+}
+
+// makeDir makes dir, as a directory that is not a link, when it is not there.
+func (s *Store) makeDir(
+	dir string,
+) error {
+	if _, err := s.fs.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		if err := s.fs.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("make %s: %w", dir, err)
+		}
+	}
+
+	return s.requireDir(dir)
+}
+
+// requireDir refuses a path that is not a directory, or is a link.
+func (s *Store) requireDir(
+	dir string,
+) error {
+	if info, err := s.fs.Lstat(dir); err != nil || !info.IsDir() {
+		return fmt.Errorf("refuse %s: not a directory", dir)
+	}
+
+	return nil
+}
+
+// prune removes the directory of each rescue that the agent has forgotten: the
+// agent keeps <job>.rescue or <job>.rolled-back until it reported the rescue.
+func (s *Store) prune() {
+	entries, err := s.fs.ReadDir(RescueDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		job := e.Name()
+		if validJob(job) != nil {
+			continue
+		}
+		kept := false
+		for _, suffix := range []string{rescueSuffix, rolledBackName} {
+			if _, err := s.fs.Lstat(s.path(job, suffix)); err == nil {
+				kept = true
+			}
+		}
+		if !kept {
+			_ = s.fs.RemoveAll(filepath.Join(RescueDir, job))
+		}
+	}
+}
+
+// writeRoot writes a file of the rescue in a directory that root made, with
+// a temp file that it renames, and gives the agent read access.
+func (s *Store) writeRoot(
+	name string,
+	v any,
+) error {
+	// A Change and an Outcome always marshal.
+	data, _ := json.MarshalIndent(v, "", "  ")
+	if err := atomicfile.Write(context.Background(), s.fs, name, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", name, err)
+	}
+
+	return nil
+}
+
+// readRegular reads a file of the snapshot, which the agent owns: it does not
+// follow a link, it checks the opened file and not its name, and it reads at
+// most maxFile bytes. On the file system of the host it walks each directory
+// with openat, and not by path.
+func (s *Store) readRegular(
+	name string,
+) ([]byte, error) {
+	if s.fs.HasFeature(avfs.FeatRealFS) {
+		return s.readNoFollow(name)
+	}
+	if info, err := s.fs.Lstat(name); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return nil, fmt.Errorf("refuse %s: a link", name)
+	}
+	// An emulated file system has no links to swap and does not know the flag.
+	f, err := s.fs.OpenFile(name, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxFile {
+		return nil, fmt.Errorf("refuse %s: not a regular file of a size that a snapshot has", name)
+	}
+
+	return io.ReadAll(io.LimitReader(f, maxFile))
+}
+
+// restore puts back file i of the snapshot in p: its old content, or no
+// file when it did not exist.
+func (s *Store) restore(
+	ctx context.Context,
+	p string,
+	i int,
+	configDir string,
+	f File,
+) error {
+	if err := s.confine(configDir, f.Path); err != nil {
+		return err
+	}
+	if !f.Existed {
+		if err := atomicfile.Remove(
+			ctx,
+			s.fs,
+			f.Path,
+		); err != nil &&
+			!errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove %s: %w", f.Path, err)
+		}
+
+		return nil
+	}
+	content, err := s.readRegular(filepath.Join(p, oldDir, strconv.Itoa(i)))
+	if err != nil {
+		return fmt.Errorf("read the old content of %s: %w", f.Path, err)
+	}
+	// The mode comes from the snapshot: a config file is not wider than 0600.
+	mode := fs.FileMode(f.Mode).Perm() & 0o600
+	if mode == 0 {
+		mode = 0o600
+	}
+	if err := atomicfile.Write(ctx, s.fs, f.Path, content, mode); err != nil {
+		return fmt.Errorf("put back %s: %w", f.Path, err)
+	}
+
+	return nil
+}
+
+// confine refuses a path that the rescue, which runs as root, must not
+// write for a behavior: the snapshot belongs to the agent, which is the less
+// trusted user, so the path in it is not trusted. The path must be clean and
+// directly in configDir, the directory must not be a link, and the file must
+// be a regular file or not exist. Nothing here follows a link.
+func (s *Store) confine(
+	configDir string,
+	path string,
+) error {
+	if path != filepath.Clean(path) || filepath.Dir(path) != configDir ||
+		filepath.Base(path) == "." || filepath.Base(path) == ".." {
+		return fmt.Errorf("refuse %s: not a file directly in %s", path, configDir)
+	}
+	dir, err := s.fs.Lstat(configDir)
+	if err != nil || !dir.IsDir() {
+		return fmt.Errorf("refuse %s: %s is not a directory", path, configDir)
+	}
+	info, err := s.fs.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("refuse %s: not a regular file", path)
+	}
+
+	return nil
+}
+
+// keepTried copies the config that the change tried, from the config
+// directory of r, under root/state at the same path, as netplan apply
+// --state reads it. It copies once: a rescue that resumes finds the copy
+// done, and the config is partly restored by then.
+func (s *Store) keepTried(
+	r rescuer,
+	root string,
+) error {
+	final := filepath.Join(root, stateName)
+	if _, err := s.fs.Lstat(final); err == nil {
+		return nil
+	}
+	tmp := final + ".partial"
+	if err := s.fs.RemoveAll(tmp); err != nil {
+		return fmt.Errorf("keep the tried config: %w", err)
+	}
+	dst := filepath.Join(tmp, r.configDir)
+	if err := s.fs.MkdirAll(dst, 0o700); err != nil {
+		return fmt.Errorf("keep the tried config: %w", err)
+	}
+	entries, err := s.fs.ReadDir(r.configDir)
+	if err != nil {
+		return fmt.Errorf("keep the tried config: %w", err)
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			continue
+		}
+		data, err := s.fs.ReadFile(filepath.Join(r.configDir, e.Name()))
+		if err != nil {
+			return fmt.Errorf("keep the tried config: %w", err)
+		}
+		if err := s.fs.WriteFile(filepath.Join(dst, e.Name()), data, 0o600); err != nil {
+			return fmt.Errorf("keep the tried config: %w", err)
+		}
+	}
+	if err := s.fs.Rename(tmp, final); err != nil {
+		return fmt.Errorf("keep the tried config: %w", err)
+	}
+
+	return nil
+}
+
+// disarm stops the rescue unit of job. A unit that already ran, or that
+// systemd does not know, has nothing to stop.
+func (s *Store) disarm(
+	ctx context.Context,
+	job string,
+) {
+	_, _ = s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"stop", Unit(job)})
+}
+
+func (s *Store) writeOld(
+	p string,
+	files []File,
+	old map[string][]byte,
+	base int,
+) error {
+	for i, f := range files {
+		if !f.Existed {
+			continue
+		}
+		name := filepath.Join(p, oldDir, strconv.Itoa(base+i))
+		if err := s.fs.WriteFile(name, old[f.Path], 0o600); err != nil {
+			return fmt.Errorf("keep the old content of %s: %w", f.Path, err)
+		}
+	}
+
+	return nil
+}
+
+func (s *Store) writeJSON(
+	name string,
+	v any,
+) error {
+	// A Change and an Outcome always marshal.
+	data, _ := json.MarshalIndent(v, "", "  ")
+	if err := s.fs.WriteFile(name, data, 0o600); err != nil {
+		return fmt.Errorf("write %s: %w", name, err)
+	}
+
+	return nil
+}
+
+func (s *Store) readChange(
+	p string,
+) (Change, error) {
+	data, err := s.readRegular(filepath.Join(p, changeFile))
+	if err != nil {
+		return Change{}, fmt.Errorf("read the change: %w", err)
+	}
+	var c Change
+	if err := json.Unmarshal(data, &c); err != nil {
+		return Change{}, fmt.Errorf("read the change: %w", err)
+	}
+
+	return c, nil
+}
+
+func (s *Store) path(
+	job string,
+	suffix string,
+) string {
+	return filepath.Join(s.dir, job+suffix)
+}
+
+// validJob refuses a job ID that is not a UUID. The ID names a directory of
+// the store and the instance of a systemd unit, which root starts, so it has
+// no path character, no ".", and no "@".
+func validJob(
+	job string,
+) error {
+	// The sudo rule of the unit matches this form and no other: a lowercase
+	// UUID.
+	if id, err := uuid.Parse(job); err != nil || id.String() != job {
+		return fmt.Errorf("job %q: not a job ID", job)
+	}
+
+	return nil
+}
+
+// withOutput adds the output of a command to its error, which tells why it
+// failed.
+func withOutput(
+	err error,
+	out string,
+) error {
+	if msg := strings.TrimSpace(out); msg != "" {
+		return fmt.Errorf("%w: %s", err, msg)
+	}
+
+	return err
+}
+
+// CheckTemplate is the systemd template of the check of a new config, which
+// osapi agent service install writes: its instance is the job. The unit runs
+// osapi agent rescue --check --job %i as root, because the config files are
+// root's and the agent cannot read them or make a tree in /run.
+const CheckTemplate = "osapi-netplan-check@"
+
+// CheckUnit is the instance of the check unit for job.
+func CheckUnit(
+	job string,
+) string {
+	return CheckTemplate + job + ".service"
+}
+
+// CheckUnitPattern is the sudoers form of CheckUnit(job) for any job, with
+// bracket classes as UnitPattern has.
+func CheckUnitPattern() string {
+	return strings.Replace(UnitPattern(), TemplateUnit, CheckTemplate, 1)
+}
+
+// checkRequest is what the agent asks the check for.
+type checkRequest struct {
+	Behavior string `json:"behavior"`
+	Path     string `json:"path"`
+	// Content is the new content of Path. A nil Content is the config
+	// without Path.
+	Content []byte `json:"content"`
+}
+
+// Check validates the config of behavior with content at path, without
+// changing the host: it starts the check unit, which runs as root and builds
+// a tree of its own, and which fails with the output of the command when
+// the config is refused. A nil content is the config without path. The
+// request is a file in the directory of the job, which the unit reads
+// without following a link.
+func (s *Store) Check(
+	ctx context.Context,
+	job string,
+	behavior string,
+	path string,
+	content []byte,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracer, "pending.check", attribute.String("osapi.job.id", job))
+	defer func() { _ = opspan.End(span, err) }()
+
+	if err := validJob(job); err != nil {
+		return err
+	}
+	if _, ok := rescuers[behavior]; !ok {
+		return fmt.Errorf("behavior %q has no check", behavior)
+	}
+	p := s.path(job, checkSuffix)
+	if err := s.fs.MkdirAll(p, 0o700); err != nil {
+		return fmt.Errorf("make the check of %s: %w", job, err)
+	}
+	defer func() { _ = s.fs.RemoveAll(p) }()
+	if err := s.writeJSON(filepath.Join(p, requestFile),
+		checkRequest{Behavior: behavior, Path: path, Content: content}); err != nil {
+		return err
+	}
+	out, runErr := s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"start", CheckUnit(job)})
+	if runErr == nil {
+		return nil
+	}
+	// The unit wrote the output of the command in CheckDir, a directory of
+	// root, where the agent can read it and cannot write.
+	if data, err := s.fs.ReadFile(filepath.Join(CheckDir, job+checkOutput)); err == nil {
+		out = string(data)
+	}
+
+	return withOutput(runErr, out)
+}
+
+// RunCheck is the check unit: as root, it reads the request of job without
+// following a link, confines the path to the config directory of the behavior
+// as a rescue does, builds a tree under CheckDir with the config directory
+// and the new content, and runs the check command on it. A link among the
+// config files fails the check: a skipped link would check another config
+// than the one that netplan reads. The output of a command that failed goes,
+// cut to 64 KiB, in a file of CheckDir, which root owns, and the error of the
+// command is given.
+func (s *Store) RunCheck(
+	ctx context.Context,
+	job string,
+) (err error) {
+	ctx, span := opspan.Start(
+		ctx,
+		tracer,
+		"pending.run_check",
+		attribute.String("osapi.job.id", job),
+	)
+	defer func() { _ = opspan.End(span, err) }()
+
+	if err := validJob(job); err != nil {
+		return err
+	}
+	p := s.path(job, checkSuffix)
+	if _, err := s.fs.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("no pending check for job %s", job)
+	}
+	if err := s.requireDir(p); err != nil {
+		return err
+	}
+	data, err := s.readRegular(filepath.Join(p, requestFile))
+	if err != nil {
+		return fmt.Errorf("read the check request: %w", err)
+	}
+	var req checkRequest
+	if err := json.Unmarshal(data, &req); err != nil {
+		return fmt.Errorf("read the check request: %w", err)
+	}
+	r, ok := rescuers[req.Behavior]
+	if !ok {
+		return fmt.Errorf("behavior %q has no check", req.Behavior)
+	}
+	if err := s.confine(r.configDir, req.Path); err != nil {
+		return err
+	}
+	tree := filepath.Join(CheckDir, job)
+	if err := s.makeDir(CheckDir); err != nil {
+		return err
+	}
+	s.pruneChecks()
+	if err := s.fs.RemoveAll(tree); err != nil {
+		return fmt.Errorf("make the check tree: %w", err)
+	}
+	defer func() { _ = s.fs.RemoveAll(tree) }()
+	dst := filepath.Join(tree, r.configDir)
+	if err := s.fs.MkdirAll(dst, 0o700); err != nil {
+		return fmt.Errorf("make the check tree: %w", err)
+	}
+	entries, err := s.fs.ReadDir(r.configDir)
+	if err != nil {
+		return fmt.Errorf("copy %s: %w", r.configDir, err)
+	}
+	for _, e := range entries {
+		name := filepath.Join(r.configDir, e.Name())
+		if name == req.Path || !strings.HasSuffix(e.Name(), r.extension) {
+			continue
+		}
+		// A link is not skipped: the check would pass a config that is not
+		// the one that netplan reads.
+		if e.Type()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("refuse %s: a link", name)
+		}
+		if !e.Type().IsRegular() {
+			continue
+		}
+		content, err := s.fs.ReadFile(name)
+		if err != nil {
+			return fmt.Errorf("copy %s: %w", name, err)
+		}
+		if err := s.fs.WriteFile(filepath.Join(dst, e.Name()), content, 0o600); err != nil {
+			return fmt.Errorf("copy %s: %w", name, err)
+		}
+	}
+	if req.Content != nil {
+		if err := s.fs.WriteFile(filepath.Join(tree, req.Path), req.Content, 0o600); err != nil {
+			return fmt.Errorf("copy %s: %w", req.Path, err)
+		}
+	}
+	argv := r.check(tree)
+	out, runErr := s.run.RunPrivilegedCmd(ctx, argv[0], argv[1:])
+	if runErr == nil {
+		return nil
+	}
+	// The agent gets the output of a check that failed, in at most maxOutput
+	// bytes, in a file that it can read and cannot write.
+	if len(out) > maxOutput {
+		out = out[:maxOutput] + "\n[output cut]"
+	}
+	if err := atomicfile.Write(ctx, s.fs, filepath.Join(CheckDir, job+checkOutput),
+		[]byte(out), 0o644); err != nil {
+		return fmt.Errorf("write the check output: %w", err)
+	}
+
+	return fmt.Errorf("%s: %w", strings.Join(argv, " "), withOutput(runErr, out))
+}
+
+// pruneChecks removes the output of each check that the agent has read: the
+// agent keeps <job>.check until it read the answer.
+func (s *Store) pruneChecks() {
+	entries, err := s.fs.ReadDir(CheckDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		job, ok := strings.CutSuffix(e.Name(), checkOutput)
+		if !ok || validJob(job) != nil {
+			continue
+		}
+		if _, err := s.fs.Lstat(s.path(job, checkSuffix)); err != nil {
+			_ = s.fs.RemoveAll(filepath.Join(CheckDir, e.Name()))
+		}
+	}
+}
+
+// Held is each change that holds its files: the pending changes, and the ones
+// whose confirm or rescue did not finish. A new change to a file of one
+// waits for it.
+func (s *Store) Held() ([]Change, error) {
+	entries, err := s.fs.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.dir, err)
+	}
+	var changes []Change
+	for _, e := range entries {
+		name := e.Name()
+		if strings.Contains(name, ".") &&
+			!strings.HasSuffix(name, confirmSuffix) && !strings.HasSuffix(name, rescueSuffix) {
+			continue
+		}
+		if c, err := s.readChange(filepath.Join(s.dir, name)); err == nil {
+			changes = append(changes, c)
+		}
+	}
+
+	return changes, nil
+}

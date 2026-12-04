@@ -110,7 +110,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			want: commandtest.Request{
 				Method: "DELETE",
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   "",
+				Body:   "{}",
 			},
 		},
 		{
@@ -119,7 +119,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			want: commandtest.Request{
 				Method: "DELETE",
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   "",
+				Body:   "{}",
 			},
 		},
 	}

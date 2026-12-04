@@ -46,6 +46,10 @@ type InterfaceRouteCreateInput struct {
 	// The metric, from 0 to 4294967295; none when it is 0.
 	Metric int `json:"metric,omitempty"`
 
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+
 	// The gateway, an address of the destination's family, such as 192.168.1.1.
 	Via string `json:"via"`
 }
@@ -88,6 +92,10 @@ type InterfaceRouteUpdateInput struct {
 	// The metric, from 0 to 4294967295; none when it is 0.
 	Metric int `json:"metric,omitempty"`
 
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
+
 	// The gateway, an address of the destination's family, such as 192.168.1.1.
 	Via string `json:"via"`
 }
@@ -117,6 +125,10 @@ type InterfaceRouteDeleteInput struct {
 
 	// The destination of the route, in CIDR notation, such as 10.0.0.0/8.
 	Destination string `json:"destination"`
+
+	// How long the change stays pending before the rescue rolls it back, from 15s
+	// to 10m, such as 2m; agent.pending.rescue_after when empty.
+	RescueAfter string `json:"rescue_after,omitempty"`
 }
 
 // Delete is the operation DeleteNodeInterfaceRoute: drop a route that osapi

@@ -39,11 +39,17 @@ const (
 	// timeout says nothing about whether the operation ran, so an operator
 	// has to go and look.
 	RowStatusTimeout RowStatus = "timeout"
+	// RowStatusPending is a host where a change that can cut it off ran, and
+	// waits for the controller to confirm it. The rescue on the host rolls
+	// it back when no confirm comes.
+	RowStatusPending RowStatus = "pending"
 )
 
 // Values are each status of a row, in the order of the schema.
 func (RowStatus) Values() []RowStatus {
-	return []RowStatus{RowStatusOK, RowStatusFailed, RowStatusSkipped, RowStatusTimeout}
+	return []RowStatus{
+		RowStatusOK, RowStatusFailed, RowStatusSkipped, RowStatusTimeout, RowStatusPending,
+	}
 }
 
 // Valid is whether s is one of Values.

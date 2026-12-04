@@ -1,0 +1,69 @@
+---
+id: get-node-pending
+title: "List the changes that wait for the controller's confirm"
+description: "Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result."
+sidebar_label: "List the changes that wait for the controller's confirm"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the changes that wait for the controller's confirm"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/node/{hostname}/pending"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-node-pending.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-node-pending.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-node-pending.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

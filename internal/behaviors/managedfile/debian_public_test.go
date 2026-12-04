@@ -22,9 +22,12 @@ package managedfile_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
@@ -36,6 +39,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
+	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 )
 
 const path = "/etc/osapi/example.conf"
@@ -432,4 +437,135 @@ func TestDebianPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(DebianPublicTestSuite))
+}
+
+// store is the file-state store of a test, a map behind the generated mock.
+func (s *DebianPublicTestSuite) store() map[string][]byte {
+	kv := map[string][]byte{}
+	s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
+			v, ok := kv[key]
+			if !ok {
+				return nil, jetstream.ErrKeyNotFound
+			}
+			e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+			e.EXPECT().Value().Return(v).AnyTimes()
+
+			return e, nil
+		})
+	s.state.EXPECT().KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, key string, v []byte) (uint64, error) {
+			kv[key] = v
+
+			return 1, nil
+		})
+
+	return kv
+}
+
+// pendingJob is a job whose change began, as netplan begins one.
+func (s *DebianPublicTestSuite) pendingJob() *rescue.Job {
+	run := rescuemocks.NewMockRunner(s.ctrl)
+	run.EXPECT().
+		RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return("", nil).
+		AnyTimes()
+	j := &rescue.Job{
+		ID: "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35", Delay: time.Minute,
+		Store: rescue.NewAt(memfs.New(), run, rescue.Dir,
+			func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }),
+	}
+	s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+
+	return j
+}
+
+func (s *DebianPublicTestSuite) TestPendingWrite() {
+	tests := []struct {
+		name         string
+		managed      bool
+		validateFunc func(managedfile.Record)
+	}{
+		{
+			name:    "when osapi manages the file, the record keeps it and shows the change as pending",
+			managed: true,
+			validateFunc: func(r managedfile.Record) {
+				s.Equal(checksum("old\n"), r.SHA256)
+				s.False(r.Undeployed)
+				s.Equal("9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35", r.PendingJob)
+				s.Equal(checksum("new\n"), r.PendingSHA256)
+				s.Equal("2026-01-01T00:01:00Z", r.PendingRescueAt)
+			},
+		},
+		{
+			name: "when the file is new, osapi does not manage it until the confirm",
+			validateFunc: func(r managedfile.Record) {
+				s.Empty(r.SHA256)
+				s.True(r.Undeployed)
+				s.Equal(checksum("new\n"), r.PendingSHA256)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.store()
+			fs := memfs.New()
+			p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
+			if tc.managed {
+				_, err := p.Write(
+					context.Background(),
+					managedfile.File{Path: path, Content: []byte("old\n")},
+				)
+				s.Require().NoError(err)
+			}
+			ctx := rescue.WithJob(context.Background(), s.pendingJob())
+			changed, err := p.Write(ctx, managedfile.File{Path: path, Content: []byte("new\n")})
+			s.Require().NoError(err)
+			s.True(changed)
+			onDisk, _ := fs.ReadFile(path)
+			s.Equal("new\n", string(onDisk), "the change is on disk")
+			r, err := p.Read(context.Background(), path)
+			s.Require().NoError(err)
+			tc.validateFunc(r)
+		})
+	}
+}
+
+func (s *DebianPublicTestSuite) TestPendingRemove() {
+	s.Run("when a removal is pending, the file goes and the record keeps it as managed", func() {
+		s.store()
+		fs := memfs.New()
+		p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
+		_, err := p.Write(
+			context.Background(),
+			managedfile.File{Path: path, Content: []byte("old\n")},
+		)
+		s.Require().NoError(err)
+		changed, err := p.Remove(rescue.WithJob(context.Background(), s.pendingJob()), path)
+		s.Require().NoError(err)
+		s.True(changed)
+		r, _ := p.Read(context.Background(), path)
+		s.False(r.Undeployed)
+		s.True(r.PendingRemoval)
+	})
+}
+
+func (s *DebianPublicTestSuite) TestPendingWriteStoreOutage() {
+	s.Run("when the record cannot be read, the pending write is an error", func() {
+		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+			Return(nil, errors.New("timeout")).AnyTimes()
+		p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
+		_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
+			managedfile.File{Path: path, Content: []byte("new\n")})
+		s.ErrorContains(err, "read state: timeout")
+	})
+}
+
+func checksum(
+	content string,
+) string {
+	sum := sha256.Sum256([]byte(content))
+
+	return hex.EncodeToString(sum[:])
 }

@@ -37,6 +37,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
 )
 
@@ -68,6 +70,9 @@ func agentDeps() agentcmd.Deps {
 		LogLevel:   logLevel,
 		Version:    appVersion(),
 		FS:         appFs,
+		Runner:     exec.New(logger, false),
+		Audit:      localAudit,
+		Notify:     initsys.Notify,
 		CheckHost:  func() error { return cli.ValidateDistribution(logger) },
 		Tracer:     startTracer,
 		NewAgent: func(
