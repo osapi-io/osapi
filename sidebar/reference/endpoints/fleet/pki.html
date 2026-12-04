@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Pki | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/endpoints/fleet/pki"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Pki | OSAPI"><meta data-rh="true" name="description" content="The certificates of the fleet, and the rotation of the controller&#x27;s key and of"><meta data-rh="true" property="og:description" content="The certificates of the fleet, and the rotation of the controller&#x27;s key and of"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/endpoints/fleet/pki"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/endpoints/fleet/pki" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/endpoints/fleet/pki" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Endpoints","item":"https://osapi-io.github.io/osapi/sidebar/reference/endpoints/"},{"@type":"ListItem","position":3,"name":"Pki","item":"https://osapi-io.github.io/osapi/sidebar/reference/endpoints/fleet/pki"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.0accb1ca.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.516a0584.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.34c0eec3.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.44304821.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -38,7 +38,7 @@ same.</p>
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>pki</td></tr><tr><td>Description</td><td>The certificates of the fleet, and the rotation of the controller&#x27;s key and of the NATS server&#x27;s certificate</td></tr><tr><td>Area</td><td>fleet</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-6">Methods (6)<a href="#methods-6" class="hash-link" aria-label="Direct link to Methods (6)" title="Direct link to Methods (6)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-8">Methods (8)<a href="#methods-8" class="hash-link" aria-label="Direct link to Methods (8)" title="Direct link to Methods (8)" translate="no">​</a></h3>
 
 
 
@@ -93,8 +93,6 @@ same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>PATH</th><th>PERMISSION</th><th>OPERATION ID</th></tr></thead><tbody><tr><td>list</td><td>GET</td><td>/api/pki/cert</td><td>pki:read</td><td>ListPKICerts</td></tr><tr><td>get</td><td>GET</td><td>/api/pki/cert/{name}</td><td>pki:read</td><td>GetPKICert</td></tr><tr><td>rotation</td><td>GET</td><td>/api/pki/key</td><td>pki:read</td><td>GetPKIKeyRotation</td></tr><tr><td>rotate</td><td>POST</td><td>/api/pki/key</td><td>pki:write</td><td>RotatePKIKey</td></tr><tr><td>natscertrotation</td><td>GET</td><td>/api/pki/nats</td><td>pki:read</td><td>GetPKINATSCertRotation</td></tr><tr><td>natscertrotate</td><td>POST</td><td>/api/pki/nats</td><td>pki:write</td><td>RotatePKINATSCert</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-6">Types (6)<a href="#types-6" class="hash-link" aria-label="Direct link to Types (6)" title="Direct link to Types (6)" translate="no">​</a></h3>
 
 
 
@@ -109,6 +107,8 @@ same.</p>
 
 
 
+<table><thead><tr><th>NAME</th><th>VERB</th><th>PATH</th><th>PERMISSION</th><th>OPERATION ID</th></tr></thead><tbody><tr><td>list</td><td>GET</td><td>/api/pki/cert</td><td>pki:read</td><td>ListPKICerts</td></tr><tr><td>tls</td><td>GET</td><td>/api/pki/tls</td><td>pki:read</td><td>ListPKITLS</td></tr><tr><td>tlsget</td><td>GET</td><td>/api/pki/tls/{component}</td><td>pki:read</td><td>GetPKITLS</td></tr><tr><td>get</td><td>GET</td><td>/api/pki/cert/{name}</td><td>pki:read</td><td>GetPKICert</td></tr><tr><td>rotation</td><td>GET</td><td>/api/pki/key</td><td>pki:read</td><td>GetPKIKeyRotation</td></tr><tr><td>rotate</td><td>POST</td><td>/api/pki/key</td><td>pki:write</td><td>RotatePKIKey</td></tr><tr><td>natscertrotation</td><td>GET</td><td>/api/pki/nats</td><td>pki:read</td><td>GetPKINATSCertRotation</td></tr><tr><td>natscertrotate</td><td>POST</td><td>/api/pki/nats</td><td>pki:write</td><td>RotatePKINATSCert</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-8">Types (8)<a href="#types-8" class="hash-link" aria-label="Direct link to Types (8)" title="Direct link to Types (8)" translate="no">​</a></h3>
 
 
 
@@ -135,6 +135,30 @@ same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>list</td><td>ListInput { hostname }</td><td>CertList { items, total_items }</td></tr><tr><td>get</td><td>GetInput { name*, hostname }</td><td>Cert { hostname, name, state, component, source, file, names, expires, days_left, fingerprint, key, signature, fips_approved }</td></tr><tr><td>rotation</td><td>RotationInput</td><td>Rotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>rotate</td><td>RotateInput</td><td>Rotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>natscertrotation</td><td>CertRotationInput</td><td>CertRotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>natscertrotate</td><td>CertRotateInput</td><td>CertRotation { current, next, started_at, switch_by, agents }</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/endpoints/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/endpoints/fleet/telemetry"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Telemetry</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#endpoint-group" class="table-of-contents__link toc-highlight">Endpoint group</a><ul><li><a href="#methods-6" class="table-of-contents__link toc-highlight">Methods (6)</a></li><li><a href="#types-6" class="table-of-contents__link toc-highlight">Types (6)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>list</td><td>ListInput { hostname }</td><td>CertList { items, total_items }</td></tr><tr><td>tls</td><td>TLSListInput { hostname, component }</td><td>TLSList { items, total_items }</td></tr><tr><td>tlsget</td><td>TLSGetInput { component*, hostname }</td><td>TLS { component, hostname, summary, fips, expiry, reasons, certificates, listeners, go, module, algorithms }</td></tr><tr><td>get</td><td>GetInput { name*, hostname }</td><td>Cert { hostname, name, state, component, source, file, names, subject, issuer, not_before, expires, days_left, fingerprint, key, signature, fips_approved }</td></tr><tr><td>rotation</td><td>RotationInput</td><td>Rotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>rotate</td><td>RotateInput</td><td>Rotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>natscertrotation</td><td>CertRotationInput</td><td>CertRotation { current, next, started_at, switch_by, agents }</td></tr><tr><td>natscertrotate</td><td>CertRotateInput</td><td>CertRotation { current, next, started_at, switch_by, agents }</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/endpoints/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/endpoints/fleet/telemetry"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Telemetry</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#endpoint-group" class="table-of-contents__link toc-highlight">Endpoint group</a><ul><li><a href="#methods-8" class="table-of-contents__link toc-highlight">Methods (8)</a></li><li><a href="#types-8" class="table-of-contents__link toc-highlight">Types (8)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

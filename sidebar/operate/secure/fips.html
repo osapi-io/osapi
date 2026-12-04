@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">FIPS 140-3 mode | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="FIPS 140-3 mode | OSAPI"><meta data-rh="true" name="description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><meta data-rh="true" property="og:description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"FIPS 140-3 Mode","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.0accb1ca.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.516a0584.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.34c0eec3.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.44304821.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -128,7 +128,11 @@ controller, the NATS server and each agent. The report goes in each heartbeat.</
 
 
 
-<table><thead><tr><th>Where</th><th>What it shows</th></tr></thead><tbody><tr><td><code>osapi client health status</code></td><td>The FIPS column of the controller and NATS</td></tr><tr><td><code>osapi client health status --json</code></td><td>The <code>crypto</code> of each component</td></tr><tr><td><code>osapi client agent get --hostname &lt;name&gt;</code></td><td>The FIPS line and the crypto of the agent</td></tr><tr><td>The dashboard and the agent card in the UI</td><td>The FIPS line, with each gap in its tooltip</td></tr><tr><td><code>osapi pki list</code> and <code>osapi pki key list</code></td><td>Whether FIPS 140-3 approves each key</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>Where</th><th>What it shows</th></tr></thead><tbody><tr><td><code>osapi client pki tls list</code></td><td>The TLS section of each component, one line each, with its summary</td></tr><tr><td><code>osapi client pki tls get --component &lt;c&gt;</code></td><td>One section in full: the reasons, certificates, listeners, crypto</td></tr><tr><td><code>osapi client health status</code></td><td>The FIPS column of the controller and NATS</td></tr><tr><td><code>osapi client agent get --hostname &lt;name&gt;</code></td><td>The FIPS line and the crypto of the agent</td></tr><tr><td>The dashboard and the agent card in the UI</td><td>The TLS summary, which opens the section</td></tr><tr><td><code>osapi pki list</code> and <code>osapi pki key list</code></td><td>Whether FIPS 140-3 approves each key</td></tr></tbody></table>
 <p>The report of a process has:</p>
 <ul>
 <li class="">
@@ -156,14 +160,41 @@ approved algorithm can still fail in only mode, as NATS authentication does.
 </li>
 <li class="">
 <p><strong>The gaps:</strong> each reason that the process is not in FIPS 140-3 mode with only
-approved algorithms. The FIPS line is the mode, then <code>approved</code> when there is
-no gap, or the number of gaps.</p>
+approved algorithms.</p>
 </li>
+</ul>
+<p>The FIPS line is the mode, then what is not approved, by kind. With nothing that
+is not approved, it is the mode alone (<code>off</code>), or the mode with <code>approved</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">off</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">on · approved</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">off · 1 TLS listener not approved</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">only · 2 TLS listeners and 1 algorithm not approved</span><br></div></code></pre></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-tls-section-of-a-component">The TLS section of a component<a href="#the-tls-section-of-a-component" class="hash-link" aria-label="Direct link to The TLS section of a component" title="Direct link to The TLS section of a component" translate="no">​</a></h2>
+<p><code>osapi client pki tls</code> shows one section for each component: the controller, the
+NATS server and each agent. The UI shows the same section when you click the
+summary on the dashboard or on the card of an agent.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client pki tls list</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client pki tls get </span><span class="token parameter variable" style="color:#6b5cff">--component</span><span class="token plain"> nats</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client pki tls get </span><span class="token parameter variable" style="color:#6b5cff">--component</span><span class="token plain"> agent </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01</span><br></div></code></pre></div></div>
+<p>A section has these parts:</p>
+<ul>
+<li class=""><strong>The summary:</strong> the FIPS line and the days left of the certificate that
+expires first, such as <code>FIPS off · cert 62d</code>. The summary goes yellow when a
+certificate has 30 days or less, and red when a certificate is expired.</li>
+<li class=""><strong>FIPS 140-3:</strong> the mode, and each reason as a sentence, with what closes it.
+A reason can name an issue. In FIPS 140-3 only mode, the NATS server refuses
+two algorithms that FIPS 140-3 approves. The nkeys library signs NATS JWTs
+(osapi-io/osapi#1527), and nats-server makes its own GCM nonce for the
+JetStream store (osapi-io/osapi#1549). Thus the section of the NATS server
+shows both as reasons until those issues close.</li>
+<li class=""><strong>Certificates:</strong> each certificate that the component serves, from
+<code>pki cert list</code>. Each has its subject, its names, its issuer, its validity and
+the days left. Its expiry is <code>ok</code>, <code>soon</code> (30 days or less), <code>expired</code>, or
+<code>unknown</code> when the component could not read it.</li>
+<li class=""><strong>Listeners:</strong> each TLS listener, with its lowest version, its suites and its
+groups, and whether FIPS 140-3 approves them.</li>
+<li class=""><strong>Versions and algorithms:</strong> the Go version, the version of the Go
+Cryptographic Module, and each algorithm with whether FIPS 140-3 approves it.</li>
 </ul>
 <p>A test holds <code>only_mode</code> to what the code does. Each algorithm that claims to
 operate in only mode is in a package that the <code>fips140=only</code> job tests. For NATS
 authentication and the JetStream store, the job runs the same call that nkeys
 and nats-server make, and expects it to fail. When a fix upstream makes that
-call operate, the test fails until the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-fips-build" class="table-of-contents__link toc-highlight">The FIPS build</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li></ul></div></div></div></div></main></div></div></div></div>
+call operate, the test fails until the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-fips-build" class="table-of-contents__link toc-highlight">The FIPS build</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li><li><a href="#the-tls-section-of-a-component" class="table-of-contents__link toc-highlight">The TLS section of a component</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

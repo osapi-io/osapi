@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Pki | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Pki | OSAPI"><meta data-rh="true" name="description" content="c.Pki calls the API&#x27;s Pki group. The certificates of the fleet, and the"><meta data-rh="true" property="og:description" content="c.Pki calls the API&#x27;s Pki group. The certificates of the fleet, and the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Pki","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.0accb1ca.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.516a0584.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.34c0eec3.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.44304821.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -62,7 +62,19 @@ rotation of the controller&#x27;s key and of the NATS server&#x27;s certificate.
 
 
 
-<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx, params)</code></a></td><td><code>*Response[PKICertList]</code></td><td><code>pki:read</code></td><td>List the certificates of the fleet.</td></tr><tr><td><a href="#get" class=""><code>Get(ctx, name, params)</code></a></td><td><code>*Response[PKICert]</code></td><td><code>pki:read</code></td><td>Get one certificate of a host.</td></tr><tr><td><a href="#rotation" class=""><code>Rotation(ctx)</code></a></td><td><code>*Response[PKIKeyRotation]</code></td><td><code>pki:read</code></td><td>Show the rotation of the controller&#x27;s key.</td></tr><tr><td><a href="#rotate" class=""><code>Rotate(ctx)</code></a></td><td><code>*Response[PKIKeyRotation]</code></td><td><code>pki:write</code></td><td>Rotate the controller&#x27;s key.</td></tr><tr><td><a href="#natscertrotation" class=""><code>Natscertrotation(ctx)</code></a></td><td><code>*Response[PKINATSCertRotation]</code></td><td><code>pki:read</code></td><td>Show the rotation of the NATS server&#x27;s certificate.</td></tr><tr><td><a href="#natscertrotate" class=""><code>Natscertrotate(ctx)</code></a></td><td><code>*Response[PKINATSCertRotation]</code></td><td><code>pki:write</code></td><td>Rotate the NATS server&#x27;s certificate.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx, params)</code></a></td><td><code>*Response[PKICertList]</code></td><td><code>pki:read</code></td><td>List the certificates of the fleet.</td></tr><tr><td><a href="#get" class=""><code>Get(ctx, name, params)</code></a></td><td><code>*Response[PKICert]</code></td><td><code>pki:read</code></td><td>Get one certificate of a host.</td></tr><tr><td><a href="#rotation" class=""><code>Rotation(ctx)</code></a></td><td><code>*Response[PKIKeyRotation]</code></td><td><code>pki:read</code></td><td>Show the rotation of the controller&#x27;s key.</td></tr><tr><td><a href="#rotate" class=""><code>Rotate(ctx)</code></a></td><td><code>*Response[PKIKeyRotation]</code></td><td><code>pki:write</code></td><td>Rotate the controller&#x27;s key.</td></tr><tr><td><a href="#natscertrotation" class=""><code>Natscertrotation(ctx)</code></a></td><td><code>*Response[PKINATSCertRotation]</code></td><td><code>pki:read</code></td><td>Show the rotation of the NATS server&#x27;s certificate.</td></tr><tr><td><a href="#natscertrotate" class=""><code>Natscertrotate(ctx)</code></a></td><td><code>*Response[PKINATSCertRotation]</code></td><td><code>pki:write</code></td><td>Rotate the NATS server&#x27;s certificate.</td></tr><tr><td><a href="#tls" class=""><code>Tls(ctx, params)</code></a></td><td><code>*Response[PKITLSList]</code></td><td><code>pki:read</code></td><td>List the TLS of each component.</td></tr><tr><td><a href="#tlsget" class=""><code>Tlsget(ctx, component, params)</code></a></td><td><code>*Response[PKITLSSection]</code></td><td><code>pki:read</code></td><td>Get the TLS of one component.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="list">List<a href="#list" class="hash-link" aria-label="Direct link to List" title="Direct link to List" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">PkiService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">List</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	params PkiListParams</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">PKICertList</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>List the certificates of the fleet.</p>
@@ -141,8 +153,124 @@ certificate, and refuses a certificate of the operator&#x27;s cert_file.</p>
 <p>The examples of the method&#x27;s definition:</p>
 <p>Rotate the NATS server&#x27;s certificate, <code>go run pki.go natscertrotate</code>:</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Natscertrotate</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="tls">Tls<a href="#tls" class="hash-link" aria-label="Direct link to Tls" title="Direct link to Tls" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">PkiService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Tls</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	params PkiTlsParams</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">PKITLSList</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the TLS of each component.</p>
+<p>Lists the TLS section of the controller, of the NATS server and of each agent:
+the FIPS 140-3 mode, with each reason that the component is not approved as a
+sentence; each certificate that it serves, from pki cert list, with its subject,
+its issuer, its validity and the days that are left; each TLS listener, with its
+lowest version, its suites and its groups, and whether FIPS 140-3 approves them;
+and the Go version, the module and the algorithms of its crypto. A certificate
+within 30 days of its end is soon, and one past its end is expired.</p>
+<p>It sends <code>GET /api/pki/tls</code>, and needs the permission <code>pki:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>List the TLS of each component, <code>go run pki.go tls</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Tls</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PkiTlsParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain">Component</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Component</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token string" style="color:#ffd100">&quot;nats&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the TLS of each component, with --hostname web-01, <code>go run pki.go tls-2</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Tls</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PkiTlsParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain">Hostname</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;web-01&quot;</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the TLS of each component, with, <code>go run pki.go tls-3</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Tls</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PkiTlsParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="tlsget">Tlsget<a href="#tlsget" class="hash-link" aria-label="Direct link to Tlsget" title="Direct link to Tlsget" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">PkiService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Tlsget</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	component Component</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	params PkiTlsgetParams</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">PKITLSSection</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>Get the TLS of one component.</p>
+<p>Reads the TLS section of one component of one host in full: the controller or
+the NATS server of the controller&#x27;s host when the hostname is empty, or the
+agent of the hostname. It has the reasons, each certificate, each listener and
+each algorithm.</p>
+<p>It sends <code>GET /api/pki/tls/{component}</code>, and needs the permission <code>pki:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Get the TLS of one component, <code>go run pki.go tlsget</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Tlsget</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Component</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token string" style="color:#ffd100">&quot;agent&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PkiTlsgetParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain">Hostname</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;web-01&quot;</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>Get the TLS of one component, with --component controller,
+<code>go run pki.go tlsget-2</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Pki</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Tlsget</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Component</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token string" style="color:#ffd100">&quot;controller&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PkiTlsgetParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="types">Types<a href="#types" class="hash-link" aria-label="Direct link to Types" title="Direct link to Types" translate="no">​</a></h2>
 <p>The fields of each type are the properties of its schema in the API&#x27;s spec.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="component">Component<a href="#component" class="hash-link" aria-label="Direct link to Component" title="Direct link to Component" translate="no">​</a></h3>
+<p>Only this component: controller, nats or agent.</p>
+<p>A <code>string</code>, one of <code>controller</code>, <code>nats</code>, <code>agent</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cryptoalgorithm">CryptoAlgorithm<a href="#cryptoalgorithm" class="hash-link" aria-label="Direct link to CryptoAlgorithm" title="Direct link to CryptoAlgorithm" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Algorithm</code></td><td><code>string</code></td><td>The algorithm, with its key size or curve.</td></tr><tr><td><code>Approved</code></td><td><code>bool</code></td><td>Whether FIPS 140-3 approves the algorithm.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>What the process uses it for.</td></tr><tr><td><code>OnlyMode</code></td><td><code>bool</code></td><td>Whether it works in FIPS 140-3 only mode. An approved algorithm can still fail there, when its code calls the module in a way that the mode refuses.</td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why it is not approved, or why it fails in FIPS 140-3 only mode.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cryptolistener">CryptoListener<a href="#cryptolistener" class="hash-link" aria-label="Direct link to CryptoListener" title="Direct link to CryptoListener" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Approved</code></td><td><code>bool</code></td><td>Whether the listener negotiates only approved versions, suites and groups: true in FIPS 140-3 mode, where crypto/tls restricts them.</td></tr><tr><td><code>Groups</code></td><td><code>[]string</code></td><td>The key exchange groups that the listener can negotiate: the configured ones, or those of crypto/tls for the process&#x27;s mode.</td></tr><tr><td><code>MinVersion</code></td><td><code>string</code></td><td>The lowest TLS version that the listener accepts.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The listener, such as api, nats or metrics.</td></tr><tr><td><code>Suites</code></td><td><code>[]string</code></td><td>The cipher suites that the listener can negotiate: the configured ones, or those of crypto/tls for the process&#x27;s mode.</td></tr><tr><td><code>Tls</code></td><td><code>bool</code></td><td>Whether the listener serves TLS. A listener with no TLS has no other fields.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="expiry">Expiry<a href="#expiry" class="hash-link" aria-label="Direct link to Expiry" title="Direct link to Expiry" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>ok</code>, <code>soon</code>, <code>expired</code>, <code>unknown</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkicert">PKICert<a href="#pkicert" class="hash-link" aria-label="Direct link to PKICert" title="Direct link to PKICert" translate="no">​</a></h3>
 
 
@@ -219,7 +347,22 @@ certificate, and refuses a certificate of the operator&#x27;s cert_file.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Component</code></td><td><code>string</code></td><td>The component that serves it: controller, nats or agent.</td></tr><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until it expires.</td></tr><tr><td><code>Expires</code></td><td><code>time.Time</code></td><td>When the certificate expires.</td></tr><tr><td><code>File</code></td><td><code>string</code></td><td>The certificate&#x27;s file on the host.</td></tr><tr><td><code>Fingerprint</code></td><td><code>string</code></td><td>The SHA-256 fingerprint of the certificate.</td></tr><tr><td><code>FipsApproved</code></td><td><code>bool</code></td><td>Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host that serves the certificate.</td></tr><tr><td><code>Key</code></td><td><code>string</code></td><td>The algorithm and size of the public key, such as ECDSA P-256.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the certificate, such as api or agent-metrics.</td></tr><tr><td><code>Names</code></td><td><code>[]string</code></td><td>The DNS names and the IP addresses that the certificate is for.</td></tr><tr><td><code>Signature</code></td><td><code>string</code></td><td>The algorithm that signed the certificate, such as ECDSA-SHA256.</td></tr><tr><td><code>Source</code></td><td><code>string</code></td><td>self-signed, which osapi made, or cert_file, the operator&#x27;s.</td></tr><tr><td><code>State</code></td><td><code>string</code></td><td>ok; not made, when the component has not started on the host; or unreadable, with the reason.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Component</code></td><td><code>string</code></td><td>The component that serves it: controller, nats or agent.</td></tr><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until it expires.</td></tr><tr><td><code>Expires</code></td><td><code>time.Time</code></td><td>When the certificate expires.</td></tr><tr><td><code>File</code></td><td><code>string</code></td><td>The certificate&#x27;s file on the host.</td></tr><tr><td><code>Fingerprint</code></td><td><code>string</code></td><td>The SHA-256 fingerprint of the certificate.</td></tr><tr><td><code>FipsApproved</code></td><td><code>bool</code></td><td>Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host that serves the certificate.</td></tr><tr><td><code>Issuer</code></td><td><code>string</code></td><td>The issuer of the certificate, as a distinguished name. The subject again for a self-signed one.</td></tr><tr><td><code>Key</code></td><td><code>string</code></td><td>The algorithm and size of the public key, such as ECDSA P-256.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the certificate, such as api or agent-metrics.</td></tr><tr><td><code>Names</code></td><td><code>[]string</code></td><td>The DNS names and the IP addresses that the certificate is for.</td></tr><tr><td><code>NotBefore</code></td><td><code>time.Time</code></td><td>When the certificate starts to be valid.</td></tr><tr><td><code>Signature</code></td><td><code>string</code></td><td>The algorithm that signed the certificate, such as ECDSA-SHA256.</td></tr><tr><td><code>Source</code></td><td><code>string</code></td><td>self-signed, which osapi made, or cert_file, the operator&#x27;s.</td></tr><tr><td><code>State</code></td><td><code>string</code></td><td>ok; not made, when the component has not started on the host; or unreadable, with the reason.</td></tr><tr><td><code>Subject</code></td><td><code>string</code></td><td>The subject of the certificate, as a distinguished name.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkicertlist">PKICertList<a href="#pkicertlist" class="hash-link" aria-label="Direct link to PKICertList" title="Direct link to PKICertList" translate="no">​</a></h3>
 
 
@@ -370,8 +513,169 @@ certificate, and refuses a certificate of the operator&#x27;s cert_file.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>HasNext</code></td><td><code>bool</code></td><td>Whether the agent reports that it trusts the next certificate.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The hostname of the agent.</td></tr><tr><td><code>MachineID</code></td><td><code>string</code></td><td>The machine ID of the agent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkitlscert">PKITLSCert<a href="#pkitlscert" class="hash-link" aria-label="Direct link to PKITLSCert" title="Direct link to PKITLSCert" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until it expires.</td></tr><tr><td><code>Expires</code></td><td><code>time.Time</code></td><td>When the certificate expires.</td></tr><tr><td><code>Expiry</code></td><td><code>Expiry</code></td><td></td></tr><tr><td><code>FipsApproved</code></td><td><code>bool</code></td><td>Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.</td></tr><tr><td><code>Issuer</code></td><td><code>string</code></td><td>The issuer of the certificate. The subject again for a self-signed one.</td></tr><tr><td><code>Key</code></td><td><code>string</code></td><td>The algorithm and size of the public key, such as ECDSA P-256.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the certificate, such as api or agent-metrics.</td></tr><tr><td><code>Names</code></td><td><code>[]string</code></td><td>The DNS names and the IP addresses that the certificate is for: its subject alternative names.</td></tr><tr><td><code>NotBefore</code></td><td><code>time.Time</code></td><td>When the certificate starts to be valid.</td></tr><tr><td><code>Source</code></td><td><code>string</code></td><td>self-signed, which osapi made, or cert_file, the operator&#x27;s.</td></tr><tr><td><code>State</code></td><td><code>string</code></td><td>ok; not made, when the component has not started on the host; or unreadable, with the reason.</td></tr><tr><td><code>Subject</code></td><td><code>string</code></td><td>The subject of the certificate, as a distinguished name.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkitlslist">PKITLSList<a href="#pkitlslist" class="hash-link" aria-label="Direct link to PKITLSList" title="Direct link to PKITLSList" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Items</code></td><td><code>[]PKITLSSection</code></td><td></td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of components.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkitlssection">PKITLSSection<a href="#pkitlssection" class="hash-link" aria-label="Direct link to PKITLSSection" title="Direct link to PKITLSSection" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Algorithms</code></td><td><code>[]CryptoAlgorithm</code></td><td>Each algorithm that the component uses, with whether FIPS 140-3 approves it.</td></tr><tr><td><code>Certificates</code></td><td><code>[]PKITLSCert</code></td><td>Each certificate that the component serves, from the certificates of pki cert list.</td></tr><tr><td><code>Component</code></td><td><code>Component</code></td><td></td></tr><tr><td><code>Expiry</code></td><td><code>Expiry</code></td><td></td></tr><tr><td><code>Fips</code></td><td><code>string</code></td><td>The FIPS 140-3 mode, then what is not approved, by kind, or approved.</td></tr><tr><td><code>Go</code></td><td><code>string</code></td><td>The Go version that built the component.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host of the component.</td></tr><tr><td><code>Listeners</code></td><td><code>[]CryptoListener</code></td><td>Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The version of the Go Cryptographic Module in the component.</td></tr><tr><td><code>Reasons</code></td><td><code>[]string</code></td><td>Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.</td></tr><tr><td><code>Summary</code></td><td><code>string</code></td><td>The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/pki.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/pki.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/telemetry"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Telemetry</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#rotation" class="table-of-contents__link toc-highlight">Rotation</a></li><li><a href="#rotate" class="table-of-contents__link toc-highlight">Rotate</a></li><li><a href="#natscertrotation" class="table-of-contents__link toc-highlight">Natscertrotation</a></li><li><a href="#natscertrotate" class="table-of-contents__link toc-highlight">Natscertrotate</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#pkicert" class="table-of-contents__link toc-highlight">PKICert</a></li><li><a href="#pkicertlist" class="table-of-contents__link toc-highlight">PKICertList</a></li><li><a href="#pkikeyrotation" class="table-of-contents__link toc-highlight">PKIKeyRotation</a></li><li><a href="#pkikeyrotationagent" class="table-of-contents__link toc-highlight">PKIKeyRotationAgent</a></li><li><a href="#pkinatscertrotation" class="table-of-contents__link toc-highlight">PKINATSCertRotation</a></li><li><a href="#pkinatscertrotationagent" class="table-of-contents__link toc-highlight">PKINATSCertRotationAgent</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/telemetry"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Telemetry</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#rotation" class="table-of-contents__link toc-highlight">Rotation</a></li><li><a href="#rotate" class="table-of-contents__link toc-highlight">Rotate</a></li><li><a href="#natscertrotation" class="table-of-contents__link toc-highlight">Natscertrotation</a></li><li><a href="#natscertrotate" class="table-of-contents__link toc-highlight">Natscertrotate</a></li><li><a href="#tls" class="table-of-contents__link toc-highlight">Tls</a></li><li><a href="#tlsget" class="table-of-contents__link toc-highlight">Tlsget</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#component" class="table-of-contents__link toc-highlight">Component</a></li><li><a href="#cryptoalgorithm" class="table-of-contents__link toc-highlight">CryptoAlgorithm</a></li><li><a href="#cryptolistener" class="table-of-contents__link toc-highlight">CryptoListener</a></li><li><a href="#expiry" class="table-of-contents__link toc-highlight">Expiry</a></li><li><a href="#pkicert" class="table-of-contents__link toc-highlight">PKICert</a></li><li><a href="#pkicertlist" class="table-of-contents__link toc-highlight">PKICertList</a></li><li><a href="#pkikeyrotation" class="table-of-contents__link toc-highlight">PKIKeyRotation</a></li><li><a href="#pkikeyrotationagent" class="table-of-contents__link toc-highlight">PKIKeyRotationAgent</a></li><li><a href="#pkinatscertrotation" class="table-of-contents__link toc-highlight">PKINATSCertRotation</a></li><li><a href="#pkinatscertrotationagent" class="table-of-contents__link toc-highlight">PKINATSCertRotationAgent</a></li><li><a href="#pkitlscert" class="table-of-contents__link toc-highlight">PKITLSCert</a></li><li><a href="#pkitlslist" class="table-of-contents__link toc-highlight">PKITLSList</a></li><li><a href="#pkitlssection" class="table-of-contents__link toc-highlight">PKITLSSection</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
