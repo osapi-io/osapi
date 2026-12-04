@@ -646,17 +646,19 @@ func SetAgentPKIManager(
 
 // ExportPublishEnrollmentRequest exposes the private publishEnrollmentRequest method for testing.
 func ExportPublishEnrollmentRequest(
+	ctx context.Context,
 	a *Agent,
 ) error {
-	return a.publishEnrollmentRequest()
+	return a.publishEnrollmentRequest(ctx)
 }
 
 // ExportRetryEnrollmentIfPending exposes the republish a pending agent performs
 // on each heartbeat.
 func ExportRetryEnrollmentIfPending(
+	ctx context.Context,
 	a *Agent,
 ) {
-	a.retryEnrollmentIfPending()
+	a.retryEnrollmentIfPending(ctx)
 }
 
 // SetMarshalJSONEnrollment overrides the marshalJSONEnrollment function for testing.
@@ -689,10 +691,11 @@ func ExportStartEnrollmentListener(
 
 // ExportHandleEnrollmentResponse exposes the private handleEnrollmentResponse method for testing.
 func ExportHandleEnrollmentResponse(
+	ctx context.Context,
 	a *Agent,
 	msg *nats.Msg,
 ) {
-	a.handleEnrollmentResponse(msg)
+	a.handleEnrollmentResponse(ctx, msg)
 }
 
 // ExportClassifyProviderError exposes the classification that turns a provider's
@@ -748,26 +751,28 @@ func SetPlatformFns(
 	container func() bool,
 ) {
 	detectFn = detect
-	containerFn = container
+	containerFn = func(context.Context) bool { return container() }
 }
 
 // ExportInContainer tells whether the host of src is a container.
 func ExportInContainer(
+	ctx context.Context,
 	src source.Sources,
 ) bool {
-	return inContainer(src)
+	return inContainer(ctx, src)
 }
 
 // ExportGohaiFacts collects the facts that opts select.
 func ExportGohaiFacts(
+	ctx context.Context,
 	opts ...gohai.Option,
 ) (*gohai.Facts, error) {
-	return gohaiFacts(opts...)
+	return gohaiFacts(ctx, opts...)
 }
 
 // SetCollectFactsFn replaces how the agent collects facts.
 func SetCollectFactsFn(
-	fn func() (*gohai.Facts, error),
+	fn func(ctx context.Context) (*gohai.Facts, error),
 ) {
 	collectFactsFn = fn
 }
@@ -778,14 +783,16 @@ func ResetCollectFactsFn() {
 }
 
 // ExportCollectFacts collects the facts of this host with gohai.
-func ExportCollectFacts() (*gohai.Facts, error) {
-	return collectFacts()
+func ExportCollectFacts(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return collectFacts(ctx)
 }
 
 // FakeFacts are the facts an agent test collects: a Linux host with eth0
 // up, eth1 down and lo, a default route, and two IPv6 routes. No agent
 // test reads the host it runs on.
-func FakeFacts() (*gohai.Facts, error) {
+func FakeFacts(context.Context) (*gohai.Facts, error) {
 	return &gohai.Facts{
 		Kernel:     &kernel.Info{Machine: "x86_64", Release: "5.15.0-91-generic"},
 		Hostname:   &hostname.Info{FQDN: "default-hostname.local"},
@@ -851,8 +858,10 @@ func ResetPlatformFns() {
 }
 
 // ExportDefaultContainerFn calls the containerFn that setup.go gives.
-func ExportDefaultContainerFn() bool {
-	return defaultContainerFn()
+func ExportDefaultContainerFn(
+	ctx context.Context,
+) bool {
+	return defaultContainerFn(ctx)
 }
 
 // ExportIdentityAttrs gives a the hostname, machine ID and facts that it
@@ -998,7 +1007,7 @@ func ExportJoinNATS(
 // sends its request, and returns a func that puts them back.
 func SetJoinNATSFns(
 	id func(avfs.VFS, string) (*identity.Identity, error),
-	req func(string, []nats.Option, string, []byte) ([]byte, error),
+	req func(context.Context, string, []nats.Option, string, []byte) ([]byte, error),
 ) func() {
 	oldID, oldReq := getIdentity, natsRequest
 	if id != nil {
@@ -1096,7 +1105,7 @@ func ExportRenewIfDue(
 		return err
 	}
 
-	return a.renewIfDue(s)
+	return a.renewIfDue(context.Background(), s)
 }
 
 // ExportStartRenewal calls startRenewal, and waits for it to stop after

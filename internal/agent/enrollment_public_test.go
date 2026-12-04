@@ -329,13 +329,15 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 			},
 		},
 		{
-			name: "when publish succeeds without namespace",
+			name: "when publish succeeds without namespace, in the caller's ctx",
 			setupAgent: func() *agent.Agent {
 				ctrl := gomock.NewController(suite.T())
 				mockNATS := agentMocks.NewMockNATSClient(ctrl)
 				var published []byte
 				mockNATS.EXPECT().
-					PublishCore(gomock.Any(), "enroll.request", gomock.Any()).
+					PublishCore(gomock.Cond(func(ctx context.Context) bool {
+						return ctx.Value(callerKey{}) == "caller"
+					}), "enroll.request", gomock.Any()).
 					DoAndReturn(func(_ context.Context, _ string, data []byte) error {
 						published = data
 						return nil
@@ -494,7 +496,8 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 		suite.Run(tc.name, func() {
 			a := tc.setupAgent()
 
-			tc.validateFunc(agent.ExportPublishEnrollmentRequest(a))
+			ctx := context.WithValue(context.Background(), callerKey{}, "caller")
+			tc.validateFunc(agent.ExportPublishEnrollmentRequest(ctx, a))
 		})
 	}
 }
@@ -993,7 +996,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 		suite.Run(tc.name, func() {
 			a := tc.setupAgent()
 
-			agent.ExportHandleEnrollmentResponse(a, tc.msg)
+			agent.ExportHandleEnrollmentResponse(context.Background(), a, tc.msg)
 
 			tc.validateFunc(a)
 		})
@@ -1090,10 +1093,13 @@ func (suite *EnrollmentPublicTestSuite) TestRetryEnrollmentIfPending() {
 
 			a := suite.pendingAgent(tt.state, publisher)
 
-			agent.ExportRetryEnrollmentIfPending(a)
+			agent.ExportRetryEnrollmentIfPending(context.Background(), a)
 		})
 	}
 }
 
 // In order for `go test` to run this suite, we need to create
 // a normal test function and pass our suite to suite.Run.
+
+// callerKey marks the ctx of the caller, to show that a call passes it on.
+type callerKey struct{}

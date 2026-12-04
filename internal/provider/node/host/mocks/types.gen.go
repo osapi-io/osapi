@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 	time "time"
 
@@ -42,46 +43,46 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // GetHostname mocks base method.
-func (m *MockProvider) GetHostname() (string, error) {
+func (m *MockProvider) GetHostname(ctx context.Context) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetHostname")
+	ret := m.ctrl.Call(m, "GetHostname", ctx)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetHostname indicates an expected call of GetHostname.
-func (mr *MockProviderMockRecorder) GetHostname() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetHostname(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetHostname", reflect.TypeOf((*MockProvider)(nil).GetHostname))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetHostname", reflect.TypeOf((*MockProvider)(nil).GetHostname), ctx)
 }
 
 // GetOSInfo mocks base method.
-func (m *MockProvider) GetOSInfo() (*host.Result, error) {
+func (m *MockProvider) GetOSInfo(ctx context.Context) (*host.Result, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetOSInfo")
+	ret := m.ctrl.Call(m, "GetOSInfo", ctx)
 	ret0, _ := ret[0].(*host.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetOSInfo indicates an expected call of GetOSInfo.
-func (mr *MockProviderMockRecorder) GetOSInfo() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetOSInfo(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOSInfo", reflect.TypeOf((*MockProvider)(nil).GetOSInfo))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOSInfo", reflect.TypeOf((*MockProvider)(nil).GetOSInfo), ctx)
 }
 
 // GetUptime mocks base method.
-func (m *MockProvider) GetUptime() (time.Duration, error) {
+func (m *MockProvider) GetUptime(ctx context.Context) (time.Duration, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetUptime")
+	ret := m.ctrl.Call(m, "GetUptime", ctx)
 	ret0, _ := ret[0].(time.Duration)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetUptime indicates an expected call of GetUptime.
-func (mr *MockProviderMockRecorder) GetUptime() *gomock.Call {
+func (mr *MockProviderMockRecorder) GetUptime(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUptime", reflect.TypeOf((*MockProvider)(nil).GetUptime))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUptime", reflect.TypeOf((*MockProvider)(nil).GetUptime), ctx)
 }

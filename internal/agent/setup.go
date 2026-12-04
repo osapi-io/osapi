@@ -56,22 +56,25 @@ var ErrNotLinux = errors.New("the agent runs on Linux only")
 // testing).
 var (
 	detectFn    = family.Detect
-	containerFn = func() bool { return inContainer(source.Sources{}) }
+	containerFn = func(ctx context.Context) bool { return inContainer(ctx, source.Sources{}) }
 )
 
 // inContainer reports whether the agent runs in a container, from gohai's
 // virtualization collector: docker, podman, lxc, nspawn and the others of
 // Ohai's cascade. A zero src is the real host.
 func inContainer(
+	ctx context.Context,
 	src source.Sources,
 ) bool {
-	facts, err := gohaiFacts(gohai.WithCollectors("virtualization"), gohai.WithSources(src))
+	facts, err := gohaiFacts(ctx, gohai.WithCollectors("virtualization"), gohai.WithSources(src))
 
 	return err == nil && facts.Virtualization.InContainer()
 }
 
-// gohaiFacts collects the facts that opts select.
+// gohaiFacts collects the facts that opts select, until ctx ends. Then
+// gohai returns the facts that it has.
 func gohaiFacts(
+	ctx context.Context,
 	opts ...gohai.Option,
 ) (*gohai.Facts, error) {
 	g, err := gohai.New(opts...)
@@ -79,7 +82,7 @@ func gohaiFacts(
 		return nil, err
 	}
 
-	return g.Collect(context.Background())
+	return g.Collect(ctx)
 }
 
 // Setup connects to NATS as cfg.Agent.NATS tells, and makes the provider of
@@ -125,7 +128,7 @@ func Setup(
 		fs:        fs,
 		exec:      execManager,
 		platform:  plat,
-		container: containerFn(),
+		container: containerFn(ctx),
 		hostname:  hostname,
 	}
 	e.fileStateBucket, e.objects = openFiles(ctx, e, conn.NATS, namespace, cfg.NATS)
