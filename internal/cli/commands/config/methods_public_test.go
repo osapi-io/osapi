@@ -220,4 +220,3 @@ func TestMethodsPublicTestSuite(
 ) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }
-

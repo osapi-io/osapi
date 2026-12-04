@@ -176,4 +176,3 @@ func TestFlagsPublicTestSuite(
 ) {
 	suite.Run(t, new(FlagsPublicTestSuite))
 }
-

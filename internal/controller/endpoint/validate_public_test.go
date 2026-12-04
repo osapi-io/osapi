@@ -30,14 +30,14 @@ import (
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
-// AuditPublicTestSuite covers what the DSL audit added to the endpoint
+// ValidatePublicTestSuite covers what the DSL audit added to the endpoint
 // layer (osapi #974, #977, #982): the optional rule, secret in the spec,
 // and dive on the items of a list.
-type AuditPublicTestSuite struct {
+type ValidatePublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *AuditPublicTestSuite) TestSentEmpty() {
+func (s *ValidatePublicTestSuite) TestSentEmpty() {
 	type body struct {
 		Note   string `json:"note"           validate:"max=9,omitempty"`
 		Kept   string `json:"kept,omitempty" validate:"omitempty"`
@@ -58,7 +58,7 @@ type pointerBodyIn struct {
 	Body *sentEmptyBody `          in:"body" validate:"required"`
 }
 
-func (s *AuditPublicTestSuite) TestSentEmptyThroughAPointerBody() {
+func (s *ValidatePublicTestSuite) TestSentEmptyThroughAPointerBody() {
 	g := endpoint.Define("node", "The nodes",
 		endpoint.SubDoc("one", "One node"),
 		endpoint.Post[pointerBodyIn, Node]("reject").Sub("one"))
@@ -78,7 +78,7 @@ type secretIn struct {
 	Bare     string                  `json:"bare"     validate:"omitempty,dive,max=9"`
 }
 
-func (s *AuditPublicTestSuite) TestSecretAndDiveInTheSpec() {
+func (s *ValidatePublicTestSuite) TestSecretAndDiveInTheSpec() {
 	doc, err := endpoint.OpenAPI(
 		endpoint.Define("node", "The nodes", endpoint.Post[secretIn, Node]("create")))
 	s.Require().NoError(err)
@@ -104,7 +104,7 @@ func (s *AuditPublicTestSuite) TestSecretAndDiveInTheSpec() {
 	s.NotNil(body)
 }
 
-func (s *AuditPublicTestSuite) TestSecretFields() {
+func (s *ValidatePublicTestSuite) TestSecretFields() {
 	endpoint.Register(endpoint.Define("zzsecretfields", "Secret fields",
 		endpoint.Post[secretIn, Node]("create")))
 	got := endpoint.SecretFields()
@@ -113,8 +113,8 @@ func (s *AuditPublicTestSuite) TestSecretFields() {
 	s.False(got["tags"], "a field of another type")
 }
 
-func TestAuditPublicTestSuite(
+func TestValidatePublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(AuditPublicTestSuite))
+	suite.Run(t, new(ValidatePublicTestSuite))
 }
