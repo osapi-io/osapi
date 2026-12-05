@@ -35,6 +35,22 @@ the UI through `//go:embed dist/*`. Thus `ui/dist/` must hold files at compile
 time. Use `just build`, `just test` or `just ready`. Each one builds the UI
 first. Refer to [CONTRIBUTING.md](CONTRIBUTING.md#building-and-running).
 
+## Test in the lab
+
+A change that a real host can show needs a test in the lab.
+[Use the lab](https://github.com/osapi-io/specs/blob/main/AGENTS.md#use-the-lab)
+in specs AGENTS.md tells how to hold the lab, deploy a build and clean up. These
+rules apply in osapi:
+
+- Run `just int` in osapi-lab, in a lab session, after `just bump`. It runs the
+  integration tests of this repository against the VMs of the lab.
+- Click through each UI flow that the change touches. Add its methods as steps
+  on the Plans page, run them, and look at the fields, the rows and a refusal. A
+  passing type check of the UI is not a test of it. On 21 November 2026 a route
+  change went to review with the UI only type-checked.
+
+Report the UI results with the CLI and the integration results.
+
 ## Where the rules come from
 
 [CONTRIBUTING.md](CONTRIBUTING.md#before-you-start) names the design pages. If a
