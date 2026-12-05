@@ -35,10 +35,13 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Node),
 	behavior.CLI,
-	// gohai reads /etc/os-release on Linux, and sw_vers on macOS.
+	// gohai reads /etc/os-release on Linux, and sw_vers on macOS. It runs
+	// uname -m for the architecture, and on macOS sysctl first, for Apple
+	// silicon.
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "sw_vers"),
+	behavior.RunsOnPlatform(behavior.PlatformLinux, "uname"),
+	behavior.RunsOnPlatform(behavior.PlatformDarwin, "sw_vers", "sysctl", "uname"),
 	behavior.Read("get", Get).
 		Describe("Get the operating system of the host").
 		Explain("Reads the distribution and its version: the ID and VERSION_ID of "+

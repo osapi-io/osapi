@@ -6,12 +6,24 @@ It exits 1 when a collector breaks a rule.
 
 The rules:
 
-name: Each collector has a name of lowercase letters, digits and underscores,
-and no two collectors have one name. category: Each collector's category is one
-of the categories of internal/collector. facts: Each collector has a field of
-gohai.Facts whose JSON name is its name, so the schema and the docs have its
-facts. dependency: Each dependency of a collector is another registered
-collector.
+- `name`: Each collector has a name of lowercase letters, digits and
+  underscores, and no two collectors have one name. Fix: Name the collector for
+  the facts it returns, such as kernel_modules, in its Name method.
+- `category`: Each collector's category is one of the categories of
+  pkg/gohai/collector. Fix: Return one of the collector.Category constants from
+  Category, or add the category there and to docs/collectors/README.md.
+- `facts`: Each collector has a field of gohai.Facts whose JSON name is its
+  name, so the schema and the docs have its facts. Fix: Add the field to Facts
+  in pkg/gohai/facts.go, then run just generate, which writes the collector
+  list, Facts.set and the schema.
+- `dependency`: Each dependency of a collector is another registered collector.
+  Fix: Name a collector that gohai collector list shows, or remove the
+  dependency.
+- `privilege`: Each collector says what it reads that only root can read, and
+  what a run that is not root gives, or that it reads nothing that only root can
+  read. Fix: Return collector.NoPrivilege() or collector.NeedsPrivilege(needs,
+  without, status) from Privilege. Run the collector as a user that is not root
+  to find what it lacks.
 
 ```bash
 osapi agent collector validate [flags]

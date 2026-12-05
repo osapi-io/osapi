@@ -22,6 +22,7 @@ package os
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
@@ -42,12 +43,29 @@ func newReader(
 }
 
 // Release is the distribution and its version: ubuntu 24.04, darwin 15.5.
-// The platform collector reads what it can, and does not fail.
+// A read of the platform collector that fails is an error.
 func (r *reader) Release(
 	ctx context.Context,
 ) (Release, error) {
-	got, _ := platform.NewWith(r.src).Collect(ctx, nil)
-	info, _ := got.(*platform.Info)
+	return release(platform.NewWith(r.src).Collect(ctx, nil))
+}
+
+// release is the Release of a result of the platform collector: an error
+// for a failed read, and for a result that is not a platform fact.
+func release(
+	got any,
+	err error,
+) (Release, error) {
+	if err != nil {
+		return Release{}, fmt.Errorf("read the platform: %w", err)
+	}
+	info, ok := got.(*platform.Info)
+	if !ok || info == nil {
+		return Release{}, fmt.Errorf(
+			"read the platform: the result is %T, not a platform fact",
+			got,
+		)
+	}
 
 	return Release{Distribution: info.Name, Version: info.Version}, nil
 }

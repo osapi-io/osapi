@@ -55,7 +55,7 @@ func New() Provider {
 // time between them, so a spike shows in the next heartbeat. The first call
 // has no sample before it and uses gohai's cpu_percent.
 func (p *provider) GetMetrics() (*Metrics, error) {
-	proc, err := process.NewWith(p.sources).Read(context.Background(), p.pid)
+	proc, err := process.Read(context.Background(), p.sources, p.pid)
 	if err != nil {
 		return nil, fmt.Errorf("get process: %w", err)
 	}

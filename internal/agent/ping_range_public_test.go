@@ -27,9 +27,8 @@ import (
 	"testing"
 
 	"github.com/osapi-io/gohai/pkg/gohai/source"
-	sourcemocks "github.com/osapi-io/gohai/pkg/gohai/source/mocks"
+	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
-	"go.uber.org/mock/gomock"
 	"k8s.io/utils/ptr"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -97,16 +96,18 @@ func (s *PingRangePublicTestSuite) TestPingProblem() {
 		s.Run(tc.name, func() {
 			// gohai's sysctl collector runs sysctl -a: the setting is one
 			// line of its output, as Linux prints it.
-			runner := sourcemocks.NewMockRunner(gomock.NewController(s.T()))
-			out, err := []byte("kernel.ostype = Linux\n"), error(nil)
+			out := "kernel.ostype = Linux\n"
+			cmds := sourcetest.Commands{Out: map[string]string{}, Err: map[string]error{}}
 			switch {
 			case tc.setting == nil:
 			case *tc.setting == "":
-				out, err = nil, errors.New("no sysctl")
+				out = ""
+				cmds.Err["sysctl -a"] = errors.New("no sysctl")
 			default:
-				out = append(out, []byte("net.ipv4.ping_group_range = "+*tc.setting+"\n")...)
+				out += "net.ipv4.ping_group_range = " + *tc.setting + "\n"
 			}
-			runner.EXPECT().Execute(gomock.Any(), "sysctl", "-a").Return(out, err)
+			cmds.Out["sysctl -a"] = out
+			runner := cmds.Runner(s.T())
 			agent.SetProcessGroups(func() ([]int, error) { return tc.groups, tc.groupsErr })
 
 			s.Equal(tc.want, agent.PingProblem(

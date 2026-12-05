@@ -50,7 +50,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.os.&lt;method&gt;                                                                                      |
-| Child spans     | exec sw_vers                                                                                                    |
+| Child spans     | exec uname, exec sw_vers, exec sysctl                                                                           |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | none                                                                                                            |

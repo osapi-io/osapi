@@ -21,9 +21,11 @@
 package collectors_test
 
 import (
+	"errors"
+	"io"
 	"testing"
 
-	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
@@ -34,31 +36,133 @@ type CollectorsPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *CollectorsPublicTestSuite) TearDownSubTest() {
+	collectors.ResetListFn()
+	collectors.ResetNewCommandFn()
+}
+
+func (s *CollectorsPublicTestSuite) TestList() {
+	tests := []struct {
+		name         string
+		command      func() *cobra.Command
+		validateFunc func(specs []collectors.Spec, err error)
+	}{
+		{
+			name: "when gohai lists its collectors",
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.Require().NoError(err)
+				names := make([]string, 0, len(specs))
+				for _, c := range specs {
+					names = append(names, c.Name)
+				}
+				s.Contains(names, "dns")
+				s.Contains(names, "sysctl")
+			},
+		},
+		{
+			name: "when the command fails",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "collector",
+					DisableFlagParsing: true,
+					RunE:               func(*cobra.Command, []string) error { return errors.New("no catalog") },
+				}
+			},
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.EqualError(err, "osapi agent collector list: no catalog")
+				s.Nil(specs)
+			},
+		},
+		{
+			name: "when the command does not print JSON",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "collector",
+					DisableFlagParsing: true,
+					Run:                func(c *cobra.Command, _ []string) { _, _ = io.WriteString(c.OutOrStdout(), "not json") },
+				}
+			},
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.ErrorContains(err, "decode osapi agent collector list:")
+				s.Nil(specs)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.command != nil {
+				collectors.SetNewCommandFn(tc.command)
+			}
+			tc.validateFunc(collectors.List())
+		})
+	}
+}
+
 func (s *CollectorsPublicTestSuite) TestAppend() {
 	base := guide.Spec{
 		Kinds: []guide.Kind{{Kind: "definition", Title: "Definition"}},
 		Terms: []guide.Term{{Kind: "definition", Name: "Define"}},
 	}
-	got := collectors.Append(base)
-	s.Len(base.Kinds, 1, "the spec it is given does not change")
-	s.Equal(guide.Kind{Kind: collectors.Kind, Title: "gohai collectors"}, got.Kinds[1])
-	s.Len(got.Of(collectors.Kind), len(gohai.Collectors()), "a term for each collector")
+
+	tests := []struct {
+		name         string
+		listFn       func() ([]collectors.Spec, error)
+		validateFunc func(got guide.Spec)
+	}{
+		{
+			name: "when the list has each collector",
+			validateFunc: func(got guide.Spec) {
+				specs, err := collectors.List()
+				s.Require().NoError(err)
+				s.Len(got.Of(collectors.Kind), len(specs))
+			},
+		},
+		{
+			name: "when the list fails",
+			listFn: func() ([]collectors.Spec, error) {
+				return nil, errors.New("no catalog")
+			},
+			validateFunc: func(got guide.Spec) {
+				s.Equal([]guide.Term{{
+					Kind: collectors.Kind,
+					Name: "gohai collectors",
+					Does: "The list of the collectors failed: no catalog.",
+					When: "Run osapi agent collector list to see them.",
+				}}, got.Of(collectors.Kind))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.listFn != nil {
+				collectors.SetListFn(tc.listFn)
+			}
+			got := collectors.Append(base)
+			s.Len(base.Kinds, 1)
+			s.Len(base.Terms, 1)
+			s.Equal(guide.Kind{Kind: collectors.Kind, Title: "gohai collectors"}, got.Kinds[1])
+			s.Equal(base.Terms[0], got.Terms[0])
+			tc.validateFunc(got)
+		})
+	}
 }
 
 func (s *CollectorsPublicTestSuite) TestTerms() {
 	tests := []struct {
 		name     string
-		spec     gohai.CollectorSpec
+		spec     collectors.Spec
 		wantDoes string
 		wantWhen string
 	}{
 		{
 			name: "when the collector reads files and runs commands",
-			spec: gohai.CollectorSpec{
+			spec: collectors.Spec{
 				Name: "dns", Package: "github.com/osapi-io/gohai/pkg/gohai/collectors/dns",
 				Constructor: "dns.NewWith(src)",
-				Fields:      []gohai.Field{{Name: "nameservers"}, {Name: "search"}},
-				Reads: []gohai.Reads{
+				Fields:      []collectors.Field{{Name: "nameservers"}, {Name: "search"}},
+				Reads: []collectors.Reads{
 					{
 						Platform: "debian",
 						Files:    []string{"/etc/resolv.conf"},
@@ -75,7 +179,7 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 		},
 		{
 			name: "when the collector reads the network and has no fields",
-			spec: gohai.CollectorSpec{
+			spec: collectors.Spec{
 				Name:        "ec2",
 				Constructor: "ec2.New()",
 				Network:     "the metadata service of ec2, over HTTP",
@@ -87,7 +191,7 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got := collectors.Terms([]gohai.CollectorSpec{tc.spec})
+			got := collectors.Terms([]collectors.Spec{tc.spec})
 			s.Require().Len(got, 1)
 			s.Equal(collectors.Kind, got[0].Kind)
 			s.Equal(tc.spec.Name, got[0].Name)

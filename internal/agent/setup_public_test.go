@@ -226,18 +226,24 @@ func (s *SetupPublicTestSuite) TestInContainer() {
 	}{
 		{
 			name:  "docker, from /.dockerenv",
-			files: map[string]string{"/.dockerenv": ""},
+			files: map[string]string{"/.dockerenv": "", "/proc/cpuinfo": "processor\t: 0\n"},
 			want:  true,
 		},
 		{
-			name:  "podman, which has no /.dockerenv",
-			files: map[string]string{"/proc/1/environ": "PATH=/usr/bin\x00container=podman\x00"},
-			want:  true,
+			name: "podman, which has no /.dockerenv",
+			files: map[string]string{
+				"/proc/1/environ": "PATH=/usr/bin\x00container=podman\x00",
+				"/proc/cpuinfo":   "processor\t: 0\n",
+			},
+			want: true,
 		},
 		{
-			name:  "lxc",
-			files: map[string]string{"/proc/1/environ": "container=lxc\x00"},
-			want:  true,
+			name: "lxc",
+			files: map[string]string{
+				"/proc/1/environ": "container=lxc\x00",
+				"/proc/cpuinfo":   "processor\t: 0\n",
+			},
+			want: true,
 		},
 		{
 			name:  "a host that is not a container",

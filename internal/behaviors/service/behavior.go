@@ -33,6 +33,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// booted is a host that systemd booted: gohai runs systemctl only when
+// /run/systemd/system exists, where systemd keeps its transient units.
+var booted = behavior.Exists(
+	"/run/systemd/system/session-1.scope",
+	"[Unit]\nDescription=Session 1\n",
+)
+
 // The commands that gohai runs to read the services, and what they print on
 // the examples' host.
 const (
@@ -209,12 +216,14 @@ var Behavior = behavior.Register(behavior.Define(
 			// Only the Debian writer deploys a service.
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
+			booted,
 			behavior.Prints(units, sshUnit+appDead),
 			behavior.Prints(files, sshFile+appOff),
 		).
 		Example("A host with two services", ListInput{},
 			[]Entry{ssh, {Name: "osapi-app", State: "dead", Description: "Example app"}},
 			linuxOnly,
+			booted,
 			behavior.Prints(units, sshUnit+appDead),
 			behavior.Prints(files, sshFile+appOff),
 		).
@@ -233,12 +242,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A running service", GetInput{Name: "ssh"}, ssh,
 			linuxOnly,
 			behavior.Live("name", behavior.FactSSHService),
+			booted,
 			behavior.Prints(units, sshUnit),
 			behavior.Prints(files, sshFile),
 		).
 		Example("A name with .service", GetInput{Name: "ssh.service"}, ssh,
 			linuxOnly,
 			behavior.Live("name", behavior.FactSSHUnit),
+			booted,
 			behavior.Prints(units, sshUnit),
 			behavior.Prints(files, sshFile),
 		).
@@ -247,6 +258,7 @@ var Behavior = behavior.Register(behavior.Define(
 			// Only the Debian writer deploys a service.
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
+			booted,
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 		).
@@ -255,6 +267,7 @@ var Behavior = behavior.Register(behavior.Define(
 			// Only the Debian writer deploys a service.
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
+			booted,
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 		).
@@ -465,6 +478,7 @@ var Behavior = behavior.Register(behavior.Define(
 			debianOnly,
 			behavior.Stored("static.service", staticText, types.ContentRaw),
 			behavior.After(CreateInput{Name: "static", Object: "static.service"}),
+			booted,
 			behavior.Prints(units, "osapi-static.service loaded inactive dead Example static\n"),
 			behavior.Prints(files, "osapi-static.service static -\n"),
 			behavior.Ran("systemctl", "enable", "osapi-static.service"),
@@ -518,6 +532,7 @@ func action[In any](
 		host = append(host, behavior.After(EnableInput{Name: "app"}))
 	}
 	host = append(host,
+		booted,
 		behavior.Prints(units, unit),
 		behavior.Prints(files, file),
 		behavior.PrintsAfter(ran, units, unitAfter),

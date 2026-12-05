@@ -21,10 +21,10 @@
 package cmd
 
 import (
-	gohaicmd "github.com/osapi-io/gohai/cmd"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 )
 
@@ -43,7 +43,7 @@ func init() {
 	// gohai's own collector commands, as gohai collector has them: the agent
 	// reads its facts through these collectors, and the two binaries print
 	// the same thing from the same code (osapi-io/osapi#1364).
-	agentCmd.AddCommand(gohaicmd.NewCollectorCommand("osapi agent collector"))
+	agentCmd.AddCommand(collectors.NewCommand())
 	// They describe the build, not a host, so they read no config.
 	skipConfigCmds["collector"] = true
 
