@@ -43,15 +43,19 @@ import (
 // Kind is the kind of the spec's collector terms.
 const Kind = "collector"
 
-// commandPath is where osapi mounts gohai's collector command.
-const commandPath = "osapi agent collector"
+// CommandPath is where osapi mounts gohai's collector command.
+const CommandPath = "osapi agent collector"
 
 // listFn is List, which a test replaces.
 var listFn = List
 
-// newCommandFn makes gohai's collector command, which a test replaces.
-var newCommandFn = func() *cobra.Command {
-	return cmd.NewCollectorCommand(commandPath)
+// newCommandFn is NewCommand, which a test replaces.
+var newCommandFn = NewCommand
+
+// NewCommand is gohai's collector command, mounted at CommandPath. The agent
+// command and List both use it, so the two print the same collectors.
+func NewCommand() *cobra.Command {
+	return cmd.NewCollectorCommand(CommandPath)
 }
 
 // List is each collector as gohai's collector command prints it with list
@@ -64,11 +68,11 @@ func List() ([]Spec, error) {
 	c.SetErr(io.Discard)
 	c.SetArgs([]string{"list", "--json"})
 	if err := c.Execute(); err != nil {
-		return nil, fmt.Errorf("%s list: %w", commandPath, err)
+		return nil, fmt.Errorf("%s list: %w", CommandPath, err)
 	}
 	var specs []Spec
 	if err := json.Unmarshal(out.Bytes(), &specs); err != nil {
-		return nil, fmt.Errorf("decode %s list: %w", commandPath, err)
+		return nil, fmt.Errorf("decode %s list: %w", CommandPath, err)
 	}
 
 	return specs, nil
@@ -91,7 +95,7 @@ func Append(
 			Kind: Kind,
 			Name: "gohai collectors",
 			Does: "The list of the collectors failed: " + err.Error() + ".",
-			When: "Run " + commandPath + " list to see them.",
+			When: "Run " + CommandPath + " list to see them.",
 		})
 
 		return s

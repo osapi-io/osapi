@@ -20,10 +20,7 @@
 
 package collectors
 
-import (
-	"github.com/osapi-io/gohai/cmd"
-	"github.com/spf13/cobra"
-)
+import "github.com/spf13/cobra"
 
 // SetListFn replaces List, for a test of a list that fails.
 func SetListFn(
@@ -46,7 +43,5 @@ func SetNewCommandFn(
 
 // ResetNewCommandFn puts gohai's collector command back.
 func ResetNewCommandFn() {
-	newCommandFn = func() *cobra.Command {
-		return cmd.NewCollectorCommand(commandPath)
-	}
+	newCommandFn = NewCommand
 }
