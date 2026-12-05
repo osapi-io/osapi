@@ -51,6 +51,14 @@ var Verbs = map[string]bool{
 	"delete": true,
 }
 
+// ReadVerbs are the last words of a command that changes nothing. The DSL
+// has no flag for a read, so the word decides: a local method with another
+// word, and not a process, declares Audits or NoAudit.
+var ReadVerbs = map[string]bool{
+	"list": true, "get": true, "status": true, "validate": true, "fingerprint": true,
+	"liveness": true, "ready": true, "ping": true, "version": true,
+}
+
 // Actions are the commands that do something a CRUD verb does not say.
 // Add one here only for a real action, never for a noun: list the noun's
 // items with list under it instead, such as agent facts list.
@@ -157,6 +165,7 @@ const (
 	RuleSays     = "says"
 	RuleSubDoc   = "subdoc"
 	RulePrints   = "prints"
+	RuleAudit    = "audit"
 	// RuleSecret: a secret.Value input field is not tagged telemetry:"attr".
 	RuleSecret = "secret"
 )
@@ -245,6 +254,11 @@ var Checks = guide.Checks{
 		Rule:     RulePrints,
 		Requires: "Each method that prints a body, and is not a process, has an Example that Prints gives its output: a value of the method's output type, which its docs page shows as the CLI prints it. Each process has an Example that Logs gives the lines it writes when it starts, which its docs page shows as its log handler writes them. Prints and Logs follow the Example that they show.",
 		Fix:      "Add .Prints(sample) after the Example that it shows, with sample a value of the method's output type, in samples.go of the group. For a process, add .Logs(lines...) after its Example, with the lines in samples.go of the group.",
+	},
+	{
+		Rule:     RuleAudit,
+		Requires: "Each method that changes something, and is not a process, declares .Audits with the actions that it writes to the audit log of the controller with audit.RecordLocal, or .NoAudit with why it writes none. A read, a method whose last word is one of command.ReadVerbs, declares neither. Run fails a handler that records an action that its method does not declare.",
+		Fix:      "Add .Audits(\"<area>.<verb>\") with each action that the handler records, or .NoAudit(\"<why>\") for a change that is not a state of osapi, such as a file of a checkout. Remove both from a read or a process.",
 	},
 }
 
@@ -417,6 +431,46 @@ func Validate(
 		}
 		if msg := handlerProblem(g, m); msg != "" {
 			add(m.Name, RuleHandler, msg)
+		}
+		for _, msg := range auditProblems(m) {
+			add(m.Name, RuleAudit, msg)
+		}
+	}
+
+	return out
+}
+
+// auditProblems says what is wrong with the audit declaration of m: a
+// change with neither Audits nor NoAudit, both, an empty action, or a read
+// or a process with one. A name that is not a verb or an action breaks the
+// rule verb, which says what to fix first.
+func auditProblems(
+	m *LocalMethod,
+) []string {
+	if !Verbs[m.Name] && !Actions[m.Name] && !ReadVerbs[m.Name] {
+		return nil
+	}
+	declared := len(m.audits) > 0 || m.noAudit != ""
+	switch {
+	case m.process || m.IsRead():
+		if declared {
+			return []string{
+				"a read or a process changes nothing, so it declares neither Audits nor NoAudit.",
+			}
+		}
+
+		return nil
+	case !declared:
+		return []string{fmt.Sprintf(
+			"%q changes something and declares neither Audits nor NoAudit.", m.MethodName(),
+		)}
+	case len(m.audits) > 0 && m.noAudit != "":
+		return []string{"the method declares both Audits and NoAudit."}
+	}
+	var out []string
+	for _, a := range m.audits {
+		if a == "" {
+			out = append(out, "Audits names an empty action.")
 		}
 	}
 

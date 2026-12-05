@@ -536,7 +536,9 @@ The [constitution] has the rule.
   change of state that does not go through the API is not: a local command, such
   as `controller join token create`, and the controller's own work, such as an
   admission by `auto_admit`. Each of those writes its own entry
-  (osapi-io/osapi#1425).
+  (osapi-io/osapi#1425). A local command declares its actions with `.Audits`, or
+  why it writes none with `.NoAudit`, and `osapi dsl command validate` refuses a
+  change with neither (osapi-io/osapi#1913).
 - **Spans.** Start a span with
   `opspan.Start(ctx, tracerName, "<area>.<verb>", ...)` for each operation that
   reads or writes NATS, a vault, or a file, or runs a command. End it with

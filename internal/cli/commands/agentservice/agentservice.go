@@ -48,6 +48,7 @@ var Group = command.Register(command.Define(
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Join: "tls://" + strings.Repeat("a", 8193),
 		}).
+		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop the agent's service and remove it").
@@ -59,5 +60,6 @@ var Group = command.Register(command.Define(
 			"the keys of an admitted machine.").
 		Example("--purge").
 		Prints(sampleUninstall).
+		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
 		Handle(Uninstall),
 ))

@@ -98,6 +98,7 @@ var Group = command.Register(command.Define(
 		Fails("an under that is not a parent", CreateInput{
 			Name: "x", Description: "x", Under: notAParent,
 		}).
+		NoAudit("writes the source of a new group into a checkout, which is not a state of osapi").
 		Handle(Create),
 	command.Method[SpecInput, SpecOutput]("get").
 		Sub("spec").

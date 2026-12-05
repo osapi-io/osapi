@@ -51,6 +51,7 @@ var Group = command.Register(command.Define(
 		Example("--out /etc/osapi/nats").
 		Prints(samplePassword).
 		Fails("no directory", CreateInput{}).
+		Audits("natsauth.create").
 		Handle(Password),
 	command.Method[CreateInput, CreateOutput]("create").
 		Sub("operator").
@@ -74,6 +75,7 @@ var Group = command.Register(command.Define(
 		Example("--out /etc/osapi/nats").
 		Prints(sampleOperator).
 		Fails("no directory", CreateInput{}).
+		Audits("natsauth.create").
 		Handle(Operator),
 	command.Method[UpdateInput, CreateOutput]("update").
 		Sub("operator").
@@ -91,6 +93,7 @@ var Group = command.Register(command.Define(
 		Example("--out /etc/osapi/nats").
 		Prints(sampleOperator).
 		Fails("no directory", UpdateInput{}).
+		Audits("natsauth.update").
 		Handle(OperatorUpdate),
 	command.Method[CreateInput, CreateOutput]("create").
 		Sub("nkey").
@@ -106,5 +109,6 @@ var Group = command.Register(command.Define(
 		Example("--out /etc/osapi/nats").
 		Prints(sampleNKey).
 		Fails("no directory", CreateInput{}).
+		Audits("natsauth.create").
 		Handle(NKey),
 ))

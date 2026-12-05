@@ -167,6 +167,15 @@ not list with its reason.
   delete, and `{out.<path>}` is a field of the example's own output. The
   integration gate fails a write example with no check, unless the method gives
   `.NoCheck(why)`.
+- Declare how each command that changes something audits.
+  `.Audits("key.rotate")` names each action that the handler writes with
+  `audit.RecordLocal`. Give the group's `Deps` an `Audit` field, which
+  `cmd/commands.go` gives as `localAudit`. `.NoAudit(why)` is only for a change
+  that is not a state of osapi, such as a file of a checkout. A read
+  (`command.ReadVerbs`) and a process declare neither. validate fails a change
+  with neither, under the rule `audit`. `command.Run` fails a handler that
+  records an action that its method does not declare. `TestAuditsTested` fails
+  an action that no test of the package asserts with `.Action`.
 - A command that runs until a signal, such as `nats start`, is
   `command.Process("start").Setup(fn)`. `internal/cli/commands/controllercmd` is
   a complete one:

@@ -188,6 +188,18 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindRefine,
+			Name: `.Audits("action", ...)`,
+			Does: "Names the actions that the method writes to the audit log of the controller with audit.RecordLocal, such as token.generate. Run fails a handler that records an action that the method does not declare. A test in internal/cli/commands/all requires a test in the group's package that asserts each action.",
+			When: "On each method that changes a state of osapi, such as a token, a key or a credential. The group's Deps has Audit, which cmd/commands.go gives as localAudit.",
+		},
+		{
+			Kind: KindRefine,
+			Name: `.NoAudit("why")`,
+			Does: "Says why a method that changes something writes no audit entry. Validate requires Audits or NoAudit of each method that is not a read (command.ReadVerbs) or a process.",
+			When: "Only on a change that is not a state of osapi, such as a file of a checkout, or a change on a host that keeps no audit log.",
+		},
+		{
+			Kind: KindRefine,
 			Name: `.Logs(lines...)`,
 			Does: "Gives the last Example of a process the lines that it writes when it starts, each a command.LogLine: a level, a message and its attributes. The CLI page shows them as the log handler of the CLI writes them in a terminal, in color, and as JSON for --json.",
 			When: "After the Example of each process: validate fails a process with no Logs, and Logs on a method. Put the lines in samples.go of the group, copied from a real start at the info level.",
