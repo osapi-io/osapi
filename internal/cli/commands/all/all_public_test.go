@@ -105,13 +105,7 @@ func (s *AllPublicTestSuite) TestAuditsTested() {
 			for _, action := range m.AuditActions() {
 				count++
 				s.Run(g.Path()+" "+m.MethodName()+": "+action, func() {
-					s.True(
-						expected[action],
-						"no test in %s expects %s: w.EXPECT().Write(gomock.Any(), audittest.Action(%q))",
-						dir,
-						action,
-						action,
-					)
+					s.True(expected[action])
 				})
 			}
 		}

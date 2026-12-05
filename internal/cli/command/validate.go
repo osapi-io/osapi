@@ -257,8 +257,8 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleAudit,
-		Requires: "Each method that changes something, and is not a process, declares .Audits with the actions that it writes to the audit log of the controller with audit.RecordLocal, or .NoAudit with why it writes none. A read, a method whose last word is one of command.ReadVerbs, declares neither. Run fails a handler that records an action that its method does not declare.",
-		Fix:      "Add .Audits(\"<area>.<verb>\") with each action that the handler records, or .NoAudit(\"<why>\") for a change that is not a state of osapi, such as a file of a checkout. Remove both from a read or a process.",
+		Requires: "Each method that changes something, and is not a process, declares .Audits with the actions that it writes to the audit log of the controller with audit.RecordLocal, or .NoAudit with why it writes none. A read, a method whose last word is one of command.ReadVerbs, declares neither. The group's Deps has an Audit field of the type audit.Recorder for a method that declares Audits. Run fails a handler that records an action that its method does not declare, and a method with Audits that gets no recorder.",
+		Fix:      "Add .Audits(\"<area>.<verb>\") with each action that the handler records, or .NoAudit(\"<why>\") for a change that is not a state of osapi, such as a file of a checkout. Remove both from a read or a process. Give the Deps an Audit audit.Recorder, and set it in cmd/commands.go.",
 	},
 }
 
@@ -432,7 +432,7 @@ func Validate(
 		if msg := handlerProblem(g, m); msg != "" {
 			add(m.Name, RuleHandler, msg)
 		}
-		for _, msg := range auditProblems(m) {
+		for _, msg := range auditProblems(g, m) {
 			add(m.Name, RuleAudit, msg)
 		}
 	}
@@ -441,10 +441,12 @@ func Validate(
 }
 
 // auditProblems says what is wrong with the audit declaration of m: a
-// change with neither Audits nor NoAudit, both, an empty action, or a read
-// or a process with one. A name that is not a verb or an action breaks the
-// rule verb, which says what to fix first.
+// change with neither Audits nor NoAudit, both, an empty action, a read or
+// a process with one, or Audits in a group whose Deps has no Audit
+// recorder. A name that is not a verb or an action breaks the rule verb,
+// which says what to fix first.
 func auditProblems(
+	g *LocalGroup,
 	m *LocalMethod,
 ) []string {
 	if !Verbs[m.Name] && !Actions[m.Name] && !ReadVerbs[m.Name] {
@@ -468,6 +470,10 @@ func auditProblems(
 		return []string{"the method declares both Audits and NoAudit."}
 	}
 	var out []string
+	if len(m.audits) > 0 && !hasRecorder(g.Deps) {
+		out = append(out, "the method declares Audits, and the group's Deps has no Audit field "+
+			"of the type audit.Recorder.")
+	}
 	for _, a := range m.audits {
 		if a == "" {
 			out = append(out, "Audits names an empty action.")
@@ -475,6 +481,19 @@ func auditProblems(
 	}
 
 	return out
+}
+
+// hasRecorder is true for a Deps type with an Audit field of the type of
+// an audit.Recorder.
+func hasRecorder(
+	deps reflect.Type,
+) bool {
+	if deps == nil || deps.Kind() != reflect.Struct {
+		return false
+	}
+	f, ok := deps.FieldByName("Audit")
+
+	return ok && isRecorder(f.Type)
 }
 
 // printsProblems says what is wrong with the outputs that Prints and Logs

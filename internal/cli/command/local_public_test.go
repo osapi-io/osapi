@@ -472,6 +472,21 @@ func (s *LocalPublicTestSuite) TestRunAudit() {
 		command.Method[greetIn, greetOut]("create").Audits("a.mk").Handle(recording),
 	)
 	command.Provide(unset, func() auditDeps { return auditDeps{} })
+	noField := command.Define("zzaudit", "Audit",
+		command.Uses[localDeps](),
+		command.Method[greetIn, greetOut]("create").Audits("a.mk").Handle(greet),
+	)
+	command.Provide(noField, func() localDeps { return localDeps{} })
+	plain := command.Define(
+		"zzaudit",
+		"Audit",
+		command.Uses[localDeps](),
+		command.Method[greetIn, greetOut](
+			"create",
+		).NoAudit("changes nothing that osapi keeps").
+			Handle(greet),
+	)
+	command.Provide(plain, func() localDeps { return localDeps{} })
 	other := command.Define("zzaudit", "Audit",
 		command.Uses[otherAuditDeps](),
 		command.Method[greetIn, greetOut]("create").
@@ -504,9 +519,21 @@ func (s *LocalPublicTestSuite) TestRunAudit() {
 			wantWritten: []string{"a.rm"},
 		},
 		{
-			name:  "when the Audit field is nil, nothing is written",
-			group: unset,
-			in:    greetIn{Name: "a.rm"},
+			name:    "when the method declares Audits and the Audit field is nil, the command fails",
+			group:   unset,
+			in:      greetIn{Name: "a.mk"},
+			wantErr: "zzaudit create: the method declares Audits, and its Deps has no Audit recorder",
+		},
+		{
+			name:    "when the method declares Audits and the Deps has no Audit field, the command fails",
+			group:   noField,
+			in:      greetIn{Name: "a.mk"},
+			wantErr: "zzaudit create: the method declares Audits, and its Deps has no Audit recorder",
+		},
+		{
+			name:  "when the method declares no Audits and the Deps has no Audit field, it runs",
+			group: plain,
+			in:    greetIn{Name: "a.mk"},
 		},
 		{
 			name:  "when the Audit field is not a recorder, it is not checked",

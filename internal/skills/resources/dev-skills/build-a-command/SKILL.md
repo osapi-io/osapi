@@ -174,7 +174,8 @@ not list with its reason.
   that is not a state of osapi, such as a file of a checkout. A read
   (`command.ReadVerbs`) and a process declare neither. validate fails a change
   with neither, under the rule `audit`. `command.Run` fails a handler that
-  records an action that its method does not declare. Test each action with a
+  records an action that its method does not declare, and a method with
+  `.Audits` whose `Deps` gives no `Audit` recorder. Test each action with a
   mockgen Writer of `internal/audit/mocks`:
   `w.EXPECT().Write(gomock.Any(), audittest.Action("key.rotate"))` and
   `d.Audit = w.Write`. `TestAuditsTested` fails an action that no test of the

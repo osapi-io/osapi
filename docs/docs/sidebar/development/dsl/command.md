@@ -228,10 +228,10 @@ streams that nats setup makes.
 
 Names the actions that the method writes to the audit log of the controller with
 audit.RecordLocal, such as token.generate. Run fails a handler that records an
-action that the method does not declare. TestAuditsTested in
-internal/cli/commands/all requires, for each action, a test in the group's
-package that runs the handler with a mockgen audit Writer (internal/audit/mocks)
-and expects it: w.EXPECT().Write(gomock.Any(),
+action that the method does not declare, and the method when its Deps gives no
+Audit recorder. TestAuditsTested in internal/cli/commands/all requires, for each
+action, a test in the group's package that runs the handler with a mockgen audit
+Writer (internal/audit/mocks) and expects it: w.EXPECT().Write(gomock.Any(),
 audittest.Action("token.generate")), with d.Audit = w.Write.
 
 Use: On each method that changes a state of osapi, such as a token, a key or a

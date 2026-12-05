@@ -99,7 +99,10 @@ func Run(
 		return err
 	}
 
-	d, undeclared := auditing(d, m)
+	d, undeclared, err := auditing(d, m)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", g.Name, m.MethodName(), err)
+	}
 
 	results := reflect.ValueOf(m.handler).Call([]reflect.Value{
 		reflect.ValueOf(ctx), d, reflect.ValueOf(in),
@@ -128,18 +131,26 @@ func Run(
 // The entry is still written: the change was made. The field is an
 // audit.Recorder, func(context.Context, audit.Entry) error. This package
 // cannot import audit, which imports it, so it finds the action of the entry
-// by its field name.
+// by its field name. A method that declares Audits and gets no recorder is
+// an error: its entries would go nowhere, and nothing would fail.
 func auditing(
 	d reflect.Value,
 	m *LocalMethod,
-) (reflect.Value, *[]string) {
+) (reflect.Value, *[]string, error) {
 	undeclared := &[]string{}
-	if d.Kind() != reflect.Struct {
-		return d, undeclared
+	var f reflect.Value
+	if d.Kind() == reflect.Struct {
+		f = d.FieldByName("Audit")
 	}
-	f := d.FieldByName("Audit")
 	if !f.IsValid() || !isRecorder(f.Type()) || f.IsNil() {
-		return d, undeclared
+		if len(m.audits) > 0 {
+			return d, undeclared, errors.New(
+				"the method declares Audits, and its Deps has no Audit recorder: " +
+					"give the Deps an Audit field, and set it in cmd/commands.go",
+			)
+		}
+
+		return d, undeclared, nil
 	}
 	record := f
 	wrapped := reflect.MakeFunc(f.Type(), func(args []reflect.Value) []reflect.Value {
@@ -153,7 +164,7 @@ func auditing(
 	out.Set(d)
 	out.FieldByName("Audit").Set(wrapped)
 
-	return out, undeclared
+	return out, undeclared, nil
 }
 
 // isRecorder is true for the type of an audit.Recorder: a func of a ctx and
