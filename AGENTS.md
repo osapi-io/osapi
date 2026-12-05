@@ -46,8 +46,7 @@ rules apply in osapi:
   integration tests of this repository against the VMs of the lab.
 - Click through each UI flow that the change touches. Add its methods as steps
   on the Plans page, run them, and look at the fields, the rows and a refusal. A
-  passing type check of the UI is not a test of it. On 21 November 2026 a route
-  change went to review with the UI only type-checked.
+  passing type check of the UI is not a test of it.
 
 Report the UI results with the CLI and the integration results.
 
