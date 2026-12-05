@@ -117,7 +117,7 @@ a JSON field. The `value` of the scaffold already fits, so you only describe it:
 
 ```go title="internal/behaviors/motd/types.go"
 type UpdateInput struct {
-    Value string `json:"value" validate:"required" doc:"The message, shown at login"`
+    Value string `json:"value" validate:"required" doc:"The message, shown at login" telemetry:"attr"`
 }
 
 type Entry struct {
@@ -135,20 +135,26 @@ the host, which is what makes running it twice safe to reason about.
 ## The provider
 
 The provider does the work. The scaffold's Debian provider already reads and
-writes the file in the setting, through the agent's filesystem:
+writes the file in the setting. You change nothing in it:
 
 ```go title="internal/behaviors/motd/debian.go"
-func newDebian(h host.Host) (Provider, error) {
+func newDebian(
+    h host.Host,
+) (Provider, error) {
     return &debian{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
 }
 
-func (d *debian) Set(_ context.Context, value string) (bool, error) {
+func (d *debian) Set(
+    ctx context.Context,
+    value string,
+) (bool, error) {
     if current, err := d.fs.ReadFile(d.path); err == nil && string(current) == value {
         return false, nil
     }
+    // A directory that cannot be made fails the write below, which reports it.
     _ = d.fs.MkdirAll(filepath.Dir(d.path), 0o755)
 
-    return true, d.fs.WriteFile(d.path, []byte(value), 0o644)
+    return true, atomicfile.Write(ctx, d.fs, d.path, []byte(value), 0o644)
 }
 ```
 
@@ -157,11 +163,18 @@ changes nothing and says so. `host.Host` is what the agent hands every provider:
 the platform, the filesystem, a command runner, the file state store and the
 behavior's settings.
 
-The definition says which platforms have a provider. On any other, the methods
-report `skipped` rather than fail:
+`Set` writes with `atomicfile.Write` and the `ctx` of the method, not with
+`d.fs.WriteFile`. Thus a stop during the write does not leave half a file, and
+the trace has a file span for the write. The examples fail on a write through
+`h.FS`.
+
+The definition says which platforms have a provider, and which files the
+providers write. On any other platform, the methods report `skipped` rather than
+fail. The examples fail on a write to a path that `Writes` does not declare:
 
 ```go
-behavior.Platform("debian", newDebian),
+behavior.Platform(behavior.PlatformDebian, newDebian),
+behavior.Writes(defaultPath),
 ```
 
 A provider declares each program that it runs. Use `behavior.Sudo("program")`
@@ -186,16 +199,19 @@ behavior.Write("update", Update).
     Describe("Replace the message of the day").
     Example("A new message", UpdateInput{Value: "Back at 5pm."}, Result{Changed: true},
         behavior.Wrote(defaultPath, "Back at 5pm."),
+        behavior.Reads(GetInput{}, Entry{Value: "Back at 5pm."}),
     ),
 ```
 
 `After` runs a different method first, here `update`, so that `get` has
 something to read. `Wrote` says that the file has exactly that text after the
-call. A provider that runs commands names them with `Ran`. A provider that reads
-the output of a command gives it with `Prints`. Declare what a method refuses in
-the same way, with
-`.Fails("No message", UpdateInput{}, "value must not be empty")`, when the
-provider checks for it.
+call. `Reads` says what `get` reads after the write. The integration test runs
+it on a real host, so a write that reports `changed` but does nothing fails.
+`validate` refuses a write example with no `Reads`, `ReadsNone` or `NoReadBack`.
+A provider that runs commands names them with `Ran`. A provider that reads the
+output of a command gives it with `Prints`. Declare what a method refuses in the
+same way, with `.Fails("No message", UpdateInput{}, "value must not be empty")`,
+when the provider checks for it.
 
 ## Generate and confirm
 

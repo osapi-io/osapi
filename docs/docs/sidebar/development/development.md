@@ -12,8 +12,8 @@ tests and input validation.
 That file is the single source, so this page is a pointer rather than a second
 copy of it.
 
-This section has three more guides. Each one is about a subject, not about how
-to contribute:
+This section has more guides. Each one is about a subject, not about how to
+contribute:
 
 - [UI Development](ui-development.md): the rules of the React dashboard, and
   where its commands are.
@@ -25,6 +25,16 @@ to contribute:
   API.
 - [DSLs](dsl/dsl.mdx): the reference of each DSL, generated from the binary.
 
+## Extensions are not supported yet
+
+Build each behavior, endpoint and command in the osapi repository. osapi cannot
+load a behavior or an endpoint from a different module, and the packages that
+one needs are under `internal/`, which a different module cannot import.
+[osapi#1064] has the design of extensions, and [osapi#1319] decides what moves
+to `pkg/sdk`.
+
 <!-- prettier-ignore-start -->
 [contributing]: https://github.com/osapi-io/osapi/blob/main/CONTRIBUTING.md
+[osapi#1064]: https://github.com/osapi-io/osapi/issues/1064
+[osapi#1319]: https://github.com/osapi-io/osapi/issues/1319
 <!-- prettier-ignore-end -->
