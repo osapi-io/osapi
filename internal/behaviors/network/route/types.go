@@ -27,10 +27,11 @@ type ListInput struct {
 
 // Route is one route of an interface that osapi writes.
 type Route struct {
-	Name        string `json:"name"             validate:"required,interface_name"        doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"          telemetry:"attr"`
-	Destination string `json:"destination"      validate:"required,cidr"                  doc:"Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route" telemetry:"attr"`
-	Via         string `json:"via"              validate:"required,ip"                    doc:"The gateway, an address of the destination's family, such as 192.168.1.1"`
-	Metric      int    `json:"metric,omitempty" validate:"omitempty,min=0,max=4294967295" doc:"The metric, from 0 to 4294967295; none when it is 0"`
+	Name        string `json:"name"                   validate:"required,interface_name"        doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"                                                                telemetry:"attr"`
+	Destination string `json:"destination"            validate:"required,cidr"                  doc:"Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route"                                                       telemetry:"attr"`
+	Via         string `json:"via"                    validate:"required,ip"                    doc:"The gateway, an address of the destination's family, such as 192.168.1.1"`
+	Metric      int    `json:"metric,omitempty"       validate:"omitempty,min=0,max=4294967295" doc:"The metric, from 0 to 4294967295; none when it is 0"`
+	RescueAfter string `json:"rescue_after,omitempty" validate:"omitempty,go_duration"          doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // CreateInput is a route that osapi does not have yet.
@@ -41,8 +42,9 @@ type UpdateInput Route
 
 // DeleteInput names a route that osapi wrote.
 type DeleteInput struct {
-	Name        string `json:"name"        validate:"required,interface_name" doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" telemetry:"attr"`
-	Destination string `json:"destination" validate:"required,cidr"           doc:"The destination of the route, in CIDR notation, such as 10.0.0.0/8"     telemetry:"attr"`
+	Name        string `json:"name"                   validate:"required,interface_name" doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"                                                                telemetry:"attr"`
+	Destination string `json:"destination"            validate:"required,cidr"           doc:"The destination of the route, in CIDR notation, such as 10.0.0.0/8"                                                                    telemetry:"attr"`
+	RescueAfter string `json:"rescue_after,omitempty" validate:"omitempty,go_duration"   doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // Entry is a route of the host's main routing table.

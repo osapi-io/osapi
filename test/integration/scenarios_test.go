@@ -44,7 +44,9 @@ func scenarios() []scenario {
 
 	out = append(out, revocationScenarios()...)
 
-	return append(out, liveWriteScenarios()...)
+	out = append(out, liveWriteScenarios()...)
+
+	return append(out, pendingScenarios()...)
 }
 
 // ready is a step that waits for a Ready agent in the fixture, and keeps

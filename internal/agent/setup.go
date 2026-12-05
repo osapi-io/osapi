@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -154,6 +155,8 @@ func Setup(
 	)
 	facts.agent = a
 	a.SetSubComponents(subComponents(cfg))
+	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
+	a.SetPending(rescue.New(fs, execManager), delay, e.fileState, e.fileStateBucket)
 
 	return a, conn, nil
 }

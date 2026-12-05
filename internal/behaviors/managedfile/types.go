@@ -72,6 +72,12 @@ type Record struct {
 	// ObjectSHA256 is the checksum of the object that the content came from,
 	// so a caller that puts the file back keeps the stale check as it was.
 	ObjectSHA256 string `json:"object_sha256,omitempty" doc:"SHA-256 of the object that the content came from, in hex; empty for a secret or a file from no object"`
+	// The pending fields are a change of the file that the controller has
+	// not confirmed; the fields above are the managed version until then.
+	PendingJob      string `json:"pending_job,omitempty"       doc:"The job of a pending change of the file; empty when no change is pending"`
+	PendingSHA256   string `json:"pending_sha256,omitempty"    doc:"Checksum of the content of the pending change"`
+	PendingRemoval  bool   `json:"pending_removal,omitempty"   doc:"Whether the pending change removes the file"`
+	PendingRescueAt string `json:"pending_rescue_at,omitempty" doc:"When the rescue rolls the pending change back, in RFC 3339"`
 }
 
 // File is what Write makes a path hold.

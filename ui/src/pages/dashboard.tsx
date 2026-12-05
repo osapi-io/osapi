@@ -17,6 +17,7 @@ import { useHealth } from "@/hooks/use-health";
 import { useAgents } from "@/hooks/use-agents";
 import { useCerts } from "@/hooks/use-certs";
 import { useTLS } from "@/hooks/use-tls";
+import { usePending } from "@/hooks/use-pending";
 import { CERT_WARN_DAYS, certSummary } from "@/lib/certs";
 import { Activity } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
@@ -42,6 +43,7 @@ export function Dashboard() {
   } = useAgents();
   const certs = useCerts();
   const tls = useTLS();
+  const pending = usePending();
   const expiry = certSummary(certs.certs);
 
   // Filter out pending agents — they're managed in Admin > Admission.
@@ -312,6 +314,7 @@ export function Dashboard() {
                   agent={agent}
                   controllerVersion={health.version}
                   tls={tls.find("agent", agent.hostname)}
+                  changes={pending.find(agent.hostname)}
                   components={
                     health?.registry?.find(
                       (r) =>

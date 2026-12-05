@@ -31,12 +31,14 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // The files of the service on each platform, and the name of the service.
 const (
 	launchdLabel = "io.osapi.agent"
 	serviceName  = "osapi-agent"
+	rescueName   = "osapi-rescue-boot"
 )
 
 // enrolledKey is the file in agent.pki.key_dir that a join writes.
@@ -84,6 +86,14 @@ func Install(
 	if err := writeFile(d, unit, body, 0o644); err != nil {
 		return InstallOutput{}, err
 	}
+	if d.GOOS == "linux" {
+		for _, f := range RescueFiles(bin, d.ConfigFile) {
+			if err := writeFile(d, f.Path, f.Body, 0o644); err != nil {
+				return InstallOutput{}, err
+			}
+		}
+		start = append(start, []string{"systemctl", "enable", rescueName})
+	}
 	for _, c := range start {
 		if err := d.Run(ctx, c[0], c[1:]...); err != nil {
 			return InstallOutput{}, fmt.Errorf("%s: %w", strings.Join(c, " "), err)
@@ -121,6 +131,15 @@ func Uninstall(
 	}
 	out := UninstallOutput{Removed: []string{}}
 	files := []string{unit}
+	if d.GOOS == "linux" {
+		_ = d.Run(ctx, "systemctl", "disable", rescueName)
+		files = append(
+			files,
+			initsys.SystemdPath(rescueName),
+			initsys.SystemdPath(rescue.TemplateUnit),
+			initsys.SystemdPath(rescue.CheckTemplate),
+		)
+	}
 	if in.Purge {
 		files = append(files, d.ConfigFile, d.KeyDir)
 	}
@@ -177,6 +196,84 @@ func agentService(
 		Name: serviceName, Label: launchdLabel, Description: "osapi agent",
 		Args:   []string{bin, "-f", configFile, "agent", "start"},
 		Log:    "/var/log/osapi-agent.log",
+		Header: []string{"Written by osapi agent service install."},
+	}
+}
+
+// File is a file that Install writes, with its body.
+type File struct {
+	Path string
+	Body []byte
+}
+
+// RescueFiles are the units of the rescue on Linux, which Install writes and
+// a test of a host writes the same way:
+//
+//   - the boot unit rolls back each pending change, because the controller
+//     cannot confirm a change from before a reboot;
+//   - the rescue template, whose instance for a job waits for the rescue
+//     time and rolls the change back. Its command is in a file of root, so
+//     the sudo rule of the agent is for the unit names. The unit tells
+//     systemd that it is ready after it loaded the job, so a start that
+//     returns is a rescue that waits, and it runs again when it ends with an
+//     error;
+//   - the check template, whose instance runs as root in the same way, and
+//     whose start returns the exit status of the check.
+func RescueFiles(
+	bin string,
+	configFile string,
+) []File {
+	return []File{
+		{
+			Path: initsys.SystemdPath(rescueName),
+			Body: initsys.SystemdOneshot(rescueService(bin, configFile), serviceName),
+		},
+		{
+			Path: initsys.SystemdPath(rescue.TemplateUnit),
+			Body: initsys.SystemdInstance(
+				rescueUnit(bin, configFile), "--job", "Type=notify", "Restart=on-failure"),
+		},
+		{
+			Path: initsys.SystemdPath(rescue.CheckTemplate),
+			Body: initsys.SystemdInstance(
+				checkUnit(bin, configFile), "--job", "Type=oneshot"),
+		},
+	}
+}
+
+// rescueService is the boot step that rolls back each pending change.
+func rescueService(
+	bin string,
+	configFile string,
+) initsys.Service {
+	return initsys.Service{
+		Name: rescueName, Description: "osapi rescue of the pending changes at boot",
+		Args:   []string{bin, "-f", configFile, "agent", "rescue", "--all"},
+		Header: []string{"Written by osapi agent service install."},
+	}
+}
+
+// rescueUnit is the rescue of one pending change: it waits for the rescue
+// time of the job that the instance names, then rolls the change back.
+func rescueUnit(
+	bin string,
+	configFile string,
+) initsys.Service {
+	return initsys.Service{
+		Name: rescue.TemplateUnit, Description: "osapi rescue of job",
+		Args:   []string{bin, "-f", configFile, "agent", "rescue", "--wait"},
+		Header: []string{"Written by osapi agent service install."},
+	}
+}
+
+// checkUnit is the check of a new config for the job that the instance names.
+func checkUnit(
+	bin string,
+	configFile string,
+) initsys.Service {
+	return initsys.Service{
+		Name: rescue.CheckTemplate, Description: "osapi check of the config of job",
+		Args:   []string{bin, "-f", configFile, "agent", "rescue", "--check"},
 		Header: []string{"Written by osapi agent service install."},
 	}
 }

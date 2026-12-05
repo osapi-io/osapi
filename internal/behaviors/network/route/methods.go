@@ -20,7 +20,13 @@
 
 package route
 
-import "context"
+import (
+	"context"
+	"fmt"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/rescue"
+)
 
 // List is the routes of an interface.
 func List(
@@ -37,6 +43,9 @@ func Create(
 	p Provider,
 	in CreateInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Set(ctx, Route(in), true)
 
 	return Result{Destination: in.Destination, Changed: changed}, err
@@ -48,6 +57,9 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Set(ctx, Route(in), false)
 
 	return Result{Destination: in.Destination, Changed: changed}, err
@@ -59,6 +71,9 @@ func Delete(
 	p Provider,
 	in DeleteInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Remove(ctx, in.Name, in.Destination)
 
 	return Result{Destination: in.Destination, Changed: changed}, err

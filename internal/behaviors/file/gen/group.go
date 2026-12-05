@@ -24,7 +24,7 @@ type FileStatus struct {
 	Hostname string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
 	Status   types.RowStatus `doc:"The status of the operation for this host." json:"status"`
 	Path     *string         `doc:"Absolute path of the file" json:"path,omitempty"`
-	State    *string         `doc:"in-sync, drifted, missing or unmanaged" json:"state,omitempty"`
+	State    *string         `doc:"in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm" json:"state,omitempty"`
 	SHA256   *string         `doc:"SHA-256 of the file on the host, when it is there" json:"sha256,omitempty"`
 	Error    *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }

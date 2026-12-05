@@ -124,7 +124,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.DNS.Delete(ctx, target, "osapi0")
+	resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"})
 	if err != nil {
 		return err
 	}

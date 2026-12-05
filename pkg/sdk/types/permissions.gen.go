@@ -42,6 +42,7 @@ const (
 	PermOsRead              Permission = "os:read"
 	PermPackageRead         Permission = "package:read"
 	PermPackageWrite        Permission = "package:write"
+	PermPendingRead         Permission = "pending:read"
 	PermPowerExecute        Permission = "power:execute"
 	PermProcessRead         Permission = "process:read"
 	PermProcessExecute      Permission = "process:execute"
@@ -110,6 +111,7 @@ func (Permission) Values() []Permission {
 		PermOsRead,
 		PermPackageRead,
 		PermPackageWrite,
+		PermPendingRead,
 		PermPowerExecute,
 		PermProcessRead,
 		PermProcessExecute,

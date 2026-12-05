@@ -1,0 +1,69 @@
+---
+id: get-node-pending-by-key
+title: "Get a pending change, and what its rescue does"
+description: "Reads the snapshot of the job's change. rescue lists what the rescue does when no confirm comes before rescue_at, in order: each file that it puts back or removes, then the command that applies the restored config."
+sidebar_label: "Get a pending change, and what its rescue does"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get a pending change, and what its rescue does"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/node/{hostname}/pending/{job}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Reads the snapshot of the job's change. rescue lists what the rescue does when no confirm comes before rescue_at, in order: each file that it puts back or removes, then the command that applies the restored config.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-node-pending-by-key.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-node-pending-by-key.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-node-pending-by-key.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

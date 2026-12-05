@@ -97,7 +97,69 @@ osapi ALL=(root) NOPASSWD: /sbin/shutdown *
 
 # Containers and images
 osapi ALL=(root) NOPASSWD: /usr/bin/docker *
+
+# The rescue of a pending change and the check of a new config: one unit for
+# each job, from the templates that osapi agent service install writes. These
+# three lines are all that they need. The generic start and stop rules above
+# already allow them, so leave them out of a host that does not manage
+# services. Each line has no wildcard: the unit is the lowercase UUID of the
+# job, in bracket classes.
+osapi ALL=(root) NOPASSWD: /usr/bin/systemctl start osapi-rescue@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].service
+osapi ALL=(root) NOPASSWD: /usr/bin/systemctl stop osapi-rescue@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].service
+osapi ALL=(root) NOPASSWD: /usr/bin/systemctl start osapi-netplan-check@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].service
+
+# netplan: the exact arguments that the netplan behavior runs, with no wildcard.
+# The check of a new config runs in the unit above, as root, in a tree that root
+# makes, and needs no other rule.
+osapi ALL=(root) NOPASSWD: /usr/sbin/netplan generate
+osapi ALL=(root) NOPASSWD: /usr/sbin/netplan apply
 ```
+
+The rescue of a pending change runs as root from the unit
+`osapi-rescue@<job>.service`. `osapi agent service install` writes the template
+`/etc/systemd/system/osapi-rescue@.service`, which holds the command
+`osapi agent rescue --wait --job %i`. The template is owned by root, and the
+sudo rules name only the units. The capability set of the agent, which can
+include `CAP_DAC_OVERRIDE`, is a separate question: it is handled in
+https://github.com/osapi-io/osapi/issues/1907. A job ID is a lowercase UUID, and
+the agent starts and stops exactly `osapi-rescue@<uuid>.service`. The rules have
+no `*` or `?`, because sudoers matches the arguments as one string and those
+characters match a space: a rule with one would also allow `systemctl stop` of
+another unit that follows a short ID. A bracket class does not match a space.
+The netplan behavior declares `systemctl` with `behavior.Sudo`, so the preflight
+check warns when no rule runs it. On a host where `osapi agent service install`
+did not run, the templates do not exist, and a netplan change fails before it
+changes anything.
+
+The rescue unit is `Type=notify`: it tells systemd that it is ready after it
+loaded the job, so `systemctl start` returns only for a rescue that waits, and a
+unit that ends at once fails the start and the change does not run. The template
+has `Restart=on-failure`, so a rescue that ends with an error runs again. A
+rescue that was killed half way is finished by the next run of the unit, and by
+the boot unit.
+
+The agent owns the snapshot that the rescue reads, so the rescue does not trust
+it. It opens each file of the snapshot without following a link and checks the
+open file. It writes or removes only a regular file that is directly in the
+config directory of the behavior, `/etc/netplan` for netplan, and it refuses any
+other path, a path with `..`, a link, and a behavior that has no rescue. It
+writes its own files, which are the copy of the tried config and its outcome, in
+`/var/lib/osapi-rescue/<job>`, a directory of root that the agent can read and
+cannot write.
+
+The check of a new config also runs as root, in the unit
+`osapi-netplan-check@<job>.service` (`Type=oneshot`,
+`osapi agent rescue --check --job %i`). The agent writes the request in its own
+directory. The unit reads it without following a link, confines the path as the
+rescue does, builds a tree under `/run/osapi-rescue-check`, copies the config
+files into it, and runs `netplan generate --root-dir` on the tree. A link among
+the config files fails the check: a check that skips a link would check another
+config than the one that netplan reads. The start of the unit returns the exit
+status of the check. When the check fails, the unit writes the output of the
+command, cut to 64 KiB, in `/run/osapi-rescue-check/<job>.output`. That
+directory is owned by root, so the agent can read the file and cannot write it.
+The agent gives the output in the error of the job. Root removes the output at
+the next check, after the agent removed its request.
 
 Validate the file with `sudo visudo -c -f /etc/sudoers.d/osapi-agent` before you
 reload.

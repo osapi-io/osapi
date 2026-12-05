@@ -23,7 +23,28 @@ var agentStartCmd = &cobra.Command{
 	Use:   "start",
 }
 
+var agentRescueCmd = &cobra.Command{
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent rescue --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n\x1b[1;38;2;0;213;255mRolled back:\x1b[0m\n  \x1b[38;2;10;143;176mRolled back:\x1b[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"rolled_back\": [\n    \"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\"\n  ]\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi agent rescue --all\n\x1b[1;38;2;0;213;255mRolled back:\x1b[0m\n  \x1b[38;2;10;143;176mRolled back:\x1b[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"rolled_back\": [\n    \"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\"\n  ]\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi agent rescue --wait --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n\x1b[1;38;2;0;213;255mRolled back:\x1b[0m\n  \x1b[38;2;10;143;176mRolled back:\x1b[0m  9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"rolled_back\": [\n    \"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\"\n  ]\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi agent rescue --check --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n\x1b[1;38;2;0;213;255mRolled back:\x1b[0m\n  \x1b[38;2;10;143;176mRolled back:\x1b[0m  \n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"rolled_back\": []\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi agent rescue --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n  osapi agent rescue --all\n  osapi agent rescue --wait --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n  osapi agent rescue --check --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35",
+	Long:        "The rescue unit of a pending change, osapi-rescue@<job>, runs this as root\nwith --wait: it waits for the rescue time of the change, and rolls the\nchange back when the controller did not confirm it. The rollback puts back\neach file of the snapshot in /var/lib/osapi/pending and applies the\nrestored config. With --all it rolls back each pending change, as the boot\ndoes. The agent reports the rollback as the failure of the change's job.\nAn agent host keeps no audit log, so the controller records the report\nas the audit entry pending.rollback. The rescue unit is Type=notify: the\ncommand tells systemd that it is ready after it loaded the job. With\n--check it runs as the check unit instead, which validates the new config\nthat the agent asked for, and fails when the config is refused.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		job, _ := cmd.Flags().GetString("job")
+		all, _ := cmd.Flags().GetBool("all")
+		wait, _ := cmd.Flags().GetBool("wait")
+		check, _ := cmd.Flags().GetBool("check")
+
+		return clicommand.Run(cmd, agentcmd.Group, "rescue", agentcmd.RescueInput{Job: job, All: all, Wait: wait, Check: check})
+	},
+	Short: "Roll back a pending change on this host",
+	Use:   "rescue",
+}
+
 func init() {
 	config.BindFlags(agentStartCmd.Flags(), "agent.nats.host", "agent.nats.port", "agent.nats.client_name", "agent.hostname", "agent.max_jobs", "agent.consumer.max_deliver", "agent.consumer.ack_wait", "agent.consumer.max_ack_pending", "agent.consumer.replay_policy", "agent.consumer.back_off", "agent.consumer.inactive_threshold")
-	clicommand.AddCommands(agentcmd.Group, agentStartCmd)
+	agentRescueCmd.Flags().String("job", "", "The job whose pending change to roll back")
+	agentRescueCmd.Flags().Bool("all", false, "Roll back each pending change, as the boot does")
+	agentRescueCmd.Flags().Bool("wait", false, "Wait until the rescue time of the job, then roll it back, as the rescue unit does")
+	agentRescueCmd.Flags().Bool("check", false, "Check the new config that the job asked for, as the check unit does, and fail when netplan refuses it")
+	clicommand.AddCommands(agentcmd.Group, agentStartCmd, agentRescueCmd)
 }

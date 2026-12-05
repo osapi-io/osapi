@@ -54,6 +54,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     ServiceCollectionResponse:
       properties:

@@ -123,6 +123,16 @@ func writes(
 
 // refuse adds to a write the refusals of the validate tags of Route, with as
 // making the method's input of a Route.
+// withRescue is r with the rescue delay after.
+func withRescue(
+	r Route,
+	after string,
+) Route {
+	r.RescueAfter = after
+
+	return r
+}
+
 func refuse(
 	m *behavior.Method,
 	as func(Route) any,
@@ -137,6 +147,7 @@ func refuse(
 		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "Metric"},
 		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "Metric"},
 		{"A name that is not an interface name", func(r *Route) { r.Name = "eth0;reboot" }, "Name"},
+		{"A rescue delay that is not a duration", func(r *Route) { r.RescueAfter = "soon" }, "RescueAfter"},
 	} {
 		in := Route(v4)
 		r.edit(&in)
@@ -245,7 +256,8 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("An interface the host does not have",
 			CreateInput{Name: "eth9", Destination: v4.Destination, Via: v4.Via}, "not found",
-			osapi0Host...),
+			osapi0Host...).
+		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "from 15s to 10m"),
 		func(r Route) any { return CreateInput(r) }),
 	refuse(behavior.Write("update", Update).
 		On(behavior.PlatformDebian).
@@ -270,7 +282,8 @@ var Behavior = behavior.Register(behavior.Define(
 				),
 			)...,
 		).
-		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...),
+		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
+		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "from 15s to 10m"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).
 		On(behavior.PlatformDebian).
@@ -304,5 +317,17 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A destination that is not CIDR", DeleteInput{Name: "osapi0", Destination: "10.0.0.0"},
 			"Destination").
 		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot", Destination: v4.Destination},
-			"Name"),
+			"Name").
+		Fails("A rescue delay that is not a duration",
+			DeleteInput{
+				Name:        "osapi0",
+				Destination: v4.Destination,
+				RescueAfter: "soon",
+			}, "RescueAfter").
+		Fails("A rescue delay under 15s",
+			DeleteInput{
+				Name:        "osapi0",
+				Destination: v4.Destination,
+				RescueAfter: "5s",
+			}, "from 15s to 10m"),
 ))

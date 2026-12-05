@@ -21,3 +21,20 @@ Run the agent. `osapi dsl command get --name agent agent` shows the same.
 | ----------- | -------------------- |
 | Method      | start                |
 | Description | Start the node agent |
+
+## [osapi agent rescue](../../usage/cli/agent/rescue.md)
+
+|             |                                         |
+| ----------- | --------------------------------------- |
+| Method      | rescue                                  |
+| Description | Roll back a pending change on this host |
+| Refuses     | a job that is not a UUID                |
+
+### Flags (4)
+
+| FLAG    | TYPE   | VALIDATE       | HELP                                                                                                   |
+| ------- | ------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| --job   | string | omitempty,uuid | The job whose pending change to roll back.                                                             |
+| --all   | bool   | omitempty      | Roll back each pending change, as the boot does.                                                       |
+| --wait  | bool   | omitempty      | Wait until the rescue time of the job, then roll it back, as the rescue unit does.                     |
+| --check | bool   | omitempty      | Check the new config that the job asked for, as the check unit does, and fail when netplan refuses it. |

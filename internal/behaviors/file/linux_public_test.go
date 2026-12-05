@@ -177,6 +177,19 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Drifted,
 		},
 		{
+			name:   "when a change of it waits for the confirm it is pending, not drifted",
+			onDisk: "changed by hand\n",
+			record: managedfile.Record{
+				SHA256: "old", PendingJob: "job-1", PendingSHA256: "new",
+			},
+			wantState: file.Pending,
+		},
+		{
+			name:      "when its pending removal took the file it is pending",
+			record:    managedfile.Record{SHA256: "old", PendingJob: "job-1", PendingRemoval: true},
+			wantState: file.Pending,
+		},
+		{
 			name:      "when osapi undeployed it it is unmanaged",
 			record:    managedfile.Record{Undeployed: true},
 			wantState: file.Unmanaged,

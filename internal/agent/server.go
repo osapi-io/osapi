@@ -125,6 +125,9 @@ func (a *Agent) Start() error {
 	// Register in agent registry and start heartbeat keepalive.
 	// Heartbeats run even in Pending state so the agent is visible.
 	a.startHeartbeat(a.ctx, a.machineID, a.currentHostname())
+	// Report the pending changes that the controller does not have, and
+	// the rescues that ran while the agent was cut off or stopped.
+	a.startPendingReporter(a.ctx)
 	a.lifecycle(a.ctx, "started", "started, version "+a.versionOrUnknown())
 
 	// In operator mode, renew the JWT of the agent's NATS user.

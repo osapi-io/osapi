@@ -85,14 +85,15 @@ the spec.
 
 ### Node
 
-| Service                       | Description                               |
-| ----------------------------- | ----------------------------------------- |
-| [Load](../node/load.md)       | Get the load averages of target hosts.    |
-| [OS](../node/os.md)           | Get the operating system of target hosts. |
-| [Power](../node/power.md)     | Reboot or shut down the host.             |
-| [Process](../node/process.md) | The processes of the host.                |
-| [Status](../node/status.md)   | The status summary of a node.             |
-| [Uptime](../node/uptime.md)   | Get the uptime of target hosts.           |
+| Service                       | Description                                         |
+| ----------------------------- | --------------------------------------------------- |
+| [Load](../node/load.md)       | Get the load averages of target hosts.              |
+| [OS](../node/os.md)           | Get the operating system of target hosts.           |
+| [Pending](../node/pending.md) | The changes that wait for the controller's confirm. |
+| [Power](../node/power.md)     | Reboot or shut down the host.                       |
+| [Process](../node/process.md) | The processes of the host.                          |
+| [Status](../node/status.md)   | The status summary of a node.                       |
+| [Uptime](../node/uptime.md)   | Get the uptime of target hosts.                     |
 
 ### Logs
 

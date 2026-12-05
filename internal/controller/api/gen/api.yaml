@@ -73,6 +73,11 @@ tags:
     x-displayName: OS
     x-osapi-area: node
     x-osapi-group: os
+  - description: The changes that wait for the controller's confirm
+    name: Pending_API_pending_operations
+    x-displayName: Pending
+    x-osapi-area: node
+    x-osapi-group: pending
   - description: Reboot or shut down the host
     name: Power_API_power_operations
     x-displayName: Power
@@ -3857,6 +3862,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Hostname'
         - $ref: '#/components/parameters/DnsInterface_name'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsDeleteRequest'
+        required: true
       responses:
         "200":
           content:
@@ -5476,6 +5487,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Hostname'
         - $ref: '#/components/parameters/InterfaceName'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterfaceDeleteRequest'
+        required: true
       responses:
         "200":
           content:
@@ -7032,6 +7049,130 @@ paths:
           input:
             hostname: web-01
       x-osapi-method: update
+  /api/node/{hostname}/pending:
+    get:
+      description: 'Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.'
+      operationId: GetNodePending
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingCollectionResponse'
+          description: Each target host's result.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - pending:read
+      summary: List the changes that wait for the controller's confirm
+      tags:
+        - Pending_API_pending_operations
+      x-osapi-area: node
+      x-osapi-examples:
+        - doc: No change waits
+          input:
+            hostname: web-01
+      x-osapi-method: list
+  /api/node/{hostname}/pending/{job}:
+    get:
+      description: 'Reads the snapshot of the job''s change. rescue lists what the rescue does when no confirm comes before rescue_at, in order: each file that it puts back or removes, then the command that applies the restored config.'
+      operationId: GetNodePendingByKey
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+        - $ref: '#/components/parameters/PendingJob'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingGetResponse'
+          description: Each target host's result.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host has no pending with that job.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - pending:read
+      summary: Get a pending change, and what its rescue does
+      tags:
+        - Pending_API_pending_operations
+      x-osapi-area: node
+      x-osapi-examples:
+        - doc: A netplan change
+          input:
+            hostname: web-01
+            job: 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35
+      x-osapi-method: get
   /api/node/{hostname}/power/reboot:
     post:
       description: Runs shutdown -r -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
@@ -10957,6 +11098,8 @@ components:
         - GetNodePackage
         - GetNodePackageByKey
         - GetNodePackageUpdates
+        - GetNodePending
+        - GetNodePendingByKey
         - GetNodeProcess
         - GetNodeProcessByKey
         - GetNodeSchedule
@@ -11075,6 +11218,7 @@ components:
         - os:read
         - package:read
         - package:write
+        - pending:read
         - power:execute
         - process:read
         - process:execute
@@ -11556,6 +11700,7 @@ components:
         - submitted
         - acknowledged
         - started
+        - pending
         - completed
         - failed
         - skipped
@@ -12520,6 +12665,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     CommandExecRequest:
       properties:
@@ -12755,6 +12901,14 @@ components:
       required:
         - results
       type: object
+    DnsDeleteRequest:
+      properties:
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
+      type: object
     DnsDeleteResponse:
       properties:
         job_id:
@@ -12838,6 +12992,11 @@ components:
           type: boolean
           x-oapi-codegen-extra-tags:
             validate: omitempty
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         search_domains:
           description: The search domains; the interface's own when empty
           items:
@@ -13288,7 +13447,7 @@ components:
           description: SHA-256 of the file on the host, when it is there
           type: string
         state:
-          description: in-sync, drifted, missing or unmanaged
+          description: in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
@@ -13824,6 +13983,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=68,max=9000
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         type:
           $ref: '#/components/schemas/InterfaceType'
         wakeonlan:
@@ -13847,6 +14011,14 @@ components:
           type: array
       required:
         - results
+      type: object
+    InterfaceDeleteRequest:
+      properties:
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
       type: object
     InterfaceDeleteResponse:
       properties:
@@ -13995,6 +14167,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=68,max=9000
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         type:
           $ref: '#/components/schemas/InterfaceType'
         wakeonlan:
@@ -14050,6 +14227,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=0,max=4294967295
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         via:
           description: The gateway, an address of the destination's family, such as 192.168.1.1
           format: ip
@@ -14084,6 +14266,11 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,cidr
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
       required:
         - destination
       type: object
@@ -14173,6 +14360,11 @@ components:
           type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=0,max=4294967295
+        rescue_after:
+          description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,go_duration
         via:
           description: The gateway, an address of the destination's family, such as 192.168.1.1
           format: ip
@@ -14776,6 +14968,104 @@ components:
         results:
           items:
             $ref: '#/components/schemas/PackageUpdatesResult'
+          type: array
+      required:
+        - results
+      type: object
+    PendingCollectionResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/PendingEntry'
+          type: array
+      required:
+        - results
+      type: object
+    PendingDetail:
+      properties:
+        behavior:
+          description: The behavior that made the change, such as netplan
+          type: string
+        error:
+          description: Error message if the agent failed.
+          type: string
+        hostname:
+          description: Hostname of the agent that produced this result.
+          type: string
+        job:
+          description: The job that made the change
+          type: string
+        rescue:
+          description: What the rescue does, in order
+          items:
+            type: string
+          type: array
+        rescue_at:
+          description: When the rescue rolls the change back unless the controller confirms it, in RFC 3339
+          type: string
+        seconds_left:
+          description: Seconds until the rescue; 0 when it is due
+          type: integer
+        started:
+          description: When the change was made, in RFC 3339
+          type: string
+        status:
+          $ref: '#/components/schemas/RowStatus'
+        summary:
+          description: What the change does
+          type: string
+      required:
+        - hostname
+        - status
+      type: object
+    PendingEntry:
+      properties:
+        behavior:
+          description: The behavior that made the change, such as netplan
+          type: string
+        error:
+          description: Error message if the agent failed.
+          type: string
+        hostname:
+          description: Hostname of the agent that produced this result.
+          type: string
+        job:
+          description: The job that made the change
+          type: string
+        rescue_at:
+          description: When the rescue rolls the change back unless the controller confirms it, in RFC 3339
+          type: string
+        seconds_left:
+          description: Seconds until the rescue; 0 when it is due
+          type: integer
+        status:
+          $ref: '#/components/schemas/RowStatus'
+        summary:
+          description: What the change does
+          type: string
+      required:
+        - hostname
+        - status
+      type: object
+    PendingGetResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/PendingDetail'
           type: array
       required:
         - results
@@ -16292,6 +16582,16 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,max=255,package_name
+    PendingJob:
+      description: The job that made the change
+      in: path
+      name: job
+      required: true
+      schema:
+        format: uuid
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,uuid
     ProcessPid:
       description: The process ID, such as 1234
       in: path
@@ -16387,6 +16687,7 @@ x-tagGroups:
     tags:
       - Load_API_load_operations
       - Os_API_os_operations
+      - Pending_API_pending_operations
       - Power_API_power_operations
       - Process_API_process_operations
       - Status_API_status_operations

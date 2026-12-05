@@ -687,6 +687,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Write,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a rescue delay that is not a duration, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","rescue_after":"soon"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1016,6 +1026,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay that is not a duration, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","rescue_after":"soon"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusBadRequest,
@@ -1380,6 +1400,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay that is not a duration, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","rescue_after":"soon"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusBadRequest,

@@ -144,6 +144,15 @@ func (l *linux) Status(
 		return Status{Path: path, State: Unmanaged}, nil
 	case err != nil:
 		return Status{}, err
+	case record.PendingJob != "":
+		// A change that waits for the controller's confirm is not a drift:
+		// the file holds the pending version, or is gone for a removal.
+		st := Status{Path: path, State: Pending}
+		if data, err := l.fs.ReadFile(path); err == nil {
+			st.SHA256 = checksum(data)
+		}
+
+		return st, nil
 	case record.Undeployed:
 		return Status{Path: path, State: Unmanaged}, nil
 	}

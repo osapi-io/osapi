@@ -163,7 +163,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Interface.Delete(ctx, target, "osapi0")
+	resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"})
 	if err != nil {
 		return err
 	}

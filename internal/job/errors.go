@@ -43,6 +43,9 @@ const (
 	ErrorCodeUnsupported ErrorCode = "unsupported"
 	// ErrorCodeTimeout means the agent never answered.
 	ErrorCodeTimeout ErrorCode = "timeout"
+	// ErrorCodeRolledBack means the change ran and was pending, and the
+	// rescue on the host rolled it back: the controller did not confirm it.
+	ErrorCodeRolledBack ErrorCode = "rolled_back"
 )
 
 // The causes a handler can distinguish, as errors, because that is the shape Go
@@ -63,6 +66,9 @@ var (
 	// ErrTimeout corresponds to ErrorCodeTimeout: the agent never answered,
 	// which is not the same as an operation that ran and failed.
 	ErrTimeout = errors.New("agent did not respond")
+
+	// ErrRolledBack corresponds to ErrorCodeRolledBack.
+	ErrRolledBack = errors.New("the change was rolled back")
 
 	// ErrNoOperationData means a stored job carries nothing to re-dispatch, so
 	// it cannot be retried. Not a missing job: the record is there and unusable,
@@ -96,6 +102,8 @@ func sentinelFor(
 		return ErrUnsupported
 	case ErrorCodeTimeout:
 		return ErrTimeout
+	case ErrorCodeRolledBack:
+		return ErrRolledBack
 	}
 
 	return nil

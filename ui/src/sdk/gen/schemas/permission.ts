@@ -47,6 +47,7 @@ export const Permission = {
   'os:read': 'os:read',
   'package:read': 'package:read',
   'package:write': 'package:write',
+  'pending:read': 'pending:read',
   'power:execute': 'power:execute',
   'process:read': 'process:read',
   'process:execute': 'process:execute',

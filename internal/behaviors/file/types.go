@@ -67,11 +67,13 @@ const (
 	Missing = "missing"
 	// Unmanaged is a path that osapi did not deploy, or that it undeployed.
 	Unmanaged = "unmanaged"
+	// Pending is a file whose change waits for the controller's confirm.
+	Pending = "pending"
 )
 
 // Status is how a file is against what osapi deployed.
 type Status struct {
 	Path   string `json:"path"             doc:"Absolute path of the file"`
-	State  string `json:"state"            doc:"in-sync, drifted, missing or unmanaged"`
+	State  string `json:"state"            doc:"in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm"`
 	SHA256 string `json:"sha256,omitempty" doc:"SHA-256 of the file on the host, when it is there"`
 }

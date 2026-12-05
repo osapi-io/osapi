@@ -21,4 +21,4 @@
 // Package mocks has the generated mocks of the interfaces of agentcmd.Deps.
 package mocks
 
-//go:generate go tool go.uber.org/mock/mockgen -destination=deps.gen.go -package=mocks github.com/osapi-io/osapi/internal/cli/commands/agentcmd Agent
+//go:generate go tool go.uber.org/mock/mockgen -destination=deps.gen.go -package=mocks github.com/osapi-io/osapi/internal/cli/commands/agentcmd Agent,Runner

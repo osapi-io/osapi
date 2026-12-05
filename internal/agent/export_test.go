@@ -58,6 +58,7 @@ import (
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	memProv "github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -1348,4 +1349,62 @@ func ResetAgentProcessorFn(
 		a.registry.processors[category] = fn
 	}
 	delete(origProcessors, a)
+}
+
+// ExportReportPending exposes reportPending for testing.
+func ExportReportPending(
+	ctx context.Context,
+	a *Agent,
+) {
+	a.reportPending(ctx)
+}
+
+// ExportFinishConfirm exposes finishConfirm for testing.
+func ExportFinishConfirm(
+	ctx context.Context,
+	a *Agent,
+	jobID string,
+) error {
+	return a.finishConfirm(ctx, jobID)
+}
+
+// ExportStartPendingReporter exposes startPendingReporter for testing, and
+// gives what waits for it to stop.
+func ExportStartPendingReporter(
+	ctx context.Context,
+	a *Agent,
+) func() {
+	a.startPendingReporter(ctx)
+
+	return a.wg.Wait
+}
+
+// ExportPendingJob exposes pendingJob for testing.
+func ExportPendingJob(
+	a *Agent,
+	jobID string,
+) *rescue.Job {
+	return a.pendingJob(jobID, nil)
+}
+
+// ExportSettle exposes settle for testing.
+func ExportSettle(
+	ctx context.Context,
+	a *Agent,
+	files []rescue.File,
+	job string,
+) error {
+	return a.settle(ctx, files, job, false)
+}
+
+// SetPendingReportInterval sets how often the reporter runs, for testing.
+func SetPendingReportInterval(
+	d time.Duration,
+) {
+	pendingReportInterval = d
+}
+
+// ResetPendingReportInterval puts back the interval of the reporter.
+func ResetPendingReportInterval() {
+	pendingReportInterval = 5 * time.Second
 }

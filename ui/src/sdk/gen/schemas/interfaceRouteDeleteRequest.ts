@@ -8,4 +8,6 @@
 export interface InterfaceRouteDeleteRequest {
   /** The destination of the route, in CIDR notation, such as 10.0.0.0/8 */
   destination: string;
+  /** How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty */
+  rescue_after?: string;
 }

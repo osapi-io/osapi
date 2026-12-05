@@ -126,6 +126,9 @@ type step struct {
 	exits bool
 	// fails is that the command must exit with an error.
 	fails bool
+	// anyExit is a command whose exit is not judged, such as a change that
+	// cuts the agent off: whether its answer comes back first is a race.
+	anyExit bool
 	// exec is a program of the host, not osapi, such as systemctl, whose
 	// output the checks read.
 	exec   []string

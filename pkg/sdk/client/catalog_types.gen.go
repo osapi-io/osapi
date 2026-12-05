@@ -338,6 +338,8 @@ const (
 	OperationIDGetNodePackage           OperationID = "GetNodePackage"
 	OperationIDGetNodePackageByKey      OperationID = "GetNodePackageByKey"
 	OperationIDGetNodePackageUpdates    OperationID = "GetNodePackageUpdates"
+	OperationIDGetNodePending           OperationID = "GetNodePending"
+	OperationIDGetNodePendingByKey      OperationID = "GetNodePendingByKey"
 	OperationIDGetNodeProcess           OperationID = "GetNodeProcess"
 	OperationIDGetNodeProcessByKey      OperationID = "GetNodeProcessByKey"
 	OperationIDGetNodeSchedule          OperationID = "GetNodeSchedule"

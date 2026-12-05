@@ -28,10 +28,20 @@ import (
 	"github.com/avfs/avfs"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 )
+
+// Runner runs a command as root, for the rescue of a pending change.
+type Runner interface {
+	RunPrivilegedCmd(
+		ctx context.Context,
+		name string,
+		args []string,
+	) (string, error)
+}
 
 // Agent is the node agent, which agent.Setup makes.
 type Agent interface {
@@ -56,6 +66,14 @@ type Deps struct {
 	LogLevel *slog.LevelVar
 	Version  string
 	FS       avfs.VFS
+	// Runner runs the commands of a rescue as root.
+	Runner Runner
+	// Notify tells systemd the state of this process, such as READY=1, or is
+	// nil when it does not run under systemd.
+	Notify func(state string) error
+	// Audit writes the entry of a rescue, or is nil when the host keeps no
+	// log.
+	Audit func(ctx context.Context, e audit.Entry) error
 	// CheckHost is an error when the agent does not support the host.
 	CheckHost func() error
 	// Tracer starts the tracer of the service name, and returns what

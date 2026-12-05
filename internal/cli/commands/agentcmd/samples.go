@@ -90,3 +90,9 @@ var StartLogs = []command.LogLine{
 		},
 	},
 }
+
+// sampleCheck is the output of a check that passes: it rolls nothing back.
+var sampleCheck = RescueOutput{RolledBack: []string{}}
+
+// sampleRescue is what a rescue of one change prints.
+var sampleRescue = RescueOutput{RolledBack: []string{"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"}}

@@ -24,13 +24,23 @@ package integration_test
 import (
 	"fmt"
 	"os"
+	"os/exec"
+	"runtime"
 	"strings"
+
+	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
 )
 
 // The integration suite prepares its own target through osapi, the same on
 // the CI runner and on a lab VM, so neither needs a setup step of its own.
 // With OSAPI_INTEGRATION_WRITE_BEHAVIORS=1, TestMain runs prepare after the
 // agent is up and before the tests, and unprepare after them.
+//
+// The three rescue units are the exception: a CI runner has none, and a
+// netplan change starts them. The suite writes them with os.WriteFile from
+// agentservice.RescueFiles, the function that osapi agent service install
+// uses, and does not run that command, because it would also replace the unit
+// of the agent.
 
 // dummy is the dummy interface that the dns, interface and route write
 // examples run on.
@@ -53,6 +63,9 @@ var prepared struct {
 	ping        bool
 	pingWas     string
 	pingManaged bool
+	// units are the files of the rescue units that the suite wrote, for
+	// unprepare to remove.
+	units []string
 }
 
 // prepareWrites reports whether the suite prepares its target: only when the
@@ -78,6 +91,7 @@ func cli(
 	if err := parseJSON(stdout, &body); err != nil {
 		return nil, fmt.Errorf("%s: %w: %s", strings.Join(args, " "), err, stdout)
 	}
+	confirmed(stdout, body.Results)
 	for _, r := range body.Results {
 		if r["status"] != "ok" && r["status"] != "skipped" {
 			return nil, fmt.Errorf("%s: %v", strings.Join(args, " "), r)
@@ -89,10 +103,14 @@ func cli(
 
 // prepare gives the target what the tests need, through osapi: the ping
 // parameter for the ping examples, chrony for the ntp examples, and dummy
-// for the dns, interface and route examples. Each call changes nothing when
+// for the dns, interface and route examples. It first writes the rescue units,
+// which it does not write through osapi (see above). Each call changes nothing when
 // the target has it. TestPrograms then waits for a heartbeat that finds
 // chrony.
 func prepare() error {
+	if err := installUnits(); err != nil {
+		return err
+	}
 	if err := setPing(); err != nil {
 		return err
 	}
@@ -101,6 +119,54 @@ func prepare() error {
 	}
 
 	return makeDummy()
+}
+
+// installUnits writes the units of the rescue and the check, as osapi agent
+// service install writes them, on a host that the suite runs on and that has
+// none: the rescue and the check of a netplan change start them. A lab VM has
+// them in its image, and a deployment is not this host, so neither gets them.
+func installUnits() error {
+	if deployment() || runtime.GOOS != "linux" || os.Geteuid() != 0 {
+		return nil
+	}
+	if _, err := os.Stat("/run/systemd/system"); err != nil {
+		return nil
+	}
+	for _, f := range agentservice.RescueFiles(binaryPath, configPath) {
+		if _, err := os.Stat(f.Path); err == nil {
+			continue
+		}
+		if err := os.WriteFile(f.Path, f.Body, 0o644); err != nil {
+			return fmt.Errorf("write %s: %w", f.Path, err)
+		}
+		prepared.units = append(prepared.units, f.Path)
+	}
+
+	return reloadUnits()
+}
+
+// reloadUnits makes systemd read the unit files.
+func reloadUnits() error {
+	if out, err := exec.Command("systemctl", "daemon-reload").CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl daemon-reload: %w: %s", err, out)
+	}
+
+	return nil
+}
+
+// dropUnits removes the units that installUnits wrote.
+func dropUnits() error {
+	if len(prepared.units) == 0 {
+		return nil
+	}
+	for _, f := range prepared.units {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove %s: %w", f, err)
+		}
+	}
+	prepared.units = nil
+
+	return reloadUnits()
 }
 
 // setPing sets pingKey to pingRange, and keeps the value that it had.
@@ -153,9 +219,13 @@ func dropDummy() error {
 }
 
 // unprepare puts back what prepare changed: no dummy, and the old value of
-// pingKey, which osapi stops managing when it did not before. chrony stays.
+// pingKey, which osapi stops managing when it did not before, and no rescue
+// units that the suite wrote. chrony stays.
 func unprepare() error {
 	if err := dropDummy(); err != nil {
+		return err
+	}
+	if err := dropUnits(); err != nil {
 		return err
 	}
 	if !prepared.ping {

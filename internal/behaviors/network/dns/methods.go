@@ -20,7 +20,13 @@
 
 package dns
 
-import "context"
+import (
+	"context"
+	"fmt"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/rescue"
+)
 
 // Get is the resolvers of an interface.
 func Get(
@@ -37,6 +43,9 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Set(ctx, in)
 
 	return Result{InterfaceName: in.InterfaceName, Changed: changed}, err
@@ -48,6 +57,9 @@ func Delete(
 	p Provider,
 	in DeleteInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Remove(ctx, in.InterfaceName)
 
 	return Result{InterfaceName: in.InterfaceName, Changed: changed}, err

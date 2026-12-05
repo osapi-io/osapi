@@ -174,6 +174,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     Signal:
       description: Signal is a signal that osapi sends to a process, by its name without SIG.

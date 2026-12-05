@@ -134,6 +134,7 @@ func (s *BehaviorSmokeSuite) results(
 	}
 	s.Require().NoError(parseJSON(stdout, &body), stdout)
 	skipIfCommandOff(s.T(), stdout)
+	confirmed(stdout, body.Results)
 	for _, r := range body.Results {
 		s.Contains([]any{"ok", "skipped"}, r["status"], "%s: %v", strings.Join(args, " "), r)
 	}

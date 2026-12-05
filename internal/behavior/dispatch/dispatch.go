@@ -231,9 +231,18 @@ func rows(
 		outputs = []map[string]any{{}}
 	}
 
+	// A pending change has its output, and its row says when the rescue
+	// rolls it back unless the controller confirms it.
+	status := types.RowStatusOK
+	if resp.Status == types.AgentJobStatusPending {
+		status = types.RowStatusPending
+	}
 	for _, row := range outputs {
 		row["hostname"] = host
-		row["status"] = types.RowStatusOK
+		row["status"] = status
+		if status == types.RowStatusPending && resp.Error != "" {
+			row["error"] = resp.Error
+		}
 		if m.Verb == types.VerbWrite {
 			if _, ok := row["changed"]; !ok && resp.Changed != nil {
 				row["changed"] = *resp.Changed
