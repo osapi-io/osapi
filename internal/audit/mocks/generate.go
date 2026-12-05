@@ -21,6 +21,7 @@
 // Package mocks provides mock implementations for testing.
 package mocks
 
+//go:generate go tool go.uber.org/mock/mockgen -source=../actor.go -destination=actor.gen.go -package=mocks
 //go:generate go tool go.uber.org/mock/mockgen -source=../store.go -destination=store.gen.go -package=mocks
 //go:generate go tool go.uber.org/mock/mockgen -source=../stream_store.go -destination=stream_store.gen.go -package=mocks
 //go:generate go tool go.uber.org/mock/mockgen -destination=msg.gen.go -package=mocks github.com/nats-io/nats.go/jetstream Msg

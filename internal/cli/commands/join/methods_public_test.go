@@ -45,8 +45,11 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
@@ -194,11 +197,17 @@ func (s *MethodsPublicTestSuite) TestAudit() {
 	ctx := context.Background()
 	var entries []audit.Entry
 	d := s.deps()
-	d.Audit = func(_ context.Context, e audit.Entry) error {
+	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	capture := func(_ context.Context, e audit.Entry) error {
 		entries = append(entries, e)
 
 		return errors.New("the audit stream is down")
 	}
+	gomock.InOrder(
+		w.EXPECT().Write(gomock.Any(), audittest.Action("jointoken.create")).DoAndReturn(capture),
+		w.EXPECT().Write(gomock.Any(), audittest.Action("jointoken.revoke")).DoAndReturn(capture),
+	)
+	d.Audit = w.Write
 
 	made, err := join.Create(ctx, d, join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"})
 	s.Require().NoError(err, "a failed audit write does not fail the command")

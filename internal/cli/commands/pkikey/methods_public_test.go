@@ -35,6 +35,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -65,6 +67,16 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 // with a key file, one with a key in a variable, one with neither, and a
 // vault of another type, which has no key of osapi.
 func (s *MethodsPublicTestSuite) deps() pkikey.Deps {
+	// A create writes key.create and a rotation key.rotate, and nothing else
+	// writes an entry.
+	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	capture := func(_ context.Context, e audit.Entry) error {
+		s.audits = append(s.audits, e)
+
+		return nil
+	}
+	w.EXPECT().Write(gomock.Any(), audittest.Action("key.create")).DoAndReturn(capture).AnyTimes()
+	w.EXPECT().Write(gomock.Any(), audittest.Action("key.rotate")).DoAndReturn(capture).AnyTimes()
 	var c config.Config
 	c.Controller.PKI.KeyDir = "/ctl"
 	c.Agent.PKI.KeyDir = "/agt"
@@ -91,11 +103,7 @@ func (s *MethodsPublicTestSuite) deps() pkikey.Deps {
 
 			return "", false
 		},
-		Audit: func(_ context.Context, e audit.Entry) error {
-			s.audits = append(s.audits, e)
-
-			return nil
-		},
+		Audit: w.Write,
 	}
 }
 

@@ -28,8 +28,11 @@ import (
 
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	"github.com/osapi-io/osapi/internal/config"
 )
@@ -58,11 +61,14 @@ func (s *MethodsPublicTestSuite) deps() natsauth.Deps {
 func (s *MethodsPublicTestSuite) TestCreateAudited() {
 	var entries []audit.Entry
 	d := s.deps()
-	d.Audit = func(_ context.Context, e audit.Entry) error {
-		entries = append(entries, e)
+	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	w.EXPECT().Write(gomock.Any(), audittest.Action("natsauth.create")).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			entries = append(entries, e)
 
-		return nil
-	}
+			return nil
+		})
+	d.Audit = w.Write
 	out := s.T().TempDir()
 	_, err := natsauth.Operator(context.Background(), d, natsauth.CreateInput{Out: out})
 	s.Require().NoError(err)
@@ -80,11 +86,21 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 	s.Run("the files of operator create, again, with --print", func() {
 		var entries []audit.Entry
 		d := s.deps()
-		d.Audit = func(_ context.Context, e audit.Entry) error {
+		w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+		capture := func(_ context.Context, e audit.Entry) error {
 			entries = append(entries, e)
 
 			return nil
 		}
+		gomock.InOrder(
+			w.EXPECT().
+				Write(gomock.Any(), audittest.Action("natsauth.create")).
+				DoAndReturn(capture),
+			w.EXPECT().
+				Write(gomock.Any(), audittest.Action("natsauth.update")).
+				DoAndReturn(capture),
+		)
+		d.Audit = w.Write
 		out := s.T().TempDir()
 		_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Out: out})
 		s.Require().NoError(err)

@@ -28,8 +28,11 @@ import (
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
 	"github.com/osapi-io/osapi/internal/config"
 )
@@ -100,11 +103,15 @@ func (s *MethodsPublicTestSuite) TestSetup() {
 			}
 
 			var entries []audit.Entry
-			d.Audit = func(_ context.Context, e audit.Entry) error {
-				entries = append(entries, e)
+			w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+			w.EXPECT().Write(gomock.Any(), audittest.Action("nats.setup")).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
 
-				return nil
-			}
+					return nil
+				}).
+				MaxTimes(1)
+			d.Audit = w.Write
 			got, err := natssetup.Setup(context.Background(), d, natssetup.Input{})
 			tc.validateFunc(got, opts, err)
 			// A setup that ran is a local change in the audit log; one that

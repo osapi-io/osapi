@@ -174,8 +174,11 @@ not list with its reason.
   that is not a state of osapi, such as a file of a checkout. A read
   (`command.ReadVerbs`) and a process declare neither. validate fails a change
   with neither, under the rule `audit`. `command.Run` fails a handler that
-  records an action that its method does not declare. `TestAuditsTested` fails
-  an action that no test of the package asserts with `.Action`.
+  records an action that its method does not declare. Test each action with a
+  mockgen Writer of `internal/audit/mocks`:
+  `w.EXPECT().Write(gomock.Any(), audittest.Action("key.rotate"))` and
+  `d.Audit = w.Write`. `TestAuditsTested` fails an action that no test of the
+  package expects in this way.
 - A command that runs until a signal, such as `nats start`, is
   `command.Process("start").Setup(fn)`. `internal/cli/commands/controllercmd` is
   a complete one:
