@@ -41,7 +41,7 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
-	sourcemocks "github.com/osapi-io/gohai/pkg/gohai/source/mocks"
+	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -391,9 +391,9 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 				// The kernel default permits no group a ping: the agent warns
 				// at each start, before the preflight.
-				runner := sourcemocks.NewMockRunner(gomock.NewController(s.T()))
-				runner.EXPECT().Execute(gomock.Any(), "sysctl", "-a").
-					Return([]byte("net.ipv4.ping_group_range = 1\t0\n"), nil)
+				runner := sourcetest.Commands{Out: map[string]string{
+					"sysctl -a": "net.ipv4.ping_group_range = 1\t0\n",
+				}}.Runner(s.T())
 				agent.SetPingSources(source.Sources{Exec: runner, Family: "debian"})
 				agent.SetProcessGroups(func() ([]int, error) { return []int{0}, nil })
 				s.T().Cleanup(func() {

@@ -64,8 +64,7 @@ func (r *reader) Keys(
 	return keysOf(ctx, r.src, name)
 }
 
-// collectSSH runs gohai's ssh collector. A test replaces it to fail: the
-// collector of gohai v1.12.1 has no error of its own.
+// collectSSH runs gohai's ssh collector. A test replaces it to fail.
 var collectSSH = func(
 	ctx context.Context,
 	src source.Sources,
@@ -81,11 +80,14 @@ func keysOf(
 	name string,
 ) ([]Key, error) {
 	out, err := collectSSH(ctx, src)
-	if err != nil {
+	// A host key that does not parse keeps the fact, with its error. Only
+	// the authorized keys are read here, so that error does not apply.
+	info, ok := out.(*ssh.Info)
+	if err != nil && !ok {
 		return nil, err
 	}
 	keys := []Key{}
-	if info, ok := out.(*ssh.Info); ok {
+	if ok {
 		for _, k := range info.AuthorizedKeys[name] {
 			keys = append(keys, Key{
 				Type:        k.Type,

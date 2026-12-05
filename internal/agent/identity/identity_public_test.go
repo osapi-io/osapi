@@ -158,20 +158,24 @@ func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
 		{
 			name:     "when platform is linux reads /etc/machine-id",
 			platform: "linux",
-			files:    map[string]string{"/etc/machine-id": "abc123def456\n"},
-			wantID:   "abc123def456",
+			files:    map[string]string{"/etc/machine-id": "0123456789abcdef0123456789abcdef\n"},
+			wantID:   "0123456789abcdef0123456789abcdef",
 		},
 		{
 			name:     "when /etc/machine-id has white space around the ID",
 			platform: "linux",
-			files:    map[string]string{"/etc/machine-id": "  abc123def456  \n"},
-			wantID:   "abc123def456",
+			files: map[string]string{
+				"/etc/machine-id": "  0123456789abcdef0123456789abcdef  \n",
+			},
+			wantID: "0123456789abcdef0123456789abcdef",
 		},
 		{
 			name:     "when /etc/machine-id is missing reads the dbus machine ID",
 			platform: "linux",
-			files:    map[string]string{"/var/lib/dbus/machine-id": "fedcba987654\n"},
-			wantID:   "fedcba987654",
+			files: map[string]string{
+				"/var/lib/dbus/machine-id": "fedcba9876543210fedcba9876543210\n",
+			},
+			wantID: "fedcba9876543210fedcba9876543210",
 		},
 		{
 			name:     "when the host has no machine ID",

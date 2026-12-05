@@ -86,6 +86,10 @@ func (s *HostPublicTestSuite) provider(
 			case "inspect " + cid:
 				return inspect, nil
 			}
+			// gohai inspects each container of ps in one call.
+			if strings.HasPrefix(strings.Join(args, " "), "inspect ") {
+				return "[]", nil
+			}
 			return "", nil
 		}).AnyTimes()
 	if expect != nil {

@@ -22,8 +22,10 @@ package packages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
 	gohaipkg "github.com/osapi-io/gohai/pkg/gohai/collectors/packages"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
@@ -50,6 +52,11 @@ func (r *reader) List(
 	ctx context.Context,
 ) ([]Installed, error) {
 	out, err := gohaipkg.NewWith(r.src).Collect(ctx, nil)
+	// gohai reads no package list on a family with neither dpkg nor rpm,
+	// such as Arch or Alpine. The method then reports skipped.
+	if errors.Is(err, collector.ErrUnsupported) {
+		return nil, fmt.Errorf("packages on %s: %w", r.src.Family, behavior.ErrUnsupported)
+	}
 	list := []Installed{}
 	if info, ok := out.(*gohaipkg.Info); ok {
 		for _, p := range info.Packages {

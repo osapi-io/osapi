@@ -64,8 +64,8 @@ func ps(
 	sel string,
 ) []behavior.HostOption {
 	return []behavior.HostOption{
-		behavior.Prints("ps "+sel+" -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,lstart=",
-			"1234     1 alice    S      5.0  1.0  20480   0:25.00\n"),
+		behavior.Prints("ps "+sel+" -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=",
+			"1234     1 alice    S      5.0  1.0  20480   0:25.00 ??\n"),
 		behavior.Prints("ps "+sel+" -o pid=,ucomm=", " 1234 sleep\n"),
 		behavior.Prints("ps "+sel+" -ww -o pid=,args=", " 1234 sleep 300\n"),
 		behavior.OnPlatform(behavior.PlatformDarwin),
@@ -82,8 +82,8 @@ var sleepingMac = Entry{
 var both = []behavior.HostOption{
 	behavior.Exists("/proc/1234/stat",
 		"1234 (sleep) S 1 1234 1234 0 -1 4194304 100 0 0 0 1500 1000 0 0 20 0 1 0 50000 0 0\n"),
-	behavior.Prints("ps -p 1234 -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,lstart=",
-		"1234     1 alice    S      5.0  1.0  20480   0:25.00\n"),
+	behavior.Prints("ps -p 1234 -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=",
+		"1234     1 alice    S      5.0  1.0  20480   0:25.00 ??\n"),
 }
 
 // Behavior is the process behavior: the processes of the host. The

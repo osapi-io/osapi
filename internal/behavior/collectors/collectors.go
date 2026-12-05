@@ -19,17 +19,23 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package collectors lists gohai's collectors in the behavior spec, from
-// gohai's own description of them (gohai.Collectors). A provider reads the
+// gohai's own description of them: the output of gohai collector list
+// --json, which osapi mounts as osapi agent collector. A provider reads the
 // host through a collector, built with h.Sources(), and an example's fake
 // host gives each file and command the collector reads. A fact that no
 // collector has is a change to gohai first.
 package collectors
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
 	"path"
 	"strings"
 
-	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/cmd"
+	"github.com/spf13/cobra"
 
 	"github.com/osapi-io/osapi/internal/guide"
 )
@@ -37,7 +43,40 @@ import (
 // Kind is the kind of the spec's collector terms.
 const Kind = "collector"
 
-// Append is s with a section of gohai's collectors at the end.
+// commandPath is where osapi mounts gohai's collector command.
+const commandPath = "osapi agent collector"
+
+// listFn is List, which a test replaces.
+var listFn = List
+
+// newCommandFn makes gohai's collector command, which a test replaces.
+var newCommandFn = func() *cobra.Command {
+	return cmd.NewCollectorCommand(commandPath)
+}
+
+// List is each collector as gohai's collector command prints it with list
+// --json. gohai keeps the description of its collectors out of its SDK, so
+// a program reads it from the command.
+func List() ([]Spec, error) {
+	var out bytes.Buffer
+	c := newCommandFn()
+	c.SetOut(&out)
+	c.SetErr(io.Discard)
+	c.SetArgs([]string{"list", "--json"})
+	if err := c.Execute(); err != nil {
+		return nil, fmt.Errorf("%s list: %w", commandPath, err)
+	}
+	var specs []Spec
+	if err := json.Unmarshal(out.Bytes(), &specs); err != nil {
+		return nil, fmt.Errorf("decode %s list: %w", commandPath, err)
+	}
+
+	return specs, nil
+}
+
+// Append is s with a section of gohai's collectors at the end. When the
+// list fails, the section has one term with the error, so the spec still
+// prints and the reader sees why the collectors are missing.
 func Append(
 	s guide.Spec,
 ) guide.Spec {
@@ -45,7 +84,19 @@ func Append(
 		append([]guide.Kind(nil), s.Kinds...),
 		guide.Kind{Kind: Kind, Title: "gohai collectors"},
 	)
-	s.Terms = append(append([]guide.Term(nil), s.Terms...), Terms(gohai.Collectors())...)
+	s.Terms = append([]guide.Term(nil), s.Terms...)
+	specs, err := listFn()
+	if err != nil {
+		s.Terms = append(s.Terms, guide.Term{
+			Kind: Kind,
+			Name: "gohai collectors",
+			Does: "The list of the collectors failed: " + err.Error() + ".",
+			When: "Run " + commandPath + " list to see them.",
+		})
+
+		return s
+	}
+	s.Terms = append(s.Terms, Terms(specs)...)
 
 	return s
 }
@@ -53,7 +104,7 @@ func Append(
 // Terms are cs as terms of the spec: what each returns and how a provider
 // builds it, and what it reads on each platform.
 func Terms(
-	cs []gohai.CollectorSpec,
+	cs []Spec,
 ) []guide.Term {
 	out := make([]guide.Term, 0, len(cs))
 	for _, c := range cs {
@@ -71,7 +122,7 @@ func Terms(
 // constructor is how a provider builds c: with the host's sources, or, for
 // a collector that reads the network, with none.
 func constructor(
-	c gohai.CollectorSpec,
+	c Spec,
 ) string {
 	if c.Network != "" {
 		return c.Constructor + "; it reads " + c.Network + ", not the host"
@@ -83,7 +134,7 @@ func constructor(
 // reads is what c reads on each platform, for the examples of a behavior
 // whose provider uses it.
 func reads(
-	c gohai.CollectorSpec,
+	c Spec,
 ) string {
 	if c.Network != "" {
 		return "Not on a host: an example cannot give it."

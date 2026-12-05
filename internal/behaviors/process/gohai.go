@@ -69,7 +69,7 @@ func (g *gohai) Get(
 	ctx context.Context,
 	pid int,
 ) (Entry, error) {
-	p, err := process.NewWith(g.src).Read(ctx, int32(pid))
+	p, err := process.Read(ctx, g.src, int32(pid))
 	if err != nil {
 		return Entry{}, fmt.Errorf("process %d: %w", pid, behavior.ErrNotFound)
 	}

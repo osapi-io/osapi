@@ -43,10 +43,11 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
-	sourcemocks "github.com/osapi-io/gohai/pkg/gohai/source/mocks"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	sourcemocks "github.com/osapi-io/osapi/internal/behavior/behaviortest/mocks"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/exec"
@@ -126,6 +127,24 @@ type fakeHost struct {
 	read bool
 }
 
+// linuxFamily is the family of a fake host for PlatformLinux. A real agent's
+// platform is the family that gohai detects, never "linux", and gohai reads
+// a family that it does not know as unsupported. RHEL is a Linux family
+// with no platform of its own in osapi.
+const linuxFamily = behavior.PlatformName(family.RHEL)
+
+// hostPlatform is the platform of the fake host for an example on platform:
+// linuxFamily for PlatformLinux, else platform.
+func hostPlatform(
+	platform behavior.PlatformName,
+) behavior.PlatformName {
+	if platform == behavior.PlatformLinux {
+		return linuxFamily
+	}
+
+	return platform
+}
+
 func newHost(
 	b *behavior.Behavior,
 	platform behavior.PlatformName,
@@ -140,7 +159,7 @@ func newHost(
 	h.declare(b, platform)
 	ctrl := gomock.NewController(h)
 	h.Host = host.Host{
-		Platform: platform,
+		Platform: hostPlatform(platform),
 		Hostname: Hostname,
 		// The examples run on an agent that runs a caller's command, as the
 		// integration test's agent does; docker exec needs it.
@@ -470,7 +489,7 @@ func (h *fakeHost) entry(
 	return e
 }
 
-// noNames is gohai's generated resolver, answering that no name resolves,
+// noNames is a generated resolver of gohai's source.Resolver, answering that no name resolves,
 // so an example makes no DNS lookup.
 func noNames(
 	ctrl *gomock.Controller,

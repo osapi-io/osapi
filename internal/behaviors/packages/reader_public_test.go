@@ -50,6 +50,32 @@ func (s *ReaderPublicTestSuite) TestWritesAreUnsupported() {
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }
 
+func (s *ReaderPublicTestSuite) TestList() {
+	tests := []struct {
+		name         string
+		platform     behavior.PlatformName
+		validateFunc func(list []packages.Installed, err error)
+	}{
+		{
+			name:     "when the family has neither dpkg nor rpm, the list is skipped",
+			platform: "arch",
+			validateFunc: func(list []packages.Installed, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Empty(list)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := packages.ExportNewReader(host.Host{Platform: tc.platform})
+			s.Require().NoError(err)
+
+			tc.validateFunc(p.List(context.Background()))
+		})
+	}
+}
+
 // TestInstallAVersion covers a version that is not the installed one, and
 // one that is: the examples install the newest, which a live runner can.
 func (s *ReaderPublicTestSuite) TestInstallAVersion() {

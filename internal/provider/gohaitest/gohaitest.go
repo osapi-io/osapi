@@ -20,22 +20,18 @@
 
 // Package gohaitest builds a fake host for the tests of the providers
 // that read through gohai: a filesystem with given files, and gohai's
-// generated command runner, configured to answer given command lines.
+// sourcetest command runner, configured to answer given command lines.
 package gohaitest
 
 import (
-	"context"
-	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
-	"github.com/osapi-io/gohai/pkg/gohai/source/mocks"
+	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 )
 
 // FS is a memory filesystem that holds files, by path.
@@ -53,28 +49,16 @@ func FS(
 	return fs
 }
 
-// Commands is gohai's generated MockRunner that answers each command
-// line, "name arg arg", with its output. Any other line fails, as a
-// command the host does not have.
+// Commands is gohai's sourcetest runner that answers each command line,
+// "name arg arg", with its output. Any other line fails, as a command the
+// host does not have.
 func Commands(
 	t testing.TB,
 	out map[string]string,
-) *mocks.MockRunner {
+) source.Runner {
 	t.Helper()
-	m := mocks.NewMockRunner(gomock.NewController(t))
-	m.EXPECT().
-		Execute(gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, name string, args ...string) ([]byte, error) {
-			line := strings.Join(append([]string{name}, args...), " ")
-			if o, ok := out[line]; ok {
-				return []byte(o), nil
-			}
 
-			return nil, errors.New("exec " + line + ": not found")
-		}).
-		AnyTimes()
-
-	return m
+	return sourcetest.Commands{Out: out}.Runner(t)
 }
 
 // Linux is a Debian host with files and the output of commands.

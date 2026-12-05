@@ -31,12 +31,17 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/netplan"
 )
 
+// resolvedRunning is the runtime directory of systemd-resolved. gohai runs
+// resolvectl only when it exists, as it does while resolved runs.
+var resolvedRunning = behavior.Exists("/run/systemd/resolve/resolv.conf", "nameserver 127.0.0.53\n")
+
 // The host of the examples: osapi0 has resolvectl's servers and domain. The
 // integration test runs the write examples on a CI runner, which makes
 // osapi0, a dummy interface, so they never change the runner's own network,
 // whose interface is not always eth0.
 var linuxHost = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
+	resolvedRunning,
 	behavior.Prints("resolvectl dns", "Global:\nLink 2 (osapi0): 1.1.1.1 8.8.8.8\n"),
 	behavior.Prints("resolvectl domain", "Global:\nLink 2 (osapi0): example.com\n"),
 }
@@ -159,6 +164,7 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, OverrideDHCP: true},
 			Result{InterfaceName: "osapi0", Changed: true},
 			behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
+			resolvedRunning,
 			behavior.Prints("resolvectl dns", "Global:\nLink 3 (eth1): 1.1.1.1\n"),
 			behavior.Prints("resolvectl domain", "Global:\n"),
 			behavior.Prints("netplan status --format json", `{"osapi0":{"type":"ethernet","id":"osapi0"}}`),

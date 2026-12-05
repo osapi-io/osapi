@@ -33,8 +33,8 @@ import (
 // each command line.
 const (
 	dpkg = `dpkg-query -W -f=${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\t${binary:Summary}\t${Installed-Size}\n`
-	rpm  = `rpm -qa --qf %{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SUMMARY}\t%{SIZE}\n`
-	brew = "brew list --versions"
+	rpm  = `rpm -qa --qf %{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SUMMARY}\t%{SIZE}\n`
+	brew = "brew list --formula --versions"
 )
 
 // curl is the package of the examples.
