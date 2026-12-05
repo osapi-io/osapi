@@ -44,5 +44,6 @@ var Group = command.Register(command.Define(
 		Example("").
 		Prints(sampleGenerate).
 		Example("--root ~/src/osapi").
+		NoAudit("writes the CLI pages of a checkout, which are not a state of osapi").
 		Handle(Generate),
 ))

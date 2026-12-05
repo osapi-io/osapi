@@ -97,6 +97,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleCreate).
 		Fails("no name", CreateInput{Description: "x"}).
 		Fails("no description", CreateInput{Name: "x"}).
+		NoAudit("writes the source of a new group into a checkout, which is not a state of osapi").
 		Handle(Create),
 	command.Method[SpecInput, SpecOutput]("get").
 		Sub("spec").

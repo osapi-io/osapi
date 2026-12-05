@@ -60,6 +60,7 @@ var Group = command.Register(command.Define(
 		Fails("no use", CreateInput{Expires: "1h", Uses: 0, Transport: "nats"}).
 		Fails("no transport", CreateInput{Expires: "1h", Uses: 1}).
 		Fails("a transport that osapi does not have", CreateInput{Expires: "1h", Uses: 1, Transport: "ssh"}).
+		Audits("jointoken.create").
 		Handle(Create),
 	command.Method[ListInput, ListOutput]("list").
 		Sub("token").
@@ -75,5 +76,6 @@ var Group = command.Register(command.Define(
 		Prints(sampleRevoke).
 		Check("controller join token list", "", "items.[id=1a2b3c4d]", command.Absent).
 		Fails("no id", RevokeInput{}).
+		Audits("jointoken.revoke").
 		Handle(Revoke),
 ))

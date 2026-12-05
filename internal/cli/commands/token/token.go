@@ -50,6 +50,7 @@ var Group = command.Register(command.Define(
 		Fails("a target scope of _all", GenerateInput{
 			Roles: []types.Role{types.RoleRead}, Subject: "ops", Targets: []string{types.TargetAll},
 		}).
+		Audits("token.generate").
 		Handle(Generate),
 	command.Method[ValidateInput, Claims]("validate").
 		Short("Validate a token for authenticity and claims").

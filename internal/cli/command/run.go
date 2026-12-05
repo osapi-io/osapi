@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
@@ -98,9 +99,17 @@ func Run(
 		return err
 	}
 
+	d, undeclared := auditing(d, m)
+
 	results := reflect.ValueOf(m.handler).Call([]reflect.Value{
 		reflect.ValueOf(ctx), d, reflect.ValueOf(in),
 	})
+	if len(*undeclared) > 0 {
+		return fmt.Errorf(
+			"%s %s recorded the audit action %s, which it does not declare: add it to .Audits",
+			g.Name, m.MethodName(), (*undeclared)[0],
+		)
+	}
 	failed, _ := results[1].Interface().(error)
 	if failed != nil && !errors.Is(failed, FailedError{}) {
 		return failed
@@ -112,6 +121,52 @@ func Run(
 	Output(g, method, in, body)
 
 	return failed
+}
+
+// auditing is d with its Audit field, when it has one that is set, in a
+// recorder that notes each action that m does not declare with Audits.
+// The entry is still written: the change was made. The field is an
+// audit.Recorder, func(context.Context, audit.Entry) error. This package
+// cannot import audit, which imports it, so it finds the action of the entry
+// by its field name.
+func auditing(
+	d reflect.Value,
+	m *LocalMethod,
+) (reflect.Value, *[]string) {
+	undeclared := &[]string{}
+	if d.Kind() != reflect.Struct {
+		return d, undeclared
+	}
+	f := d.FieldByName("Audit")
+	if !f.IsValid() || !isRecorder(f.Type()) || f.IsNil() {
+		return d, undeclared
+	}
+	record := f
+	wrapped := reflect.MakeFunc(f.Type(), func(args []reflect.Value) []reflect.Value {
+		if action := args[1].FieldByName("Action").String(); !slices.Contains(m.audits, action) {
+			*undeclared = append(*undeclared, action)
+		}
+
+		return record.Call(args)
+	})
+	out := reflect.New(d.Type()).Elem()
+	out.Set(d)
+	out.FieldByName("Audit").Set(wrapped)
+
+	return out, undeclared
+}
+
+// isRecorder is true for the type of an audit.Recorder: a func of a ctx and
+// an entry with a string Action.
+func isRecorder(
+	t reflect.Type,
+) bool {
+	if t.Kind() != reflect.Func || t.NumIn() != 2 || t.In(1).Kind() != reflect.Struct {
+		return false
+	}
+	a, ok := t.In(1).FieldByName("Action")
+
+	return ok && a.Type.Kind() == reflect.String
 }
 
 // deps is the value of the group's Deps: the one Provide gives, or the zero

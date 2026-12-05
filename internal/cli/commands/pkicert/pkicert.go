@@ -64,5 +64,6 @@ var Group = command.Register(command.Define(
 		Prints(SampleRotate).
 		Fails("no name", RotateInput{}).
 		Fails("a name of more than 64 characters", RotateInput{Name: strings.Repeat("a", 65)}).
+		Audits("cert.rotate").
 		Handle(Rotate),
 ))
