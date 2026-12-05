@@ -378,6 +378,18 @@ that file.
   under one package.
   [A Go package is one thing](https://github.com/osapi-io/specs/blob/main/CONSTITUTION.md#a-go-package-is-one-thing)
   tells why.
+- A read of a store gives "not found" only when the store says that the item is
+  absent. Return each other error of the read. If you do not, an outage looks
+  like a missing item: a 404, a short list, or a delete that reports success.
+- Give the ctx of the caller to each call that can block, such as a request, a
+  read of a store or a command. Do not call `context.Background()` in a function
+  that has a ctx. Then a stop or a timeout cancels the call. For work that must
+  continue after the caller stops, use `context.WithoutCancel(ctx)`, and write a
+  comment that tells why.
+- A change of more than one file can stop after each write, for example when the
+  process stops or the disk is full. Put the writes in an order where each state
+  between two writes is valid. If no order is valid, write a record first, and
+  let the next run read the record and complete the change.
 
 ### NATS access
 
@@ -549,6 +561,12 @@ context that ends after `shutdownTimeout`.
 Use [avfs]. Use `memfs.New()` for work in memory. Use `failfs.New()` to inject
 an error at a specified operation. Do not use `afero`.
 
+Write a file with `atomicfile.Write`, so a stop during the write leaves the old
+file or the new one, never half of it. A change of more than one file, such as a
+key and its certificate, follows the multi-file rule of
+[Go patterns](#go-patterns): a test stops the change after each write, runs it
+again, and checks that the result is valid.
+
 ## Tests
 
 ```bash
@@ -616,6 +634,14 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
 - Use `testify/suite` with table-driven cases.
 - Write one suite method for each function under test. Success, errors and edge
   cases are rows in one table, not different methods.
+- Do not write a custom assertion message. Write `s.Equal(want, got)`, not
+  `s.Equal(want, got, "expected equal")`. The name of the row tells what failed.
+- Each row can fail, and it tests what its name says. A row whose check passes
+  for any result, or that keeps a defect as the expected result, is not a test.
+- Use example values in a test, a sample, a comment and a page: `example.com`,
+  `192.0.2.0/24`, `2001:db8::/32`, and users such as `alice`. Do not copy a
+  value from a real host, such as its hostname, its address, its users or the
+  names of its applications. The repository is public.
 - `export_test.go` gives external tests access to unexported symbols, through an
   alias or a setter. Do not use an alias to test again what the test of the
   caller already reaches. Use it for a helper that has its own contract.
@@ -945,11 +971,11 @@ to make the change. The page behind each link gives the reason.
 - **One endpoint does not both create and update.** `POST` creates, with the
   name in the body. `PUT /{name}` updates, with the name from the path. If one
   endpoint does both, a 404 has no meaning.
-  [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/domains.md)
+  [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/behaviors.md#what-the-definition-decides)
 - **A create of a thing that exists is not an error. An update of a thing that
   is absent is an error.** A create is idempotent and an update is not. The
   caller that sends an update has stated that the thing exists.
-  [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/providers.md)
+  [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/providers.md#the-idempotency-rule)
 - **A permission that the built-in roles do not include reaches nobody.** The
   permission exists and the handler checks it, but no token can hold it. Nothing
   reports that the endpoint is unreachable. A behavior adds its permissions to
