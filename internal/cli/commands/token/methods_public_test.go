@@ -31,6 +31,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
@@ -174,11 +176,15 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 
 			var entries []audit.Entry
 			d := s.deps
-			d.Audit = func(_ context.Context, e audit.Entry) error {
-				entries = append(entries, e)
+			w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+			w.EXPECT().Write(gomock.Any(), audittest.Action("token.generate")).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
 
-				return nil
-			}
+					return nil
+				}).
+				MaxTimes(1)
+			d.Audit = w.Write
 			got, err := token.Generate(context.Background(), d, tc.in)
 			if err == nil {
 				s.Require().Len(entries, 1, "a token that is made is audited")

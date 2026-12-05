@@ -42,6 +42,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
@@ -74,6 +76,16 @@ func (s *MethodsPublicTestSuite) deps() pkicert.Deps {
 		return pki.CertSource{Name: name, CertFile: cert, KeyFile: key, SelfSigned: self}
 	}
 
+	// A rotation writes cert.rotate, and nothing else writes an entry.
+	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	w.EXPECT().Write(gomock.Any(), audittest.Action("cert.rotate")).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			s.entries = append(s.entries, e)
+
+			return nil
+		}).
+		AnyTimes()
+
 	return pkicert.Deps{
 		FS: osfs.NewWithNoIdm(),
 		Certs: func() []pki.CertSource {
@@ -81,11 +93,8 @@ func (s *MethodsPublicTestSuite) deps() pkicert.Deps {
 				src("api", true), src("nats", true), src("mine", false), src("missing", true),
 			}
 		},
-		Now: func() time.Time { return time.Now() },
-		Audit: func(_ context.Context, e audit.Entry) error {
-			s.entries = append(s.entries, e)
-			return nil
-		},
+		Now:   func() time.Time { return time.Now() },
+		Audit: w.Write,
 	}
 }
 

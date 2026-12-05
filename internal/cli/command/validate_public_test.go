@@ -60,6 +60,14 @@ func handleRoles(
 	return roleOut{}, nil
 }
 
+func handleAuditedRoles(
+	_ context.Context,
+	_ auditDeps,
+	_ roleIn,
+) (roleOut, error) {
+	return roleOut{}, nil
+}
+
 // badFlags has a field for each way a field is not a flag.
 type badFlags struct {
 	NoJSON  string `validate:"omitempty" doc:"No json name"`
@@ -104,6 +112,96 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
 					Handle(handleRoles),
 			),
+		},
+		{
+			name: "when a method that changes something declares how it audits",
+			group: command.Define("zzaudited", "Audited",
+				command.Under(command.ParentDSL),
+				command.Uses[auditDeps](),
+				command.Method[roleIn, roleOut]("create").
+					Short("Create roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.create").
+					Handle(handleAuditedRoles),
+				command.Method[roleIn, roleOut]("delete").
+					Short("Delete roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					NoAudit("removes nothing that osapi keeps").
+					Handle(handleAuditedRoles),
+			),
+		},
+		{
+			name: "when the Deps of a group that audits is not a struct",
+			group: command.Define("zzauditint", "Audit",
+				command.Under(command.ParentDSL),
+				command.Uses[int](),
+				command.Method[roleIn, roleOut]("create").
+					Short("Create roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.create").
+					Handle(func(context.Context, int, roleIn) (roleOut, error) {
+						return roleOut{}, nil
+					}),
+			),
+			want: []string{
+				"the method declares Audits, and the group's Deps has no Audit field of the type audit.Recorder.",
+			},
+		},
+		{
+			name: "when the audit declarations break the rule",
+			group: command.Define("zzaudit", "Audit",
+				command.Under(command.ParentDSL),
+				command.Uses[localDeps](),
+				command.Method[roleIn, roleOut]("create").
+					Short("Create roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("update").
+					Short("Update roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.update").
+					NoAudit("a reason").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("delete").
+					Short("Delete roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("list").
+					Short("List roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.list").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("get").
+					Short("Get roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					NoAudit("a reason").
+					Handle(handleRoles),
+			),
+			want: []string{
+				`"create" changes something and declares neither Audits nor NoAudit.`,
+				"the method declares both Audits and NoAudit.",
+				"the method declares Audits, and the group's Deps has no Audit field of the type audit.Recorder.",
+				"Audits names an empty action.",
+				"a read or a process changes nothing, so it declares neither Audits nor NoAudit.",
+				"a read or a process changes nothing, so it declares neither Audits nor NoAudit.",
+			},
 		},
 		{
 			name: "when an example names a flag that the command does not have",

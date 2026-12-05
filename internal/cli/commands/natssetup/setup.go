@@ -46,5 +46,6 @@ var Group = command.Register(command.Define(
 		Prints(sampleSetup).
 		NoCheck("it makes the streams and buckets of osapi, which no osapi command lists: "+
 			"the suite's controller and agent use each of them, and a second run changes nothing").
+		Audits("nats.setup").
 		Handle(Setup),
 ))

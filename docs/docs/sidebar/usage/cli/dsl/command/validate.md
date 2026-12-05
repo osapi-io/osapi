@@ -87,6 +87,17 @@ The rules:
   Add .Prints(sample) after the Example that it shows, with sample a value of
   the method's output type, in samples.go of the group. For a process, add
   .Logs(lines...) after its Example, with the lines in samples.go of the group.
+- `audit`: Each method that changes something, and is not a process, declares
+  .Audits with the actions that it writes to the audit log of the controller
+  with audit.RecordLocal, or .NoAudit with why it writes none. A read, a method
+  whose last word is one of command.ReadVerbs, declares neither. The group's
+  Deps has an Audit field of the type audit.Recorder for a method that declares
+  Audits. Run fails a handler that records an action that its method does not
+  declare, and a method with Audits that gets no recorder. Fix: Add
+  .Audits("&lt;area&gt;.&lt;verb&gt;") with each action that the handler
+  records, or .NoAudit("&lt;why&gt;") for a change that is not a state of osapi,
+  such as a file of a checkout. Remove both from a read or a process. Give the
+  Deps an Audit audit.Recorder, and set it in cmd/commands.go.
 
 ```bash
 osapi dsl command validate

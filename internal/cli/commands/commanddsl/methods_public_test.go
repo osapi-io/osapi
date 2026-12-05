@@ -94,7 +94,8 @@ var (
 			Example("").Logs(command.LogLine{Level: slog.LevelInfo, Msg: "started"}).
 			Setup(func(context.Context, struct{}) (command.Running, error) { return command.Running{}, nil }),
 		command.Method[widgetIn, struct{}]("drain").Short("Drain it").Says("draining").
-			Example("--name a").Fails("no name", widgetIn{}).
+			Example("--name a").
+			Fails("no name", widgetIn{}).NoAudit("a group of the test, which changes nothing").
 			Handle(func(context.Context, struct{}, widgetIn) (struct{}, error) { return struct{}{}, nil }),
 		command.Method[struct{}, widgetOut]("get").Sub("keys").Short("Get a key").Example("").
 			Prints(widgetOut{}).

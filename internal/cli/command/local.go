@@ -373,6 +373,8 @@ type LocalMethod struct {
 	unlogged         bool
 	unchecked        bool
 	noCheck          string
+	audits           []string
+	noAudit          string
 	keys             []string
 	examples         []Example
 	refusals         []Refusal
@@ -513,6 +515,46 @@ func (m *LocalMethod) NoCheck(
 // NoCheck says it, or "".
 func (m *LocalMethod) Unchecked() string {
 	return m.noCheck
+}
+
+// Audits names the actions that the method writes to the audit log of the
+// controller with audit.RecordLocal, such as token.generate. A method that
+// changes something declares Audits or NoAudit, and validate refuses one
+// that declares neither. Run fails a handler that records an action that
+// the method does not declare.
+func (m *LocalMethod) Audits(
+	actions ...string,
+) *LocalMethod {
+	m.audits = append(m.audits, actions...)
+
+	return m
+}
+
+// AuditActions are the actions that Audits named.
+func (m *LocalMethod) AuditActions() []string {
+	return m.audits
+}
+
+// NoAudit says why a method that changes something writes no entry to the
+// audit log, such as a file of a checkout, which is not a state of osapi.
+func (m *LocalMethod) NoAudit(
+	why string,
+) *LocalMethod {
+	m.noAudit = why
+
+	return m
+}
+
+// Unaudited is why the method writes no audit entry, as NoAudit says it, or
+// "".
+func (m *LocalMethod) Unaudited() string {
+	return m.noAudit
+}
+
+// IsRead is true for a method that changes nothing: its last word is one of
+// ReadVerbs. A read and a process declare neither Audits nor NoAudit.
+func (m *LocalMethod) IsRead() bool {
+	return ReadVerbs[m.Name]
 }
 
 // Prints gives the last Example its output: what the command prints, a

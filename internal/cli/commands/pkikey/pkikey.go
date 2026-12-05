@@ -72,6 +72,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleJetStream).
 		Fails("no name", CreateInput{}).
 		Fails("a name of more than 64 characters", CreateInput{Name: strings.Repeat("a", 65)}).
+		Audits("key.create").
 		Handle(Create),
 	command.Method[RotateInput, RotateOutput]("rotate").
 		Short("Rotate the agent's keys, the controller's key or the key of a vault").
@@ -102,5 +103,6 @@ var Group = command.Register(command.Define(
 			"state", "ok", "key_id", "{out.key.key_id}", "keys", "{out.key.keys}").
 		Fails("no name", RotateInput{}).
 		Fails("a name of more than 64 characters", RotateInput{Name: strings.Repeat("a", 65)}).
+		Audits("key.rotate").
 		Handle(Rotate),
 ))

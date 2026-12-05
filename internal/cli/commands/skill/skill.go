@@ -59,5 +59,6 @@ var Group = command.Register(command.Define(
 		Example("--tool claude --tool codex").
 		Example("--path ./ops-repo --json").
 		Fails("an unknown tool", InstallInput{Tools: []Tool{"vim"}}).
+		NoAudit("writes the skills into a directory that the operator names, which is not a state of osapi").
 		Handle(Install),
 ))

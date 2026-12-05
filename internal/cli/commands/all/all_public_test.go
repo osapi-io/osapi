@@ -22,13 +22,18 @@ package all_test
 
 import (
 	"errors"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -79,6 +84,87 @@ func (s *AllPublicTestSuite) TestRefusals() {
 		}
 	}
 	s.NotZero(count)
+}
+
+// TestAuditsTested holds each action that a method declares with Audits
+// to a test in the package of its handler that runs the handler with a
+// mockgen audit Writer and expects the action:
+// w.EXPECT().Write(gomock.Any(), audittest.Action("token.generate")). Run
+// fails a handler that records an action that it does not declare; this
+// fails a declared action that no test expects (osapi-io/osapi#1913).
+func (s *AllPublicTestSuite) TestAuditsTested() {
+	count := 0
+	for _, g := range command.All() {
+		for _, m := range g.Methods {
+			if len(m.AuditActions()) == 0 {
+				continue
+			}
+			fn := runtime.FuncForPC(reflect.ValueOf(m.Handler()).Pointer()).Name()
+			dir := filepath.Join("..", path.Base(fn[:strings.LastIndex(fn, ".")]))
+			expected := s.expectedActions(dir)
+			for _, action := range m.AuditActions() {
+				count++
+				s.Run(g.Path()+" "+m.MethodName()+": "+action, func() {
+					s.True(expected[action])
+				})
+			}
+		}
+	}
+	s.NotZero(count)
+}
+
+// expectedActions are the actions that the tests in dir expect of a mock
+// Writer: the string of each audittest.Action(...) that is an argument of
+// a call of Write on EXPECT().
+func (s *AllPublicTestSuite) expectedActions(
+	dir string,
+) map[string]bool {
+	files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
+	s.Require().NoError(err)
+	out := map[string]bool{}
+	fset := token.NewFileSet()
+	for _, f := range files {
+		file, err := parser.ParseFile(fset, f, nil, 0)
+		s.Require().NoError(err)
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || !isCall(call.Fun, "Write") {
+				return true
+			}
+			recv, ok := call.Fun.(*ast.SelectorExpr).X.(*ast.CallExpr)
+			if !ok || !isCall(recv.Fun, "EXPECT") {
+				return true
+			}
+			for _, arg := range call.Args {
+				a, ok := arg.(*ast.CallExpr)
+				if !ok || !isCall(a.Fun, "Action") || len(a.Args) != 1 {
+					continue
+				}
+				pkg, ok := a.Fun.(*ast.SelectorExpr).X.(*ast.Ident)
+				lit, isLit := a.Args[0].(*ast.BasicLit)
+				if ok && pkg.Name == "audittest" && isLit {
+					if v, err := strconv.Unquote(lit.Value); err == nil {
+						out[v] = true
+					}
+				}
+			}
+
+			return true
+		})
+	}
+
+	return out
+}
+
+// isCall is true for fun, the function of a call, that is a selector of
+// name, such as w.EXPECT.
+func isCall(
+	fun ast.Expr,
+	name string,
+) bool {
+	sel, ok := fun.(*ast.SelectorExpr)
+
+	return ok && sel.Sel.Name == name
 }
 
 // TestEachPackageRegistered holds that each package of commands is in the
