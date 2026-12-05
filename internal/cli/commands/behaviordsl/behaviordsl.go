@@ -122,6 +122,7 @@ var Group = command.Register(command.Define(
 		Example(`--name ntpconf --description "The NTP config" --requires managedfile`).
 		Fails("no name", CreateInput{Description: "x"}).
 		Fails("no description", CreateInput{Name: "x"}).
+		NoAudit("writes the source of a new behavior into a checkout, which is not a state of osapi").
 		Handle(Create),
 	command.Method[SpecInput, SpecOutput]("get").
 		Sub("spec").

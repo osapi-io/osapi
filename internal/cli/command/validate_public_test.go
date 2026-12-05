@@ -106,6 +106,76 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 			),
 		},
 		{
+			name: "when a method that changes something declares how it audits",
+			group: command.Define("zzaudited", "Audited",
+				command.Under(command.ParentDSL),
+				command.Uses[localDeps](),
+				command.Method[roleIn, roleOut]("create").
+					Short("Create roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.create").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("delete").
+					Short("Delete roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					NoAudit("removes nothing that osapi keeps").
+					Handle(handleRoles),
+			),
+		},
+		{
+			name: "when the audit declarations break the rule",
+			group: command.Define("zzaudit", "Audit",
+				command.Under(command.ParentDSL),
+				command.Uses[localDeps](),
+				command.Method[roleIn, roleOut]("create").
+					Short("Create roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("update").
+					Short("Update roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.update").
+					NoAudit("a reason").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("delete").
+					Short("Delete roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("list").
+					Short("List roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					Audits("role.list").
+					Handle(handleRoles),
+				command.Method[roleIn, roleOut]("get").
+					Short("Get roles").
+					Example("--roles a").
+					Fails("no roles", roleIn{}).
+					Fails("an unknown role", roleIn{Roles: []letter{"c"}}).
+					NoAudit("a reason").
+					Handle(handleRoles),
+			),
+			want: []string{
+				`"create" changes something and declares neither Audits nor NoAudit.`,
+				"the method declares both Audits and NoAudit.",
+				"Audits names an empty action.",
+				"a read or a process changes nothing, so it declares neither Audits nor NoAudit.",
+				"a read or a process changes nothing, so it declares neither Audits nor NoAudit.",
+			},
+		},
+		{
 			name: "when an example names a flag that the command does not have",
 			group: command.Define("zzexflag", "Example flags",
 				command.Under(command.ParentDSL),

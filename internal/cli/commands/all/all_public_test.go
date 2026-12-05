@@ -26,8 +26,11 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -74,6 +77,47 @@ func (s *AllPublicTestSuite) TestRefusals() {
 					s.Require().True(errors.As(err, &ue), "a usage error, not %v", err)
 					s.NotEmpty(ue.Msg)
 					s.True(strings.HasPrefix(ue.Msg, "--"), "it names the flag: %s", ue.Msg)
+				})
+			}
+		}
+	}
+	s.NotZero(count)
+}
+
+// TestAuditsTested holds each action that a method declares with Audits
+// to a test in the package of its handler that asserts it: a _test.go file
+// with the action and an assertion of .Action. Run fails a handler that
+// records an action that it does not declare; this fails a declared action
+// that no test writes (osapi-io/osapi#1913).
+func (s *AllPublicTestSuite) TestAuditsTested() {
+	count := 0
+	for _, g := range command.All() {
+		for _, m := range g.Methods {
+			if len(m.AuditActions()) == 0 {
+				continue
+			}
+			fn := runtime.FuncForPC(reflect.ValueOf(m.Handler()).Pointer()).Name()
+			pkg := fn[:strings.LastIndex(fn, ".")]
+			dir := filepath.Join("..", path.Base(pkg))
+			tests, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
+			s.Require().NoError(err)
+			var src strings.Builder
+			for _, f := range tests {
+				data, err := os.ReadFile(f)
+				s.Require().NoError(err)
+				src.Write(data)
+			}
+			for _, action := range m.AuditActions() {
+				count++
+				s.Run(g.Path()+" "+m.MethodName()+": "+action, func() {
+					s.Contains(src.String(), `"`+action+`"`,
+						"no test in %s asserts the audit action %s", dir, action)
+					s.Contains(
+						src.String(),
+						".Action",
+						"no test in %s asserts an audit action",
+						dir,
+					)
 				})
 			}
 		}

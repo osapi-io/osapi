@@ -44,6 +44,10 @@ type SpecPublicTestSuite struct {
 // use.
 var notDSL = map[string]bool{
 	"Unchecked":                    true,
+	"Unaudited":                    true,
+	"AuditActions":                 true,
+	"IsRead":                       true,
+	"ReadVerbs":                    true,
 	"WithCheck":                    true,
 	"Fields":                       true,
 	"OneOf":                        true,

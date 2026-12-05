@@ -30,6 +30,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/settings"
@@ -430,6 +431,119 @@ func (s *LocalPublicTestSuite) TestRun() {
 			s.Equal(tc.want, printed)
 		})
 	}
+}
+
+// auditDeps has an Audit field, as the Deps of a group that audits has.
+type auditDeps struct {
+	Audit func(ctx context.Context, e audit.Entry) error
+}
+
+// otherAuditDeps has an Audit field that is not an audit.Recorder.
+type otherAuditDeps struct {
+	Audit func(action string) error
+}
+
+// TestRunAudit: Run gives the handler an Audit that writes each entry, and
+// fails the command when the handler records an action that its method does
+// not declare with Audits.
+func (s *LocalPublicTestSuite) TestRunAudit() {
+	s.Require().NoError(command.AttachLocal(&cobra.Command{Use: "osapi"}, command.Deps{
+		JSON:      func() bool { return false },
+		PrintJSON: func([]byte) {},
+	}))
+	var written []string
+	record := func(_ context.Context, e audit.Entry) error {
+		written = append(written, e.Action)
+
+		return nil
+	}
+	recording := func(_ context.Context, d auditDeps, in greetIn) (greetOut, error) {
+		audit.RecordLocal(context.Background(), d.Audit, in.Name, "", "")
+
+		return greetOut{Text: in.Name}, nil
+	}
+	audited := command.Define("zzaudit", "Audit",
+		command.Uses[auditDeps](),
+		command.Method[greetIn, greetOut]("create").Audits("a.mk").Handle(recording),
+	)
+	command.Provide(audited, func() auditDeps { return auditDeps{Audit: record} })
+	unset := command.Define("zzaudit", "Audit",
+		command.Uses[auditDeps](),
+		command.Method[greetIn, greetOut]("create").Audits("a.mk").Handle(recording),
+	)
+	command.Provide(unset, func() auditDeps { return auditDeps{} })
+	other := command.Define("zzaudit", "Audit",
+		command.Uses[otherAuditDeps](),
+		command.Method[greetIn, greetOut]("create").
+			Handle(func(_ context.Context, d otherAuditDeps, in greetIn) (greetOut, error) {
+				return greetOut{}, d.Audit(in.Name)
+			}),
+	)
+	command.Provide(other, func() otherAuditDeps {
+		return otherAuditDeps{Audit: func(string) error { return nil }}
+	})
+
+	tests := []struct {
+		name        string
+		group       *command.LocalGroup
+		in          greetIn
+		wantErr     string
+		wantWritten []string
+	}{
+		{
+			name:        "when the handler records a declared action, it is written",
+			group:       audited,
+			in:          greetIn{Name: "a.mk"},
+			wantWritten: []string{"a.mk"},
+		},
+		{
+			name:        "when the handler records an undeclared action, it is written and the command fails",
+			group:       audited,
+			in:          greetIn{Name: "a.rm"},
+			wantErr:     "zzaudit create recorded the audit action a.rm, which it does not declare",
+			wantWritten: []string{"a.rm"},
+		},
+		{
+			name:  "when the Audit field is nil, nothing is written",
+			group: unset,
+			in:    greetIn{Name: "a.rm"},
+		},
+		{
+			name:  "when the Audit field is not a recorder, it is not checked",
+			group: other,
+			in:    greetIn{Name: "a.rm"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			written = nil
+
+			err := command.Run(&cobra.Command{}, tc.group, "create", tc.in)
+
+			if tc.wantErr != "" {
+				s.Require().Error(err)
+				s.Contains(err.Error(), tc.wantErr)
+			} else {
+				s.Require().NoError(err)
+			}
+			s.Equal(tc.wantWritten, written)
+		})
+	}
+}
+
+// TestAudits: Audits and NoAudit set what a method declares, and IsRead
+// is true only for a read verb.
+func (s *LocalPublicTestSuite) TestAudits() {
+	m := command.Method[greetIn, greetOut]("rotate").Audits("a.rotate", "a.next")
+	s.Equal([]string{"a.rotate", "a.next"}, m.AuditActions())
+	s.Empty(m.Unaudited())
+	s.False(m.IsRead())
+
+	n := command.Method[greetIn, greetOut]("get").NoAudit("a reason")
+	s.Equal("a reason", n.Unaudited())
+	s.Empty(n.AuditActions())
+	s.True(n.IsRead())
 }
 
 func (s *LocalPublicTestSuite) TestCheck() {

@@ -224,6 +224,26 @@ takes it in place of a Check, and requires a reason of 40 characters or more.
 Use: Only on a write whose result no osapi command reads back, such as the
 streams that nats setup makes.
 
+### `.Audits("action", ...)`
+
+Names the actions that the method writes to the audit log of the controller with
+audit.RecordLocal, such as token.generate. Run fails a handler that records an
+action that the method does not declare. A test in internal/cli/commands/all
+requires a test in the group's package that asserts each action.
+
+Use: On each method that changes a state of osapi, such as a token, a key or a
+credential. The group's Deps has Audit, which cmd/commands.go gives as
+localAudit.
+
+### `.NoAudit("why")`
+
+Says why a method that changes something writes no audit entry. Validate
+requires Audits or NoAudit of each method that is not a read (command.ReadVerbs)
+or a process.
+
+Use: Only on a change that is not a state of osapi, such as a file of a
+checkout, or a change on a host that keeps no audit log.
+
 ### `.Logs(lines...)`
 
 Gives the last Example of a process the lines that it writes when it starts,
