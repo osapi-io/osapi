@@ -426,16 +426,16 @@ func UnitName(
 }
 
 // UnitArgv is the command line of systemd-run that runs argv in the
-// transient unit with props: it waits for argv to end, connects its
-// standard input, output and error, gives its exit code, and leaves no
-// unit behind. The unit gets no environment.
+// transient unit with props: it waits for argv to end, gives its exit
+// code, and leaves no unit behind. The unit gets no environment. UnitRun
+// connects its standard input, output and error to files.
 func UnitArgv(
 	unit string,
 	props []string,
 	argv []string,
 ) []string {
 	out := []string{
-		SystemdRun, "--unit=" + unit, "--wait", "--pipe", "--collect", "--quiet",
+		SystemdRun, "--unit=" + unit, "--wait", "--collect", "--quiet",
 		"--service-type=exec",
 	}
 	for _, p := range props {

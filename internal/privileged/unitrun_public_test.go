@@ -1,0 +1,191 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package privileged_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/privileged"
+)
+
+type UnitRunPublicTestSuite struct {
+	suite.Suite
+}
+
+func TestUnitRunPublicTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(UnitRunPublicTestSuite))
+}
+
+// TestUnitRun: the unit reads its standard input from a file and writes
+// its standard output and error to files, which the broker reads and
+// removes.
+func (s *UnitRunPublicTestSuite) TestUnitRun() {
+	argv := privileged.UnitArgv("osapi-privileged-x-1-1.service", []string{"NoNewPrivileges=yes"},
+		[]string{"/usr/bin/cat"})
+
+	tests := []struct {
+		name    string
+		argv    []string
+		noDir   bool
+		missing bool
+		// run is what systemd does: it gets the paths of the three files.
+		run     func(in, out, errOut string) (privileged.Output, error)
+		want    privileged.Output
+		wantErr string
+	}{
+		{
+			name: "when the unit runs, its output is the files",
+			argv: argv,
+			run: func(in, out, errOut string) (privileged.Output, error) {
+				data, _ := os.ReadFile(in)
+				_ = os.WriteFile(out, data, 0o600)
+				_ = os.WriteFile(errOut, []byte("e\n"), 0o600)
+
+				return privileged.Output{Exit: 3}, nil
+			},
+			want: privileged.Output{Stdout: "the input", Stderr: "e\n", Exit: 3},
+		},
+		{
+			name: "when the unit does not start, the output is what systemd-run says",
+			argv: argv,
+			run: func(_, _, _ string) (privileged.Output, error) {
+				return privileged.Output{
+					Stderr: "Failed to start transient service unit\n",
+					Exit:   1,
+				}, nil
+			},
+			want: privileged.Output{Stderr: "Failed to start transient service unit\n", Exit: 1},
+		},
+		{
+			name: "when the unit writes no standard error, it has only the output",
+			argv: argv,
+			run: func(_, out, _ string) (privileged.Output, error) {
+				_ = os.WriteFile(out, []byte("o"), 0o600)
+
+				return privileged.Output{}, nil
+			},
+			want: privileged.Output{Stdout: "o"},
+		},
+		{
+			name: "when the output is longer than the limit, it is cut",
+			argv: argv,
+			run: func(_, out, _ string) (privileged.Output, error) {
+				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+5)), 0o600)
+
+				return privileged.Output{}, nil
+			},
+			want: privileged.Output{
+				Stdout:    strings.Repeat("x", privileged.MaxOutput),
+				Truncated: true,
+			},
+		},
+		{
+			name: "when the output cannot be read, it fails",
+			argv: argv,
+			run: func(_, out, _ string) (privileged.Output, error) {
+				_ = os.Mkdir(out, 0o700)
+
+				return privileged.Output{}, nil
+			},
+			wantErr: "is a directory",
+		},
+		{
+			name: "when systemd-run cannot run, it fails",
+			argv: argv,
+			run: func(_, _, _ string) (privileged.Output, error) {
+				return privileged.Output{}, errors.New("no systemd-run")
+			},
+			wantErr: "no systemd-run",
+		},
+		{
+			name:    "when the command line names no unit, it refuses it",
+			argv:    []string{"/usr/bin/cat"},
+			wantErr: "the broker runs only a transient unit",
+		},
+		{
+			name:    "when the broker has no runtime directory, it refuses the run",
+			argv:    argv,
+			noDir:   true,
+			wantErr: "the broker runs only a transient unit",
+		},
+		{
+			name:    "when the standard input cannot be written, it fails",
+			argv:    argv,
+			missing: true,
+			wantErr: "the standard input of osapi-privileged-x-1-1.service",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			dir := s.T().TempDir()
+			runDir := dir
+			if tt.noDir {
+				runDir = ""
+			}
+			if tt.missing {
+				runDir = filepath.Join(dir, "none")
+			}
+			base := filepath.Join(dir, "osapi-privileged-x-1-1")
+			var got []string
+			run := privileged.UnitRun(runDir, func(
+				_ context.Context,
+				argv []string,
+				stdin string,
+			) (privileged.Output, error) {
+				got = argv
+				s.Empty(stdin)
+
+				return tt.run(base+".in", base+".out", base+".err")
+			})
+
+			out, err := run(context.Background(), tt.argv, "the input")
+
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+			} else {
+				s.Require().NoError(err)
+				s.Equal(tt.want, out)
+			}
+			if got != nil {
+				end := slices.Index(got, "--")
+				s.Equal([]string{
+					"--property=StandardInput=file:" + base + ".in",
+					"--property=StandardOutput=truncate:" + base + ".out",
+					"--property=StandardError=truncate:" + base + ".err",
+				}, got[end-3:end])
+			}
+			for _, ext := range []string{".in", ".err"} {
+				s.NoFileExists(base + ext)
+			}
+		})
+	}
+}

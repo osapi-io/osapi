@@ -711,7 +711,7 @@ func (s *ServerPublicTestSuite) TestUnitArgv() {
 			props: []string{"NoNewPrivileges=yes"},
 			argv:  []string{"/bin/x", "a"},
 			want: []string{
-				privileged.SystemdRun, "--unit=u.service", "--wait", "--pipe", "--collect",
+				privileged.SystemdRun, "--unit=u.service", "--wait", "--collect",
 				"--quiet", "--service-type=exec", "--property=NoNewPrivileges=yes", "--",
 				"/bin/x", "a",
 			},

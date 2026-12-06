@@ -159,7 +159,8 @@ func BrokerService(
 	}
 	fmt.Fprintf(&b, "[Unit]\nDescription=osapi root broker\n\n"+
 		"[Service]\nExecStart=%s\nStandardInput=socket\nStandardOutput=socket\n"+
-		"StandardError=journal\n%s",
+		"StandardError=journal\nRuntimeDirectory=osapi-privileged/%%i\n"+
+		"RuntimeDirectoryMode=0700\n%s",
 		execStart([]string{bin, "agent", "privileged", "serve"}), sandbox(brokerSandbox))
 
 	return []byte(b.String())

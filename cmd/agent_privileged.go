@@ -78,12 +78,18 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
 		defer cancel()
+		// On Linux, each call and step runs in a transient unit, whose
+		// streams are files in the runtime directory of the broker.
+		run := privileged.Runner(privileged.RunCommand)
+		if platform != behavior.PlatformDarwin {
+			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand)
+		}
 		s := &privileged.Server{
 			Platform: platform,
 			AgentUID: uint32(uid),
 			Enabled:  privileged.EnabledPath,
 			Binary:   bin,
-			Run:      privileged.RunCommand,
+			Run:      run,
 			Stop:     privileged.StopUnit(privileged.RunCommand),
 			Record:   privileged.Record,
 		}
