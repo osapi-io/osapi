@@ -36,9 +36,12 @@ var Group = command.Register(command.Define(
 	command.Config("telemetry", config.Telemetry{}),
 	command.Process("start").
 		Short("Start all components (NATS, controller, agent)").
-		Long("This runs the embedded NATS server, the API server and the agent together.\n"+
-			"Use it for a deployment on one host. For a deployment on more than one\n"+
-			"host, start the NATS server, the controller and each agent alone.\n\n"+
+		Long("This runs the embedded NATS server, the API server and the agent together,\n"+
+			"in the foreground, as the user that starts it. It is for a test: it\n"+
+			"refuses to run as root, and installs no service. A host runs each\n"+
+			"component as a service under its own user. The agent then gets root\n"+
+			"only through the root broker, which osapi agent service install\n"+
+			"installs.\n\n"+
 			"The NATS server starts first, and waits until it is ready. Then osapi\n"+
 			"makes the streams and buckets, starts the API server and starts the agent.\n"+
 			"On `SIGINT` or `SIGTERM`, the three components stop at the same time, in\n"+

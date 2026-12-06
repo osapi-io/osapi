@@ -21,16 +21,20 @@
 package agentservice
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
@@ -54,8 +58,10 @@ var ErrPlatform = errors.New("osapi installs a service on Linux (systemd) and ma
 // without --force.
 var ErrExists = errors.New("the config file exists: --force replaces it")
 
-// Install writes the config with the join string, the unit of the service,
-// starts the service, and waits for the join.
+// Install makes the users and the groups of the agent, writes the config
+// with the join string, the directories of its state, the units of the
+// agent and of the root broker, and the enabled list, starts the two, and
+// waits for the join.
 func Install(
 	ctx context.Context,
 	d Deps,
@@ -69,38 +75,66 @@ func Install(
 			"the join string starts with nats://, tls:// or osapi://",
 		)
 	}
+	for _, n := range in.Privileged {
+		if behavior.Lookup(n) == nil {
+			return InstallOutput{}, fmt.Errorf("no behavior %s: osapi dsl behavior list "+
+				"has the names", n)
+		}
+	}
 	bin, err := d.Binary()
 	if err != nil {
 		return InstallOutput{}, fmt.Errorf("find this binary: %w", err)
 	}
-	unit, body, start, err := service(d.GOOS, bin, d.ConfigFile)
+	p, err := platformOf(d.GOOS)
 	if err != nil {
 		return InstallOutput{}, err
 	}
 	if _, err := d.FS.Stat(d.ConfigFile); err == nil && !in.Force {
 		return InstallOutput{}, fmt.Errorf("%s: %w", d.ConfigFile, ErrExists)
 	}
-	if err := writeFile(d, d.ConfigFile, configYAML(in, d.KeyDir), 0o600); err != nil {
+	gid, err := accounts(ctx, d, p)
+	if err != nil {
 		return InstallOutput{}, err
 	}
-	if err := writeFile(d, unit, body, 0o644); err != nil {
+	keyDir := d.KeyDir
+	if p.darwin && keyDir == linuxKeyDir {
+		keyDir = darwinKeyDir
+	}
+	if err := writeFile(d, d.ConfigFile, configYAML(in, keyDir), 0o600); err != nil {
 		return InstallOutput{}, err
 	}
-	if d.GOOS == "linux" {
-		for _, f := range RescueFiles(bin, d.ConfigFile) {
-			if err := writeFile(d, f.Path, f.Body, 0o644); err != nil {
-				return InstallOutput{}, err
-			}
+	if err := d.Run(ctx, "chown", p.user+":"+p.user, d.ConfigFile); err != nil {
+		return InstallOutput{}, fmt.Errorf("chown %s: %w", d.ConfigFile, err)
+	}
+	if err := stateDirs(ctx, d, p, keyDir); err != nil {
+		return InstallOutput{}, err
+	}
+	if err := writeEnabled(d, in.Privileged); err != nil {
+		return InstallOutput{}, err
+	}
+	enabled, err := readEnabled(d)
+	if err != nil {
+		return InstallOutput{}, err
+	}
+	files, start := units(p, bin, d.ConfigFile, gid, behavior.GroupsOf(enabled))
+	for _, f := range files {
+		if err := writeFile(d, f.path, f.body, 0o644); err != nil {
+			return InstallOutput{}, err
 		}
-		start = append(start, []string{"systemctl", "enable", rescueName})
+	}
+	if p.darwin {
+		if err := d.Run(ctx, "install", "-d", "-m", "0755", "-o", p.user, "-g", p.user,
+			filepath.Dir(darwinLog)); err != nil {
+			return InstallOutput{}, fmt.Errorf("make %s: %w", filepath.Dir(darwinLog), err)
+		}
 	}
 	for _, c := range start {
 		if err := d.Run(ctx, c[0], c[1:]...); err != nil {
 			return InstallOutput{}, fmt.Errorf("%s: %w", strings.Join(c, " "), err)
 		}
 	}
-	out := InstallOutput{Service: unit, ConfigFile: d.ConfigFile}
-	out.Joined = d.Wait(ctx, filepath.Join(d.KeyDir, enrolledKey))
+	out := InstallOutput{Service: files[0].path, ConfigFile: d.ConfigFile, Enabled: enabled}
+	out.Joined = d.Wait(ctx, filepath.Join(keyDir, enrolledKey))
 	if out.Joined {
 		out.Next = "osapi client admission list, on a host with the CLI"
 	} else {
@@ -120,28 +154,23 @@ func Uninstall(
 	if d.EUID() != 0 {
 		return UninstallOutput{}, ErrNotRoot
 	}
-	unit, _, _, err := service(d.GOOS, "", "")
+	p, err := platformOf(d.GOOS)
 	if err != nil {
 		return UninstallOutput{}, err
 	}
 	// A service that is not running is not an error: uninstall ends with
 	// none, whatever it found.
-	for _, c := range stop(d.GOOS) {
+	for _, c := range stop(p) {
 		_ = d.Run(ctx, c[0], c[1:]...)
 	}
 	out := UninstallOutput{Removed: []string{}}
-	files := []string{unit}
-	if d.GOOS == "linux" {
-		_ = d.Run(ctx, "systemctl", "disable", rescueName)
-		files = append(
-			files,
-			initsys.SystemdPath(rescueName),
-			initsys.SystemdPath(rescue.TemplateUnit),
-			initsys.SystemdPath(rescue.CheckTemplate),
-		)
+	unitFiles, _ := units(p, "", "", 0, nil)
+	var files []string
+	for _, f := range unitFiles {
+		files = append(files, f.path)
 	}
 	if in.Purge {
-		files = append(files, d.ConfigFile, d.KeyDir)
+		files = append(files, d.ConfigFile, d.KeyDir, d.Enabled)
 	}
 	for _, f := range files {
 		if _, err := d.FS.Stat(f); err != nil {
@@ -154,6 +183,94 @@ func Uninstall(
 	}
 
 	return out, nil
+}
+
+// stateDirs makes the state directory of the agent and its key directory.
+// The state directory lets the admin pass through it, and the key
+// directory gives each new file the admin group, which the agent is not
+// in. The agent writes the state directory, so the key directory in it is
+// made through descriptors, and a link there is refused.
+func stateDirs(
+	ctx context.Context,
+	d Deps,
+	p platform,
+	keyDir string,
+) error {
+	uid, err := idOf(ctx, d, "id", "-u", p.user)
+	if err != nil {
+		return err
+	}
+	gid, err := idOf(ctx, d, "id", "-g", p.user)
+	if err != nil {
+		return err
+	}
+	admin, err := adminGID(ctx, d, p)
+	if err != nil {
+		return err
+	}
+	state := filepath.Dir(keyDir)
+	if err := d.FS.MkdirAll(filepath.Dir(state), 0o755); err != nil {
+		return fmt.Errorf("make %s: %w", filepath.Dir(state), err)
+	}
+	for _, dir := range []struct {
+		path string
+		mode uint32
+		gid  int
+	}{
+		{state, 0o711, gid},
+		{keyDir, 0o2750, admin},
+	} {
+		if err := d.MakeDir(ctx, dir.path, dir.mode, uid, dir.gid); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// idOf is the number that the command prints, such as id -u osapi.
+func idOf(
+	ctx context.Context,
+	d Deps,
+	name string,
+	args ...string,
+) (int, error) {
+	c := strings.Join(append([]string{name}, args...), " ")
+	out, err := d.Output(ctx, name, args...)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", c, err)
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		return 0, fmt.Errorf("%s printed %q, not a number", c, strings.TrimSpace(out))
+	}
+
+	return n, nil
+}
+
+// adminGID is the GID of the group of the admin.
+func adminGID(
+	ctx context.Context,
+	d Deps,
+	p platform,
+) (int, error) {
+	if p.darwin {
+		return darwinGroup(ctx, d, p.admin)
+	}
+	out, err := d.Output(ctx, "getent", "group", p.admin)
+	if err != nil {
+		return 0, fmt.Errorf("getent group %s: %w", p.admin, err)
+	}
+	fields := strings.Split(strings.TrimSpace(out), ":")
+	if len(fields) < 3 {
+		return 0, fmt.Errorf("getent group %s printed %q", p.admin, strings.TrimSpace(out))
+	}
+	gid, err := strconv.Atoi(fields[2])
+	if err != nil {
+		return 0, fmt.Errorf("getent group %s printed %q", p.admin, strings.TrimSpace(out))
+	}
+
+	return gid, nil
 }
 
 // validJoin is whether s has the scheme of a join string.
@@ -186,18 +303,21 @@ func configYAML(
 		"# used one time: after the join the agent reads agent.pki.key_dir.\n"), out...)
 }
 
-// agentService is the agent run with configFile, as the service manager runs
-// it.
-func agentService(
-	bin string,
-	configFile string,
-) initsys.Service {
-	return initsys.Service{
-		Name: serviceName, Label: launchdLabel, Description: "osapi agent",
-		Args:   []string{bin, "-f", configFile, "agent", "start"},
-		Log:    "/var/log/osapi-agent.log",
-		Header: []string{"Written by osapi agent service install."},
-	}
+// The key directory of the agent: the default of the config, under the
+// state directory of its unit on Linux, and the directory of the agent on
+// macOS, which install writes in the config there.
+const (
+	linuxKeyDir  = "/var/lib/osapi/pki"
+	darwinKeyDir = "/Library/Application Support/osapi/agent/pki"
+	darwinLog    = "/var/log/osapi/agent.log"
+)
+
+// platform is what install writes on one platform: the user of the agent
+// and the group of the admin.
+type platform struct {
+	darwin bool
+	user   string
+	admin  string
 }
 
 // File is a file that Install writes, with its body.
@@ -213,7 +333,7 @@ type File struct {
 //     cannot confirm a change from before a reboot;
 //   - the rescue template, whose instance for a job waits for the rescue
 //     time and rolls the change back. Its command is in a file of root, so
-//     the sudo rule of the agent is for the unit names. The unit tells
+//     the broker call of the agent names only the unit. The unit tells
 //     systemd that it is ready after it loaded the job, so a start that
 //     returns is a rescue that waits, and it runs again when it ends with an
 //     error;
@@ -278,45 +398,164 @@ func checkUnit(
 	}
 }
 
-// service is the file of the service on the platform, its body, and the
-// commands that start it.
-func service(
+// platformOf is the platform of goos.
+func platformOf(
 	goos string,
-	bin string,
-	configFile string,
-) (string, []byte, [][]string, error) {
-	s := agentService(bin, configFile)
+) (platform, error) {
 	switch goos {
 	case "linux":
-		return initsys.SystemdPath(
-				serviceName,
-			), initsys.SystemdUnit(
-				s,
-			), initsys.SystemdEnable(
-				serviceName,
-			), nil
+		return platform{user: "osapi", admin: "osapi-admin"}, nil
 	case "darwin":
-		return initsys.LaunchdPath(
-				launchdLabel,
-			), initsys.LaunchdPlist(
-				s,
-			), initsys.LaunchdLoad(
-				launchdLabel,
-			), nil
+		return platform{darwin: true, user: "_osapi", admin: "_osapi-admin"}, nil
 	}
 
-	return "", nil, nil, fmt.Errorf("%s: %w", goos, ErrPlatform)
+	return platform{}, fmt.Errorf("%s: %w", goos, ErrPlatform)
 }
 
-// stop is the commands that stop and disable the service.
-func stop(
-	goos string,
-) [][]string {
-	if goos == "darwin" {
-		return initsys.LaunchdUnload(launchdLabel)
+// file is one file of the service.
+type file struct {
+	path string
+	body []byte
+}
+
+// header is the comment at the top of each file that install writes.
+var header = []string{"Written by osapi agent service install."}
+
+// units are the files of the agent and of the root broker on p, the agent
+// first, and the commands that start them. gid is the group of the agent
+// on macOS, which may connect to the socket of the broker; groups are the
+// groups of the enabled behaviors.
+func units(
+	p platform,
+	bin string,
+	configFile string,
+	gid int,
+	groups []string,
+) ([]file, [][]string) {
+	agent := initsys.Service{
+		Name: serviceName, Label: launchdLabel, Description: "osapi agent",
+		Args:   []string{bin, "-f", configFile, "agent", "start"},
+		Header: header,
+	}
+	if p.darwin {
+		agent.Log, agent.User, agent.Group = darwinLog, p.user, p.user
+		socket := privileged.Socket(behavior.PlatformDarwin)
+
+		return []file{
+			{initsys.LaunchdPath(launchdLabel), initsys.LaunchdPlist(agent)},
+			{
+				initsys.LaunchdPath(initsys.BrokerLabel),
+				initsys.BrokerPlist(bin, socket, gid, header),
+			},
+		}, append(initsys.LaunchdLoad(initsys.BrokerLabel),
+			initsys.LaunchdLoad(launchdLabel)...)
+	}
+	agent.Sandbox = initsys.AgentSandbox(groups)
+	// The agent gets root only through the broker: start its socket first.
+	agent.Needs = []string{initsys.BrokerSocketName}
+
+	files := []file{
+		{initsys.SystemdPath(serviceName), initsys.SystemdUnit(agent)},
+		{
+			filepath.Join(initsys.SystemdDir, initsys.BrokerSocketName),
+			initsys.BrokerSocket(privileged.Socket(behavior.PlatformLinux), header),
+		},
+		{
+			filepath.Join(initsys.SystemdDir, initsys.BrokerServiceName),
+			initsys.BrokerService(bin, header),
+		},
+	}
+	for _, f := range RescueFiles(bin, configFile) {
+		files = append(files, file{f.Path, f.Body})
 	}
 
-	return initsys.SystemdDisable(serviceName)
+	return files, [][]string{
+		initsys.SystemdReload(),
+		{"systemctl", "enable", "--now", initsys.BrokerSocketName},
+		{"systemctl", "enable", rescueName},
+		{"systemctl", "enable", "--now", serviceName},
+	}
+}
+
+// stop is the commands that stop and disable the agent and the broker.
+func stop(
+	p platform,
+) [][]string {
+	if p.darwin {
+		return append(initsys.LaunchdUnload(launchdLabel),
+			initsys.LaunchdUnload(initsys.BrokerLabel)...)
+	}
+
+	return [][]string{
+		{"systemctl", "disable", "--now", serviceName},
+		{"systemctl", "disable", rescueName},
+		{"systemctl", "disable", "--now", initsys.BrokerSocketName},
+		initsys.SystemdReload(),
+	}
+}
+
+// writeEnabled writes the enabled list: names, when the install names
+// any, else an empty list when there is none. The directory and the file
+// are root's, and only root writes them.
+func writeEnabled(
+	d Deps,
+	names []string,
+) error {
+	if _, err := d.FS.Stat(d.Enabled); err == nil && len(names) == 0 {
+		return nil
+	}
+
+	return writeFile(d, d.Enabled, privileged.FormatEnabled(names), 0o644)
+}
+
+// readEnabled is the enabled list.
+func readEnabled(
+	d Deps,
+) ([]string, error) {
+	data, err := d.FS.ReadFile(d.Enabled)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", d.Enabled, err)
+	}
+	names := privileged.ParseEnabled(data)
+	if names == nil {
+		names = []string{}
+	}
+
+	return names, nil
+}
+
+// ApplyGroups writes the agent's unit again with groups, and restarts the
+// agent, when the unit is there and its groups changed. It reports whether
+// they changed. macOS gives a daemon the groups of its user, so it changes
+// nothing there.
+func ApplyGroups(
+	ctx context.Context,
+	d Deps,
+	groups []string,
+) (bool, error) {
+	p, err := platformOf(d.GOOS)
+	if err != nil || p.darwin {
+		return false, err
+	}
+	bin, err := d.Binary()
+	if err != nil {
+		return false, fmt.Errorf("find this binary: %w", err)
+	}
+	files, _ := units(p, bin, d.ConfigFile, 0, groups)
+	old, err := d.FS.ReadFile(files[0].path)
+	if err != nil || bytes.Equal(old, files[0].body) {
+		return false, nil
+	}
+	if err := writeFile(d, files[0].path, files[0].body, 0o644); err != nil {
+		return false, err
+	}
+	for _, c := range [][]string{initsys.SystemdReload(), {"systemctl", "restart", serviceName}} {
+		if err := d.Run(ctx, c[0], c[1:]...); err != nil {
+			return false, fmt.Errorf("%s: %w", strings.Join(c, " "), err)
+		}
+	}
+
+	return true, nil
 }
 
 // writeFile writes data to file with perm, and makes its directory.

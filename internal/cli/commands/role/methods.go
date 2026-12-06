@@ -46,7 +46,10 @@ func List(
 		perms, _ := authtoken.RolePermissions(name)
 		roles = append(
 			roles,
-			Role{Name: string(name), Source: "built-in", Permissions: authtoken.Strings(perms)},
+			Role{
+				Name: string(name), Source: "built-in", Permissions: authtoken.Strings(perms),
+				Privileged: []string{},
+			},
 		)
 	}
 	names := make([]string, 0, len(custom))
@@ -59,6 +62,7 @@ func List(
 			Name:        name,
 			Source:      "config",
 			Permissions: authtoken.Strings(custom[authtoken.Role(name)]),
+			Privileged:  authtoken.Strings(authtoken.Privileged(custom[authtoken.Role(name)])),
 		})
 	}
 

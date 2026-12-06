@@ -626,15 +626,6 @@ type ProcessConditions struct {
 	HighCPUPercent float64 `mapstructure:"high_cpu_percent" doc:"Process CPU threshold as percentage (0 = disabled)." choice:"0 turns the condition off" validate:"min=0"`
 }
 
-// PrivilegeEscalation configuration for least-privilege agent mode.
-// When enabled, write commands use sudo and Linux capabilities are
-// verified at startup.
-type PrivilegeEscalation struct {
-	// Enabled activates least-privilege mode: sudo for write commands
-	// and capability verification at startup.
-	Enabled bool `mapstructure:"enabled" doc:"Least-privilege mode: sudo for write commands and capability checks at startup."`
-}
-
 // AgentCommand configures the operations that run a command the caller
 // supplies: command exec, command shell and docker exec.
 type AgentCommand struct {
@@ -695,8 +686,6 @@ type AgentConfig struct {
 	Conditions AgentConditions `mapstructure:"conditions,omitempty"`
 	// ProcessConditions holds threshold settings for process-level condition evaluation.
 	ProcessConditions ProcessConditions `mapstructure:"process_conditions,omitempty"`
-	// PrivilegeEscalation configures least-privilege agent mode.
-	PrivilegeEscalation PrivilegeEscalation `mapstructure:"privilege_escalation,omitempty"`
 	// Command enables the operations that run a command the caller supplies.
 	Command AgentCommand `mapstructure:"command,omitempty"`
 	// PKI holds PKI enrollment and signing settings.

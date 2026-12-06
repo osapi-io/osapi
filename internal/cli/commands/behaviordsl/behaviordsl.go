@@ -44,6 +44,7 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.SubDoc("method", "Show one method of a behavior in full"),
 	command.SubDoc("openapi", "Print a served behavior's part of the OpenAPI spec"),
+	command.SubDoc("privileges", "Show what a behavior can do as root"),
 	command.SubDoc(
 		"spec",
 		"Print the behavior DSL: each option, method, example part and field tag",
@@ -59,7 +60,7 @@ var Group = command.Register(command.Define(
 	command.Method[GetInput, GetOutput]("get").
 		Short("Show a behavior: its surfaces, chain, methods, types and telemetry").
 		Long("It shows where osapi serves the behavior, its platforms, the programs that\n"+
-			"it runs with sudo, the behaviors that it uses and that use it, its methods\n"+
+			"it runs as root, the behaviors that it uses and that use it, its methods\n"+
 			"with their routes and permissions, its types, its settings and its\n"+
 			"telemetry.\n\n"+
 			"**Uses** lists the behaviors this one is built on. The agent builds their\n"+
@@ -97,6 +98,24 @@ var Group = command.Register(command.Define(
 		Prints(sampleOpenAPI).
 		Fails("no name", GetInput{}).
 		Handle(OpenAPIGet),
+	command.Method[PrivilegesInput, PrivilegesOutput]("get").
+		Sub("privileges").
+		Short("Show what a behavior can do as root: its calls, steps, groups and sandbox").
+		Long("It shows what enabling the behavior grants: each program that the root\n"+
+			"broker runs for it and the shape of its arguments, each privileged step\n"+
+			"with what root checks, writes, runs and refuses in it, and the properties\n"+
+			"of the transient unit that each runs in. It also shows the groups that\n"+
+			"the agent joins for it and the settings of the sandbox that it turns off.\n"+
+			"Enabling a behavior also enables each behavior that it uses, so their\n"+
+			"calls and steps are here too. It renders for the platform of this host.\n"+
+			"--platform names a different one.\n"+
+			"[Agent hardening](../../../../../operate/secure/agent-hardening.md) tells\n"+
+			"how to enable a behavior.").
+		Example("--name sysctl").
+		Prints(samplePrivileges).
+		Example("--name sysctl --platform debian --json").
+		Fails("no name", PrivilegesInput{}).
+		Handle(PrivilegesGet),
 	command.Method[CreateInput, CreateOutput]("create").
 		Short("Write a new behavior's standard layout in an osapi checkout").
 		Long("Before you change anything, the result builds, validates and passes every\n"+

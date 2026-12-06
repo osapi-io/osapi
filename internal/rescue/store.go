@@ -39,6 +39,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -178,18 +179,6 @@ func (s *Store) Now() time.Time {
 // is in a file that the agent cannot change.
 const TemplateUnit = "osapi-rescue@"
 
-// UnitPattern is the sudoers form of Unit(job) for any job: the unit name with
-// bracket classes in the place of the lowercase UUID. A bracket class does not
-// match a space, and sudoers matches the arguments as one string, so the rule
-// names exactly one unit. The page of agent hardening has it, and a test holds
-// the two together.
-func UnitPattern() string {
-	hex := func(n int) string { return strings.Repeat("[0-9a-f]", n) }
-
-	return TemplateUnit + hex(8) + "-" + hex(4) + "-" + hex(4) + "-" + hex(4) + "-" + hex(12) +
-		".service"
-}
-
 // Unit is the instance of the rescue unit for job: it waits until the
 // rescue time, then rolls the change back. Stopping it disarms the rescue.
 func Unit(
@@ -218,6 +207,9 @@ func (s *Store) Begin(
 
 	if err := validJob(c.JobID); err != nil {
 		return err
+	}
+	if c.Requester == "" {
+		c.Requester = behavior.RequesterOf(ctx)
 	}
 	p := s.path(c.JobID, "")
 	if err := s.fs.MkdirAll(filepath.Join(p, oldDir), 0o700); err != nil {
@@ -296,9 +288,13 @@ func (s *Store) Confirm(
 			return Change{}, nil, ErrNotPending
 		}
 	}
+	c, result, err = s.confirmed(p)
+	// The confirm is a job of the agent, not a method of a behavior: the
+	// broker gets the behavior that made the change as the requester.
+	ctx = behavior.WithRequester(ctx, c.Requester)
 	s.disarm(ctx, job)
 
-	return s.confirmed(p)
+	return c, result, err
 }
 
 // Confirmed is the confirm of job that began and did not finish, with the
@@ -1145,8 +1141,8 @@ func (s *Store) path(
 func validJob(
 	job string,
 ) error {
-	// The sudo rule of the unit matches this form and no other: a lowercase
-	// UUID.
+	// The broker call of the unit matches this form and no other: a
+	// lowercase UUID.
 	if id, err := uuid.Parse(job); err != nil || id.String() != job {
 		return fmt.Errorf("job %q: not a job ID", job)
 	}
@@ -1178,12 +1174,6 @@ func CheckUnit(
 	job string,
 ) string {
 	return CheckTemplate + job + ".service"
-}
-
-// CheckUnitPattern is the sudoers form of CheckUnit(job) for any job, with
-// bracket classes as UnitPattern has.
-func CheckUnitPattern() string {
-	return strings.Replace(UnitPattern(), TemplateUnit, CheckTemplate, 1)
 }
 
 // checkRequest is what the agent asks the check for.

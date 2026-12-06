@@ -58,6 +58,10 @@ type Change struct {
 	// Behavior is the behavior that made the change. It decides the command
 	// that the rescue runs after it puts the files back.
 	Behavior string `json:"behavior"`
+	// Requester is the behavior whose method made the change, such as dns.
+	// The confirm, which runs outside that method, names it to the broker
+	// when it stops the rescue unit.
+	Requester string `json:"requester,omitempty"`
 	// Summary tells what the change does, such as update /etc/netplan/osapi-dns.yaml.
 	Summary string `json:"summary"`
 	// Started is when the change was made.

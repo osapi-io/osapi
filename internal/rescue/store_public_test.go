@@ -26,7 +26,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +41,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"golang.org/x/sys/unix"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/rescue/mocks"
 )
@@ -266,6 +266,29 @@ func (s *StorePublicTestSuite) TestConfirm() {
 				s.NoError(st.FinishConfirm(job))
 				confirming, _ = st.Confirming()
 				s.Empty(confirming)
+			},
+		},
+		{
+			name: "when the change began in a method, the confirm stops the unit for that requester",
+			setup: func() *rescue.Store {
+				st := s.store()
+				s.arm().Return("", nil)
+				ctx := behavior.WithRequester(context.Background(), "dns")
+				s.Require().NoError(st.Begin(ctx, change(), nil))
+				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl",
+					[]string{"stop", "osapi-rescue@" + job + ".service"}).
+					DoAndReturn(func(ctx context.Context, _ string, _ []string) (string, error) {
+						s.Equal("dns", behavior.RequesterOf(ctx))
+
+						return "", nil
+					})
+
+				return st
+			},
+			job: job,
+			validateFunc: func(_ *rescue.Store, c rescue.Change, _ []byte, err error) {
+				s.Require().NoError(err)
+				s.Equal("dns", c.Requester)
 			},
 		},
 		{
@@ -584,68 +607,21 @@ func (s *StorePublicTestSuite) TestRescueAll() {
 	}
 }
 
-// TestUnitPattern holds the sudoers rule of the rescue unit to the unit that
-// the store starts: the rule matches the unit of each job ID that the store
-// accepts, and nothing else, and the page of agent hardening has the rule.
-func (s *StorePublicTestSuite) TestUnitPattern() {
-	// A sudoers bracket class is a glob class: it has the same bytes as the
-	// class of a regular expression, and no wildcard is left.
-	rule := regexp.MustCompile("^" + strings.ReplaceAll(rescue.UnitPattern(), ".", `\.`) + "$")
-	tests := []struct {
-		name         string
-		unit         string
-		validateFunc func(bool)
-	}{
-		{
-			name:         "when the job is a lowercase UUID, the unit of the store matches",
-			unit:         rescue.Unit(job),
-			validateFunc: func(ok bool) { s.True(ok) },
-		},
-		{
-			name:         "when a space follows a part of an ID, the rule does not match",
-			unit:         "osapi-rescue@9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35 nftables.service",
-			validateFunc: func(ok bool) { s.False(ok) },
-		},
-		{
-			name:         "when a space is inside the last group, the rule does not match",
-			unit:         "osapi-rescue@9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1 nftables.service",
-			validateFunc: func(ok bool) { s.False(ok) },
-		},
-		{
-			name:         "when the ID has capitals, the rule does not match",
-			unit:         "osapi-rescue@9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35.service",
-			validateFunc: func(ok bool) { s.False(ok) },
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc(rule.MatchString(tc.unit))
-		})
-	}
-
-	s.Run("when the page of agent hardening is read, it has the start and stop rules", func() {
-		page, err := os.ReadFile("../../docs/docs/sidebar/operate/secure/agent-hardening.md")
-		s.Require().NoError(err)
-		s.Contains(string(page), "/usr/bin/systemctl start "+rescue.UnitPattern()+"\n")
-		s.Contains(string(page), "/usr/bin/systemctl stop "+rescue.UnitPattern()+"\n")
-		s.Contains(string(page), "/usr/bin/systemctl start "+rescue.CheckUnitPattern()+"\n")
-	})
-
-	s.Run("when an ID has capitals, the store refuses it", func() {
-		_, _, err := s.store().Confirm(
-			context.Background(),
-			"9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35",
-		)
-		s.ErrorContains(err, "not a job ID")
-	})
-}
-
 func (s *StorePublicTestSuite) TestConfirmErrors() {
 	tests := []struct {
 		name         string
 		validateFunc func()
 	}{
+		{
+			name: "when the job ID has capitals, Confirm refuses it",
+			validateFunc: func() {
+				_, _, err := s.store().Confirm(
+					context.Background(),
+					"9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35",
+				)
+				s.ErrorContains(err, "not a job ID")
+			},
+		},
 		{
 			name: "when the job is not an ID, Confirmed and FinishConfirm refuse it",
 			validateFunc: func() {
@@ -1565,166 +1541,6 @@ func (s *StorePublicTestSuite) TestRestoreConfinement() {
 		s.Require().NoError(err)
 		_, err = s.fs.Lstat(dir + "/" + job + ".rolled-back/state/etc/netplan/osapi-link.yaml")
 		s.Error(err)
-	})
-}
-
-// sudoMatch is the match of one sudoers command-argument pattern against the
-// arguments of a command, as sudo does it with fnmatch(3) and no
-// FNM_PATHNAME: sudo matches all the arguments as one string, so "*" and "?"
-// match a space too, and only a bracket class cannot.
-func sudoMatch(
-	pattern string,
-	text string,
-) bool {
-	if pattern == "" {
-		return text == ""
-	}
-	switch pattern[0] {
-	case '*':
-		for i := 0; i <= len(text); i++ {
-			if sudoMatch(pattern[1:], text[i:]) {
-				return true
-			}
-		}
-
-		return false
-	case '?':
-		return text != "" && sudoMatch(pattern[1:], text[1:])
-	case '[':
-		end := strings.IndexByte(pattern, ']')
-		if end < 0 || text == "" {
-			return false
-		}
-		class, c := pattern[1:end], text[0]
-		for i := 0; i < len(class); i++ {
-			if i+2 < len(class) && class[i+1] == '-' {
-				if class[i] <= c && c <= class[i+2] {
-					return text != "" && sudoMatch(pattern[end+1:], text[1:])
-				}
-				i += 2
-
-				continue
-			}
-			if class[i] == c {
-				return sudoMatch(pattern[end+1:], text[1:])
-			}
-		}
-
-		return false
-	case '\\':
-		return len(pattern) > 1 && text != "" && pattern[1] == text[0] &&
-			sudoMatch(pattern[2:], text[1:])
-	}
-
-	return text != "" && pattern[0] == text[0] && sudoMatch(pattern[1:], text[1:])
-}
-
-// TestSudoRules runs the rules of the page of agent hardening, as they are
-// written there, against the arguments that sudo would see: the rules let
-// the agent start and stop the rescue unit of a job, and start its check unit
-// (which runs as root), and no other unit.
-func (s *StorePublicTestSuite) TestSudoRules() {
-	page, err := os.ReadFile("../../docs/docs/sidebar/operate/secure/agent-hardening.md")
-	s.Require().NoError(err)
-	const prefix = "osapi ALL=(root) NOPASSWD: /usr/bin/systemctl "
-	// rules are the patterns of the rule lines of the units, for each verb.
-	rules := map[string][]string{}
-	for _, line := range strings.Split(string(page), "\n") {
-		args, ok := strings.CutPrefix(line, prefix)
-		if !ok || !strings.Contains(args, "@") {
-			continue
-		}
-		verb, _, _ := strings.Cut(args, " ")
-		rules[verb] = append(rules[verb], args)
-	}
-	s.Require().Len(rules["start"], 2, "the rescue unit and the check unit")
-	s.Require().Len(rules["stop"], 1, "the rescue unit")
-
-	other := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-	tests := []struct {
-		name string
-		args string
-		want bool
-	}{
-		{"a job ID is started", "start " + rescue.Unit(job), true},
-		{"a job ID is stopped", "stop " + rescue.Unit(job), true},
-		{"another ID of the form is started", "start " + rescue.Unit(other), true},
-		{
-			"two units, the second named, are refused to start",
-			"start osapi-rescue@aaaaaaaa-bbbb-cccc-dddd-xxxx rsyslog.service", false,
-		},
-		{
-			"two units, the second named, are refused to stop",
-			"stop osapi-rescue@aaaaaaaa-bbbb-cccc-dddd-xxxx rsyslog.service", false,
-		},
-		{
-			"a second unit after a complete ID is refused",
-			"start " + rescue.Unit(other) + " rsyslog.service", false,
-		},
-		{
-			"a space in the last group of the ID is refused",
-			"stop osapi-rescue@aaaaaaaa-bbbb-cccc-dddd-aaaa rsyslog.service", false,
-		},
-		{"an option in place of the ID is refused", "start osapi-rescue@--now.service", false},
-		{"a capital ID is refused", "start " + rescue.Unit(strings.ToUpper(other)), false},
-		{"the check unit of a job ID is started", "start " + rescue.CheckUnit(job), true},
-		{"the check unit is not stopped", "stop " + rescue.CheckUnit(job), false},
-		{
-			"two check units are refused",
-			"start " + rescue.CheckUnit(job) + " " + rescue.CheckUnit(other), false,
-		},
-		{"another unit is refused", "start sshd.service", false},
-		{"another verb is refused", "restart " + rescue.Unit(job), false},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			verb, _, _ := strings.Cut(tc.args, " ")
-			got := false
-			if rest, ok := strings.CutPrefix(tc.args, verb+" "); ok {
-				for _, pattern := range rules[verb] {
-					got = got || sudoMatch(strings.TrimPrefix(pattern, verb+" "), rest)
-				}
-			}
-			s.Equal(tc.want, got)
-		})
-	}
-
-	s.Run("when the netplan rules are read, they match the arguments of the code only", func() {
-		const netplanPrefix = "osapi ALL=(root) NOPASSWD: /usr/sbin/netplan "
-		var patterns []string
-		for _, line := range strings.Split(string(page), "\n") {
-			if args, ok := strings.CutPrefix(line, netplanPrefix); ok {
-				patterns = append(patterns, args)
-			}
-		}
-		s.ElementsMatch([]string{"generate", "apply"}, patterns)
-		matches := func(args string) bool {
-			got := false
-			for _, pattern := range patterns {
-				got = got || sudoMatch(pattern, args)
-			}
-
-			return got
-		}
-		s.True(matches("generate"), "the code runs netplan generate")
-		s.True(matches("apply"), "the code runs netplan apply")
-		s.False(
-			matches("apply --state /var/lib/osapi"),
-			"the rescue runs as root, not as the agent",
-		)
-		s.False(
-			matches("generate --root-dir /etc"),
-			"the check of a copy runs as root in its unit, not through sudo",
-		)
-		s.False(matches("apply /etc/shadow"))
-		s.False(matches("try"))
-	})
-
-	s.Run("when a rule has a question mark in place of a class, the attack string matches", func() {
-		loose := "osapi-rescue@????????-????-????-????-????????????.service"
-		s.True(sudoMatch(loose, "osapi-rescue@aaaaaaaa-bbbb-cccc-dddd-xxxx rsyslog.service"),
-			"the matcher must show that a question mark matches a space")
 	})
 }
 
@@ -2789,32 +2605,4 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 // TestCheckUnit holds the name of the check unit of a job.
 func (s *StorePublicTestSuite) TestCheckUnit() {
 	s.Equal("osapi-netplan-check@"+job+".service", rescue.CheckUnit(job))
-}
-
-// TestCheckUnitPattern holds the sudoers rule of the check unit to the unit
-// that the agent starts: the rule matches the unit of a job ID and nothing
-// else.
-func (s *StorePublicTestSuite) TestCheckUnitPattern() {
-	rule := regexp.MustCompile(
-		"^" + strings.ReplaceAll(rescue.CheckUnitPattern(), ".", `\.`) + "$")
-	tests := []struct {
-		name string
-		unit string
-		want bool
-	}{
-		{"when the job is a lowercase UUID, the unit matches", rescue.CheckUnit(job), true},
-		{
-			"when a space follows a part of an ID, the rule does not match",
-			"osapi-netplan-check@9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1 sshd.service", false,
-		},
-		{
-			"when the unit is the rescue unit, the rule does not match",
-			rescue.Unit(job), false,
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, rule.MatchString(tc.unit))
-		})
-	}
 }

@@ -23,8 +23,7 @@ package exec
 import "context"
 
 // RunPrivilegedCmdWithStdin executes the provided command with arguments and
-// writes stdin to the command's standard input. When sudo is enabled, the
-// command is prepended with "sudo".
+// writes stdin to the command's standard input, as RunPrivilegedCmd does.
 //
 // Pass secrets this way rather than in arguments: stdin is not interpreted by
 // a shell, does not appear in the process list, and is never logged.
@@ -34,10 +33,5 @@ func (e *Exec) RunPrivilegedCmdWithStdin(
 	args []string,
 	stdin string,
 ) (string, error) {
-	if e.sudo {
-		args = sudoArgs(name, args)
-		name = sudoProgram
-	}
-
 	return e.executor.ExecuteWithStdin(ctx, name, args, "", stdin)
 }

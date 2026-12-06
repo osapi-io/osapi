@@ -21,24 +21,23 @@
 package agent
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"log/slog"
 	"os"
 	osexec "os/exec"
+	"os/user"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/privileged"
 )
 
 // PreflightResult holds the outcome of a single preflight check. A failed
-// fatal check stops the agent; any other failed check is a warning, because
-// it fails only the operations that need it.
+// fatal check stops the agent; any other failed check is a warning.
 type PreflightResult struct {
 	Name   string
 	Passed bool
@@ -46,257 +45,196 @@ type PreflightResult struct {
 	Fatal  bool
 }
 
-// requiredCapabilities maps Linux capability names to their bit positions
-// in the CapEff bitmask.
-var requiredCapabilities = map[string]int{
-	"CAP_CHOWN":           0,
-	"CAP_DAC_OVERRIDE":    1,
-	"CAP_DAC_READ_SEARCH": 2,
-	"CAP_FOWNER":          3,
-	"CAP_KILL":            5,
-	"CAP_NET_ADMIN":       12,
+// Broker is what preflight asks of the root broker: whether it answers,
+// with the declarations of the agent.
+type Broker interface {
+	Ping(ctx context.Context) error
 }
 
-// procStatusPath is the path to the proc status file for reading capabilities.
-// Overridable in tests via export_test.go.
-var procStatusPath = "/proc/self/status"
+// The parts of the host that preflight reads. Overridable in tests via
+// export_test.go.
+var (
+	// lookupGroupID finds the name of a group.
+	lookupGroupID = user.LookupGroupId
+	// procSelfStatus is the status of the agent's process on Linux.
+	procSelfStatus = "/proc/self/status"
+	// currentUser is the user that the agent runs as.
+	currentUser = user.Current
+	// readEnabled reads the enabled list of the broker.
+	readEnabled = func() ([]string, error) { return privileged.ReadEnabled(privileged.EnabledPath) }
+)
 
-// RunPreflight checks what privilege escalation needs. It fails only when
-// sudo cannot run without a password at all. A program with no sudo rule, or
-// a missing capability, is a failed check that is not fatal: it fails the
-// operations that need it, and the agent still starts. A program that is not
-// installed is not checked, since nothing on the host can run it.
+// RunPreflight checks that the agent has no path to root but the root
+// broker. A group that gives root and a capability each fail the start.
+// sudo is not checked: the unit of the agent has NoNewPrivileges=yes, so no
+// sudo rule can raise its privilege. A broker that does
+// not answer, and a group that no enabled behavior declares, are warnings.
+// The checks are fatal only when the agent runs as its own user, as its
+// unit runs it: osapi start, a test, runs as the user that starts it, and
+// gets the same findings as warnings.
 func RunPreflight(
 	ctx context.Context,
-	logger *slog.Logger,
-	execManager exec.Manager,
+	broker Broker,
 	platform string,
 ) ([]PreflightResult, bool) {
-	results := checkSudoAccess(ctx, logger, execManager, platform)
-	results = append(results, checkCapabilities(logger)...)
-
-	for _, r := range results {
-		if r.Fatal && !r.Passed {
-			return results, false
+	results := groupChecks(platform)
+	if platform != string(behavior.PlatformDarwin) {
+		results = append(results, capabilityChecks()...)
+	}
+	results = append(results, brokerCheck(ctx, broker))
+	asAgent := false
+	if u, err := currentUser(); err == nil {
+		asAgent = u.Username == behavior.AgentUser(behavior.PlatformName(platform))
+	}
+	ok := true
+	for i := range results {
+		if !asAgent {
+			results[i].Fatal = false
+		}
+		if results[i].Fatal && !results[i].Passed {
+			ok = false
 		}
 	}
 
-	return results, true
+	return results, ok
 }
 
-// checkSudoAccess lists the agent's sudo rules once with sudo -n -l, then
-// checks each installed program the agent runs with sudo has a rule. The
-// rule's arguments are not checked: sudo -l with a program and no arguments
-// fails for a rule that limits them, so a narrow rule such as
-// "sysctl -p /etc/sysctl.d/osapi-*.conf" counts as a rule for sysctl.
-func checkSudoAccess(
-	ctx context.Context,
-	logger *slog.Logger,
-	execManager exec.Manager,
+// groupChecks fail for each group of the agent that gives root, and warn
+// for each other group that no enabled behavior declares.
+func groupChecks(
 	platform string,
 ) []PreflightResult {
-	out, err := execManager.RunCmd(ctx, "sudo", []string{"-n", "-l"})
-	if err != nil {
-		logger.Debug("sudo preflight check failed", slog.String("error", err.Error()))
+	declared := map[string]bool{}
+	if names, err := readEnabled(); err == nil {
+		for n := range behavior.Granted(names) {
+			if b := behavior.Lookup(n); b != nil {
+				for _, g := range b.GroupNames {
+					declared[g] = true
+				}
+			}
+		}
+	}
+	var out []PreflightResult
+	for _, g := range agentGroups() {
+		switch {
+		case behavior.RootGroup(g):
+			out = append(out, PreflightResult{Name: "group:" + g, Fatal: true, Error: fmt.Sprintf(
+				"the agent is in the group %s, which gives root around the broker; remove "+
+					"the agent from it", g)})
+		case !declared[g]:
+			out = append(out, PreflightResult{Name: "group:" + g, Error: fmt.Sprintf(
+				"the agent is in the group %s, which no enabled behavior on %s declares",
+				g, platform)})
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, PreflightResult{Name: "groups", Passed: true, Fatal: true})
+	}
 
+	return out
+}
+
+// capabilityChecks fail when the agent has a capability, a bounding set
+// that is not empty, or a process that can get new privileges, from the
+// status of its process.
+func capabilityChecks() []PreflightResult {
+	data, err := os.ReadFile(procSelfStatus)
+	if err != nil {
 		return []PreflightResult{{
-			Name:   "sudo",
-			Passed: false,
-			Fatal:  true,
-			Error: fmt.Sprintf(
-				"sudo -n -l: %s: sudo needs a password or grants this user nothing",
-				err.Error(),
-			),
+			Name: "capabilities", Fatal: true,
+			Error: fmt.Sprintf("read %s: %v", procSelfStatus, err),
 		}}
 	}
-
-	all, granted := parseSudoList(out)
-	results := []PreflightResult{{Name: "sudo", Passed: true, Fatal: true}}
-
-	for _, cmd := range requiredSudo(platform) {
-		if _, err := lookPath(cmd); err != nil {
-			continue
-		}
-
-		name := fmt.Sprintf("sudo:%s", cmd)
-		if all || slices.Contains(granted, cmd) {
-			results = append(results, PreflightResult{Name: name, Passed: true})
-
-			continue
-		}
-
-		results = append(results, PreflightResult{
-			Name:   name,
-			Passed: false,
-			Error:  fmt.Sprintf("no sudo rule runs %s; operations that need it fail", cmd),
-		})
-	}
-
-	return results
-}
-
-// parseSudoList reads the output of sudo -n -l. It returns whether a rule
-// grants ALL, and the base name of each program a rule names.
-func parseSudoList(
-	out string,
-) (bool, []string) {
-	var granted []string
-	inRules := false
-
-	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "may run the following commands") {
-			inRules = true
-
-			continue
-		}
-		if !inRules || !strings.HasPrefix(line, " ") {
-			continue
-		}
-
-		rule := strings.TrimSpace(line)
-		// Drop the "(root) NOPASSWD:" prefix: the run-as list, then tags.
-		if strings.HasPrefix(rule, "(") {
-			if i := strings.Index(rule, ")"); i >= 0 {
-				rule = strings.TrimSpace(rule[i+1:])
-			}
-		}
-		for {
-			i := strings.Index(rule, ":")
-			sp := strings.Index(rule, " ")
-			if i < 0 || (sp >= 0 && sp < i) || strings.HasPrefix(rule, "/") {
-				break
-			}
-			rule = strings.TrimSpace(rule[i+1:])
-		}
-
-		for _, cmd := range strings.Split(rule, ",") {
-			fields := strings.Fields(cmd)
-			if len(fields) == 0 {
-				continue
-			}
-			if fields[0] == "ALL" {
-				return true, nil
-			}
-			base := filepath.Base(fields[0])
-			if !slices.Contains(granted, base) {
-				granted = append(granted, base)
-			}
+	fields := map[string]string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		if k, v, ok := strings.Cut(line, ":"); ok {
+			fields[k] = strings.TrimSpace(v)
 		}
 	}
+	var out []PreflightResult
+	for _, c := range []struct{ field, want, what string }{
+		{"CapPrm", "0000000000000000", "a permitted capability"},
+		{"CapEff", "0000000000000000", "an effective capability"},
+		{"CapAmb", "0000000000000000", "an ambient capability"},
+		{"CapBnd", "0000000000000000", "a bounding set that is not empty"},
+		{"NoNewPrivs", "1", "NoNewPrivs 0, so a set-user-ID program gives it root"},
+	} {
+		r := PreflightResult{Name: c.field, Fatal: true, Passed: fields[c.field] == c.want}
+		if !r.Passed {
+			r.Error = fmt.Sprintf("the agent has %s (%s is %q); run it in its unit", c.what,
+				c.field, fields[c.field])
+		}
+		out = append(out, r)
+	}
 
-	return false, granted
+	return out
 }
 
-// checkCapabilities verifies that the agent process has the required Linux
-// capabilities in its effective capability set.
-func checkCapabilities(
-	logger *slog.Logger,
-) []PreflightResult {
-	var results []PreflightResult
+// brokerCheck warns when the root broker does not answer, or has other
+// declarations than the agent: each call and step fails then.
+func brokerCheck(
+	ctx context.Context,
+	broker Broker,
+) PreflightResult {
+	r := PreflightResult{Name: "broker", Passed: true}
+	if err := broker.Ping(ctx); err != nil {
+		r.Passed = false
+		r.Error = err.Error() + "; each write that needs root fails"
+	}
 
-	capEff, err := readCapEff()
+	return r
+}
+
+// getgroups is os.Getgroups. Overridable in tests via export_test.go.
+var getgroups = os.Getgroups
+
+// processGroups are the groups of the agent: its group and its
+// supplementary groups. Overridable in tests via export_test.go.
+var processGroups = defaultProcessGroups
+
+// defaultProcessGroups reads the groups of the agent from the process.
+func defaultProcessGroups() ([]int, error) {
+	groups, err := getgroups()
 	if err != nil {
-		logger.Debug(
-			"capability preflight check failed",
-			slog.String("error", err.Error()),
-		)
-
-		for capName := range requiredCapabilities {
-			results = append(results, PreflightResult{
-				Name:   fmt.Sprintf("cap:%s", capName),
-				Passed: false,
-				Error:  fmt.Sprintf("failed to read capabilities: %s", err.Error()),
-			})
-		}
-
-		return results
+		return nil, err
 	}
 
-	for capName, bit := range requiredCapabilities {
-		name := fmt.Sprintf("cap:%s", capName)
-
-		if capEff&(1<<uint(bit)) != 0 {
-			results = append(results, PreflightResult{
-				Name:   name,
-				Passed: true,
-			})
-		} else {
-			logger.Debug(
-				"capability not present",
-				slog.String("capability", capName),
-				slog.Int("bit", bit),
-			)
-			results = append(results, PreflightResult{
-				Name:   name,
-				Passed: false,
-				Error:  fmt.Sprintf("capability %s (bit %d) not in effective set", capName, bit),
-			})
-		}
-	}
-
-	return results
+	return append(groups, os.Getgid()), nil
 }
 
-// readCapEff reads the CapEff line from /proc/self/status and parses it
-// as a hexadecimal uint64.
-func readCapEff() (uint64, error) {
-	f, err := os.Open(procStatusPath)
+// agentGroups are the names of the supplementary groups of the agent,
+// without its primary group. A group with no name is its number.
+func agentGroups() []string {
+	gids, err := processGroups()
 	if err != nil {
-		return 0, fmt.Errorf("open %s: %w", procStatusPath, err)
+		return nil
 	}
-	defer func() { _ = f.Close() }()
-
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.HasPrefix(line, "CapEff:") {
-			hexStr := strings.TrimSpace(strings.TrimPrefix(line, "CapEff:"))
-
-			val, err := strconv.ParseUint(hexStr, 16, 64)
-			if err != nil {
-				return 0, fmt.Errorf("parse CapEff %q: %w", hexStr, err)
-			}
-
-			return val, nil
+	var out []string
+	for _, gid := range gids {
+		if gid == os.Getgid() {
+			continue
 		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return 0, fmt.Errorf("scan %s: %w", procStatusPath, err)
-	}
-
-	return 0, fmt.Errorf("CapEff not found in %s", procStatusPath)
-}
-
-// requiredSudo is each program that a registered behavior declares with
-// behavior.Sudo on the platform, without repeats.
-func requiredSudo(
-	platform string,
-) []string {
-	var all []string
-	for _, b := range behavior.All() {
-		sudo, _ := b.Programs(behavior.PlatformName(platform))
-		for _, p := range sudo {
-			if !slices.Contains(all, p) {
-				all = append(all, p)
-			}
+		name := strconv.Itoa(gid)
+		if g, err := lookupGroupID(name); err == nil {
+			name = g.Name
 		}
+		out = append(out, name)
 	}
 
-	return all
+	return out
 }
 
 // lookPath finds a program on the agent's PATH. Overridable in tests via
 // export_test.go.
 var lookPath = osexec.LookPath
 
-// sbinDirs are where a program that runs with sudo usually is. sudo finds it
-// through its secure_path, which has these directories, but the PATH of the
-// agent's user may not have them.
+// sbinDirs are where a program that runs as root usually is. The broker
+// runs it by its absolute path, but the PATH of the agent's user may not
+// have these directories.
 var sbinDirs = []string{"/usr/local/sbin", "/usr/sbin", "/sbin"}
 
 // MissingPrograms is each program a registered behavior declares, with
-// behavior.Runs or behavior.Sudo, that the agent cannot find, once. A
+// behavior.Runs or behavior.Root, that the agent cannot find, once. A
 // missing one fails only the behavior that runs it, so the agent warns
 // rather than refusing to start, and reports the list in its registration.
 func MissingPrograms(
@@ -319,11 +257,11 @@ func MissingPrograms(
 		missing = append(missing, p)
 	}
 	for _, b := range behavior.All() {
-		sudo, runs := b.Programs(behavior.PlatformName(platform))
+		root, runs := b.Programs(behavior.PlatformName(platform))
 		for _, p := range runs {
 			check(p, nil)
 		}
-		for _, p := range sudo {
+		for _, p := range root {
 			check(p, sbinDirs)
 		}
 	}

@@ -70,7 +70,6 @@ type CommandExecutor interface {
 // Exec disk implementation.
 type Exec struct {
 	logger   *slog.Logger
-	sudo     bool
 	executor CommandExecutor
 }
 

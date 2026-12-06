@@ -73,7 +73,7 @@ func (s *ExecPublicTestSuite) TestRunCmdImpl() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			em := exec.New(s.logger, false)
+			em := exec.New(s.logger)
 
 			tt.validateFunc(em.RunCmdImpl(context.Background(), tt.command, tt.args, tt.cwd))
 		})

@@ -23,6 +23,7 @@ package token_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -94,6 +95,22 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					Roles: []types.Role{types.RoleRead}, Permissions: []string{"trace:read"},
 					Targets: []string{"group:web"},
 				}, got)
+			},
+		},
+		{
+			name: "when a direct permission is privileged, the entry names it",
+			in: token.GenerateInput{
+				Roles: []types.Role{types.RoleRead}, Subject: "ops",
+				Permissions: []string{"trace:read", "docker:exec"},
+			},
+			setup: func() {
+				s.config.EXPECT().CustomRoles().Return(nil, nil)
+				s.config.EXPECT().SigningKeys(gomock.Any()).Return(keys, nil)
+				s.tokens.EXPECT().Generate(key, []types.Role{types.RoleRead}, "ops",
+					[]string{"trace:read", "docker:exec"}, nil).Return("signed", nil)
+			},
+			validateFunc: func(_ token.GenerateOutput, err error) {
+				s.Require().NoError(err)
 			},
 		},
 		{
@@ -191,6 +208,11 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				s.Equal("token.generate", entries[0].Action)
 				s.Equal(tc.in.Subject, entries[0].Target)
 				s.NotContains(entries[0].RequestSummary, got.Token, "never the token")
+				if slices.Contains(tc.in.Permissions, "docker:exec") {
+					s.Contains(entries[0].RequestSummary, "privileged=[docker:exec]")
+				} else {
+					s.NotContains(entries[0].RequestSummary, "privileged=")
+				}
 			} else {
 				s.Empty(entries)
 			}

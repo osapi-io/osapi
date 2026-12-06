@@ -99,7 +99,7 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.SetupTest()
-			e := exec.New(slog.Default(), false)
+			e := exec.New(slog.Default())
 
 			_, _ = e.RunCmd(context.Background(), tc.program, tc.args)
 
@@ -115,24 +115,9 @@ func (s *SpanPublicTestSuite) TestStartSpan() {
 		program  string
 		args     []string
 		wantName string
-		wantSudo bool
 	}{
 		{
-			name:     "when sudo runs a program names the span for the program",
-			program:  "sudo",
-			args:     []string{"sysctl", "-p", "/etc/sysctl.d/osapi.conf"},
-			wantName: "exec sysctl",
-			wantSudo: true,
-		},
-		{
-			name:     "when sudo -n runs a program names the span for the program",
-			program:  "sudo",
-			args:     []string{"-n", "sysctl", "-p"},
-			wantName: "exec sysctl",
-			wantSudo: true,
-		},
-		{
-			name:     "when a program runs without sudo names the span for it",
+			name:     "names the span for the program",
 			program:  "chronyc",
 			args:     []string{"reload", "sources"},
 			wantName: "exec chronyc",
@@ -148,10 +133,7 @@ func (s *SpanPublicTestSuite) TestStartSpan() {
 
 			got := s.recorder.Ended()[0]
 			s.Equal(tc.wantName, got.Name())
-			s.Contains(
-				attrMap(got),
-				"osapi.exec.sudo="+map[bool]string{true: "true", false: "false"}[tc.wantSudo],
-			)
+			s.Contains(attrMap(got), "process.executable.name="+tc.program)
 			for _, kv := range got.Attributes() {
 				s.NotContains(kv.Value.String(), "-p", "the arguments stay out of the span")
 			}

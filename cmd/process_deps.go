@@ -70,7 +70,7 @@ func agentDeps() agentcmd.Deps {
 		LogLevel:   logLevel,
 		Version:    appVersion(),
 		FS:         appFs,
-		Runner:     exec.New(logger, false),
+		Runner:     exec.New(logger),
 		Audit:      localAudit,
 		Notify:     initsys.Notify,
 		CheckHost:  func() error { return cli.ValidateDistribution(logger) },

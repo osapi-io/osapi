@@ -22,9 +22,10 @@ package agentservice
 
 // InstallInput is the join string, and the labels that the host adds.
 type InstallInput struct {
-	Join   string            `json:"join"   validate:"required,max=8192" doc:"The join string that osapi controller join token create printed."`
-	Labels map[string]string `json:"labels" validate:"omitempty"         doc:"Labels of the host, as key=value, beside the labels of the join token."`
-	Force  bool              `json:"force"  validate:"omitempty"         doc:"Replace a config file that exists."`
+	Join       string            `json:"join"       validate:"required,max=8192"       doc:"The join string that osapi controller join token create printed."`
+	Labels     map[string]string `json:"labels"     validate:"omitempty"               doc:"Labels of the host, as key=value, beside the labels of the join token."`
+	Force      bool              `json:"force"      validate:"omitempty"               doc:"Replace a config file that exists."`
+	Privileged []string          `json:"privileged" validate:"omitempty,dive,required" doc:"The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list."`
 }
 
 // InstallOutput is what install wrote and whether the host joined.
@@ -32,6 +33,7 @@ type InstallOutput struct {
 	_          struct{} `title:"Service"`
 	Service    string   `                json:"service"`
 	ConfigFile string   `                json:"config_file"    label:"Config"`
+	Enabled    []string `                json:"enabled"                       none:"none"`
 	Joined     bool     `                json:"joined"`
 	Next       string   `                json:"next,omitempty"`
 }

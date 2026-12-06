@@ -27,15 +27,20 @@ import (
 )
 
 // Deps is what install and uninstall use: the file system, the platform, the
-// user that runs the command, this binary, a command runner, the config file
-// and agent.pki.key_dir, and how to wait for a file.
+// user that runs the command, this binary, a command runner and one that
+// gives the output, the config file, agent.pki.key_dir, the enabled list of
+// the root broker, how to wait for a file, and how to make a directory
+// under a directory that the agent writes.
 type Deps struct {
 	FS         avfs.VFS
 	GOOS       string
 	EUID       func() int
 	Binary     func() (string, error)
 	Run        func(ctx context.Context, name string, args ...string) error
+	Output     func(ctx context.Context, name string, args ...string) (string, error)
 	ConfigFile string
 	KeyDir     string
+	Enabled    string
 	Wait       func(ctx context.Context, file string) bool
+	MakeDir    func(ctx context.Context, dir string, mode uint32, uid int, gid int) error
 }

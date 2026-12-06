@@ -36,8 +36,9 @@ type Manager interface {
 		args []string,
 	) (string, error)
 
-	// RunPrivilegedCmd executes the provided command with arguments.
-	// When sudo is enabled, the command is prepended with "sudo".
+	// RunPrivilegedCmd executes the provided command with arguments as
+	// root: in the agent, through the root broker, which runs it only when a
+	// declared call of the behavior matches it.
 	RunPrivilegedCmd(
 		ctx context.Context,
 		name string,
@@ -45,9 +46,9 @@ type Manager interface {
 	) (string, error)
 
 	// RunPrivilegedCmdWithStdin executes the provided command with arguments
-	// and writes stdin to its standard input. When sudo is enabled, the
-	// command is prepended with "sudo". Use it to pass secrets, which must
-	// never be placed in arguments.
+	// and writes stdin to its standard input, as root as RunPrivilegedCmd
+	// does. Use it to pass secrets, which must never be placed in
+	// arguments.
 	RunPrivilegedCmdWithStdin(
 		ctx context.Context,
 		name string,
@@ -55,9 +56,9 @@ type Manager interface {
 		stdin string,
 	) (string, error)
 
-	// RunPrivilegedCmdFull runs a command through sudo when privilege
-	// escalation is on, with the standard output, the standard error and
-	// the exit code apart.
+	// RunPrivilegedCmdFull runs a command as root as RunPrivilegedCmd does,
+	// with the standard output, the standard error and the exit code
+	// apart.
 	// stdin, when it is not empty, goes to the command's standard input.
 	RunPrivilegedCmdFull(
 		ctx context.Context,

@@ -23,7 +23,6 @@ package exec
 import (
 	"context"
 	"os/exec"
-	"strings"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -32,29 +31,16 @@ import (
 )
 
 // startSpan opens a span for one command, named for the program that runs:
-// exec sysctl, and exec sysctl for sudo sysctl too, with osapi.exec.sudo.
-// The arguments stay out of the span, because they can hold a secret.
+// exec sysctl. The arguments stay out of the span, because they can hold a
+// secret.
 func startSpan(
 	ctx context.Context,
 	name string,
-	args []string,
+	_ []string,
 ) (context.Context, trace.Span) {
-	program := name
-	sudo := false
-	if name == "sudo" {
-		for _, a := range args {
-			if !strings.HasPrefix(a, "-") {
-				program, sudo = a, true
-
-				break
-			}
-		}
-	}
-
-	return otel.Tracer("osapi-exec").Start(ctx, "exec "+program,
+	return otel.Tracer("osapi-exec").Start(ctx, "exec "+name,
 		trace.WithAttributes(
-			attribute.String("process.executable.name", program),
-			attribute.Bool("osapi.exec.sudo", sudo),
+			attribute.String("process.executable.name", name),
 		),
 	)
 }

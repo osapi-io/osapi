@@ -22,16 +22,20 @@ package agent_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
+	"os/user"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
+	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
 )
@@ -63,319 +67,260 @@ func (s *PreflightPublicTestSuite) SetupSubTest() {
 
 func (s *PreflightPublicTestSuite) TearDownSubTest() {
 	s.mockCtrl.Finish()
-	agent.ResetProcStatusPath()
+	agent.ResetPreflight()
+	agent.ResetProcessGroups()
 	agent.ResetLookPath()
 	behavior.Reset()
 }
 
-func (s *PreflightPublicTestSuite) TestCheckCapabilities() {
-	tests := []struct {
-		name         string
-		setup        func()
-		validateFunc func([]agent.PreflightResult)
-	}{
-		{
-			name: "when all caps present",
-			setup: func() {
-				path := filepath.Join(s.tmpDir, "status_all_caps")
-				content := "Name:\tosapi\nCapEff:\t000000000000102f\n"
-				err := os.WriteFile(path, []byte(content), 0o644)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.True(r.Passed, "expected %s to pass", r.Name)
-					s.Empty(r.Error)
-				}
-			},
-		},
-		{
-			name: "when missing cap",
-			setup: func() {
-				path := filepath.Join(s.tmpDir, "status_no_caps")
-				content := "Name:\tosapi\nCapEff:\t0000000000000000\n"
-				err := os.WriteFile(path, []byte(content), 0o644)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.False(r.Passed, "expected %s to fail", r.Name)
-					s.Contains(r.Error, "not in effective set")
-				}
-			},
-		},
-		{
-			name: "when file not found",
-			setup: func() {
-				agent.SetProcStatusPath(filepath.Join(s.tmpDir, "nonexistent"))
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.False(r.Passed, "expected %s to fail", r.Name)
-					s.Contains(r.Error, "failed to read capabilities")
-				}
-			},
-		},
-		{
-			name: "when CapEff line has invalid hex",
-			setup: func() {
-				path := filepath.Join(s.tmpDir, "status_bad_hex")
-				content := "Name:\tosapi\nCapEff:\tNOTHEX\n"
-				err := os.WriteFile(path, []byte(content), 0o644)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.False(r.Passed, "expected %s to fail", r.Name)
-					s.Contains(r.Error, "failed to read capabilities")
-				}
-			},
-		},
-		{
-			name: "when scanner encounters read error",
-			setup: func() {
-				// Write a line longer than bufio.MaxScanTokenSize
-				// (64 KiB) to trigger a scanner error before
-				// reaching the CapEff line.
-				path := filepath.Join(s.tmpDir, "status_long_line")
-				longLine := make([]byte, 70000)
-				for i := range longLine {
-					longLine[i] = 'x'
-				}
-				content := string(longLine) + "\nCapEff:\t000000000000102f\n"
-				err := os.WriteFile(path, []byte(content), 0o644)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.False(r.Passed, "expected %s to fail", r.Name)
-					s.Contains(r.Error, "failed to read capabilities")
-				}
-			},
-		},
-		{
-			name: "when CapEff line not present",
-			setup: func() {
-				path := filepath.Join(s.tmpDir, "status_no_capeff")
-				content := "Name:\tosapi\nCapInh:\t0000000000000000\n"
-				err := os.WriteFile(path, []byte(content), 0o644)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-			},
-			validateFunc: func(results []agent.PreflightResult) {
-				s.NotEmpty(results)
-				for _, r := range results {
-					s.False(r.Passed, "expected %s to fail", r.Name)
-					s.Contains(r.Error, "failed to read capabilities")
-				}
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.setup()
-			results := agent.ExportCheckCapabilities(s.logger)
-			tc.validateFunc(results)
-		})
-	}
-}
-
-const sudoListNarrow = `Matching Defaults entries for osapi on debian-1:
-    env_reset, secure_path=/usr/sbin\\:/usr/bin, !requiretty
-
-User osapi may run the following commands on debian-1:
-    (root) NOPASSWD: /usr/sbin/sysctl -p /etc/sysctl.d/osapi-*.conf, /usr/sbin/sysctl --system
-    (root) NOPASSWD: SETENV: /usr/bin/systemctl restart *
-    (root) /usr/bin/timedatectl set-timezone *
+// clean is a status of a process with no capability and NoNewPrivs 1.
+const clean = `Name:	osapi
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	0000000000000000
+CapAmb:	0000000000000000
+NoNewPrivs:	1
 `
 
-// sudoListOdd has an empty rule line and a trailing comma, which the parser
-// skips rather than reading as a program.
-const sudoListOdd = `User osapi may run the following commands on debian-1:
-    (root) NOPASSWD:
-    (root) NOPASSWD: /usr/sbin/sysctl --system,
-`
-
-const sudoListAll = `User admin may run the following commands on debian-1:
-    (ALL) NOPASSWD: ALL
-`
+// groupNames are the names that the fake lookup gives each group ID.
+var groupNames = map[string]string{"4": "adm", "27": "sudo", "998": "docker", "44": "video"}
 
 func (s *PreflightPublicTestSuite) TestRunPreflight() {
-	installed := func(names ...string) func(string) (string, error) {
-		return func(p string) (string, error) {
-			for _, n := range names {
-				if n == p {
-					return "/usr/bin/" + p, nil
-				}
-			}
-
-			return "", fmt.Errorf("not found")
-		}
+	logs := func() {
+		behavior.Register(behavior.Define("logs", "Logs", behavior.Node, behavior.Groups("adm")))
 	}
-
 	tests := []struct {
-		name      string
-		sudoOut   string
-		sudoErr   error
-		capEff    string
-		installed []string
-		sudo      []string
-		behaviors func()
-		wantOK    bool
-		wantFail  []string
-		wantPass  []string
-		wantNone  []string
+		name       string
+		platform   string
+		username   string
+		userErr    error
+		status     string
+		noStatus   bool
+		groups     []int
+		groupsErr  error
+		enabled    []string
+		enabledErr error
+		pingErr    error
+		setup      func()
+		wantOK     bool
+		wantPass   []string
+		wantFatal  map[string]string
+		wantWarn   map[string]string
+		wantNone   []string
 	}{
 		{
-			name:      "when narrow rules cover the installed programs",
-			sudoOut:   sudoListNarrow,
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl", "systemctl", "timedatectl"},
-			sudo:      []string{"sysctl", "systemctl", "timedatectl"},
-			wantOK:    true,
-			wantPass:  []string{"sudo", "sudo:sysctl", "sudo:systemctl", "sudo:timedatectl"},
-		},
-		{
-			name:      "when a program is not installed, it is not checked",
-			sudoOut:   sudoListNarrow,
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl"},
-			sudo:      []string{"sysctl", "systemctl", "chronyc"},
-			wantOK:    true,
-			wantNone:  []string{"sudo:chronyc", "sudo:systemctl"},
-		},
-		{
-			name:      "when an installed program has no rule, the check fails and the agent starts",
-			sudoOut:   sudoListNarrow,
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl", "useradd"},
-			sudo:      []string{"sysctl", "useradd"},
-			wantOK:    true,
-			wantFail:  []string{"sudo:useradd"},
-			wantPass:  []string{"sudo:sysctl"},
-		},
-		{
-			name:      "when a rule grants ALL, every installed program passes",
-			sudoOut:   sudoListAll,
-			capEff:    "000000000000102f",
-			installed: []string{"useradd", "chronyc"},
-			sudo:      []string{"useradd", "chronyc"},
-			wantOK:    true,
-			wantPass:  []string{"sudo:useradd", "sudo:chronyc"},
-		},
-		{
-			name:      "when a rule line is empty or ends in a comma, it is skipped",
-			sudoOut:   sudoListOdd,
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl", "systemctl"},
-			sudo:      []string{"sysctl", "systemctl"},
-			wantOK:    true,
-			wantPass:  []string{"sudo:sysctl"},
-			wantFail:  []string{"sudo:systemctl"},
-		},
-		{
-			name:      "when sudo needs a password, preflight fails",
-			sudoErr:   fmt.Errorf("exit status 1"),
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl"},
-			sudo:      []string{"sysctl"},
-			wantOK:    false,
-			wantFail:  []string{"sudo"},
-			wantNone:  []string{"sudo:sysctl"},
-		},
-		{
-			name:      "when a capability is missing, the check fails and the agent starts",
-			sudoOut:   sudoListNarrow,
-			capEff:    "0000000000000000",
-			installed: []string{"sysctl"},
-			sudo:      []string{"sysctl"},
-			wantOK:    true,
-			wantFail:  []string{"cap:CAP_NET_ADMIN"},
-		},
-		{
-			name:      "when no behavior declares an installed program, it is not checked",
-			sudoOut:   sudoListNarrow,
-			capEff:    "000000000000102f",
-			installed: []string{"sysctl", "systemctl", "useradd"},
-			sudo:      []string{"sysctl"},
-			wantOK:    true,
-			wantPass:  []string{"sudo:sysctl"},
-			wantNone:  []string{"sudo:systemctl", "sudo:useradd"},
-		},
-		{
-			name:      "when a behavior declares a sudo program, it is checked once",
-			sudoOut:   sudoListNarrow,
-			capEff:    "000000000000102f",
-			installed: []string{"motdctl", "sysctl"},
-			behaviors: func() {
-				behavior.Register(behavior.Define("motd", "Message of the day", behavior.Node,
-					behavior.Sudo("motdctl", "sysctl"),
-				))
-			},
+			name:     "when the agent user has no path to root, each check passes",
+			username: "osapi",
+			status:   clean,
 			wantOK:   true,
-			wantFail: []string{"sudo:motdctl"},
-			wantPass: []string{"sudo:sysctl"},
+			wantPass: []string{
+				"groups", "CapPrm", "CapEff", "CapAmb", "CapBnd",
+				"NoNewPrivs", "broker",
+			},
+		},
+		{
+			name:     "when the user is not the agent user, each finding is a warning",
+			username: "dev",
+			status:   strings.ReplaceAll(clean, "NoNewPrivs:\t1", "NoNewPrivs:\t0"),
+			groups:   []int{27},
+			wantOK:   true,
+			wantWarn: map[string]string{
+				"group:sudo": "gives root around the broker",
+				"NoNewPrivs": "NoNewPrivs 0",
+			},
+		},
+		{
+			name:     "when the user is unknown, each finding is a warning",
+			userErr:  errors.New("no user"),
+			status:   strings.ReplaceAll(clean, "NoNewPrivs:\t1", "NoNewPrivs:\t0"),
+			wantOK:   true,
+			wantWarn: map[string]string{"NoNewPrivs": "NoNewPrivs 0"},
+		},
+		{
+			name:     "when the agent user has a capability, it fails",
+			username: "osapi",
+			status: strings.ReplaceAll(clean, "CapBnd:\t0000000000000000",
+				"CapBnd:\t000001ffffffffff"),
+			wantFatal: map[string]string{"CapBnd": "a bounding set that is not empty"},
+			wantPass:  []string{"CapPrm", "NoNewPrivs"},
+		},
+		{
+			name:      "when the status of the process cannot be read, it fails",
+			username:  "osapi",
+			noStatus:  true,
+			wantFatal: map[string]string{"capabilities": "read "},
+		},
+		{
+			name:     "when the platform is darwin, no capability is checked",
+			platform: "darwin",
+			username: "_osapi",
+			noStatus: true,
+			wantOK:   true,
+			wantPass: []string{"groups"},
+			wantNone: []string{"capabilities", "CapPrm"},
+		},
+		{
+			name:     "when the agent is in a root group, it fails, and an undeclared group warns",
+			username: "osapi",
+			status:   clean,
+			setup:    logs,
+			enabled:  []string{"logs"},
+			groups:   []int{os.Getgid(), 4, 27, 998, 44, 4242},
+			wantFatal: map[string]string{
+				"group:sudo":   "gives root around the broker",
+				"group:docker": "gives root around the broker",
+			},
+			wantWarn: map[string]string{
+				"group:video": "which no enabled behavior on debian declares",
+				"group:4242":  "which no enabled behavior on debian declares",
+			},
+			wantNone: []string{"group:adm", "groups"},
+		},
+		{
+			name:     "when a group is declared by a behavior that is not enabled, it warns",
+			username: "osapi",
+			status:   clean,
+			setup:    logs,
+			enabled:  []string{"missing"},
+			groups:   []int{4},
+			wantOK:   true,
+			wantWarn: map[string]string{"group:adm": "which no enabled behavior"},
+		},
+		{
+			name:       "when the enabled list cannot be read, each group warns",
+			username:   "osapi",
+			status:     clean,
+			setup:      logs,
+			enabledErr: errors.New("unsafe"),
+			groups:     []int{4},
+			wantOK:     true,
+			wantWarn:   map[string]string{"group:adm": "which no enabled behavior"},
+		},
+		{
+			name:      "when the groups cannot be read, the groups pass",
+			username:  "osapi",
+			status:    clean,
+			groupsErr: errors.New("no groups"),
+			wantOK:    true,
+			wantPass:  []string{"groups"},
+		},
+		{
+			name:     "when the broker does not answer, it warns",
+			username: "osapi",
+			status:   clean,
+			pingErr:  errors.New("dial unix: no such file"),
+			wantOK:   true,
+			wantWarn: map[string]string{"broker": "each write that needs root fails"},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			if len(tc.sudo) > 0 {
-				behavior.Register(behavior.Define("preflight", "Preflight", behavior.Node,
-					behavior.Sudo(tc.sudo...),
-				))
+			platform := tc.platform
+			if platform == "" {
+				platform = "debian"
 			}
-			if tc.behaviors != nil {
-				tc.behaviors()
+			statusPath := s.tmpDir + "/status"
+			if tc.noStatus {
+				statusPath = s.tmpDir + "/none"
+			} else {
+				s.Require().NoError(os.WriteFile(statusPath, []byte(tc.status), 0o600))
 			}
-			agent.SetLookPath(installed(tc.installed...))
-			s.mockExecMgr.EXPECT().
-				RunCmd(gomock.Any(), "sudo", []string{"-n", "-l"}).
-				Return(tc.sudoOut, tc.sudoErr)
+			agent.SetPreflightHost(statusPath,
+				func() (*user.User, error) {
+					if tc.userErr != nil {
+						return nil, tc.userErr
+					}
 
-			path := filepath.Join(s.tmpDir, "status")
-			err := os.WriteFile(path, []byte("Name:\tosapi\nCapEff:\t"+tc.capEff+"\n"), 0o644)
-			s.Require().NoError(err)
-			agent.SetProcStatusPath(path)
+					return &user.User{Username: tc.username}, nil
+				},
+				func() ([]string, error) { return tc.enabled, tc.enabledErr })
+			agent.SetProcessGroups(func() ([]int, error) { return tc.groups, tc.groupsErr })
+			agent.SetLookupGroupID(func(id string) (*user.Group, error) {
+				if n, ok := groupNames[id]; ok {
+					return &user.Group{Gid: id, Name: n}, nil
+				}
+
+				return nil, errors.New("no group " + id)
+			})
+			if tc.setup != nil {
+				tc.setup()
+			}
+			broker := agentmocks.NewMockBroker(s.mockCtrl)
+			broker.EXPECT().Ping(gomock.Any()).Return(tc.pingErr)
 
 			results, ok := agent.RunPreflight(
 				context.Background(),
-				s.logger,
-				s.mockExecMgr,
-				"debian",
+				broker,
+				platform,
 			)
 
-			s.Equal(tc.wantOK, ok)
-			count := map[string]int{}
-			passed := map[string]bool{}
+			s.Equal(tc.wantOK && len(tc.wantFatal) == 0, ok)
+			byName := map[string]agent.PreflightResult{}
 			for _, r := range results {
-				count[r.Name]++
-				passed[r.Name] = r.Passed
+				s.NotContains(byName, r.Name)
+				byName[r.Name] = r
 				if !r.Passed {
 					s.NotEmpty(r.Error, r.Name)
 				}
 			}
 			for _, n := range tc.wantPass {
-				s.Equal(1, count[n], n)
-				s.True(passed[n], n)
+				s.Require().Contains(byName, n)
+				s.True(byName[n].Passed)
 			}
-			for _, n := range tc.wantFail {
-				s.Equal(1, count[n], n)
-				s.False(passed[n], n)
+			for n, want := range tc.wantFatal {
+				s.Require().Contains(byName, n)
+				s.False(byName[n].Passed)
+				s.True(byName[n].Fatal)
+				s.Contains(byName[n].Error, want)
+			}
+			for n, want := range tc.wantWarn {
+				s.Require().Contains(byName, n)
+				s.False(byName[n].Passed)
+				s.False(byName[n].Fatal)
+				s.Contains(byName[n].Error, want)
 			}
 			for _, n := range tc.wantNone {
-				s.Zero(count[n], n)
+				s.NotContains(byName, n)
 			}
+		})
+	}
+}
+
+func (s *PreflightPublicTestSuite) TestDefaultProcessGroups() {
+	tests := []struct {
+		name      string
+		getgroups func() ([]int, error)
+		wantGid   bool
+		wantErr   string
+	}{
+		{
+			name:      "when read from the process it has the agent's group",
+			getgroups: os.Getgroups,
+			wantGid:   true,
+		},
+		{
+			name:      "when the groups cannot be read it returns the error",
+			getgroups: func() ([]int, error) { return nil, errors.New("boom") },
+			wantErr:   "boom",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			agent.SetGetgroups(tc.getgroups)
+			defer agent.ResetGetgroups()
+
+			groups, err := agent.ExportDefaultProcessGroups()
+
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.wantGid, slices.Contains(groups, os.Getgid()))
 		})
 	}
 }
@@ -415,10 +360,10 @@ func (s *PreflightPublicTestSuite) TestMissingPrograms() {
 			want: []string{"ip"},
 		},
 		{
-			name: "when a sudo program is not on PATH but is in an sbin directory, it is not missing",
+			name: "when a root program is not on PATH but is in an sbin directory, it is not missing",
 			setup: func() {
 				behavior.Register(behavior.Define("users", "Users", behavior.Node,
-					behavior.Sudo("useradd"),
+					behavior.Root("useradd", "x").RootEquivalent(),
 				))
 				agent.SetLookPath(func(p string) (string, error) {
 					if p == "/usr/sbin/useradd" {
@@ -430,10 +375,10 @@ func (s *PreflightPublicTestSuite) TestMissingPrograms() {
 			},
 		},
 		{
-			name: "when a sudo program is in no directory, it is missing",
+			name: "when a root program is in no directory, it is missing",
 			setup: func() {
 				behavior.Register(behavior.Define("users", "Users", behavior.Node,
-					behavior.Sudo("useradd"),
+					behavior.Root("useradd", "x").RootEquivalent(),
 				))
 				agent.SetLookPath(
 					func(string) (string, error) { return "", fmt.Errorf("not found") },

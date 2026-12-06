@@ -31,22 +31,13 @@ import (
 
 // waitDelay is how long Wait waits for a command's output after its context
 // ended and its process group was killed. A process that left the group, or
-// that the agent may not signal, such as a child of sudo, can still hold the
+// that the agent may not signal, such as a child that runs as a different
+// user, can still hold the
 // output open. After waitDelay, Wait closes it and returns.
 var waitDelay = 5 * time.Second
 
 // killGroup signals a process group; a test replaces it.
 var killGroup = syscall.Kill
-
-// sudoArgs gives the arguments of sudo to run name with args. -n makes sudo
-// fail at once when it needs a password, as the preflight's sudo -n -l
-// does, rather than wait on a terminal for one until the timeout.
-func sudoArgs(
-	name string,
-	args []string,
-) []string {
-	return append([]string{"-n", name}, args...)
-}
 
 // newCommand is exec.CommandContext for name with args, in a process group of
 // its own. When ctx ends, the whole group is killed, not only name: a
@@ -67,8 +58,9 @@ func newCommand(
 		case errors.Is(err, syscall.ESRCH):
 			return os.ErrProcessDone
 		default:
-			// The agent may not signal the group, such as one that sudo
-			// leads as root. Kill what it can. waitDelay bounds the rest.
+			// The agent may not signal the group, such as one that a
+			// different user leads. Kill what it can. waitDelay bounds the
+			// rest.
 			return cmd.Process.Kill()
 		}
 	}

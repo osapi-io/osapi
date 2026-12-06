@@ -35,4 +35,7 @@ type Deps struct {
 	Keys      func() []config.Key
 	Spec      func() guide.Spec
 	OpenAPI   func(b *behavior.Behavior) (any, error)
+	// Platform is the platform of this host, which privileges get renders
+	// for when no --platform names one.
+	Platform func() behavior.PlatformName
 }

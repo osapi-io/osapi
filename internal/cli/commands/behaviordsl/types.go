@@ -66,16 +66,18 @@ type GetOutput struct {
 	API        bool               `                 json:"api"             label:"API"`
 	CLI        bool               `                 json:"cli"             label:"CLI"`
 	Next       bool               `                 json:"next"`
-	Platforms  []string           `                 json:"platforms"                           none:"none"`
-	Sudo       []string           `                 json:"sudo"                                none:"none"`
-	Runs       []string           `                 json:"runs"                                none:"none"`
-	Writes     []string           `                 json:"writes"                              none:"none"`
+	Platforms  []string           `                 json:"platforms"                               none:"none"`
+	Root       []string           `                 json:"root"                                    none:"none"`
+	Privileged []string           `                 json:"privileged"                              none:"none"`
+	RootEq     bool               `                 json:"root_equivalent" label:"Root equivalent"`
+	Runs       []string           `                 json:"runs"                                    none:"none"`
+	Writes     []string           `                 json:"writes"                                  none:"none"`
 	KeepsState bool               `                 json:"keeps_state"`
-	Uses       []string           `                 json:"uses"                                none:"none"`
-	UsedBy     []string           `                 json:"used_by"         label:"Used by"     none:"none"`
+	Uses       []string           `                 json:"uses"                                    none:"none"`
+	UsedBy     []string           `                 json:"used_by"         label:"Used by"         none:"none"`
 	Methods    []Method           `                 json:"methods"`
 	Types      []Type             `                 json:"types"`
-	Settings   []Setting          `                 json:"settings"                                        empty:"Declare them with behavior.Config."`
+	Settings   []Setting          `                 json:"settings"                                            empty:"Declare them with behavior.Config."`
 	Telemetry  Telemetry          `                 json:"telemetry"`
 }
 
@@ -83,11 +85,13 @@ type GetOutput struct {
 type Method struct {
 	Name       string     `json:"name"`
 	Verb       types.Verb `json:"verb"`
-	HTTPMethod string     `json:"http_method,omitempty" label:"HTTP"`
-	Route      string     `json:"route,omitempty"                           none:"-"`
-	Permission string     `json:"permission,omitempty"                      none:"-"`
-	Command    string     `json:"command,omitempty"                                  table:"-"`
-	Doc        string     `json:"doc"                   label:"Description"`
+	HTTPMethod string     `json:"http_method,omitempty"    label:"HTTP"`
+	Route      string     `json:"route,omitempty"                                 none:"-"`
+	Permission string     `json:"permission,omitempty"                            none:"-"`
+	AdminOnly  bool       `json:"admin_only"               label:"Admin only"`
+	NotAdmin   string     `json:"not_admin_only,omitempty" label:"Not admin only"          table:"-"`
+	Command    string     `json:"command,omitempty"                                        table:"-"`
+	Doc        string     `json:"doc"                      label:"Description"`
 }
 
 // Type is the input and the output type of one method, with their fields:
@@ -123,6 +127,57 @@ type Telemetry struct {
 type OpenAPIOutput struct {
 	Name string `json:"name"`
 	YAML string `json:"yaml" render:"body"`
+}
+
+// PrivilegesInput is the behavior and the platform to show its privileges
+// for.
+type PrivilegesInput struct {
+	Name     string `json:"name"               validate:"required"  doc:"The behavior, from osapi dsl behavior list"`
+	Platform string `json:"platform,omitempty" validate:"omitempty" doc:"The platform, such as debian or darwin. Empty is the platform of this host"`
+}
+
+// PrivilegesOutput is what enabling a behavior grants on a platform: its
+// declared calls and privileged steps with the unit that each runs in, its
+// groups and the sandbox settings that it turns off.
+type PrivilegesOutput struct {
+	_              struct{}         `title:"Privileges"`
+	Name           string           `                   json:"name"`
+	Platform       string           `                   json:"platform"`
+	RootEquivalent bool             `                   json:"root_equivalent" label:"Root equivalent"`
+	Calls          []PrivilegedCall `                   json:"calls"                                   none:"none"`
+	Steps          []PrivilegedStep `                   json:"steps"                                   none:"none"`
+	Groups         []string         `                   json:"groups"                                  none:"none"`
+	Relaxes        []string         `                   json:"relaxes"                                 none:"none"`
+}
+
+// PrivilegedCall is one program that the behavior runs as root through the
+// broker, the shape of its arguments, and the properties of the transient
+// unit that it runs in.
+type PrivilegedCall struct {
+	Call           string   `json:"call"`
+	Behavior       string   `json:"behavior"`
+	Method         string   `json:"method,omitempty" none:"-"`
+	Reads          []string `json:"reads"            none:"-"`
+	Writes         []string `json:"writes"           none:"-"`
+	Needs          []string `json:"needs"            none:"-"`
+	Unit           []string `json:"unit"`
+	RootEquivalent bool     `json:"root_equivalent"           label:"Root equivalent"`
+}
+
+// PrivilegedStep is one privileged step that the behavior runs, named with
+// the behavior that owns it: what root checks, reads, writes, runs and
+// refuses in it.
+type PrivilegedStep struct {
+	Name           string   `json:"name"`
+	Doc            string   `json:"doc"             label:"Description"`
+	Args           []string `json:"args"                                    none:"-"`
+	Writes         []string `json:"writes"                                  none:"-"`
+	Runs           []string `json:"runs"                                    none:"-"`
+	Needs          []string `json:"needs"                                   none:"-"`
+	Refuses        []string `json:"refuses"                                 none:"-"`
+	Unit           []string `json:"unit"`
+	Read           bool     `json:"read"`
+	RootEquivalent bool     `json:"root_equivalent" label:"Root equivalent"`
 }
 
 // MethodInput is the behavior and the method to show.

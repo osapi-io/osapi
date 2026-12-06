@@ -31,8 +31,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
-	"path/filepath"
+	"os/user"
 	"sync"
 	"testing"
 	"time"
@@ -40,8 +39,6 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
-	"github.com/osapi-io/gohai/pkg/gohai/source"
-	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -378,28 +375,25 @@ func (s *AgentPublicTestSuite) TestStart() {
 		{
 			name: "returns early when preflight fails",
 			setupFunc: func() *agent.Agent {
+				// The agent runs as its own user, and its status cannot be
+				// read: a fatal check.
 				mockExecMgr := execmocks.NewMockManager(s.mockCtrl)
-				mockExecMgr.EXPECT().
-					RunCmd(gomock.Any(), "sudo", gomock.Any()).
-					Return("", fmt.Errorf("sudo: a password is required")).
-					AnyTimes()
+				agent.SetPlatformFns(
+					func() string { return "debian" },
+					func() bool { return false },
+				)
+				agent.SetPreflightHost(s.T().TempDir()+"/status",
+					func() (*user.User, error) { return &user.User{Username: "osapi"}, nil },
+					func() ([]string, error) { return nil, nil })
+				s.T().Cleanup(func() {
+					agent.ResetPlatformFns()
+					agent.ResetPreflight()
+				})
 
 				cfg := s.appConfig
-				cfg.Agent.PrivilegeEscalation = config.PrivilegeEscalation{
-					Enabled: true,
-				}
 
-				// The kernel default permits no group a ping: the agent warns
-				// at each start, before the preflight.
-				runner := sourcetest.Commands{Out: map[string]string{
-					"sysctl -a": "net.ipv4.ping_group_range = 1\t0\n",
-				}}.Runner(s.T())
-				agent.SetPingSources(source.Sources{Exec: runner, Family: "debian"})
 				agent.SetProcessGroups(func() ([]int, error) { return []int{0}, nil })
-				s.T().Cleanup(func() {
-					agent.ResetPingSources()
-					agent.ResetProcessGroups()
-				})
+				s.T().Cleanup(agent.ResetProcessGroups)
 				s.startLog = &bytes.Buffer{}
 
 				return newTestAgent(newTestAgentParams{
@@ -421,37 +415,24 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// Agent should not have started consumers, so IsReady fails.
 				err := a.IsReady()
 				s.Error(err)
-				s.Contains(s.startLog.String(), "a ping from this agent fails")
-				s.Contains(s.startLog.String(), "net.ipv4.ping_group_range (1 0)")
 			},
 		},
 		{
 			name: "starts when preflight passes",
 			setupFunc: func() *agent.Agent {
+				// The agent runs as a different user, as osapi start runs
+				// it: each finding is a warning.
 				mockExecMgr := execmocks.NewMockManager(s.mockCtrl)
-				mockExecMgr.EXPECT().
-					RunCmd(gomock.Any(), "sudo", gomock.Any()).
-					Return("/usr/bin/something", nil).
-					AnyTimes()
-
-				// Write a fake proc status file with all capabilities set.
-				tmpDir := s.T().TempDir()
-				path := filepath.Join(tmpDir, "status")
-				err := os.WriteFile(
-					path,
-					[]byte("Name:\tosapi\nCapEff:\t000000000000102f\n"),
-					0o644,
-				)
-				s.Require().NoError(err)
-				agent.SetProcStatusPath(path)
-				s.T().Cleanup(func() {
-					agent.ResetProcStatusPath()
-				})
+				agent.SetPreflightHost(s.T().TempDir()+"/status",
+					func() (*user.User, error) { return &user.User{Username: "dev"}, nil },
+					func() ([]string, error) { return nil, nil })
+				// No group: the groups check passes, and the other
+				// findings are warnings.
+				agent.SetProcessGroups(func() ([]int, error) { return nil, nil })
+				s.T().Cleanup(agent.ResetProcessGroups)
+				s.T().Cleanup(agent.ResetPreflight)
 
 				cfg := s.appConfig
-				cfg.Agent.PrivilegeEscalation = config.PrivilegeEscalation{
-					Enabled: true,
-				}
 
 				// Start and Stop write started and stopped to the timeline.
 				s.mockJobClient.EXPECT().
@@ -859,6 +840,8 @@ func newTestAgent(
 		streamName = "test-stream"
 	}
 
+	execManager := p.execManager
+
 	registry := agent.NewProviderRegistry()
 
 	registry.Register("node", agent.NewNodeProcessor(logger))
@@ -886,7 +869,7 @@ func newTestAgent(
 		registry,
 		p.registryBucket,
 		p.factsBucket,
-		p.execManager,
+		execManager,
 		p.natsClient,
 	)
 	// The agent is enrolled: it trusts testControllerKey, and verifies
