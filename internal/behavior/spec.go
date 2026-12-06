@@ -227,7 +227,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Relaxes(settings...)",
-			Does: "Turns off settings of the sandbox of the transient unit of each call and step of the behavior: ProtectKernelTunables, ProtectHome, ProtectKernelModules, ProtectClock, PrivateDevices or ProtectSystem. validate refuses ProtectSystem on a behavior with no RootEquivalent call or step.",
+			Does: "Turns off settings of the sandbox of the transient unit of each call and step of the behavior: ProtectKernelTunables, ProtectHome, ProtectKernelModules, ProtectClock, PrivateDevices, ProtectSystem or NoNewPrivileges. validate refuses ProtectSystem and NoNewPrivileges on a behavior with no RootEquivalent call or step.",
 			When: "When a step or a declared call cannot do its work in the sandbox of its unit, such as sysctl, which writes /proc/sys, or a package manager, which writes each file. The privileges page names the cost of each.",
 		},
 		{

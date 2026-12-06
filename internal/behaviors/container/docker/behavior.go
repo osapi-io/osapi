@@ -116,6 +116,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
 	behavior.Platform(behavior.PlatformDarwin, newCLI),
+	// The docker command changes its SELinux domain to reach the socket of
+	// the daemon on Fedora and openSUSE, which NoNewPrivileges=yes stops.
+	behavior.Relaxes(behavior.NoNewPrivileges),
 	behavior.Root("docker", "rm", "-f", shapeName).RootEquivalent(),
 	behavior.Root("docker", "start", shapeName).RootEquivalent(),
 	behavior.Root("docker", "stop", shapeName).RootEquivalent(),

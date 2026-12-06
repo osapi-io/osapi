@@ -53,12 +53,17 @@ const (
 	// ProtectSystem lets root write each file of the host, as a package
 	// manager does. It is for a RootEquivalent behavior only.
 	ProtectSystem Relax = "ProtectSystem"
+	// NoNewPrivileges lets a program of the unit change its SELinux domain
+	// when it runs, as the docker command does to reach the socket of the
+	// daemon on Fedora and openSUSE. It is for a RootEquivalent behavior
+	// only.
+	NoNewPrivileges Relax = "NoNewPrivileges"
 )
 
 // relaxes are the settings that Relaxes takes.
 var relaxes = []Relax{
 	ProtectKernelTunables, ProtectHome, ProtectKernelModules, ProtectClock, PrivateDevices,
-	ProtectSystem,
+	ProtectSystem, NoNewPrivileges,
 }
 
 // rootGroups are the groups whose members can get root, or each secret of
@@ -210,7 +215,7 @@ func (b *Behavior) Unit(
 	slices.Sort(sorted)
 	lines = append(lines,
 		"CapabilityBoundingSet="+strings.Join(slices.Compact(sorted), " "),
-		"NoNewPrivileges=yes",
+		on(NoNewPrivileges),
 		"PrivateTmp=yes",
 		on(ProtectHome),
 		on(PrivateDevices),
@@ -250,6 +255,10 @@ func systemdProblems(
 		out = append(out, "Relaxes(ProtectSystem) lets root write each file, so the "+
 			"behavior must have a RootEquivalent call or step")
 	}
+	if slices.Contains(b.Relaxed, NoNewPrivileges) && !rootEq {
+		out = append(out, "Relaxes(NoNewPrivileges) lets a program gain privileges, so "+
+			"the behavior must have a RootEquivalent call or step")
+	}
 	for _, s := range b.Steps {
 		for _, r := range s.Relaxed {
 			switch {
@@ -257,9 +266,9 @@ func systemdProblems(
 				out = append(out, fmt.Sprintf("the step %s relaxes %q, which is not a "+
 					"setting that a transient unit turns off; use one of %v", s.Name,
 					string(r), relaxes))
-			case r == ProtectSystem && !s.RootEq:
-				out = append(out, fmt.Sprintf("the step %s relaxes ProtectSystem, which "+
-					"lets root write each file, so it must be RootEquivalent", s.Name))
+			case (r == ProtectSystem || r == NoNewPrivileges) && !s.RootEq:
+				out = append(out, fmt.Sprintf("the step %s relaxes %s, which only a "+
+					"RootEquivalent step may relax", s.Name, string(r)))
 			}
 		}
 		for _, c := range s.Caps {

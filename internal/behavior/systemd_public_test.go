@@ -99,6 +99,24 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 			},
 		},
 		{
+			name: "when the behavior relaxes NoNewPrivileges",
+			b: rootBehavior(behavior.Relaxes(behavior.NoNewPrivileges),
+				behavior.Root("docker", "ps").RootEquivalent()),
+			want: []string{
+				"ProtectSystem=strict",
+				"CapabilityBoundingSet=",
+				"NoNewPrivileges=no",
+				"PrivateTmp=yes",
+				"ProtectHome=yes",
+				"PrivateDevices=yes",
+				"ProtectKernelTunables=yes",
+				"ProtectKernelModules=yes",
+				"ProtectClock=yes",
+				"ProtectControlGroups=yes",
+				"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
+			},
+		},
+		{
 			name: "when the behavior relaxes ProtectSystem",
 			b: rootBehavior(behavior.Relaxes(behavior.ProtectSystem),
 				behavior.Root("docker", "ps").RootEquivalent()),
@@ -257,6 +275,16 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			want: []string{"Relaxes(ProtectSystem) lets root write each file"},
 		},
 		{
+			name: "when NoNewPrivileges is off and nothing is RootEquivalent",
+			b:    rootBehavior(behavior.Relaxes(behavior.NoNewPrivileges)),
+			want: []string{"Relaxes(NoNewPrivileges) lets a program gain privileges"},
+		},
+		{
+			name: "when NoNewPrivileges is off on a RootEquivalent behavior",
+			b: rootBehavior(behavior.Relaxes(behavior.NoNewPrivileges),
+				behavior.Root("docker", "ps").RootEquivalent()),
+		},
+		{
 			name: "when a step relaxes a setting of the sandbox",
 			b:    rootBehavior(signalStep().Relaxes(behavior.PrivateDevices)),
 		},
@@ -277,7 +305,7 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 				Writes("/run/x").
 				Relaxes(behavior.ProtectSystem)),
 			want: []string{
-				"the step signal relaxes ProtectSystem, which lets root write each file",
+				"the step signal relaxes ProtectSystem, which only a RootEquivalent step may relax",
 			},
 		},
 		{

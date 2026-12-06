@@ -141,7 +141,7 @@ declares:
 | `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                  |
 | `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes       |
 | `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty |
-| `NoNewPrivileges=yes`                                                | always                                                            |
+| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off             |
 | `PrivateTmp=yes`                                                     | always                                                            |
 | `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off               |
 | `ProtectControlGroups=yes`                                           | always                                                            |
@@ -152,8 +152,10 @@ For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 removes `CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
 `vm.mmap_min_addr`. The other steps of `sysctl` keep a private `/dev`. `package`
 turns off `ProtectSystem`, because `apt-get` and the scripts of a package write
-each file of the host. A setting that a behavior turns off applies only to the
-unit of one of its calls or steps, for that run.
+each file of the host. `docker` turns off `NoNewPrivileges`: on Fedora and
+openSUSE, the `docker` command changes its SELinux domain to reach the socket of
+the daemon, and `NoNewPrivileges=yes` stops that. A setting that a behavior
+turns off applies only to the unit of one of its calls or steps, for that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no
