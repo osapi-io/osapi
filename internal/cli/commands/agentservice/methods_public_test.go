@@ -639,13 +639,29 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			"launchctl bootout system/io.osapi.privileged",
 		}, s.ran)
 	})
-	s.Run("linux: the range of ping that install wrote goes, and its error stops", func() {
-		write(agentservice.PingFile)
-		s.fail = []string{"sysctl --system"}
+	s.Run("linux: when the range of ping cannot be put back, the units still go", func() {
+		write("/etc/systemd/system/osapi-agent.service", agentservice.PingFile)
+		s.Require().NoError(avfs.WriteFile(s.fs, agentservice.PingFile,
+			[]byte("# Before: 1 0\n"), 0o644))
+		s.fail = []string{"sysctl -w"}
 		got, err := agentservice.Uninstall(ctx, s.deps("linux", true),
 			agentservice.UninstallInput{})
-		s.ErrorContains(err, "sysctl --system: failed")
-		s.Equal([]string{agentservice.PingFile}, got.Removed)
+		s.ErrorContains(err, "sysctl -w net.ipv4.ping_group_range: failed")
+		s.Equal([]string{
+			agentservice.PingFile,
+			"/etc/systemd/system/osapi-agent.service",
+		}, got.Removed)
+	})
+	s.Run("linux: a failed range and a unit that cannot be removed are both the error", func() {
+		write("/etc/systemd/system/osapi-agent.service", agentservice.PingFile)
+		s.Require().NoError(avfs.WriteFile(s.fs, agentservice.PingFile,
+			[]byte("# Before: 1 0\n"), 0o644))
+		s.fail = []string{"sysctl -w"}
+		d := s.deps("linux", true)
+		d.FS = noRemove{s.fs}
+		_, err := agentservice.Uninstall(ctx, d, agentservice.UninstallInput{})
+		s.ErrorContains(err, "sysctl -w net.ipv4.ping_group_range: failed")
+		s.ErrorContains(err, "remove /etc/systemd/system/osapi-agent.service: read-only")
 	})
 	s.Run("a unit that cannot be removed is the error", func() {
 		write("/etc/systemd/system/osapi-agent.service")

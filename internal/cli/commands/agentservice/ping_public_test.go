@@ -23,11 +23,65 @@ package agentservice_test
 import (
 	"context"
 	"errors"
+	"strings"
+	"testing"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
 )
+
+type PingPublicTestSuite struct {
+	suite.Suite
+	fs  avfs.VFS
+	ran []string
+	// fail makes each command that holds one of its strings fail.
+	fail []string
+	// outFail makes each output command that holds it fail.
+	outFail string
+}
+
+func TestPingPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(PingPublicTestSuite))
+}
+
+func (s *PingPublicTestSuite) SetupSubTest() {
+	s.fs = memfs.New()
+	s.ran = nil
+	s.fail = nil
+	s.outFail = ""
+	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv4", 0o755))
+}
+
+// deps are root's on Linux, where the group of the agent is 998.
+func (s *PingPublicTestSuite) deps() agentservice.Deps {
+	return agentservice.Deps{
+		FS:   s.fs,
+		GOOS: "linux",
+		EUID: func() int { return 0 },
+		Run: func(_ context.Context, name string, args ...string) error {
+			c := strings.Join(append([]string{name}, args...), " ")
+			s.ran = append(s.ran, c)
+			for _, f := range s.fail {
+				if strings.Contains(c, f) {
+					return errors.New("failed")
+				}
+			}
+
+			return nil
+		},
+		Output: func(_ context.Context, name string, args ...string) (string, error) {
+			c := strings.Join(append([]string{name}, args...), " ")
+			if s.outFail != "" && strings.Contains(c, s.outFail) {
+				return "", errors.New("failed")
+			}
+
+			return "998\n", nil
+		},
+	}
+}
 
 // noReadRemove is a file system that cannot remove a file.
 type noReadRemove struct {
@@ -36,7 +90,7 @@ type noReadRemove struct {
 
 func (noReadRemove) Remove(string) error { return errors.New("read-only") }
 
-func (s *MethodsPublicTestSuite) TestPingRange() {
+func (s *PingPublicTestSuite) TestPingRange() {
 	tests := []struct {
 		name    string
 		proc    string
@@ -108,14 +162,12 @@ func (s *MethodsPublicTestSuite) TestPingRange() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			if tc.noProc {
-				s.Require().NoError(s.fs.Remove("/proc/sys/net/ipv4/ping_group_range"))
-			} else {
+			if !tc.noProc {
 				s.Require().NoError(avfs.WriteFile(s.fs, "/proc/sys/net/ipv4/ping_group_range",
 					[]byte(tc.proc), 0o644))
 			}
 			s.fail, s.outFail = tc.fail, tc.outFail
-			d := s.deps("linux", true)
+			d := s.deps()
 			if tc.noWrite {
 				d.FS = noWrite{s.fs, agentservice.PingFile}
 			}
@@ -135,12 +187,14 @@ func (s *MethodsPublicTestSuite) TestPingRange() {
 
 				return
 			}
-			s.Contains(s.read(agentservice.PingFile), tc.want)
+			b, err := avfs.ReadFile(s.fs, agentservice.PingFile)
+			s.Require().NoError(err)
+			s.Contains(string(b), tc.want)
 		})
 	}
 }
 
-func (s *MethodsPublicTestSuite) TestUnpingRange() {
+func (s *PingPublicTestSuite) TestUnpingRange() {
 	tests := []struct {
 		name        string
 		file        string
@@ -152,19 +206,15 @@ func (s *MethodsPublicTestSuite) TestUnpingRange() {
 		wantErr     string
 	}{
 		{
-			name:        "when install wrote the file, uninstall puts back the range and applies the files",
+			name:        "when install wrote the file, uninstall puts back only that range",
 			file:        "# Before: 1 0\nnet.ipv4.ping_group_range = 998 998\n",
 			wantRemoved: agentservice.PingFile,
-			wantRan: []string{
-				"sysctl -w net.ipv4.ping_group_range=1 0",
-				"sysctl --system",
-			},
+			wantRan:     []string{"sysctl -w net.ipv4.ping_group_range=1 0"},
 		},
 		{
-			name:        "when the file has no range from before, uninstall only applies the files",
+			name:        "when the file has no range from before, uninstall only removes it",
 			file:        "# Before: x\nnet.ipv4.ping_group_range = 998 998\n",
 			wantRemoved: agentservice.PingFile,
-			wantRan:     []string{"sysctl --system"},
 		},
 		{
 			name:   "when there is no file, uninstall does nothing",
@@ -183,13 +233,6 @@ func (s *MethodsPublicTestSuite) TestUnpingRange() {
 			wantRemoved: agentservice.PingFile,
 			wantErr:     "sysctl -w net.ipv4.ping_group_range: failed",
 		},
-		{
-			name:        "when the files cannot be applied, it is the error",
-			file:        "# Before: 1 0\n",
-			fail:        []string{"sysctl --system"},
-			wantRemoved: agentservice.PingFile,
-			wantErr:     "sysctl --system: failed",
-		},
 	}
 
 	for _, tc := range tests {
@@ -200,7 +243,7 @@ func (s *MethodsPublicTestSuite) TestUnpingRange() {
 					[]byte(tc.file), 0o644))
 			}
 			s.fail = tc.fail
-			d := s.deps("linux", true)
+			d := s.deps()
 			if tc.noRemove {
 				d.FS = noReadRemove{s.fs}
 			}

@@ -399,8 +399,9 @@ keeps the kernel default, `1 0`, which is no group. Thus
 `osapi agent service install` checks the range. When the range does not hold the
 group of `osapi`, it writes `/etc/sysctl.d/60-osapi-ping.conf` with the smallest
 range that holds the range and the group, and applies it. It never makes a range
-smaller. `osapi agent service uninstall` removes the file, puts back the range
-from before, and applies the files of sysctl again. When the kernel refuses the
+smaller. `osapi agent service uninstall` removes the file and puts back the
+range from before with `sysctl -w`. It applies no other file of sysctl, so a
+value that the host set only at run time stays. When the kernel refuses the
 socket, the ping fails, and its error names `net.ipv4.ping_group_range`. osapi
 does not use root for a ping. macOS gives an ICMP datagram socket to each user.
 

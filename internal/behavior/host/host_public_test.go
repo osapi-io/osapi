@@ -92,7 +92,7 @@ func (s *HostPublicTestSuite) TestListenICMP() {
 			c, err := host.ListenICMP(network)
 			if err != nil {
 				s.Equal("linux", runtime.GOOS)
-				s.True(errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM), err)
+				s.True(errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM))
 
 				return
 			}

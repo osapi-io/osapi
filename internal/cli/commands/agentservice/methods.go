@@ -171,14 +171,15 @@ func Uninstall(
 		_ = d.Run(ctx, c[0], c[1:]...)
 	}
 	out := UninstallOutput{Removed: []string{}}
+	var pingErr error
 	if !p.darwin {
 		removed, err := unpingRange(ctx, d)
 		if removed != "" {
 			out.Removed = append(out.Removed, removed)
 		}
-		if err != nil {
-			return out, err
-		}
+		// The units go also when the range fails: uninstall ends with no
+		// service, and returns the error of the range at the end.
+		pingErr = err
 	}
 	unitFiles, _ := units(p, "", "", 0, nil)
 	var files []string
@@ -193,12 +194,12 @@ func Uninstall(
 			continue
 		}
 		if err := d.FS.RemoveAll(f); err != nil {
-			return out, fmt.Errorf("remove %s: %w", f, err)
+			return out, errors.Join(pingErr, fmt.Errorf("remove %s: %w", f, err))
 		}
 		out.Removed = append(out.Removed, f)
 	}
 
-	return out, nil
+	return out, pingErr
 }
 
 // stateDirs makes the state directory of the agent and its key directory,

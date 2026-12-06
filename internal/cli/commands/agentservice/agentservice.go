@@ -65,9 +65,10 @@ var Group = command.Register(command.Define(
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop the agent's service and remove it").
 		Long("Run this as root on the host. It stops the service and removes its unit\n"+
-			"or launch daemon. On Linux it removes /etc/sysctl.d/60-osapi-ping.conf,\n"+
-			"puts back the range of ping from before the install, and applies the\n"+
-			"files of sysctl again. With --purge it also removes the config file and the\n"+
+			"or launch daemon. On Linux it removes /etc/sysctl.d/60-osapi-ping.conf\n"+
+			"and puts back the range of ping from before the install with sysctl -w.\n"+
+			"When that fails, it still removes the unit, and then reports the error.\n"+
+			"With --purge it also removes the config file and the\n"+
 			"keys in agent.pki.key_dir: then the host is new to osapi. To join it\n"+
 			"again, delete its admission with osapi client admission delete, then\n"+
 			"give it a new join string. The controller refuses a join that replaces\n"+

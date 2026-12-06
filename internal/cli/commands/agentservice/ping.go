@@ -84,10 +84,10 @@ func pingRange(
 	return nil
 }
 
-// unpingRange removes PingFile, puts back the range from before install,
-// and applies the files of sysctl again, so that a file of the host wins.
-// With no PingFile, it does nothing. removed is PingFile when it removed
-// it.
+// unpingRange removes PingFile and puts back the range from before
+// install with sysctl -w. It applies no other file of sysctl, so a value
+// that the host set only at run time stays. With no PingFile, it does
+// nothing. removed is PingFile when it removed it.
 func unpingRange(
 	ctx context.Context,
 	d Deps,
@@ -110,9 +110,6 @@ func unpingRange(
 				return PingFile, fmt.Errorf("sysctl -w %s: %w", pingKey, err)
 			}
 		}
-	}
-	if err := d.Run(ctx, "sysctl", "--system"); err != nil {
-		return PingFile, fmt.Errorf("sysctl --system: %w", err)
 	}
 
 	return PingFile, nil
