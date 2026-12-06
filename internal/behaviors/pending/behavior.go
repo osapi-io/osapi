@@ -51,7 +51,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("list", List).
 		NotAFact("a pending change lasts seconds, and is not a fact of the host").
 		Describe("List the changes that wait for the controller's confirm").
-		Explain("Reads the snapshots in /var/lib/osapi/pending. A change that can cut "+
+		Explain("Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut "+
 			"the host off from osapi, such as a netplan change, stays pending until the "+
 			"controller confirms it. Its rescue rolls it back at rescue_at otherwise. A "+
 			"confirmed or a rolled-back change is not in the list: its job has the final result.").
@@ -61,7 +61,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Job: job, Behavior: "netplan", Summary: "update /etc/netplan/osapi-dns.yaml",
 				RescueAt: "2026-01-01T00:01:30Z",
 			}},
-			behavior.Exists("/var/lib/osapi/pending/"+job+"/change.json", change),
+			behavior.Exists("/var/lib/osapi/agent/pending/"+job+"/change.json", change),
 		),
 	behavior.Read("get", Get).Key("job").
 		NotAFact("a pending change lasts seconds, and is not a fact of the host").
@@ -78,7 +78,7 @@ var Behavior = behavior.Register(behavior.Define(
 					"run netplan apply --state with the tried config",
 				},
 			},
-			behavior.Exists("/var/lib/osapi/pending/"+job+"/change.json", change),
+			behavior.Exists("/var/lib/osapi/agent/pending/"+job+"/change.json", change),
 			behavior.NotLive("no write leaves a change pending on a live host: the controller confirms it"),
 		).
 		Fails("A job with no pending change", GetInput{Job: job}, "no pending change").

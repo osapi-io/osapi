@@ -27,10 +27,11 @@ func (s *PendingService) List(
 
 List the changes that wait for the controller's confirm.
 
-Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host
-off from osapi, such as a netplan change, stays pending until the controller
-confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a
-rolled-back change is not in the list: its job has the final result.
+Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the
+host off from osapi, such as a netplan change, stays pending until the
+controller confirms it. Its rescue rolls it back at rescue_at otherwise. A
+confirmed or a rolled-back change is not in the list: its job has the final
+result.
 
 It sends `GET /api/node/{hostname}/pending`, and needs the permission
 `pending:read`.

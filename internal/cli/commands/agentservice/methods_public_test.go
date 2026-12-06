@@ -115,8 +115,8 @@ func (s *MethodsPublicTestSuite) deps(
 			return "", nil
 		},
 		ConfigFile: "/etc/osapi/osapi.yaml",
-		KeyDir:     "/var/lib/osapi/pki",
-		Enabled:    "/etc/osapi-privileged/enabled",
+		KeyDir:     "/var/lib/osapi/agent/pki",
+		Enabled:    "/etc/osapi/privileged/enabled",
 		Wait:       func(context.Context, string) bool { return joined },
 		MakeDir: func(_ context.Context, dir string, mode uint32, uid int, gid int) error {
 			c := fmt.Sprintf("makedir %s %o %d:%d", dir, mode, uid, gid)
@@ -179,7 +179,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		s.Equal([]string{"sysctl"}, got.Enabled)
 		cfg := s.read("/etc/osapi/osapi.yaml")
 		s.Contains(cfg, "join: "+join)
-		s.Contains(cfg, "key_dir: /var/lib/osapi/pki")
+		s.Contains(cfg, "key_dir: /var/lib/osapi/agent/pki")
 		s.Contains(cfg, "group: web")
 		info, _ := s.fs.Stat("/etc/osapi/osapi.yaml")
 		s.Equal("-rw-------", info.Mode().Perm().String())
@@ -192,18 +192,20 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			"ListenStream=/run/osapi/privileged.sock")
 		s.Contains(s.read("/etc/systemd/system/osapi-privileged@.service"),
 			"ExecStart=/usr/local/bin/osapi agent privileged serve")
-		s.Contains(s.read("/etc/osapi-privileged/enabled"), "\nsysctl\n")
+		s.Contains(s.read("/etc/osapi/privileged/enabled"), "\nsysctl\n")
 		s.Equal([]string{
 			"getent group osapi",
 			"groupadd --system osapi",
 			"getent passwd osapi",
-			"useradd --system --gid osapi --home-dir /var/lib/osapi --no-create-home " +
+			"useradd --system --gid osapi --home-dir /var/lib/osapi/agent --no-create-home " +
 				"--shell /usr/sbin/nologin osapi",
 			"getent group osapi-admin",
 			"groupadd --system osapi-admin",
 			"chown osapi:osapi /etc/osapi/osapi.yaml",
-			"makedir /var/lib/osapi 711 999:998",
-			"makedir /var/lib/osapi/pki 2750 999:997",
+			"makedir /var/lib/osapi 755 0:0",
+			"makedir /var/lib/osapi/agent 711 999:998",
+			"makedir /var/lib/osapi/agent/pki 2750 999:997",
+			"makedir /var/lib/osapi/privileged 711 0:0",
 			"systemctl daemon-reload",
 			"systemctl enable --now osapi-privileged.socket",
 			"systemctl enable osapi-rescue-boot",
@@ -227,14 +229,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			"ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --check --job %i")
 	})
 	s.Run("linux: the accounts that are there and the enabled list are kept", func() {
-		s.Require().NoError(s.fs.MkdirAll("/etc/osapi-privileged", 0o755))
-		s.Require().NoError(avfs.WriteFile(s.fs, "/etc/osapi-privileged/enabled",
+		s.Require().NoError(s.fs.MkdirAll("/etc/osapi/privileged", 0o755))
+		s.Require().NoError(avfs.WriteFile(s.fs, "/etc/osapi/privileged/enabled",
 			[]byte("sysctl\n"), 0o644))
 		got, err := agentservice.Install(ctx, s.deps("linux", true),
 			agentservice.InstallInput{Join: join})
 		s.Require().NoError(err)
 		s.Equal([]string{"sysctl"}, got.Enabled)
-		s.Equal("sysctl\n", s.read("/etc/osapi-privileged/enabled"))
+		s.Equal("sysctl\n", s.read("/etc/osapi/privileged/enabled"))
 		s.NotContains(strings.Join(s.ran, "\n"), "groupadd")
 	})
 	s.Run("linux: with no enabled list, it writes one that enables nothing", func() {
@@ -266,6 +268,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			"dscl . -create /Users/_osapi RealName osapi agent",
 			"dscl . -create /Users/_osapi IsHidden 1",
 			"chown _osapi:_osapi /etc/osapi/osapi.yaml",
+			"makedir /Library/Application Support/osapi 755 0:0",
 			"makedir /Library/Application Support/osapi/agent 711 999:998",
 			"makedir /Library/Application Support/osapi/agent/pki 2750 999:202",
 			"install -d -m 0755 -o _osapi -g _osapi /var/log/osapi",
@@ -380,7 +383,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "a key directory that cannot be made",
-			fail: []string{"makedir /var/lib/osapi/pki"},
+			fail: []string{"makedir /var/lib/osapi/agent/pki"},
 			want: "failed",
 		},
 		{
@@ -441,16 +444,16 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			name: "an enabled list that cannot be written",
 			in:   agentservice.InstallInput{Join: join, Privileged: []string{"sysctl"}},
 			setup: func(d *agentservice.Deps) {
-				d.FS = noWrite{d.FS, "/etc/osapi-privileged/enabled"}
+				d.FS = noWrite{d.FS, "/etc/osapi/privileged/enabled"}
 			},
-			want: "write /etc/osapi-privileged/enabled: read-only",
+			want: "write /etc/osapi/privileged/enabled: read-only",
 		},
 		{
 			name: "an enabled list that cannot be read",
 			setup: func(d *agentservice.Deps) {
-				_ = d.FS.MkdirAll("/etc/osapi-privileged/enabled", 0o755)
+				_ = d.FS.MkdirAll("/etc/osapi/privileged/enabled", 0o755)
 			},
-			want: "read /etc/osapi-privileged/enabled",
+			want: "read /etc/osapi/privileged/enabled",
 		},
 		{
 			name: "a unit that cannot be written",
@@ -592,7 +595,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			"/etc/systemd/system/osapi-rescue-boot.service",
 			"/etc/systemd/system/osapi-rescue@.service",
 			"/etc/systemd/system/osapi-netplan-check@.service",
-			"/etc/osapi/osapi.yaml", "/var/lib/osapi/pki/x", "/etc/osapi-privileged/enabled")
+			"/etc/osapi/osapi.yaml", "/var/lib/osapi/agent/pki/x", "/etc/osapi/privileged/enabled")
 		got, err := agentservice.Uninstall(ctx, s.deps("linux", true),
 			agentservice.UninstallInput{Purge: true})
 		s.Require().NoError(err)
@@ -603,7 +606,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			"/etc/systemd/system/osapi-rescue-boot.service",
 			"/etc/systemd/system/osapi-rescue@.service",
 			"/etc/systemd/system/osapi-netplan-check@.service",
-			"/etc/osapi/osapi.yaml", "/var/lib/osapi/pki", "/etc/osapi-privileged/enabled",
+			"/etc/osapi/osapi.yaml", "/var/lib/osapi/agent/pki", "/etc/osapi/privileged/enabled",
 		}, got.Removed)
 		s.Equal([]string{
 			"systemctl disable --now osapi-agent",

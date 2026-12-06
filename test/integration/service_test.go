@@ -51,7 +51,7 @@ const (
 	// serviceConfig is the config file that the install writes.
 	serviceConfig = "/etc/osapi/osapi.yaml"
 	// serviceKeyDir is the key directory of the installed agent.
-	serviceKeyDir = "/var/lib/osapi/pki"
+	serviceKeyDir = "/var/lib/osapi/agent/pki"
 	// serviceUser is the user that the installed agent runs as.
 	serviceUser = "osapi"
 )

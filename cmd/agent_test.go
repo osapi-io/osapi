@@ -46,7 +46,7 @@ type AgentTestSuite struct {
 }
 
 func (s *AgentTestSuite) TestAgentKeyDirIsItsOwn() {
-	s.Equal("/var/lib/osapi/pki", agentcmd.Defaults.PKI.KeyDir)
+	s.Equal("/var/lib/osapi/agent/pki", agentcmd.Defaults.PKI.KeyDir)
 	s.NotEqual(controllercmd.Defaults.PKI.KeyDir, agentcmd.Defaults.PKI.KeyDir)
 	s.NotEqual(natsserver.Defaults.Server.KeyDir, agentcmd.Defaults.PKI.KeyDir)
 }

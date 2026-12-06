@@ -341,7 +341,7 @@ func (s *InitsysPublicTestSuite) TestBrokerService() {
 					"StandardInput=socket\nStandardOutput=socket\n",
 				"CapabilityBoundingSet=\n",
 				"NoNewPrivileges=yes\n",
-				"RuntimeDirectory=osapi-privileged/%i\nRuntimeDirectoryMode=0700\n",
+				"RuntimeDirectory=osapi/privileged/%i\nRuntimeDirectoryMode=0700\n",
 			},
 			wantNot: []string{"User="},
 		},

@@ -67,7 +67,7 @@ func linuxAccounts(
 		{
 			[]string{"getent", "passwd", p.user},
 			[]string{
-				"useradd", "--system", "--gid", p.user, "--home-dir", "/var/lib/osapi",
+				"useradd", "--system", "--gid", p.user, "--home-dir", "/var/lib/osapi/agent",
 				"--no-create-home", "--shell", "/usr/sbin/nologin", p.user,
 			},
 		},

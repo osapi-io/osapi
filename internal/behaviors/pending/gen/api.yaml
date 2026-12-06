@@ -167,7 +167,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/pending:
     get:
-      description: 'Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.'
+      description: 'Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.'
       operationId: GetNodePending
       parameters:
         - $ref: '#/components/parameters/Hostname'

@@ -31,7 +31,7 @@ import (
 
 // Dir is where each pending change keeps its snapshot, one directory for
 // each job.
-const Dir = "/var/lib/osapi/pending"
+const Dir = "/var/lib/osapi/agent/pending"
 
 // DefaultDelay is how long a change stays pending before the rescue rolls it
 // back, when the agent's config does not set agent.pending.rescue_after.

@@ -98,7 +98,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		},
 		{
 			name: "when the snapshots cannot be read, it is an error",
-			err:  errors.New("read /var/lib/osapi/pending: denied"),
+			err:  errors.New("read /var/lib/osapi/agent/pending: denied"),
 			validateFunc: func(got []pending.Entry, err error) {
 				s.ErrorContains(err, "denied")
 				s.Nil(got)

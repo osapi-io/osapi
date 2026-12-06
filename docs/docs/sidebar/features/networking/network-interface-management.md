@@ -68,9 +68,10 @@ pending change:
    `/etc/netplan` that it makes under `/run`. If netplan refuses it, nothing
    changes, and the job returns the error.
 2. The agent keeps a snapshot of each file that the change touches in
-   `/var/lib/osapi/pending/<job>/`, and starts the unit `osapi-rescue@<job>`, an
-   instance of the template that `osapi agent service install` writes. The unit
-   waits for the time of the rescue.
+   `/var/lib/osapi/agent/pending/<job>/`, and starts the unit
+   `osapi-rescue@<job>`, an instance of the template that
+   `osapi agent service install` writes. The unit waits for the time of the
+   rescue.
 3. The agent writes the file and runs `netplan apply`. The first result of the
    job is `pending`, with the time of the rescue. If `netplan apply` fails, the
    agent rolls the change back at once, and the job returns the error.

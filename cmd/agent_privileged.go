@@ -83,7 +83,7 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		run := privileged.Runner(privileged.RunCommand)
 		if platform != behavior.PlatformDarwin {
 			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
-				privileged.StopUnit(privileged.RunCommand))
+				privileged.StopUnit(privileged.RunCommand, privileged.Record))
 		}
 		s := &privileged.Server{
 			Platform: platform,
@@ -91,7 +91,7 @@ var agentPrivilegedServeCmd = &cobra.Command{
 			Enabled:  privileged.EnabledPath,
 			Binary:   bin,
 			Run:      run,
-			Stop:     privileged.StopUnit(privileged.RunCommand),
+			Stop:     privileged.StopUnit(privileged.RunCommand, privileged.Record),
 			Record:   privileged.Record,
 		}
 

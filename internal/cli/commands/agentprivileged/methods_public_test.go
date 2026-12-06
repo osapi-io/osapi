@@ -61,7 +61,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.groups = nil
 }
 
-const enabled = "/etc/osapi-privileged/enabled"
+const enabled = "/etc/osapi/privileged/enabled"
 
 // deps are root's, with groups that change when changed.
 func (s *MethodsPublicTestSuite) deps(
@@ -255,7 +255,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		{
 			name: "when there is a list, it gives the list and what it grants",
 			setup: func(*agentprivileged.Deps) {
-				s.Require().NoError(s.fs.MkdirAll("/etc/osapi-privileged", 0o755))
+				s.Require().NoError(s.fs.MkdirAll("/etc/osapi/privileged", 0o755))
 				s.Require().NoError(avfs.WriteFile(s.fs, enabled, []byte("# x\nsysctl\n"), 0o644))
 			},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {

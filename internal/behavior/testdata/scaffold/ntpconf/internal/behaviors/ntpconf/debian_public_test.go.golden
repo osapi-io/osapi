@@ -45,7 +45,7 @@ func (s *DebianPublicTestSuite) SetupSubTest() {
 	ctrl := gomock.NewController(s.T())
 	p, err := ntpconf.Behavior.Provider("debian", host.Host{
 		FS:       memfs.New(),
-		Settings: ntpconf.Settings{Path: "/var/lib/osapi/ntpconf"},
+		Settings: ntpconf.Settings{Path: "/var/lib/osapi/agent/ntpconf"},
 		Required: map[string]any{
 			managedfile.Behavior.Name: managedfilemocks.NewMockProvider(ctrl),
 		},

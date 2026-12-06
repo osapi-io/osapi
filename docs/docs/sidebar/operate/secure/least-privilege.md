@@ -130,7 +130,7 @@ declare.
 
 The broker starts each call and each step with `systemd-run`. The unit reads its
 input from a file and writes its output to files, in the runtime directory of
-the broker, `/run/osapi-privileged/<instance>`, with mode 0700. systemd opens
+the broker, `/run/osapi/privileged/<instance>`, with mode 0700. systemd opens
 each file itself. The broker does not pass its own streams: on Fedora and
 openSUSE, systemd refuses them. The unit gets only what the call or the step
 declares:
@@ -178,7 +178,7 @@ runs each call and each step itself, as root, with the same checks.
 ## Enable a behavior
 
 The broker runs the work of a behavior only when the behavior is in the enabled
-list, `/etc/osapi-privileged/enabled`. Root owns the list. The broker refuses
+list, `/etc/osapi/privileged/enabled`. Root owns the list. The broker refuses
 the list when a group or other users can write it. Change it as root:
 
 ```bash
@@ -235,7 +235,7 @@ ProtectKernelLogs=yes
 ProtectClock=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
-StateDirectory=osapi
+StateDirectory=osapi/agent
 StateDirectoryMode=0711
 ConfigurationDirectory=osapi
 UMask=0077
@@ -245,7 +245,9 @@ UMask=0077
 - The empty bounding set stops each capability. A program that the agent starts
   has none either.
 - `ProtectSystem=strict` keeps the host read-only for the agent. It writes only
-  under `/var/lib/osapi`, its key directory `/var/lib/osapi/pki` included.
+  under `/var/lib/osapi/agent`, its key directory `/var/lib/osapi/agent/pki`
+  included. Root owns `/var/lib/osapi` with mode 0755, so the agent cannot
+  rename a directory of root beside its own.
 
 The unit is the same for each host. When an enabled behavior reads through a
 group, such as `systemd-journal` for the logs, the unit gets
@@ -291,26 +293,30 @@ the boot unit.
 
 The rescue does not take the old content of a file from the agent. When the
 rescue unit starts, before it tells systemd that it is ready, root copies each
-`/etc/netplan/osapi-*.yaml` file to `/var/lib/osapi-rescue/<job>/before`, a
-directory that root owns with mode 0700. The agent changes the files only after
-that. The rescue puts back each file from that copy, with mode 0600, or removes
-a file that the copy does not have. The agent tells the rescue only which files
-the change touched, because two pending jobs can change different files. The
-rescue accepts only names that match `osapi-*.yaml` in `/etc/netplan`, the files
-that the netplan behavior declares, and refuses a link and a file that is not a
-regular file. It writes its own files, which are the copy of the tried config
-and its outcome, in `/var/lib/osapi-rescue/<job>`.
+`/etc/netplan/osapi-*.yaml` file to
+`/var/lib/osapi/privileged/rescue/<job>/before`, a directory that root owns with
+mode 0700. The agent changes the files only after that. The rescue puts back
+each file from that copy, with mode 0600, or removes a file that the copy does
+not have. The agent tells the rescue only which files the change touched,
+because two pending jobs can change different files. The rescue accepts only
+names that match `osapi-*.yaml` in `/etc/netplan`, the files that the netplan
+behavior declares, and refuses a link and a file that is not a regular file. It
+writes its own files, which are the copy of the tried config and its outcome, in
+`/var/lib/osapi/privileged/rescue/<job>`. Root owns `/var/lib/osapi/privileged`
+with mode 0711, so the agent can read the outcome and cannot list or change the
+directory. The rescue refuses to write when a directory on the path is a link,
+is not owned by root, or a group or other users can write it.
 
 The check of a new config also runs as root, in the unit
 `osapi-netplan-check@<job>.service` (`Type=oneshot`,
 `osapi agent rescue --check --job %i`). The agent writes the request in its own
 directory. The unit reads it without following a link, confines the path as the
-rescue does, builds a tree under `/run/osapi-rescue-check`, copies the config
+rescue does, builds a tree under `/run/osapi/rescue-check`, copies the config
 files into it, and runs `netplan generate --root-dir` on the tree. A link among
 the config files fails the check: a check that skips a link would check another
 config than the one that netplan reads. The start of the unit returns the exit
 status of the check. When the check fails, the unit writes the output of the
-command in `/run/osapi-rescue-check/<job>.output`: only the lines that name an
+command in `/run/osapi/rescue-check/<job>.output`: only the lines that name an
 `osapi-*.yaml` file, at most 64 KiB, or a fixed summary when no line names one.
 That directory is owned by root, so the agent can read the file and cannot write
 it. The agent gives the output in the error of the job. Root removes the output

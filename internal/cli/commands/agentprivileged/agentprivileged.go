@@ -32,7 +32,7 @@ var Group = command.Register(command.Define(
 	"privileged", "Enable the behaviors that the root broker runs work for on this host",
 	command.Long("The agent runs as the osapi user, with no path to root but the root\n"+
 		"broker. The broker runs a declared call or a privileged step only for a\n"+
-		"behavior that is in its enabled list, /etc/osapi-privileged/enabled.\n"+
+		"behavior that is in its enabled list, /etc/osapi/privileged/enabled.\n"+
 		"Enabling a behavior also enables each behavior that it uses.\n"+
 		"[Least privilege](../../../../operate/secure/least-privilege.md) tells more."),
 	command.Under(command.ParentAgent),

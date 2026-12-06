@@ -106,7 +106,7 @@ func AgentSandbox(
 		// The broker and the journal on Unix sockets, the routes of the
 		// host on netlink, and NATS on IP.
 		"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
-		"StateDirectory=osapi",
+		"StateDirectory=osapi/agent",
 		"StateDirectoryMode=0711",
 		"ConfigurationDirectory=osapi",
 		"UMask=0077",
@@ -159,7 +159,7 @@ func BrokerService(
 	}
 	fmt.Fprintf(&b, "[Unit]\nDescription=osapi root broker\n\n"+
 		"[Service]\nExecStart=%s\nStandardInput=socket\nStandardOutput=socket\n"+
-		"StandardError=journal\nRuntimeDirectory=osapi-privileged/%%i\n"+
+		"StandardError=journal\nRuntimeDirectory=osapi/privileged/%%i\n"+
 		"RuntimeDirectoryMode=0700\n%s",
 		execStart([]string{bin, "agent", "privileged", "serve"}), sandbox(brokerSandbox))
 

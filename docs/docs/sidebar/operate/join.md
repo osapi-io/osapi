@@ -56,8 +56,8 @@ the file has priority over a label of the token with the same key.
 
 Install the agent as a service, as in
 [Run the agent as a service](#run-the-agent-as-a-service). The agent runs as the
-`osapi` user, and keeps its keys in `agent.pki.key_dir`, `/var/lib/osapi/pki` by
-default.
+`osapi` user, and keeps its keys in `agent.pki.key_dir`,
+`/var/lib/osapi/agent/pki` by default.
 
 At its first start, the agent:
 
@@ -125,10 +125,14 @@ The command does these steps. A second run changes nothing:
    have them. On macOS, it makes `_osapi` and `_osapi-admin` with `dscl`.
 1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user.
    It does not replace a config that exists, unless `--force`.
+1. It makes the state directory of the agent, `/var/lib/osapi/agent`, owned by
+   the agent's user with mode 0711, in `/var/lib/osapi`, which root owns with
+   mode 0755. On Linux, it also makes `/var/lib/osapi/privileged`, the directory
+   of the rescue, owned by root with mode 0711.
 1. It makes the key directory, owned by the agent's user and the admin group,
    with mode 2750. The admin group reads the public files, and only the agent
    reads its private keys.
-1. It writes the enabled list, `/etc/osapi-privileged/enabled`.
+1. It writes the enabled list, `/etc/osapi/privileged/enabled`.
 1. On Linux, it writes three units in `/etc/systemd/system` and starts them:
    `osapi-agent.service`, which runs the agent as `osapi` in
    [its sandbox](secure/least-privilege.md#the-agents-unit),

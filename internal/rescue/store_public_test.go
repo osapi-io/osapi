@@ -49,7 +49,7 @@ import (
 const (
 	// RescueDir is the directory that root keeps for the rescue.
 	RescueDir = rescue.RescueDir
-	dir       = "/var/lib/osapi/pending"
+	dir       = "/var/lib/osapi/agent/pending"
 	job       = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 	dnsYML    = "/etc/netplan/osapi-dns.yaml"
 	newYML    = "/etc/netplan/osapi-eth0.yaml"
@@ -72,6 +72,7 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 	s.run = mocks.NewMockRunner(s.ctrl)
 	s.fs = memfs.New()
 	s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
+	s.Require().NoError(s.fs.MkdirAll("/var/lib/osapi", 0o755))
 }
 
 func (s *StorePublicTestSuite) TearDownSubTest() {
@@ -1207,6 +1208,7 @@ func failing(
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
 	_ = vfs.MkdirAll("/etc/netplan", 0o755)
+	_ = vfs.MkdirAll("/var/lib/osapi", 0o755)
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", got)
@@ -1240,6 +1242,7 @@ func (s *StorePublicTestSuite) failFSOnly() {
 		return nil
 	})
 	s.Require().NoError(f.MkdirAll("/etc/netplan", 0o755))
+	s.Require().NoError(f.MkdirAll("/var/lib/osapi", 0o755))
 	s.Require().NoError(f.WriteFile(dnsYML, []byte("new"), 0o600))
 	s.fs = f
 }
@@ -1770,6 +1773,89 @@ func (s *StorePublicTestSuite) TestFollowers() {
 // TestRescuePlantedLinks holds the rescue, which runs as root, to the files
 // that it writes and reads in a directory that the agent owns: a link that
 // the agent plants in the snapshot is never written through and never read.
+func (s *StorePublicTestSuite) TestRescueRootOnly() {
+	tests := []struct {
+		name string
+		// setup changes the path to the directory of the rescue.
+		setup   func(st *rescue.Store)
+		wantErr string
+	}{
+		{
+			name:  "when root alone can change the path, the rescue runs",
+			setup: func(*rescue.Store) {},
+		},
+		{
+			name: "when the directory of root is not there, it is made",
+			setup: func(*rescue.Store) {
+				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
+			},
+		},
+		{
+			name: "when the directory above it is gone, the rescue is refused",
+			setup: func(st *rescue.Store) {
+				st.SetRescueRoot("/srv/none/privileged/rescue")
+			},
+			wantErr: "refuse /srv/none: ",
+		},
+		{
+			name: "when other users can write a directory above it, the rescue is refused",
+			setup: func(*rescue.Store) {
+				s.Require().NoError(s.fs.Chmod("/var/lib", 0o777))
+			},
+			wantErr: "refuse /var/lib: it must be a directory of root that only root writes",
+		},
+		{
+			name: "when the directory of root is a link, the rescue is refused",
+			setup: func(*rescue.Store) {
+				s.Require().NoError(s.fs.MkdirAll("/tmp/elsewhere", 0o755))
+				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
+				s.Require().NoError(s.fs.Symlink("/tmp/elsewhere", "/var/lib/osapi/privileged"))
+			},
+			wantErr: "refuse /var/lib/osapi/privileged: it must be a directory of root",
+		},
+		{
+			name: "when a user other than root owns the path, the rescue is refused",
+			setup: func(st *rescue.Store) {
+				st.SetOwnerCheck(func(uint32, uint32) bool { return false })
+			},
+			wantErr: "refuse /var/lib/osapi: it must be a directory of root",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.run.EXPECT().
+				RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return("", nil).
+				AnyTimes()
+			st := s.begunChange(change())
+			s.Require().NoError(s.fs.MkdirAll("/var/lib/osapi/privileged", 0o711))
+			tt.setup(st)
+
+			_, err := st.Rescue(context.Background(), job, "test")
+
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			info, statErr := s.fs.Lstat(RescueDir)
+			s.Require().NoError(statErr)
+			s.True(info.IsDir())
+		})
+	}
+
+	s.Run("when the directory of root cannot be made, the rescue fails", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.fail = on(avfs.FnMkdir, "/var/lib/osapi/privileged")
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.ErrorContains(err, "make /var/lib/osapi/privileged")
+	})
+}
+
 func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 	const (
 		secret  = "/etc/secret.conf"
@@ -1884,7 +1970,7 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 		s.failFS()
 		st := s.store()
 		s.Require().NoError(st.Begin(context.Background(), change()))
-		s.fail = on(avfs.FnMkdirAll, "osapi-rescue")
+		s.fail = on(avfs.FnMkdirAll, "privileged/rescue")
 
 		_, err := st.Rescue(context.Background(), job, "test")
 
@@ -2078,7 +2164,7 @@ func (s *StorePublicTestSuite) TestRescuePrune() {
 		s.failFS()
 		st := s.begunChange(change())
 		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+other, 0o755))
-		s.fail = on(avfs.FnReadDir, "osapi-rescue")
+		s.fail = on(avfs.FnReadDir, "privileged/rescue")
 
 		_, err := st.Rescue(context.Background(), job, "test")
 
@@ -2322,6 +2408,7 @@ func (s *StorePublicTestSuite) TestWalk() {
 		st := rescue.NewAt(osfs.NewWithNoIdm(), s.run, root,
 			func() time.Time { return start })
 		st.SetRescueRoot(s.T().TempDir() + "/rescue")
+		st.SetRootCheck(func(string) error { return nil })
 		data, _ := json.Marshal(change())
 		s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 		s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
@@ -2479,7 +2566,7 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 		{
 			name: "when the directory of root cannot be made, it is an error",
 			setup: func() {
-				s.fail = on(avfs.FnMkdirAll, "osapi-rescue")
+				s.fail = on(avfs.FnMkdirAll, "privileged/rescue")
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "make "+RescueDir)
@@ -2591,7 +2678,7 @@ func (s *StorePublicTestSuite) TestCheck() {
 			content: []byte("network: {}"),
 			validateFunc: func(err error) {
 				s.NoError(err)
-				_, statErr := s.fs.Stat("/run/osapi-rescue-check/" + job)
+				_, statErr := s.fs.Stat("/run/osapi/rescue-check/" + job)
 				s.Error(statErr, "the tree is removed")
 				_, statErr = s.fs.Stat(dir + "/" + job + ".check")
 				s.Error(statErr, "the request is removed")
@@ -2677,7 +2764,7 @@ func (s *StorePublicTestSuite) TestCheck() {
 
 					return "Job failed", st.RunCheck(ctx, job)
 				})
-			tree := "/run/osapi-rescue-check/" + job
+			tree := "/run/osapi/rescue-check/" + job
 			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
 				[]string{"generate", "--root-dir", tree}).
 				DoAndReturn(func(context.Context, string, []string) (string, error) {
@@ -2748,14 +2835,14 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 	}{
 		{
 			name: "when the output names a file that osapi writes, the agent gets those lines",
-			out: "/run/osapi-rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition\n" +
+			out: "/run/osapi/rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition\n" +
 				"      nameservers: [x]\n" +
-				"/run/osapi-rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n",
-			want: "/run/osapi-rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition",
+				"/run/osapi/rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n",
+			want: "/run/osapi/rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition",
 		},
 		{
 			name: "when the output names only another file with a secret value, the agent gets a summary",
-			out: "/run/osapi-rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n" +
+			out: "/run/osapi/rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n" +
 				"      password: s3cr3t-value\n",
 			want: "netplan refused the config; its output names no file that osapi writes",
 		},
@@ -2921,8 +3008,8 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 		{
 			"the directory of checks",
 			avfs.FnMkdirAll,
-			"osapi-rescue-check",
-			"make /run/osapi-rescue-check",
+			"osapi/rescue-check",
+			"make /run/osapi/rescue-check",
 		},
 		{"the tree", avfs.FnMkdirAll, "/etc/netplan", "make the check tree"},
 		{"the config directory", avfs.FnReadDir, "/etc/netplan", "copy /etc/netplan"},
@@ -2941,10 +3028,10 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 		{
 			"a file of the tree",
 			avfs.FnOpenFile,
-			"osapi-rescue-check/",
+			"osapi/rescue-check/",
 			"copy /etc/netplan/50-cloud-init.yaml",
 		},
-		{"the old tree", avfs.FnRemoveAll, "osapi-rescue-check/", "make the check tree"},
+		{"the old tree", avfs.FnRemoveAll, "osapi/rescue-check/", "make the check tree"},
 	}
 	for _, step := range steps {
 		s.Run("when "+step.name+" cannot be made, the unit fails", func() {

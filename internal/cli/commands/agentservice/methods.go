@@ -185,11 +185,14 @@ func Uninstall(
 	return out, nil
 }
 
-// stateDirs makes the state directory of the agent and its key directory.
-// The state directory lets the admin pass through it, and the key
-// directory gives each new file the admin group, which the agent is not
-// in. The agent writes the state directory, so the key directory in it is
-// made through descriptors, and a link there is refused.
+// stateDirs makes the state directory of the agent and its key directory,
+// and the directories of root above and beside them. The state directory
+// lets the admin pass through it, and the key directory gives each new file
+// the admin group, which the agent is not in. Root owns the directory above
+// the state directory, so the agent cannot rename what root keeps there:
+// on Linux, the directory of the rescue. Each directory is made through
+// descriptors, and a link there is refused. An existing directory gets its
+// owner and its mode again.
 func stateDirs(
 	ctx context.Context,
 	d Deps,
@@ -209,18 +212,26 @@ func stateDirs(
 		return err
 	}
 	state := filepath.Dir(keyDir)
-	if err := d.FS.MkdirAll(filepath.Dir(state), 0o755); err != nil {
-		return fmt.Errorf("make %s: %w", filepath.Dir(state), err)
+	base := filepath.Dir(state)
+	if err := d.FS.MkdirAll(filepath.Dir(base), 0o755); err != nil {
+		return fmt.Errorf("make %s: %w", filepath.Dir(base), err)
 	}
-	for _, dir := range []struct {
-		path string
-		mode uint32
-		gid  int
-	}{
-		{state, 0o711, gid},
-		{keyDir, 0o2750, admin},
-	} {
-		if err := d.MakeDir(ctx, dir.path, dir.mode, uid, dir.gid); err != nil {
+	type dir struct {
+		path     string
+		mode     uint32
+		uid, gid int
+	}
+	dirs := []dir{
+		{base, 0o755, 0, 0},
+		{state, 0o711, uid, gid},
+		{keyDir, 0o2750, uid, admin},
+	}
+	if !p.darwin {
+		// The agent reads what the rescue did, so it may pass through.
+		dirs = append(dirs, dir{filepath.Dir(rescue.RescueDir), 0o711, 0, 0})
+	}
+	for _, dir := range dirs {
+		if err := d.MakeDir(ctx, dir.path, dir.mode, dir.uid, dir.gid); err != nil {
 			return err
 		}
 	}
@@ -307,7 +318,7 @@ func configYAML(
 // state directory of its unit on Linux, and the directory of the agent on
 // macOS, which install writes in the config there.
 const (
-	linuxKeyDir  = "/var/lib/osapi/pki"
+	linuxKeyDir  = "/var/lib/osapi/agent/pki"
 	darwinKeyDir = "/Library/Application Support/osapi/agent/pki"
 	darwinLog    = "/var/log/osapi/agent.log"
 )

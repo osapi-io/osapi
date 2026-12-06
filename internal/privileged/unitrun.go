@@ -52,8 +52,9 @@ import (
 // The files are in /run, which is memory. While the unit runs, UnitRun
 // checks the size of its output files on each watchTick, and stops the
 // unit with stop when they hold more than MaxOutput bytes together. Then
-// the output is Truncated. It does not set LimitFSIZE=, which would limit
-// each file that the program writes, such as a package of apt.
+// the output is Truncated. A stop that fails is the error of the run.
+// UnitRun does not set LimitFSIZE=, which would limit each file that the
+// program writes, such as a package of apt.
 func UnitRun(
 	dir string,
 	run Runner,
@@ -92,6 +93,7 @@ func UnitRun(
 		}, argv[end:])
 		done, watched := make(chan struct{}), make(chan struct{})
 		var over atomic.Bool
+		var stopErr error
 		every := watchTick
 		go func() {
 			defer close(watched)
@@ -104,7 +106,7 @@ func UnitRun(
 				case <-tick.C:
 					if fileSize(out)+fileSize(errOut) > MaxOutput {
 						over.Store(true)
-						_ = stop(unit)
+						stopErr = stop(unit)
 
 						return
 					}
@@ -114,6 +116,10 @@ func UnitRun(
 		res, err := run(ctx, withFiles, "")
 		close(done)
 		<-watched
+		if stopErr != nil {
+			return res, fmt.Errorf("the output of %s passed %d bytes, and the broker "+
+				"could not stop it: %w", unit, MaxOutput, stopErr)
+		}
 		if err != nil {
 			return res, err
 		}

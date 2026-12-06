@@ -166,5 +166,5 @@ agent:
   # key directory is not the controller's, because the agent keeps the
   # controller's public key as controller.pub in it.
   # pki:
-  #   key_dir: /var/lib/osapi/pki
+  #   key_dir: /var/lib/osapi/agent/pki
 

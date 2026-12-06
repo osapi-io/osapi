@@ -36,7 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-const notePath = "/var/lib/osapi/note"
+const notePath = "/var/lib/osapi/agent/note"
 
 // note keeps a note in a file, applies it with a command and records it in
 // the store. Its input's Mode makes it misbehave in one way each.
@@ -83,7 +83,7 @@ func (n note) set(
 		return noteOut{}, err
 	}
 	if in.Mode != "nowrite" {
-		_ = n.h.FS.MkdirAll("/var/lib/osapi", 0o755)
+		_ = n.h.FS.MkdirAll("/var/lib/osapi/agent", 0o755)
 		_ = atomicfile.Write(ctx, n.h.FS, notePath, []byte(in.Text), 0o644)
 	}
 
@@ -323,12 +323,12 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			methods: []behavior.Option{
 				behavior.Write("set", setNote).Describe("Set it").
 					Example("A note", noteIn{Text: "hello"}, noteOut{Text: "hello", Changed: true},
-						behavior.Exists("/var/lib/osapi/other", "x"),
+						behavior.Exists("/var/lib/osapi/agent/other", "x"),
 						wrote, behavior.Ran("apply", notePath)),
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("The note", getIn{}, noteOut{Text: "hello"},
 						behavior.After(noteIn{Text: "hello"}),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -337,7 +337,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			methods: []behavior.Option{
 				behavior.Read("get", getNote).Describe("Get it").On(behavior.PlatformDarwin).
 					Example("A wrong output it does not check", getIn{}, noteOut{Text: "nope"},
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -346,8 +346,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			methods: []behavior.Option{
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("The note through a link", getIn{}, noteOut{Text: "hello"},
-						behavior.Links("/var/lib/osapi/note.link", notePath),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Links("/var/lib/osapi/agent/note.link", notePath),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -357,10 +357,10 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("The note on debian", getIn{}, noteOut{Text: "hello"},
 						behavior.OnPlatform("debian"),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")).
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")).
 					Example("A wrong output for a Mac, not run here", getIn{}, noteOut{Text: "nope"},
 						behavior.OnPlatform(behavior.PlatformDarwin),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -370,7 +370,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("Only for a Mac", getIn{}, noteOut{Text: "hello"},
 						behavior.OnPlatform(behavior.PlatformDarwin),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 			want: []string{"note get on debian: no example runs on this platform"},
 		},
@@ -378,7 +378,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			name:     "when the programs are declared by a behavior it requires",
 			platform: onDebian(nil),
 			programs: []behavior.Option{
-				behavior.Writes("/var/lib/osapi/note"),
+				behavior.Writes("/var/lib/osapi/agent/note"),
 				behavior.Requires(behavior.Define(
 					"tools",
 					"Tools",
@@ -397,15 +397,19 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						wrote, behavior.Ran("apply", notePath)),
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("The note", getIn{}, noteOut{Text: "hello"},
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
 			name:     "when no declared call matches the command line that it runs as root",
 			platform: onDebian(nil),
 			programs: []behavior.Option{
-				behavior.Writes("/var/lib/osapi/note"), behavior.KeepsState, behavior.Runs("cat"),
-				behavior.Root("apply", "/var/lib/osapi/other"),
+				behavior.Writes(
+					"/var/lib/osapi/agent/note",
+				),
+				behavior.KeepsState,
+				behavior.Runs("cat"),
+				behavior.Root("apply", "/var/lib/osapi/agent/other"),
 			},
 			methods: []behavior.Option{
 				behavior.Write("set", setNote).Describe("Set it").
@@ -413,14 +417,14 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						wrote, behavior.Ran("apply", notePath)),
 			},
 			want: []string{
-				`runs "apply /var/lib/osapi/note" as root, which no declared call of apply matches`,
+				`runs "apply /var/lib/osapi/agent/note" as root, which no declared call of apply matches`,
 			},
 		},
 		{
 			name:     "when a read runs a program as root",
 			platform: onDebian(nil),
 			programs: []behavior.Option{
-				behavior.Writes("/var/lib/osapi/note"), behavior.KeepsState,
+				behavior.Writes("/var/lib/osapi/agent/note"), behavior.KeepsState,
 				behavior.Root("apply", notePath).RootEquivalent(),
 			},
 			methods: []behavior.Option{
@@ -440,12 +444,12 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						wrote, behavior.Ran("apply", notePath)),
 				behavior.Read("get", getNote).Describe("Get it").
 					Example("The note", getIn{}, noteOut{Text: "hello"},
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 			want: []string{
 				"runs apply as root but does not declare it with behavior.Root",
 				"keeps state in the file-state bucket but does not declare behavior.KeepsState",
-				"writes /var/lib/osapi/note but does not declare it with behavior.Writes",
+				"writes /var/lib/osapi/agent/note but does not declare it with behavior.Writes",
 				"runs cat but does not declare it with behavior.Runs",
 			},
 		},
@@ -474,7 +478,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).
 					Example("The note", getIn{}, noteOut{Text: "hello"},
 						behavior.After(shelfIn{Name: "top"}),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -524,15 +528,15 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Write("set", setNote).
 					Example("A note", noteIn{Text: "hello", Mode: "always"}, noteOut{Text: "bye"},
 						behavior.Wrote(notePath, "bye"),
-						behavior.Wrote("/var/lib/osapi/missing", "x"),
+						behavior.Wrote("/var/lib/osapi/agent/missing", "x"),
 						behavior.Removed(notePath),
 						behavior.Ran("reload")),
 			},
 			want: []string{
 				"output",
-				"wrote /var/lib/osapi/note as",
-				"did not write /var/lib/osapi/missing",
-				"did not remove /var/lib/osapi/note",
+				"wrote /var/lib/osapi/agent/note as",
+				"did not write /var/lib/osapi/agent/missing",
+				"did not remove /var/lib/osapi/agent/note",
 				"did not run \"reload\"",
 				"running it again reports changed: true",
 			},
@@ -591,7 +595,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						behavior.OnPlatform("debian")).
 					Fails("A refusal for a Mac, not run here", getIn{}, "not managed",
 						behavior.OnPlatform(behavior.PlatformDarwin),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
 		{
@@ -600,7 +604,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			methods: []behavior.Option{
 				behavior.Read("get", getNote).
 					Fails("Should fail", getIn{}, "not managed",
-						behavior.Prints("cat /var/lib/osapi/note", "hello")).
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")).
 					Fails("Wrong error", getIn{Strict: true}, "denied").
 					Fails("Bad setup", getIn{}, "x", behavior.After(42)),
 			},
@@ -630,7 +634,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).
 					Example("The note", getIn{Strict: true}, noteOut{Text: "hello"},
 						behavior.After(noteIn{Text: "hello"}),
-						behavior.Prints("cat /var/lib/osapi/note", "hello")),
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 			want: []string{
 				"with store read 1 returning \"{}\": panicked: trusted a damaged record",
@@ -677,7 +681,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			if programs == nil {
 				programs = []behavior.Option{
 					behavior.Root("apply", notePath).RootEquivalent(), behavior.Runs("cat"),
-					behavior.Writes("/var/lib/osapi/note"), behavior.KeepsState,
+					behavior.Writes("/var/lib/osapi/agent/note"), behavior.KeepsState,
 				}
 			}
 			opts := append([]behavior.Option{behavior.Node, tc.platform}, programs...)
@@ -710,7 +714,7 @@ func (r *recorder) Error(args ...any) {
 func (s *CheckPublicTestSuite) TestRun() {
 	b := behavior.Define("note", "A note", behavior.Node, onDebian(nil), behavior.Runs("cat"),
 		behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{Text: "x"},
-			behavior.Prints("cat /var/lib/osapi/note", "hello")),
+			behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 	)
 	r := &recorder{}
 

@@ -21,10 +21,10 @@
 package motd
 
 // defaultPath is where the value is kept unless the config says otherwise. It
-// is under /var/lib/osapi, which the agent writes as itself. A file in a
+// is under /var/lib/osapi/agent, which the agent writes as itself. A file in a
 // directory that the agent's unit keeps read-only, such as /etc, is written
 // in a privileged step, such as the steps of managedfile.Steps.
-const defaultPath = "/var/lib/osapi/motd"
+const defaultPath = "/var/lib/osapi/agent/motd"
 
 // Settings is the agent's standing config for motd, under
 // behaviors.motd. Each field gets an OSAPI_BEHAVIORS_MOTD_<FIELD>

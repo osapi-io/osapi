@@ -351,7 +351,7 @@ func (h *fakeHost) checkWrite(
 
 // agentDirs are the directories that the agent, as osapi, writes under its
 // unit: its StateDirectory and its private temporary directories.
-var agentDirs = []string{"/var/lib/osapi/", "/tmp/", "/var/tmp/"}
+var agentDirs = []string{"/var/lib/osapi/agent/", "/tmp/", "/var/tmp/"}
 
 // agentWritable reports whether the agent can write p under its unit.
 func agentWritable(

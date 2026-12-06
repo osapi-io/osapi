@@ -68,3 +68,11 @@ func (s *Store) SetRescueRoot(
 ) {
 	s.rescueRoot = dir
 }
+
+// SetRootCheck replaces the check that root alone can change the path of
+// the directory of the rescue, for a test on a real filesystem.
+func (s *Store) SetRootCheck(
+	f func(dir string) error,
+) {
+	s.rootCheck = f
+}

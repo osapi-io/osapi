@@ -406,11 +406,11 @@ func (sc scaffold) settingsFile() *jen.File {
 	f := sc.newFile()
 	comments(f,
 		"defaultPath is where the value is kept unless the config says otherwise. It",
-		"is under /var/lib/osapi, which the agent writes as itself. A file in a",
+		"is under /var/lib/osapi/agent, which the agent writes as itself. A file in a",
 		"directory that the agent's unit keeps read-only, such as /etc, is written",
 		"in a privileged step, such as the steps of managedfile.Steps.",
 	)
-	f.Const().Id("defaultPath").Op("=").Lit("/var/lib/osapi/" + sc.name)
+	f.Const().Id("defaultPath").Op("=").Lit("/var/lib/osapi/agent/" + sc.name)
 	f.Line()
 	comments(f,
 		"Settings is the agent's standing config for "+sc.name+", under",
@@ -747,7 +747,7 @@ func (sc scaffold) debianTestFile() *jen.File {
 		field("FS", jen.Qual(memfsPath, "New").Call()),
 		field(
 			"Settings",
-			q("Settings").Values(field("Path", jen.Lit("/var/lib/osapi/"+sc.name))),
+			q("Settings").Values(field("Path", jen.Lit("/var/lib/osapi/agent/"+sc.name))),
 		),
 	}
 	if len(sc.requires) > 0 {

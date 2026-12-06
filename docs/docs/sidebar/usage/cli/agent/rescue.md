@@ -5,13 +5,14 @@ Roll back a pending change on this host.
 The rescue unit of a pending change, osapi-rescue@&lt;job&gt;, runs this as root
 with --wait: it waits for the rescue time of the change, and rolls the change
 back when the controller did not confirm it. The rollback puts back each file of
-the snapshot in /var/lib/osapi/pending and applies the restored config. With
---all it rolls back each pending change, as the boot does. The agent reports the
-rollback as the failure of the change's job. An agent host keeps no audit log,
-so the controller records the report as the audit entry pending.rollback. The
-rescue unit is Type=notify: the command tells systemd that it is ready after it
-loaded the job. With --check it runs as the check unit instead, which validates
-the new config that the agent asked for, and fails when the config is refused.
+the snapshot in /var/lib/osapi/agent/pending and applies the restored config.
+With --all it rolls back each pending change, as the boot does. The agent
+reports the rollback as the failure of the change's job. An agent host keeps no
+audit log, so the controller records the report as the audit entry
+pending.rollback. The rescue unit is Type=notify: the command tells systemd that
+it is ready after it loaded the job. With --check it runs as the check unit
+instead, which validates the new config that the agent asked for, and fails when
+the config is refused.
 
 ```bash
 osapi agent rescue [flags]

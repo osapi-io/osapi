@@ -56,6 +56,7 @@ func (s *JobPublicTestSuite) job(
 ) *rescue.Job {
 	fs := memfs.New()
 	_ = fs.MkdirAll("/etc/netplan", 0o755)
+	_ = fs.MkdirAll("/var/lib/osapi", 0o755)
 
 	return &rescue.Job{
 		ID: job, Hostname: "web-1", Delay: 90 * time.Second, OnBegin: onBegin,

@@ -64,7 +64,7 @@ func Socket(
 
 // EnabledPath is the list of the behaviors that the broker runs calls and
 // steps for, one name on each line. Only root may write it.
-const EnabledPath = "/etc/osapi-privileged/enabled"
+const EnabledPath = "/etc/osapi/privileged/enabled"
 
 // Request is one request of the agent to the broker: one declared call of
 // a behavior, or one privileged step. It names what to run. It never holds

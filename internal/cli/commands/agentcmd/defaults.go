@@ -56,5 +56,5 @@ var Defaults = config.AgentConfig{
 	// The agent writes its keys under the state directory of its unit,
 	// apart from the controller's and the NATS server's. It only reads
 	// /etc/osapi.
-	PKI: config.AgentPKI{KeyDir: "/var/lib/osapi/pki"},
+	PKI: config.AgentPKI{KeyDir: "/var/lib/osapi/agent/pki"},
 }

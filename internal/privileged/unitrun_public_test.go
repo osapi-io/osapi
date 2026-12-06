@@ -61,8 +61,10 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		// and a channel that closes when the broker stops the unit.
 		run       func(in, out, errOut string, stopped <-chan struct{}) (privileged.Output, error)
 		wantStops int
-		want      privileged.Output
-		wantErr   string
+		// stopErr is the error of the stop of the broker.
+		stopErr error
+		want    privileged.Output
+		wantErr string
 	}{
 		{
 			name: "when the unit runs, its output is the files",
@@ -127,6 +129,19 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			want: privileged.Output{
 				Stdout: strings.Repeat("x", privileged.MaxOutput), Exit: 143, Truncated: true,
 			},
+		},
+		{
+			name: "when the broker cannot stop a unit that writes more than the limit, the run fails",
+			argv: argv,
+			run: func(_, out, _ string, stopped <-chan struct{}) (privileged.Output, error) {
+				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
+				<-stopped
+
+				return privileged.Output{}, nil
+			},
+			stopErr:   errors.New("no kill"),
+			wantStops: 1,
+			wantErr:   "could not stop it: no kill",
 		},
 		{
 			name: "when the unit writes less than the limit while it runs, the broker leaves it",
@@ -194,7 +209,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				stops = append(stops, unit)
 				close(stopped)
 
-				return nil
+				return tt.stopErr
 			}
 			var got []string
 			run := privileged.UnitRun(runDir, func(

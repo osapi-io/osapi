@@ -57,21 +57,46 @@ type Runner func(
 	stdin string,
 ) (Output, error)
 
-// StopUnit is the Stop of a Server that runs systemctl stop with run.
+// StopUnit is the Stop of a Server that runs systemctl stop with run. When
+// the stop fails, it writes the failure to the log of the host with record,
+// and kills each process of the unit with SIGKILL. It gives an error only
+// when the kill fails too.
 func StopUnit(
 	run Runner,
+	record func(Entry),
 ) func(unit string) error {
 	return func(unit string) error {
-		ctx, cancel := context.WithTimeout(context.Background(), StopGrace)
-		defer cancel()
-		out, err := run(ctx, []string{Systemctl, "stop", "--", unit}, "")
-		if err == nil && out.Exit != 0 {
-			err = fmt.Errorf("systemctl stop %s: exit %d: %s", unit, out.Exit,
-				strings.TrimSpace(out.Stderr))
+		stopErr := systemctl(run, "stop", "--", unit)
+		if stopErr == nil {
+			return nil
+		}
+		record(Entry{
+			Behavior: "broker",
+			What:     "systemctl stop " + unit,
+			Result:   "failed: " + stopErr.Error() + "; the broker kills it with SIGKILL",
+		})
+		if err := systemctl(run, "kill", "--signal=SIGKILL", "--", unit); err != nil {
+			return errors.Join(stopErr, err)
 		}
 
-		return err
+		return nil
 	}
+}
+
+// systemctl runs systemctl with args, with run, in StopGrace.
+func systemctl(
+	run Runner,
+	args ...string,
+) error {
+	ctx, cancel := context.WithTimeout(context.Background(), StopGrace)
+	defer cancel()
+	out, err := run(ctx, append([]string{Systemctl}, args...), "")
+	if err == nil && out.Exit != 0 {
+		err = fmt.Errorf("systemctl %s: exit %d: %s", strings.Join(args, " "), out.Exit,
+			strings.TrimSpace(out.Stderr))
+	}
+
+	return err
 }
 
 // Server is the root broker: it runs one request of the agent, when the

@@ -69,10 +69,12 @@ const (
 	// RescueDir is where the rescue keeps what it writes: the copy of the
 	// tried config, and its outcome. Root makes it, and the agent can read it
 	// and cannot write in it, so root never writes through a link of the
-	// agent. The agent keeps its own files in Dir.
-	RescueDir = "/var/lib/osapi-rescue"
+	// agent. Root owns each directory above it, and no other user can write
+	// one, so the agent cannot rename a directory on the path. The agent
+	// keeps its own files in Dir.
+	RescueDir = "/var/lib/osapi/privileged/rescue"
 	// CheckDir is where root builds the tree of a check of a new config.
-	CheckDir = "/run/osapi-rescue-check"
+	CheckDir = "/run/osapi/rescue-check"
 )
 
 // abortPoll is how often the rescue unit looks for the abort of its change.
@@ -159,6 +161,9 @@ type Store struct {
 	onStep func(string)
 	// owner replaces the owner check in tests.
 	owner func(uid, rootUID uint32) bool
+	// rootCheck replaces rootOnly in tests on a real filesystem, whose
+	// temporary directory a user owns.
+	rootCheck func(dir string) error
 }
 
 // New is the store in Dir.
@@ -812,7 +817,7 @@ func (s *Store) finish(
 	defer func() { _ = opspan.End(span, err) }()
 
 	root := s.rescueDir(job)
-	if err := s.makeDir(s.rescueRoot); err != nil {
+	if err := s.makeRescueRoot(); err != nil {
 		return Outcome{}, err
 	}
 	s.prune()
@@ -877,6 +882,48 @@ func (s *Store) rollBack(
 }
 
 // makeDir makes dir, as a directory that is not a link, when it is not there.
+// makeRescueRoot makes the directory of the rescue, and the directory of
+// root above it, which the install makes too. It refuses a path that a user
+// other than root can change.
+func (s *Store) makeRescueRoot() error {
+	parent := filepath.Dir(s.rescueRoot)
+	if err := s.rootOnly(filepath.Dir(parent)); err != nil {
+		return err
+	}
+	if err := s.fs.Mkdir(parent, 0o711); err != nil && !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("make %s: %w", parent, err)
+	}
+	if err := s.rootOnly(parent); err != nil {
+		return err
+	}
+
+	return s.makeDir(s.rescueRoot)
+}
+
+// rootOnly refuses dir when it, or a directory above it, is a link, is not
+// a directory, is not owned by root, or a group or other users can write
+// it. Then only root can change the path to dir.
+func (s *Store) rootOnly(
+	dir string,
+) error {
+	if s.rootCheck != nil {
+		return s.rootCheck(dir)
+	}
+	for d := dir; ; d = filepath.Dir(d) {
+		info, err := s.fs.Lstat(d)
+		if err != nil {
+			return fmt.Errorf("refuse %s: %w", d, err)
+		}
+		if !info.IsDir() || info.Mode().Perm()&0o022 != 0 ||
+			!s.trustedOwner(uint32(s.fs.ToSysStat(info).Uid()), 0) {
+			return fmt.Errorf("refuse %s: it must be a directory of root that only root writes", d)
+		}
+		if d == filepath.Dir(d) {
+			return nil
+		}
+	}
+}
+
 func (s *Store) makeDir(
 	dir string,
 ) error {
@@ -1026,7 +1073,7 @@ func (s *Store) keepBefore(
 	job string,
 ) error {
 	root := s.rescueDir(job)
-	if err := s.makeDir(s.rescueRoot); err != nil {
+	if err := s.makeRescueRoot(); err != nil {
 		return err
 	}
 	if err := s.makeDir(root); err != nil {
