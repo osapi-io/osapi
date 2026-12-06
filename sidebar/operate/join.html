@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">4. Join hosts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/join"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="4. Join hosts | OSAPI"><meta data-rh="true" name="description" content="Each managed host runs an agent. An agent gets no job until the controller"><meta data-rh="true" property="og:description" content="Each managed host runs an agent. An agent gets no job until the controller"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/join"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"4. Join hosts","item":"https://osapi-io.github.io/osapi/sidebar/operate/join"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -120,29 +120,24 @@ list later with <code>osapi agent privileged enable</code> and <code>disable</co
 <p>The command does these steps. A second run changes nothing:</p>
 <ol>
 <li class="">It makes the <code>osapi</code> user and the <code>osapi-admin</code> group, when the host does not
-have them. On macOS, it makes <code>_osapi</code> and <code>_osapi-admin</code> with <code>dscl</code>.</li>
+have them.</li>
 <li class="">It writes <code>/etc/osapi/osapi.yaml</code> with mode 0600, owned by the agent&#x27;s user.
 It does not replace a config that exists, unless <code>--force</code>.</li>
 <li class="">It makes the state directory of the agent, <code>/var/lib/osapi/agent</code>, owned by
 the agent&#x27;s user with mode 0711, in <code>/var/lib/osapi</code>, which root owns with
-mode 0755. On Linux, it also makes <code>/var/lib/osapi/privileged</code>, the directory
-of the rescue, owned by root with mode 0711.</li>
+mode 0755. It also makes <code>/var/lib/osapi/privileged</code>, the directory of the
+rescue, owned by root with mode 0711.</li>
 <li class="">It makes the key directory, owned by the agent&#x27;s user and the admin group,
 with mode 2750. The admin group reads the public files, and only the agent
 reads its private keys.</li>
 <li class="">It writes the enabled list, <code>/etc/osapi/privileged/enabled</code>.</li>
-<li class="">On Linux, it writes three units in <code>/etc/systemd/system</code> and starts them:
+<li class="">It writes three units in <code>/etc/systemd/system</code> and starts them:
 <code>osapi-agent.service</code>, which runs the agent as <code>osapi</code> in
 <a class="" href="/osapi/sidebar/operate/secure/least-privilege#the-agents-unit">its sandbox</a>,
 <code>osapi-privileged.socket</code> and <code>osapi-privileged@.service</code>, the root broker.</li>
-<li class="">On macOS, it writes two launch daemons in <code>/Library/LaunchDaemons</code>:
-<code>io.osapi.agent</code>, which runs the agent as <code>_osapi</code>, and
-<code>io.osapi.privileged</code>, the root broker. The keys go in
-<code>/Library/Application Support/osapi/agent/pki</code>, and the log in
-<code>/var/log/osapi/agent.log</code>.</li>
 </ol>
 <p>To see the state of the services:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl status osapi-agent osapi-privileged.socket</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> launchctl print system/io.osapi.agent          </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># on macOS</span><br></div></code></pre></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl status osapi-agent osapi-privileged.socket</span><br></div></code></pre></div></div>
 <p>Do not run the agent as root. The agent never needs root: the broker does each
 operation that needs it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="admit-each-host-by-hand">Admit each host by hand<a href="#admit-each-host-by-hand" class="hash-link" aria-label="Direct link to Admit each host by hand" title="Direct link to Admit each host by hand" translate="no">​</a></h2>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">System facts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="System facts | OSAPI"><meta data-rh="true" name="description" content="Agents collect system facts automatically. A fact is a typed property of the"><meta data-rh="true" property="og:description" content="Agents collect system facts automatically. A fact is a typed property of the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"System facts","item":"https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -76,11 +76,11 @@ the facts in the <code>agent-facts</code> KV bucket, with a 5-minute TTL.</p>
 
 
 
-<table><thead><tr><th>Fact</th><th>Description</th><th>Example value</th></tr></thead><tbody><tr><td>Architecture</td><td>CPU architecture, as <code>uname -m</code> prints it</td><td><code>x86_64</code>, <code>arm64</code></td></tr><tr><td>Kernel Version</td><td>OS kernel version string</td><td><code>6.8.0-51-generic</code></td></tr><tr><td>FQDN</td><td>Fully qualified domain name</td><td><code>web-01.example.com</code></td></tr><tr><td>CPU Count</td><td>Number of logical CPUs</td><td><code>8</code></td></tr><tr><td>Service Manager</td><td>Init system</td><td><code>systemd</code>, <code>launchd</code></td></tr><tr><td>Package Manager</td><td>System package manager</td><td><code>apt</code>, <code>brew</code></td></tr><tr><td>Interfaces</td><td>Network interfaces with IPv4, IPv6, MAC and family</td><td>Refer to below</td></tr><tr><td>Primary Interface</td><td>Interface name of the default route</td><td><code>eth0</code>, <code>en0</code></td></tr><tr><td>Routes</td><td>IP routing table entries</td><td>Refer to below</td></tr></tbody></table>
+<table><thead><tr><th>Fact</th><th>Description</th><th>Example value</th></tr></thead><tbody><tr><td>Architecture</td><td>CPU architecture, as <code>uname -m</code> prints it</td><td><code>x86_64</code>, <code>arm64</code></td></tr><tr><td>Kernel Version</td><td>OS kernel version string</td><td><code>6.8.0-51-generic</code></td></tr><tr><td>FQDN</td><td>Fully qualified domain name</td><td><code>web-01.example.com</code></td></tr><tr><td>CPU Count</td><td>Number of logical CPUs</td><td><code>8</code></td></tr><tr><td>Service Manager</td><td>Init system</td><td><code>systemd</code></td></tr><tr><td>Package Manager</td><td>System package manager</td><td><code>apt</code>, <code>zypper</code></td></tr><tr><td>Interfaces</td><td>Network interfaces with IPv4, IPv6, MAC and family</td><td>Refer to below</td></tr><tr><td>Primary Interface</td><td>Interface name of the default route</td><td><code>eth0</code>, <code>ens3</code></td></tr><tr><td>Routes</td><td>IP routing table entries</td><td>Refer to below</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="network-interfaces">Network interfaces<a href="#network-interfaces" class="hash-link" aria-label="Direct link to Network interfaces" title="Direct link to Network interfaces" translate="no">​</a></h3>
 <p>Each interface entry has:</p>
 <ul>
-<li class=""><strong>Name</strong>: the interface name, for example <code>eth0</code> or <code>en0</code></li>
+<li class=""><strong>Name</strong>: the interface name, for example <code>eth0</code> or <code>ens3</code></li>
 <li class=""><strong>IPv4</strong>: the IPv4 address, if it has one</li>
 <li class=""><strong>IPv6</strong>: the IPv6 address, if it has one</li>
 <li class=""><strong>MAC</strong>: the hardware address</li>
@@ -96,7 +96,7 @@ the facts in the <code>agent-facts</code> KV bucket, with a 5-minute TTL.</p>
 <li class=""><strong>Mask</strong>: the CIDR mask, for example <code>/24</code>. The default route is <code>/0</code></li>
 <li class=""><strong>Metric</strong>: the route metric (Linux only)</li>
 </ul>
-<p>The list has only IPv4 routes, on Linux and on macOS.</p>
+<p>The list has only IPv4 routes.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="fact-references-fact">Fact references (<code>@fact.*</code>)<a href="#fact-references-fact" class="hash-link" aria-label="Direct link to fact-references-fact" title="Direct link to fact-references-fact" translate="no">​</a></h2>
 <p>Fact references put live system values in job parameters. When an agent
 processes a job, it replaces each <code>@fact.*</code> token in the request data with the
@@ -244,8 +244,8 @@ data.</p>
 settings.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="platform-support">Platform support<a href="#platform-support" class="hash-link" aria-label="Direct link to Platform support" title="Direct link to Platform support" translate="no">​</a></h2>
 <p>gohai collects the facts, with one call to these collectors, on each Linux
-family and on macOS: Fedora, RHEL and Arch get the same facts as Debian. A
-feature that is not supported on a family still reports <code>skipped</code>.</p>
+family: Fedora, RHEL and Arch get the same facts as Debian. A feature that is
+not supported on a family still reports <code>skipped</code>.</p>
 
 
 
@@ -306,18 +306,7 @@ feature that is not supported on a family still reports <code>skipped</code>.</p
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>Fact</th><th>gohai collector</th><th>Linux reads</th><th>macOS reads</th></tr></thead><tbody><tr><td>Architecture</td><td><code>kernel</code></td><td><code>uname -m</code></td><td><code>uname -m</code></td></tr><tr><td>Kernel Version</td><td><code>kernel</code></td><td><code>uname -r</code></td><td><code>uname -r</code></td></tr><tr><td>FQDN</td><td><code>hostname</code></td><td><code>hostname -s</code>, then DNS</td><td><code>hostname -s</code>, then DNS</td></tr><tr><td>CPU Count</td><td><code>cpu</code></td><td><code>/proc/cpuinfo</code></td><td><code>sysctl hw.logicalcpu</code></td></tr><tr><td>Service Manager</td><td><code>init</code></td><td>the init process</td><td><code>launchd</code></td></tr><tr><td>Package Manager</td><td><code>package_mgr</code></td><td>the manager of the family on <code>PATH</code></td><td><code>brew</code>, <code>port</code></td></tr><tr><td>Interfaces</td><td><code>network</code></td><td><code>/sys/class/net</code>, <code>ip addr</code></td><td><code>ifconfig</code></td></tr><tr><td>Primary Interface</td><td><code>network</code></td><td><code>ip route</code></td><td><code>netstat -rn</code></td></tr><tr><td>Routes</td><td><code>network</code></td><td><code>ip route</code></td><td><code>netstat -rn</code></td></tr><tr><td>Containerized</td><td><code>virtualization</code></td><td>Ohai&#x27;s container cascade</td><td>Ohai&#x27;s cascade</td></tr></tbody></table>
+<table><thead><tr><th>Fact</th><th>gohai collector</th><th>Linux reads</th></tr></thead><tbody><tr><td>Architecture</td><td><code>kernel</code></td><td><code>uname -m</code></td></tr><tr><td>Kernel Version</td><td><code>kernel</code></td><td><code>uname -r</code></td></tr><tr><td>FQDN</td><td><code>hostname</code></td><td><code>hostname -s</code>, then DNS</td></tr><tr><td>CPU Count</td><td><code>cpu</code></td><td><code>/proc/cpuinfo</code></td></tr><tr><td>Service Manager</td><td><code>init</code></td><td>the init process</td></tr><tr><td>Package Manager</td><td><code>package_mgr</code></td><td>the manager of the family on <code>PATH</code></td></tr><tr><td>Interfaces</td><td><code>network</code></td><td><code>/sys/class/net</code>, <code>ip addr</code></td></tr><tr><td>Primary Interface</td><td><code>network</code></td><td><code>ip route</code></td></tr><tr><td>Routes</td><td><code>network</code></td><td><code>ip route</code></td></tr><tr><td>Containerized</td><td><code>virtualization</code></td><td>Ohai&#x27;s container cascade</td></tr></tbody></table>
 <p>A collector error does not stop the agent. If a collector fails, the agent still
 publishes the facts that it collected. Thus <code>@fact.interface.primary</code> can be
 unavailable when route collection fails, but <code>@fact.hostname</code> and <code>@fact.arch</code>

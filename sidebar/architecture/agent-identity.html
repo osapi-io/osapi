@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -20,9 +20,8 @@ enrollment gives cryptographic trust between the agents and the controller.</p>
 <li class=""><strong>Machine ID.</strong> A permanent identifier, which the agent reads through gohai&#x27;s
 <code>machine_id</code> collector. On Linux it is the first of these files that has an
 ID, in lowercase: <code>/etc/machine-id</code>, <code>/var/lib/dbus/machine-id</code> and
-<code>/sys/class/dmi/id/product_uuid</code>. On macOS it is the <code>IOPlatformUUID</code> that
-<code>ioreg</code> gives. It is the registry key. It does not change when the hostname
-changes.</li>
+<code>/sys/class/dmi/id/product_uuid</code>. It is the registry key. It does not change
+when the hostname changes.</li>
 <li class=""><strong>Hostname.</strong> A display name from the OS or from the <code>agent.hostname</code> config.
 It can change. Use it to target hosts and to read the output.</li>
 </ul>

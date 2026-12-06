@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Service management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/services/service-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Service management | OSAPI"><meta data-rh="true" name="description" content="osapi reads the systemd services of each host. It deploys, removes, starts,"><meta data-rh="true" property="og:description" content="osapi reads the systemd services of each host. It deploys, removes, starts,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/services/service-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/services/service-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/services/service-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Service management","item":"https://osapi-io.github.io/osapi/sidebar/features/services/service-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -31,7 +31,7 @@ state (such as <code>running</code>, <code>exited</code> or <code>dead</code>), 
 description. Get reads one service from the same list, by its name with
 <code>.service</code> or without it. A service that systemd has not loaded, such as one
 that is stopped and disabled, is not in the list and is not found
-(osapi-io/gohai#321). A Mac has no systemd, and reports skipped.</p>
+(osapi-io/gohai#321).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-services-that-osapi-deploys">The services that osapi deploys<a href="#the-services-that-osapi-deploys" class="hash-link" aria-label="Direct link to The services that osapi deploys" title="Direct link to The services that osapi deploys" translate="no">​</a></h3>
 <p>osapi writes and acts on its own services only. The unit file of each is
 <code>/etc/systemd/system/osapi-&lt;name&gt;.service</code>, and osapi keeps a record of each

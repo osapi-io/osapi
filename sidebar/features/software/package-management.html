@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/software/package-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package management | OSAPI"><meta data-rh="true" name="description" content="osapi reads the packages installed on each host, and installs and removes them"><meta data-rh="true" property="og:description" content="osapi reads the packages installed on each host, and installs and removes them"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Package management","item":"https://osapi-io.github.io/osapi/sidebar/features/software/package-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -23,10 +23,9 @@ the updates that the package index has, and the refresh of the index.</li>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">How it works<a href="#how-it-works" class="hash-link" aria-label="Direct link to How it works" title="Direct link to How it works" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="list-and-get">List and get<a href="#list-and-get" class="hash-link" aria-label="Direct link to List and get" title="Direct link to List and get" translate="no">​</a></h3>
 <p>gohai reads the installed packages on every platform: <code>dpkg-query</code> on the Debian
-family, <code>rpm</code> on the other Linux families, and Homebrew on macOS. Each package
-has its name, version, architecture, package database, summary and installed
-size. Get reads one package from the same list. A package that is not installed
-is not found.</p>
+family, and <code>rpm</code> on the other Linux families. Each package has its name,
+version, architecture, package database, summary and installed size. Get reads
+one package from the same list. A package that is not installed is not found.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="install-and-remove">Install and remove<a href="#install-and-remove" class="hash-link" aria-label="Direct link to Install and remove" title="Direct link to Install and remove" translate="no">​</a></h3>
 <p><code>apt-get install</code> and <code>apt-get remove</code> run on the Debian family only. Install
 takes an optional <code>version</code>, such as <code>--version 8.5.0-2ubuntu10</code>; with none, it

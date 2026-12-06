@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.51ba01c4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
@@ -97,11 +97,11 @@ granted step and call.</p>
 <p>Use: When the behavior requires one with declared calls, and its provider runs
 some of them.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="platformplatformdebian-build"><code>Platform(PlatformDebian, build)</code><a href="#platformplatformdebian-build" class="hash-link" aria-label="Direct link to platformplatformdebian-build" title="Direct link to platformplatformdebian-build" translate="no">​</a></h3>
-<p>Builds the provider on that platform: a distribution, darwin, or linux for each
-Linux host without its own. On another platform, the methods report skipped. Use
-a constant: PlatformDebian, PlatformSUSE, PlatformDarwin or PlatformLinux. dsl
-behavior validate refuses a name outside KnownPlatforms, here and in On,
-RunsOnPlatform and OnPlatform.</p>
+<p>Builds the provider on that platform: a distribution, or linux for each Linux
+host without its own. On another platform, the methods report skipped. Use a
+constant: PlatformDebian, PlatformSUSE or PlatformLinux. dsl behavior validate
+refuses a name outside KnownPlatforms, here and in On, RunsOnPlatform and
+OnPlatform.</p>
 <p>Use: One time for each platform that the behavior supports.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rootprogram-args"><code>Root(program, args...)</code><a href="#rootprogram-args" class="hash-link" aria-label="Direct link to rootprogram-args" title="Direct link to rootprogram-args" translate="no">​</a></h3>
 <p>Declares one program that the providers run as root, and the exact shape of its
@@ -147,11 +147,9 @@ and the integration test look for none.</p>
 <p>Use: For each program that does not need root. AnyProgram only for a behavior
 that runs the program its caller names, such as command.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="runsonplatformplatform-programs"><code>RunsOnPlatform(platform, programs...)</code><a href="#runsonplatformplatform-programs" class="hash-link" aria-label="Direct link to runsonplatformplatform-programs" title="Direct link to runsonplatformplatform-programs" translate="no">​</a></h3>
-<p>Lists the programs that the providers run as the agent on one platform only.
-linux is each platform that is not darwin. The agent and the integration test
-ask for them on that platform only.</p>
-<p>Use: For a program that only one platform has, such as vm_stat or sw_vers on
-darwin.</p>
+<p>Lists the programs that the providers run as the agent on one platform only. The
+agent and the integration test ask for them on that platform only.</p>
+<p>Use: For a program that only one platform has, such as dpkg-query on debian.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="privilegedname-fn"><code>Privileged(name, fn)</code><a href="#privilegedname-fn" class="hash-link" aria-label="Direct link to privilegedname-fn" title="Direct link to privilegedname-fn" translate="no">​</a></h3>
 <p>Declares a privileged step: fn, func(ctx context.Context, h host.Host, in In)
 (Out, error), runs as root on the input after its checks pass. The rule: each
@@ -239,16 +237,15 @@ behavior writes. Writes names each file that the root program writes itself, not
 through a daemon; the transient unit of the call opens its directory in a host
 that is read-only else. Needs names the capabilities that the root program
 needs, the only ones in the bounding set of its unit. As runs the program as a
-user of the host, not as root, with no capability; only a unit of systemd
-changes the user, so validate refuses As on a call of macOS, and refuses
-As(&quot;root&quot;). Stdin lets the call read data on its standard input, such as a
-secret; the broker gives standard input to no other call. MaxRuntime is the
-longest that the call runs, 5 minutes when it is not set; the unit of the call
-stops after it. Relaxes turns off settings of the sandbox of the unit of this
-call only; validate refuses ProtectSystem and NoNewPrivileges on a call that is
-not RootEquivalent. RootEquivalent marks a call that no shape makes safe: the
-page of the behavior says so. A RootEquivalent call still has an exact shape,
-which the probes test.</p>
+user of the host, not as root, with no capability; validate refuses As(&quot;root&quot;).
+Stdin lets the call read data on its standard input, such as a secret; the
+broker gives standard input to no other call. MaxRuntime is the longest that the
+call runs, 5 minutes when it is not set; the unit of the call stops after it.
+Relaxes turns off settings of the sandbox of the unit of this call only;
+validate refuses ProtectSystem and NoNewPrivileges on a call that is not
+RootEquivalent. RootEquivalent marks a call that no shape makes safe: the page
+of the behavior says so. A RootEquivalent call still has an exact shape, which
+the probes test.</p>
 <p>Use: Reads for a program such as update-ca-certificates, which reads hooks and
 certificates. Writes and Needs for a program such as useradd, which writes
 /etc/passwd and gives the new home to the user. As in place of Needs for a
@@ -324,7 +321,7 @@ them on a live host. dsl behavior validate refuses it with no reason.</p>
 behavior.PlatformDebian. Elsewhere it reports skipped, and its examples run only
 with the providers that serve it.</p>
 <p>Use: When one method cannot run where the others do: a hostname read works on
-macOS, but its update runs only on debian.</p>
+each Linux host, but its update runs only on debian.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rootprogram-args-rootcallcall-and-runsprogram-on-a-method"><code>`.Root(program, args...)`, `.RootCall(call)` and `.Runs(program...)` on a method</code><a href="#rootprogram-args-rootcallcall-and-runsprogram-on-a-method" class="hash-link" aria-label="Direct link to rootprogram-args-rootcallcall-and-runsprogram-on-a-method" title="Direct link to rootprogram-args-rootcallcall-and-runsprogram-on-a-method" translate="no">​</a></h3>
 <p>Calls and programs only this method runs, as root or as the agent. A host needs
 them only where the method runs, so the agent&#x27;s startup check and the
@@ -434,9 +431,8 @@ in the lab by hand, and say how in the definition.</p>
 <p>On the live host of the integration test, puts the target&#x27;s value of fact in the
 input&#x27;s field, by its JSON name, in place of the example&#x27;s value. The provider
 tests keep the example&#x27;s value. FactInterface is the target&#x27;s primary interface,
-FactAdminGroup root or wheel on macOS, FactUser root, FactPID 1, FactSSHService
-ssh on the Debian family or else sshd, and FactSSHUnit that service with
-.service.</p>
+FactAdminGroup root, FactUser root, FactPID 1, FactSSHService ssh on the Debian
+family or else sshd, and FactSSHUnit that service with .service.</p>
 <p>Use: For a read example whose item the fake host has but a real host names
 differently, such as eth0. A unit gate checks that the field exists and is a
 string or an int.</p>
@@ -465,7 +461,7 @@ stop, and make the content real, such as a unit file whose ExecStart exists. Run
 it against the lab with go test -tags integration before you push.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-host-a-provider-gets">The host a provider gets<a href="#the-host-a-provider-gets" class="hash-link" aria-label="Direct link to The host a provider gets" title="Direct link to The host a provider gets" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hplatform-hcontainer-hhostname"><code>h.Platform, h.Container, h.Hostname</code><a href="#hplatform-hcontainer-hhostname" class="hash-link" aria-label="Direct link to hplatform-hcontainer-hhostname" title="Direct link to hplatform-hcontainer-hhostname" translate="no">​</a></h3>
-<p>The platform of the agent as gohai names it, such as debian or darwin; whether
+<p>The platform of the agent as gohai names it, such as debian or fedora; whether
 the agent runs in a container; and its hostname. The tests build the provider
 once for each platform that the behavior declares, with behaviortest.Hostname.</p>
 <p>Use: To choose what a builder returns. A builder that cannot manage the host,
@@ -555,9 +551,9 @@ and a logger that discards.</p>
 a span does not carry.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hlistenicmp"><code>h.ListenICMP</code><a href="#hlistenicmp" class="hash-link" aria-label="Direct link to hlistenicmp" title="Direct link to hlistenicmp" translate="no">​</a></h3>
 <p>Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux
-gives one to each group in net.ipv4.ping_group_range, and macOS to each user.
-The tests give a socket where a loopback address answers each echo request at
-once, and each other address answers none.</p>
+gives one to each group in net.ipv4.ping_group_range. The tests give a socket
+where a loopback address answers each echo request at once, and each other
+address answers none.</p>
 <p>Use: To send ICMP echo requests, as connectivity does. Never a raw socket, a
 root call or the ping program.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="calls-in-a-provider">Calls in a provider<a href="#calls-in-a-provider" class="hash-link" aria-label="Direct link to Calls in a provider" title="Direct link to Calls in a provider" translate="no">​</a></h2>
@@ -753,39 +749,36 @@ it with platform.NewWith(h.Sources()).</p>
 /etc/arch-release, /etc/debian_version, /etc/enterprise-release,
 /etc/exherbo-release, /etc/f5-release, /etc/gentoo-release, /etc/os-release,
 /etc/redhat-release, /etc/slackware-version, /etc/system-release,
-/usr/lib/os-release, Prints for uname -m. On darwin: Prints for sw_vers; sysctl
--n hw.optional.arm64; uname -m. With content, it reads more under those paths.
-gohai collector get --name platform shows it in full; platform is its package.</p>
+/usr/lib/os-release, Prints for uname -m. With content, it reads more under
+those paths. gohai collector get --name platform shows it in full; platform is
+its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hostname-1"><code>hostname</code><a href="#hostname-1" class="hash-link" aria-label="Direct link to hostname-1" title="Direct link to hostname-1" translate="no">​</a></h3>
 <p>Returns name, machine_name, fqdn, domain. Build it with
 hostname.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for
 /proc/sys/kernel/hostname, Prints for hostname; hostname -s. On rhel: Exists for
-/proc/sys/kernel/hostname, Prints for hostname; hostname -s. On darwin: Exists
-for /proc/sys/kernel/hostname, Prints for hostname; hostname -s. With content,
-it reads more under those paths. gohai collector get --name hostname shows it in
+/proc/sys/kernel/hostname, Prints for hostname; hostname -s. With content, it
+reads more under those paths. gohai collector get --name hostname shows it in
 full; hostname is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="kernel"><code>kernel</code><a href="#kernel" class="hash-link" aria-label="Direct link to kernel" title="Direct link to kernel" translate="no">​</a></h3>
 <p>Returns name, release, version, machine, processor, os, rosetta_translated.
 Build it with kernel.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for
-/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. On darwin:
-Prints for sysctl -n kern.ostype kern.osrelease kern.version hw.machine. With
+/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. With
 content, it reads more under those paths. gohai collector get --name kernel
 shows it in full; kernel is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="kernel_modules"><code>kernel_modules</code><a href="#kernel_modules" class="hash-link" aria-label="Direct link to kernel_modules" title="Direct link to kernel_modules" translate="no">​</a></h3>
 <p>Returns modules. Build it with kernelmodules.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/modules. On rhel:
-Exists for /proc/modules. On darwin: Prints for kextstat -k -l. With content, it
-reads more under those paths. gohai collector get --name kernel_modules shows it
-in full; kernelmodules is its package.</p>
+Exists for /proc/modules. With content, it reads more under those paths. gohai
+collector get --name kernel_modules shows it in full; kernelmodules is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="uptime"><code>uptime</code><a href="#uptime" class="hash-link" aria-label="Direct link to uptime" title="Direct link to uptime" translate="no">​</a></h3>
 <p>Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
 uptime.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/uptime. On rhel:
-Exists for /proc/uptime. On darwin: Prints for sysctl -n kern.boottime. With
-content, it reads more under those paths. gohai collector get --name uptime
-shows it in full; uptime is its package.</p>
+Exists for /proc/uptime. With content, it reads more under those paths. gohai
+collector get --name uptime shows it in full; uptime is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="virtualization"><code>virtualization</code><a href="#virtualization" class="hash-link" aria-label="Direct link to virtualization" title="Direct link to virtualization" translate="no">​</a></h3>
 <p>Returns system, role, systems, hypervisor_host. Build it with
 virtualization.NewWith(h.Sources()).</p>
@@ -805,20 +798,16 @@ virtualization.NewWith(h.Sources()).</p>
 /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
 /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v &quot;$1&quot; sh docker; sh
 -c command -v &quot;$1&quot; sh nova; sh -c command -v &quot;$1&quot; sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. On darwin: Exists for
-/Applications/VMware Fusion.app, Prints for ioreg -n pci1ab8,4000; sh -c command
--v &quot;$1&quot; sh VBoxManage; sh -c command -v &quot;$1&quot; sh docker; sh -c command -v &quot;$1&quot; sh
-prlctl; sysctl -n kern.hv_vmm_present; system_profiler SPHardwareDataType. With
-content, it reads more under those paths. gohai collector get --name
-virtualization shows it in full; virtualization is its package.</p>
+--container; systemd-detect-virt --vm. With content, it reads more under those
+paths. gohai collector get --name virtualization shows it in full;
+virtualization is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="machine_id"><code>machine_id</code><a href="#machine_id" class="hash-link" aria-label="Direct link to machine_id" title="Direct link to machine_id" translate="no">​</a></h3>
 <p>Returns id, source. Build it with machineid.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/machine-id,
 /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On rhel: Exists for
-/etc/machine-id, /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On
-darwin: Prints for ioreg -rd1 -c IOPlatformExpertDevice. With content, it reads
-more under those paths. gohai collector get --name machine_id shows it in full;
-machineid is its package.</p>
+/etc/machine-id, /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. With
+content, it reads more under those paths. gohai collector get --name machine_id
+shows it in full; machineid is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cpu"><code>cpu</code><a href="#cpu" class="hash-link" aria-label="Direct link to cpu" title="Direct link to cpu" translate="no">​</a></h3>
 <p>Returns count, sockets, cores, model_name, vendor_id, family, model_id,
 stepping, speed, cache_size, flags, caches, numa_nodes, numa_nodes_count,
@@ -827,15 +816,13 @@ mhz_max, mhz_min, mhz_dynamic, bogomips, opmodes, byte_order, address_sizes,
 virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
 Build it with cpu.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/cpuinfo. On rhel:
-Exists for /proc/cpuinfo. On darwin: Prints for sysctl -n hw.logicalcpu. With
-content, it reads more under those paths. gohai collector get --name cpu shows
-it in full; cpu is its package.</p>
+Exists for /proc/cpuinfo. With content, it reads more under those paths. gohai
+collector get --name cpu shows it in full; cpu is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="load"><code>load</code><a href="#load" class="hash-link" aria-label="Direct link to load" title="Direct link to load" translate="no">​</a></h3>
 <p>Returns one, five, fifteen. Build it with load.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/loadavg. On rhel:
-Exists for /proc/loadavg. On darwin: Prints for sysctl -n vm.loadavg. With
-content, it reads more under those paths. gohai collector get --name load shows
-it in full; load is its package.</p>
+Exists for /proc/loadavg. With content, it reads more under those paths. gohai
+collector get --name load shows it in full; load is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="memory"><code>memory</code><a href="#memory" class="hash-link" aria-label="Direct link to memory" title="Direct link to memory" translate="no">​</a></h3>
 <p>Returns total, available, used, used_percent, free, active, inactive,
 active_anon, inactive_anon, active_file, inactive_file, unevictable, wired,
@@ -846,122 +833,107 @@ bounce, anon_pages, shmem, direct_map, commit_limit, committed_as,
 vmalloc_total, vmalloc_used, vmalloc_chunk, hugepages, swap. Build it with
 memory.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/meminfo. On rhel:
-Exists for /proc/meminfo. On darwin: Prints for sysctl -n hw.memsize. With
-content, it reads more under those paths. gohai collector get --name memory
-shows it in full; memory is its package.</p>
+Exists for /proc/meminfo. With content, it reads more under those paths. gohai
+collector get --name memory shows it in full; memory is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="filesystem"><code>filesystem</code><a href="#filesystem" class="hash-link" aria-label="Direct link to filesystem" title="Direct link to filesystem" translate="no">​</a></h3>
 <p>Returns mounts, unmounted, zfs_datasets. Build it with
 filesystem.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/mounts. On rhel:
-Exists for /proc/mounts. On darwin: Prints for df -ki; mount. With content, it
-reads more under those paths. gohai collector get --name filesystem shows it in
-full; filesystem is its package.</p>
+Exists for /proc/mounts. With content, it reads more under those paths. gohai
+collector get --name filesystem shows it in full; filesystem is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="disk"><code>disk</code><a href="#disk" class="hash-link" aria-label="Direct link to disk" title="Direct link to disk" translate="no">​</a></h3>
 <p>Returns devices. Build it with disk.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/diskstats. On
-rhel: Exists for /proc/diskstats. On darwin: Prints for ioreg -r -c
-IOBlockStorageDriver -d 2 -l -w0. With content, it reads more under those paths.
+rhel: Exists for /proc/diskstats. With content, it reads more under those paths.
 gohai collector get --name disk shows it in full; disk is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="network"><code>network</code><a href="#network" class="hash-link" aria-label="Direct link to network" title="Direct link to network" translate="no">​</a></h3>
 <p>Returns interfaces, routes, neighbours, default_interface, default_gateway,
 default_inet6_interface, default_inet6_gateway. Build it with
 network.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/class/net. On
-rhel: Exists for /sys/class/net. On darwin: Prints for ifconfig -a -v; netstat
--ibdnW; netstat -rn. With content, it reads more under those paths. gohai
-collector get --name network shows it in full; network is its package.</p>
+rhel: Exists for /sys/class/net. With content, it reads more under those paths.
+gohai collector get --name network shows it in full; network is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="process"><code>process</code><a href="#process" class="hash-link" aria-label="Direct link to process" title="Direct link to process" translate="no">​</a></h3>
 <p>Returns count, processes. Build it with process.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc. On rhel: Exists
-for /proc. On darwin: Prints for ps -ax -o
-pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=; ps -ax -o
-pid=,ucomm=; ps -ax -ww -o pid=,args=. With content, it reads more under those
-paths. gohai collector get --name process shows it in full; process is its
-package.</p>
+for /proc. With content, it reads more under those paths. gohai collector get
+--name process shows it in full; process is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="users"><code>users</code><a href="#users" class="hash-link" aria-label="Direct link to users" title="Direct link to users" translate="no">​</a></h3>
 <p>Returns passwd, group, current_user. Build it with users.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/group,
 /etc/passwd, /etc/shadow, Prints for id -u; id -un. On rhel: Exists for
-/etc/group, /etc/passwd, /etc/shadow, Prints for id -u; id -un. On darwin:
-Exists for /etc/group, /etc/passwd, /etc/shadow, Prints for dscl . -list /Groups
-PrimaryGroupID; dscl . -list /Users AuthenticationAuthority; dscl . -list /Users
-UniqueID; id -u; id -un. With content, it reads more under those paths. gohai
-collector get --name users shows it in full; users is its package.</p>
+/etc/group, /etc/passwd, /etc/shadow, Prints for id -u; id -un. With content, it
+reads more under those paths. gohai collector get --name users shows it in full;
+users is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sessions"><code>sessions</code><a href="#sessions" class="hash-link" aria-label="Direct link to sessions" title="Direct link to sessions" translate="no">​</a></h3>
 <p>Returns logged_in. Build it with sessions.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for loginctl --no-pager
 --no-legend --no-ask-password list-sessions. On rhel: Prints for loginctl
---no-pager --no-legend --no-ask-password list-sessions. On darwin: Exists for
-/var/run/utmpx. With content, it reads more under those paths. gohai collector
-get --name sessions shows it in full; sessions is its package.</p>
+--no-pager --no-legend --no-ask-password list-sessions. With content, it reads
+more under those paths. gohai collector get --name sessions shows it in full;
+sessions is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="timezone"><code>timezone</code><a href="#timezone" class="hash-link" aria-label="Direct link to timezone" title="Direct link to timezone" translate="no">​</a></h3>
 <p>Returns name, abbrev, offset. Build it with timezone.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/localtime,
 /etc/sysconfig/clock, /etc/timezone. On rhel: Exists for /etc/localtime,
-/etc/sysconfig/clock, /etc/timezone. On darwin: Exists for /etc/localtime. With
-content, it reads more under those paths. gohai collector get --name timezone
-shows it in full; timezone is its package.</p>
+/etc/sysconfig/clock, /etc/timezone. With content, it reads more under those
+paths. gohai collector get --name timezone shows it in full; timezone is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dns"><code>dns</code><a href="#dns" class="hash-link" aria-label="Direct link to dns" title="Direct link to dns" translate="no">​</a></h3>
 <p>Returns nameservers, search, options, interfaces, global. Build it with
 dns.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/resolv.conf,
 /run/systemd/resolve, Prints for resolvectl dns; resolvectl domain. On rhel:
 Exists for /etc/resolv.conf, /run/systemd/resolve, Prints for resolvectl dns;
-resolvectl domain. On darwin: Exists for /etc/resolv.conf, Prints for scutil
---dns. With content, it reads more under those paths. gohai collector get --name
-dns shows it in full; dns is its package.</p>
+resolvectl domain. With content, it reads more under those paths. gohai
+collector get --name dns shows it in full; dns is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="root_group"><code>root_group</code><a href="#root_group" class="hash-link" aria-label="Direct link to root_group" title="Direct link to root_group" translate="no">​</a></h3>
 <p>Returns name. Build it with rootgroup.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/passwd. On rhel:
-Exists for /etc/passwd. On darwin: Exists for /etc/passwd. With content, it
-reads more under those paths. gohai collector get --name root_group shows it in
-full; rootgroup is its package.</p>
+Exists for /etc/passwd. With content, it reads more under those paths. gohai
+collector get --name root_group shows it in full; rootgroup is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="shells"><code>shells</code><a href="#shells" class="hash-link" aria-label="Direct link to shells" title="Direct link to shells" translate="no">​</a></h3>
 <p>Returns paths. Build it with shells.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/shells. On rhel:
-Exists for /etc/shells. On darwin: Exists for /etc/shells. With content, it
-reads more under those paths. gohai collector get --name shells shows it in
-full; shells is its package.</p>
+Exists for /etc/shells. With content, it reads more under those paths. gohai
+collector get --name shells shows it in full; shells is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fips"><code>fips</code><a href="#fips" class="hash-link" aria-label="Direct link to fips" title="Direct link to fips" translate="no">​</a></h3>
 <p>Returns kernel, policy. Build it with fips.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for
 /etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On rhel: Exists for
-/etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On darwin: nothing.
-With content, it reads more under those paths. gohai collector get --name fips
-shows it in full; fips is its package.</p>
+/etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. With content, it
+reads more under those paths. gohai collector get --name fips shows it in full;
+fips is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="os_release"><code>os_release</code><a href="#os_release" class="hash-link" aria-label="Direct link to os_release" title="Direct link to os_release" translate="no">​</a></h3>
 <p>Returns id, id_like, name, pretty_name, version, version_id, version_codename,
 build_id, variant, variant_id, home_url, support_url, bug_report_url, extra.
 Build it with osrelease.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/os-release,
 /usr/lib/os-release. On rhel: Exists for /etc/os-release, /usr/lib/os-release.
-On darwin: nothing. With content, it reads more under those paths. gohai
-collector get --name os_release shows it in full; osrelease is its package.</p>
+With content, it reads more under those paths. gohai collector get --name
+os_release shows it in full; osrelease is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lsb"><code>lsb</code><a href="#lsb" class="hash-link" aria-label="Direct link to lsb" title="Direct link to lsb" translate="no">​</a></h3>
 <p>Returns id, release, codename, description. Build it with
 lsb.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for lsb_release -a. On
-rhel: Prints for lsb_release -a. On darwin: nothing. With content, it reads more
-under those paths. gohai collector get --name lsb shows it in full; lsb is its
-package.</p>
+rhel: Prints for lsb_release -a. With content, it reads more under those paths.
+gohai collector get --name lsb shows it in full; lsb is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="init"><code>init</code><a href="#init" class="hash-link" aria-label="Direct link to init" title="Direct link to init" translate="no">​</a></h3>
 <p>Returns name. Build it with initd.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/1/comm. On rhel:
-Exists for /proc/1/comm. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name init shows it in full; initd is its
-package.</p>
+Exists for /proc/1/comm. With content, it reads more under those paths. gohai
+collector get --name init shows it in full; initd is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="shard"><code>shard</code><a href="#shard" class="hash-link" aria-label="Direct link to shard" title="Direct link to shard" translate="no">​</a></h3>
 <p>Returns seed, inputs. Build it with shard.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: nothing. On rhel: nothing. On
-darwin: nothing. With content, it reads more under those paths. gohai collector
-get --name shard shows it in full; shard is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: nothing. On rhel: nothing. With
+content, it reads more under those paths. gohai collector get --name shard shows
+it in full; shard is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="package_mgr"><code>package_mgr</code><a href="#package_mgr" class="hash-link" aria-label="Direct link to package_mgr" title="Direct link to package_mgr" translate="no">​</a></h3>
 <p>Returns name, path. Build it with packagemgr.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for sh -c command -v apt;
 sh -c command -v apt-get. On rhel: Prints for sh -c command -v dnf; sh -c
-command -v yum. On darwin: Prints for sh -c command -v brew; sh -c command -v
-port. With content, it reads more under those paths. gohai collector get --name
-package_mgr shows it in full; packagemgr is its package.</p>
+command -v yum. With content, it reads more under those paths. gohai collector
+get --name package_mgr shows it in full; packagemgr is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gce"><code>gce</code><a href="#gce" class="hash-link" aria-label="Direct link to gce" title="Direct link to gce" translate="no">​</a></h3>
 <p>Returns id, name, hostname, cpu_platform, type, image_id, description, tags,
 preemptible, automatic_restart, on_host_maintenance, maintenance_event, zone,
@@ -1019,9 +991,8 @@ the host.</p>
 <p>Returns public_ip, private_ip. Build it with linode.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/apt/sources.list,
 /etc/apt/sources.list.d. On rhel: Exists for /etc/apt/sources.list,
-/etc/apt/sources.list.d. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name linode shows it in full; linode is its
-package.</p>
+/etc/apt/sources.list.d. With content, it reads more under those paths. gohai
+collector get --name linode shows it in full; linode is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="openstack"><code>openstack</code><a href="#openstack" class="hash-link" aria-label="Direct link to openstack" title="Direct link to openstack" translate="no">​</a></h3>
 <p>Returns id, type, hostname, local_hostname, public_hostname, zone, local_ipv4,
 public_ipv4, security_groups, image_id, kernel_id, ramdisk_id, reservation_id,
@@ -1061,61 +1032,52 @@ dmi.NewWith(h.Sources()).</p>
 /sys/class/dmi/id/product_name, /sys/class/dmi/id/product_serial,
 /sys/class/dmi/id/product_sku, /sys/class/dmi/id/product_uuid,
 /sys/class/dmi/id/product_version, /sys/class/dmi/id/sys_vendor,
-/sys/firmware/devicetree/base. On darwin: nothing. With content, it reads more
-under those paths. gohai collector get --name dmi shows it in full; dmi is its
-package.</p>
+/sys/firmware/devicetree/base. With content, it reads more under those paths.
+gohai collector get --name dmi shows it in full; dmi is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gpu"><code>gpu</code><a href="#gpu" class="hash-link" aria-label="Direct link to gpu" title="Direct link to gpu" translate="no">​</a></h3>
 <p>Returns cards. Build it with gpu.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/class/drm. On
-rhel: Exists for /sys/class/drm. On darwin: Prints for system_profiler
-SPDisplaysDataType -json. With content, it reads more under those paths. gohai
-collector get --name gpu shows it in full; gpu is its package.</p>
+rhel: Exists for /sys/class/drm. With content, it reads more under those paths.
+gohai collector get --name gpu shows it in full; gpu is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pci"><code>pci</code><a href="#pci" class="hash-link" aria-label="Direct link to pci" title="Direct link to pci" translate="no">​</a></h3>
 <p>Returns devices. Build it with pci.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/bus/pci/devices,
 /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
 /usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On rhel: Exists for
 /sys/bus/pci/devices, /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
-/usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On darwin: nothing. With
-content, it reads more under those paths. gohai collector get --name pci shows
-it in full; pci is its package.</p>
+/usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. With content, it reads more
+under those paths. gohai collector get --name pci shows it in full; pci is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="scsi"><code>scsi</code><a href="#scsi" class="hash-link" aria-label="Direct link to scsi" title="Direct link to scsi" translate="no">​</a></h3>
 <p>Returns devices. Build it with scsi.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for lsscsi. On rhel: Prints
-for lsscsi. On darwin: nothing. With content, it reads more under those paths.
-gohai collector get --name scsi shows it in full; scsi is its package.</p>
+for lsscsi. With content, it reads more under those paths. gohai collector get
+--name scsi shows it in full; scsi is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hardware"><code>hardware</code><a href="#hardware" class="hash-link" aria-label="Direct link to hardware" title="Direct link to hardware" translate="no">​</a></h3>
 <p>Returns machine_model, machine_name, serial_number, platform_uuid,
 provisioning_udid, cpu_type, chip_type, current_processor_speed,
 number_processors, packages, l2_cache_core, l3_cache, physical_memory,
 boot_rom_version, os_loader_version, smc_version_system, storage, battery,
 charger. Build it with hardware.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: nothing. On rhel: nothing. On
-darwin: Prints for system_profiler SPHardwareDataType -json; system_profiler
-SPPowerDataType -json; system_profiler SPStorageDataType -json. With content, it
-reads more under those paths. gohai collector get --name hardware shows it in
-full; hardware is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: nothing. On rhel: nothing. With
+content, it reads more under those paths. gohai collector get --name hardware
+shows it in full; hardware is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="block_device"><code>block_device</code><a href="#block_device" class="hash-link" aria-label="Direct link to block_device" title="Direct link to block_device" translate="no">​</a></h3>
 <p>Returns devices. Build it with blockdevice.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/block. On rhel:
-Exists for /sys/block. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name block_device shows it in full;
-blockdevice is its package.</p>
+Exists for /sys/block. With content, it reads more under those paths. gohai
+collector get --name block_device shows it in full; blockdevice is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="command"><code>command</code><a href="#command" class="hash-link" aria-label="Direct link to command" title="Direct link to command" translate="no">​</a></h3>
 <p>Returns ps. Build it with command.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for ps -ef. On rhel: Prints
-for ps -ef. On darwin: Prints for ps -ef. With content, it reads more under
-those paths. gohai collector get --name command shows it in full; command is its
-package.</p>
+for ps -ef. With content, it reads more under those paths. gohai collector get
+--name command shows it in full; command is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="docker"><code>docker</code><a href="#docker" class="hash-link" aria-label="Direct link to docker" title="Direct link to docker" translate="no">​</a></h3>
 <p>Returns version, containers, images. Build it with docker.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for docker images --format
 {{json .}}; docker ps -a --no-trunc --format
 {{json .}}; docker version --format
 {{.Server.Version}}. On rhel: Prints for docker images
---format {{json .}}; docker ps -a --no-trunc --format
-{{json .}}; docker version --format
-{{.Server.Version}}. On darwin: Prints for docker images
 --format {{json .}}; docker ps -a --no-trunc --format
 {{json .}}; docker version --format
 {{.Server.Version}}. With content, it reads more under those
@@ -1125,23 +1087,22 @@ package.</p>
 <p>Returns environment. Build it with grub2.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /boot/grub/grubenv,
 /boot/grub2/grubenv. On rhel: Exists for /boot/grub/grubenv,
-/boot/grub2/grubenv. On darwin: nothing. With content, it reads more under those
-paths. gohai collector get --name grub2 shows it in full; grub2 is its package.</p>
+/boot/grub2/grubenv. With content, it reads more under those paths. gohai
+collector get --name grub2 shows it in full; grub2 is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hostnamectl"><code>hostnamectl</code><a href="#hostnamectl" class="hash-link" aria-label="Direct link to hostnamectl" title="Direct link to hostnamectl" translate="no">​</a></h3>
 <p>Returns static_hostname, transient_hostname, icon_name, chassis, deployment,
 location, kernel_name, kernel_release, operating_system_pretty_name,
 operating_system_cpe_name, virtualization, hardware_vendor, hardware_model,
 firmware_version. Build it with hostnamectl.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for hostnamectl. On rhel:
-Prints for hostnamectl. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name hostnamectl shows it in full;
-hostnamectl is its package.</p>
+Prints for hostnamectl. With content, it reads more under those paths. gohai
+collector get --name hostnamectl shows it in full; hostnamectl is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="interrupts"><code>interrupts</code><a href="#interrupts" class="hash-link" aria-label="Direct link to interrupts" title="Direct link to interrupts" translate="no">​</a></h3>
 <p>Returns irqs. Build it with interrupts.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/interrupts. On
-rhel: Exists for /proc/interrupts. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name interrupts shows it in full;
-interrupts is its package.</p>
+rhel: Exists for /proc/interrupts. With content, it reads more under those
+paths. gohai collector get --name interrupts shows it in full; interrupts is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ipc"><code>ipc</code><a href="#ipc" class="hash-link" aria-label="Direct link to ipc" title="Direct link to ipc" translate="no">​</a></h3>
 <p>Returns sem, msg, shm. Build it with ipc.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for
@@ -1149,71 +1110,64 @@ interrupts is its package.</p>
 /proc/sys/kernel/sem, /proc/sys/kernel/shmall, /proc/sys/kernel/shmmax,
 /proc/sys/kernel/shmmni. On rhel: Exists for /proc/sys/kernel/msgmax,
 /proc/sys/kernel/msgmnb, /proc/sys/kernel/msgmni, /proc/sys/kernel/sem,
-/proc/sys/kernel/shmall, /proc/sys/kernel/shmmax, /proc/sys/kernel/shmmni. On
-darwin: nothing. With content, it reads more under those paths. gohai collector
-get --name ipc shows it in full; ipc is its package.</p>
+/proc/sys/kernel/shmall, /proc/sys/kernel/shmmax, /proc/sys/kernel/shmmni. With
+content, it reads more under those paths. gohai collector get --name ipc shows
+it in full; ipc is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="languages"><code>languages</code><a href="#languages" class="hash-link" aria-label="Direct link to languages" title="Direct link to languages" translate="no">​</a></h3>
 <p>Returns go, python, ruby, node, java, perl. Build it with
 languages.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for go version; java
 --version; node --version; perl --version; python3 --version; ruby --version. On
 rhel: Prints for go version; java --version; node --version; perl --version;
-python3 --version; ruby --version. On darwin: Prints for go version; java
---version; node --version; perl --version; python3 --version; ruby --version; sh
--c command -v java; sh -c command -v python3. With content, it reads more under
-those paths. gohai collector get --name languages shows it in full; languages is
-its package.</p>
+python3 --version; ruby --version. With content, it reads more under those
+paths. gohai collector get --name languages shows it in full; languages is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="libvirt"><code>libvirt</code><a href="#libvirt" class="hash-link" aria-label="Direct link to libvirt" title="Direct link to libvirt" translate="no">​</a></h3>
 <p>Returns uri, version, domains. Build it with libvirt.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for virsh -c qemu:///system
 list --all; virsh -c qemu:///system uri; virsh -c qemu:///system version. On
 rhel: Prints for virsh -c qemu:///system list --all; virsh -c qemu:///system
-uri; virsh -c qemu:///system version. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name libvirt shows it in full;
-libvirt is its package.</p>
+uri; virsh -c qemu:///system version. With content, it reads more under those
+paths. gohai collector get --name libvirt shows it in full; libvirt is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="livepatch"><code>livepatch</code><a href="#livepatch" class="hash-link" aria-label="Direct link to livepatch" title="Direct link to livepatch" translate="no">​</a></h3>
 <p>Returns patches. Build it with livepatch.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/kernel/livepatch.
-On rhel: Exists for /sys/kernel/livepatch. On darwin: nothing. With content, it
-reads more under those paths. gohai collector get --name livepatch shows it in
-full; livepatch is its package.</p>
+On rhel: Exists for /sys/kernel/livepatch. With content, it reads more under
+those paths. gohai collector get --name livepatch shows it in full; livepatch is
+its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="mdadm"><code>mdadm</code><a href="#mdadm" class="hash-link" aria-label="Direct link to mdadm" title="Direct link to mdadm" translate="no">​</a></h3>
 <p>Returns arrays. Build it with mdadm.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/mdstat. On rhel:
-Exists for /proc/mdstat. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name mdadm shows it in full; mdadm is its
-package.</p>
+Exists for /proc/mdstat. With content, it reads more under those paths. gohai
+collector get --name mdadm shows it in full; mdadm is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="packages"><code>packages</code><a href="#packages" class="hash-link" aria-label="Direct link to packages" title="Direct link to packages" translate="no">​</a></h3>
 <p>Returns packages. Build it with packages.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for dpkg-query -W
 -f=${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\t${binary:Summary}\t${Installed-Size}\n.
 On rhel: Prints for rpm -qa --qf
 %{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SUMMARY}\t%{SIZE}\n.
-On darwin: Exists for /opt/homebrew/bin/brew, /usr/local/bin/brew, Prints for
-brew list --cask --versions; brew list --formula --versions. With content, it
-reads more under those paths. gohai collector get --name packages shows it in
-full; packages is its package.</p>
+With content, it reads more under those paths. gohai collector get --name
+packages shows it in full; packages is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rpm"><code>rpm</code><a href="#rpm" class="hash-link" aria-label="Direct link to rpm" title="Direct link to rpm" translate="no">​</a></h3>
 <p>Returns macros. Build it with rpm.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for rpm --showrc. On rhel:
-Prints for rpm --showrc. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name rpm shows it in full; rpm is its
-package.</p>
+Prints for rpm --showrc. With content, it reads more under those paths. gohai
+collector get --name rpm shows it in full; rpm is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="selinux"><code>selinux</code><a href="#selinux" class="hash-link" aria-label="Direct link to selinux" title="Direct link to selinux" translate="no">​</a></h3>
 <p>Returns status, current_mode, config_mode, policy_version,
 max_kernel_policy_version, loaded_policy_name. Build it with
 selinux.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name selinux shows it in full; selinux is its
-package.</p>
+/sys/fs/selinux/enforce. With content, it reads more under those paths. gohai
+collector get --name selinux shows it in full; selinux is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="services"><code>services</code><a href="#services" class="hash-link" aria-label="Direct link to services" title="Direct link to services" translate="no">​</a></h3>
 <p>Returns services. Build it with services.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /run/systemd/system. On
-rhel: Exists for /run/systemd/system. On darwin: Prints for launchctl print
-system. With content, it reads more under those paths. gohai collector get
---name services shows it in full; services is its package.</p>
+rhel: Exists for /run/systemd/system. With content, it reads more under those
+paths. gohai collector get --name services shows it in full; services is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ssh"><code>ssh</code><a href="#ssh" class="hash-link" aria-label="Direct link to ssh" title="Direct link to ssh" translate="no">​</a></h3>
 <p>Returns keys, authorized_keys. Build it with ssh.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/passwd,
@@ -1221,61 +1175,51 @@ system. With content, it reads more under those paths. gohai collector get
 /etc/ssh/ssh_host_rsa_key.pub, Prints for getent passwd; sshd -T. On rhel:
 Exists for /etc/passwd, /etc/ssh/ssh_host_ecdsa_key.pub,
 /etc/ssh/ssh_host_ed25519_key.pub, /etc/ssh/ssh_host_rsa_key.pub, Prints for
-getent passwd; sshd -T. On darwin: Exists for /etc/ssh/ssh_host_ecdsa_key.pub,
-/etc/ssh/ssh_host_ed25519_key.pub, /etc/ssh/ssh_host_rsa_key.pub, Prints for
-dscl . -list /Users NFSHomeDirectory; sshd -T. With content, it reads more under
-those paths. gohai collector get --name ssh shows it in full; ssh is its
-package.</p>
+getent passwd; sshd -T. With content, it reads more under those paths. gohai
+collector get --name ssh shows it in full; ssh is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sysconf"><code>sysconf</code><a href="#sysconf" class="hash-link" aria-label="Direct link to sysconf" title="Direct link to sysconf" translate="no">​</a></h3>
 <p>Returns clk_tck, pagesize, nprocessors_conf, nprocessors_onln. Build it with
 sysconf.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for getconf CLK_TCK;
 getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. On rhel:
 Prints for getconf CLK_TCK; getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf
-_NPROCESSORS_ONLN. On darwin: Prints for getconf CLK_TCK; getconf PAGESIZE;
-getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. With content, it reads
-more under those paths. gohai collector get --name sysconf shows it in full;
-sysconf is its package.</p>
+_NPROCESSORS_ONLN. With content, it reads more under those paths. gohai
+collector get --name sysconf shows it in full; sysconf is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sysctl"><code>sysctl</code><a href="#sysctl" class="hash-link" aria-label="Direct link to sysctl" title="Direct link to sysctl" translate="no">​</a></h3>
 <p>Returns params. Build it with sysctl.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for sysctl -a. On rhel:
-Prints for sysctl -a. On darwin: Prints for sysctl -a. With content, it reads
-more under those paths. gohai collector get --name sysctl shows it in full;
-sysctl is its package.</p>
+Prints for sysctl -a. With content, it reads more under those paths. gohai
+collector get --name sysctl shows it in full; sysctl is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="systemd_paths"><code>systemd_paths</code><a href="#systemd_paths" class="hash-link" aria-label="Direct link to systemd_paths" title="Direct link to systemd_paths" translate="no">​</a></h3>
 <p>Returns paths. Build it with systemdpaths.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for systemd-path. On rhel:
-Prints for systemd-path. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name systemd_paths shows it in full;
-systemdpaths is its package.</p>
+Prints for systemd-path. With content, it reads more under those paths. gohai
+collector get --name systemd_paths shows it in full; systemdpaths is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="tc"><code>tc</code><a href="#tc" class="hash-link" aria-label="Direct link to tc" title="Direct link to tc" translate="no">​</a></h3>
 <p>Returns interfaces. Build it with tc.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for tc -s qdisc show. On
-rhel: Prints for tc -s qdisc show. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name tc shows it in full; tc is
-its package.</p>
+rhel: Prints for tc -s qdisc show. With content, it reads more under those
+paths. gohai collector get --name tc shows it in full; tc is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="virtualbox"><code>virtualbox</code><a href="#virtualbox" class="hash-link" aria-label="Direct link to virtualbox" title="Direct link to virtualbox" translate="no">​</a></h3>
 <p>Returns version, revision, guest_additions_version, guest_additions_revision,
 language_id. Build it with virtualbox.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for VBoxControl
 guestproperty enumerate. On rhel: Prints for VBoxControl guestproperty
-enumerate. On darwin: Prints for VBoxControl guestproperty enumerate. With
-content, it reads more under those paths. gohai collector get --name virtualbox
-shows it in full; virtualbox is its package.</p>
+enumerate. With content, it reads more under those paths. gohai collector get
+--name virtualbox shows it in full; virtualbox is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="vmware"><code>vmware</code><a href="#vmware" class="hash-link" aria-label="Direct link to vmware" title="Direct link to vmware" translate="no">​</a></h3>
 <p>Returns version, hosttime, speed, session_id, balloon, swap, mem_limit, mem_res,
 cpu_res, cpu_limit, upgrade_status, timesync_status, host_type, host_version.
 Build it with vmware.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/scsi/scsi, Prints
 for vmware-toolbox-cmd -v. On rhel: Exists for /proc/scsi/scsi, Prints for
-vmware-toolbox-cmd -v. On darwin: Prints for vmware-toolbox-cmd -v. With
-content, it reads more under those paths. gohai collector get --name vmware
-shows it in full; vmware is its package.</p>
+vmware-toolbox-cmd -v. With content, it reads more under those paths. gohai
+collector get --name vmware shows it in full; vmware is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="zpools"><code>zpools</code><a href="#zpools" class="hash-link" aria-label="Direct link to zpools" title="Direct link to zpools" translate="no">​</a></h3>
 <p>Returns pools. Build it with zpools.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. On rhel: Prints for zpool list -H -o
-name,size,alloc,free,health,altroot. On darwin: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. With content, it reads more under those
 paths. gohai collector get --name zpools shows it in full; zpools is its
 package.</p>
@@ -1287,12 +1231,9 @@ package.</p>
 /etc/pki/ca-trust/source/anchors, /etc/pki/ca-trust/source/blacklist,
 /etc/pki/ca-trust/source/blocklist, /usr/share/pki/ca-trust-source,
 /usr/share/pki/ca-trust-source/blacklist,
-/usr/share/pki/ca-trust-source/blocklist. On darwin: Prints for security
-find-certificate -a -p /Library/Keychains/System.keychain; security
-find-certificate -a -p
-/System/Library/Keychains/SystemRootCertificates.keychain. With content, it
-reads more under those paths. gohai collector get --name ca_certificates shows
-it in full; cacertificates is its package.</p>
+/usr/share/pki/ca-trust-source/blocklist. With content, it reads more under
+those paths. gohai collector get --name ca_certificates shows it in full;
+cacertificates is its package.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-for-values">Types for values<a href="#types-for-values" class="hash-link" aria-label="Direct link to Types for values" title="Direct link to Types for values" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesaddressfamily"><code>types.AddressFamily</code><a href="#typesaddressfamily" class="hash-link" aria-label="Direct link to typesaddressfamily" title="Direct link to typesaddressfamily" translate="no">​</a></h3>
 <p>AddressFamily is the IP address family of an interface. Values: inet, inet6,
