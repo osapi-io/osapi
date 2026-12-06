@@ -392,12 +392,17 @@ workstation, each check gives only a warning.
 itself, on an ICMP datagram socket, as `osapi`. It runs no `ping` program. Thus
 `connectivity` needs no root, no capability and no entry in the enabled list.
 
-Linux gives an ICMP datagram socket to each group in
+Linux gives an ICMP datagram socket only to a group in
 `net.ipv4.ping_group_range`. The `50-default.conf` file of systemd sets it to
-`0 2147483647`, which is each group. When the kernel refuses the socket, the
-ping fails, and its error names `net.ipv4.ping_group_range`. osapi does not
-change the parameter, and does not use root for a ping. macOS gives an ICMP
-datagram socket to each user.
+`0 2147483647`, which is each group, on Debian, Fedora and openSUSE. Ubuntu
+keeps the kernel default, `1 0`, which is no group. Thus
+`osapi agent service install` checks the range. When the range does not hold the
+group of `osapi`, it writes `/etc/sysctl.d/60-osapi-ping.conf` with the smallest
+range that holds the range and the group, and applies it. It never makes a range
+smaller. `osapi agent service uninstall` removes the file, puts back the range
+from before, and applies the files of sysctl again. When the kernel refuses the
+socket, the ping fails, and its error names `net.ipv4.ping_group_range`. osapi
+does not use root for a ping. macOS gives an ICMP datagram socket to each user.
 
 ## What this page does not cover
 

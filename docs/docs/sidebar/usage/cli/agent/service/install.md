@@ -10,7 +10,11 @@ as the osapi user, and the socket and the service of the root broker. Then it
 starts them, and waits up to a minute for the join. After the join, the host
 keeps its keys and its NATS user in agent.pki.key_dir, and each start at boot
 reads them: the join string is used one time. --privileged writes the enabled
-list of the broker, as osapi agent privileged enable does.
+list of the broker, as osapi agent privileged enable does. On Linux, when
+net.ipv4.ping_group_range does not hold the group of osapi, it writes
+/etc/sysctl.d/60-osapi-ping.conf with the smallest range that holds the range
+and the group, and applies it: the agent pings on an ICMP datagram socket, with
+no root. It never makes the range smaller.
 
 ```bash
 osapi agent service install [flags]

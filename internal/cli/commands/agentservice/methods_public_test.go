@@ -75,6 +75,10 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 		"id -g ":                   "998\n",
 		"getent group osapi-admin": "osapi-admin:x:997:\n",
 	}
+	// The kernel default of the range of ping, which holds no group.
+	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv4", 0o755))
+	s.Require().NoError(avfs.WriteFile(s.fs, "/proc/sys/net/ipv4/ping_group_range",
+		[]byte("1\t0\n"), 0o644))
 }
 
 // deps are root's on goos, with a join that arrives when joined.
@@ -168,6 +172,12 @@ func (s *MethodsPublicTestSuite) read(
 func (s *MethodsPublicTestSuite) TestInstall() {
 	ctx := context.Background()
 
+	s.Run("linux: a range of ping that cannot be read stops the install", func() {
+		s.Require().NoError(s.fs.Remove("/proc/sys/net/ipv4/ping_group_range"))
+		_, err := agentservice.Install(ctx, s.deps("linux", true),
+			agentservice.InstallInput{Join: join})
+		s.ErrorContains(err, "read /proc/sys/net/ipv4/ping_group_range")
+	})
 	s.Run("linux: the accounts, the config, the units, the broker and the join", func() {
 		s.fail = []string{"getent"}
 		got, err := agentservice.Install(ctx, s.deps("linux", true), agentservice.InstallInput{
@@ -206,11 +216,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			"makedir /var/lib/osapi/agent 711 999:998",
 			"makedir /var/lib/osapi/agent/pki 2750 999:997",
 			"makedir /var/lib/osapi/privileged 711 0:0",
+			"sysctl -p /etc/sysctl.d/60-osapi-ping.conf",
 			"systemctl daemon-reload",
 			"systemctl enable --now osapi-privileged.socket",
 			"systemctl enable osapi-rescue-boot",
 			"systemctl enable --now osapi-agent",
 		}, s.ran)
+		s.Contains(s.read(agentservice.PingFile),
+			"# Before: 1 0\nnet.ipv4.ping_group_range = 998 998\n")
 		boot := s.read("/etc/systemd/system/osapi-rescue-boot.service")
 		s.Contains(boot, "Type=oneshot")
 		s.Contains(boot, "Before=osapi-agent.service")
@@ -625,6 +638,14 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			"launchctl bootout system/io.osapi.agent",
 			"launchctl bootout system/io.osapi.privileged",
 		}, s.ran)
+	})
+	s.Run("linux: the range of ping that install wrote goes, and its error stops", func() {
+		write(agentservice.PingFile)
+		s.fail = []string{"sysctl --system"}
+		got, err := agentservice.Uninstall(ctx, s.deps("linux", true),
+			agentservice.UninstallInput{})
+		s.ErrorContains(err, "sysctl --system: failed")
+		s.Equal([]string{agentservice.PingFile}, got.Removed)
 	})
 	s.Run("a unit that cannot be removed is the error", func() {
 		write("/etc/systemd/system/osapi-agent.service")

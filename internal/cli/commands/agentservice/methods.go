@@ -59,9 +59,10 @@ var ErrPlatform = errors.New("osapi installs a service on Linux (systemd) and ma
 var ErrExists = errors.New("the config file exists: --force replaces it")
 
 // Install makes the users and the groups of the agent, writes the config
-// with the join string, the directories of its state, the units of the
-// agent and of the root broker, and the enabled list, starts the two, and
-// waits for the join.
+// with the join string, the directories of its state, on Linux the range of
+// ping that holds the group of the agent, the units of the agent and of the
+// root broker, and the enabled list, starts the two, and waits for the
+// join.
 func Install(
 	ctx context.Context,
 	d Deps,
@@ -109,6 +110,11 @@ func Install(
 	if err := stateDirs(ctx, d, p, keyDir); err != nil {
 		return InstallOutput{}, err
 	}
+	if !p.darwin {
+		if err := pingRange(ctx, d, p); err != nil {
+			return InstallOutput{}, err
+		}
+	}
 	if err := writeEnabled(d, in.Privileged); err != nil {
 		return InstallOutput{}, err
 	}
@@ -144,8 +150,9 @@ func Install(
 	return out, nil
 }
 
-// Uninstall stops the service and removes its unit, and with Purge the
-// config file and agent.pki.key_dir.
+// Uninstall stops the service and removes its unit and, on Linux, the
+// range of ping that install wrote, and with Purge the config file and
+// agent.pki.key_dir.
 func Uninstall(
 	ctx context.Context,
 	d Deps,
@@ -164,6 +171,15 @@ func Uninstall(
 		_ = d.Run(ctx, c[0], c[1:]...)
 	}
 	out := UninstallOutput{Removed: []string{}}
+	if !p.darwin {
+		removed, err := unpingRange(ctx, d)
+		if removed != "" {
+			out.Removed = append(out.Removed, removed)
+		}
+		if err != nil {
+			return out, err
+		}
+	}
 	unitFiles, _ := units(p, "", "", 0, nil)
 	var files []string
 	for _, f := range unitFiles {

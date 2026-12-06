@@ -23,6 +23,8 @@ package host_test
 import (
 	"context"
 	"errors"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 
@@ -79,14 +81,21 @@ func (s *HostPublicTestSuite) TestSources() {
 	s.False(host.FromGohai(context.Background()), "a command of a provider is not gohai's")
 }
 
-// TestListenICMP opens an ICMP datagram socket as the user of the test,
-// which Linux allows to each group in net.ipv4.ping_group_range, and macOS
-// to each user.
+// TestListenICMP opens an ICMP datagram socket as the user of the test.
+// macOS gives one to each user. Linux gives one only to a group in
+// net.ipv4.ping_group_range, and the kernel default, "1 0", which Ubuntu
+// keeps, gives none. Thus a refusal on Linux is a pass, when the error is
+// the refusal of the kernel.
 func (s *HostPublicTestSuite) TestListenICMP() {
 	for _, network := range []string{"udp4", "udp6"} {
 		s.Run(network, func() {
 			c, err := host.ListenICMP(network)
-			s.Require().NoError(err)
+			if err != nil {
+				s.Equal("linux", runtime.GOOS)
+				s.True(errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM), err)
+
+				return
+			}
 			s.NoError(c.Close())
 		})
 	}

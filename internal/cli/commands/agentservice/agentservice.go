@@ -45,7 +45,11 @@ var Group = command.Register(command.Define(
 			"minute for the join. After the join, the host keeps its keys and its NATS\n"+
 			"user in agent.pki.key_dir, and each start at boot reads them: the join\n"+
 			"string is used one time. --privileged writes the enabled list of the\n"+
-			"broker, as osapi agent privileged enable does.").
+			"broker, as osapi agent privileged enable does. On Linux, when\n"+
+			"net.ipv4.ping_group_range does not hold the group of osapi, it writes\n"+
+			"/etc/sysctl.d/60-osapi-ping.conf with the smallest range that holds the\n"+
+			"range and the group, and applies it: the agent pings on an ICMP datagram\n"+
+			"socket, with no root. It never makes the range smaller.").
 		Example("--join 'tls://nats.example.com:4222?creds=...&fp=SHA256%3A...&ns=osapi&token=osapi_jt_...'").
 		Example("--join 'tls://nats.example.com:4222?creds=...' --privileged sysctl,hostname").
 		Prints(sampleInstall).
@@ -61,7 +65,9 @@ var Group = command.Register(command.Define(
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop the agent's service and remove it").
 		Long("Run this as root on the host. It stops the service and removes its unit\n"+
-			"or launch daemon. With --purge it also removes the config file and the\n"+
+			"or launch daemon. On Linux it removes /etc/sysctl.d/60-osapi-ping.conf,\n"+
+			"puts back the range of ping from before the install, and applies the\n"+
+			"files of sysctl again. With --purge it also removes the config file and the\n"+
 			"keys in agent.pki.key_dir: then the host is new to osapi. To join it\n"+
 			"again, delete its admission with osapi client admission delete, then\n"+
 			"give it a new join string. The controller refuses a join that replaces\n"+

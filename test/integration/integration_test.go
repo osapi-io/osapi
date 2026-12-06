@@ -27,15 +27,18 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -497,22 +500,47 @@ func skipWriteOp(
 // runPrepared runs the tests on a target that prepare made ready, when the
 // write examples run, and puts back what prepare changed after them. A
 // prepare that fails stops the run: each test would fail for what is
-// missing, not for what it tests.
+// missing, not for what it tests. The target is put back on each way that
+// the run ends: the end of the tests, SIGINT or SIGTERM, and a minute before
+// the -timeout of go test, which ends the process with no defer.
 func runPrepared(
 	m *testing.M,
 ) int {
 	if !prepareWrites() {
 		return m.Run()
 	}
+	var once sync.Once
+	var putErr error
+	putBack := func() { once.Do(func() { putErr = unprepare() }) }
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	go func() {
+		if sig, ok := <-signals; ok {
+			fmt.Fprintf(os.Stderr, "%v: put back the target\n", sig)
+			putBack()
+			os.Exit(1)
+		}
+	}()
+	if f := flag.Lookup("test.timeout"); f != nil {
+		if d, err := time.ParseDuration(f.Value.String()); err == nil && d > 2*time.Minute {
+			t := time.AfterFunc(d-time.Minute, func() {
+				fmt.Fprintln(os.Stderr, "the -timeout is near: put back the target")
+				putBack()
+			})
+			defer t.Stop()
+		}
+	}
 	if err := prepare(); err != nil {
 		fmt.Fprintf(os.Stderr, "prepare the target: %v\n", err)
-		_ = unprepare()
+		putBack()
 
 		return 1
 	}
 	code := m.Run()
-	if err := unprepare(); err != nil {
-		fmt.Fprintf(os.Stderr, "put back the target: %v\n", err)
+	putBack()
+	if putErr != nil {
+		fmt.Fprintf(os.Stderr, "put back the target: %v\n", putErr)
 		code = 1
 	}
 

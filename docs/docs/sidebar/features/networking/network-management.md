@@ -57,7 +57,8 @@ error. Ping changes nothing on the host, so it reports `changed: false`.
 
 The agent sends the requests itself, on an ICMP datagram socket, with no root
 and no `ping` program. On Linux, the group of the agent must be in
-`net.ipv4.ping_group_range`. systemd sets that parameter to each group.
+`net.ipv4.ping_group_range`. `osapi agent service install` widens the range to
+hold the group when it does not.
 [Least privilege](../../operate/secure/least-privilege.md#ping) tells more.
 
 The agent sends each request when the reply to the last one comes back, or after

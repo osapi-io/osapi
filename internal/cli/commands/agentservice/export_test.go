@@ -20,6 +20,8 @@
 
 package agentservice
 
+import "context"
+
 // SetDirCalls overrides the fchown and fchmod calls of MakeDir for testing.
 func SetDirCalls(
 	chown func(fd int, uid int, gid int) error,
@@ -32,3 +34,14 @@ func SetDirCalls(
 func ResetDirCalls() {
 	fchown, fchmod = defaultFchown, defaultFchmod
 }
+
+// PingRange puts the group of the agent on Linux in the range of ping.
+func PingRange(
+	ctx context.Context,
+	d Deps,
+) error {
+	return pingRange(ctx, d, platform{user: "osapi"})
+}
+
+// UnpingRange removes the range of ping that install wrote.
+var UnpingRange = unpingRange
