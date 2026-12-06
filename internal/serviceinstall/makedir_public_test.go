@@ -339,6 +339,16 @@ func (s *MakedirPublicTestSuite) TestReadFile() {
 			wantErr: "it must be a directory, not a link",
 		},
 		{
+			name: "when the file is larger than MaxRead it is refused",
+			setup: func(dir string) string {
+				s.Require().NoError(os.WriteFile(filepath.Join(dir, "controller.creds"),
+					make([]byte, serviceinstall.MaxRead+1), 0o600))
+
+				return dir
+			},
+			wantErr: "it is larger than",
+		},
+		{
 			name: "when the file is a directory it cannot be read",
 			setup: func(dir string) string {
 				s.Require().NoError(os.Mkdir(filepath.Join(dir, "controller.creds"), 0o700))

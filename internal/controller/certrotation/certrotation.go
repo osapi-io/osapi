@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/serviceinstall"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -154,9 +156,22 @@ func (r *Rotation) trusted(
 	return pki.CertRecord{}
 }
 
+// readTLS is the content of file in the directory of the NATS certificate.
+// The NATS user can write that directory, so a link in the place of a file
+// must not make the controller read a file of its own: it reads only a
+// regular file, through no link, of a limited size.
+func readTLS(
+	ctx context.Context,
+	file string,
+) ([]byte, error) {
+	return serviceinstall.ReadFile(ctx, filepath.Dir(file), filepath.Base(file))
+}
+
 // current is the PEM certificate that the server serves now.
-func (r *Rotation) current() ([]byte, error) {
-	data, err := os.ReadFile(r.cfg.Source.CertFile)
+func (r *Rotation) current(
+	ctx context.Context,
+) ([]byte, error) {
+	data, err := readTLS(ctx, r.cfg.Source.CertFile)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"read %s: rotate it on the host of the NATS server: %w",
@@ -185,7 +200,7 @@ func (r *Rotation) Start(
 	}
 	rec = r.trusted(rec)
 	if !rec.Rotating() {
-		current, err := r.current()
+		current, err := r.current(ctx)
 		if err != nil {
 			return Status{}, err
 		}
@@ -193,7 +208,7 @@ func (r *Rotation) Start(
 		if err := makeCert(certFile, keyFile); err != nil {
 			return Status{}, fmt.Errorf("make the next certificate: %w", err)
 		}
-		next, err := os.ReadFile(certFile)
+		next, err := readTLS(ctx, certFile)
 		if err != nil {
 			return Status{}, fmt.Errorf("read the next certificate: %w", err)
 		}
@@ -224,7 +239,7 @@ func (r *Rotation) Status(
 	}
 	rec = r.trusted(rec)
 	if len(rec.Current) == 0 {
-		current, err := r.current()
+		current, err := r.current(ctx)
 		if err != nil {
 			return Status{}, err
 		}
@@ -331,7 +346,7 @@ func (r *Rotation) Step(
 			}
 		}
 	}
-	if err := r.promote(next); err != nil {
+	if err := r.promote(ctx, next); err != nil {
 		return false, err
 	}
 	done := pki.CertRecord{Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Next}
@@ -351,12 +366,13 @@ func (r *Rotation) Step(
 // switch that stopped between them finds the next key in place, and
 // renames only the certificate.
 func (r *Rotation) promote(
+	ctx context.Context,
 	next string,
 ) error {
 	certFile, keyFile := NextFiles(r.cfg.Source)
-	data, err := os.ReadFile(certFile)
+	data, err := readTLS(ctx, certFile)
 	if errors.Is(err, os.ErrNotExist) {
-		current, cerr := r.current()
+		current, cerr := r.current(ctx)
 		if cerr == nil && pki.CertFingerprint(current) == next {
 			return nil
 		}
@@ -370,7 +386,7 @@ func (r *Rotation) promote(
 				"and the record has %s", pki.CertFingerprint(data), next)
 	}
 	if err := os.Rename(keyFile, r.cfg.Source.KeyFile); err != nil {
-		if !errors.Is(err, os.ErrNotExist) || !pairs(certFile, r.cfg.Source.KeyFile) {
+		if !errors.Is(err, os.ErrNotExist) || !pairs(ctx, data, r.cfg.Source.KeyFile) {
 			return fmt.Errorf("switch to the next certificate: %w", err)
 		}
 	}
@@ -402,13 +418,18 @@ func (r *Rotation) Run(
 	}
 }
 
-// pairs is whether the certificate in certFile and the key in keyFile are
-// a pair.
+// pairs is whether the PEM certificate cert and the key in keyFile are a
+// pair.
 func pairs(
-	certFile string,
+	ctx context.Context,
+	cert []byte,
 	keyFile string,
 ) bool {
-	_, err := tls.LoadX509KeyPair(certFile, keyFile)
+	key, err := readTLS(ctx, keyFile)
+	if err != nil {
+		return false
+	}
+	_, err = tls.X509KeyPair(cert, key)
 
 	return err == nil
 }

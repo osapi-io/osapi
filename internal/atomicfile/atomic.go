@@ -24,6 +24,7 @@ package atomicfile
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -156,14 +157,21 @@ func write(
 	content []byte,
 	mode fs.FileMode,
 ) error {
+	var suffix [8]byte
+	_, _ = rand.Read(suffix[:])
 	tmpPath := fmt.Sprintf(
-		"%s.osapi-%d-%d",
+		"%s.osapi-%d-%d-%x",
 		path,
 		os.Getpid(),
 		tmpCounter.Add(1),
+		suffix,
 	)
 
-	tmp, err := vfs.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	// O_EXCL makes a new file, and does not follow a link that a different
+	// user put at the name in a directory that it can write, such as the
+	// directory of the NATS certificate. The random part of the name keeps
+	// such a user from guessing it.
+	tmp, err := vfs.OpenFile(tmpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return fmt.Errorf("create temp file %q: %w", tmpPath, err)
 	}
@@ -179,7 +187,9 @@ func write(
 		return fmt.Errorf("write temp file %q: %w", tmpPath, err)
 	}
 
-	if err := vfs.Chmod(tmpPath, mode); err != nil {
+	// The mode goes on the open file, not on the name, which a different
+	// user could replace with a link.
+	if err := tmp.Chmod(mode); err != nil {
 		cleanup()
 
 		return fmt.Errorf("set mode on %q: %w", tmpPath, err)

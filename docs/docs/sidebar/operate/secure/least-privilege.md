@@ -316,7 +316,8 @@ users:
   gives each new file the group `osapi-nats`, and the key has mode 0640, so NATS
   reads a key that the controller wrote. This lets the controller read and
   replace the key of NATS. It already decides which certificate each agent
-  trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant.
+  trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant. The
+  controller opens each file in `tls` with no link-following.
 
 These are the defaults of the config. Thus a command of the admin on the host,
 as root, finds each file with no config.

@@ -109,6 +109,17 @@ func (s *CertRotationPublicTestSuite) current() []byte {
 	return data
 }
 
+// link puts a link at file to a file of the controller with a secret in
+// it, as a different user that can write the directory of file could.
+func (s *CertRotationPublicTestSuite) link(
+	file string,
+) {
+	secret := filepath.Join(s.T().TempDir(), "secrets.key")
+	s.Require().NoError(os.WriteFile(secret, []byte("a secret of the controller"), 0o600))
+	_ = os.Remove(file)
+	s.Require().NoError(os.Symlink(secret, file))
+}
+
 // makeNext makes the next certificate in its files, and returns it.
 func (s *CertRotationPublicTestSuite) makeNext() []byte {
 	cert, key := certrotation.NextFiles(s.src)
@@ -279,6 +290,26 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		_, err := s.rotation(true).Start(context.Background())
 		s.ErrorContains(err, "rotate it on the host of the NATS server")
 	})
+	s.Run("when the certificate is a link, it does not read the file of the link", func() {
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		s.link(s.src.CertFile)
+		_, err := s.rotation(true).Start(context.Background())
+		s.ErrorContains(err, "not a link")
+	})
+	s.Run("when the next certificate is a link, it does not read the file of the link", func() {
+		old := certrotation.SetMakeCert(func(cert string, _ string) error {
+			s.link(cert)
+
+			return nil
+		})
+		defer func() { certrotation.SetMakeCert(old) }()
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		_, err := s.rotation(true).Start(context.Background())
+		s.ErrorContains(err, "read the next certificate")
+		s.ErrorContains(err, "not a link")
+	})
 	s.Run("when the next certificate is not made, it is an error", func() {
 		old := certrotation.SetMakeCert(func(string, string) error { return errBoom })
 		defer func() { certrotation.SetMakeCert(old) }()
@@ -440,6 +471,26 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
 		_, key := certrotation.NextFiles(s.src)
 		s.Require().NoError(os.Remove(key))
+		_, err := s.rotation(false).Step(context.Background())
+		s.ErrorContains(err, "switch to the next certificate")
+	})
+	s.Run("when the next certificate is a link, it does not switch", func() {
+		next := s.makeNext()
+		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+		cert, _ := certrotation.NextFiles(s.src)
+		s.link(cert)
+		_, err := s.rotation(false).Step(context.Background())
+		s.ErrorContains(err, "not a link")
+	})
+	s.Run("when the next key is gone and the key in place is a link, it is an error", func() {
+		next := s.makeNext()
+		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+		_, key := certrotation.NextFiles(s.src)
+		// The key in place is a link to the pair of the next certificate,
+		// which a switch that reads through the link would accept.
+		s.Require().NoError(os.Rename(key, key+".moved"))
+		s.Require().NoError(os.Remove(s.src.KeyFile))
+		s.Require().NoError(os.Symlink(key+".moved", s.src.KeyFile))
 		_, err := s.rotation(false).Step(context.Background())
 		s.ErrorContains(err, "switch to the next certificate")
 	})

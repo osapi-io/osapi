@@ -44,7 +44,7 @@ var (
 	defaultFchown  = unix.Fchown
 	defaultFchmod  = unix.Fchmod
 	defaultWrite   = func(f *os.File, data []byte) error { _, err := f.Write(data); return err }
-	defaultReadAll = func(f *os.File) ([]byte, error) { return io.ReadAll(f) }
+	defaultReadAll = func(f *os.File) ([]byte, error) { return io.ReadAll(io.LimitReader(f, MaxRead+1)) }
 )
 
 // MakeDir makes the directory dir, or keeps it when it is there, and sets
@@ -132,10 +132,15 @@ func WriteFile(
 	return nil
 }
 
+// MaxRead is the largest file that ReadFile reads: a key, a certificate or
+// credentials are a few KiB.
+const MaxRead = 1 << 20
+
 // ReadFile is the content of the file name in the directory dir, which a
-// different component owns: it opens dir and name with O_NOFOLLOW, so a
-// link in the place of either does not make root read a file that the
-// component could not, and it reads only a regular file.
+// different user can write: it opens dir and name with O_NOFOLLOW, so a
+// link in the place of either does not make the reader read a file that
+// the writer could not, and it reads only a regular file of MaxRead bytes
+// or fewer.
 func ReadFile(
 	_ context.Context,
 	dir string,
@@ -162,6 +167,9 @@ func ReadFile(
 	data, err := readAll(f)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	if len(data) > MaxRead {
+		return nil, fmt.Errorf("read %s: it is larger than %d bytes", path, MaxRead)
 	}
 
 	return data, nil

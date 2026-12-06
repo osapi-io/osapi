@@ -115,7 +115,7 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 		{
 			name: "the mode cannot be set",
 			setupFS: func() avfs.VFS {
-				return failfsFailing(avfs.FnChmod)
+				return failfsFailing(avfs.FnFileChmod)
 			},
 			content: []byte("listen 80\n"),
 			validateFunc: func(vfs avfs.VFS, err error) {
