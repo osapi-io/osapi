@@ -46,6 +46,16 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), sysctl.Behavior)
 }
 
+// TestUnitDevices: sysctl --system sets vm.mmap_min_addr, which needs
+// CAP_SYS_RAWIO. PrivateDevices=yes takes that capability, so the unit of a
+// step of sysctl does not set it.
+func (s *BehaviorPublicTestSuite) TestUnitDevices() {
+	unit := sysctl.Behavior.Unit(nil, []string{"CAP_SYS_RAWIO"})
+
+	s.Contains(unit, "PrivateDevices=no")
+	s.Contains(unit, "ProtectKernelTunables=no")
+}
+
 func TestBehaviorPublicTestSuite(
 	t *testing.T,
 ) {

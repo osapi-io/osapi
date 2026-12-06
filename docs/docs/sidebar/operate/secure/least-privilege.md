@@ -144,8 +144,10 @@ what the call or the step declares:
 | `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                             |
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
-`/proc/sys`. `package` turns off `ProtectSystem`, because `apt-get` and the
-scripts of a package write each file of the host. A setting that a behavior
+`/proc/sys`. It also turns off `PrivateDevices`: that setting removes
+`CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
+`vm.mmap_min_addr`. `package` turns off `ProtectSystem`, because `apt-get` and
+the scripts of a package write each file of the host. A setting that a behavior
 turns off applies only to the unit of one of its calls or steps, for that run.
 
 A step writes through a guard. The guard refuses each path that the step does

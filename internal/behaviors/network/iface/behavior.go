@@ -192,7 +192,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ifconfig", "netstat"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(
-		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))),
+		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))).
+		Needs("CAP_NET_ADMIN"),
 	behavior.Writes(netplan.Dir+"/osapi-*.yaml"),
 	behavior.Validator("mac_address", macRE.MatchString,
 		func(t rule.Target) { t.Pattern(macPattern) },

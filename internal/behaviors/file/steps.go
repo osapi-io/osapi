@@ -23,7 +23,9 @@ package file
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -68,12 +70,20 @@ func SumStep(
 	return sum(h, in.Path)
 }
 
-// sum is what SumStep reads, from the filesystem of h.
+// Writes are the paths that file writes, as path.Match patterns. The sum
+// step reads only these paths, as the write step writes only these.
+var Writes = []string{"*"}
+
+// sum is what SumStep reads, from the filesystem of h: only a path that
+// Writes holds, and a directory or a regular file, never a link.
 func sum(
 	h host.Host,
 	path string,
 ) (SumResult, error) {
-	info, err := h.FS.Stat(path)
+	if !inWrites(path) {
+		return SumResult{}, fmt.Errorf("%s: not a path that file writes", path)
+	}
+	info, err := h.FS.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return SumResult{}, nil
 	}
@@ -82,6 +92,9 @@ func sum(
 	}
 	if info.IsDir() {
 		return SumResult{Exists: true, Dir: true}, nil
+	}
+	if !info.Mode().IsRegular() {
+		return SumResult{}, fmt.Errorf("%s: not a regular file", path)
 	}
 	data, err := h.FS.ReadFile(path)
 	if err != nil {
@@ -102,4 +115,20 @@ func (l *linux) read(
 	}
 
 	return host.Escalate[SumResult](ctx, l.h, Behavior.Name, "sum", SumInput{Path: path})
+}
+
+// inWrites reports whether path matches a pattern of Writes.
+func inWrites(
+	path string,
+) bool {
+	for _, p := range Writes {
+		if p == "*" {
+			return true
+		}
+		if ok, _ := filepath.Match(p, path); ok {
+			return true
+		}
+	}
+
+	return false
 }
