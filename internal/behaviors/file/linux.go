@@ -130,19 +130,19 @@ func (l *linux) Undeploy(
 }
 
 // Status compares the file on the host with the record that managedfile
-// keeps of what osapi wrote. A directory is refused: osapi deploys files.
+// keeps of what osapi wrote. It reads the file only at a path that osapi
+// deployed: the sum step reads as root, and file get is a read that an
+// operator can call, so the hash of a file that osapi did not deploy, such
+// as /etc/shadow, never leaves the host. A directory is refused: osapi
+// deploys files. A deployed path that is now a directory has drifted.
 func (l *linux) Status(
 	ctx context.Context,
 	path string,
 ) (Status, error) {
-	now, err := l.read(ctx, path)
-	if err != nil {
-		return Status{}, fmt.Errorf("read %s: %w", path, err)
-	}
-	if now.Dir {
+	// The agent sees a directory without root.
+	if info, err := l.h.FS.Stat(path); err == nil && info.IsDir() {
 		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
 	}
-
 	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, l.files,
 		managedfile.GetInput{Path: path})
 	switch {
@@ -150,12 +150,19 @@ func (l *linux) Status(
 		return Status{Path: path, State: Unmanaged}, nil
 	case err != nil:
 		return Status{}, err
+	case record.Undeployed:
+		return Status{Path: path, State: Unmanaged}, nil
+	}
+
+	now, err := l.read(ctx, path)
+	if err != nil {
+		return Status{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	switch {
 	case record.PendingJob != "":
 		// A change that waits for the controller's confirm is not a drift:
 		// the file holds the pending version, or is gone for a removal.
 		return Status{Path: path, State: Pending, SHA256: now.SHA256}, nil
-	case record.Undeployed:
-		return Status{Path: path, State: Unmanaged}, nil
 	case !now.Exists:
 		return Status{Path: path, State: Missing}, nil
 	case now.SHA256 == record.SHA256:

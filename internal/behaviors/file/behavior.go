@@ -69,10 +69,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// BSD stat.
 	behavior.Platform(behavior.PlatformDarwin, newLinux),
 	// It writes the path its caller names.
-	behavior.Writes(Writes...),
+	behavior.Writes(writes...),
 	// Root writes the file, through these steps. A file at each path is
 	// root.
-	behavior.Options(managedfile.Steps(true, Writes...)...),
+	behavior.Options(managedfile.Steps(true, writes...)...),
 	// The write step writes each path, so the unit of a step has no
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),

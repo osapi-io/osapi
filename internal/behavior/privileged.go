@@ -68,6 +68,9 @@ type PrivilegedStep struct {
 	// Caps are the capabilities that the step needs as root, such as
 	// CAP_KILL.
 	Caps []string
+	// Relaxed are the settings of the sandbox that the unit of this step
+	// turns off, set with Relaxes, in addition to those of its behavior.
+	Relaxed []Relax
 	// RootEq marks a step that no check makes safe. The docs page of the
 	// behavior says so.
 	RootEq bool
@@ -207,6 +210,17 @@ func (s *PrivilegedStep) Needs(
 	caps ...string,
 ) *PrivilegedStep {
 	s.Caps = append(s.Caps, caps...)
+
+	return s
+}
+
+// Relaxes turns off settings of the sandbox of the transient unit of this
+// step only, such as PrivateDevices for sysctl --system. The other steps of
+// the behavior keep them.
+func (s *PrivilegedStep) Relaxes(
+	settings ...Relax,
+) *PrivilegedStep {
+	s.Relaxed = append(s.Relaxed, settings...)
 
 	return s
 }

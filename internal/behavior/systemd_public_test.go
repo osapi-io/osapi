@@ -44,11 +44,12 @@ func (s *SystemdPublicTestSuite) TearDownSubTest() {
 
 func (s *SystemdPublicTestSuite) TestUnit() {
 	tests := []struct {
-		name   string
-		b      *behavior.Behavior
-		writes []string
-		caps   []string
-		want   []string
+		name    string
+		b       *behavior.Behavior
+		writes  []string
+		caps    []string
+		relaxed []behavior.Relax
+		want    []string
 	}{
 		{
 			name: "when a call writes paths and needs capabilities",
@@ -80,6 +81,24 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 			},
 		},
 		{
+			name:    "when the step relaxes a setting that its behavior keeps",
+			b:       rootBehavior(),
+			relaxed: []behavior.Relax{behavior.PrivateDevices},
+			want: []string{
+				"ProtectSystem=strict",
+				"CapabilityBoundingSet=",
+				"NoNewPrivileges=yes",
+				"PrivateTmp=yes",
+				"ProtectHome=yes",
+				"PrivateDevices=no",
+				"ProtectKernelTunables=yes",
+				"ProtectKernelModules=yes",
+				"ProtectClock=yes",
+				"ProtectControlGroups=yes",
+				"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
+			},
+		},
+		{
 			name: "when the behavior relaxes ProtectSystem",
 			b: rootBehavior(behavior.Relaxes(behavior.ProtectSystem),
 				behavior.Root("docker", "ps").RootEquivalent()),
@@ -100,7 +119,7 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, tc.b.Unit(tc.writes, tc.caps))
+			s.Equal(tc.want, tc.b.Unit(tc.writes, tc.caps, tc.relaxed...))
 		})
 	}
 }
@@ -236,6 +255,30 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			name: "when ProtectSystem is off and nothing is RootEquivalent",
 			b:    rootBehavior(behavior.Relaxes(behavior.ProtectSystem)),
 			want: []string{"Relaxes(ProtectSystem) lets root write each file"},
+		},
+		{
+			name: "when a step relaxes a setting of the sandbox",
+			b:    rootBehavior(signalStep().Relaxes(behavior.PrivateDevices)),
+		},
+		{
+			name: "when a step relaxes a setting that a transient unit does not turn off",
+			b:    rootBehavior(signalStep().Relaxes("ProtectProc")),
+			want: []string{`the step signal relaxes "ProtectProc", which is not a setting`},
+		},
+		{
+			name: "when a step relaxes ProtectSystem and is not RootEquivalent",
+			b: rootBehavior(behavior.Privileged("signal", signal).
+				Describe("Send a signal").
+				Arg("pid", `[0-9]{1,10}`).
+				Arg("signal", `[A-Z]{1,8}`).
+				Arg("hash", `[a-z]{0,8}`).Secret().
+				Data("body", 4).
+				Arg("Plain", `[a-z]{0,4}`).
+				Writes("/run/x").
+				Relaxes(behavior.ProtectSystem)),
+			want: []string{
+				"the step signal relaxes ProtectSystem, which lets root write each file",
+			},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",

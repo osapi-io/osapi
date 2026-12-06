@@ -58,9 +58,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Options(steps()...),
 	// The apply step writes /proc/sys, which the sandbox of the agent keeps
 	// read-only.
-	// sysctl --system sets vm.mmap_min_addr, which needs CAP_SYS_RAWIO, and
-	// PrivateDevices=yes takes that capability from the unit.
-	behavior.Relaxes(behavior.ProtectKernelTunables, behavior.PrivateDevices),
+	behavior.Relaxes(behavior.ProtectKernelTunables),
 	// The conf files, in the default directory. behaviors.sysctl.dir can
 	// move them.
 	behavior.Writes(DefaultDir+"/osapi-*.conf"),

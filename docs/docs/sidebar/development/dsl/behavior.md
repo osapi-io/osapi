@@ -343,7 +343,7 @@ certificates. Writes and Needs for a program such as useradd, which writes
 /etc/passwd and gives the new home to the user. RootEquivalent for docker, a
 package manager, a user tool, or a service that a job names.
 
-### `.Arg(field, pattern), .Data(field, max), .Secret(), .Refuses(patterns...), .Writes(paths...), .Runs(programs...), .Needs(caps...), .MaxRuntime(d), .Read() and .RootEquivalent() on a step`
+### `.Arg(field, pattern), .Data(field, max), .Secret(), .Refuses(patterns...), .Writes(paths...), .Runs(programs...), .Needs(caps...), .Relaxes(settings...), .MaxRuntime(d), .Read() and .RootEquivalent() on a step`
 
 Arg is the check of a field by its JSON name: its value as text, or each value
 of a \[]string field, matches the whole pattern. Data is a field of data, such
@@ -351,10 +351,12 @@ as the content of a file, with only a length. Secret keeps the value of the last
 field out of the record. Refuses names path.Match patterns that no Arg may
 match. Writes names the paths that the step writes, Runs the programs that it
 runs as root, and Needs the capabilities that it needs, the only ones in the
-bounding set of its unit. MaxRuntime is the longest that the step runs, 5
-minutes when it is not set. Read marks a read step, which writes nothing and
-returns no secret, and which a read method may run. RootEquivalent marks a step
-that no check makes safe.
+bounding set of its unit. Relaxes turns off settings of the sandbox of the unit
+of this step only, as the option Relaxes does for each unit of the behavior;
+ProtectSystem needs RootEquivalent. MaxRuntime is the longest that the step
+runs, 5 minutes when it is not set. Read marks a read step, which writes nothing
+and returns no secret, and which a read method may run. RootEquivalent marks a
+step that no check makes safe.
 
 Use: On each step: an Arg or a Data for each field, and Writes for each path
 that it writes.

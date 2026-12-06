@@ -46,6 +46,7 @@ type stepDeclaration struct {
 	Writes  []string
 	Runs    []string
 	Caps    []string
+	Relaxed []Relax
 	RootEq  bool
 	Read    bool
 	Runtime time.Duration
@@ -72,6 +73,7 @@ func DeclarationsHash() string {
 				Writes:  s.WritePaths,
 				Runs:    s.RunsPrograms,
 				Caps:    s.Caps,
+				Relaxed: s.Relaxed,
 				RootEq:  s.RootEq,
 				Read:    s.ReadOnly,
 				Runtime: s.Runtime,

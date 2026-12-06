@@ -566,7 +566,7 @@ func PrivilegesGet(
 			Runs:           append([]string{}, s.RunsPrograms...),
 			Needs:          append([]string{}, s.Caps...),
 			Refuses:        append([]string{}, s.Refused...),
-			Unit:           g.From.Unit(s.WritePaths, s.Caps),
+			Unit:           g.From.Unit(s.WritePaths, s.Caps, s.Relaxed...),
 			Read:           s.ReadOnly,
 			RootEquivalent: s.RootEq,
 			Args:           []string{},

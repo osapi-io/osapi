@@ -88,13 +88,28 @@ func (s *BehaviorPublicTestSuite) TestStepCaps() {
 }
 
 // TestUnitDevices: sysctl --system sets vm.mmap_min_addr, which needs
-// CAP_SYS_RAWIO. PrivateDevices=yes takes that capability, so the unit of a
-// step of sysctl does not set it.
+// CAP_SYS_RAWIO, and PrivateDevices=yes takes that capability. Only the unit
+// of reload turns it off; the other steps keep the private /dev.
 func (s *BehaviorPublicTestSuite) TestUnitDevices() {
-	unit := sysctl.Behavior.Unit(nil, []string{"CAP_SYS_RAWIO"})
+	tests := []struct {
+		name string
+		step string
+		want string
+	}{
+		{name: "when the step is reload", step: "reload", want: "PrivateDevices=no"},
+		{name: "when the step is apply", step: "apply", want: "PrivateDevices=yes"},
+		{name: "when the step writes a conf file", step: "write", want: "PrivateDevices=yes"},
+	}
 
-	s.Contains(unit, "PrivateDevices=no")
-	s.Contains(unit, "ProtectKernelTunables=no")
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			step := sysctl.Behavior.PrivilegedStep(tt.step)
+			s.Require().NotNil(step)
+			unit := sysctl.Behavior.Unit(step.WritePaths, step.Caps, step.Relaxed...)
+			s.Contains(unit, tt.want)
+			s.Contains(unit, "ProtectKernelTunables=no")
+		})
+	}
 }
 
 func TestBehaviorPublicTestSuite(

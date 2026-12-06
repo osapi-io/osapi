@@ -75,12 +75,12 @@ func SumStep(
 	return sum(h, in.Path)
 }
 
-// Writes are the paths that file writes, as path.Match patterns. The sum
+// writes are the paths that file writes, as path.Match patterns. The sum
 // step reads only these paths, as the write step writes only these.
-var Writes = []string{"*"}
+var writes = []string{"*"}
 
 // sum is what SumStep reads, from the filesystem of h: only a path that
-// Writes holds, and a directory or a regular file, never a link.
+// writes holds, and a directory or a regular file, never a link.
 func sum(
 	h host.Host,
 	path string,
@@ -153,11 +153,11 @@ func (l *linux) read(
 	return host.Escalate[SumResult](ctx, l.h, Behavior.Name, "sum", SumInput{Path: path})
 }
 
-// inWrites reports whether path matches a pattern of Writes.
+// inWrites reports whether path matches a pattern of writes.
 func inWrites(
 	path string,
 ) bool {
-	for _, p := range Writes {
+	for _, p := range writes {
 		if p == "*" {
 			return true
 		}

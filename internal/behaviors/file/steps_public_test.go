@@ -36,8 +36,6 @@ import (
 
 type StepsPublicTestSuite struct {
 	suite.Suite
-
-	writes []string
 }
 
 // TestSumStepLarge: on the filesystem of a root step, which reads at most
@@ -68,15 +66,7 @@ func TestStepsPublicTestSuite(
 	suite.Run(t, new(StepsPublicTestSuite))
 }
 
-func (s *StepsPublicTestSuite) SetupSubTest() {
-	s.writes = file.Writes
-}
-
-func (s *StepsPublicTestSuite) TearDownSubTest() {
-	file.Writes = s.writes
-}
-
-// TestSumStep: the step reads only a path of Writes, and gives whether it is
+// TestSumStep: the step reads only a path that file writes, and gives whether it is
 // there, whether it is a directory, and the SHA-256 of a regular file.
 func (s *StepsPublicTestSuite) TestSumStep() {
 	content := []byte("x\n")
@@ -109,13 +99,13 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			wantErr: "/etc/osapi/link.conf: not a regular file",
 		},
 		{
-			name:    "when the path is not in Writes, the step refuses it",
+			name:    "when the path is not one that file writes, the step refuses it",
 			writes:  []string{"/etc/osapi/*.conf"},
 			path:    "/etc/shadow",
 			wantErr: "/etc/shadow: not a path that file writes",
 		},
 		{
-			name:   "when the path matches a pattern of Writes, the step reads it",
+			name:   "when the path matches a pattern that file writes, the step reads it",
 			writes: []string{"/etc/osapi/*.conf"},
 			path:   "/etc/osapi/a.conf",
 			want:   file.SumResult{Exists: true, SHA256: hex.EncodeToString(digest[:])},
@@ -125,7 +115,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.writes != nil {
-				file.Writes = tt.writes
+				defer file.SetWrites(tt.writes)()
 			}
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))

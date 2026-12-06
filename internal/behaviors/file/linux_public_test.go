@@ -25,6 +25,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -163,6 +165,7 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 		name      string
 		onDisk    string
 		dir       bool
+		noRead    bool
 		record    managedfile.Record
 		recordErr error
 		wantState string
@@ -200,6 +203,20 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Unmanaged,
 		},
 		{
+			name:      "when osapi did not deploy a root-only file, such as /etc/shadow, it does not read it",
+			onDisk:    "root:*:19000:0:99999:7:::\n",
+			noRead:    true,
+			recordErr: managedfile.ErrNotManaged,
+			wantState: file.Unmanaged,
+		},
+		{
+			name:      "when osapi undeployed a file that is still there, it does not read it",
+			onDisk:    "x\n",
+			noRead:    true,
+			record:    managedfile.Record{SHA256: "x", Undeployed: true},
+			wantState: file.Unmanaged,
+		},
+		{
 			name:    "when the path is a directory it is refused",
 			dir:     true,
 			wantErr: "/etc/a: a directory, not a file: invalid input",
@@ -228,7 +245,23 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			} else {
 				s.files.EXPECT().Read(gomock.Any(), "/etc/a").Return(tc.record, tc.recordErr)
 			}
-			got, err := file.NewLinux(s.objects, s.files, fs, "web-01", nil).
+			var vfs avfs.VFS = fs
+			if tc.noRead {
+				// A read of the file fails the test: the sum step reads as
+				// root, so a path that osapi did not deploy is never read.
+				broken := failfs.New(fs)
+				_ = broken.SetFailFunc(
+					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
+						if f == avfs.FnOpenFile || f == avfs.FnReadFile || f == avfs.FnLstat {
+							return errors.New("read as root")
+						}
+
+						return nil
+					},
+				)
+				vfs = broken
+			}
+			got, err := file.NewLinux(s.objects, s.files, vfs, "web-01", nil).
 				Status(context.Background(), "/etc/a")
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -237,6 +270,9 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tc.wantState, got.State)
+			if tc.wantState == file.Unmanaged {
+				s.Empty(got.SHA256)
+			}
 		})
 	}
 }

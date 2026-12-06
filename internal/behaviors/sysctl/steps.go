@@ -87,6 +87,10 @@ func steps() []behavior.Option {
 			Describe("Set each kernel parameter from the files again with sysctl --system").
 			Runs("sysctl").
 			Needs(sysctlCaps...).
+			// sysctl --system sets vm.mmap_min_addr, which needs
+			// CAP_SYS_RAWIO, and PrivateDevices=yes takes that capability
+			// from the unit. The other steps keep the private /dev.
+			Relaxes(behavior.PrivateDevices).
 			RootEquivalent(),
 	)
 }

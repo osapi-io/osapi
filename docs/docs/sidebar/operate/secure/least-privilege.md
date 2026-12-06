@@ -139,16 +139,17 @@ what the call or the step declares:
 | `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty |
 | `NoNewPrivileges=yes`                                                | always                                                            |
 | `PrivateTmp=yes`                                                     | always                                                            |
-| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior turns it off                           |
+| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off               |
 | `ProtectControlGroups=yes`                                           | always                                                            |
 | `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                             |
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
-`/proc/sys`. It also turns off `PrivateDevices`: that setting removes
-`CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
-`vm.mmap_min_addr`. `package` turns off `ProtectSystem`, because `apt-get` and
-the scripts of a package write each file of the host. A setting that a behavior
-turns off applies only to the unit of one of its calls or steps, for that run.
+`/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
+removes `CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
+`vm.mmap_min_addr`. The other steps of `sysctl` keep a private `/dev`. `package`
+turns off `ProtectSystem`, because `apt-get` and the scripts of a package write
+each file of the host. A setting that a behavior turns off applies only to the
+unit of one of its calls or steps, for that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no
@@ -189,10 +190,15 @@ root on the host.
 
 Some behaviors are equal to root when they are enabled. `file` writes the path
 that its caller names, as root, so it can write each file of the host. `package`
-runs the scripts of a package as root. osapi does not try to limit these
-behaviors with a sandbox. Their limits are the enabled list, and the permissions
-of the API: only an admin can call them. Enable them only on a host where an
-admin must deploy files or packages.
+runs the scripts of a package as root. `docker` and `image` control the Docker
+daemon, and a container can mount the host or run privileged. osapi does not try
+to limit these behaviors with a sandbox. Their limits are the enabled list, and
+the permissions of the API: each of their writes is admin only. Enable them only
+on a host where an admin must deploy files, packages or containers.
+
+`file get` is a read that an operator can call. It reads a file as root only at
+a path that `file` deployed, from its own record. For each other path, such as
+`/etc/shadow`, it says `unmanaged` and reads nothing.
 
 ## The agent's unit
 

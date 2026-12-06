@@ -180,16 +180,18 @@ func writeDir(
 func (b *Behavior) Unit(
 	writes []string,
 	caps []string,
+	relaxed ...Relax,
 ) []string {
+	all := append(slices.Clone(b.Relaxed), relaxed...)
 	on := func(r Relax) string {
-		if slices.Contains(b.Relaxed, r) {
+		if slices.Contains(all, r) {
 			return string(r) + "=no"
 		}
 
 		return string(r) + "=yes"
 	}
 	system := "ProtectSystem=strict"
-	if slices.Contains(b.Relaxed, ProtectSystem) {
+	if slices.Contains(all, ProtectSystem) {
 		system = "ProtectSystem=no"
 	}
 	var dirs []string
@@ -249,6 +251,17 @@ func systemdProblems(
 			"behavior must have a RootEquivalent call or step")
 	}
 	for _, s := range b.Steps {
+		for _, r := range s.Relaxed {
+			switch {
+			case !slices.Contains(relaxes, r):
+				out = append(out, fmt.Sprintf("the step %s relaxes %q, which is not a "+
+					"setting that a transient unit turns off; use one of %v", s.Name,
+					string(r), relaxes))
+			case r == ProtectSystem && !s.RootEq:
+				out = append(out, fmt.Sprintf("the step %s relaxes ProtectSystem, which "+
+					"lets root write each file, so it must be RootEquivalent", s.Name))
+			}
+		}
 		for _, c := range s.Caps {
 			if !capRE.MatchString(c) {
 				out = append(out, fmt.Sprintf("the step %s needs %q, which is not a "+

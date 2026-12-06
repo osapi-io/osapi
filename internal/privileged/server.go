@@ -340,7 +340,7 @@ func (s *Server) step(
 		return refuse("%v", err)
 	}
 	resp := s.run(ctx, b.Name, behavior.RuntimeOf(g.Step.Runtime),
-		g.From.Unit(g.Step.WritePaths, g.Step.Caps),
+		g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...),
 		append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...),
 		string(req.Input))
 	if resp.Error == "" && resp.Exit == 0 {
