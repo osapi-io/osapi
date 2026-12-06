@@ -115,7 +115,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			if tt.guarded {
 				h.FS = privileged.Guard(fs, nil)
 				_, err := h.FS.ReadFile("/etc/osapi/big.conf")
-				s.Require().Error(err, "the guard reads at most 1 MiB")
+				s.Require().Error(err)
 			}
 
 			got, err := file.SumStep(
