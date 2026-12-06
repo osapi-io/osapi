@@ -101,3 +101,35 @@ func (s *CommandsTestSuite) TestLocalAudit() {
 func TestCommandsTestSuite(t *testing.T) {
 	suite.Run(t, new(CommandsTestSuite))
 }
+
+func (s *CommandsTestSuite) TestComponentFile() {
+	tests := []struct {
+		name string
+		set  string
+		want string
+	}{
+		{
+			name: "with no -f it is the component's own file",
+			want: "/etc/osapi/nats.yaml",
+		},
+		{
+			name: "with -f it is the file of -f",
+			set:  "/tmp/suite.yaml",
+			want: "/tmp/suite.yaml",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			flag := rootCmd.PersistentFlags().Lookup("osapi-file")
+			old, changed := flag.Value.String(), flag.Changed
+			defer func() {
+				_ = flag.Value.Set(old)
+				flag.Changed = changed
+			}()
+			if tc.set != "" {
+				s.Require().NoError(rootCmd.PersistentFlags().Set("osapi-file", tc.set))
+			}
+			s.Equal(tc.want, componentFile("/etc/osapi/nats.yaml"))
+		})
+	}
+}

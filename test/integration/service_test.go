@@ -122,14 +122,27 @@ func startServer() error {
 		return err
 	}
 	serversInstalled = true
-	for _, c := range []struct {
+	servers := []struct {
 		group, unit, config, user string
 	}{
 		{"nats", "osapi-nats", natsConfig, "osapi-nats"},
 		{"controller", "osapi-controller", controllerConfig, "osapi-controller"},
-	} {
-		if err := installServer(c.group, c.unit, c.config, c.user); err != nil {
+	}
+	// Each install runs as on a real host, with the defaults: the
+	// controller connects to NATS with the credentials that its install
+	// copied. Then the suite gives each config its own settings, and
+	// restarts NATS before the controller.
+	for _, c := range servers {
+		if err := installServer(c.group); err != nil {
 			return err
+		}
+	}
+	for _, c := range servers {
+		if err := writeServerConfig(c.config, c.user); err != nil {
+			return err
+		}
+		if out, err := exec.Command("systemctl", "restart", c.unit).CombinedOutput(); err != nil {
+			return fmt.Errorf("restart %s: %v: %s", c.unit, err, out)
 		}
 	}
 
@@ -137,15 +150,10 @@ func startServer() error {
 }
 
 // installServer installs the service of a server, NATS or the controller,
-// with the install of osapi, then gives its config the suite's settings and
-// restarts it. The install writes the paths of the component, and the suite
-// keeps them; its own settings are its ports and its users, which the tests
-// of the auth use.
+// with the install of osapi, and checks that it is ready. The install writes
+// the paths of the component, and the suite keeps them.
 func installServer(
 	group string,
-	unit string,
-	file string,
-	user string,
 ) error {
 	stdout, stderr, code := runService(group, "service", "install", "--force", "--json")
 	if code != 0 {
@@ -156,12 +164,6 @@ func installServer(
 	}
 	if err := parseJSON(stdout, &out); err != nil || !out.Ready {
 		return fmt.Errorf("the service of %s is not ready: %s", group, redact(stdout))
-	}
-	if err := writeServerConfig(file, user); err != nil {
-		return err
-	}
-	if out, err := exec.Command("systemctl", "restart", unit).CombinedOutput(); err != nil {
-		return fmt.Errorf("restart %s: %v: %s", unit, err, out)
 	}
 
 	return nil

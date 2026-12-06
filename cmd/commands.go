@@ -527,13 +527,14 @@ func osapiFile() string {
 	return config.DefaultFile
 }
 
-// componentFile is the config file of a component's service: -f, or
-// file, the component's own default.
+// componentFile is the config file of a component's service: -f when the
+// command gives it, else file, the component's own default. The default of
+// -f is the file of osapi start, not of the component.
 func componentFile(
 	file string,
 ) string {
-	if f := viper.GetString("osapiFile"); f != "" {
-		return f
+	if f := rootCmd.PersistentFlags().Lookup("osapi-file"); f != nil && f.Changed {
+		return f.Value.String()
 	}
 
 	return file
