@@ -68,7 +68,7 @@ func TrustLocal(
 			r.SystemCredsFile = filepath.Join(dir, "system.creds")
 		}
 	}
-	natsCA, _ := SelfSignedFiles(c.NATS.Server.KeyDir, "nats")
+	natsCA, _ := SelfSignedFiles(NATSTLSDir(c.NATS.Server.KeyDir), "nats")
 	clients := []*NATSConnection{&c.Controller.NATS}
 	if c.Agent.Join == "" {
 		clients = append(clients, &c.Agent.NATS)
@@ -90,6 +90,16 @@ func NATSAuthDir(
 	keyDir string,
 ) string {
 	return filepath.Join(keyDir, "nats-auth")
+}
+
+// NATSTLSDir is the directory of the NATS server's self-signed certificate,
+// nats.crt and nats.key: tls in its key directory. It is apart from
+// NATSAuthDir, because the controller writes it when it rotates the
+// certificate, and must not rename the credentials.
+func NATSTLSDir(
+	keyDir string,
+) string {
+	return filepath.Join(keyDir, "tls")
 }
 
 // isLocal is whether host is this host by its loopback name or address.

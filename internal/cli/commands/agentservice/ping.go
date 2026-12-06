@@ -25,6 +25,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/osapi-io/osapi/internal/serviceinstall"
 )
 
 const (
@@ -49,9 +51,8 @@ const (
 func pingRange(
 	ctx context.Context,
 	d Deps,
-	p platform,
 ) error {
-	gid, err := idOf(ctx, d, "id", "-g", p.user)
+	gid, err := serviceinstall.GID(ctx, d.Output, user)
 	if err != nil {
 		return err
 	}
@@ -74,7 +75,7 @@ func pingRange(
 		"gives\n# only to a group in this range. osapi agent service uninstall "+
 		"removes\n# this file and puts back the range from before.\n%s%d %d\n%s = %d %d\n",
 		header[0], pingBefore, lo, hi, pingKey, newLo, newHi)
-	if err := writeFile(d, PingFile, []byte(body), 0o644); err != nil {
+	if err := serviceinstall.Write(d.FS, PingFile, []byte(body), 0o644); err != nil {
 		return err
 	}
 	if err := d.Run(ctx, "sysctl", "-p", PingFile); err != nil {

@@ -950,7 +950,7 @@ func (suite *BusPublicTestSuite) TestServerOptionsTLS() {
 		config.NATSServerAuth{Type: "none"}, config.ServerTLS{Enabled: true}, dir)
 	suite.Require().NoError(err)
 	suite.NotNil(got.TLSConfig)
-	suite.FileExists(filepath.Join(dir, "nats.crt"))
+	suite.FileExists(filepath.Join(dir, "tls", "nats.crt"))
 
 	blocked := filepath.Join(suite.T().TempDir(), "file")
 	suite.Require().NoError(os.WriteFile(blocked, nil, 0o600))

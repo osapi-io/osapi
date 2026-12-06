@@ -23,7 +23,7 @@ $ osapi pki cert get --name api
   [38;2;10;143;176mState:[0m          ok
   [38;2;10;143;176mComponent:[0m      controller
   [38;2;10;143;176mSource:[0m         self-signed
-  [38;2;10;143;176mFile:[0m           /etc/osapi/pki/api.crt
+  [38;2;10;143;176mFile:[0m           /var/lib/osapi/controller/pki/api.crt
   [38;2;10;143;176mNames:[0m          localhost, controller.example.com, 127.0.0.1
   [38;2;10;143;176mExpires:[0m        2031-11-25 12:00:00
   [38;2;10;143;176mDays left:[0m      1825
@@ -41,7 +41,7 @@ With `--json`, the command prints:
   "state": "ok",
   "component": "controller",
   "source": "self-signed",
-  "file": "/etc/osapi/pki/api.crt",
+  "file": "/var/lib/osapi/controller/pki/api.crt",
   "names": ["localhost", "controller.example.com", "127.0.0.1"],
   "expires": "2031-11-25T12:00:00Z",
   "days_left": 1825,

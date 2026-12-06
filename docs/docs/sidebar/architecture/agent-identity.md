@@ -464,14 +464,16 @@ check refuses a key that it does not know. Do these steps in this order:
    admit each machine with the fingerprint that `osapi pki key get --name agent`
    prints on it. Set `controller.pki.auto_admit` only on a test fleet.
 
-By default the agent and the controller use one key directory, `/etc/osapi/pki`.
-The controller keeps its own key pair there as `controller.key` and
-`controller.pub`. The agent keeps the key that the controller sent it as
-`enrolled-controller.pub`. Thus an agent on the controller's host does not take
-the controller's own `controller.pub` as proof that it was admitted. Before
-osapi-io/osapi#1398 the agent used `controller.pub`, so it skipped enrollment on
-that host and no job ran. An agent admitted before then still reads its
-`controller.pub`, but only when no `controller.key` is beside it.
+The agent and the controller have different key directories by default,
+`/var/lib/osapi/agent/pki` and `/var/lib/osapi/controller/pki`. An operator can
+set one directory for both. The controller keeps its own key pair as
+`controller.key` and `controller.pub`. The agent keeps the key that the
+controller sent it as `enrolled-controller.pub`. Thus an agent that shares the
+directory of the controller does not take the controller's own `controller.pub`
+as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
+`controller.pub`, so it skipped enrollment on that host and no job ran. An agent
+admitted before then still reads its `controller.pub`, but only when no
+`controller.key` is beside it.
 
 ## Configuration
 
@@ -491,7 +493,7 @@ that host and no job ran. An agent admitted before then still reads its
 
 | Key                                    | Type   | Default                                          | Environment                                  | Description                                                                                                                                                                                                                        |
 | -------------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controller.pki.key_dir`               | string | `/etc/osapi/pki`                                 | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory for controller keypair storage.                                                                                                                                                                                          |
+| `controller.pki.key_dir`               | string | `/var/lib/osapi/controller/pki`                  | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory for controller keypair storage.                                                                                                                                                                                          |
 | `controller.pki.auto_admit`            | bool   | `false`                                          | `OSAPI_CONTROLLER_PKI_AUTO_ADMIT`            | Admit each machine that asks to join, with no operator (dev/test only).                                                                                                                                                            |
 | `controller.pki.rotation_grace_period` | string | `24h`                                            | `OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD` | Grace period during key rotation where both old and new keys are accepted. Go duration format.                                                                                                                                     |
 | `controller.pki.retired_key_lifetime`  | string | `168h`                                           | `OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME`  | How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format. |

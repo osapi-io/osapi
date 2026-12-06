@@ -51,7 +51,7 @@ $ osapi pki key rotate --name vault:default
   [38;2;176;48;176mKind:[0m       encryption
   [38;2;176;48;176mComponent:[0m  vault
   [38;2;176;48;176mState:[0m      ok
-  [38;2;176;48;176mFile:[0m       /etc/osapi/secrets.key
+  [38;2;176;48;176mFile:[0m       /var/lib/osapi/controller/secrets.key
   [38;2;176;48;176mAlgorithm:[0m  AES-256-GCM
   [38;2;176;48;176mApproved:[0m   yes
   [38;2;176;48;176mKey ID:[0m     b8e14a2c9d3f6071
@@ -67,7 +67,7 @@ With `--json`, the command prints:
     "kind": "encryption",
     "component": "vault",
     "state": "ok",
-    "file": "/etc/osapi/secrets.key",
+    "file": "/var/lib/osapi/controller/secrets.key",
     "algorithm": "AES-256-GCM",
     "approved": true,
     "key_id": "b8e14a2c9d3f6071",

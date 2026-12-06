@@ -239,7 +239,7 @@ type NATSServer struct {
 	StoreDir string `mapstructure:"store_dir" doc:"Directory for JetStream file storage."`
 	// KeyDir is where the server keeps its self-signed certificates, of NATS
 	// and of its metrics, when TLS is on with no cert_file.
-	KeyDir string `mapstructure:"key_dir" doc:"Directory of the server's self-signed certificates, nats.crt and nats-metrics.crt, which it makes at its first start when its TLS is on with no cert_file."`
+	KeyDir string `mapstructure:"key_dir" doc:"Directory of the server's keys: nats-metrics.crt, tls/nats.crt, which it makes at its first start when its TLS is on with no cert_file, and the credentials of operator mode in nats-auth."`
 	// JetStream holds the encryption of the JetStream store.
 	JetStream NATSServerJetStream `mapstructure:"jetstream"`
 	// Namespace is a prefix for all NATS subjects and infrastructure names.

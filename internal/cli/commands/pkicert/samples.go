@@ -30,7 +30,7 @@ var (
 		State:       "ok",
 		Component:   "controller",
 		Source:      "self-signed",
-		File:        "/etc/osapi/pki/api.crt",
+		File:        "/var/lib/osapi/controller/pki/api.crt",
 		Names:       []string{"localhost", "controller.example.com", "127.0.0.1"},
 		Expires:     time.Date(2031, 11, 25, 12, 0, 0, 0, time.UTC),
 		DaysLeft:    new(1825),

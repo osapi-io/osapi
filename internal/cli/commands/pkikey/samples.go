@@ -23,7 +23,7 @@ package pkikey
 var (
 	sampleController = Key{
 		Name: "controller", Kind: KindSigning, Component: "controller", State: StateOK,
-		File: "/etc/osapi/pki/controller.key", Algorithm: "Ed25519", Approved: true,
+		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: "Ed25519", Approved: true,
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	}
 	sampleAgent = Key{
@@ -43,7 +43,7 @@ var (
 		Kind:      KindEncryption,
 		Component: "vault",
 		State:     StateOK,
-		File:      "/etc/osapi/secrets.key",
+		File:      "/var/lib/osapi/controller/secrets.key",
 		Algorithm: "AES-256-GCM", Approved: true,
 		KeyID: "b8e14a2c9d3f6071",
 		Keys:  1,

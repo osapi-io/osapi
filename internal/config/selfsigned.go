@@ -63,6 +63,23 @@ func writeAtomic(
 	return atomicfile.Write(context.Background(), osfs.NewWithNoIdm(), name, data, perm)
 }
 
+// NATSKeyMode is the mode of the key of the NATS server's self-signed
+// certificate. The controller writes the next key in a rotation, so the
+// key has the group of NATS, which the set-group-ID bit of NATSTLSDir
+// gives, and NATS reads a key that the controller wrote through it.
+const NATSKeyMode os.FileMode = 0o640
+
+// keyMode is the mode of the key of the self-signed certificate name.
+func keyMode(
+	name string,
+) os.FileMode {
+	if name == "nats" {
+		return NATSKeyMode
+	}
+
+	return 0o600
+}
+
 // SelfSignedFiles are the certificate and key files of the self-signed
 // certificate name in dir, such as api.crt and api.key.
 func SelfSignedFiles(
@@ -88,7 +105,7 @@ func (s ServerTLS) WithSelfSigned(
 	// A pair that does not load, such as a certificate that a crash cut
 	// short or a key that is gone, is made again: it could never serve.
 	if _, err := tls.LoadX509KeyPair(certFile, keyFile); err != nil {
-		if err := writeSelfSigned(certFile, keyFile, urls); err != nil {
+		if err := writeSelfSigned(certFile, keyFile, keyMode(name), urls); err != nil {
 			return s, err
 		}
 	}
@@ -139,13 +156,14 @@ func certNames(
 }
 
 // MakeSelfSigned makes a self-signed certificate at certFile and keyFile,
-// as WithSelfSigned makes one with no URLs, such as the next certificate of
-// a rotation, beside the current one.
+// with the key in mode, as WithSelfSigned makes one with no URLs, such as
+// the next certificate of a rotation, beside the current one.
 func MakeSelfSigned(
 	certFile string,
 	keyFile string,
+	mode os.FileMode,
 ) error {
-	return writeSelfSigned(certFile, keyFile, nil)
+	return writeSelfSigned(certFile, keyFile, mode, nil)
 }
 
 // writeSelfSigned makes an ECDSA P-256 certificate for this host, localhost
@@ -153,6 +171,7 @@ func MakeSelfSigned(
 func writeSelfSigned(
 	certFile string,
 	keyFile string,
+	mode os.FileMode,
 	urls []string,
 ) error {
 	// With crypto/rand, a P-256 key, a self-signed template and PKCS #8 of
@@ -196,7 +215,7 @@ func writeSelfSigned(
 	if err := SelfSignedWrite(
 		keyFile,
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
-		0o600,
+		mode,
 	); err != nil {
 		return fmt.Errorf("write the key of %s: %w", certFile, err)
 	}
@@ -223,7 +242,7 @@ func CertSources(
 	return []pki.CertSource{
 		certSource("api", "controller", ctl.API.TLS, ctl.PKI.KeyDir),
 		certSource("controller-metrics", "controller", ctl.Metrics.TLS, ctl.PKI.KeyDir),
-		certSource("nats", "nats", n.TLS, n.KeyDir),
+		certSource("nats", "nats", n.TLS, NATSTLSDir(n.KeyDir)),
 		certSource("nats-metrics", "nats", n.Metrics.TLS, n.KeyDir),
 		certSource("agent-metrics", "agent", a.Metrics.TLS, a.PKI.KeyDir),
 	}

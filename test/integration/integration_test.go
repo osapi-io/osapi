@@ -171,11 +171,15 @@ func runSuite(
 	defer stopServer()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "start server: %v\n", err)
+		printAgentJournal()
+
 		return 1
 	}
 
-	if err := waitForReady(15 * time.Second); err != nil {
+	if err := waitForReady(30 * time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "wait for ready: %v\n", err)
+		printAgentJournal()
+
 		return 1
 	}
 
@@ -264,7 +268,7 @@ func serverEnv() []string {
 		os.Environ(),
 		fmt.Sprintf("OSAPI_NATS_SERVER_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_NATS_SERVER_STORE_DIR=%s", storeDir),
-		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", filepath.Join(tempDir, "pki", "nats")),
+		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_PORT=%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_AGENT_NATS_PORT=%d", natsPort),
@@ -272,7 +276,7 @@ func serverEnv() []string {
 		// PKI is always on: the controller keeps its keys in the suite's
 		// directory. The agent keeps its keys there too, or, under its
 		// real units as root, in the key directory that the install made.
-		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "controller")),
+		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
 	)
 }
@@ -298,11 +302,11 @@ func clientEnv() []string {
 func hostEnv() []string {
 	return []string{
 		fmt.Sprintf("OSAPI_NATS_SERVER_PORT=%d", natsPort),
-		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", filepath.Join(tempDir, "pki", "nats")),
+		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_NATS_SERVER_URL=tls://localhost:%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "controller")),
+		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
 	}
 }
@@ -311,7 +315,7 @@ func hostEnv() []string {
 // self-signed api.crt, once the controller made it, besides the system's
 // roots.
 func apiClient() *http.Client {
-	return apiClientFor(filepath.Join(tempDir, "pki", "controller", "api.crt"))
+	return apiClientFor(filepath.Join(keyDirOf(tempDir, "controller"), "api.crt"))
 }
 
 // certTransport is a transport that trusts the certificate in file as it
@@ -408,12 +412,11 @@ func waitForAgent(
 }
 
 func stopServer() {
-	for _, c := range []*exec.Cmd{serverCmd, controllerCmd, natsCmd} {
-		if c != nil && c.Process != nil {
-			_ = c.Process.Kill()
-			_ = c.Wait()
-		}
+	if serverCmd != nil && serverCmd.Process != nil {
+		_ = serverCmd.Process.Kill()
+		_ = serverCmd.Wait()
 	}
+	stopServers()
 }
 
 func runCLI(

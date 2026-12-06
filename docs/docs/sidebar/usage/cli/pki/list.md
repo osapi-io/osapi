@@ -39,7 +39,7 @@ With `--json`, the command prints:
       "name": "controller",
       "component": "controller",
       "state": "ok",
-      "file": "/etc/osapi/pki/controller.key",
+      "file": "/var/lib/osapi/controller/pki/controller.key",
       "algorithm": "Ed25519",
       "approved": false,
       "fingerprint": "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4"
@@ -59,7 +59,7 @@ With `--json`, the command prints:
       "name": "api",
       "component": "controller",
       "state": "ok",
-      "file": "/etc/osapi/pki/api.crt",
+      "file": "/var/lib/osapi/controller/pki/api.crt",
       "algorithm": "ECDSA P-256",
       "approved": false,
       "fingerprint": "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",

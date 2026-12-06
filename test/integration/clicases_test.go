@@ -169,6 +169,11 @@ const (
 	pendingSuite = "the pending scenarios in pending_scenarios_test.go"
 	// serviceSuite installs and removes the agent's service.
 	serviceSuite = "the agent service scenario in scenarios_test.go"
+	// skipServerService and serverSuite are the installs of NATS and the
+	// controller, which TestMain runs as root to start the suite's server.
+	skipServerService = "installs or removes a system service on the host: as root, TestMain " +
+		"installs the suite's NATS and controller with it, and removes them at the end"
+	serverSuite = "startServer and stopServers in service_test.go, and ServiceUsersSuite"
 	// privilegedTests write the enabled list in a directory of their own.
 	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
@@ -181,21 +186,25 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "a process that runs until it stops: TestMain starts the suite's server with it",
 		elsewhere: "TestMain in integration_test.go",
 	},
-	"agent start":              {skip: skipProcess, elsewhere: joinSuite},
-	"controller start":         {skip: skipProcess, elsewhere: joinSuite},
-	"nats start":               {skip: skipProcess, elsewhere: joinSuite},
-	"client admission admit":   {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission reject":  {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission revoke":  {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission delete":  {skip: skipAdmission, elsewhere: joinSuite},
-	"agent rescue":             {skip: skipRescue, elsewhere: pendingSuite},
-	"agent service install":    {skip: skipService, elsewhere: serviceSuite},
-	"agent service uninstall":  {skip: skipService, elsewhere: serviceSuite},
-	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
-	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
-	"dsl behavior create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"agent start":                  {skip: skipProcess, elsewhere: joinSuite},
+	"controller start":             {skip: skipProcess, elsewhere: joinSuite},
+	"nats start":                   {skip: skipProcess, elsewhere: joinSuite},
+	"client admission admit":       {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission reject":      {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission revoke":      {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission delete":      {skip: skipAdmission, elsewhere: joinSuite},
+	"agent rescue":                 {skip: skipRescue, elsewhere: pendingSuite},
+	"agent service install":        {skip: skipService, elsewhere: serviceSuite},
+	"agent service uninstall":      {skip: skipService, elsewhere: serviceSuite},
+	"nats service install":         {skip: skipServerService, elsewhere: serverSuite},
+	"nats service uninstall":       {skip: skipServerService, elsewhere: serverSuite},
+	"controller service install":   {skip: skipServerService, elsewhere: serverSuite},
+	"controller service uninstall": {skip: skipServerService, elsewhere: serverSuite},
+	"agent privileged enable":      {skip: skipPrivileged, elsewhere: privilegedTests},
+	"agent privileged disable":     {skip: skipPrivileged, elsewhere: privilegedTests},
+	"dsl behavior create":          {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl endpoint create":          {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl command create":           {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",

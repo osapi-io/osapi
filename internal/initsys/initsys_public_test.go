@@ -103,6 +103,74 @@ func (s *InitsysPublicTestSuite) TestAgentSandbox() {
 	}
 }
 
+func (s *InitsysPublicTestSuite) TestNATSSandbox() {
+	tests := []struct {
+		name         string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "when NATS runs, it is osapi-nats with no capability, and writes only its state",
+			validateFunc: func(got []string) {
+				s.Equal(
+					[]string{"User=osapi-nats", "Group=osapi-nats", "NoNewPrivileges=yes"},
+					got[:3],
+				)
+				s.Contains(got, "CapabilityBoundingSet=")
+				s.Contains(got, "ProtectSystem=strict")
+				s.Contains(got, "StateDirectory=osapi/nats")
+				s.Contains(got, "StateDirectoryMode=0711")
+				s.Equal([]string{"ConfigurationDirectory=osapi", "UMask=0077"}, got[len(got)-2:])
+				s.NotContains(strings.Join(got, "\n"), "ReadWritePaths=")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(initsys.NATSSandbox())
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestControllerSandbox() {
+	tests := []struct {
+		name         string
+		natsTLS      string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "when NATS is on another host, the controller has no group and writes only its state",
+			validateFunc: func(got []string) {
+				s.Equal(
+					[]string{
+						"User=osapi-controller",
+						"Group=osapi-controller",
+						"NoNewPrivileges=yes",
+					},
+					got[:3],
+				)
+				s.Contains(got, "StateDirectory=osapi/controller")
+				s.Contains(got, "StateDirectoryMode=0700")
+				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
+				s.NotContains(strings.Join(got, "\n"), "ReadWritePaths=")
+			},
+		},
+		{
+			name:    "when NATS is on this host, the controller joins its group and writes its certificate",
+			natsTLS: "/var/lib/osapi/nats/pki/tls",
+			validateFunc: func(got []string) {
+				s.Contains(got, "SupplementaryGroups=osapi-nats")
+				s.Contains(got, "ReadWritePaths=/var/lib/osapi/nats/pki/tls")
+				s.Contains(got, "CapabilityBoundingSet=")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(initsys.ControllerSandbox(tc.natsTLS))
+		})
+	}
+}
+
 func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 	unit := func(execStart string) string {
 		return "# Written by a test.\n[Unit]\nDescription=osapi app\n" +

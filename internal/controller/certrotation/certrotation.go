@@ -44,8 +44,11 @@ import (
 // certificate.
 var interval = 10 * time.Second
 
-// makeCert makes the next certificate. Tests swap it.
-var makeCert = config.MakeSelfSigned
+// makeCert makes the next certificate, with the key in the mode that NATS
+// reads through its group. Tests swap it.
+var makeCert = func(certFile string, keyFile string) error {
+	return config.MakeSelfSigned(certFile, keyFile, config.NATSKeyMode)
+}
 
 // Rotation rotates the NATS server's certificate.
 type Rotation struct {

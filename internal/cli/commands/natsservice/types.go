@@ -18,50 +18,30 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package agentservice
+package natsservice
 
-import (
-	"context"
-	"fmt"
-	"strings"
-)
+// InstallInput is whether to replace a config file that exists.
+type InstallInput struct {
+	Force bool `json:"force" validate:"omitempty" doc:"Replace a config file that exists."`
+}
 
-// accounts makes the system group and user osapi, with no home and no
-// shell, and the system group osapi-admin, when they are not there. A
-// second run changes nothing.
-func accounts(
-	ctx context.Context,
-	d Deps,
-	p platform,
-) error {
-	steps := []struct {
-		check []string
-		make  []string
-	}{
-		{
-			[]string{"getent", "group", p.user},
-			[]string{"groupadd", "--system", p.user},
-		},
-		{
-			[]string{"getent", "passwd", p.user},
-			[]string{
-				"useradd", "--system", "--gid", p.user, "--home-dir", "/var/lib/osapi/agent",
-				"--no-create-home", "--shell", "/usr/sbin/nologin", p.user,
-			},
-		},
-		{
-			[]string{"getent", "group", p.admin},
-			[]string{"groupadd", "--system", p.admin},
-		},
-	}
-	for _, s := range steps {
-		if d.Run(ctx, s.check[0], s.check[1:]...) == nil {
-			continue
-		}
-		if err := d.Run(ctx, s.make[0], s.make[1:]...); err != nil {
-			return fmt.Errorf("%s: %w", strings.Join(s.make, " "), err)
-		}
-	}
+// InstallOutput is what install wrote and whether the server made its
+// certificate.
+type InstallOutput struct {
+	_          struct{} `title:"Service"`
+	Service    string   `                json:"service"`
+	ConfigFile string   `                json:"config_file"    label:"Config"`
+	Ready      bool     `                json:"ready"`
+	Next       string   `                json:"next,omitempty"`
+}
 
-	return nil
+// UninstallInput is whether to remove the config and the state too.
+type UninstallInput struct {
+	Purge bool `json:"purge" validate:"omitempty" doc:"Also remove the config file and /var/lib/osapi/nats, with the store and the keys."`
+}
+
+// UninstallOutput is each file that uninstall removed.
+type UninstallOutput struct {
+	_       struct{} `title:"Removed"`
+	Removed []string `                json:"removed"`
 }

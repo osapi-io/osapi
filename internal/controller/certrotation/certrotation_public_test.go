@@ -112,7 +112,7 @@ func (s *CertRotationPublicTestSuite) current() []byte {
 // makeNext makes the next certificate in its files, and returns it.
 func (s *CertRotationPublicTestSuite) makeNext() []byte {
 	cert, key := certrotation.NextFiles(s.src)
-	s.Require().NoError(config.MakeSelfSigned(cert, key))
+	s.Require().NoError(config.MakeSelfSigned(cert, key, config.NATSKeyMode))
 	data, err := os.ReadFile(cert)
 	s.Require().NoError(err)
 

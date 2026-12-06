@@ -34,7 +34,7 @@ const EnvPrefix = "OSAPI"
 
 // DefaultVaultKeyFile is the key file of the default vault, which the
 // controller makes when it is not there.
-const DefaultVaultKeyFile = "/etc/osapi/secrets.key"
+const DefaultVaultKeyFile = "/var/lib/osapi/controller/secrets.key"
 
 // Key is one setting osapi reads: its dotted name, the environment variable
 // that sets it, its type, its default, its constraints and what it is for.

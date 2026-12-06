@@ -25,9 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -36,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/serviceinstall"
 )
 
 // The names of the service of the agent and of the rescue at boot.
@@ -44,18 +43,14 @@ const (
 	rescueName  = "osapi-rescue-boot"
 )
 
+// home is the home of the agent's user, which the install does not make.
+const home = "/var/lib/osapi/agent"
+
 // enrolledKey is the file in agent.pki.key_dir that a join writes.
 const enrolledKey = "enrolled-controller.pub"
 
-// ErrNotRoot is install or uninstall run by a user that is not root.
-var ErrNotRoot = errors.New("run this as root: the service and its config are root's")
-
-// ErrPlatform is a platform with no service manager that osapi knows.
-var ErrPlatform = errors.New("osapi installs a service on Linux (systemd) only")
-
-// ErrExists is a config file that exists, which install does not replace
-// without --force.
-var ErrExists = errors.New("the config file exists: --force replaces it")
+// user is the user of the agent.
+const user = behavior.AgentUser
 
 // Install makes the users and the groups of the agent, writes the config
 // with the join string, the directories of its state, on Linux the range of
@@ -67,8 +62,8 @@ func Install(
 	d Deps,
 	in InstallInput,
 ) (InstallOutput, error) {
-	if d.EUID() != 0 {
-		return InstallOutput{}, ErrNotRoot
+	if err := serviceinstall.Check(d.EUID(), d.GOOS); err != nil {
+		return InstallOutput{}, err
 	}
 	if !validJoin(in.Join) {
 		return InstallOutput{}, errors.New(
@@ -85,27 +80,23 @@ func Install(
 	if err != nil {
 		return InstallOutput{}, fmt.Errorf("find this binary: %w", err)
 	}
-	p, err := platformOf(d.GOOS)
-	if err != nil {
-		return InstallOutput{}, err
-	}
 	if _, err := d.FS.Stat(d.ConfigFile); err == nil && !in.Force {
-		return InstallOutput{}, fmt.Errorf("%s: %w", d.ConfigFile, ErrExists)
+		return InstallOutput{}, fmt.Errorf("%s: %w", d.ConfigFile, serviceinstall.ErrExists)
 	}
-	if err := accounts(ctx, d, p); err != nil {
+	if err := serviceinstall.Accounts(ctx, d.Run, user, home); err != nil {
 		return InstallOutput{}, err
 	}
 	keyDir := d.KeyDir
-	if err := writeFile(d, d.ConfigFile, configYAML(in, keyDir), 0o600); err != nil {
+	if err := serviceinstall.Write(d.FS, d.ConfigFile, configYAML(in, keyDir), 0o600); err != nil {
 		return InstallOutput{}, err
 	}
-	if err := d.Run(ctx, "chown", p.user+":"+p.user, d.ConfigFile); err != nil {
+	if err := d.Run(ctx, "chown", user+":"+user, d.ConfigFile); err != nil {
 		return InstallOutput{}, fmt.Errorf("chown %s: %w", d.ConfigFile, err)
 	}
-	if err := stateDirs(ctx, d, p, keyDir); err != nil {
+	if err := stateDirs(ctx, d, keyDir); err != nil {
 		return InstallOutput{}, err
 	}
-	if err := pingRange(ctx, d, p); err != nil {
+	if err := pingRange(ctx, d); err != nil {
 		return InstallOutput{}, err
 	}
 	if err := writeEnabled(d, in.Privileged); err != nil {
@@ -117,7 +108,7 @@ func Install(
 	}
 	files, start := units(bin, d.ConfigFile, behavior.GroupsOf(enabled))
 	for _, f := range files {
-		if err := writeFile(d, f.path, f.body, 0o644); err != nil {
+		if err := serviceinstall.Write(d.FS, f.path, f.body, 0o644); err != nil {
 			return InstallOutput{}, err
 		}
 	}
@@ -145,10 +136,7 @@ func Uninstall(
 	d Deps,
 	in UninstallInput,
 ) (UninstallOutput, error) {
-	if d.EUID() != 0 {
-		return UninstallOutput{}, ErrNotRoot
-	}
-	if _, err := platformOf(d.GOOS); err != nil {
+	if err := serviceinstall.Check(d.EUID(), d.GOOS); err != nil {
 		return UninstallOutput{}, err
 	}
 	// A service that is not running is not an error: uninstall ends with
@@ -195,18 +183,13 @@ func Uninstall(
 func stateDirs(
 	ctx context.Context,
 	d Deps,
-	p platform,
 	keyDir string,
 ) error {
-	uid, err := idOf(ctx, d, "id", "-u", p.user)
+	uid, gid, err := serviceinstall.IDs(ctx, d.Output, user)
 	if err != nil {
 		return err
 	}
-	gid, err := idOf(ctx, d, "id", "-g", p.user)
-	if err != nil {
-		return err
-	}
-	admin, err := adminGID(ctx, d, p)
+	admin, err := serviceinstall.GroupID(ctx, d.Output, serviceinstall.Admin)
 	if err != nil {
 		return err
 	}
@@ -234,48 +217,6 @@ func stateDirs(
 	}
 
 	return nil
-}
-
-// idOf is the number that the command prints, such as id -u osapi.
-func idOf(
-	ctx context.Context,
-	d Deps,
-	name string,
-	args ...string,
-) (int, error) {
-	c := strings.Join(append([]string{name}, args...), " ")
-	out, err := d.Output(ctx, name, args...)
-	if err != nil {
-		return 0, fmt.Errorf("%s: %w", c, err)
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(out))
-	if err != nil {
-		return 0, fmt.Errorf("%s printed %q, not a number", c, strings.TrimSpace(out))
-	}
-
-	return n, nil
-}
-
-// adminGID is the GID of the group of the admin.
-func adminGID(
-	ctx context.Context,
-	d Deps,
-	p platform,
-) (int, error) {
-	out, err := d.Output(ctx, "getent", "group", p.admin)
-	if err != nil {
-		return 0, fmt.Errorf("getent group %s: %w", p.admin, err)
-	}
-	fields := strings.Split(strings.TrimSpace(out), ":")
-	if len(fields) < 3 {
-		return 0, fmt.Errorf("getent group %s printed %q", p.admin, strings.TrimSpace(out))
-	}
-	gid, err := strconv.Atoi(fields[2])
-	if err != nil {
-		return 0, fmt.Errorf("getent group %s printed %q", p.admin, strings.TrimSpace(out))
-	}
-
-	return gid, nil
 }
 
 // validJoin is whether s has the scheme of a join string.
@@ -306,13 +247,6 @@ func configYAML(
 
 	return append([]byte("# Written by osapi agent service install. The join string is\n"+
 		"# used one time: after the join the agent reads agent.pki.key_dir.\n"), out...)
-}
-
-// platform is what install writes: the user of the agent and the group of
-// the admin.
-type platform struct {
-	user  string
-	admin string
 }
 
 // File is a file that Install writes, with its body.
@@ -393,18 +327,6 @@ func checkUnit(
 	}
 }
 
-// platformOf is the platform of goos: osapi installs a service on Linux
-// only.
-func platformOf(
-	goos string,
-) (platform, error) {
-	if goos != "linux" {
-		return platform{}, fmt.Errorf("%s: %w", goos, ErrPlatform)
-	}
-
-	return platform{user: behavior.AgentUser, admin: behavior.AgentUser + "-admin"}, nil
-}
-
 // file is one file of the service.
 type file struct {
 	path string
@@ -477,7 +399,7 @@ func writeEnabled(
 		return nil
 	}
 
-	return writeFile(d, d.Enabled, privileged.FormatEnabled(names), 0o644)
+	return serviceinstall.Write(d.FS, d.Enabled, privileged.FormatEnabled(names), 0o644)
 }
 
 // readEnabled is the enabled list.
@@ -504,8 +426,8 @@ func ApplyGroups(
 	d Deps,
 	groups []string,
 ) (bool, error) {
-	if _, err := platformOf(d.GOOS); err != nil {
-		return false, err
+	if d.GOOS != "linux" {
+		return false, fmt.Errorf("%s: %w", d.GOOS, serviceinstall.ErrPlatform)
 	}
 	bin, err := d.Binary()
 	if err != nil {
@@ -516,7 +438,7 @@ func ApplyGroups(
 	if err != nil || bytes.Equal(old, files[0].body) {
 		return false, nil
 	}
-	if err := writeFile(d, files[0].path, files[0].body, 0o644); err != nil {
+	if err := serviceinstall.Write(d.FS, files[0].path, files[0].body, 0o644); err != nil {
 		return false, err
 	}
 	for _, c := range [][]string{initsys.SystemdReload(), {"systemctl", "restart", serviceName}} {
@@ -526,21 +448,4 @@ func ApplyGroups(
 	}
 
 	return true, nil
-}
-
-// writeFile writes data to file with perm, and makes its directory.
-func writeFile(
-	d Deps,
-	file string,
-	data []byte,
-	perm os.FileMode,
-) error {
-	if err := d.FS.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		return fmt.Errorf("make the directory of %s: %w", file, err)
-	}
-	if err := d.FS.WriteFile(file, data, perm); err != nil {
-		return fmt.Errorf("write %s: %w", file, err)
-	}
-
-	return nil
 }
