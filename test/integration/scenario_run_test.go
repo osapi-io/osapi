@@ -449,7 +449,7 @@ func runFixtureHost(
 	cmd.Env = fixtureBaseEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err := runTimed(cmd)
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
@@ -499,7 +499,7 @@ func runAgentCLI(
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	code := 0
-	if err := cmd.Run(); err != nil {
+	if err := runTimed(cmd); err != nil {
 		code = -1
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			code = exitErr.ExitCode()

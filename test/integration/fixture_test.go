@@ -290,7 +290,7 @@ func (f *fixtureServer) cli(
 	cmd.Env = f.env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err := runTimed(cmd)
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:

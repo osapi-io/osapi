@@ -65,11 +65,16 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Internal,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Requires(managedfile.Behavior),
-	// generate writes the files of networkd and NetworkManager under /run.
-	// apply also renames links and sets their state, and has udev read the
-	// links again through /sys.
-	behavior.Root("netplan", "generate").Named("generate").Writes(runFiles...),
-	behavior.Root("netplan", "apply").Named("apply").Writes(runFiles...).Needs("CAP_NET_ADMIN"),
+	// generate writes the files of networkd and NetworkManager under /run,
+	// with the mode 0640 and the group systemd-network: without CAP_CHOWN
+	// the files keep the group root, networkd cannot read them, and the host
+	// loses the addresses of each link that netplan configures. apply also
+	// renames links and sets their state, and has udev read the links again
+	// through /sys.
+	behavior.Root("netplan", "generate").Named("generate").Writes(runFiles...).
+		Needs("CAP_CHOWN"),
+	behavior.Root("netplan", "apply").Named("apply").Writes(runFiles...).
+		Needs("CAP_CHOWN", "CAP_NET_ADMIN"),
 	// The rescue of a pending change and the check of a new config run in
 	// units of root that osapi agent service install writes. The agent starts
 	// and stops the instance of one job, named by its lowercase UUID.

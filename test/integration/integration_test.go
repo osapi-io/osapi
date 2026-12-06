@@ -451,7 +451,7 @@ func runCLIEnv(
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
-	err := cmd.Run()
+	err := runTimed(cmd)
 	exitCode := 0
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
@@ -462,6 +462,31 @@ func runCLIEnv(
 	}
 
 	return stdout.String(), stderr.String(), exitCode
+}
+
+// commandTimeout is the longest time that one command of the suite runs.
+// The suite kills a command that runs longer, so that a hang fails its own
+// test, with the name of the test, and not the whole run at the -timeout
+// of go test.
+const commandTimeout = 5 * time.Minute
+
+// runTimed runs cmd, and kills it after commandTimeout. A command that the
+// suite killed has a note on its standard error that names the command.
+func runTimed(
+	cmd *exec.Cmd,
+) error {
+	cmd.WaitDelay = 10 * time.Second
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	timer := time.AfterFunc(commandTimeout, func() { _ = cmd.Process.Kill() })
+	err := cmd.Wait()
+	if !timer.Stop() && cmd.Stderr != nil {
+		_, _ = fmt.Fprintf(cmd.Stderr, "\nthe suite killed the command after %v: %s\n",
+			commandTimeout, redact(strings.Join(cmd.Args, " ")))
+	}
+
+	return err
 }
 
 func parseJSON(
