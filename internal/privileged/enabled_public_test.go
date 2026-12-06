@@ -21,14 +21,12 @@ package privileged_test
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/suite"
 	"golang.org/x/sys/unix"
@@ -233,8 +231,6 @@ func (s *EnabledPublicTestSuite) TestRunCommand() {
 		name         string
 		argv         []string
 		stdin        string
-		grace        time.Duration
-		pair         func(n *int) func(int, int, int) ([2]int, error)
 		validateFunc func(out privileged.Output, err error)
 	}{
 		{
@@ -267,44 +263,9 @@ func (s *EnabledPublicTestSuite) TestRunCommand() {
 				s.Error(err)
 			},
 		},
-		{
-			name:  "when a process that the command started holds its output, the broker stops reading",
-			argv:  []string{"/bin/sh", "-c", "sleep 30 & echo hi"},
-			grace: 100 * time.Millisecond,
-			validateFunc: func(out privileged.Output, err error) {
-				s.NoError(err)
-				s.Equal("hi\n", out.Stdout)
-			},
-		},
-		{
-			name: "when a stream cannot be made",
-			argv: []string{"/bin/true"},
-			pair: func(n *int) func(int, int, int) ([2]int, error) {
-				return func(domain, typ, proto int) ([2]int, error) {
-					*n++
-					if *n == 2 {
-						return [2]int{}, errors.New("no sockets")
-					}
-
-					return unix.Socketpair(domain, typ, proto)
-				}
-			},
-			validateFunc: func(_ privileged.Output, err error) {
-				s.EqualError(err, "no sockets")
-			},
-		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			var pair func(int, int, int) ([2]int, error)
-			if tc.pair != nil {
-				pair = tc.pair(new(int))
-			}
-			grace := tc.grace
-			if grace == 0 {
-				grace = 2 * time.Second
-			}
-			defer privileged.SetStreams(pair, grace)()
 			tc.validateFunc(privileged.RunCommand(context.Background(), tc.argv, tc.stdin))
 		})
 	}

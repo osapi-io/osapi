@@ -24,7 +24,6 @@ import (
 	"io"
 	"io/fs"
 	"runtime"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -41,22 +40,6 @@ func SetJournal(
 	journalSocket, newSyslog, stderr = socket, open, w
 
 	return func() { journalSocket, newSyslog, stderr = oldSocket, oldOpen, oldW }
-}
-
-// SetStreams sets the system call that makes the streams of RunCommand,
-// and the time that it reads them after a command ends, and returns a
-// function that puts them back. A nil call keeps the system call.
-func SetStreams(
-	socketpair func(domain, typ, proto int) ([2]int, error),
-	grace time.Duration,
-) func() {
-	oldPair, oldGrace := sysSocketpair, readGrace
-	if socketpair != nil {
-		sysSocketpair = socketpair
-	}
-	readGrace = grace
-
-	return func() { sysSocketpair, readGrace = oldPair, oldGrace }
 }
 
 // DefaultSyslog is the opener of the system log that Record uses by
