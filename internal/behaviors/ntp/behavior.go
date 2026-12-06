@@ -68,7 +68,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Runs("chronyc"),
-	behavior.Root("chronyc", "reload", "sources"),
+	// chronyc makes its client socket in /run/chrony, which is chrony's
+	// and 0700, to send a command to chronyd. Without the socket, it falls
+	// back to UDP, and chronyd refuses the command: "501 Not authorised".
+	behavior.Root("chronyc", "reload", "sources").
+		Writes("/run/chrony/*").
+		Needs("CAP_DAC_OVERRIDE"),
 	behavior.Writes(sourcesFile),
 	// Root writes the sources file, through these steps.
 	behavior.Options(managedfile.Steps(false, sourcesFile)...),
