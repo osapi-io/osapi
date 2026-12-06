@@ -31,8 +31,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the routes through gohai: ip route on Linux, netstat on
-// macOS. It does not write them: a platform with no writer reports skipped.
+// reader reads the routes through gohai, with ip route. It does not write
+// them: a platform with no writer reports skipped.
 type reader struct {
 	src source.Sources
 }

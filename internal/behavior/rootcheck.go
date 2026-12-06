@@ -32,24 +32,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// DefaultAgentUser is the user that the agent runs as on Linux, the only
-// peer that the root broker answers. macOS names it _osapi.
-const DefaultAgentUser = "osapi"
-
-// DarwinAgentUser is the user that the agent runs as on macOS, which names
-// the account of a daemon with a leading _.
-const DarwinAgentUser = "_osapi"
-
-// AgentUser is the user that the agent runs as on platform.
-func AgentUser(
-	platform PlatformName,
-) string {
-	if platform == PlatformDarwin {
-		return DarwinAgentUser
-	}
-
-	return DefaultAgentUser
-}
+// AgentUser is the user that the agent runs as, the only peer that the root
+// broker answers.
+const AgentUser = "osapi"
 
 // classChars are the characters that a class may hold: each printable
 // character of ASCII but the space. The probes refuse a class that matches
@@ -66,7 +51,7 @@ var denied = []string{
 	"python", "python3", "perl", "ruby", "node", "lua", "php", "awk", "gawk",
 	"vi", "vim", "nano", "ed", "emacs", "less", "more", "man",
 	"docker", "podman", "nerdctl", "ctr", "crictl",
-	"apt", "apt-get", "dpkg", "dnf", "yum", "rpm", "zypper", "pip", "brew",
+	"apt", "apt-get", "dpkg", "dnf", "yum", "rpm", "zypper", "pip",
 	"chown", "chmod", "cp", "mv", "tee", "install", "dd", "ln", "rm",
 	"useradd", "usermod", "userdel", "groupadd", "groupmod", "groupdel",
 	"gpasswd", "chpasswd", "passwd", "chsh", "visudo",
@@ -112,11 +97,6 @@ func rootProblems(
 	for _, c := range b.EachRootCall() {
 		for _, msg := range c.problems() {
 			add(c.Method, "%s: %s", c.Program, msg)
-		}
-		if c.User != "" && (c.Platform == PlatformDarwin ||
-			c.Platform == "" && b.resolve(PlatformDarwin) != nil) {
-			add(c.Method, "%s: it runs as %s, but only a unit of systemd changes the user, "+
-				"and macOS has none; declare it with RootOnPlatform for Linux", c.Program, c.User)
 		}
 		for _, p := range c.ReadPaths {
 			if writes(b.Writes, p) {

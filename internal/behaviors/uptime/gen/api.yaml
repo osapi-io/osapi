@@ -100,7 +100,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/uptime:
     get:
-      description: 'Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings.'
+      description: Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings.
       operationId: GetNodeUptime
       parameters:
         - $ref: '#/components/parameters/Hostname'

@@ -27,7 +27,7 @@ type InterfaceRouteEntry struct {
 	// The metric; 0 when the kernel gives none.
 	Metric int `json:"metric,omitempty"`
 
-	// Where the route came from, such as kernel, dhcp or static; empty on macOS.
+	// Where the route came from, such as kernel, dhcp or static.
 	Proto string `json:"proto,omitempty"`
 
 	// The scope, such as link; empty for a global route.

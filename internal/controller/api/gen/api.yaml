@@ -3,10 +3,10 @@ openapi: 3.0.0
 info:
   title: osapi
   description: |
-    Typed, repeatable operations for Linux and macOS hosts. Give your
+    Typed, repeatable operations for Linux hosts. Give your
     agent a fleet, not a shell.
 
-    osapi lets an AI agent manage Linux and macOS hosts through typed
+    osapi lets an AI agent manage Linux hosts through typed
     operations, not through a login. Each operation is a behavior: one thing
     on a host, defined one time, with a fixed input and output. osapi checks
     each request before it queues it. A second run changes nothing. Each
@@ -18,7 +18,7 @@ info:
     name: MIT License
     url: https://opensource.org/licenses/MIT
 tags:
-  - description: 'The services of the host: systemd on Linux, launchd on macOS'
+  - description: The systemd services of the host
     name: Service_API_service_operations
     x-displayName: Service
     x-osapi-area: services
@@ -3241,7 +3241,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/certificate:
     get:
-      description: 'Lists each CA of the trust store through gohai: the distribution''s and the local ones on Linux, from the family''s directories, and the system keychains on macOS, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file''s osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.'
+      description: 'Lists each CA of the trust store through gohai: the distribution''s and the local ones, from the family''s directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file''s osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.'
       operationId: GetNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3301,7 +3301,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family''s local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. macOS reports skipped. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.'
+      description: 'Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family''s local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.'
       operationId: PostNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3370,7 +3370,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/certificate/{name}:
     delete:
-      description: 'Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi''s to remove. macOS reports skipped.'
+      description: 'Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi''s to remove.'
       operationId: DeleteNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3492,13 +3492,9 @@ paths:
           input:
             hostname: web-01
             name: internal-ca
-        - doc: A CA of a Mac
-          input:
-            hostname: web-01
-            name: osapi example CA
       x-osapi-method: get
     put:
-      description: Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found. macOS reports skipped.
+      description: Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found.
       operationId: PutNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3796,7 +3792,7 @@ paths:
       x-osapi-method: ping
   /api/node/{hostname}/disk:
     get:
-      description: 'Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.'
+      description: 'Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.'
       operationId: GetNodeDisk
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3925,7 +3921,7 @@ paths:
             interface_name: osapi0
       x-osapi-method: delete
     get:
-      description: 'Reads the servers and the search domains of the interface: resolvectl on Linux, with resolv.conf on a host that has no resolvers per interface, such as a container, and scutil on macOS.'
+      description: 'Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container.'
       operationId: GetNodeDnsByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3985,10 +3981,6 @@ paths:
           input:
             hostname: web-01
             interface_name: osapi0
-        - doc: A Mac
-          input:
-            hostname: web-01
-            interface_name: en0
       x-osapi-method: get
     put:
       description: Writes a netplan file of the interface's own, such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that matches the interface, and applies it. A definition that matches several interfaces, such as cloud-init's all for en*, gives each of them the resolvers. An empty list writes nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP gives, and then an empty list keeps the interface's current ones in the file; an interface with no resolvers yet starts from none. It runs on the Debian family, and elsewhere, and in a container, reports skipped.
@@ -5091,7 +5083,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/hostname:
     get:
-      description: Reads the host's name as the hostname command prints it, on Linux and on macOS. It makes no DNS lookup.
+      description: Reads the host's name as the hostname command prints it. It makes no DNS lookup.
       operationId: GetNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5421,7 +5413,7 @@ paths:
       x-osapi-method: pull
   /api/node/{hostname}/interface:
     get:
-      description: 'Reads each interface but the loopback, in the order of its index: /sys/class/net and ip on Linux, ifconfig and netstat on macOS. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.'
+      description: 'Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.'
       operationId: GetNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5610,10 +5602,6 @@ paths:
           input:
             hostname: web-01
             name: eth0
-        - doc: A Mac
-          input:
-            hostname: web-01
-            name: en0
       x-osapi-method: get
     post:
       description: 'Writes a netplan file of the interface''s own, such as /etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. type is ethernet, the default, or dummy. An ethernet is an interface the host has, in the netplan section that netplan status gives for it: one the host does not have is not found. A dummy goes under dummy-devices, and netplan apply makes it, so the host need not have it. dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless given, so the interface has only the addresses given. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the config would change each interface the match takes, now and later. An interface osapi already configures does not change: update replaces its config. It runs on the Debian family, and elsewhere, and in a container, reports skipped.'
@@ -5843,7 +5831,7 @@ paths:
             name: osapi0
       x-osapi-method: delete
     get:
-      description: 'Reads the routes of the main table that go out of the interface: ip route on Linux, netstat on macOS. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.'
+      description: Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.
       operationId: GetNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5907,10 +5895,6 @@ paths:
           input:
             hostname: web-01
             name: eth1
-        - doc: A Mac
-          input:
-            hostname: web-01
-            name: en0
       x-osapi-method: list
     post:
       description: 'Adds the route to the interface''s netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the route would go on each interface the match takes. It runs on the Debian family, and elsewhere, and in a container, reports skipped.'
@@ -6612,7 +6596,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/os:
     get:
-      description: 'Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release on Linux, and darwin with the ProductVersion of sw_vers on macOS, such as darwin 15.5.'
+      description: 'Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release, such as ubuntu 24.04.'
       operationId: GetNodeOs
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6673,7 +6657,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/package:
     get:
-      description: 'Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.'
+      description: 'Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.'
       operationId: GetNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6923,10 +6907,6 @@ paths:
           input:
             hostname: web-01
             name: curl
-        - doc: An installed formula
-          input:
-            hostname: web-01
-            name: jq
       x-osapi-method: get
   /api/node/{hostname}/package/updates:
     get:
@@ -7319,7 +7299,7 @@ paths:
       x-osapi-method: shutdown
   /api/node/{hostname}/process:
     get:
-      description: 'Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai: from /proc on Linux and from ps on macOS. A process that stops while the list is read is not in it.'
+      description: Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai, from /proc. A process that stops while the list is read is not in it.
       operationId: GetNodeProcess
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7374,7 +7354,7 @@ paths:
         - Process_API_process_operations
       x-osapi-area: node
       x-osapi-examples:
-        - doc: A Linux host that runs sleep
+        - doc: A host that runs sleep
           input:
             hostname: web-01
       x-osapi-method: list
@@ -7436,14 +7416,14 @@ paths:
         - Process_API_process_operations
       x-osapi-area: node
       x-osapi-examples:
-        - doc: A process of a Linux host
+        - doc: A process of the host
           input:
             hostname: web-01
             pid: 1234
       x-osapi-method: get
   /api/node/{hostname}/process/{pid}/signal:
     post:
-      description: 'Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. On Linux the step signals through a pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd: the step reads the start time of the process again just before kill, and a short window stays after that read. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus.'
+      description: 'Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. The step signals through a pidfd, so a PID that goes to a new process gets no signal. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus.'
       operationId: PostNodeProcessSignal
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7870,7 +7850,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/service:
     get:
-      description: Lists each service that systemd has loaded, with its state, whether it starts at boot and its description, through gohai. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed. On a Mac, it lists each daemon that launchd has loaded in the system domain, by its label. A daemon that osapi deployed reads by the name it was deployed with, app for io.osapi.app.
+      description: Lists each service that systemd has loaded, with its state, whether it starts at boot and its description, through gohai. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.
       operationId: GetNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7930,7 +7910,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions. On a Mac, the object is the plist of the daemon, /Library/LaunchDaemons/io.osapi.app.plist for app, with the label io.osapi.app, and launchd does not load it until start.'
+      description: 'Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7996,15 +7976,10 @@ paths:
             hostname: web-01
             name: app
             object: app.service
-        - doc: Deploy a plist on a Mac
-          input:
-            hostname: web-01
-            name: app
-            object: app.plist
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:
-      description: Stops and disables the service, removes its unit file and reloads systemd. A service with no unit file does not change. On a Mac, it boots the daemon out of launchd when it is loaded, and removes its plist.
+      description: Stops and disables the service, removes its unit file and reloads systemd. A service with no unit file does not change.
       operationId: DeleteNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8070,7 +8045,7 @@ paths:
             name: agent
       x-osapi-method: delete
     get:
-      description: Reads one service from the same list, by its name with .service or without it. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is not found. On a Mac, a daemon that osapi deployed and launchd has not loaded is dead.
+      description: Reads one service from the same list, by its name with .service or without it. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is not found.
       operationId: GetNodeServiceByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8142,13 +8117,9 @@ paths:
           input:
             hostname: web-01
             name: osapi-app
-        - doc: A daemon on a Mac, by its label
-          input:
-            hostname: web-01
-            name: com.apple.cron
       x-osapi-method: get
     put:
-      description: Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found. On a Mac, it writes the plist, and a daemon that runs keeps its old plist until restart.
+      description: Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.
       operationId: PutNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8215,11 +8186,6 @@ paths:
             hostname: web-01
             name: app
             object: app-v2.service
-        - doc: A new plist on a Mac
-          input:
-            hostname: web-01
-            name: app
-            object: app-v2.plist
       x-osapi-method: update
   /api/node/{hostname}/service/{name}/disable:
     post:
@@ -8949,7 +8915,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/timezone:
     get:
-      description: 'Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone on Linux.'
+      description: 'Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.'
       operationId: GetNodeTimezone
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9004,7 +8970,7 @@ paths:
         - Timezone_API_timezone_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: A Linux host on UTC
+        - doc: A host on UTC
           input:
             hostname: web-01
       x-osapi-method: get
@@ -9081,7 +9047,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/uptime:
     get:
-      description: 'Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings.'
+      description: Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings.
       operationId: GetNodeUptime
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9142,7 +9108,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/user:
     get:
-      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The agent cannot read /etc/shadow, so on Linux a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.'
+      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.'
       operationId: GetNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -10404,7 +10370,7 @@ components:
           example: Ubuntu
           type: string
         family:
-          description: 'The platform family that the agent picks providers by, as gohai names it: debian, suse, darwin and so on. A method runs on a host whose family is one of its platforms.'
+          description: 'The platform family that the agent picks providers by, as gohai names it: debian, suse, rhel and so on. A method runs on a host whose family is one of its platforms.'
           example: debian
           type: string
         version:
@@ -12589,7 +12555,7 @@ components:
           description: The object that osapi deployed it from
           type: string
         path:
-          description: The file, or on macOS the keychain, that has it
+          description: The file that has it
           type: string
         source:
           description: system for a CA of the distribution, local for one an administrator added
@@ -14348,7 +14314,7 @@ components:
           description: The metric; 0 when the kernel gives none
           type: integer
         proto:
-          description: Where the route came from, such as kernel, dhcp or static; empty on macOS
+          description: Where the route came from, such as kernel, dhcp or static
           type: string
         scope:
           description: The scope, such as link; empty for a global route
@@ -14794,7 +14760,7 @@ components:
     Release:
       properties:
         distribution:
-          description: The distribution, such as ubuntu, or darwin
+          description: The distribution, such as ubuntu or fedora
           type: string
         version:
           description: The version of the distribution, such as 24.04
@@ -14901,7 +14867,7 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         manager:
-          description: 'The package database that has it: dpkg, rpm or brew'
+          description: 'The package database that has it: dpkg or rpm'
           type: string
         name:
           description: The package
@@ -16547,7 +16513,7 @@ components:
       x-oapi-codegen-extra-tags:
         validate: required,resource_name
     CertificateGetName:
-      description: The CA, as list names it, such as internal-ca, or ISRG Root X1 on macOS; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one
+      description: The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one
       in: path
       name: name
       required: true

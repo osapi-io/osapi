@@ -70,26 +70,6 @@ var eth0Entry = Entry{
 	DHCP4:     true, Primary: true,
 }
 
-// The host of the Mac examples.
-var darwinHost = []behavior.HostOption{
-	behavior.OnPlatform(behavior.PlatformDarwin),
-	behavior.Prints("ifconfig -a -v",
-		"lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384 index 1\n"+
-			"\tinet 127.0.0.1 netmask 0xff000000\n"+
-			"en0: flags=8863<UP,BROADCAST,RUNNING,MULTICAST> mtu 1500 index 14\n"+
-			"\tether 3c:22:fb:00:00:01\n"+
-			"\tinet 192.168.0.40 netmask 0xffffff00 broadcast 192.168.0.255\n"),
-	behavior.Prints("netstat -rn", "Routing tables\n\nInternet:\n"+
-		"Destination        Gateway            Flags               Netif Expire\n"+
-		"default            192.168.0.1        UGScg                 en0\n"),
-}
-
-// en0Entry is en0 of darwinHost.
-var en0Entry = Entry{
-	Name: "en0", State: "up", MAC: "3c:22:fb:00:00:01", MTU: 1500,
-	IPv4: "192.168.0.40", Addresses: []string{"192.168.0.40/24"}, Primary: true,
-}
-
 // osapi0 is the dummy interface of the write examples, and the config osapi
 // writes for it. The integration tests run the examples on a live host, so
 // no example sets a gateway: a default route through osapi0 would take the
@@ -177,7 +157,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
 	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
 	behavior.UsesCalls(
@@ -188,8 +167,7 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-stop",
 		"check",
 	),
-	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ifconfig", "netstat"),
+	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(
 		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))).
@@ -201,18 +179,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("list", List).
 		Describe("List the network interfaces of the host").
 		Explain("Reads each interface but the loopback, in the order of its index: "+
-			"/sys/class/net and ip on Linux, ifconfig and netstat on macOS. dhcp4 is true "+
+			"/sys/class/net and ip. dhcp4 is true "+
 			"when a route of the interface has proto dhcp, and primary when it has the "+
 			"default route.").
-		Example("A Linux host", ListInput{}, []Entry{eth0Entry}, linuxHost...).
-		Example("A Mac", ListInput{}, []Entry{en0Entry}, darwinHost...),
+		Example("A Linux host", ListInput{}, []Entry{eth0Entry}, linuxHost...),
 	behavior.Read("get", Get).Key("name").
 		Describe("Get a network interface of the host").
 		Explain("Reads the interface as list does.").
 		Example("An interface with a DHCP address", GetInput{Name: "eth0"}, eth0Entry,
 			append(slices.Clone(linuxHost), behavior.Live("name", behavior.FactInterface))...).
-		Example("A Mac", GetInput{Name: "en0"}, en0Entry,
-			append(slices.Clone(darwinHost), behavior.Live("name", behavior.FactInterface))...).
 		Fails("An interface the host does not have", GetInput{Name: "eth9"}, "not found",
 			linuxHost...).
 		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "Name").

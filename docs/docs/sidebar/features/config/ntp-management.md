@@ -106,7 +106,6 @@ times safely.
 | OS Family | Support |
 | --------- | ------- |
 | Debian    | Full    |
-| Darwin    | Skipped |
 | Linux     | Skipped |
 
 On a platform that is not supported, and in a container, whose clock is its

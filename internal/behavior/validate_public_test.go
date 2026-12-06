@@ -696,7 +696,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when On names a platform the behavior has no provider for",
 			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
-				behavior.Read("get", get).Describe("Get").On(behavior.PlatformDarwin),
+				behavior.Read("get", get).Describe("Get").On(behavior.PlatformSUSE),
 			),
 			wantRules: []string{behavior.RulePlatform},
 		},
@@ -981,7 +981,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when RunsOnPlatform names a platform that is not known",
 			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
-				behavior.RunsOnPlatform("darwn", "vm_stat"),
+				behavior.RunsOnPlatform("susse", "zypper"),
 				behavior.Read("get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RulePlatform},
@@ -1013,7 +1013,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when a platform's provider does not fit a method",
 			b: behavior.Define("sysctl", "x", behavior.Node,
-				behavior.Platform("darwin", func(host.Host) (string, error) { return "", nil }),
+				behavior.Platform("suse", func(host.Host) (string, error) { return "", nil }),
 				behavior.Read("get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RulePlatform},

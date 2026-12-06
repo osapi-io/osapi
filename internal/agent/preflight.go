@@ -77,14 +77,11 @@ func RunPreflight(
 	broker Broker,
 	platform string,
 ) ([]PreflightResult, bool) {
-	results := groupChecks(platform)
-	if platform != string(behavior.PlatformDarwin) {
-		results = append(results, capabilityChecks()...)
-	}
+	results := append(groupChecks(platform), capabilityChecks()...)
 	results = append(results, brokerCheck(ctx, broker))
 	asAgent := false
 	if u, err := currentUser(); err == nil {
-		asAgent = u.Username == behavior.AgentUser(behavior.PlatformName(platform))
+		asAgent = u.Username == behavior.AgentUser
 	}
 	ok := true
 	for i := range results {

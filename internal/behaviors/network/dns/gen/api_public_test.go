@@ -140,40 +140,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":["svc.local"],"servers":["10.0.0.2"],"status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/dns/en0",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"dns.get",
-				dns.GetInput{InterfaceName: "en0"},
-				servertest.Completed("server1", `{"servers":["1.1.1.1"],"search_domains":[]}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":[],"servers":["1.1.1.1"],"status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/dns/en0",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"dns.get",
-				dns.GetInput{InterfaceName: "en0"},
-				servertest.Completed("server1", `{"servers":["1.1.1.1"],"search_domains":[]}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":[],"servers":["1.1.1.1"],"status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

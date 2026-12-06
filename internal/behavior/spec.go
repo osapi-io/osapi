@@ -143,7 +143,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: `Platform(PlatformDebian, build)`,
-			Does: "Builds the provider on that platform: a distribution, darwin, or linux for each Linux host without its own. On another platform, the methods report skipped. Use a constant: PlatformDebian, PlatformSUSE, PlatformDarwin or PlatformLinux. dsl behavior validate refuses a name outside KnownPlatforms, here and in On, RunsOnPlatform and OnPlatform.",
+			Does: "Builds the provider on that platform: a distribution, or linux for each Linux host without its own. On another platform, the methods report skipped. Use a constant: PlatformDebian, PlatformSUSE or PlatformLinux. dsl behavior validate refuses a name outside KnownPlatforms, here and in On, RunsOnPlatform and OnPlatform.",
 			When: "One time for each platform that the behavior supports.",
 		},
 		{
@@ -167,7 +167,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindRefine,
 			Name: ".Named(name), .Reads(paths...), .Writes(paths...), .Needs(caps...), .As(user), .Stdin(), .MaxRuntime(d), .Relaxes(settings...) and .RootEquivalent() on a RootCall",
-			Does: "Named names the call, so that a behavior that requires this one can grant it with UsesCalls; two calls of a behavior have different names. Reads names each path that the root program reads as input; validate refuses one that the behavior writes. Writes names each file that the root program writes itself, not through a daemon; the transient unit of the call opens its directory in a host that is read-only else. Needs names the capabilities that the root program needs, the only ones in the bounding set of its unit. As runs the program as a user of the host, not as root, with no capability; only a unit of systemd changes the user, so validate refuses As on a call of macOS, and refuses As(\"root\"). Stdin lets the call read data on its standard input, such as a secret; the broker gives standard input to no other call. MaxRuntime is the longest that the call runs, 5 minutes when it is not set; the unit of the call stops after it. Relaxes turns off settings of the sandbox of the unit of this call only; validate refuses ProtectSystem and NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a call that no shape makes safe: the page of the behavior says so. A RootEquivalent call still has an exact shape, which the probes test.",
+			Does: "Named names the call, so that a behavior that requires this one can grant it with UsesCalls; two calls of a behavior have different names. Reads names each path that the root program reads as input; validate refuses one that the behavior writes. Writes names each file that the root program writes itself, not through a daemon; the transient unit of the call opens its directory in a host that is read-only else. Needs names the capabilities that the root program needs, the only ones in the bounding set of its unit. As runs the program as a user of the host, not as root, with no capability; validate refuses As(\"root\"). Stdin lets the call read data on its standard input, such as a secret; the broker gives standard input to no other call. MaxRuntime is the longest that the call runs, 5 minutes when it is not set; the unit of the call stops after it. Relaxes turns off settings of the sandbox of the unit of this call only; validate refuses ProtectSystem and NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a call that no shape makes safe: the page of the behavior says so. A RootEquivalent call still has an exact shape, which the probes test.",
 			When: "Reads for a program such as update-ca-certificates, which reads hooks and certificates. Writes and Needs for a program such as useradd, which writes /etc/passwd and gives the new home to the user. As in place of Needs for a program that a daemon trusts as its own user, such as chronyc as the user of chrony: a capability such as CAP_DAC_OVERRIDE opens each file of root. RootEquivalent for docker, a package manager, a user tool, or a service that a job names.",
 		},
 		{
@@ -179,8 +179,8 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "RunsOnPlatform(platform, programs...)",
-			Does: "Lists the programs that the providers run as the agent on one platform only. linux is each platform that is not darwin. The agent and the integration test ask for them on that platform only.",
-			When: "For a program that only one platform has, such as vm_stat or sw_vers on darwin.",
+			Does: "Lists the programs that the providers run as the agent on one platform only. The agent and the integration test ask for them on that platform only.",
+			When: "For a program that only one platform has, such as dpkg-query on debian.",
 		},
 		{
 			Kind: KindOption,
@@ -283,7 +283,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.Platform, h.Container, h.Hostname",
-			Does: "The platform of the agent as gohai names it, such as debian or darwin; whether the agent runs in a container; and its hostname. The tests build the provider once for each platform that the behavior declares, with behaviortest.Hostname.",
+			Does: "The platform of the agent as gohai names it, such as debian or fedora; whether the agent runs in a container; and its hostname. The tests build the provider once for each platform that the behavior declares, with behaviortest.Hostname.",
 			When: "To choose what a builder returns. A builder that cannot manage the host, such as a writer in a container, returns the reader, or ErrUnsupported so the methods report skipped.",
 		},
 		{
@@ -361,7 +361,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.ListenICMP",
-			Does: "Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux gives one to each group in net.ipv4.ping_group_range, and macOS to each user. The tests give a socket where a loopback address answers each echo request at once, and each other address answers none.",
+			Does: "Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux gives one to each group in net.ipv4.ping_group_range. The tests give a socket where a loopback address answers each echo request at once, and each other address answers none.",
 			When: "To send ICMP echo requests, as connectivity does. Never a raw socket, a root call or the ping program.",
 		},
 		{
@@ -418,7 +418,7 @@ var Spec = guide.Spec{
 				"behavior.PlatformDebian. Elsewhere it reports skipped, and its examples run only " +
 				"with the providers that serve it.",
 			When: "When one method cannot run where the others do: a hostname read works on " +
-				"macOS, but its update runs only on debian.",
+				"each Linux host, but its update runs only on debian.",
 		},
 		{
 			Kind: KindRefine,
@@ -538,7 +538,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindExample,
 			Name: `Live("field", fact)`,
-			Does: "On the live host of the integration test, puts the target's value of fact in the input's field, by its JSON name, in place of the example's value. The provider tests keep the example's value. FactInterface is the target's primary interface, FactAdminGroup root or wheel on macOS, FactUser root, FactPID 1, FactSSHService ssh on the Debian family or else sshd, and FactSSHUnit that service with .service.",
+			Does: "On the live host of the integration test, puts the target's value of fact in the input's field, by its JSON name, in place of the example's value. The provider tests keep the example's value. FactInterface is the target's primary interface, FactAdminGroup root, FactUser root, FactPID 1, FactSSHService ssh on the Debian family or else sshd, and FactSSHUnit that service with .service.",
 			When: "For a read example whose item the fake host has but a real host names differently, such as eth0. A unit gate checks that the field exists and is a string or an int.",
 		},
 		{

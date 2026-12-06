@@ -14,9 +14,8 @@ Each agent has two identity values:
 - **Machine ID.** A permanent identifier, which the agent reads through gohai's
   `machine_id` collector. On Linux it is the first of these files that has an
   ID, in lowercase: `/etc/machine-id`, `/var/lib/dbus/machine-id` and
-  `/sys/class/dmi/id/product_uuid`. On macOS it is the `IOPlatformUUID` that
-  `ioreg` gives. It is the registry key. It does not change when the hostname
-  changes.
+  `/sys/class/dmi/id/product_uuid`. It is the registry key. It does not change
+  when the hostname changes.
 - **Hostname.** A display name from the OS or from the `agent.hostname` config.
   It can change. Use it to target hosts and to read the output.
 

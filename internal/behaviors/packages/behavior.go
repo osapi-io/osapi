@@ -35,7 +35,6 @@ import (
 const (
 	dpkg = `dpkg-query -W -f=${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\t${binary:Summary}\t${Installed-Size}\n`
 	rpm  = `rpm -qa --qf %{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SUMMARY}\t%{SIZE}\n`
-	brew = "brew list --formula --versions"
 )
 
 // curl is the package of the examples.
@@ -90,15 +89,12 @@ var Behavior = behavior.Register(behavior.Define(
 	// apt-get and the scripts of a package write each file of the host.
 	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "brew"),
 	behavior.RunsIfPresent("rpm"),
 	behavior.Read("list", List).
 		Describe("List the packages installed on the host").
 		Explain("Lists each installed package with its version: dpkg on the Debian "+
-			"family, rpm on the other Linux families, and Homebrew on macOS. A read in "+
-			"part, such as the formulae with a cask list that brew refused, keeps each "+
+			"family, and rpm on the other Linux families. A read in part keeps each "+
 			"package that it read and gives each the parts that failed as warnings; a "+
 			"read with no package fails.").
 		Example("A Debian host", ListInput{}, []Installed{curl},
@@ -111,10 +107,6 @@ var Behavior = behavior.Register(behavior.Define(
 		}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\tA utility for getting files from remote servers\t790000\n"),
-		).
-		Example("A Mac", ListInput{}, []Installed{{Name: "jq", Version: "1.7.1", Manager: "brew"}},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints(brew, "jq 1.7 1.7.1\n"),
 		),
 	behavior.Read("get", Get).Key("name").
 		Describe("Get one installed package").
@@ -123,11 +115,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("An installed package", GetInput{Name: "curl"}, curl,
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.Prints(dpkg, installed),
-		).
-		Example("An installed formula", GetInput{Name: "jq"},
-			Installed{Name: "jq", Version: "1.7.1", Manager: "brew"},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints(brew, "jq 1.7.1\n"),
 		).
 		Example("An installed RPM", GetInput{Name: "curl"},
 			Installed{

@@ -3,13 +3,12 @@
 Get the disk usage of the host.
 
 Reads the size, the used space and the free space of each local filesystem, in
-bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their
-sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on
-Linux, and apfs and hfs on macOS. Network and special filesystems are left out.
-A device that is mounted at more than one path, such as a btrfs filesystem with
-a subvolume at / and at /home, is one disk, at its shortest path. A read in
-part, such as a btrfs allocation that the agent cannot read, keeps the
-filesystems and gives the parts that failed as warnings.
+bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2,
+ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems
+are left out. A device that is mounted at more than one path, such as a btrfs
+filesystem with a subvolume at / and at /home, is one disk, at its shortest
+path. A read in part, such as a btrfs allocation that the agent cannot read,
+keeps the filesystems and gives the parts that failed as warnings.
 
 ```bash
 osapi client node disk get [flags]
@@ -53,7 +52,7 @@ $ osapi client node disk get --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -101,7 +100,7 @@ $ osapi client node disk get --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -149,7 +148,7 @@ $ osapi client node disk get --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

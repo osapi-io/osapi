@@ -25,10 +25,10 @@ func (s *UptimeService) Get(
 
 Get the uptime of the host.
 
-Reads how long the host has run since it booted: /proc/uptime on Linux, and the
-boot time that sysctl gives on macOS. The uptime is in days, hours and minutes,
-and in seconds. A read in part, such as a boot time that the agent cannot read
-on Linux, keeps the uptime and gives the parts that failed as warnings.
+Reads how long the host has run since it booted, from /proc/uptime. The uptime
+is in days, hours and minutes, and in seconds. A read in part, such as a boot
+time that the agent cannot read, keeps the uptime and gives the parts that
+failed as warnings.
 
 It sends `GET /api/node/{hostname}/uptime`, and needs the permission
 `uptime:read`.

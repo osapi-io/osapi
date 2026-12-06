@@ -29,12 +29,12 @@ var examples = []struct {
 	doc  string
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
-	{"get", "A Linux host on UTC", runGet},
+	{"get", "A host on UTC", runGet},
 	{"update", "Set a new timezone", runUpdate},
 	{"update-2", "A host that already has the timezone", runUpdate2},
 }
 
-// runGet runs the example get: a Linux host on UTC.
+// runGet runs the example get: a host on UTC.
 func runGet(
 	ctx context.Context,
 	c *client.Client,

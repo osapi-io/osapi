@@ -18,42 +18,13 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package hostname
+//go:build !linux
 
-import (
-	"context"
+package privileged
 
-	"github.com/osapi-io/gohai/pkg/gohai/source"
-
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-)
-
-// darwin reads kern.hostname. It does not set the name: update runs only on
-// debian.
-type darwin struct {
-	src source.Sources
-}
-
-// newDarwin is the provider on macOS.
-func newDarwin(
-	h host.Host,
-) (Provider, error) {
-	return &darwin{src: h.Sources()}, nil
-}
-
-// Hostname is the host's name, read with gohai.
-func (d *darwin) Hostname(
-	ctx context.Context,
-) (string, error) {
-	return machineName(ctx, d.src)
-}
-
-// SetHostname is unsupported on macOS. The agent does not call it, because
-// update runs only on debian.
-func (d *darwin) SetHostname(
-	context.Context,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
+// PeerUID reads no peer on a host that is not Linux.
+func PeerUID(
+	int,
+) (uint32, error) {
+	return 0, ErrNotLinux
 }

@@ -59,7 +59,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Containers),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
-	behavior.Platform(behavior.PlatformDarwin, newCLI),
 	behavior.Runs("docker"),
 	behavior.Options(steps()...),
 	behavior.Read("list", List).

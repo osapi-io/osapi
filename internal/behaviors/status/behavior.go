@@ -32,47 +32,27 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/uptime"
 )
 
-// The files and commands that each example's host gives the six reads.
-var (
-	shared = []behavior.HostOption{
-		behavior.Prints("hostname", "web-01\n"),
-		behavior.Prints("hostname -s", "web-01\n"),
-		behavior.Prints("sysctl -n kern.boottime",
-			"{ sec = 1767229145, usec = 0 } Thu Jan  1 00:59:05 2026"),
-		behavior.Prints("sysctl -n vm.loadavg", "{ 0.32 0.28 0.25 }\n"),
-		behavior.Prints("sysctl -n hw.memsize", "8589934592\n"),
-		behavior.Prints("vm_stat", "Mach Virtual Memory Statistics: (page size of 4096 bytes)\n"+
-			"Pages free:                              524288.\n"+
-			"Pages active:                            786432.\n"+
-			"Pages inactive:                          524288.\n"),
-		behavior.Prints("mount", "/dev/disk3s1 on / (apfs, local, journaled)\n"),
-		behavior.Prints("df -ki",
-			"Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n"+
-				"/dev/disk3s1 51200000 20480000 30720000 40% 100 200 1% /\n"),
-		behavior.Exists("/proc/uptime", "93900.42 180001.15\n"),
-		behavior.Exists("/proc/stat", "btime 1767229145\n"),
-		behavior.Exists("/proc/loadavg", "0.32 0.28 0.25 1/412 12345\n"),
-		behavior.Exists(
-			"/proc/meminfo",
-			"MemTotal:        8388608 kB\nMemFree:         2097152 kB\nMemAvailable:    4194304 kB\n",
-		),
-		behavior.Exists("/proc/mounts", "/dev/sda1 / ext4 rw,relatime 0 0\n"),
-		behavior.Prints("df -akP",
-			"Filesystem 1024-blocks Used Available Capacity Mounted on\n"+
-				"/dev/sda1 51200000 20480000 30720000 40% /\n"),
-	}
-	linux = append([]behavior.HostOption{
-		behavior.OnPlatform(behavior.PlatformLinux),
-		behavior.Exists("/etc/os-release", "ID=ubuntu\nVERSION_ID=\"24.04\"\n"),
-	}, shared...)
-	darwin = append([]behavior.HostOption{
-		behavior.OnPlatform(behavior.PlatformDarwin),
-		behavior.Prints("sw_vers", "ProductName:\t\tmacOS\nProductVersion:\t\t15.5\n"),
-	}, shared...)
-)
+// ubuntu is the files and commands that the example's host gives the six
+// reads.
+var ubuntu = []behavior.HostOption{
+	behavior.Prints("hostname", "web-01\n"),
+	behavior.Prints("hostname -s", "web-01\n"),
+	behavior.Exists("/proc/uptime", "93900.42 180001.15\n"),
+	behavior.Exists("/proc/stat", "btime 1767229145\n"),
+	behavior.Exists("/proc/loadavg", "0.32 0.28 0.25 1/412 12345\n"),
+	behavior.Exists(
+		"/proc/meminfo",
+		"MemTotal:        8388608 kB\nMemFree:         2097152 kB\nMemAvailable:    4194304 kB\n",
+	),
+	behavior.Exists("/proc/mounts", "/dev/sda1 / ext4 rw,relatime 0 0\n"),
+	behavior.Prints("df -akP",
+		"Filesystem 1024-blocks Used Available Capacity Mounted on\n"+
+			"/dev/sda1 51200000 20480000 30720000 40% /\n"),
+	behavior.Exists("/etc/os-release", "ID=ubuntu\nVERSION_ID=\"24.04\"\n"),
+}
 
-// summary is the status of the example host, on the platform that names
-// its operating system.
+// summary is the status of the example host, with the release of its
+// operating system.
 func summary(
 	release osb.Release,
 ) Entry {
@@ -97,7 +77,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Node),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(hostname.Behavior, uptime.Behavior, osb.Behavior,
 		load.Behavior, memory.Behavior, disk.Behavior),
 	behavior.Read("get", Get).
@@ -106,7 +85,5 @@ var Behavior = behavior.Register(behavior.Define(
 			"behaviors on the host, and answers with each. A read that fails is in "+
 			"errors, as its name and its error, and the other fields still answer.").
 		Example("An Ubuntu host", GetInput{},
-			summary(osb.Release{Distribution: "ubuntu", Version: "24.04"}), linux...).
-		Example("A Mac", GetInput{},
-			summary(osb.Release{Distribution: "darwin", Version: "15.5"}), darwin...),
+			summary(osb.Release{Distribution: "ubuntu", Version: "24.04"}), ubuntu...),
 ))

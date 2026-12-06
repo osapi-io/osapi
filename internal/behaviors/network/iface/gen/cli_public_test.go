@@ -33,29 +33,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Mac\" is run",
-			args: []string{"node", "interface", "list", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/interface",
-				Body:   "",
-			},
-		},
-		{
 			name: "when the example \"An interface with a DHCP address\" is run",
 			args: []string{"node", "interface", "get", "--target", "server1", "--name", "eth0"},
 			want: commandtest.Request{
 				Method: "GET",
 				Path:   "/api/node/server1/interface/eth0",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A Mac\" is run",
-			args: []string{"node", "interface", "get", "--target", "server1", "--name", "en0"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/interface/en0",
 				Body:   "",
 			},
 		},

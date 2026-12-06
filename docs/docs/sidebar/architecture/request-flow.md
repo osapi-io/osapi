@@ -101,16 +101,16 @@ operation and writes its result to the response bucket. osapi does not store the
 status of a job. It calculates the status from the events and the responses when
 you read the job:
 
-| Status         | Meaning                                                             |
-| -------------- | ------------------------------------------------------------------- |
-| `submitted`    | The controller put the job on the queue                             |
-| `acknowledged` | An agent received the job                                           |
-| `started`      | The agent runs the job                                              |
-| `completed`    | The job ran and succeeded                                           |
-| `failed`       | The job ran and did not succeed                                     |
-| `skipped`      | The host cannot do the job, for example a Debian operation on macOS |
-| `timeout`      | No answer in `controller.api.job_timeout`                           |
-| `refused`      | The controller refused the result: the admitted key did not sign it |
+| Status         | Meaning                                                                   |
+| -------------- | ------------------------------------------------------------------------- |
+| `submitted`    | The controller put the job on the queue                                   |
+| `acknowledged` | An agent received the job                                                 |
+| `started`      | The agent runs the job                                                    |
+| `completed`    | The job ran and succeeded                                                 |
+| `failed`       | The job ran and did not succeed                                           |
+| `skipped`      | The host cannot do the job, for example a Debian operation on Rocky Linux |
+| `timeout`      | No answer in `controller.api.job_timeout`                                 |
+| `refused`      | The controller refused the result: the admitted key did not sign it       |
 
 `refused` is the controller's event, not the agent's. It outranks what the agent
 reported, and the job counts it as failed. The agent then shows `Refused` with

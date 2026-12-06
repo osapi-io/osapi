@@ -21,7 +21,7 @@ client file upload. `osapi dsl behavior get --name object` and
 | API             | no                                                                                                                                                                                       |
 | CLI             | no                                                                                                                                                                                       |
 | Next            | no                                                                                                                                                                                       |
-| Platforms       | debian, linux, darwin                                                                                                                                                                    |
+| Platforms       | debian, linux                                                                                                                                                                            |
 | Root            | none                                                                                                                                                                                     |
 | Privileged      | none                                                                                                                                                                                     |
 | Root equivalent | no                                                                                                                                                                                       |

@@ -25,9 +25,8 @@ func (s *OSService) Get(
 
 Get the operating system of the host.
 
-Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release
-on Linux, and darwin with the ProductVersion of sw_vers on macOS, such as darwin
-15.5.
+Reads the distribution and its version: the ID and VERSION_ID of
+/etc/os-release, such as ubuntu 24.04.
 
 It sends `GET /api/node/{hostname}/os`, and needs the permission `os:read`.
 
@@ -56,7 +55,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field          | Type     | Description                                     |
 | -------------- | -------- | ----------------------------------------------- |
-| `Distribution` | `string` | The distribution, such as ubuntu, or darwin.    |
+| `Distribution` | `string` | The distribution, such as ubuntu or fedora.     |
 | `Version`      | `string` | The version of the distribution, such as 24.04. |
 
 ### RowStatus

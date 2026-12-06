@@ -146,7 +146,7 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         manager:
-          description: 'The package database that has it: dpkg, rpm or brew'
+          description: 'The package database that has it: dpkg or rpm'
           type: string
         name:
           description: The package
@@ -211,7 +211,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/package:
     get:
-      description: 'Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.'
+      description: 'Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.'
       operationId: GetNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -461,10 +461,6 @@ paths:
           input:
             hostname: web-01
             name: curl
-        - doc: An installed formula
-          input:
-            hostname: web-01
-            name: jq
       x-osapi-method: get
 tags:
   - description: The packages installed on the host

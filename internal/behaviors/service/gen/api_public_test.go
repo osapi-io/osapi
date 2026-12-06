@@ -175,40 +175,6 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"description":"OpenBSD Secure Shell server","enabled":true,"hostname":"server1","managed":false,"name":"ssh","state":"running","status":"ok"},{"description":"Example app","enabled":false,"hostname":"server1","managed":false,"name":"osapi-app","state":"dead","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac, with a daemon that osapi deployed\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/service",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"service.list",
-				service.ListInput{},
-				servertest.Completed("server1", `[{"name":"com.apple.cron","state":"running","enabled":true,"description":"","managed":false},{"name":"app","state":"running","enabled":true,"description":"","managed":true}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":false,"name":"com.apple.cron","state":"running","status":"ok"},{"description":"","enabled":true,"hostname":"server1","managed":true,"name":"app","state":"running","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac, with a daemon that osapi deployed\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/service",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"service.list",
-				service.ListInput{},
-				servertest.Completed("server1", `[{"name":"com.apple.cron","state":"running","enabled":true,"description":"","managed":false},{"name":"app","state":"running","enabled":true,"description":"","managed":true}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":false,"name":"com.apple.cron","state":"running","status":"ok"},{"description":"","enabled":true,"hostname":"server1","managed":true,"name":"app","state":"running","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -493,74 +459,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"description":"Example app","enabled":false,"hostname":"server1","managed":true,"name":"app","state":"dead","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A daemon on a Mac, by its label\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/service/com.apple.cron",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"service.get",
-				service.GetInput{Name: "com.apple.cron"},
-				servertest.Completed("server1", `{"name":"com.apple.cron","state":"running","enabled":true,"description":"","managed":false}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":false,"name":"com.apple.cron","state":"running","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A daemon on a Mac, by its label\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/service/com.apple.cron",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"service.get",
-				service.GetInput{Name: "com.apple.cron"},
-				servertest.Completed("server1", `{"name":"com.apple.cron","state":"running","enabled":true,"description":"","managed":false}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":false,"name":"com.apple.cron","state":"running","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A daemon that osapi deployed and launchd has not loaded\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/service/app",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"service.get",
-				service.GetInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","state":"dead","enabled":true,"description":"","managed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":true,"name":"app","state":"dead","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A daemon that osapi deployed and launchd has not loaded\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/service/app",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"service.get",
-				service.GetInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","state":"dead","enabled":true,"description":"","managed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"description":"","enabled":true,"hostname":"server1","managed":true,"name":"app","state":"dead","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -807,90 +705,6 @@ func (s *APIPublicTestSuite) TestCreate() {
 				service.CreateInput{
 					Name:   "app",
 					Object: "app.service",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":false}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"Deploy a plist on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service",
-				Body:   `{"name":"app","object":"app.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.create",
-				service.CreateInput{
-					Name:   "app",
-					Object: "app.plist",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Deploy a plist on a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service",
-				Body:   `{"name":"app","object":"app.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.create",
-				service.CreateInput{
-					Name:   "app",
-					Object: "app.plist",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A plist that has the content\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service",
-				Body:   `{"name":"app","object":"app.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.create",
-				service.CreateInput{
-					Name:   "app",
-					Object: "app.plist",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":false}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A plist that has the content\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service",
-				Body:   `{"name":"app","object":"app.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.create",
-				service.CreateInput{
-					Name:   "app",
-					Object: "app.plist",
 				},
 				servertest.Completed("server1", `{"name":"app","changed":false}`),
 				servertest.Skipped("server2"),
@@ -1209,48 +1023,6 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				service.UpdateInput{
 					Name:   "app",
 					Object: "app-v2.service",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A new plist on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPut,
-				Path:   "/api/node/server1/service/app",
-				Body:   `{"name":"app","object":"app-v2.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.update",
-				service.UpdateInput{
-					Name:   "app",
-					Object: "app-v2.plist",
-				},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A new plist on a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPut,
-				Path:   "/api/node/_all/service/app",
-				Body:   `{"name":"app","object":"app-v2.plist"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.update",
-				service.UpdateInput{
-					Name:   "app",
-					Object: "app-v2.plist",
 				},
 				servertest.Completed("server1", `{"name":"app","changed":true}`),
 				servertest.Skipped("server2"),
@@ -1652,78 +1424,6 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"agent","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"Remove a daemon that runs, on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodDelete,
-				Path:   "/api/node/server1/service/app",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.delete",
-				service.DeleteInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Remove a daemon that runs, on a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodDelete,
-				Path:   "/api/node/_all/service/app",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.delete",
-				service.DeleteInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A plist that osapi did not deploy\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodDelete,
-				Path:   "/api/node/server1/service/agent",
-				Body:   `{"name":"agent"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.delete",
-				service.DeleteInput{Name: "agent"},
-				servertest.Completed("server1", `{"name":"agent","changed":false}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"agent","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A plist that osapi did not deploy\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodDelete,
-				Path:   "/api/node/_all/service/agent",
-				Body:   `{"name":"agent"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.delete",
-				service.DeleteInput{Name: "agent"},
-				servertest.Completed("server1", `{"name":"agent","changed":false}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"agent","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
@@ -1955,42 +1655,6 @@ func (s *APIPublicTestSuite) TestStart() {
 		},
 		{
 			Name: "when the example \"Start the service\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service/app/start",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.start",
-				service.StartInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"Start the daemon on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service/app/start",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.start",
-				service.StartInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Start the daemon on a Mac\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/service/app/start",
@@ -2258,42 +1922,6 @@ func (s *APIPublicTestSuite) TestStop() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"Stop the daemon on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service/app/stop",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.stop",
-				service.StopInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Stop the daemon on a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service/app/stop",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.stop",
-				service.StopInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2543,42 +2171,6 @@ func (s *APIPublicTestSuite) TestRestart() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"Restart the daemon on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service/app/restart",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.restart",
-				service.RestartInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Restart the daemon on a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service/app/restart",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.restart",
-				service.RestartInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2810,42 +2402,6 @@ func (s *APIPublicTestSuite) TestEnable() {
 		},
 		{
 			Name: "when the example \"Enable the service\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service/app/enable",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.enable",
-				service.EnableInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"Enable the daemon on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service/app/enable",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.enable",
-				service.EnableInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Enable the daemon on a Mac\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/service/app/enable",
@@ -3131,42 +2687,6 @@ func (s *APIPublicTestSuite) TestDisable() {
 		},
 		{
 			Name: "when the example \"Disable the service\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/service/app/disable",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"service.disable",
-				service.DisableInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"Disable the daemon on a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/service/app/disable",
-				Body:   `{"name":"app"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"service.disable",
-				service.DisableInput{Name: "app"},
-				servertest.Completed("server1", `{"name":"app","changed":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"app","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"Disable the daemon on a Mac\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/service/app/disable",

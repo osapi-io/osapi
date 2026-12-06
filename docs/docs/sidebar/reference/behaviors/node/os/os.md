@@ -21,11 +21,11 @@ Get the operating system of target hosts. `osapi dsl behavior get --name os` and
 | API             | yes                                      |
 | CLI             | yes                                      |
 | Next            | no                                       |
-| Platforms       | linux, darwin                            |
+| Platforms       | linux                                    |
 | Root            | none                                     |
 | Privileged      | none                                     |
 | Root equivalent | no                                       |
-| Runs            | none                                     |
+| Runs            | uname                                    |
 | Writes          | none                                     |
 | Keeps state     | no                                       |
 | Uses            | none                                     |
@@ -52,25 +52,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.os.&lt;method&gt;                                                                                      |
-| Child spans     | exec uname, exec sw_vers, exec sysctl                                                                           |
+| Child spans     | exec uname                                                                                                      |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | none                                                                                                            |
 
 ## Method get
 
-|             |                                                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                     |
-| Verb        | read                                                                                                                                                                    |
-| Description | Get the operating system of the host                                                                                                                                    |
-| Detail      | Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release on Linux, and darwin with the ProductVersion of sw_vers on macOS, such as darwin 15.5. |
-| HTTP        | GET                                                                                                                                                                     |
-| Route       | /api/node/&#123;hostname&#125;/os                                                                                                                                       |
-| Permission  | os:read                                                                                                                                                                 |
-| Command     | [osapi client node os get](../../../../usage/cli/client/node/os/get.md)                                                                                                 |
-| Input type  | GetInput                                                                                                                                                                |
-| Output type | Entry                                                                                                                                                                   |
+|             |                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                     |
+| Verb        | read                                                                                                    |
+| Description | Get the operating system of the host                                                                    |
+| Detail      | Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release, such as ubuntu 24.04. |
+| HTTP        | GET                                                                                                     |
+| Route       | /api/node/&#123;hostname&#125;/os                                                                       |
+| Permission  | os:read                                                                                                 |
+| Command     | [osapi client node os get](../../../../usage/cli/client/node/os/get.md)                                 |
+| Input type  | GetInput                                                                                                |
+| Output type | Entry                                                                                                   |
 
 ### Input (0)
 
@@ -82,9 +82,8 @@ None. The method takes no input; its command needs only --target.
 | ------- | ------ | -------------------- |
 | os_info | object | The operating system |
 
-### Examples (2)
+### Examples (1)
 
 | EXAMPLE        | INPUT  | OUTPUT                                          |
 | -------------- | ------ | ----------------------------------------------- |
 | An Ubuntu host | (none) | os_info=map\[distribution:ubuntu version:24.04] |
-| A Mac          | (none) | os_info=map\[distribution:darwin version:15.5]  |

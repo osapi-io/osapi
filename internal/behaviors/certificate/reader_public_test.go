@@ -24,6 +24,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -36,12 +37,15 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestWrites: on macOS the reader changes nothing. The definition limits the
-// writes with On, so this is the reader's own answer.
+// TestWrites: the reader changes nothing. This is the reader's own answer.
+// A get of a CA that the host does not trust is an error.
 func (s *ReaderPublicTestSuite) TestWrites() {
-	p, err := certificate.NewReader(host.Host{})
+	p, err := certificate.NewReader(host.Host{FS: memfs.New()})
 	s.Require().NoError(err)
 	ctx := context.Background()
+
+	_, err = p.Get(ctx, "nothing")
+	s.Error(err)
 
 	_, err = p.Deploy(ctx, "internal-ca", "internal-ca.pem", true)
 	s.ErrorIs(err, behavior.ErrUnsupported)

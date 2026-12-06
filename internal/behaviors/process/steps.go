@@ -66,7 +66,7 @@ func step() *behavior.PrivilegedStep {
 
 // signalStep sends the signal as root. It refuses each PID below 2 on each
 // platform: kill(2) reads 0 as the group of the caller, a negative PID as
-// a group or as each process, and 1 is init or launchd.
+// a group or as each process, and 1 is init.
 func signalStep(
 	_ context.Context,
 	_ host.Host,

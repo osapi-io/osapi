@@ -36,7 +36,7 @@ import (
 var _ Provider = (*Gohai)(nil)
 
 // Gohai reads the host's name, OS and uptime with gohai's collectors, on
-// every Linux family and on macOS.
+// every Linux family.
 type Gohai struct {
 	// Sources are what the collectors read. A zero field is the real
 	// host's.
@@ -59,7 +59,7 @@ func (g *Gohai) GetHostname() (string, error) {
 }
 
 // GetOSInfo is the distribution and its version, as gohai's platform
-// collector names them: ubuntu 24.04, darwin 15.4.
+// collector names them: ubuntu 24.04, rocky 9.4.
 func (g *Gohai) GetOSInfo() (*Result, error) {
 	// The platform collector reads what it can, and does not fail.
 	got, _ := platform.NewWith(g.Sources).Collect(context.Background(), nil)

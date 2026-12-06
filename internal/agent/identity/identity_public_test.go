@@ -21,8 +21,6 @@
 package identity_test
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"runtime"
 	"testing"
@@ -112,24 +110,6 @@ func TestGetIdentityPublicTestSuite(
 	suite.Run(t, new(GetIdentityPublicTestSuite))
 }
 
-// runner is a gohai command runner that answers ioreg with out and err.
-type runner struct {
-	out []byte
-	err error
-}
-
-func (r runner) Execute(
-	_ context.Context,
-	name string,
-	args ...string,
-) ([]byte, error) {
-	if name != "ioreg" || len(args) == 0 {
-		return nil, fmt.Errorf("unexpected command %s %v", name, args)
-	}
-
-	return r.out, r.err
-}
-
 // PlatformPublicTestSuite tests the read of the machine ID through gohai.
 type PlatformPublicTestSuite struct {
 	suite.Suite
@@ -140,20 +120,15 @@ func (suite *PlatformPublicTestSuite) TearDownSubTest() {
 }
 
 func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
-	const uuid = "4C4C4544-0042-3110-8030-B4C04F333232"
-	ioreg := []byte(`+-o J316sAP  <class IOPlatformExpertDevice>
-    {
-      "IOPlatformUUID" = "` + uuid + `"
-    }
-`)
-
 	tests := []struct {
 		name     string
 		platform string
 		files    map[string]string
-		runner   runner
-		wantID   string
-		wantErr  string
+		// dirs are directories that the test makes, such as one in place
+		// of a file.
+		dirs    []string
+		wantID  string
+		wantErr string
 	}{
 		{
 			name:     "when platform is linux reads /etc/machine-id",
@@ -184,35 +159,25 @@ func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
 			wantErr:  "read the machine ID: the host has none",
 		},
 		{
-			name:     "when platform is darwin reads the IOPlatformUUID",
-			platform: "darwin",
-			runner:   runner{out: ioreg},
-			wantID:   uuid,
+			name:     "when /etc/machine-id cannot be read",
+			platform: "linux",
+			dirs:     []string{"/etc/machine-id"},
+			wantErr:  "read the machine ID: read /etc/machine-id",
 		},
 		{
-			name:     "when ioreg fails",
+			name:     "when the platform is macOS returns error",
 			platform: "darwin",
-			runner:   runner{err: errors.New("exec: ioreg: not found")},
-			wantErr:  "read the machine ID: ioreg IOPlatformExpertDevice: exec: ioreg: not found",
-		},
-		{
-			name:     "when the ioreg output has no IOPlatformUUID",
-			platform: "darwin",
-			runner:   runner{out: []byte("no uuid here")},
-			wantErr:  "read the machine ID: the host has none",
-		},
-		{
-			name:     "when platform is unsupported returns error",
-			platform: "windows",
-			wantErr:  "unsupported platform: windows",
+			wantErr:  "unsupported platform: darwin",
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
 			identity.SetOSPlatform(tc.platform)
-			defer identity.SetMachineIDRunner(tc.runner)()
 			fs := memfs.New()
+			for _, dir := range tc.dirs {
+				require.NoError(suite.T(), fs.MkdirAll(dir, 0o755))
+			}
 			for path, data := range tc.files {
 				require.NoError(suite.T(), fs.MkdirAll("/etc", 0o755))
 				require.NoError(suite.T(), fs.MkdirAll("/var/lib/dbus", 0o755))
@@ -221,7 +186,7 @@ func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
 
 			got, err := identity.ExportDefaultGetMachineID(fs)
 			if tc.wantErr != "" {
-				assert.EqualError(suite.T(), err, tc.wantErr)
+				assert.ErrorContains(suite.T(), err, tc.wantErr)
 
 				return
 			}
@@ -232,8 +197,8 @@ func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
 }
 
 func (suite *PlatformPublicTestSuite) TestThisHost() {
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		suite.T().Skipf("osapi runs on linux and darwin, not %s", runtime.GOOS)
+	if runtime.GOOS != "linux" {
+		suite.T().Skipf("the agent runs on linux, not %s", runtime.GOOS)
 	}
 	identity.ResetOSPlatform()
 

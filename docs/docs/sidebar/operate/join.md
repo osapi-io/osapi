@@ -122,32 +122,26 @@ list later with `osapi agent privileged enable` and `disable`.
 The command does these steps. A second run changes nothing:
 
 1. It makes the `osapi` user and the `osapi-admin` group, when the host does not
-   have them. On macOS, it makes `_osapi` and `_osapi-admin` with `dscl`.
+   have them.
 1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user.
    It does not replace a config that exists, unless `--force`.
 1. It makes the state directory of the agent, `/var/lib/osapi/agent`, owned by
    the agent's user with mode 0711, in `/var/lib/osapi`, which root owns with
-   mode 0755. On Linux, it also makes `/var/lib/osapi/privileged`, the directory
-   of the rescue, owned by root with mode 0711.
+   mode 0755. It also makes `/var/lib/osapi/privileged`, the directory of the
+   rescue, owned by root with mode 0711.
 1. It makes the key directory, owned by the agent's user and the admin group,
    with mode 2750. The admin group reads the public files, and only the agent
    reads its private keys.
 1. It writes the enabled list, `/etc/osapi/privileged/enabled`.
-1. On Linux, it writes three units in `/etc/systemd/system` and starts them:
+1. It writes three units in `/etc/systemd/system` and starts them:
    `osapi-agent.service`, which runs the agent as `osapi` in
    [its sandbox](secure/least-privilege.md#the-agents-unit),
    `osapi-privileged.socket` and `osapi-privileged@.service`, the root broker.
-1. On macOS, it writes two launch daemons in `/Library/LaunchDaemons`:
-   `io.osapi.agent`, which runs the agent as `_osapi`, and
-   `io.osapi.privileged`, the root broker. The keys go in
-   `/Library/Application Support/osapi/agent/pki`, and the log in
-   `/var/log/osapi/agent.log`.
 
 To see the state of the services:
 
 ```bash
 systemctl status osapi-agent osapi-privileged.socket
-sudo launchctl print system/io.osapi.agent          # on macOS
 ```
 
 Do not run the agent as root. The agent never needs root: the broker does each

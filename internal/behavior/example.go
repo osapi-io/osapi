@@ -70,8 +70,7 @@ const (
 	// FactInterface is the target's primary network interface, such as
 	// enp0s1, as agent get reports it.
 	FactInterface Fact = "interface"
-	// FactAdminGroup is the group of the administrator: root on Linux,
-	// wheel on macOS.
+	// FactAdminGroup is the group of the administrator: root.
 	FactAdminGroup Fact = "admin_group"
 	// FactUser is a user that each host has: root.
 	FactUser Fact = "user"
@@ -206,7 +205,7 @@ func (n exampleNotLive) applyExample(
 
 // OnPlatform limits an example to platforms, for a read whose answer is
 // the platform's own, such as the name of the operating system: an Ubuntu
-// host reads ubuntu, and a Mac reads darwin. The provider tests run the
+// host reads ubuntu, and a Fedora host reads fedora. The provider tests run the
 // example only with these platforms' providers, and each platform the
 // method serves must still have an example.
 func OnPlatform(

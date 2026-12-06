@@ -205,13 +205,7 @@ func (s *BehaviorSmokeSuite) fact(
 	switch fact {
 	case behavior.FactInterface:
 		return s.primaryInterface()
-	case behavior.FactAdminGroup:
-		if s.platform() == behavior.PlatformDarwin {
-			return "wheel"
-		}
-
-		return "root"
-	case behavior.FactUser:
+	case behavior.FactAdminGroup, behavior.FactUser:
 		return "root"
 	case behavior.FactPID:
 		return "1"

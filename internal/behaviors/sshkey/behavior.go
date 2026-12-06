@@ -48,13 +48,10 @@ var agentWarnings = []string{"the agent does not run as root, so the default " +
 const authorizedKeys = "/home/osapitest/.ssh/authorized_keys"
 
 // osapitest is a host that has the user osapitest, and a live host where
-// the user behavior adds it first. On macOS, gohai reads the home of each
-// user from the directory service with dscl.
+// the user behavior adds it first.
 var osapitest = []behavior.HostOption{
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n"+
 		"osapitest:x:1001:1001::/home/osapitest:/bin/sh\n"),
-	behavior.Prints("dscl . -list /Users NFSHomeDirectory",
-		"root /var/root\nosapitest /home/osapitest\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapitest:x:1001:\n"),
 	behavior.Exists("/etc/shadow", "root:*:19000:0:99999:7:::\nosapitest:!:19000:0:99999:7:::\n"),
 }
@@ -81,11 +78,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(user.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
-	// gohai reads the key files from sshd -T, and Linux users from
-	// getent passwd. It falls back to ~/.ssh/authorized_keys and
+	// gohai reads the key files from sshd -T, and the users from getent
+	// passwd. It falls back to ~/.ssh/authorized_keys and
 	// /etc/passwd when a host does not have them.
-	behavior.RunsIfPresent("dscl", "getent", "sshd"),
+	behavior.RunsIfPresent("getent", "sshd"),
 	behavior.Writes("/home/*/.ssh/authorized_keys"),
 	// The keys are in the home of each user, which the sandbox of the agent
 	// hides.
@@ -126,7 +122,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Warnings: agentWarnings,
 			}},
 			append(slices.Clone(osapitest),
-				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformDarwin),
+				behavior.OnPlatform(behavior.PlatformLinux),
 				behavior.Exists(authorizedKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
 		Example("A user with no keys", ListInput{Name: "osapitest"}, []Key{},
@@ -139,7 +135,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Warnings: agentWarnings,
 			}},
 			append(slices.Clone(osapitest),
-				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformDarwin),
+				behavior.OnPlatform(behavior.PlatformLinux),
 				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519"),
 				behavior.Exists(authorizedKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).

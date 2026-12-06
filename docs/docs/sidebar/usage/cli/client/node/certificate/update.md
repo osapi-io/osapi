@@ -4,7 +4,7 @@ Write a certificate authority that osapi deployed again.
 
 Writes the CA from the object, or from the one that it was deployed from when
 the object is empty, and rebuilds the trust store when the file changed. A CA
-that osapi did not deploy is not found. macOS reports skipped.
+that osapi did not deploy is not found.
 
 ```bash
 osapi client node certificate update [flags]
@@ -51,7 +51,7 @@ $ osapi client node certificate update --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -93,7 +93,7 @@ $ osapi client node certificate update --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -135,7 +135,7 @@ $ osapi client node certificate update --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -177,7 +177,7 @@ $ osapi client node certificate update --target _all --name internal-ca
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

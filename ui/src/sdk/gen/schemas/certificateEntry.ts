@@ -23,7 +23,7 @@ export interface CertificateEntry {
   not_after?: string;
   /** The object that osapi deployed it from */
   object?: string;
-  /** The file, or on macOS the keychain, that has it */
+  /** The file that has it */
   path?: string;
   /** system for a CA of the distribution, local for one an administrator added */
   source?: string;

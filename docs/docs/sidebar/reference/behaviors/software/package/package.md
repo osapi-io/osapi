@@ -21,7 +21,7 @@ The packages installed on the host. `osapi dsl behavior get --name package` and
 | API             | yes                                |
 | CLI             | yes                                |
 | Next            | no                                 |
-| Platforms       | debian, linux, darwin              |
+| Platforms       | debian, linux                      |
 | Root            | apt-get                            |
 | Privileged      | none                               |
 | Root equivalent | yes                                |
@@ -58,25 +58,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.package.&lt;method&gt;                                                                                 |
-| Child spans     | exec apt-get, exec dpkg-query, exec brew, exec rpm                                                              |
+| Child spans     | exec apt-get, exec dpkg-query, exec rpm                                                                         |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (get, create, delete)                                                                                      |
 
 ## Method list
 
-|             |                                                                                                                                                                                                                                                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                                                                                                                                       |
-| Verb        | read                                                                                                                                                                                                                                                                                                                       |
-| Description | List the packages installed on the host                                                                                                                                                                                                                                                                                    |
-| Detail      | Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails. |
-| HTTP        | GET                                                                                                                                                                                                                                                                                                                        |
-| Route       | /api/node/&#123;hostname&#125;/package                                                                                                                                                                                                                                                                                     |
-| Permission  | package:read                                                                                                                                                                                                                                                                                                               |
-| Command     | [osapi client node package list](../../../../usage/cli/client/node/package/list.md)                                                                                                                                                                                                                                        |
-| Input type  | ListInput                                                                                                                                                                                                                                                                                                                  |
-| Output type | \[]Installed                                                                                                                                                                                                                                                                                                               |
+|             |                                                                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                                          |
+| Verb        | read                                                                                                                                                                                                                                          |
+| Description | List the packages installed on the host                                                                                                                                                                                                       |
+| Detail      | Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails. |
+| HTTP        | GET                                                                                                                                                                                                                                           |
+| Route       | /api/node/&#123;hostname&#125;/package                                                                                                                                                                                                        |
+| Permission  | package:read                                                                                                                                                                                                                                  |
+| Command     | [osapi client node package list](../../../../usage/cli/client/node/package/list.md)                                                                                                                                                           |
+| Input type  | ListInput                                                                                                                                                                                                                                     |
+| Output type | \[]Installed                                                                                                                                                                                                                                  |
 
 ### Input (0)
 
@@ -89,18 +89,17 @@ None. The method takes no input; its command needs only --target.
 | name         | string  | The package                                                       |
 | version      | string  | The installed version                                             |
 | architecture | string  | The architecture it is built for, such as amd64                   |
-| manager      | string  | The package database that has it: dpkg, rpm or brew               |
+| manager      | string  | The package database that has it: dpkg or rpm                     |
 | description  | string  | Its one-line summary                                              |
 | size         | integer | Its installed size in bytes                                       |
 | warnings     | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (3)
+### Examples (2)
 
 | EXAMPLE       | INPUT  | OUTPUT                                                                                                                                                    |
 | ------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A Debian host | (none) | \[architecture=amd64, description=command line tool for transferring data with URL syntax, manager=dpkg, name=curl, size=512000, version=8.5.0-2ubuntu10] |
 | A Fedora host | (none) | \[architecture=x86_64, description=A utility for getting files from remote servers, manager=rpm, name=curl, size=790000, version=8.6.0-7.fc40]            |
-| A Mac         | (none) | \[manager=brew, name=jq, version=1.7.1]                                                                                                                   |
 
 ## Method get
 
@@ -130,17 +129,16 @@ None. The method takes no input; its command needs only --target.
 | name         | string  | The package                                                       |
 | version      | string  | The installed version                                             |
 | architecture | string  | The architecture it is built for, such as amd64                   |
-| manager      | string  | The package database that has it: dpkg, rpm or brew               |
+| manager      | string  | The package database that has it: dpkg or rpm                     |
 | description  | string  | Its one-line summary                                              |
 | size         | integer | Its installed size in bytes                                       |
 | warnings     | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (3)
+### Examples (2)
 
 | EXAMPLE              | INPUT     | OUTPUT                                                                                                                                                 |
 | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | An installed package | name=curl | name=curl, version=8.5.0-2ubuntu10, architecture=amd64, manager=dpkg, description=command line tool for transferring data with URL syntax, size=512000 |
-| An installed formula | name=jq   | name=jq, version=1.7.1, manager=brew                                                                                                                   |
 | An installed RPM     | name=curl | name=curl, version=8.6.0-7.fc40, architecture=x86_64, manager=rpm                                                                                      |
 
 ## Method create

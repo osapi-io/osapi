@@ -145,40 +145,6 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"architecture":"x86_64","description":"A utility for getting files from remote servers","hostname":"server1","manager":"rpm","name":"curl","size":790000,"status":"ok","version":"8.6.0-7.fc40"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/package",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"package.list",
-				packages.ListInput{},
-				servertest.Completed("server1", `[{"name":"jq","version":"1.7.1","manager":"brew"}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","manager":"brew","name":"jq","status":"ok","version":"1.7.1"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/package",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"package.list",
-				packages.ListInput{},
-				servertest.Completed("server1", `[{"name":"jq","version":"1.7.1","manager":"brew"}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","manager":"brew","name":"jq","status":"ok","version":"1.7.1"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -359,40 +325,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"architecture":"amd64","description":"command line tool for transferring data with URL syntax","hostname":"server1","manager":"dpkg","name":"curl","size":512000,"status":"ok","version":"8.5.0-2ubuntu10"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"An installed formula\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/package/jq",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"package.get",
-				packages.GetInput{Name: "jq"},
-				servertest.Completed("server1", `{"name":"jq","version":"1.7.1","manager":"brew"}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","manager":"brew","name":"jq","status":"ok","version":"1.7.1"}]}`,
-		},
-		{
-			Name: "when the example \"An installed formula\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/package/jq",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"package.get",
-				packages.GetInput{Name: "jq"},
-				servertest.Completed("server1", `{"name":"jq","version":"1.7.1","manager":"brew"}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","manager":"brew","name":"jq","status":"ok","version":"1.7.1"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the example \"An installed RPM\" is sent, the host's result is returned",

@@ -8,6 +8,8 @@ before:
     - go mod tidy
 
 builds:
+  # osapi runs on Linux. The darwin build is the client: the agent does not
+  # start on macOS, and the controller and NATS run there as a plain process.
   - id: osapi
     env:
       - CGO_ENABLED=0

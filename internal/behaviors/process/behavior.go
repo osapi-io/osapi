@@ -19,8 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package process is the process behavior: the processes of the host. It
-// reads them through gohai's process collector, from /proc on Linux and
-// from ps on macOS, and sends a signal to one with kill.
+// reads them through gohai's process collector, from /proc, and sends a
+// signal to one through a pidfd.
 package process
 
 import (
@@ -57,33 +57,10 @@ var sleeping = Entry{
 	Command: "sleep 300", StartTime: "2026-01-02T02:55:45Z",
 }
 
-// ps is what ps prints on the Mac of the examples, for the selector sel:
-// -ax for each process, -p 1234 for one. The examples leave out lstart,
-// which ps prints in the host's time zone.
-func ps(
-	sel string,
-) []behavior.HostOption {
-	return []behavior.HostOption{
-		behavior.Prints("ps "+sel+" -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=",
-			"1234     1 alice    S      5.0  1.0  20480   0:25.00 ??\n"),
-		behavior.Prints("ps "+sel+" -o pid=,ucomm=", " 1234 sleep\n"),
-		behavior.Prints("ps "+sel+" -ww -o pid=,args=", " 1234 sleep 300\n"),
-		behavior.OnPlatform(behavior.PlatformDarwin),
-	}
-}
-
-var sleepingMac = Entry{
-	PID: 1234, Name: "sleep", User: "alice", State: "sleep",
-	CPUPercent: 5, MemPercent: 1, MemRSS: 20971520, Command: "sleep 300",
-}
-
-// both is the host of the signal examples: process 1234 on Linux and on
-// macOS.
-var both = []behavior.HostOption{
+// running is the host of the signal examples: process 1234.
+var running = []behavior.HostOption{
 	behavior.Exists("/proc/1234/stat",
 		"1234 (sleep) S 1 1234 1234 0 -1 4194304 100 0 0 0 1500 1000 0 0 20 0 1 0 50000 0 0\n"),
-	behavior.Prints("ps -p 1234 -o pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=",
-		"1234     1 alice    S      5.0  1.0  20480   0:25.00 ??\n"),
 }
 
 // Behavior is the process behavior: the processes of the host. The
@@ -98,23 +75,18 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Node),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newGohai),
-	behavior.Platform(behavior.PlatformDarwin, newGohai),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ps"),
 	behavior.Read("list", List).
 		Describe("List the processes of the host").
 		Explain("Lists each process with its user, state, CPU and memory, its command line "+
-			"and when it started, through gohai: from /proc on Linux and from ps on macOS. "+
+			"and when it started, through gohai, from /proc. "+
 			"A process that stops while the list is read is not in it.").
-		Example("A Linux host that runs sleep", ListInput{}, []Entry{sleeping}, linux...).
-		Example("A Mac that runs sleep", ListInput{}, []Entry{sleepingMac}, ps("-ax")...),
+		Example("A host that runs sleep", ListInput{}, []Entry{sleeping}, linux...),
 	behavior.Read("get", Get).Key("pid").
 		Describe("Get one process").
 		Explain("Reads one process by its ID, without the others. A process that the host "+
 			"does not have is not found.").
-		Example("A process of a Linux host", GetInput{PID: 1234}, sleeping,
+		Example("A process of the host", GetInput{PID: 1234}, sleeping,
 			append(slices.Clone(linux), behavior.Live("pid", behavior.FactPID))...).
-		Example("A process of a Mac", GetInput{PID: 1234}, sleepingMac,
-			append(ps("-p 1234"), behavior.Live("pid", behavior.FactPID))...).
 		Fails("A process that the host does not have", GetInput{PID: 99999}, "not found").
 		Fails("A process ID below 1", GetInput{PID: -1}, "min"),
 	// Root sends the signal, through this step, which refuses a PID below
@@ -127,16 +99,14 @@ var Behavior = behavior.Register(behavior.Define(
 			"privileged step signal, and reports changed: true. A process that the host does "+
 			"not have is not found. Root refuses a process ID below 2, because kill sends to "+
 			"a group of processes for 0 and for a negative ID, and 1 is init. It also refuses "+
-			"a kernel thread and a process of osapi. On Linux the step signals through a "+
-			"pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd: "+
-			"the step reads the start time of the process again just before kill, and a "+
-			"short window stays after that read. To signal each other process of the host "+
+			"a kernel thread and a process of osapi. The step signals through a "+
+			"pidfd, so a PID that goes to a new process gets no signal. To signal each other process of the host "+
 			"is the power of the operation, thus it is not safe: when process is "+
 			"enabled, a caller can stop each process that the osapi user does not own, "+
 			"such as sshd, journald or dbus.").
 		Example("Stop a process", SignalInput{PID: 1234, Signal: "TERM"},
 			Result{PID: 1234, Signal: "TERM", Changed: true},
-			append(both,
+			append(running,
 				behavior.Ran("osapi", "agent", "privileged", "run", "process", "signal"),
 				behavior.NotLive("no method of process starts a process for the signal to stop"),
 			)...,

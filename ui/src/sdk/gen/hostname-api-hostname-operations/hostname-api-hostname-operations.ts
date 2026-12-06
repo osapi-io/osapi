@@ -86,7 +86,7 @@ export const getGetNodeHostnameUrl = (hostname: string,) => {
 }
 
 /**
- * Reads the host's name as the hostname command prints it, on Linux and on macOS. It makes no DNS lookup.
+ * Reads the host's name as the hostname command prints it. It makes no DNS lookup.
  * @summary Get the hostname of the host
  */
 export const getNodeHostname = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeHostnameResponse> => {

@@ -173,7 +173,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[CertificateResult]",
 		}, {
 			Doc:        "Get one certificate authority",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/certificate/{name}",
 			Name:       "Get",
 			Permission: "certificate:read",
@@ -237,7 +237,7 @@ func Services() []ServiceSpec {
 		Doc:  "The DNS resolvers of each interface of the host",
 		Methods: []MethodSpec{{
 			Doc:        "Get the DNS resolvers of an interface",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/dns/{interface_name}",
 			Name:       "Get",
 			Permission: "dns:read",
@@ -511,7 +511,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[InterfaceEntry]",
 		}, {
 			Doc:        "Get a network interface of the host",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/interface/{name}",
 			Name:       "Get",
 			Permission: "interface:read",
@@ -548,7 +548,7 @@ func Services() []ServiceSpec {
 		Doc:  "The routes of an interface",
 		Methods: []MethodSpec{{
 			Doc:        "List the routes of an interface",
-			Examples:   3,
+			Examples:   2,
 			HTTP:       "GET /api/node/{hostname}/interface/{name}/route",
 			Name:       "List",
 			Permission: "interface:read",
@@ -771,7 +771,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[PackageResult]",
 		}, {
 			Doc:        "Get one installed package",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/package/{name}",
 			Name:       "Get",
 			Permission: "package:read",
@@ -1039,7 +1039,7 @@ func Services() []ServiceSpec {
 		Node: false,
 	}, {
 		Area: "services",
-		Doc:  "The services of the host: systemd on Linux, launchd on macOS",
+		Doc:  "The systemd services of the host",
 		Methods: []MethodSpec{{
 			Doc:        "List the services of the host",
 			Examples:   1,
@@ -1049,7 +1049,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a service",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "POST /api/node/{hostname}/service",
 			Input:      "ServiceCreateInput",
 			Name:       "Create",
@@ -1057,14 +1057,14 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceResult]",
 		}, {
 			Doc:        "Get one service",
-			Examples:   5,
+			Examples:   4,
 			HTTP:       "GET /api/node/{hostname}/service/{name}",
 			Name:       "Get",
 			Permission: "service:read",
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a new unit file for a service",
-			Examples:   2,
+			Examples:   1,
 			HTTP:       "PUT /api/node/{hostname}/service/{name}",
 			Input:      "ServiceUpdateInput",
 			Name:       "Update",

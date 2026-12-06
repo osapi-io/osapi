@@ -17,8 +17,7 @@ type OSService struct {
 // Get is the operation GetNodeOs: get the operating system of the host.
 //
 // Reads the distribution and its version: the ID and VERSION_ID of
-// /etc/os-release on Linux, and darwin with the ProductVersion of sw_vers on
-// macOS, such as darwin 15.5.
+// /etc/os-release, such as ubuntu 24.04.
 //
 // It sends GET /api/node/{hostname}/os, and needs the permission os:read.
 func (s *OSService) Get(

@@ -4,10 +4,10 @@ sidebar_label: Least Privilege
 
 # Least privilege
 
-The agent runs as the `osapi` user (`_osapi` on macOS). It has no capability and
-no sudo rule, and it cannot get root. A behavior that needs root sends one
-request to the root broker. The broker runs only a call or a step that the
-behavior declares, and only for a behavior that the admin enabled on the host.
+The agent runs as the `osapi` user. It has no capability and no sudo rule, and
+it cannot get root. A behavior that needs root sends one request to the root
+broker. The broker runs only a call or a step that the behavior declares, and
+only for a behavior that the admin enabled on the host.
 
 ```mermaid
 flowchart LR
@@ -113,9 +113,8 @@ journalctl SYSLOG_IDENTIFIER=osapi-privileged
 
 Only the agent's user can reach the broker. The socket is owned by `root` with
 the group `osapi` and mode 0660, so only root and the `osapi` group can connect.
-Then the broker reads the user of the peer from the kernel, with `SO_PEERCRED`
-on Linux and `getpeereid` on macOS, and refuses each user that is not the
-agent's user.
+Then the broker reads the user of the peer from the kernel, with `SO_PEERCRED`,
+and refuses each user that is not the agent's user.
 
 The broker uses no token. The kernel gives the user of the peer with each
 connection, and a process cannot change it. A token is a secret that the agent
@@ -191,15 +190,9 @@ that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no
-link. On macOS, `/etc`, `/var` and `/tmp` are links to `/private`: the guard
-checks that root owns each of them and that it names its fixed target, and then
-walks the path under `/private`. It sets the owner and the mode on the open
-file, not on the path. It refuses a mode with the set-user-ID, set-group-ID or
-sticky bit, and a file with more than one link.
-
-On macOS, launchd starts the broker, as the launch daemon `io.osapi.privileged`
-on `/var/run/osapi/privileged.sock`. launchd has no sandbox. Thus the broker
-runs each call and each step itself, as root, with the same checks.
+link. It sets the owner and the mode on the open file, not on the path. It
+refuses a mode with the set-user-ID, set-group-ID or sticky bit, and a file with
+more than one link.
 
 ## Enable a behavior
 
@@ -411,7 +404,7 @@ smaller. `osapi agent service uninstall` removes the file and puts back the
 range from before with `sysctl -w`. It applies no other file of sysctl, so a
 value that the host set only at run time stays. When the kernel refuses the
 socket, the ping fails, and its error names `net.ipv4.ping_group_range`. osapi
-does not use root for a ping. macOS gives an ICMP datagram socket to each user.
+does not use root for a ping.
 
 ## What this page does not cover
 

@@ -31,12 +31,11 @@ func (s *CertificateService) List(
 List the certificate authorities that the host trusts.
 
 Lists each CA of the trust store through gohai: the distribution's and the local
-ones on Linux, from the family's directories, and the system keychains on macOS,
-each with its subject, fingerprint and expiry. A CA that osapi deployed reads by
-the name that it was deployed with, not its file's osapi- name, and is managed.
-A read in part, such as of a file that the agent cannot read, keeps each CA that
-it read and gives each the parts that failed as warnings; a read with no CA
-fails.
+ones, from the family's directories, each with its subject, fingerprint and
+expiry. A CA that osapi deployed reads by the name that it was deployed with,
+not its file's osapi- name, and is managed. A read in part, such as of a file
+that the agent cannot read, keeps each CA that it read and gives each the parts
+that failed as warnings; a read with no CA fails.
 
 It sends `GET /api/node/{hostname}/certificate`, and needs the permission
 `certificate:read`.
@@ -68,9 +67,9 @@ SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the
 trust store: with update-ca-certificates on the Debian family and SUSE, and with
 update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed
 already with the same content does not change and reports changed: false. A file
-of that name that osapi did not write is refused. macOS reports skipped. A CA in
-the trust store is trusted by each program of the host, thus to enable
-certificate is the same as to give root.
+of that name that osapi did not write is refused. A CA in the trust store is
+trusted by each program of the host, thus to enable certificate is the same as
+to give root.
 
 It sends `POST /api/node/{hostname}/certificate`, and needs the permission
 `certificate:write`.
@@ -114,12 +113,6 @@ A CA that osapi deployed, by the name it was deployed with,
 resp, err := c.Certificate.Get(ctx, target, "internal-ca")
 ```
 
-A CA of a Mac, `go run certificate.go get-2`:
-
-```go
-resp, err := c.Certificate.Get(ctx, target, "osapi example CA")
-```
-
 ### Update
 
 ```go
@@ -134,7 +127,7 @@ Write a certificate authority that osapi deployed again.
 
 Writes the CA from the object, or from the one that it was deployed from when
 the object is empty, and rebuilds the trust store when the file changed. A CA
-that osapi did not deploy is not found. macOS reports skipped.
+that osapi did not deploy is not found.
 
 It sends `PUT /api/node/{hostname}/certificate/{name}`, and needs the permission
 `certificate:write`.
@@ -172,7 +165,7 @@ Removes the file of the CA and rebuilds the trust store: with
 update-ca-certificates --fresh on the Debian family and SUSE, which removes the
 links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A
 CA that osapi did not deploy does not change and reports changed: false: a
-system CA is not osapi's to remove. macOS reports skipped.
+system CA is not osapi's to remove.
 
 It sends `DELETE /api/node/{hostname}/certificate/{name}`, and needs the
 permission `certificate:write`.
@@ -208,7 +201,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Name`        | `string`    | The CA: the name it was deployed with for a CA that osapi deployed, else its file's name.                                                                                                                                |
 | `NotAfter`    | `string`    | When it expires.                                                                                                                                                                                                         |
 | `Object`      | `string`    | The object that osapi deployed it from.                                                                                                                                                                                  |
-| `Path`        | `string`    | The file, or on macOS the keychain, that has it.                                                                                                                                                                         |
+| `Path`        | `string`    | The file that has it.                                                                                                                                                                                                    |
 | `Source`      | `string`    | system for a CA of the distribution, local for one an administrator added.                                                                                                                                               |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 | `Subject`     | `string`    | Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US.                                                                                                                                            |

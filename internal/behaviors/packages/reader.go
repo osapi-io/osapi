@@ -35,7 +35,7 @@ import (
 )
 
 // reader reads the installed packages through gohai: dpkg on the Debian
-// family, rpm on the other Linux families and Homebrew on macOS. It does
+// family and rpm on the other Linux families. It does
 // not install or remove: a platform with no writer reports skipped.
 type reader struct {
 	src source.Sources
@@ -57,9 +57,8 @@ func (r *reader) List(
 	if errors.Is(err, collector.ErrUnsupported) {
 		return nil, fmt.Errorf("packages on %s: %w", r.src.Family, behavior.ErrUnsupported)
 	}
-	// A read in part, such as brew's formulae with a cask list that brew
-	// refused, keeps each package that it read, with the parts that failed
-	// as warnings. A read with no package fails.
+	// A read in part keeps each package that it read, with the parts that
+	// failed as warnings. A read with no package fails.
 	warnings := behavior.Warnings(err)
 	list := []Installed{}
 	if info, ok := out.(*gohaipkg.Info); ok {

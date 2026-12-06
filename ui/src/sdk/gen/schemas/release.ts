@@ -6,7 +6,7 @@
  */
 
 export interface Release {
-  /** The distribution, such as ubuntu, or darwin */
+  /** The distribution, such as ubuntu or fedora */
   distribution: string;
   /** The version of the distribution, such as 24.04 */
   version: string;

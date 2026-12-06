@@ -300,7 +300,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 		),
 		behavior.Root("kvctl", "sync").RootEquivalent(),
 		behavior.Runs("kvstat"),
-		behavior.RunsOnPlatform(behavior.PlatformDarwin, "vm_stat"),
+		behavior.RunsOnPlatform(behavior.PlatformSUSE, "zypper"),
 		behavior.RunsIfPresent("zfs"),
 		behavior.Write("create", write).Describe("Create one").On("debian").
 			Root("kvsync").Runs("kvcheck").
@@ -332,7 +332,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 		"$ osapi client node kv list --target _all --key k --force --count 2\n",
 		"the fleet's output")
 	s.Contains(out, "web-02", "the fleet's second host answers")
-	s.Contains(out, "mac-01", "the fleet's Mac")
+	s.Contains(out, "arch-01", "the fleet's host that skips")
 	s.Contains(out, "skipped")
 	s.Contains(out, "operation not supported on this OS family")
 	s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"",
@@ -467,7 +467,7 @@ func (s *BehaviorcmdPublicTestSuite) TestScreen() {
 		},
 		{
 			name: "when the fleet answers, with a host that skips and one that fails",
-			args: []string{"zzscreen", "list", "db-01", "mac-01:skipped", "web-02:failed"},
+			args: []string{"zzscreen", "list", "db-01", "arch-01:skipped", "web-02:failed"},
 			contains: []string{
 				"--target _all --key k",
 				"db-01", "operation not supported on this OS family", "permission denied",

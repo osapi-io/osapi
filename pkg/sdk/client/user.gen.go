@@ -18,9 +18,8 @@ type UserService struct {
 // List is the operation GetNodeUser: list the users of the host.
 //
 // Lists each user with its IDs, home, shell, groups and whether it is locked,
-// through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and
-// from the directory service with dscl on macOS. The agent cannot read
-// /etc/shadow, so on Linux a read step reads whether each user is locked as
+// through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent
+// cannot read /etc/shadow, so a read step reads whether each user is locked as
 // root, and returns only that. A user whose locked state is still unknown gets
 // a warning that says so. The groups are those that list the user as a member,
 // besides its primary group. A read in part, such as of a file that the agent

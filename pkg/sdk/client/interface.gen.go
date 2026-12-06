@@ -20,9 +20,8 @@ type InterfaceService struct {
 // host.
 //
 // Reads each interface but the loopback, in the order of its index:
-// /sys/class/net and ip on Linux, ifconfig and netstat on macOS. dhcp4 is true
-// when a route of the interface has proto dhcp, and primary when it has the
-// default route.
+// /sys/class/net and ip. dhcp4 is true when a route of the interface has proto
+// dhcp, and primary when it has the default route.
 //
 // It sends GET /api/node/{hostname}/interface, and needs the permission
 // interface:read.

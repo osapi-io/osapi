@@ -2,10 +2,10 @@
 
 Get the uptime of the host.
 
-Reads how long the host has run since it booted: /proc/uptime on Linux, and the
-boot time that sysctl gives on macOS. The uptime is in days, hours and minutes,
-and in seconds. A read in part, such as a boot time that the agent cannot read
-on Linux, keeps the uptime and gives the parts that failed as warnings.
+Reads how long the host has run since it booted, from /proc/uptime. The uptime
+is in days, hours and minutes, and in seconds. A read in part, such as a boot
+time that the agent cannot read, keeps the uptime and gives the parts that
+failed as warnings.
 
 ```bash
 osapi client node uptime get [flags]
@@ -17,7 +17,7 @@ osapi client node uptime get [flags]
 # A host up for a day, two hours and five minutes
 osapi client node uptime get --target web-01
 
-# A Linux host whose boot time the agent cannot read
+# A host whose boot time the agent cannot read
 osapi client node uptime get --target web-01
 ```
 
@@ -46,7 +46,7 @@ $ osapi client node uptime get --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -65,7 +65,7 @@ With `--json`, the API's response:
 }
 ```
 
-A Linux host whose boot time the agent cannot read, on one host:
+A host whose boot time the agent cannot read, on one host:
 
 ```ansi
 $ osapi client node uptime get --target web-01
@@ -88,7 +88,7 @@ $ osapi client node uptime get --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

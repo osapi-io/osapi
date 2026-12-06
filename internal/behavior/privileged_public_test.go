@@ -115,7 +115,7 @@ func (s *PrivilegedPublicTestSuite) TestDeclare() {
 			name: "when a platform has providers, StepsOn gives its steps",
 			validateFunc: func() {
 				s.Len(b.StepsOn(behavior.PlatformDebian), 1)
-				s.Empty(b.StepsOn(behavior.PlatformDarwin))
+				s.Empty(b.StepsOn("fedora"))
 				s.Len(b.StepsOn(""), 1)
 			},
 		},

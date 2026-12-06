@@ -45,13 +45,13 @@ const (
 
 // pinger sends ICMP echo requests on an ICMP datagram socket, as the agent:
 // no root, no broker and no program. Linux gives such a socket to each
-// group in net.ipv4.ping_group_range, and macOS to each user.
+// group in net.ipv4.ping_group_range.
 type pinger struct {
 	listen func(network string) (net.PacketConn, error)
 	now    func() time.Time
 }
 
-// newPinger is the provider on Linux and on macOS.
+// newPinger is the provider on each Linux host.
 func newPinger(
 	h host.Host,
 ) (Provider, error) {

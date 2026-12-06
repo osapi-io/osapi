@@ -168,14 +168,27 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 						Files:    []string{"/etc/resolv.conf"},
 						Commands: []string{"resolvectl dns", "resolvectl domain"},
 					},
-					{Platform: "darwin"},
+					{Platform: "rhel"},
+					{Platform: "darwin", Files: []string{"/Library/Preferences"}},
 				},
 			},
 			wantDoes: "Returns nameservers, search. Build it with dns.NewWith(h.Sources()).",
 			wantWhen: "An example's fake host gives, on debian: Exists for /etc/resolv.conf, " +
-				"Prints for resolvectl dns; resolvectl domain. On darwin: nothing. With content, " +
+				"Prints for resolvectl dns; resolvectl domain. On rhel: nothing. With content, " +
 				"it reads more under those paths. gohai collector get --name dns shows it in full; " +
 				"dns is its package.",
+		},
+		{
+			name: "when the collector reads only macOS",
+			spec: collectors.Spec{
+				Name: "launchd", Package: "github.com/osapi-io/gohai/pkg/gohai/collectors/launchd",
+				Constructor: "launchd.NewWith(src)",
+				Reads: []collectors.Reads{
+					{Platform: "darwin", Commands: []string{"launchctl print system"}},
+				},
+			},
+			wantDoes: "Returns no fields. Build it with launchd.NewWith(h.Sources()).",
+			wantWhen: "It reads nothing on Linux: an example cannot give it.",
 		},
 		{
 			name: "when the collector reads the network and has no fields",

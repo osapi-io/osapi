@@ -35,6 +35,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/cmd"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/cobra"
 
 	"github.com/osapi-io/osapi/internal/guide"
@@ -135,8 +136,9 @@ func constructor(
 	return strings.TrimSuffix(c.Constructor, "(src)") + "(h.Sources())"
 }
 
-// reads is what c reads on each platform, for the examples of a behavior
-// whose provider uses it.
+// reads is what c reads on each Linux platform, for the examples of a
+// behavior whose provider uses it. gohai also reads macOS, which the agent
+// does not run on, so its reads there are left out.
 func reads(
 	c Spec,
 ) string {
@@ -145,6 +147,9 @@ func reads(
 	}
 	var parts []string
 	for _, r := range c.Reads {
+		if r.Platform == family.Darwin {
+			continue
+		}
 		var what []string
 		if len(r.Files) > 0 {
 			what = append(what, "Exists for "+strings.Join(r.Files, ", "))
@@ -153,6 +158,9 @@ func reads(
 			what = append(what, "Prints for "+strings.Join(r.Commands, "; "))
 		}
 		parts = append(parts, r.Platform+": "+list(what, "nothing"))
+	}
+	if len(parts) == 0 {
+		return "It reads nothing on Linux: an example cannot give it."
 	}
 
 	return "An example's fake host gives, on " + strings.Join(parts, ". On ") +

@@ -54,7 +54,7 @@ var ErrCommandDisabled = errors.New(
 // Host is one agent's host, as a provider builder sees it.
 type Host struct {
 	// Platform is the agent's platform as gohai's family.Detect names it, such as
-	// debian or darwin.
+	// debian or fedora.
 	Platform behavior.PlatformName
 	// Container is true when the agent runs in a container.
 	Container bool
@@ -111,8 +111,7 @@ type Host struct {
 }
 
 // ListenICMP opens an ICMP datagram socket for network, udp4 or udp6, with
-// no root: Linux gives one to each group in net.ipv4.ping_group_range, and
-// macOS gives one to each user.
+// no root: Linux gives one to each group in net.ipv4.ping_group_range.
 func ListenICMP(
 	network string,
 ) (net.PacketConn, error) {

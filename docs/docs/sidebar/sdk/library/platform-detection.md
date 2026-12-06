@@ -13,7 +13,7 @@ through: `family.Detect()` in `github.com/osapi-io/gohai/pkg/gohai/family`.
 import "github.com/osapi-io/gohai/pkg/gohai/family"
 
 f := family.Detect()
-// "darwin" on macOS; "debian", "rhel", "fedora", "amazon", ... on Linux
+// "debian", "rhel", "fedora", "amazon", ...
 ```
 
 ## OS families
@@ -29,11 +29,11 @@ does. The platform is the `ID` of `/etc/os-release`, with a few IDs remapped
 | `rhel`   | redhat, centos, rocky, almalinux, oracle, scientific, and others |
 | `fedora` | fedora, and other RPM distributions that do not track RHEL       |
 | `amazon` | Amazon Linux                                                     |
-| `darwin` | macOS                                                            |
 
 gohai also names `suse`, `arch`, `gentoo`, `alpine` and others. A Linux host
-whose platform has no family gets its platform name, such as `nixos`. On macOS,
-the family is `darwin`, not Ohai's `mac_os_x`.
+whose platform has no family gets its platform name, such as `nixos`. gohai also
+names `darwin` for macOS, but osapi runs on Linux only: the agent does not start
+on macOS.
 
 ## Provider selection
 
@@ -43,8 +43,6 @@ The agent selects providers with the family, in `internal/agent/providers.go`:
 switch e.platform {
 case "debian":
     return disk.NewDebianProvider(e.log)
-case "darwin":
-    return disk.NewDarwinProvider(e.log)
 default:
     return disk.NewLinuxProvider()
 }
@@ -53,8 +51,7 @@ default:
 A family with no case gets the Linux provider. A
 [behavior](../../reference/behaviors/behaviors.mdx) names a family with
 `behavior.Platform`, and can limit one method to a family with `.On`.
-`behavior.PlatformDebian`, `behavior.PlatformSUSE` and `behavior.PlatformDarwin`
-are gohai's values.
+`behavior.PlatformDebian` and `behavior.PlatformSUSE` are gohai's values.
 
 ## Adding a new OS family
 

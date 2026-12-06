@@ -54,7 +54,7 @@ type Entry struct {
 	Interface   string `json:"interface"   doc:"The interface the route goes out of"`
 	Family      string `json:"family"      doc:"inet or inet6"`
 	Metric      int    `json:"metric"      doc:"The metric; 0 when the kernel gives none"`
-	Proto       string `json:"proto"       doc:"Where the route came from, such as kernel, dhcp or static; empty on macOS"`
+	Proto       string `json:"proto"       doc:"Where the route came from, such as kernel, dhcp or static"`
 	Scope       string `json:"scope"       doc:"The scope, such as link; empty for a global route"`
 	// Warnings are the parts of the read that failed, when gohai read
 	// the network in part, such as a command that the agent cannot run.

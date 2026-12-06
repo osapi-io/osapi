@@ -16,9 +16,9 @@ type DNSService struct {
 
 // Get is the operation GetNodeDnsByKey: get the DNS resolvers of an interface.
 //
-// Reads the servers and the search domains of the interface: resolvectl on
-// Linux, with resolv.conf on a host that has no resolvers per interface, such
-// as a container, and scutil on macOS.
+// Reads the servers and the search domains of the interface: resolvectl, with
+// resolv.conf on a host that has no resolvers per interface, such as a
+// container.
 //
 // It sends GET /api/node/{hostname}/dns/{interface_name}, and needs the
 // permission dns:read.

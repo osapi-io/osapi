@@ -21,7 +21,7 @@ The timezone of the host. `osapi dsl behavior get --name timezone` and
 | API             | yes                      |
 | CLI             | yes                      |
 | Next            | no                       |
-| Platforms       | linux, darwin            |
+| Platforms       | linux                    |
 | Root            | timedatectl              |
 | Privileged      | none                     |
 | Root equivalent | no                       |
@@ -61,18 +61,18 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                |
-| Verb        | read                                                                                                                               |
-| Description | Get the timezone of the host                                                                                                       |
-| Detail      | Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone on Linux. |
-| HTTP        | GET                                                                                                                                |
-| Route       | /api/node/&#123;hostname&#125;/timezone                                                                                            |
-| Permission  | timezone:read                                                                                                                      |
-| Command     | [osapi client node timezone get](../../../../usage/cli/client/node/timezone/get.md)                                                |
-| Input type  | GetInput                                                                                                                           |
-| Output type | Entry                                                                                                                              |
+|             |                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                       |
+| Verb        | read                                                                                                                      |
+| Description | Get the timezone of the host                                                                                              |
+| Detail      | Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone. |
+| HTTP        | GET                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/timezone                                                                                   |
+| Permission  | timezone:read                                                                                                             |
+| Command     | [osapi client node timezone get](../../../../usage/cli/client/node/timezone/get.md)                                       |
+| Input type  | GetInput                                                                                                                  |
+| Output type | Entry                                                                                                                     |
 
 ### Input (0)
 
@@ -85,12 +85,11 @@ None. The method takes no input; its command needs only --target.
 | timezone   | string | The IANA name of the timezone, such as America/New_York |
 | utc_offset | string | The offset from UTC now, such as -05:00                 |
 
-### Examples (2)
+### Examples (1)
 
-| EXAMPLE             | INPUT  | OUTPUT                          |
-| ------------------- | ------ | ------------------------------- |
-| A Linux host on UTC | (none) | timezone=UTC, utc_offset=+00:00 |
-| A Mac on UTC        | (none) | timezone=UTC, utc_offset=+00:00 |
+| EXAMPLE       | INPUT  | OUTPUT                          |
+| ------------- | ------ | ------------------------------- |
+| A host on UTC | (none) | timezone=UTC, utc_offset=+00:00 |
 
 ## Method update
 

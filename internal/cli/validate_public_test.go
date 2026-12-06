@@ -139,12 +139,11 @@ func (suite *ValidatePublicTestSuite) TestIsOSFamilySupported() {
 		validateFunc func(bool)
 	}{
 		{
-			name:       "when darwin is supported with any version",
-			distro:     "darwin",
-			version:    "14.0",
-			wantFamily: "Darwin",
+			name:    "when darwin is not supported",
+			distro:  "darwin",
+			version: "14.0",
 			validateFunc: func(got bool) {
-				suite.Equal(true, got)
+				suite.Equal(false, got)
 			},
 		},
 		{

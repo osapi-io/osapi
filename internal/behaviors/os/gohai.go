@@ -30,8 +30,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the distribution with gohai's platform collector, on Linux
-// and on macOS, through the host's sources.
+// reader reads the distribution with gohai's platform collector, through
+// the host's sources.
 type reader struct {
 	src source.Sources
 }
@@ -42,7 +42,7 @@ func newReader(
 	return &reader{src: h.Sources()}, nil
 }
 
-// Release is the distribution and its version: ubuntu 24.04, darwin 15.5.
+// Release is the distribution and its version, such as ubuntu 24.04.
 // A read of the platform collector that fails is an error.
 func (r *reader) Release(
 	ctx context.Context,

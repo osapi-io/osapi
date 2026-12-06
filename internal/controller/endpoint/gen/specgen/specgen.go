@@ -41,10 +41,10 @@ import (
 // group.
 const (
 	title       = "osapi"
-	description = `Typed, repeatable operations for Linux and macOS hosts. Give your
+	description = `Typed, repeatable operations for Linux hosts. Give your
 agent a fleet, not a shell.
 
-osapi lets an AI agent manage Linux and macOS hosts through typed
+osapi lets an AI agent manage Linux hosts through typed
 operations, not through a login. Each operation is a behavior: one thing
 on a host, defined one time, with a fixed input and output. osapi checks
 each request before it queues it. A second run changes nothing. Each

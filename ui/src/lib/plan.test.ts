@@ -122,7 +122,7 @@ describe("planReducer", () => {
 
 describe("platforms", () => {
   test("a host's platform is the family that its agent reports", () => {
-    expect(hostPlatform(agent("m", "darwin"))).toBe("darwin");
+    expect(hostPlatform(agent("r", "rhel"))).toBe("rhel");
     expect(hostPlatform(agent("u", "debian"))).toBe("debian");
     expect(hostPlatform(agent("s", "suse"))).toBe("suse");
     expect(hostPlatform(agent("x"))).toBeUndefined();
@@ -134,21 +134,21 @@ describe("platforms", () => {
     expect(runsOnHost(["debian"], "suse", families)).toBe(false);
     expect(runsOnHost(["debian", "fedora", "*"], "nixos", families)).toBe(true);
     expect(runsOnHost(["debian"], "nixos", families)).toBe(false);
-    expect(runsOnHost(["debian", "*"], "darwin", families)).toBe(false);
+    expect(runsOnHost(["debian", "*"], "rhel", families)).toBe(false);
   });
 });
 
 describe("targetHosts", () => {
   const agents = [
     agent("web-01", "debian", { group: "web" }),
-    agent("mac-01", "darwin"),
+    agent("db-01", "rhel"),
   ];
   test("is each host, one host, or the hosts of a label", () => {
     expect(targetHosts("_all", agents)).toHaveLength(2);
     expect(targetHosts("_any", agents)).toEqual([]);
     expect(targetHosts("", agents)).toEqual([]);
-    expect(targetHosts("mac-01", agents).map((a) => a.hostname)).toEqual([
-      "mac-01",
+    expect(targetHosts("db-01", agents).map((a) => a.hostname)).toEqual([
+      "db-01",
     ]);
     expect(targetHosts("group:web", agents).map((a) => a.hostname)).toEqual([
       "web-01",
@@ -164,7 +164,7 @@ describe("preflight", () => {
     newStep(def("power.reboot"), "c"),
     { id: "x", run: "no.such", target: "", with: {} },
   ];
-  const agents = [agent("web-01", "debian"), agent("mac-01", "darwin")];
+  const agents = [agent("web-01", "debian"), agent("db-01", "rhel")];
 
   test("checks each permission, each platform, and the pending steps", () => {
     const check = preflight(
@@ -184,8 +184,8 @@ describe("preflight", () => {
       {
         stepId: "a",
         run: "dns.update",
-        hostname: "mac-01",
-        platform: "darwin",
+        hostname: "db-01",
+        platform: "rhel",
       },
     ]);
     // dns update and dns get need an interface, and reboot a target.

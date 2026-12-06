@@ -145,7 +145,7 @@ func init() {
 	_ = behaviorOpenapiGetCmd.MarkFlagRequired("name")
 	behaviorPrivilegesGetCmd.Flags().String("name", "", "The behavior, from osapi dsl behavior list")
 	_ = behaviorPrivilegesGetCmd.MarkFlagRequired("name")
-	behaviorPrivilegesGetCmd.Flags().String("platform", "", "The platform, such as debian or darwin. Empty is the platform of this host")
+	behaviorPrivilegesGetCmd.Flags().String("platform", "", "The platform, such as debian or suse. Empty is the platform of this host")
 	behaviorCreateCmd.Flags().String("name", "", "The behavior's name: lowercase letters and digits")
 	_ = behaviorCreateCmd.MarkFlagRequired("name")
 	behaviorCreateCmd.Flags().String("description", "", "What it manages, in one line")

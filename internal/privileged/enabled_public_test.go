@@ -24,6 +24,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -300,7 +301,13 @@ func (s *EnabledPublicTestSuite) TestPeerUID() {
 			s.Require().NoError(err)
 			s.fds = fds
 
-			tc.validateFunc(privileged.PeerUID(tc.fd(fds)))
+			uid, err := privileged.PeerUID(tc.fd(fds))
+			if runtime.GOOS != "linux" {
+				s.ErrorIs(err, privileged.ErrNotLinux)
+
+				return
+			}
+			tc.validateFunc(uid, err)
 		})
 	}
 }

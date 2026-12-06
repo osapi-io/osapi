@@ -90,7 +90,7 @@ export const getGetNodeCertificateUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each CA of the trust store through gohai: the distribution's and the local ones on Linux, from the family's directories, and the system keychains on macOS, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.
+ * Lists each CA of the trust store through gohai: the distribution's and the local ones, from the family's directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.
  * @summary List the certificate authorities that the host trusts
  */
 export const getNodeCertificate = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeCertificateResponse> => {
@@ -158,7 +158,7 @@ export const getPostNodeCertificateUrl = (hostname: string,) => {
 }
 
 /**
- * Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family's local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. macOS reports skipped. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.
+ * Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family's local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.
  * @summary Add a certificate authority to the trust store
  */
 export const postNodeCertificate = async (hostname: string,
@@ -228,7 +228,7 @@ export const getDeleteNodeCertificateUrl = (hostname: string,
 }
 
 /**
- * Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi's to remove. macOS reports skipped.
+ * Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi's to remove.
  * @summary Remove a certificate authority that osapi deployed
  */
 export const deleteNodeCertificate = async (hostname: string,
@@ -368,7 +368,7 @@ export const getPutNodeCertificateUrl = (hostname: string,
 }
 
 /**
- * Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found. macOS reports skipped.
+ * Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found.
  * @summary Write a certificate authority that osapi deployed again
  */
 export const putNodeCertificate = async (hostname: string,

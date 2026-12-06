@@ -21,7 +21,7 @@ export interface InterfaceRouteEntry {
   interface?: string;
   /** The metric; 0 when the kernel gives none */
   metric?: number;
-  /** Where the route came from, such as kernel, dhcp or static; empty on macOS */
+  /** Where the route came from, such as kernel, dhcp or static */
   proto?: string;
   /** The scope, such as link; empty for a global route */
   scope?: string;

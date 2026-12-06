@@ -37,18 +37,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Config),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Read("get", Get).
 		Describe("Get the timezone of the host").
 		Explain("Reads the IANA name of the timezone and its offset from UTC now: the "+
-			"zone that /etc/localtime links to, or /etc/timezone on Linux.").
-		Example("A Linux host on UTC", GetInput{}, Entry{Timezone: "UTC", UTCOffset: "+00:00"},
-			behavior.OnPlatform(behavior.PlatformLinux),
+			"zone that /etc/localtime links to, or /etc/timezone.").
+		Example("A host on UTC", GetInput{}, Entry{Timezone: "UTC", UTCOffset: "+00:00"},
 			behavior.Exists("/etc/timezone", "UTC\n"),
-		).
-		Example("A Mac on UTC", GetInput{}, Entry{Timezone: "UTC", UTCOffset: "+00:00"},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Links("/etc/localtime", "/var/db/timezone/zoneinfo/UTC"),
 		),
 	behavior.Write("update", Update).AdminOnly().
 		On(behavior.PlatformDebian).

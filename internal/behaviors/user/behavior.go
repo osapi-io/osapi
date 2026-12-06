@@ -140,11 +140,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	// useradd --create-home makes a home, which the sandbox of the agent
 	// hides.
 	behavior.Relaxes(behavior.ProtectHome),
-	behavior.RunsIfPresent("id", "dscl"),
+	behavior.RunsIfPresent("id"),
 	// Root adds, changes and removes the users, and reads whether each is
 	// locked, through these steps. To change the users of the host is root
 	// equivalent.
@@ -152,9 +151,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("list", List).
 		Describe("List the users of the host").
 		Explain("Lists each user with its IDs, home, shell, groups and whether it is "+
-			"locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on "+
-			"Linux, and from the directory service with dscl on macOS. The agent cannot read "+
-			"/etc/shadow, so on Linux a read step reads whether each user is locked as "+
+			"locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The "+
+			"agent cannot read /etc/shadow, so a read step reads whether each user is locked as "+
 			"root, and returns only that. A user whose locked state is still unknown gets "+
 			"a warning that says so. The groups are "+
 			"those that list the user as a member, besides its primary group. A read in "+

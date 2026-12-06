@@ -112,7 +112,7 @@ func (s *ProcessorBehaviorPublicTestSuite) SetupTest() {
 		behavior.Read("get", greet),
 	))
 	behavior.Register(behavior.Define("elsewhere", "Another platform only", behavior.Node,
-		behavior.Platform("darwin", build(english{}, nil)),
+		behavior.Platform("suse", build(english{}, nil)),
 		behavior.Read("get", greet),
 	))
 	behavior.Register(behavior.Define("declined", "Declines this host", behavior.Node,

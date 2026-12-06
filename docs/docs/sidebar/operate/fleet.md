@@ -127,7 +127,7 @@ Run this on the agent's host, as the agent's user, with the agent's config. The
 agent's user owns the config and the key directory, and must own the new keys:
 
 ```bash
-sudo -u osapi osapi pki key rotate --name agent    # _osapi on macOS
+sudo -u osapi osapi pki key rotate --name agent
 ```
 
 1. The command makes two new keys in `agent.pki.key_dir`, beside the old keys,

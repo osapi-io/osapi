@@ -741,7 +741,7 @@ func ValidateBehavior(
 }
 
 // probePlatforms are the platforms whose shapes the probes test.
-var probePlatforms = []PlatformName{PlatformDebian, PlatformSUSE, "rhel", "fedora", PlatformDarwin}
+var probePlatforms = []PlatformName{PlatformDebian, PlatformSUSE, "rhel", "fedora"}
 
 // settingsProblems checks a settings struct: every exported field has a
 // mapstructure name and a doc, walking into nested structs. A nil type is a

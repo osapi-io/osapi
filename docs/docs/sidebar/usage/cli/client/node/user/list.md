@@ -3,14 +3,13 @@
 List the users of the host.
 
 Lists each user with its IDs, home, shell, groups and whether it is locked,
-through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from
-the directory service with dscl on macOS. The agent cannot read /etc/shadow, so
-on Linux a read step reads whether each user is locked as root, and returns only
-that. A user whose locked state is still unknown gets a warning that says so.
-The groups are those that list the user as a member, besides its primary group.
-A read in part, such as of a file that the agent cannot read, keeps each user
-that it read and gives each the parts that failed as warnings; a read with no
-user fails.
+through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot
+read /etc/shadow, so a read step reads whether each user is locked as root, and
+returns only that. A user whose locked state is still unknown gets a warning
+that says so. The groups are those that list the user as a member, besides its
+primary group. A read in part, such as of a file that the agent cannot read,
+keeps each user that it read and gives each the parts that failed as warnings; a
+read with no user fails.
 
 ```bash
 osapi client node user list [flags]
@@ -57,7 +56,7 @@ $ osapi client node user list --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -117,7 +116,7 @@ $ osapi client node user list --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -178,7 +177,7 @@ $ osapi client node user list --target _all
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

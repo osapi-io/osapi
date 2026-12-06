@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//go:build linux || darwin
+//go:build unix
 
 package privileged
 
@@ -28,7 +28,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -50,87 +49,11 @@ const fileFlags = unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 var (
 	openRoot    = func() (int, error) { return unix.Open("/", dirFlags, 0) }
 	fstat       = unix.Fstat
-	readlinkat  = unix.Readlinkat
 	ftruncateFd = unix.Ftruncate
 )
 
-// systemLink is a link of the system that a walk resolves from a table,
-// and never by following it: the path of the link, and its target as the
-// link holds it.
-type systemLink struct {
-	link   string
-	target string
-}
-
-// linksFor are the system links of goos. macOS keeps /etc, /var and /tmp
-// as links to private/; Linux has none that a write names.
-func linksFor(
-	goos string,
-) []systemLink {
-	if goos != "darwin" {
-		return nil
-	}
-
-	return []systemLink{
-		{link: "/etc", target: "private/etc"},
-		{link: "/var", target: "private/var"},
-		{link: "/tmp", target: "private/tmp"},
-	}
-}
-
-// systemLinks are the system links of this host.
-var systemLinks = linksFor(runtime.GOOS)
-
-// lstatLink is the owner of p and, when p is a link, its target. A target
-// of "" is a file that is not a link.
-var lstatLink = func(
-	p string,
-) (uint32, string, error) {
-	var st unix.Stat_t
-	if err := unix.Lstat(p, &st); err != nil {
-		return 0, "", err
-	}
-	if uint32(st.Mode)&unix.S_IFMT != unix.S_IFLNK {
-		return st.Uid, "", nil
-	}
-	buf := make([]byte, unix.PathMax)
-	n, err := readlinkat(unix.AT_FDCWD, p, buf)
-	if err != nil {
-		return 0, "", err
-	}
-
-	return st.Uid, string(buf[:n]), nil
-}
-
-// resolve is p with a first component that is a system link replaced by
-// the link's target, after a check that root owns the link and that it
-// still names the target of the table. Each other path is p as it is.
-func resolve(
-	p string,
-	comps []string,
-) ([]string, error) {
-	if len(comps) == 0 {
-		return comps, nil
-	}
-	for _, l := range systemLinks {
-		if "/"+comps[0] != l.link {
-			continue
-		}
-		uid, to, err := lstatLink(l.link)
-		if err != nil || uid != 0 || to != l.target {
-			return nil, fmt.Errorf("%s: the system link %s is not root's link to %s: %w",
-				p, l.link, l.target, ErrLink)
-		}
-
-		return append(strings.Split(l.target, "/"), comps[1:]...), nil
-	}
-
-	return comps, nil
-}
-
 // dirAt opens the directory p by a walk from /, one component at a time
-// with O_NOFOLLOW. It follows no link: a system link of the table is
-// resolved before the walk. With create, it makes each directory that is
+// with O_NOFOLLOW. It follows no link. With create, it makes each directory that is
 // not there, with perm.
 func dirAt(
 	p string,
@@ -138,10 +61,6 @@ func dirAt(
 	perm fs.FileMode,
 ) (int, error) {
 	comps, err := split(p)
-	if err != nil {
-		return -1, err
-	}
-	comps, err = resolve(p, comps)
 	if err != nil {
 		return -1, err
 	}

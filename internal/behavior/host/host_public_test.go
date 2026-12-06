@@ -184,7 +184,7 @@ func (s *HostPublicTestSuite) TestBuild() {
 		{
 			name:     "when the platform has no provider",
 			b:        writerB(nil, nil),
-			platform: "darwin",
+			platform: "fedora",
 		},
 		{
 			name:     "when the builder fails",

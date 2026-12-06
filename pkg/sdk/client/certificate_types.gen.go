@@ -32,7 +32,7 @@ type CertificateEntry struct {
 	// The object that osapi deployed it from.
 	Object string `json:"object,omitempty"`
 
-	// The file, or on macOS the keychain, that has it.
+	// The file that has it.
 	Path string `json:"path,omitempty"`
 
 	// system for a CA of the distribution, local for one an administrator added.

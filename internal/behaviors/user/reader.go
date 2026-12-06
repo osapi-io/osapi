@@ -34,9 +34,8 @@ import (
 )
 
 // reader reads the users through gohai's users collector, which reads
-// /etc/passwd, /etc/group and /etc/shadow on Linux, and the directory
-// service on macOS. It changes nothing. The agent cannot read /etc/shadow,
-// so on Linux it reads whether each user is locked in the read step locked,
+// /etc/passwd, /etc/group and /etc/shadow. It changes nothing. The agent
+// cannot read /etc/shadow, so it reads whether each user is locked in the read step locked,
 // as root.
 type reader struct {
 	h host.Host

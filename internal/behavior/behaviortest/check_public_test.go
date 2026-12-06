@@ -335,7 +335,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			name:     "when a method runs only on a platform its provider does not serve",
 			platform: onDebian(nil),
 			methods: []behavior.Option{
-				behavior.Read("get", getNote).Describe("Get it").On(behavior.PlatformDarwin).
+				behavior.Read("get", getNote).Describe("Get it").On(behavior.PlatformSUSE).
 					Example("A wrong output it does not check", getIn{}, noteOut{Text: "nope"},
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
@@ -358,8 +358,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					Example("The note on debian", getIn{}, noteOut{Text: "hello"},
 						behavior.OnPlatform("debian"),
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")).
-					Example("A wrong output for a Mac, not run here", getIn{}, noteOut{Text: "nope"},
-						behavior.OnPlatform(behavior.PlatformDarwin),
+					Example("A wrong output for SUSE, not run here", getIn{}, noteOut{Text: "nope"},
+						behavior.OnPlatform(behavior.PlatformSUSE),
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},
@@ -368,8 +368,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			platform: onDebian(nil),
 			methods: []behavior.Option{
 				behavior.Read("get", getNote).Describe("Get it").
-					Example("Only for a Mac", getIn{}, noteOut{Text: "hello"},
-						behavior.OnPlatform(behavior.PlatformDarwin),
+					Example("Only for SUSE", getIn{}, noteOut{Text: "hello"},
+						behavior.OnPlatform(behavior.PlatformSUSE),
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 			want: []string{"note get on debian: no example runs on this platform"},
@@ -593,8 +593,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).
 					Fails("An unmanaged note", getIn{Strict: true}, "not managed",
 						behavior.OnPlatform("debian")).
-					Fails("A refusal for a Mac, not run here", getIn{}, "not managed",
-						behavior.OnPlatform(behavior.PlatformDarwin),
+					Fails("A refusal for SUSE, not run here", getIn{}, "not managed",
+						behavior.OnPlatform(behavior.PlatformSUSE),
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
 			},
 		},

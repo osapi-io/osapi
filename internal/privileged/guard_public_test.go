@@ -48,7 +48,6 @@ func TestGuardPublicTestSuite(t *testing.T) {
 }
 
 func (s *GuardPublicTestSuite) TearDownSubTest() {
-	privileged.ResetSystemLinks()
 	privileged.ResetSysErrs()
 }
 
@@ -68,16 +67,7 @@ var writes = []string{"/etc/app/*.conf", "/etc/lnk/*.conf", "/etc/app/d*", "/etc
 type sysErrs struct {
 	root     error
 	stat     error
-	readlink error
 	truncate error
-}
-
-// systemLink is the answer of the lstat of the system link /sys0, which
-// names /etc/app of the row. An empty to is that target.
-type systemLink struct {
-	uid uint32
-	to  string
-	err error
 }
 
 // env is what a row puts in place before its call.
@@ -87,7 +77,6 @@ type env struct {
 	// writes are the patterns of the guard. Nil is writes.
 	writes []string
 	sys    sysErrs
-	link   *systemLink
 	// fail makes each call fn of the memfs fail with errBoom.
 	fail avfs.FnVFS
 	// prep changes the files of the fixture.
@@ -109,7 +98,11 @@ func (s *GuardPublicTestSuite) fixture(
 	var base avfs.VFS = memfs.New()
 	d := ""
 	if kind == onHost {
-		base, d = osfs.New(), s.T().TempDir()
+		// The walk follows no link, so the directory is the real path: the
+		// temporary directory of macOS is under the link /var.
+		dir, err := filepath.EvalSymlinks(s.T().TempDir())
+		s.Require().NoError(err)
+		base, d = osfs.New(), dir
 	}
 	at := func(p string) string {
 		if strings.HasPrefix(p, "/etc") {
@@ -139,32 +132,18 @@ func (s *GuardPublicTestSuite) fixture(
 		e.prep(base, at)
 	}
 
-	return s.guard(kind, e, base, d, at), base, at
+	return s.guard(kind, e, base, at), base, at
 }
 
-// guard is the guard of e on base, after the system calls and links of e
-// are in place.
+// guard is the guard of e on base, after the system calls of e are in
+// place.
 func (s *GuardPublicTestSuite) guard(
 	kind string,
 	e env,
 	base avfs.VFS,
-	d string,
 	at func(string) string,
 ) avfs.VFS {
-	privileged.SetSysErrs(e.sys.root, e.sys.stat, e.sys.readlink, e.sys.truncate)
-	if e.link != nil {
-		resolved, err := filepath.EvalSymlinks(d + "/etc/app")
-		s.Require().NoError(err)
-		target := strings.TrimPrefix(resolved, "/")
-		to := e.link.to
-		if to == "" {
-			to = target
-		}
-		privileged.SetSystemLinks(
-			[]privileged.SystemLink{privileged.NewSystemLink("/sys0", target)},
-			func(string) (uint32, string, error) { return e.link.uid, to, e.link.err },
-		)
-	}
+	privileged.SetSysErrs(e.sys.root, e.sys.stat, e.sys.truncate)
 	vfs := base
 	if e.fail != 0 && kind == onMem {
 		failing := failfs.New(base)
@@ -528,44 +507,6 @@ func (s *GuardPublicTestSuite) TestWriteFile() {
 			perm:    0o644,
 			wantErr: errBoom,
 		},
-		{
-			name: "when root owns the system link to its target",
-			env:  env{on: onHost, writes: []string{"*"}, link: &systemLink{}},
-			path: "/sys0/x.conf",
-			perm: 0o644,
-			validateFunc: func(base avfs.VFS, at func(string) string) {
-				s.Equal("data", s.content(base, at("/etc/app/x.conf")))
-			},
-		},
-		{
-			name:    "when another user owns the system link",
-			env:     env{on: onHost, writes: []string{"*"}, link: &systemLink{uid: 501}},
-			path:    "/sys0/x.conf",
-			perm:    0o644,
-			wantErr: privileged.ErrLink,
-		},
-		{
-			name: "when the system link names another target",
-			env: env{
-				on:     onHost,
-				writes: []string{"*"},
-				link:   &systemLink{to: "private/x"},
-			},
-			path:    "/sys0/x.conf",
-			perm:    0o644,
-			wantErr: privileged.ErrLink,
-		},
-		{
-			name: "when the system link is not there",
-			env: env{
-				on:     onHost,
-				writes: []string{"*"},
-				link:   &systemLink{err: fs.ErrNotExist},
-			},
-			path:    "/sys0/x.conf",
-			perm:    0o644,
-			wantErr: privileged.ErrLink,
-		},
 	}
 
 	for _, tc := range tests {
@@ -638,12 +579,6 @@ func (s *GuardPublicTestSuite) TestReadFile() {
 			name:    "when it reads a file larger than MaxRead",
 			path:    "/etc/app/big.conf",
 			wantErr: privileged.ErrRefused,
-		},
-		{
-			name:    "when the path does not start with a system link",
-			env:     env{on: onHost, link: &systemLink{}},
-			path:    "/usr/osapi-guard-none",
-			wantErr: fs.ErrNotExist,
 		},
 		{
 			name:    "when the read fails",
@@ -1318,18 +1253,11 @@ func (s *GuardPublicTestSuite) TestMkdirAll() {
 			perm:       0o755,
 			wantAnyErr: true,
 		},
-		{
-			name: "when the path is the system link itself",
-			env:  env{on: onHost, writes: []string{"*"}, link: &systemLink{}},
-			path: "/sys0",
-			perm: 0o755,
-		},
 	}
 
 	for _, tc := range tests {
 		s.each(tc.name, tc.env, func(g avfs.VFS, base avfs.VFS, at func(string) string) {
-			if !s.done(g.MkdirAll(at(tc.path), tc.perm), tc.wantErr, tc.wantAnyErr) ||
-				tc.env.link != nil {
+			if !s.done(g.MkdirAll(at(tc.path), tc.perm), tc.wantErr, tc.wantAnyErr) {
 				return
 			}
 			info, err := base.Stat(at(tc.path))
@@ -1457,73 +1385,6 @@ func (s *GuardPublicTestSuite) TestNlinkOf() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, privileged.NlinkOf(tc.info))
-		})
-	}
-}
-
-func (s *GuardPublicTestSuite) TestLinksFor() {
-	tests := []struct {
-		name string
-		goos string
-		want int
-	}{
-		{name: "when it is macOS", goos: "darwin", want: 3},
-		{name: "when it is Linux", goos: "linux", want: 0},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Len(privileged.LinksFor(tc.goos), tc.want)
-		})
-	}
-}
-
-func (s *GuardPublicTestSuite) TestLstatLink() {
-	tests := []struct {
-		name     string
-		path     string
-		readlink error
-		wantUID  bool
-		wantTo   string
-		wantErr  error
-	}{
-		{
-			name:    "when it is not there",
-			path:    "none",
-			wantErr: fs.ErrNotExist,
-		},
-		{
-			name:    "when it is a file",
-			path:    "f",
-			wantUID: true,
-		},
-		{
-			name:    "when it is a link",
-			path:    "l",
-			wantUID: true,
-			wantTo:  "f",
-		},
-		{
-			name:     "when the readlink fails",
-			path:     "l",
-			readlink: errBoom,
-			wantErr:  errBoom,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			dir := s.T().TempDir()
-			s.Require().NoError(os.WriteFile(dir+"/f", nil, 0o644))
-			s.Require().NoError(os.Symlink("f", dir+"/l"))
-			privileged.SetSysErrs(nil, nil, tc.readlink, nil)
-
-			uid, to, err := privileged.LstatLink(dir + "/" + tc.path)
-			if !s.done(err, tc.wantErr, false) {
-				return
-			}
-			s.Equal(uint32(os.Getuid()), uid)
-			s.Equal(tc.wantTo, to)
 		})
 	}
 }

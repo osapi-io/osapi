@@ -27,8 +27,7 @@ func (s *HostnameService) Get(
 
 Get the hostname of the host.
 
-Reads the host's name as the hostname command prints it, on Linux and on macOS.
-It makes no DNS lookup.
+Reads the host's name as the hostname command prints it. It makes no DNS lookup.
 
 It sends `GET /api/node/{hostname}/hostname`, and needs the permission
 `hostname:read`.

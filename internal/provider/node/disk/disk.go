@@ -38,7 +38,7 @@ var localTypes = map[string]bool{
 }
 
 // Gohai reads the usage of the host's local disks with gohai's filesystem
-// collector, on every Linux family and on macOS.
+// collector, on every Linux family.
 type Gohai struct {
 	// Sources are what the collector reads. A zero field is the real
 	// host's.
