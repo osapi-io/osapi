@@ -25,9 +25,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
-	"strings"
 	"sync"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // Output is what a call or a step gave: its standard output and standard
@@ -43,19 +46,59 @@ type Output struct {
 // RunCommand runs argv with stdin and no environment, and keeps at most
 // MaxOutput bytes of its standard output and its standard error together.
 // It is the Runner of the broker.
+//
+// The streams of argv are Unix sockets, not pipes. The broker runs
+// systemd-run --pipe, which passes its streams to systemd. systemd 257, as
+// on Fedora 42 and openSUSE, closes the connection when a service passes it
+// a pipe, and systemd-run fails with "Connection reset by peer". A socket
+// passes on each version.
 func RunCommand(
 	ctx context.Context,
 	argv []string,
 	stdin string,
 ) (Output, error) {
+	var parent, child [3]*os.File
+	for i := range parent {
+		p, c, err := socketPair()
+		if err != nil {
+			closeFiles(parent[:i]...)
+			closeFiles(child[:i]...)
+
+			return Output{}, err
+		}
+		parent[i], child[i] = p, c
+	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = []string{}
 	cmd.Dir = "/"
-	cmd.Stdin = strings.NewReader(stdin)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = child[0], child[1], child[2]
+	err := cmd.Start()
+	closeFiles(child[:]...)
+	if err != nil {
+		closeFiles(parent[:]...)
+
+		return Output{}, err
+	}
+	go func() {
+		_, _ = io.WriteString(parent[0], stdin)
+		_ = parent[0].Close()
+	}()
 	room := &budget{left: MaxOutput}
 	stdout, stderr := &limited{room: room}, &limited{room: room}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
+	var wg sync.WaitGroup
+	wg.Go(func() { _, _ = io.Copy(stdout, parent[1]) })
+	wg.Go(func() { _, _ = io.Copy(stderr, parent[2]) })
+	err = cmd.Wait()
+	// A process that argv started can hold the streams after argv ends.
+	// The broker keeps what it wrote in readGrace, then closes them.
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(readGrace):
+	}
+	closeFiles(parent[1], parent[2])
+	<-done
 	out := Output{Stdout: stdout.String(), Stderr: stderr.String(), Truncated: room.over}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -65,6 +108,39 @@ func RunCommand(
 	}
 
 	return out, err
+}
+
+// readGrace is how long RunCommand reads the streams of a command after
+// the command ends.
+var readGrace = 2 * time.Second
+
+// socketPair is a connected pair of Unix sockets, as files: the end of the
+// broker, and the end of the command. Neither goes to a command that
+// os/exec does not give it.
+func socketPair() (*os.File, *os.File, error) {
+	fds, err := sysSocketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	unix.CloseOnExec(fds[0])
+	unix.CloseOnExec(fds[1])
+	// The end of the broker does not block, so the poller of Go reads it,
+	// and a close stops a read.
+	_ = unix.SetNonblock(fds[0], true)
+
+	return os.NewFile(uintptr(fds[0]), "broker"), os.NewFile(uintptr(fds[1]), "command"), nil
+}
+
+// sysSocketpair is the system call that socketPair makes.
+var sysSocketpair = unix.Socketpair
+
+// closeFiles closes each file.
+func closeFiles(
+	files ...*os.File,
+) {
+	for _, f := range files {
+		_ = f.Close()
+	}
 }
 
 // budget is the room that the standard output and the standard error of
