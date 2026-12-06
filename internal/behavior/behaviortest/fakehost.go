@@ -321,7 +321,7 @@ func (h *fakeHost) report(
 
 // tempSuffix is the suffix atomicfile.Write gives the temporary file beside
 // its target, which is a write of the target.
-var tempSuffix = regexp.MustCompile(`\.osapi-\d+-\d+$`)
+var tempSuffix = regexp.MustCompile(`\.osapi-\d+-\d+-[0-9a-f]{16}$`)
 
 // checkWrite records a change to p, a write, a removal or a mode change,
 // that is not under a path the behavior declares with behavior.Writes.

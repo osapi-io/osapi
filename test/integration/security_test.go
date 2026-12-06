@@ -69,7 +69,7 @@ func (s *SecurityDefaultsSuite) SetupSuite() {
 
 // client is an HTTP client that trusts the API of the server under test.
 func (s *SecurityDefaultsSuite) client() *http.Client {
-	return apiClientFor(filepath.Join(s.dir, "pki", "controller", "api.crt"))
+	return apiClientFor(filepath.Join(keyDirOf(s.dir, "controller"), "api.crt"))
 }
 
 // get is the status of a GET of url with token, with client.
@@ -141,7 +141,7 @@ func (s *SecurityDefaultsSuite) TestAPI() {
 func (s *SecurityDefaultsSuite) TestNATS() {
 	url := fmt.Sprintf("nats://127.0.0.1:%d", s.natsPort)
 	pool := x509.NewCertPool()
-	pem, err := os.ReadFile(filepath.Join(s.dir, "pki", "nats", "nats.crt"))
+	pem, err := os.ReadFile(filepath.Join(keyDirOf(s.dir, "nats"), "tls", "nats.crt"))
 	s.Require().NoError(err, "the NATS server made its self-signed certificate")
 	s.Require().True(pool.AppendCertsFromPEM(pem))
 	secure := nats.Secure(

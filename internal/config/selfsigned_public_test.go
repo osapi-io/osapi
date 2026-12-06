@@ -140,15 +140,17 @@ func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
 func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
 	dir := s.T().TempDir()
 	cert, key := filepath.Join(dir, "nats.next.crt"), filepath.Join(dir, "nats.next.key")
-	s.Require().NoError(config.MakeSelfSigned(cert, key))
+	s.Require().NoError(config.MakeSelfSigned(cert, key, 0o600))
 	pair, err := tls.LoadX509KeyPair(cert, key)
 	s.Require().NoError(err, "the certificate and key are a pair")
 	leaf, err := x509.ParseCertificate(pair.Certificate[0])
 	s.Require().NoError(err)
 	s.Contains(leaf.DNSNames, "localhost")
 
-	s.Error(config.MakeSelfSigned(filepath.Join(cert, "x.crt"), filepath.Join(cert, "x.key")),
-		"a directory that is a file")
+	s.Error(
+		config.MakeSelfSigned(filepath.Join(cert, "x.crt"), filepath.Join(cert, "x.key"), 0o600),
+		"a directory that is a file",
+	)
 }
 
 func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
@@ -190,7 +192,7 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		s.Len(c.IPAddresses, 3, "127.0.0.1, ::1 and 10.0.0.5")
 		info, err := os.Stat(got.KeyFile)
 		s.Require().NoError(err)
-		s.Equal(os.FileMode(0o600), info.Mode().Perm())
+		s.Equal(config.NATSKeyMode, info.Mode().Perm())
 
 		// A second start serves the same certificate.
 		again, err := config.ServerTLS{Enabled: true}.WithSelfSigned(dir, "nats")
@@ -314,14 +316,14 @@ func (s *SelfSignedPublicTestSuite) TestTrustLocal() {
 		{
 			name:   "each client on this host trusts the self-signed certificate",
 			client: "/etc/osapi/pki/api.crt",
-			nats:   "/var/osapi/pki/nats.crt",
-			agent:  "/var/osapi/pki/nats.crt",
+			nats:   "/var/osapi/pki/tls/nats.crt",
+			agent:  "/var/osapi/pki/tls/nats.crt",
 		},
 		{name: "a server on another host needs ca_file", change: func(c *config.Config) {
 			c.Controller.Client.URL = "https://controller.example.com:8080"
 			c.Controller.NATS.Host = "nats.example.com"
 			c.Agent.NATS.Host = "::1"
-		}, agent: "/var/osapi/pki/nats.crt"},
+		}, agent: "/var/osapi/pki/tls/nats.crt"},
 		{name: "plain HTTP and NATS without TLS trust nothing", change: func(c *config.Config) {
 			c.Controller.Client.URL = "http://localhost:8080"
 			c.Controller.NATS.TLS.Enabled = false
@@ -330,7 +332,7 @@ func (s *SelfSignedPublicTestSuite) TestTrustLocal() {
 		{name: "a ca_file that is set is kept", change: func(c *config.Config) {
 			c.Controller.Client.TLS.CAFile = "/mine/ca.pem"
 			c.Agent.NATS.TLS.CAFile = "/mine/ca.pem"
-		}, client: "/mine/ca.pem", nats: "/var/osapi/pki/nats.crt", agent: "/mine/ca.pem"},
+		}, client: "/mine/ca.pem", nats: "/var/osapi/pki/tls/nats.crt", agent: "/mine/ca.pem"},
 		{
 			name: "a server with its own certificate is not self-signed",
 			change: func(c *config.Config) {
@@ -340,7 +342,7 @@ func (s *SelfSignedPublicTestSuite) TestTrustLocal() {
 		},
 		{name: "a URL that does not parse trusts nothing", change: func(c *config.Config) {
 			c.Controller.Client.URL = "://"
-		}, nats: "/var/osapi/pki/nats.crt", agent: "/var/osapi/pki/nats.crt"},
+		}, nats: "/var/osapi/pki/tls/nats.crt", agent: "/var/osapi/pki/tls/nats.crt"},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {

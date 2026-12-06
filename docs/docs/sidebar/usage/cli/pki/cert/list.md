@@ -41,7 +41,7 @@ With `--json`, the command prints:
       "state": "ok",
       "component": "controller",
       "source": "self-signed",
-      "file": "/etc/osapi/pki/api.crt",
+      "file": "/var/lib/osapi/controller/pki/api.crt",
       "names": ["localhost", "controller.example.com", "127.0.0.1"],
       "expires": "2031-11-25T12:00:00Z",
       "days_left": 1825,

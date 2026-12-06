@@ -54,11 +54,13 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/commanddsl"
 	configcmd "github.com/osapi-io/osapi/internal/cli/commands/config"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/controllerservice"
 	"github.com/osapi-io/osapi/internal/cli/commands/endpointdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	natsauthcmd "github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsperms"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	"github.com/osapi-io/osapi/internal/cli/commands/natsservice"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
@@ -80,6 +82,7 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/internal/serviceinstall"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -151,6 +154,8 @@ func init() {
 		}
 	})
 	command.Provide(agentservice.Group, agentServiceDeps)
+	command.Provide(natsservice.Group, natsServiceDeps)
+	command.Provide(controllerservice.Group, controllerServiceDeps)
 	command.Provide(agentprivileged.Group, func() agentprivileged.Deps {
 		return agentprivileged.Deps{
 			FS:      osfs.NewWithNoIdm(),
@@ -462,7 +467,43 @@ func agentServiceDeps() agentservice.Deps {
 		KeyDir:     appConfig.Agent.PKI.KeyDir,
 		Enabled:    privileged.EnabledPath,
 		Wait:       waitForFile,
-		MakeDir:    agentservice.MakeDir,
+		MakeDir:    serviceinstall.MakeDir,
+	}
+}
+
+// natsServiceDeps are the Deps of osapi nats service.
+func natsServiceDeps() natsservice.Deps {
+	return natsservice.Deps{
+		FS:         osfs.NewWithNoIdm(),
+		GOOS:       runtime.GOOS,
+		EUID:       os.Geteuid,
+		Binary:     os.Executable,
+		Run:        runCommand,
+		Output:     commandOutput,
+		ConfigFile: componentFile(natsservice.ConfigFile),
+		StoreDir:   natsserver.Defaults.Server.StoreDir,
+		KeyDir:     natsserver.Defaults.Server.KeyDir,
+		Wait:       waitForFile,
+		MakeDir:    serviceinstall.MakeDir,
+	}
+}
+
+// controllerServiceDeps are the Deps of osapi controller service.
+func controllerServiceDeps() controllerservice.Deps {
+	return controllerservice.Deps{
+		FS:         osfs.NewWithNoIdm(),
+		GOOS:       runtime.GOOS,
+		EUID:       os.Geteuid,
+		Binary:     os.Executable,
+		Run:        runCommand,
+		Output:     commandOutput,
+		ConfigFile: componentFile(controllerservice.ConfigFile),
+		KeyDir:     controllercmd.Defaults.PKI.KeyDir,
+		NATSKeyDir: natsserver.Defaults.Server.KeyDir,
+		Wait:       waitForFile,
+		MakeDir:    serviceinstall.MakeDir,
+		ReadFile:   serviceinstall.ReadFile,
+		WriteFile:  serviceinstall.WriteFile,
 	}
 }
 
@@ -484,6 +525,19 @@ func osapiFile() string {
 	}
 
 	return config.DefaultFile
+}
+
+// componentFile is the config file of a component's service: -f when the
+// command gives it, else file, the component's own default. The default of
+// -f is the file of osapi start, not of the component.
+func componentFile(
+	file string,
+) string {
+	if f := rootCmd.PersistentFlags().Lookup("osapi-file"); f != nil && f.Changed {
+		return f.Value.String()
+	}
+
+	return file
 }
 
 // waitForFile is whether file exists within a minute, or before ctx ends.

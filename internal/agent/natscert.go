@@ -50,7 +50,10 @@ func (a *Agent) followNATSCert(
 ) {
 	a.natsCertNext = ""
 	file := filepath.Join(a.appConfig.Agent.PKI.KeyDir, natsJoinCA)
-	serverCert, _ := config.SelfSignedFiles(a.appConfig.NATS.Server.KeyDir, "nats")
+	serverCert, _ := config.SelfSignedFiles(
+		config.NATSTLSDir(a.appConfig.NATS.Server.KeyDir),
+		"nats",
+	)
 	ca := a.appConfig.Agent.NATS.TLS.CAFile
 	if ca != file && ca != serverCert {
 		return

@@ -162,7 +162,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 		},
 		{
 			name:   "an agent that trusts the server's own certificate reports next, and writes nothing",
-			caFile: "/nats/nats.crt",
+			caFile: "/nats/tls/nats.crt",
 			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
 				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
 					signed(
@@ -175,7 +175,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 		},
 		{
 			name:   "an agent that trusts the server's own certificate reports nothing after the switch",
-			caFile: "/nats/nats.crt",
+			caFile: "/nats/tls/nats.crt",
 			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
 				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
 					signed(pki.CertRecord{Serial: 2, Name: "nats", Current: next}, priv), true, nil)

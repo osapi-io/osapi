@@ -27,7 +27,7 @@ var sampleExpires = time.Date(2031, 11, 25, 12, 0, 0, 0, time.UTC)
 var sampleList = ListOutput{Items: []Item{
 	{
 		Kind: KindKey, Name: "controller", Component: "controller", State: "ok",
-		File: "/etc/osapi/pki/controller.key", Algorithm: "Ed25519",
+		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: "Ed25519",
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	},
 	{
@@ -37,7 +37,7 @@ var sampleList = ListOutput{Items: []Item{
 	},
 	{
 		Kind: KindCert, Name: "api", Component: "controller", State: "ok",
-		File: "/etc/osapi/pki/api.crt", Algorithm: "ECDSA P-256",
+		File: "/var/lib/osapi/controller/pki/api.crt", Algorithm: "ECDSA P-256",
 		Fingerprint: "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
 		Expires:     &sampleExpires,
 	},

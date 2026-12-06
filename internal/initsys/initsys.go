@@ -48,7 +48,8 @@ type Service struct {
 	// who wrote it.
 	Header []string
 	// Sandbox are the lines of the [Service] section that run the service
-	// as its own user in the sandbox of systemd, such as AgentSandbox gives.
+	// as its own user in the sandbox of systemd, such as Sandbox.Lines
+	// gives.
 	// Empty runs it as root with no sandbox.
 	Sandbox []string
 	// Needs are the units that systemd starts before it, such as the socket
@@ -56,28 +57,41 @@ type Service struct {
 	Needs []string
 }
 
-// AgentUser is the user that the agent's unit runs as.
-const AgentUser = "osapi"
+// The users of the units of the components.
+const (
+	AgentUser      = "osapi"
+	NATSUser       = "osapi-nats"
+	ControllerUser = "osapi-controller"
+)
 
-// AgentSandbox are the lines of the agent's unit: the agent runs as osapi
-// with no capability and no way to get one, in a sandbox that keeps the
-// host read-only. It gets root only through the root broker, on its
-// socket. groups are the groups of the enabled behaviors, which the agent
-// joins. The unit is the same on each host; nothing else changes it.
-func AgentSandbox(
-	groups []string,
-) []string {
+// Sandbox is the sandbox of the unit of a component: it runs as User, with
+// no capability and no way to get one, in a sandbox that keeps the host
+// read-only, except its StateDirectory under /var/lib, and ReadWritePaths.
+type Sandbox struct {
+	User string
+	// Groups are the supplementary groups of the unit.
+	Groups []string
+	// StateDirectory is the directory under /var/lib that systemd makes,
+	// such as osapi/agent, and StateMode its mode, such as 0711.
+	StateDirectory string
+	StateMode      string
+	// ReadWritePaths are the directories outside StateDirectory that the
+	// unit may write.
+	ReadWritePaths []string
+}
+
+// Lines are the lines of the [Service] section of s.
+func (s Sandbox) Lines() []string {
 	lines := []string{
-		"User=" + AgentUser,
-		"Group=" + AgentUser,
+		"User=" + s.User,
+		"Group=" + s.User,
 	}
-	if len(groups) > 0 {
-		sorted := slices.Clone(groups)
+	if len(s.Groups) > 0 {
+		sorted := slices.Clone(s.Groups)
 		slices.Sort(sorted)
 		lines = append(lines, "SupplementaryGroups="+strings.Join(slices.Compact(sorted), " "))
 	}
-
-	return append(lines,
+	lines = append(lines,
 		"NoNewPrivileges=yes",
 		"CapabilityBoundingSet=",
 		"AmbientCapabilities=",
@@ -91,14 +105,56 @@ func AgentSandbox(
 		"ProtectKernelLogs=yes",
 		"ProtectClock=yes",
 		"ProtectControlGroups=yes",
-		// The broker and the journal on Unix sockets, the routes of the
-		// host on netlink, and NATS on IP.
+		// The broker and the journal on Unix sockets, the routes and the
+		// addresses of the host on netlink, and NATS and HTTP on IP.
 		"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
-		"StateDirectory=osapi/agent",
-		"StateDirectoryMode=0711",
+		"StateDirectory="+s.StateDirectory,
+		"StateDirectoryMode="+s.StateMode,
+	)
+	if len(s.ReadWritePaths) > 0 {
+		lines = append(lines, "ReadWritePaths="+strings.Join(s.ReadWritePaths, " "))
+	}
+
+	return append(lines,
 		"ConfigurationDirectory=osapi",
 		"UMask=0077",
 	)
+}
+
+// AgentSandbox are the lines of the agent's unit: the agent runs as osapi.
+// It gets root only through the root broker, on its socket. groups are the
+// groups of the enabled behaviors, which the agent joins. The unit is the
+// same on each host; nothing else changes it.
+func AgentSandbox(
+	groups []string,
+) []string {
+	return Sandbox{
+		User: AgentUser, Groups: groups, StateDirectory: "osapi/agent", StateMode: "0711",
+	}.Lines()
+}
+
+// NATSSandbox are the lines of the unit of the NATS server: it runs as
+// osapi-nats, and writes only /var/lib/osapi/nats. The controller passes
+// through it to the certificate of the server, so its mode is 0711.
+func NATSSandbox() []string {
+	return Sandbox{User: NATSUser, StateDirectory: "osapi/nats", StateMode: "0711"}.Lines()
+}
+
+// ControllerSandbox are the lines of the unit of the controller: it runs
+// as osapi-controller, and writes only /var/lib/osapi/controller. natsTLS
+// is the directory of the certificate of the NATS server on this host, or
+// "" when there is none: the controller rotates that certificate, so the
+// unit joins the group of NATS and may write the directory.
+func ControllerSandbox(
+	natsTLS string,
+) []string {
+	s := Sandbox{User: ControllerUser, StateDirectory: "osapi/controller", StateMode: "0700"}
+	if natsTLS != "" {
+		s.Groups = []string{NATSUser}
+		s.ReadWritePaths = []string{natsTLS}
+	}
+
+	return s.Lines()
 }
 
 // The names of the units of the root broker.

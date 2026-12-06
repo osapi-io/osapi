@@ -128,8 +128,9 @@ func ServerOptions(
 	keyDir string,
 ) (*natsserver.Options, error) {
 	// With TLS on and no cert_file, the server serves its self-signed
-	// nats.crt in keyDir, which it makes at its first start.
-	serverTLS, err := serverTLS.WithSelfSigned(keyDir, "nats")
+	// nats.crt in config.NATSTLSDir of keyDir, which it makes at its first
+	// start.
+	serverTLS, err := serverTLS.WithSelfSigned(config.NATSTLSDir(keyDir), "nats")
 	if err != nil {
 		return nil, fmt.Errorf("tls: %w", err)
 	}

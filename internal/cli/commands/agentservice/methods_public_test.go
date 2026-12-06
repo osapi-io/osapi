@@ -33,6 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
+	"github.com/osapi-io/osapi/internal/serviceinstall"
 )
 
 type MethodsPublicTestSuite struct {
@@ -263,7 +264,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		s.Require().NoError(avfs.WriteFile(s.fs, "/etc/osapi/osapi.yaml", []byte("x"), 0o600))
 		_, err := agentservice.Install(ctx, s.deps("linux", true),
 			agentservice.InstallInput{Join: join})
-		s.ErrorIs(err, agentservice.ErrExists)
+		s.ErrorIs(err, serviceinstall.ErrExists)
 		_, err = agentservice.Install(ctx, s.deps("linux", true),
 			agentservice.InstallInput{Join: join, Force: true})
 		s.NoError(err)
@@ -283,7 +284,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		{
 			name:   "not root",
 			setup:  func(d *agentservice.Deps) { d.EUID = func() int { return 501 } },
-			wantIs: agentservice.ErrNotRoot,
+			wantIs: serviceinstall.ErrNotRoot,
 		},
 		{
 			name: "a string that is not a join string",
@@ -305,7 +306,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		{
 			name:   "a platform with no service manager that osapi knows",
 			goos:   "darwin",
-			wantIs: agentservice.ErrPlatform,
+			wantIs: serviceinstall.ErrPlatform,
 		},
 		{
 			name: "a group that cannot be made on linux",
@@ -529,9 +530,9 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		d := s.deps("linux", true)
 		d.EUID = func() int { return 501 }
 		_, err := agentservice.Uninstall(ctx, d, agentservice.UninstallInput{})
-		s.ErrorIs(err, agentservice.ErrNotRoot)
+		s.ErrorIs(err, serviceinstall.ErrNotRoot)
 		_, err = agentservice.Uninstall(ctx, s.deps("darwin", true), agentservice.UninstallInput{})
-		s.ErrorIs(err, agentservice.ErrPlatform)
+		s.ErrorIs(err, serviceinstall.ErrPlatform)
 	})
 }
 
@@ -578,7 +579,7 @@ func (s *MethodsPublicTestSuite) TestApplyGroups() {
 			name:     "when the platform has no service manager that osapi knows",
 			platform: "darwin",
 			validateFunc: func(_ bool, err error) {
-				s.ErrorIs(err, agentservice.ErrPlatform)
+				s.ErrorIs(err, serviceinstall.ErrPlatform)
 			},
 		},
 		{

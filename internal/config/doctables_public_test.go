@@ -74,7 +74,7 @@ func (s *DocTablesPublicTestSuite) TestDocTables() {
 		config.DocTable([]string{"controller.secrets"}),
 		"a setting of a vault has no environment variable")
 	s.Contains(config.DocTable([]string{"controller.secrets"}),
-		"/etc/osapi/secrets.key",
+		"/var/lib/osapi/controller/secrets.key",
 		"the default vault reads as JSON")
 
 	for _, broken := range []string{

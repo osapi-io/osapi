@@ -350,7 +350,7 @@ func (s *GuardPublicTestSuite) TestOpenFile() {
 		},
 		{
 			name: "when it makes the temporary file of atomicfile",
-			path: "/etc/app/b.conf.osapi-1-2",
+			path: "/etc/app/b.conf.osapi-1-2-0123456789abcdef",
 			flag: os.O_WRONLY | os.O_CREATE,
 			perm: 0o644,
 		},

@@ -60,7 +60,7 @@ var Defaults = config.Controller{
 		Callout: config.JoinCallout{Auth: config.NATSAuth{Type: "none"}},
 	},
 	PKI: config.ControllerPKI{
-		KeyDir:              "/etc/osapi/pki",
+		KeyDir:              "/var/lib/osapi/controller/pki",
 		RotationGracePeriod: "24h",
 		RetiredKeyLifetime:  "168h",
 	},

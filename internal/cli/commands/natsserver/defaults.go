@@ -29,8 +29,8 @@ var Defaults = config.NATS{
 	Server: config.NATSServer{
 		Host:      "localhost",
 		Port:      4222,
-		StoreDir:  "/var/lib/osapi/jetstream",
-		KeyDir:    "/etc/osapi/pki",
+		StoreDir:  "/var/lib/osapi/nats",
+		KeyDir:    "/var/lib/osapi/nats/pki",
 		Namespace: "osapi",
 		// Operator mode, with the credentials that the server makes at its
 		// first start (osapi-io/osapi#1413).

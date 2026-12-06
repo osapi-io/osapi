@@ -158,7 +158,7 @@ func startFixture(
 	nats := f.start("nats", nil, "nats", "start")
 	// The controller reads the certificate that the NATS server makes at
 	// its first start.
-	cert := filepath.Join(dir, "pki", "nats", "nats.crt")
+	cert := filepath.Join(dir, "pki", "nats", "tls", "nats.crt")
 	if !waitFor(30*time.Second, func() bool {
 		_, err := os.Stat(cert)
 
@@ -363,7 +363,7 @@ func (f *fixtureServer) cliWith(
 
 // writeConfig writes the suite's config into dir with the key file of the
 // default vault in dir too, and returns its path. The default key file is
-// /etc/osapi/secrets.key, which only root may write: a fixture on the host
+// /var/lib/osapi/controller/secrets.key, which only root may write: a fixture on the host
 // of a person, such as the lab's, and the suite's own server under a user
 // that is not root, need one of their own.
 //
@@ -387,9 +387,13 @@ func writeConfig(
 		controller = map[string]any{}
 		cfg["controller"] = controller
 	}
-	controller["secrets"] = map[string]any{"vaults": []map[string]any{{
-		"name": "default", "type": "nats", "key_file": filepath.Join(dir, "secrets.key"),
-	}}}
+	// The suite's own server under its real units as root keeps the
+	// default, which its unit can write.
+	if dir != tempDir || !serviceAgent() {
+		controller["secrets"] = map[string]any{"vaults": []map[string]any{{
+			"name": "default", "type": "nats", "key_file": filepath.Join(dir, "secrets.key"),
+		}}}
+	}
 	if fixture {
 		nats, _ := cfg["nats"].(map[string]any)
 		server, _ := nats["server"].(map[string]any)

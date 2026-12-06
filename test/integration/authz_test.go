@@ -134,7 +134,7 @@ func (s *AuthorizationSuite) sendBody(
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := apiClientFor(filepath.Join(s.dir, "pki", "controller", "api.crt")).Do(req)
+	resp, err := apiClientFor(filepath.Join(keyDirOf(s.dir, "controller"), "api.crt")).Do(req)
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)

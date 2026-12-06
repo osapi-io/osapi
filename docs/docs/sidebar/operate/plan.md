@@ -14,12 +14,18 @@ decision about where each process runs, and which NATS server they share.
 | Controller | `osapi controller start` | 8080 for the API and the UI, 9090  | NATS           |
 | Agent      | `osapi agent start`      | 9091 for metrics only              | NATS           |
 
+On a real host, each process is a service with its own system user:
+`osapi nats service install`, `osapi controller service install` and
+`osapi agent service install` make them
+([Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)).
+
 Each port serves TLS by default, with a self-signed certificate that the process
-makes at its first start in its key directory: `/etc/osapi/pki` for the
-controller and the NATS server, `/var/lib/osapi/agent/pki` for the agent. A
-certificate of your own, as `cert_file`, replaces it. A metrics server serves
-HTTPS too: give your Prometheus the certificate, `controller-metrics.crt`,
-`agent-metrics.crt` or `nats-metrics.crt`, as its CA.
+makes at its first start in its key directory: `/var/lib/osapi/nats/pki` for the
+NATS server, `/var/lib/osapi/controller/pki` for the controller,
+`/var/lib/osapi/agent/pki` for the agent. A certificate of your own, as
+`cert_file`, replaces it. A metrics server serves HTTPS too: give your
+Prometheus the certificate, `controller-metrics.crt`, `agent-metrics.crt` or
+`nats-metrics.crt`, as its CA.
 
 osapi's NATS server runs in operator mode by default, with credentials that it
 makes at its first start ([2. NATS](nats.md#osapis-nats)). Before
@@ -52,8 +58,9 @@ graph TD
 
 Then select the NATS server ([2. NATS](nats.md)):
 
-- **osapi's NATS.** `osapi nats start` runs it. osapi makes its users, its
-  streams and its buckets. Use it for one site and up to some hundreds of hosts.
+- **osapi's NATS.** `osapi nats service install` runs it. osapi makes its users,
+  its streams and its buckets. Use it for one site and up to some hundreds of
+  hosts.
 - **Your NATS.** You run the server or the cluster. Use it when the state must
   stay after you lose a host, or for more hosts: JetStream with file storage and
   replicas. [State and storage](../architecture/state.md) lists each store.

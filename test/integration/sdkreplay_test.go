@@ -123,7 +123,7 @@ func (p *specProxy) replay(
 	checked bool,
 ) {
 	var base http.RoundTripper = &certTransport{
-		file: filepath.Join(tempDir, "pki", "controller", "api.crt"),
+		file: filepath.Join(keyDirOf(tempDir, "controller"), "api.crt"),
 	}
 	if checked {
 		base = checkedTransport{p: p, next: base}

@@ -273,6 +273,55 @@ group, such as `systemd-journal` for the logs, the unit gets
 `SupplementaryGroups=` with that group. A behavior cannot declare a group that
 gives root, such as `docker`, `disk`, `shadow`, `sudo`, `wheel` or `admin`.
 
+## The units of NATS and the controller
+
+The NATS server and the controller need no root. Each runs as its own system
+user, with the same sandbox as the agent, and writes only its own state. Thus a
+bug in one of them cannot read the keys of the others.
+
+| Component  | Install                            | User               | Config                       | State                       |
+| ---------- | ---------------------------------- | ------------------ | ---------------------------- | --------------------------- |
+| NATS       | `osapi nats service install`       | `osapi-nats`       | `/etc/osapi/nats.yaml`       | `/var/lib/osapi/nats`       |
+| Controller | `osapi controller service install` | `osapi-controller` | `/etc/osapi/controller.yaml` | `/var/lib/osapi/controller` |
+
+Install NATS first. Each install makes the user and its group, and the group
+`osapi-admin`. It writes the config, which the user owns with mode 0600, and
+makes the state directory through descriptors. It refuses a link in the place of
+a directory. The unit has each line of the agent's unit, with its own user and
+`StateDirectory=osapi/nats` or `StateDirectory=osapi/controller`.
+
+| Path                                  | Owner              | Mode | What it holds                                                  |
+| ------------------------------------- | ------------------ | ---- | -------------------------------------------------------------- |
+| `/var/lib/osapi/nats`                 | `osapi-nats`       | 0711 | the JetStream store, in `jetstream`                            |
+| `/var/lib/osapi/nats/pki`             | `osapi-nats`       | 0711 | `nats.server.key_dir`                                          |
+| `/var/lib/osapi/nats/pki/nats-auth`   | `osapi-nats`       | 0700 | the operator, the account and the credentials of each role     |
+| `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 2770 | `nats.crt` and `nats.key`, with the group `osapi-nats`         |
+| `/var/lib/osapi/controller`           | `osapi-controller` | 0700 | the vault key, `secrets.key`                                   |
+| `/var/lib/osapi/controller/pki`       | `osapi-controller` | 0700 | `controller.pki.key_dir`                                       |
+| `/var/lib/osapi/controller/nats-auth` | `osapi-controller` | 0700 | the copy of the NATS credentials and signing keys that it uses |
+
+The controller cannot read the directory of NATS. Two things cross the two
+users:
+
+- **The credentials.** In operator mode, NATS makes the credentials of each role
+  at its first start. `osapi controller service install`, as root, copies the
+  files that the controller uses into `/var/lib/osapi/controller/nats-auth`, and
+  its config names them. The keys of the operator and of the account, and
+  `setup.creds`, stay with NATS. Run the install again after the operator
+  changes.
+- **The certificate.** The controller rotates the certificate of NATS
+  ([2. NATS](../nats.md#osapis-nats)). Thus its unit has
+  `SupplementaryGroups=osapi-nats` and
+  `ReadWritePaths=/var/lib/osapi/nats/pki/tls`. The set-group-ID bit of `tls`
+  gives each new file the group `osapi-nats`, and the key has mode 0640, so NATS
+  reads a key that the controller wrote. This lets the controller read and
+  replace the key of NATS. It already decides which certificate each agent
+  trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant. The
+  controller opens each file in `tls` with no link-following.
+
+These are the defaults of the config. Thus a command of the admin on the host,
+as root, finds each file with no config.
+
 ## Reads
 
 A read runs as `osapi`. A file that only root can read gives no data to a read.
@@ -408,8 +457,8 @@ does not use root for a ping.
 
 ## What this page does not cover
 
-- **The controller and the NATS server.** They run without privileges, and need
-  no broker.
+- **A broker for the controller and the NATS server.** They need no root, so
+  they have no broker.
 - **`command exec`, `command shell` and `docker exec`.** `command exec` and
   `command shell` run a command that the caller gives, as `osapi`, without root.
   `docker exec` runs through a privileged step of `docker`, which is root

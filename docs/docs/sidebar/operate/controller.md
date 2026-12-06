@@ -60,15 +60,25 @@ that each agent reports at each heartbeat, each with its host.
 
 ## 3. Start the controller
 
+Install the controller as a service, as root, after NATS:
+
 ```bash
-osapi controller start
+sudo osapi controller service install
 ```
 
+The service runs `osapi controller start` as the user `osapi-controller`, with
+no capability, and reads `/etc/osapi/controller.yaml`. Put the settings of steps
+1 and 2 in that file. The install copies the NATS credentials and the signing
+keys of the join that the controller uses from the NATS server of this host into
+`/var/lib/osapi/controller/nats-auth`, because the controller cannot read the
+directory of NATS. Run it again after the operator of NATS changes.
+[Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)
+has the files and their modes. `osapi controller service uninstall --purge`
+removes the service, the config and the state, the vault key too.
+
 At its first start the controller makes its key pair in `controller.pki.key_dir`
-(`/etc/osapi/pki`), and the key of the `default` secrets vault
-([Secrets vault](#secrets-vault)). Run it as a service, as
-[4. Join hosts](join.md#run-the-agent-as-a-service) shows for the agent, with
-`controller start` in place of `agent start`.
+(`/var/lib/osapi/controller/pki`), and the key of the `default` secrets vault
+([Secrets vault](#secrets-vault)).
 
 ## 4. Make an admin token
 
@@ -101,9 +111,9 @@ The UI shows only the controls that the roles of the token permit.
 
 A vault keeps secrets for the controller, such as a registry password that a job
 uses. A config with no `controller.secrets.vaults` has one vault, `default`. Its
-key is in `/etc/osapi/secrets.key`, and the controller makes it at its first
-start, with mode 0600. Keep a copy of the key: without it, no value in the vault
-decrypts.
+key is in `/var/lib/osapi/controller/secrets.key`, and the controller makes it
+at its first start, with mode 0600. Keep a copy of the key: without it, no value
+in the vault decrypts.
 
 ```bash
 osapi pki key create --name vault:default   # make the key before the first start
@@ -117,19 +127,19 @@ vault. [Secrets](secure/secrets.md) tells how to write and read a secret.
 
 <!-- osapi:config controller.secrets nats.secrets -->
 
-| Key                                    | Type   | Default                                                                                                          | Environment                       | Description                                                                                                                                |
-| -------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `controller.secrets.vaults`            | list   | `[{"Name":"default","Type":"nats","Targets":null,"KeyFile":"/etc/osapi/secrets.key","KeyEnv":"","Config":null}]` | `OSAPI_CONTROLLER_SECRETS_VAULTS` | The vaults that a reference such as secret://default/registry-token names, each with name, type, targets, key_file or key_env, and config. |
-| `nats.secrets.bucket`                  | string | `secrets`                                                                                                        | `OSAPI_NATS_SECRETS_BUCKET`       | KV bucket for the encrypted values of each nats vault.                                                                                     |
-| `nats.secrets.history`                 | int    | `10`                                                                                                             | `OSAPI_NATS_SECRETS_HISTORY`      | How many versions of each secret the bucket keeps, from 1 to 64.                                                                           |
-| `nats.secrets.storage`                 | string | `file`                                                                                                           | `OSAPI_NATS_SECRETS_STORAGE`      | Storage backend: 'file' or 'memory'.                                                                                                       |
-| `nats.secrets.replicas`                | int    | `1`                                                                                                              | `OSAPI_NATS_SECRETS_REPLICAS`     | Number of KV replicas.                                                                                                                     |
-| `controller.secrets.vaults[].name`     | string | none                                                                                                             | none                              | The name that a reference gives, such as default in secret://default/registry-token.                                                       |
-| `controller.secrets.vaults[].type`     | string | none                                                                                                             | none                              | The type of the vault, such as nats.                                                                                                       |
-| `controller.secrets.vaults[].targets`  | list   | none                                                                                                             | none                              | The targets that the secrets of the vault can go to, such as group:prod. Empty is each host.                                               |
-| `controller.secrets.vaults[].key_file` | string | none                                                                                                             | none                              | For a type that encrypts, such as nats: the file of the vault key. osapi pki key create --name vault:<name> writes it.                     |
-| `controller.secrets.vaults[].key_env`  | string | none                                                                                                             | none                              | For a type that encrypts, such as nats: the environment variable of the vault key, in place of key_file.                                   |
-| `controller.secrets.vaults[].config`   | map    | none                                                                                                             | none                              | The settings of the type. The struct of the type gives its keys.                                                                           |
+| Key                                    | Type   | Default                                                                                                                         | Environment                       | Description                                                                                                                                |
+| -------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `controller.secrets.vaults`            | list   | `[{"Name":"default","Type":"nats","Targets":null,"KeyFile":"/var/lib/osapi/controller/secrets.key","KeyEnv":"","Config":null}]` | `OSAPI_CONTROLLER_SECRETS_VAULTS` | The vaults that a reference such as secret://default/registry-token names, each with name, type, targets, key_file or key_env, and config. |
+| `nats.secrets.bucket`                  | string | `secrets`                                                                                                                       | `OSAPI_NATS_SECRETS_BUCKET`       | KV bucket for the encrypted values of each nats vault.                                                                                     |
+| `nats.secrets.history`                 | int    | `10`                                                                                                                            | `OSAPI_NATS_SECRETS_HISTORY`      | How many versions of each secret the bucket keeps, from 1 to 64.                                                                           |
+| `nats.secrets.storage`                 | string | `file`                                                                                                                          | `OSAPI_NATS_SECRETS_STORAGE`      | Storage backend: 'file' or 'memory'.                                                                                                       |
+| `nats.secrets.replicas`                | int    | `1`                                                                                                                             | `OSAPI_NATS_SECRETS_REPLICAS`     | Number of KV replicas.                                                                                                                     |
+| `controller.secrets.vaults[].name`     | string | none                                                                                                                            | none                              | The name that a reference gives, such as default in secret://default/registry-token.                                                       |
+| `controller.secrets.vaults[].type`     | string | none                                                                                                                            | none                              | The type of the vault, such as nats.                                                                                                       |
+| `controller.secrets.vaults[].targets`  | list   | none                                                                                                                            | none                              | The targets that the secrets of the vault can go to, such as group:prod. Empty is each host.                                               |
+| `controller.secrets.vaults[].key_file` | string | none                                                                                                                            | none                              | For a type that encrypts, such as nats: the file of the vault key. osapi pki key create --name vault:<name> writes it.                     |
+| `controller.secrets.vaults[].key_env`  | string | none                                                                                                                            | none                              | For a type that encrypts, such as nats: the environment variable of the vault key, in place of key_file.                                   |
+| `controller.secrets.vaults[].config`   | map    | none                                                                                                                            | none                              | The settings of the type. The struct of the type gives its keys.                                                                           |
 
 <!-- /osapi:config -->
 
