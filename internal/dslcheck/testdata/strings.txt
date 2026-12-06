@@ -321,6 +321,7 @@ behavior.Probe.Args []string	boundary	a command line that a check prints and the
 behavior.Probe.Name string	boundary	a record that a check prints
 behavior.Probe.Path string	boundary	a command line that a check prints and the shape test matches
 behavior.Root(program string)	program	a program name, which preflight and the fake host check
+behavior.RootCall.As(user string)	checked	a user of the host; validate checks the form of a user name, and refuses root
 behavior.RootCall.Caps []string	checked	capability names; validate checks each against the form CAP_NAME
 behavior.RootCall.Matches(args []string)	boundary	the arguments of a command line that the broker gets
 behavior.RootCall.Method string	identity	a name that the registry, the route or the command path holds
@@ -328,6 +329,7 @@ behavior.RootCall.Needs(caps []string)	checked	capability names; validate checks
 behavior.RootCall.Program string	program	a program name, which preflight and the fake host check
 behavior.RootCall.ReadPaths []string	path pattern	a path or a path.Match pattern
 behavior.RootCall.Reads(paths []string)	path pattern	a path or a path.Match pattern
+behavior.RootCall.User string	checked	set only by As, which validate checks
 behavior.RootCall.WritePaths []string	path pattern	a path or a path.Match pattern
 behavior.RootCall.Writes(paths []string)	path pattern	a path or a path.Match pattern
 behavior.RootGroup(group string)	boundary	a group name that the host holds
