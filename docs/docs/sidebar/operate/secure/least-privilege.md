@@ -155,8 +155,8 @@ owner. `InaccessiblePaths=` hides the secrets of the host from a call that is
 not root-equivalent: the password hashes, the host keys of SSH and the home of
 root. A step runs the code of osapi, not a program, so the broker does not hide
 these paths from a step. Some read steps must read them, such as the read of a
-locked user. The list does not name each secret. Other files that root owns and
-can read, such as `/etc/ssl/private`, `/etc/wireguard` and the connections of
+locked user. The list does not name each secret. Other secrets that root owns,
+such as `/etc/ssl/private`, `/etc/wireguard` and the connections of
 NetworkManager, stay readable in the unit.
 [osapi#1960](https://github.com/osapi-io/osapi/issues/1960) tracks an allowlist
 of what each call may read, in place of the list.
