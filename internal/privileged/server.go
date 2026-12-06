@@ -62,14 +62,15 @@ type Runner func(
 // StopUnit is the Stop of a Server that runs systemctl stop with run. When
 // the stop fails, it writes the failure to the log of the host with record,
 // and kills each process of the unit with SIGKILL. It gives an error only
-// when the kill fails too.
+// when the kill fails too. A unit that the manager does not have ended
+// already: the stop and the kill take it as stopped.
 func StopUnit(
 	run Runner,
 	record func(Entry),
 ) func(unit string) error {
 	return func(unit string) error {
-		stopErr := systemctl(run, "stop", "--", unit)
-		if stopErr == nil {
+		out, stopErr := systemctl(run, "stop", "--", unit)
+		if stopErr == nil || out.Exit == stopNotLoaded {
 			return nil
 		}
 		record(Entry{
@@ -77,7 +78,8 @@ func StopUnit(
 			What:     "systemctl stop " + unit,
 			Result:   "failed: " + stopErr.Error() + "; the broker kills it with SIGKILL",
 		})
-		if err := systemctl(run, "kill", "--signal=SIGKILL", "--", unit); err != nil {
+		out, err := systemctl(run, "kill", "--signal=SIGKILL", "--", unit)
+		if err != nil && !strings.Contains(out.Stderr, "not loaded") {
 			return errors.Join(stopErr, err)
 		}
 
@@ -85,11 +87,16 @@ func StopUnit(
 	}
 }
 
-// systemctl runs systemctl with args, with run, in StopGrace.
+// stopNotLoaded is the exit of systemctl stop for a unit that the manager
+// does not have. systemctl kill exits 1 for it, and says "not loaded".
+const stopNotLoaded = 5
+
+// systemctl runs systemctl with args, with run, in StopGrace. A run that
+// exits with a code other than 0 is an error, with its output.
 func systemctl(
 	run Runner,
 	args ...string,
-) error {
+) (Output, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), StopGrace)
 	defer cancel()
 	out, err := run(ctx, append([]string{Systemctl}, args...), "")
@@ -98,7 +105,7 @@ func systemctl(
 			strings.TrimSpace(out.Stderr))
 	}
 
-	return err
+	return out, err
 }
 
 // Server is the root broker: it runs one request of the agent, when the

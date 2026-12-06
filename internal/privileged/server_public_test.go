@@ -819,11 +819,28 @@ func (s *ServerPublicTestSuite) TestStopUnit() {
 			wantArgv: [][]string{stop},
 		},
 		{
+			name: "when the unit is not loaded, it ended, and the broker does not kill it",
+			outs: []privileged.Output{{
+				Exit: 5, Stderr: "Failed to stop u.service: Unit u.service not loaded.\n",
+			}},
+			errs:     []error{nil},
+			wantArgv: [][]string{stop},
+		},
+		{
 			name:       "when the stop fails, the broker records it and kills the unit",
-			outs:       []privileged.Output{{Exit: 5, Stderr: "no such unit\n"}, {}},
+			outs:       []privileged.Output{{Exit: 1, Stderr: "timed out\n"}, {}},
 			errs:       []error{nil, nil},
 			wantArgv:   [][]string{stop, kill},
-			wantRecord: "failed: systemctl stop -- u.service: exit 5: no such unit; the broker kills it with SIGKILL",
+			wantRecord: "failed: systemctl stop -- u.service: exit 1: timed out; the broker kills it with SIGKILL",
+		},
+		{
+			name: "when the unit ended before the kill, the kill takes it as stopped",
+			outs: []privileged.Output{{Exit: 1, Stderr: "timed out\n"}, {
+				Exit: 1, Stderr: "Failed to kill unit u.service: Unit u.service not loaded.\n",
+			}},
+			errs:       []error{nil, nil},
+			wantArgv:   [][]string{stop, kill},
+			wantRecord: "failed: systemctl stop -- u.service: exit 1: timed out; the broker kills it with SIGKILL",
 		},
 		{
 			name:       "when systemctl does not run, the kill fails too",
