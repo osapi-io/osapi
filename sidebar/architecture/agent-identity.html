@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ea20450b.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.c19c9831.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -400,14 +400,16 @@ join. It takes no job until the controller admits it.</li>
 admit each machine with the fingerprint that <code>osapi pki key get --name agent</code>
 prints on it. Set <code>controller.pki.auto_admit</code> only on a test fleet.</li>
 </ol>
-<p>By default the agent and the controller use one key directory, <code>/etc/osapi/pki</code>.
-The controller keeps its own key pair there as <code>controller.key</code> and
-<code>controller.pub</code>. The agent keeps the key that the controller sent it as
-<code>enrolled-controller.pub</code>. Thus an agent on the controller&#x27;s host does not take
-the controller&#x27;s own <code>controller.pub</code> as proof that it was admitted. Before
-osapi-io/osapi#1398 the agent used <code>controller.pub</code>, so it skipped enrollment on
-that host and no job ran. An agent admitted before then still reads its
-<code>controller.pub</code>, but only when no <code>controller.key</code> is beside it.</p>
+<p>The agent and the controller have different key directories by default,
+<code>/var/lib/osapi/agent/pki</code> and <code>/var/lib/osapi/controller/pki</code>. An operator can
+set one directory for both. The controller keeps its own key pair as
+<code>controller.key</code> and <code>controller.pub</code>. The agent keeps the key that the
+controller sent it as <code>enrolled-controller.pub</code>. Thus an agent that shares the
+directory of the controller does not take the controller&#x27;s own <code>controller.pub</code>
+as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
+<code>controller.pub</code>, so it skipped enrollment on that host and no job ran. An agent
+admitted before then still reads its <code>controller.pub</code>, but only when no
+<code>controller.key</code> is beside it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">Configuration<a href="#configuration" class="hash-link" aria-label="Direct link to Configuration" title="Direct link to Configuration" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="agent-pki">Agent PKI<a href="#agent-pki" class="hash-link" aria-label="Direct link to Agent PKI" title="Direct link to Agent PKI" translate="no">​</a></h3>
 
@@ -478,7 +480,7 @@ that host and no job ran. An agent admitted before then still reads its
 
 
 
-<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>controller.pki.key_dir</code></td><td>string</td><td><code>/etc/osapi/pki</code></td><td><code>OSAPI_CONTROLLER_PKI_KEY_DIR</code></td><td>Directory for controller keypair storage.</td></tr><tr><td><code>controller.pki.auto_admit</code></td><td>bool</td><td><code>false</code></td><td><code>OSAPI_CONTROLLER_PKI_AUTO_ADMIT</code></td><td>Admit each machine that asks to join, with no operator (dev/test only).</td></tr><tr><td><code>controller.pki.rotation_grace_period</code></td><td>string</td><td><code>24h</code></td><td><code>OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD</code></td><td>Grace period during key rotation where both old and new keys are accepted. Go duration format.</td></tr><tr><td><code>controller.pki.retired_key_lifetime</code></td><td>string</td><td><code>168h</code></td><td><code>OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME</code></td><td>How long after a rotation of the controller&#x27;s key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format.</td></tr><tr><td><code>controller.pki.delete_after</code></td><td>string</td><td>none: empty keeps a machine that stops reporting</td><td><code>OSAPI_CONTROLLER_PKI_DELETE_AFTER</code></td><td>Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format.</td></tr></tbody></table>
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>controller.pki.key_dir</code></td><td>string</td><td><code>/var/lib/osapi/controller/pki</code></td><td><code>OSAPI_CONTROLLER_PKI_KEY_DIR</code></td><td>Directory for controller keypair storage.</td></tr><tr><td><code>controller.pki.auto_admit</code></td><td>bool</td><td><code>false</code></td><td><code>OSAPI_CONTROLLER_PKI_AUTO_ADMIT</code></td><td>Admit each machine that asks to join, with no operator (dev/test only).</td></tr><tr><td><code>controller.pki.rotation_grace_period</code></td><td>string</td><td><code>24h</code></td><td><code>OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD</code></td><td>Grace period during key rotation where both old and new keys are accepted. Go duration format.</td></tr><tr><td><code>controller.pki.retired_key_lifetime</code></td><td>string</td><td><code>168h</code></td><td><code>OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME</code></td><td>How long after a rotation of the controller&#x27;s key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format.</td></tr><tr><td><code>controller.pki.delete_after</code></td><td>string</td><td>none: empty keeps a machine that stops reporting</td><td><code>OSAPI_CONTROLLER_PKI_DELETE_AFTER</code></td><td>Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-does-not-change">What does not change<a href="#what-does-not-change" class="hash-link" aria-label="Direct link to What does not change" title="Direct link to What does not change" translate="no">​</a></h2>
 <ul>
 <li class=""><strong>JWT authentication.</strong> The HMAC-SHA256 JWT tokens for API authentication do

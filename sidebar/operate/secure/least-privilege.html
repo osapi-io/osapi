@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.59096ccd.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ea20450b.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.c19c9831.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -262,6 +262,117 @@ rename a directory of root beside its own.</li>
 group, such as <code>systemd-journal</code> for the logs, the unit gets
 <code>SupplementaryGroups=</code> with that group. A behavior cannot declare a group that
 gives root, such as <code>docker</code>, <code>disk</code>, <code>shadow</code>, <code>sudo</code>, <code>wheel</code> or <code>admin</code>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-units-of-nats-and-the-controller">The units of NATS and the controller<a href="#the-units-of-nats-and-the-controller" class="hash-link" aria-label="Direct link to The units of NATS and the controller" title="Direct link to The units of NATS and the controller" translate="no">​</a></h2>
+<p>The NATS server and the controller need no root. Each runs as its own system
+user, with the same sandbox as the agent, and writes only its own state. Thus a
+bug in one of them cannot read the keys of the others.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Component</th><th>Install</th><th>User</th><th>Config</th><th>State</th></tr></thead><tbody><tr><td>NATS</td><td><code>osapi nats service install</code></td><td><code>osapi-nats</code></td><td><code>/etc/osapi/nats.yaml</code></td><td><code>/var/lib/osapi/nats</code></td></tr><tr><td>Controller</td><td><code>osapi controller service install</code></td><td><code>osapi-controller</code></td><td><code>/etc/osapi/controller.yaml</code></td><td><code>/var/lib/osapi/controller</code></td></tr></tbody></table>
+<p>Install NATS first. Each install makes the user and its group, and the group
+<code>osapi-admin</code>. It writes the config, which the user owns with mode 0600, and
+makes the state directory through descriptors. It refuses a link in the place of
+a directory. The unit has each line of the agent&#x27;s unit, with its own user and
+<code>StateDirectory=osapi/nats</code> or <code>StateDirectory=osapi/controller</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>2770</td><td><code>nats.crt</code> and <code>nats.key</code>, with the group <code>osapi-nats</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>0700</td><td>the vault key, <code>secrets.key</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>0700</td><td><code>controller.pki.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>0700</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
+<p>The controller cannot read the directory of NATS. Two things cross the two
+users:</p>
+<ul>
+<li class=""><strong>The credentials.</strong> In operator mode, NATS makes the credentials of each role
+at its first start. <code>osapi controller service install</code>, as root, copies the
+files that the controller uses into <code>/var/lib/osapi/controller/nats-auth</code>, and
+its config names them. The keys of the operator and of the account, and
+<code>setup.creds</code>, stay with NATS. Run the install again after the operator
+changes.</li>
+<li class=""><strong>The certificate.</strong> The controller rotates the certificate of NATS
+(<a class="" href="/osapi/sidebar/operate/nats#osapis-nats">2. NATS</a>). Thus its unit has
+<code>SupplementaryGroups=osapi-nats</code> and
+<code>ReadWritePaths=/var/lib/osapi/nats/pki/tls</code>. The set-group-ID bit of <code>tls</code>
+gives each new file the group <code>osapi-nats</code>, and the key has mode 0640, so NATS
+reads a key that the controller wrote. This lets the controller read and
+replace the key of NATS. It already decides which certificate each agent
+trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant. The
+controller opens each file in <code>tls</code> with no link-following.</li>
+</ul>
+<p>These are the defaults of the config. Thus a command of the admin on the host,
+as root, finds each file with no config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reads">Reads<a href="#reads" class="hash-link" aria-label="Direct link to Reads" title="Direct link to Reads" translate="no">​</a></h2>
 <p>A read runs as <code>osapi</code>. A file that only root can read gives no data to a read.
 When a read needs such a file, the behavior declares a read step. A read step
@@ -372,8 +483,8 @@ socket, the ping fails, and its error names <code>net.ipv4.ping_group_range</cod
 does not use root for a ping.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-this-page-does-not-cover">What this page does not cover<a href="#what-this-page-does-not-cover" class="hash-link" aria-label="Direct link to What this page does not cover" title="Direct link to What this page does not cover" translate="no">​</a></h2>
 <ul>
-<li class=""><strong>The controller and the NATS server.</strong> They run without privileges, and need
-no broker.</li>
+<li class=""><strong>A broker for the controller and the NATS server.</strong> They need no root, so
+they have no broker.</li>
 <li class=""><strong><code>command exec</code>, <code>command shell</code> and <code>docker exec</code>.</strong> <code>command exec</code> and
 <code>command shell</code> run a command that the caller gives, as <code>osapi</code>, without root.
 <code>docker exec</code> runs through a privileged step of <code>docker</code>, which is root
@@ -381,6 +492,6 @@ equivalent. <code>agent.command.enabled</code> turns them on, and only the admin
 their permissions.</li>
 <li class=""><strong>The rule for a new behavior.</strong> <code>osapi dsl behavior spec get</code> gives the rule
 that a behavior obeys to declare its calls and steps.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#the-units-of-nats-and-the-controller" class="table-of-contents__link toc-highlight">The units of NATS and the controller</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
