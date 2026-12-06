@@ -332,7 +332,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 		"$ osapi client node kv list --target _all --key k --force --count 2\n",
 		"the fleet's output")
 	s.Contains(out, "web-02", "the fleet's second host answers")
-	s.Contains(out, "arch-01", "the fleet's host that skips")
+	s.Contains(out, "arch-01")
 	s.Contains(out, "skipped")
 	s.Contains(out, "operation not supported on this OS family")
 	s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"",
