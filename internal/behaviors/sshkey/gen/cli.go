@@ -54,7 +54,7 @@ var sshkeyDeleteCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Remove a key\n  osapi client node user sshkey delete --target web-01 --name osapitest --fingerprint SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk\n\n  # A key the user does not have\n  osapi client node user sshkey delete --target web-01 --name osapitest --fingerprint SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE\n\n  # A user that the host does not have\n  osapi client node user sshkey delete --target web-01 --name nobody --fingerprint SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk",
-	Long:    "Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.",
+	Long:    "Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")

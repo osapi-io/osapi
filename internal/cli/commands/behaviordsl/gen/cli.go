@@ -78,7 +78,7 @@ var behaviorPrivilegesGetCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi dsl behavior privileges get --name sysctl\n  osapi dsl behavior privileges get --name sysctl --platform debian --json",
-	Long:    "It shows what enabling the behavior grants: each program that the root\nbroker runs for it and the shape of its arguments, each privileged step\nwith what root checks, writes, runs and refuses in it, and the properties\nof the transient unit that each runs in. It also shows the groups that\nthe agent joins for it and the settings of the sandbox that it turns off.\nEnabling a behavior also enables each behavior that it uses, so their\ncalls and steps are here too. It renders for the platform of this host.\n--platform names a different one.\n[Agent hardening](../../../../../operate/secure/agent-hardening.md) tells\nhow to enable a behavior.",
+	Long:    "It shows what enabling the behavior grants: each program that the root\nbroker runs for it and the shape of its arguments, each privileged step\nwith what root checks, writes, runs and refuses in it, and the properties\nof the transient unit that each runs in. It also shows the groups that\nthe agent joins for it and the settings of the sandbox that it turns off.\nEnabling a behavior also enables each behavior that it uses, so their\ncalls and steps are here too. It renders for the platform of this host.\n--platform names a different one.\n[Least privilege](../../../../../operate/secure/least-privilege.md) tells\nhow to enable a behavior.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		platform, _ := cmd.Flags().GetString("platform")

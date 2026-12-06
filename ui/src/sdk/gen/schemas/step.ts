@@ -11,5 +11,8 @@ export interface Step {
   duration_ms: number;
   error?: string;
   method: string;
+  requester?: string;
+  root?: boolean;
   steps?: Step[];
+  target?: string;
 }

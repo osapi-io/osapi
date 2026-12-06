@@ -9,7 +9,7 @@ that each runs in. It also shows the groups that the agent joins for it and the
 settings of the sandbox that it turns off. Enabling a behavior also enables each
 behavior that it uses, so their calls and steps are here too. It renders for the
 platform of this host. --platform names a different one.
-[Agent hardening](../../../../../operate/secure/agent-hardening.md) tells how to
+[Least privilege](../../../../../operate/secure/least-privilege.md) tells how to
 enable a behavior.
 
 ```bash

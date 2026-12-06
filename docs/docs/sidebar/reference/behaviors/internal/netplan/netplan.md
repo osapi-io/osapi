@@ -24,7 +24,7 @@ its examples make.
 | Next            | no                                                                                                                                           |
 | Platforms       | debian                                                                                                                                       |
 | Root            | netplan, systemctl                                                                                                                           |
-| Privileged      | write, remove                                                                                                                                |
+| Privileged      | write, remove, read                                                                                                                          |
 | Root equivalent | no                                                                                                                                           |
 | Runs            | netplan, ip                                                                                                                                  |
 | Writes          | /etc/netplan/osapi-\*.yaml                                                                                                                   |

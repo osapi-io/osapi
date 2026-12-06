@@ -151,7 +151,7 @@ var Group = endpoint.Define(
 		Describe("Remove an authorized SSH key of a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
-		Explain("Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.").
+		Explain("Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.").
 		Example("--target web-01 --name osapitest --fingerprint SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk", "Remove a key").
 		Example("--target web-01 --name osapitest --fingerprint SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE", "A key the user does not have").
 		Example("--target web-01 --name nobody --fingerprint SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk", "A user that the host does not have").

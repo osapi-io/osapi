@@ -25,7 +25,7 @@ examples make.
 | Next            | no                                                                                                  |
 | Platforms       | linux, darwin                                                                                       |
 | Root            | none                                                                                                |
-| Privileged      | write, remove                                                                                       |
+| Privileged      | write, remove, sum                                                                                  |
 | Root equivalent | yes                                                                                                 |
 | Runs            | none                                                                                                |
 | Writes          | \*                                                                                                  |
