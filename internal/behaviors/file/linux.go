@@ -27,8 +27,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/avfs/avfs"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
@@ -42,7 +40,7 @@ type linux struct {
 	facts    func() map[string]any
 	objects  object.Provider
 	files    managedfile.Provider
-	fs       avfs.VFS
+	h        host.Host
 	hostname string
 }
 
@@ -58,7 +56,7 @@ func newLinux(
 			h,
 			"file",
 		),
-		fs:       h.FS,
+		h:        h,
 		hostname: h.Hostname,
 		facts:    h.Facts,
 	}, nil
@@ -137,7 +135,11 @@ func (l *linux) Status(
 	ctx context.Context,
 	path string,
 ) (Status, error) {
-	if info, err := l.fs.Stat(path); err == nil && info.IsDir() {
+	now, err := l.read(ctx, path)
+	if err != nil {
+		return Status{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	if now.Dir {
 		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
 	}
 
@@ -151,26 +153,16 @@ func (l *linux) Status(
 	case record.PendingJob != "":
 		// A change that waits for the controller's confirm is not a drift:
 		// the file holds the pending version, or is gone for a removal.
-		st := Status{Path: path, State: Pending}
-		if data, err := l.fs.ReadFile(path); err == nil {
-			st.SHA256 = checksum(data)
-		}
-
-		return st, nil
+		return Status{Path: path, State: Pending, SHA256: now.SHA256}, nil
 	case record.Undeployed:
 		return Status{Path: path, State: Unmanaged}, nil
-	}
-
-	data, err := l.fs.ReadFile(path)
-	if err != nil {
+	case !now.Exists:
 		return Status{Path: path, State: Missing}, nil
-	}
-	sum := checksum(data)
-	if sum == record.SHA256 {
-		return Status{Path: path, State: InSync, SHA256: sum}, nil
+	case now.SHA256 == record.SHA256:
+		return Status{Path: path, State: InSync, SHA256: now.SHA256}, nil
 	}
 
-	return Status{Path: path, State: Drifted, SHA256: sum}, nil
+	return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
 }
 
 // factsNow are the agent's facts now, or none when the host gives none.

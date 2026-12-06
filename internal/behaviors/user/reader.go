@@ -60,8 +60,10 @@ func (r *reader) List(
 	warnings := behavior.Warnings(err)
 	list := []Account{}
 	if info, ok := out.(*users.Info); ok {
+		// A host whose broker does not answer still lists its users: each
+		// one that the read could not tell is locked or not has a warning.
 		if lockErr := r.locked(ctx, info); lockErr != nil {
-			return nil, lockErr
+			warnings = append(slices.Clone(warnings), lockErr.Error())
 		}
 		for name, u := range info.Passwd {
 			w := warnings

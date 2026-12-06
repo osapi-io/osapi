@@ -81,12 +81,23 @@ func steps() []behavior.Option {
 			Arg("value", stepValue).
 			Refuses(refused...).
 			Runs("sysctl").
+			Needs(sysctlCaps...).
 			RootEquivalent(),
 		behavior.Privileged("reload", reloadStep).
 			Describe("Set each kernel parameter from the files again with sysctl --system").
 			Runs("sysctl").
+			Needs(sysctlCaps...).
 			RootEquivalent(),
 	)
+}
+
+// sysctlCaps are the capabilities that the kernel checks, past root's
+// ownership of /proc/sys, before it sets some parameters: such as
+// kernel.kptr_restrict, kernel.yama.ptrace_scope, vm.mmap_min_addr, the
+// parameters of a network namespace, and those of AppArmor. sysctl --system
+// sets each parameter of the files of the host, and fails when one fails.
+var sysctlCaps = []string{
+	"CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_SYS_RAWIO", "CAP_NET_ADMIN", "CAP_MAC_ADMIN",
 }
 
 // errRefused is the error of a parameter that the steps refuse.

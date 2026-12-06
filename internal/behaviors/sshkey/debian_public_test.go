@@ -141,28 +141,66 @@ func (s *DebianPublicTestSuite) TestKeys() {
 }
 
 // TestRemove: a user that the user behavior cannot read is the error, not
-// a key that is not there.
+// a key that is not there. A user outside /home, whose file the steps do not
+// write, has nothing to remove when it has no such key, and an error when it
+// has one.
 func (s *DebianPublicTestSuite) TestRemove() {
 	tests := []struct {
-		name    string
-		userErr error
-		wantErr string
+		name       string
+		account    user.Account
+		userErr    error
+		collectErr error
+		keys       []ssh.AuthorizedKey
+		wantErr    string
 	}{
 		{name: "when the user behavior fails", userErr: errors.New("boom"), wantErr: "boom"},
+		{
+			name:    "when a user outside /home has no such key",
+			account: user.Account{Name: "osapitest", UID: 999, Home: "/nonexistent"},
+			keys:    []ssh.AuthorizedKey{{Type: "ssh-ed25519", FingerprintSHA256: "SHA256:other"}},
+		},
+		{
+			name:    "when a user outside /home has the key",
+			account: user.Account{Name: "osapitest", UID: 999, Home: "/nonexistent"},
+			keys:    []ssh.AuthorizedKey{{Type: "ssh-ed25519", FingerprintSHA256: fp1}},
+			wantErr: "osapitest: osapi changes only the authorized_keys of a user in /home",
+		},
+		{
+			name:       "when the keys of a user outside /home cannot be read",
+			account:    user.Account{Name: "osapitest", UID: 0, Home: "/root"},
+			collectErr: errors.New("boom"),
+			wantErr:    "boom",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			users := usermocks.NewMockProvider(ctrl)
-			users.EXPECT().Get(gomock.Any(), "osapitest").Return(user.Account{}, tc.userErr)
+			users.EXPECT().Get(gomock.Any(), "osapitest").Return(tc.account, tc.userErr)
+			defer sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
+				if tc.collectErr != nil {
+					return nil, tc.collectErr
+				}
+
+				return &ssh.Info{AuthorizedKeys: map[string][]ssh.AuthorizedKey{
+					"osapitest": tc.keys,
+				}}, nil
+			})()
 			p, err := sshkey.NewDebian(host.Host{
 				Platform:  behavior.PlatformDebian,
+				FS:        memfs.New(),
 				Escalator: hostmocks.NewMockEscalator(ctrl),
 				Required:  map[string]any{user.Behavior.Name: users},
 			})
 			s.Require().NoError(err)
-			_, err = p.Remove(context.Background(), "osapitest", fp1)
-			s.ErrorContains(err, tc.wantErr)
+			changed, err := p.Remove(context.Background(), "osapitest", fp1)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.False(changed)
 		})
 	}
 }

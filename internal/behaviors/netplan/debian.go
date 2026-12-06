@@ -31,7 +31,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
@@ -53,7 +52,7 @@ type debian struct {
 	logger *slog.Logger
 	files  managedfile.Provider
 	exec   host.Exec
-	fs     avfs.VFS
+	h      host.Host
 	src    source.Sources
 }
 
@@ -68,7 +67,7 @@ func newDebian(
 			"netplan",
 		),
 		exec: h.Exec,
-		fs:   h.FS,
+		h:    h,
 		src:  h.Sources(),
 	}, nil
 }
@@ -87,9 +86,9 @@ func (d *debian) Apply(
 	}
 	applying.Lock()
 	defer applying.Unlock()
-	previous, readErr := d.fs.ReadFile(in.Path)
+	previous, mode, readErr := ReadFile(ctx, d.h, in.Path)
 	j := rescue.FromContext(ctx)
-	differs := d.differs(in.Path, previous, readErr, in.Content)
+	differs := readErr != nil || string(previous) != in.Content || mode != 0o600
 	if j != nil {
 		c, held, err := j.PendingFor(in.Path)
 		if err != nil {
@@ -162,7 +161,7 @@ func (d *debian) Remove(
 	}
 	applying.Lock()
 	defer applying.Unlock()
-	previous, readErr := d.fs.ReadFile(path)
+	previous, _, readErr := ReadFile(ctx, d.h, path)
 	j := rescue.FromContext(ctx)
 	if j != nil {
 		c, held, err := j.PendingFor(path)
@@ -224,22 +223,6 @@ func heldByPending(
 			"unless the controller confirms it: change it after that",
 		path, c.JobID, c.RescueAt.UTC().Format(time.RFC3339),
 	)
-}
-
-// differs is whether a write of content to path changes the file on disk:
-// its content, or its mode, which osapi keeps at 0600.
-func (d *debian) differs(
-	path string,
-	previous []byte,
-	readErr error,
-	content string,
-) bool {
-	if readErr != nil || string(previous) != content {
-		return true
-	}
-	info, err := d.fs.Stat(path)
-
-	return err != nil || info.Mode().Perm() != 0o600
 }
 
 // managed is whether osapi manages path, so a delete removes it.

@@ -41,6 +41,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Logs),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
+	// journalctl reads the journal of each unit only as a member of
+	// systemd-journal.
+	behavior.Groups("systemd-journal"),
 	behavior.Read("list", List).
 		NotAFact("the sources are what journald holds now, not a fact of the host").
 		Runs("journalctl").

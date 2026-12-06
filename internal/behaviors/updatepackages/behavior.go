@@ -62,7 +62,8 @@ var Behavior = behavior.Register(behavior.Define(
 		ReadsNothing("it refreshes the package index, whose updates are what the repositories have: no value of the example is in the read").
 		RootCall(behavior.Root("apt-get", "update").RootEquivalent().
 			Writes("/var/lib/apt/*", "/var/cache/apt/*", "/var/log/apt/*").
-			Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER").
+			// apt-get changes to the user _apt to download the index.
+			Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_SETUID", "CAP_SETGID").
 			// A slow mirror can take more than the default 5 minutes.
 			MaxRuntime(30*time.Minute)).
 		Describe("Refresh the package index").

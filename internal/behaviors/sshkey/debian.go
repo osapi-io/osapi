@@ -23,6 +23,7 @@ package sshkey
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"regexp"
 
@@ -118,10 +119,39 @@ func (d *debian) Remove(
 	if err != nil {
 		return false, err
 	}
+	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
+		// The step changes only the file of a user in /home. A user outside
+		// it, such as a system user, with no such key has none to remove.
+		return false, d.outsideHome(ctx, name, fp)
+	}
 	res, err := host.Escalate[StepResult](ctx, d.h, Name, "remove", StepInput{
 		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
 		Fingerprint: fp,
 	})
 
 	return res.Changed, err
+}
+
+// errOutsideHome is the error of a change to the keys of a user that the
+// steps of sshkey do not write: a user whose home is not in /home, or root.
+var errOutsideHome = errors.New("osapi changes only the authorized_keys of a user in /home")
+
+// outsideHome is nil when the user, outside /home, has no key with the
+// fingerprint fp, and errOutsideHome when it has one.
+func (d *debian) outsideHome(
+	ctx context.Context,
+	name string,
+	fp string,
+) error {
+	keys, err := keysOf(ctx, d.src, name, d.warnings)
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if k.Fingerprint == fp {
+			return fmt.Errorf("%s: %w", name, errOutsideHome)
+		}
+	}
+
+	return nil
 }

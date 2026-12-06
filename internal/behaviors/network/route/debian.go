@@ -28,7 +28,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/avfs/avfs"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -43,7 +42,7 @@ import (
 type debian struct {
 	*reader
 	netplan   netplan.Provider
-	fs        avfs.VFS
+	h         host.Host
 	container bool
 }
 
@@ -53,7 +52,7 @@ func newDebian(
 	return &debian{
 		reader:    &reader{src: h.Sources()},
 		netplan:   host.Require[netplan.Provider](h, netplan.Behavior),
-		fs:        h.FS,
+		h:         h,
 		container: h.Container,
 	}, nil
 }
@@ -78,7 +77,7 @@ func (d *debian) Set(
 	if err := check(r); err != nil {
 		return false, err
 	}
-	have, err := d.have(name)
+	have, err := d.have(ctx, name)
 	if err != nil {
 		return false, err
 	}
@@ -115,7 +114,7 @@ func (d *debian) Remove(
 	if d.container {
 		return false, behavior.ErrUnsupported
 	}
-	have, err := d.have(name)
+	have, err := d.have(ctx, name)
 	if err != nil {
 		return false, err
 	}
@@ -136,9 +135,10 @@ func (d *debian) Remove(
 // have is osapi's routes of the interface, from the file that osapi wrote:
 // none when there is no file.
 func (d *debian) have(
+	ctx context.Context,
 	name string,
 ) ([]spec, error) {
-	data, err := d.fs.ReadFile(file(name))
+	data, _, err := netplan.ReadFile(ctx, d.h, file(name))
 	if errors.Is(err, fs.ErrNotExist) {
 		// No file is no routes.
 		return nil, nil

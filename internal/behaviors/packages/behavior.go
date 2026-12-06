@@ -53,9 +53,11 @@ const installed = "curl\t8.5.0-2ubuntu10\tamd64\tinstalled\tcommand line tool fo
 
 // packageCaps are the capabilities that apt-get and the scripts of a
 // package need as root: to set the owner, the mode and the file
-// capabilities of each file that it installs, and to stop a process.
+// capabilities of each file that it installs, to stop a process, and to
+// change to the user _apt, which downloads each package.
 var packageCaps = []string{
 	"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_FSETID", "CAP_SETFCAP", "CAP_KILL",
+	"CAP_SETUID", "CAP_SETGID",
 }
 
 // packageArg is the package argument of apt-get: a name, or name=version, as

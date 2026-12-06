@@ -83,6 +83,8 @@ var Behavior = behavior.Register(behavior.Define(
 	// Root writes the netplan files, through these steps, for netplan and
 	// for each behavior that uses it.
 	behavior.Options(managedfile.Steps(false, Dir+"/"+rescue.NetplanFiles)...),
+	// The agent reads them through this step: netplan keeps them 0600.
+	readStep(),
 	behavior.Write("update", Update).
 		Describe("Write a netplan file, validate it and apply it").
 		Explain("Writes the file with mode 0600, validates the whole config with netplan "+

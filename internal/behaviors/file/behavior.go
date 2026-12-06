@@ -73,6 +73,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// Root writes the file, through these steps. A file at each path is
 	// root.
 	behavior.Options(managedfile.Steps(true, "*")...),
+	// The write step writes each path, so the unit of a step has no
+	// read-only system.
+	behavior.Relaxes(behavior.ProtectSystem),
+	sumStep(),
 	behavior.Read("get", GetStatus).
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Explain("Compares the file on the host with the record that osapi keeps of what it "+
