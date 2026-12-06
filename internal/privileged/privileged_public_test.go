@@ -131,7 +131,7 @@ func (s *PrivilegedPublicTestSuite) TestMain() {
 		},
 		{
 			name: "when the input does not decode", behavior: "privtest", step: "note",
-			input: `{"x":1}`, wantErr: "privtest note: decode the input",
+			input: `{"x":1}`, wantErr: "decode the input",
 		},
 		{
 			name: "when the step writes a path that it does not declare", behavior: "privtest",

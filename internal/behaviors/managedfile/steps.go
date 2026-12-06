@@ -53,10 +53,11 @@ const pathPattern = `/[A-Za-z0-9@%+=:,._/-]{0,1000}`
 type WriteInput struct {
 	Path    string `json:"path"`
 	Content []byte `json:"content"`
-	// Mode is the permission bits of the file.
-	Mode  uint32 `json:"mode"`
-	Owner string `json:"owner"`
-	Group string `json:"group"`
+	// Mode is the permission bits of the file. Its record is octal, such
+	// as 0644.
+	Mode  behavior.FileMode `json:"mode"`
+	Owner string            `json:"owner"`
+	Group string            `json:"group"`
 }
 
 // RemoveInput is the input of the remove step.
@@ -104,7 +105,7 @@ func StepsChecked(
 		Describe("Write a file that osapi manages, with its mode, owner and group").
 		Arg("path", pathPattern).
 		Data("content", MaxContent).
-		Arg("mode", `[0-9]{1,4}`).
+		Arg("mode", `[0-7]{4}`).
 		Arg("owner", namePattern).
 		Arg("group", namePattern).
 		Writes(writes...).

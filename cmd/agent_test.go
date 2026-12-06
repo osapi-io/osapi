@@ -28,6 +28,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
@@ -67,8 +68,9 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 		name string
 		args []string
 		// setup prepares the row, and gives the standard input.
-		setup        func() *os.File
-		validateFunc func(err error)
+		setup func() *os.File
+		// validateFunc checks the error and the output of the command.
+		validateFunc func(err error, out string)
 	}{
 		{
 			name: "when run gets a config file that does not parse, it reads none",
@@ -92,8 +94,11 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 
 				return nil
 			},
-			validateFunc: func(err error) {
-				s.ErrorContains(err, "no behavior nosuch")
+			validateFunc: func(err error, out string) {
+				// The broker passes the standard error on as the error of
+				// the step: it is the bare error, with no mark.
+				s.ErrorIs(err, clicommand.FailedError{})
+				s.Equal("no behavior nosuch\n", out)
 			},
 		},
 		{
@@ -105,7 +110,7 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 
 				return f
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(err error, _ string) {
 				s.ErrorContains(err, "the peer of the socket")
 			},
 		},
@@ -121,7 +126,7 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 			rootCmd.SetOut(&out)
 			rootCmd.SetErr(&out)
 
-			tc.validateFunc(rootCmd.Execute())
+			tc.validateFunc(rootCmd.Execute(), out.String())
 
 			c, _, err := rootCmd.Find(tc.args[:3])
 			s.Require().NoError(err)

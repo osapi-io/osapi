@@ -105,7 +105,7 @@ func (d *debian) Write(
 	}
 
 	changed, err := d.step(ctx, "write", WriteInput{
-		Path: f.Path, Content: f.Content, Mode: uint32(mode.Perm()),
+		Path: f.Path, Content: f.Content, Mode: behavior.FileMode(mode.Perm()),
 		Owner: f.Owner, Group: f.Group,
 	})
 	if err != nil {

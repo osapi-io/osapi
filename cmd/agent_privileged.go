@@ -116,7 +116,7 @@ var agentPrivilegedRunCmd = &cobra.Command{
 		hostname, _ := os.Hostname()
 		log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 
-		return privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
+		err := privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
 			cmd.OutOrStdout(), host.Host{
 				Platform: behavior.PlatformName(family.Detect()),
 				Hostname: hostname,
@@ -126,6 +126,14 @@ var agentPrivilegedRunCmd = &cobra.Command{
 				Exec: exec.New(log),
 				Now:  time.Now,
 			})
+		if err == nil {
+			return nil
+		}
+		// The broker passes the standard error to the agent as the error of
+		// the step, so it is the bare error, with no mark of the terminal.
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
+
+		return clicommand.Fail()
 	},
 }
 

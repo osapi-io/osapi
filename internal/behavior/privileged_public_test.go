@@ -304,6 +304,9 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 	list := behavior.Privileged("exec", func(context.Context, string, listIn) (int, error) {
 		return 0, nil
 	}).Arg("words", `[a-z]{1,4}`).Data("env", 8).Secret()
+	chmod := behavior.Privileged("chmod", func(context.Context, string, modeIn) (int, error) {
+		return 0, nil
+	}).Arg("mode", `[0-7]{4}`)
 	tests := []struct {
 		name string
 		step *behavior.PrivilegedStep
@@ -328,12 +331,23 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 			in:   listIn{Words: []string{"ls", "cat"}, Env: []byte("A=1")},
 			want: map[string]string{"words": "[ls, cat]", "env": "(secret, 3 bytes)"},
 		},
+		{
+			name: "when a field is a mode, it is octal, as chmod takes it",
+			step: chmod,
+			in:   modeIn{Mode: 0o644},
+			want: map[string]string{"mode": "0644"},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, tc.step.Record(tc.in))
 		})
 	}
+}
+
+// modeIn is the input of a step with the mode of a file.
+type modeIn struct {
+	Mode behavior.FileMode `json:"mode"`
 }
 
 // listIn is the input of a step with a list of words.

@@ -430,6 +430,16 @@ func (s *PrivilegedStep) Record(
 	return out
 }
 
+// FileMode is the mode of a file in the input of a privileged step, as
+// chmod takes it: the permission bits and the special bits, such as 0o644.
+// Its record is octal with four digits, such as 0644.
+type FileMode uint32
+
+// String is the mode in octal with four digits, such as 0644.
+func (m FileMode) String() string {
+	return fmt.Sprintf("%04o", uint32(m))
+}
+
 // stepName is the form of the name of a step: a word of a command line.
 var stepName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -517,6 +527,8 @@ func stepFields(
 			name = f.Name
 		}
 		switch x := v.Field(i).Interface().(type) {
+		case FileMode:
+			out = append(out, stepField{name: name, values: []string{x.String()}})
 		case []byte:
 			out = append(out, stepField{name: name, values: []string{string(x)}})
 		case []string:

@@ -71,15 +71,17 @@ func Main(
 	if err != nil {
 		return err
 	}
+	// The client names the behavior and the step in the error that it
+	// gives the agent, so the errors here do not.
 	in, err := step.Decode(stdin)
 	if err != nil {
-		return fmt.Errorf("%s %s: %w", behaviorName, stepName, err)
+		return err
 	}
 	h.Escalator = nil
 	h.FS = Guard(h.FS, step.WritePaths)
 	out, err := step.Run(ctx, h, in)
 	if err != nil {
-		return fmt.Errorf("%s %s: %w", behaviorName, stepName, err)
+		return err
 	}
 
 	return json.NewEncoder(stdout).Encode(out)
