@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -50,9 +51,12 @@ import (
 // secret.
 //
 // The files are in /run, which is memory. While the unit runs, UnitRun
-// checks the size of its output files on each watchTick, and stops the
-// unit with stop when they hold more than MaxOutput bytes together. Then
-// the output is Truncated. A stop that fails is the error of the run.
+// checks the size of its output files on each tick of watchTicks, and
+// stops the unit with stop when they hold more than MaxOutput bytes
+// together. Then the output is Truncated. A stop that fails is the error
+// of the run. A unit that ended is not stopped: run marks the end under
+// the lock that the stop holds, so a tick after the end does not stop a
+// unit that systemd removed, which would fail.
 // UnitRun does not set LimitFSIZE=, which would limit each file that the
 // program writes, such as a package of apt.
 func UnitRun(
@@ -94,26 +98,39 @@ func UnitRun(
 		done, watched := make(chan struct{}), make(chan struct{})
 		var over atomic.Bool
 		var stopErr error
-		every := watchTick
+		// ended is true when run returned. mu guards it, and the stop
+		// holds mu, so the end waits for a stop that started.
+		var mu sync.Mutex
+		ended := false
+		ticks, stopTicks := watchTicks()
 		go func() {
 			defer close(watched)
-			tick := time.NewTicker(every)
-			defer tick.Stop()
+			defer stopTicks()
 			for {
 				select {
 				case <-done:
 					return
-				case <-tick.C:
-					if fileSize(out)+fileSize(errOut) > MaxOutput {
-						over.Store(true)
-						stopErr = stop(unit)
-
+				case <-ticks:
+					if fileSize(out)+fileSize(errOut) <= MaxOutput {
+						continue
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					if ended {
 						return
 					}
+					over.Store(true)
+					stopErr = stop(unit)
+
+					return
 				}
 			}
 		}()
 		res, err := run(ctx, withFiles, "")
+		mu.Lock()
+		ended = true
+		mu.Unlock()
+		afterRun()
 		close(done)
 		<-watched
 		if stopErr != nil {
@@ -140,8 +157,18 @@ func UnitRun(
 	}
 }
 
-// watchTick is how often UnitRun checks the size of the output of a unit.
-var watchTick = 100 * time.Millisecond
+// watchTicks gives the ticks on which UnitRun checks the size of the
+// output of a unit, every 100 ms, and the function that stops them. A
+// test gives its own ticks.
+var watchTicks = func() (<-chan time.Time, func()) {
+	t := time.NewTicker(100 * time.Millisecond)
+
+	return t.C, t.Stop
+}
+
+// afterRun runs when run returned and UnitRun marked the end, before it
+// stops the watch. A test sends a tick there.
+var afterRun = func() {}
 
 // fileSize is the size of the file at path, or 0 when it is not there.
 func fileSize(

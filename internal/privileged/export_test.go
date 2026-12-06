@@ -128,15 +128,22 @@ func ResetSysErrs() {
 // NlinkOf is nlinkOf.
 var NlinkOf = nlinkOf
 
-// SetWatchTick sets how often UnitRun checks the size of the output of a
-// unit, and returns a function that puts it back.
-func SetWatchTick(
-	d time.Duration,
-) func() {
-	old := watchTick
-	watchTick = d
+// WatchTicks and AfterRun are the ticks and the hook of UnitRun outside a
+// test.
+var WatchTicks, AfterRun = watchTicks, afterRun
 
-	return func() { watchTick = old }
+// SetWatch gives UnitRun the ticks of its watch, and runs after when run
+// returned and UnitRun marked the end. It returns a function that puts
+// both back.
+func SetWatch(
+	ticks <-chan time.Time,
+	after func(),
+) func() {
+	oldTicks, oldAfter := watchTicks, afterRun
+	watchTicks = func() (<-chan time.Time, func()) { return ticks, func() {} }
+	afterRun = after
+
+	return func() { watchTicks, afterRun = oldTicks, oldAfter }
 }
 
 // SetSELinux points the check of SELinux at the file enforce and reads

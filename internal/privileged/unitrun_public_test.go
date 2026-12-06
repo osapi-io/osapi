@@ -58,9 +58,12 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		noDir   bool
 		missing bool
 		// run is what systemd does: it gets the paths of the three files,
-		// and a channel that closes when the broker stops the unit.
-		run       func(in, out, errOut string, stopped <-chan struct{}) (privileged.Output, error)
-		wantStops int
+		// a function that gives the watch of the broker one tick, and a
+		// channel that closes when the broker stops the unit.
+		run func(in, out, errOut string, tick func(), stopped <-chan struct{}) (privileged.Output, error)
+		// tickAfterRun gives the watch a tick after run returned.
+		tickAfterRun bool
+		wantStops    int
 		// stopErr is the error of the stop of the broker.
 		stopErr error
 		want    privileged.Output
@@ -69,7 +72,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit runs, its output is the files",
 			argv: argv,
-			run: func(in, out, errOut string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(in, out, errOut string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				data, _ := os.ReadFile(in)
 				_ = os.WriteFile(out, data, 0o600)
 				_ = os.WriteFile(errOut, []byte("e\n"), 0o600)
@@ -81,7 +84,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit does not start, the output is what systemd-run says",
 			argv: argv,
-			run: func(_, _, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{
 					Stderr: "Failed to start transient service unit\n",
 					Exit:   1,
@@ -92,7 +95,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit writes no standard error, it has only the output",
 			argv: argv,
-			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte("o"), 0o600)
 
 				return privileged.Output{}, nil
@@ -100,9 +103,10 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			want: privileged.Output{Stdout: "o"},
 		},
 		{
-			name: "when the output is longer than the limit, it is cut",
-			argv: argv,
-			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			name:         "when the unit ended with more than the limit, it is cut and not stopped",
+			argv:         argv,
+			tickAfterRun: true,
+			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+5)), 0o600)
 
 				return privileged.Output{}, nil
@@ -115,13 +119,10 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit writes more than the limit while it runs, the broker stops it",
 			argv: argv,
-			run: func(_, out, _ string, stopped <-chan struct{}) (privileged.Output, error) {
+			run: func(_, out, _ string, tick func(), stopped <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
-				select {
-				case <-stopped:
-				case <-time.After(5 * time.Second):
-					return privileged.Output{}, errors.New("not stopped")
-				}
+				tick()
+				<-stopped
 
 				return privileged.Output{Exit: 143}, nil
 			},
@@ -133,8 +134,9 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the broker cannot stop a unit that writes more than the limit, the run fails",
 			argv: argv,
-			run: func(_, out, _ string, stopped <-chan struct{}) (privileged.Output, error) {
+			run: func(_, out, _ string, tick func(), stopped <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
+				tick()
 				<-stopped
 
 				return privileged.Output{}, nil
@@ -146,9 +148,10 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit writes less than the limit while it runs, the broker leaves it",
 			argv: argv,
-			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(_, out, _ string, tick func(), _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte("small"), 0o600)
-				time.Sleep(30 * time.Millisecond)
+				tick()
+				tick()
 
 				return privileged.Output{}, nil
 			},
@@ -157,7 +160,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the output cannot be read, it fails",
 			argv: argv,
-			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.Mkdir(out, 0o700)
 
 				return privileged.Output{}, nil
@@ -167,7 +170,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when systemd-run cannot run, it fails",
 			argv: argv,
-			run: func(_, _, _ string, _ <-chan struct{}) (privileged.Output, error) {
+			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{}, errors.New("no systemd-run")
 			},
 			wantErr: "no systemd-run",
@@ -202,7 +205,15 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				runDir = filepath.Join(dir, "none")
 			}
 			base := filepath.Join(dir, "osapi-privileged-x-1-1")
-			defer privileged.SetWatchTick(5 * time.Millisecond)()
+			// The watch gets a tick only from the test, so no row depends
+			// on timing.
+			ticks := make(chan time.Time)
+			tick := func() { ticks <- time.Time{} }
+			after := func() {}
+			if tt.tickAfterRun {
+				after = tick
+			}
+			defer privileged.SetWatch(ticks, after)()
 			stopped := make(chan struct{})
 			var stops []string
 			stop := func(unit string) error {
@@ -220,7 +231,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				got = argv
 				s.Empty(stdin)
 
-				return tt.run(base+".in", base+".out", base+".err", stopped)
+				return tt.run(base+".in", base+".out", base+".err", tick, stopped)
 			}, stop)
 
 			out, err := run(context.Background(), tt.argv, "the input")
@@ -244,5 +255,19 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				s.NoFileExists(base + ext)
 			}
 		})
+	}
+}
+
+// TestWatchTicks: outside a test, the watch ticks every 100 ms until it
+// stops, and the hook after the run does nothing.
+func (s *UnitRunPublicTestSuite) TestWatchTicks() {
+	ticks, stop := privileged.WatchTicks()
+	defer stop()
+	privileged.AfterRun()
+
+	select {
+	case <-ticks:
+	case <-time.After(5 * time.Second):
+		s.Fail("no tick")
 	}
 }
