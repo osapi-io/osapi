@@ -306,8 +306,7 @@ func matchPath(
 	return err == nil && ok
 }
 
-// relaxProblems are the problems of the settings that c relaxes, and of
-// AsDynamicUser.
+// relaxProblems are the problems of the settings that c relaxes.
 func (c *RootCall) relaxProblems() []string {
 	var out []string
 	for _, r := range c.Relaxed {
@@ -323,10 +322,5 @@ func (c *RootCall) relaxProblems() []string {
 				"RootEquivalent may relax only with Needs and a shape for its arguments")
 		}
 	}
-	if c.Dynamic && len(c.Caps) == 0 {
-		out = append(out, "it runs as a dynamic user with no Needs; a program that needs "+
-			"no capability does not need root")
-	}
-
 	return out
 }

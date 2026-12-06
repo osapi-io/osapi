@@ -217,6 +217,9 @@ func (b *Behavior) Unit(
 		"CapabilityBoundingSet="+strings.Join(slices.Compact(sorted), " "),
 		on(NoNewPrivileges),
 		"PrivateTmp=yes",
+		// The home of root is not open under ProtectHome, so a program such
+		// as docker that reads a config in its home reads the private /tmp.
+		"Environment=HOME=/tmp",
 		on(ProtectHome),
 		on(PrivateDevices),
 		on(ProtectKernelTunables),
@@ -230,21 +233,14 @@ func (b *Behavior) Unit(
 }
 
 // CallUnit are the properties of the transient unit of the call c of b: the
-// Unit of its writes, its capabilities and the settings that it relaxes,
-// and, for a call that runs as a dynamic user, that user with its
-// capabilities as ambient ones.
+// Unit of its writes, its capabilities and the settings that it relaxes.
+// The unit runs as root. A unit of another user cannot relax
+// NoNewPrivileges: systemd sets it for such a unit when the unit has a
+// sandbox setting, such as ProtectSystem.
 func (b *Behavior) CallUnit(
 	c *RootCall,
 ) []string {
-	lines := b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
-	if c.Dynamic {
-		sorted := slices.Clone(c.Caps)
-		slices.Sort(sorted)
-		lines = append(lines, "DynamicUser=yes",
-			"AmbientCapabilities="+strings.Join(slices.Compact(sorted), " "))
-	}
-
-	return lines
+	return b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
 }
 
 // systemdProblems are the problems of the groups, the sandbox settings and

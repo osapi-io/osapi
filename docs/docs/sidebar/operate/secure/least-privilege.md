@@ -135,17 +135,18 @@ each file itself. The broker does not pass its own streams: on Fedora and
 openSUSE, systemd refuses them. The unit gets only what the call or the step
 declares:
 
-| Property                                                             | Value                                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default         |
-| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                  |
-| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes       |
-| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty |
-| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off             |
-| `PrivateTmp=yes`                                                     | always                                                            |
-| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off               |
-| `ProtectControlGroups=yes`                                           | always                                                            |
-| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                             |
+| Property                                                             | Value                                                                                                    |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                |
+| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                         |
+| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                              |
+| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                        |
+| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                    |
+| `PrivateTmp=yes`                                                     | always                                                                                                   |
+| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp` |
+| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                      |
+| `ProtectControlGroups=yes`                                           | always                                                                                                   |
+| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                    |
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 `/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
@@ -156,12 +157,13 @@ each file of the host. `docker` turns off `NoNewPrivileges`: on Fedora and
 openSUSE, the `docker` command changes its SELinux domain to reach the socket of
 the daemon, and `NoNewPrivileges=yes` stops that. The `ping` call of
 `connectivity` turns off `NoNewPrivileges` too, for the same reason, because
-SELinux moves `ping` to its own domain. An operator can call it, so it does not
-run as root: its unit runs as a user that systemd makes for the run, with
-`CAP_NET_RAW` as its only capability. A call that is not root-equivalent can
-turn off `NoNewPrivileges` only with declared capabilities and a shape for each
-argument. A setting that a behavior turns off applies only to the unit of one of
-its calls or steps, for that run.
+SELinux moves `ping` to its own domain. Its unit runs as root with `CAP_NET_RAW`
+as its only capability. It cannot run as a different user: systemd sets
+`NoNewPrivileges=yes` for the unit of a user that is not root when the unit has
+a sandbox setting. A call that is not root-equivalent can turn off
+`NoNewPrivileges` only with declared capabilities and a shape for each argument.
+A setting that a behavior turns off applies only to the unit of one of its calls
+or steps, for that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no

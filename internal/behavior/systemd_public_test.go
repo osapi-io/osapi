@@ -71,6 +71,7 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 				"CapabilityBoundingSet=CAP_CHOWN CAP_KILL",
 				"NoNewPrivileges=yes",
 				"PrivateTmp=yes",
+				"Environment=HOME=/tmp",
 				"ProtectHome=yes",
 				"PrivateDevices=yes",
 				"ProtectKernelTunables=no",
@@ -89,6 +90,7 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 				"CapabilityBoundingSet=",
 				"NoNewPrivileges=yes",
 				"PrivateTmp=yes",
+				"Environment=HOME=/tmp",
 				"ProtectHome=yes",
 				"PrivateDevices=no",
 				"ProtectKernelTunables=yes",
@@ -107,6 +109,7 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 				"CapabilityBoundingSet=",
 				"NoNewPrivileges=no",
 				"PrivateTmp=yes",
+				"Environment=HOME=/tmp",
 				"ProtectHome=yes",
 				"PrivateDevices=yes",
 				"ProtectKernelTunables=yes",
@@ -125,6 +128,7 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 				"CapabilityBoundingSet=",
 				"NoNewPrivileges=yes",
 				"PrivateTmp=yes",
+				"Environment=HOME=/tmp",
 				"ProtectHome=yes",
 				"PrivateDevices=yes",
 				"ProtectKernelTunables=yes",
@@ -142,9 +146,8 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 	}
 }
 
-// TestCallUnit: the unit of a call has its capabilities and the settings
-// that it relaxes, and a call of a dynamic user runs as one, with its
-// capabilities as ambient ones.
+// TestCallUnit: the unit of a call runs as root, with its capabilities and
+// the settings that it relaxes.
 func (s *SystemdPublicTestSuite) TestCallUnit() {
 	tests := []struct {
 		name    string
@@ -153,13 +156,11 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 		wantNot []string
 	}{
 		{
-			name: "when the call runs as a dynamic user without NoNewPrivileges",
+			name: "when the call relaxes NoNewPrivileges, it runs as root without it",
 			call: behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
-				Relaxes(behavior.NoNewPrivileges).AsDynamicUser(),
-			want: []string{
-				"CapabilityBoundingSet=CAP_NET_RAW", "NoNewPrivileges=no",
-				"DynamicUser=yes", "AmbientCapabilities=CAP_NET_RAW",
-			},
+				Relaxes(behavior.NoNewPrivileges),
+			want:    []string{"CapabilityBoundingSet=CAP_NET_RAW", "NoNewPrivileges=no"},
+			wantNot: []string{"DynamicUser=yes", "AmbientCapabilities=CAP_NET_RAW"},
 		},
 		{
 			name:    "when the call runs as root",
@@ -354,7 +355,7 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		{
 			name: "when a call with Needs and a shape relaxes NoNewPrivileges",
 			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
-				Relaxes(behavior.NoNewPrivileges).AsDynamicUser()),
+				Relaxes(behavior.NoNewPrivileges)),
 		},
 		{
 			name: "when a call with no Needs relaxes NoNewPrivileges",
@@ -379,11 +380,6 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
 				Relaxes(behavior.ProtectSystem)),
 			want: []string{"ping: it relaxes ProtectSystem, which only a RootEquivalent call"},
-		},
-		{
-			name: "when a call with no Needs runs as a dynamic user",
-			b:    rootBehavior(behavior.Root("ping", "-c", "1").AsDynamicUser()),
-			want: []string{"ping: it runs as a dynamic user with no Needs"},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",
