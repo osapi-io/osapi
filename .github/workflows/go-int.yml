@@ -80,22 +80,24 @@ jobs:
       # (test/integration/prepare_test.go), so the job has no host setup.
       # A write that cuts the network of the runner ends the job with "The
       # hosted runner lost communication with the server", and with no log.
-      # The watch tests the network each 10 seconds: a TCP connect to an
-      # address of github.com that it reads one time at the start, so a write
-      # that changes the resolver does not look like a lost network. After 3
-      # failed tests in a row, it prints the state of the network and the
-      # journal, removes the netplan files of osapi, puts back the netplan
-      # files of the runner and applies them. The runner then sends the log,
-      # and the step fails.
+      # The watch tests the network each 10 seconds: a ping of the default
+      # gateway and a TCP connect to a fixed public address, by address and
+      # not by name, so a write that changes the resolver does not look like
+      # a lost network. A test fails when both fail. After 3 failed tests in
+      # a row, it prints the state of the network and the journal, removes
+      # the netplan files of osapi, puts back the netplan files of the runner
+      # and applies them. The runner then sends the log, and the step fails.
       - name: Integration
         # The suite with its fixture servers runs past go test's 10m default.
         run: |
           sudo cp -a /etc/netplan "$RUNNER_TEMP/netplan"
-          addr=$(getent ahostsv4 github.com | awk 'NR==1 {print $1}')
-          sudo -E ADDR="$addr" bash -c '
+          gw=$(ip -4 route show default | awk 'NR==1 {print $3}')
+          sudo -E GW="$gw" bash -c '
+            echo $$ > "$RUNNER_TEMP/watch.pid"
             misses=0
             while sleep 10; do
-              if timeout 5 bash -c "</dev/tcp/$ADDR/443" 2>/dev/null; then
+              if ping -c 1 -W 3 "$GW" >/dev/null 2>&1 ||
+                timeout 5 bash -c "</dev/tcp/1.1.1.1/443" 2>/dev/null; then
                 misses=0
                 continue
               fi
@@ -111,11 +113,10 @@ jobs:
               cp -a "$RUNNER_TEMP/netplan/." /etc/netplan/
               netplan apply
             done' &
-          watch=$!
           code=0
           sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int || code=$?
-          # $watch is sudo, which passes the TERM on to the bash of the watch.
-          sudo kill "$watch" 2>/dev/null || true
+          # The watch wrote its own process ID: stop it, not the sudo above it.
+          sudo kill "$(cat "$RUNNER_TEMP/watch.pid")" 2>/dev/null || true
           if [ -e "$RUNNER_TEMP/network-lost" ]; then
             echo "::error::the runner lost its network during the suite"
             code=1
