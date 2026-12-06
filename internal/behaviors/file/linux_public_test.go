@@ -203,6 +203,13 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Unmanaged,
 		},
 		{
+			name:      "when osapi has no record of a directory, it does not say that it is one",
+			dir:       true,
+			noRead:    true,
+			recordErr: managedfile.ErrNotManaged,
+			wantState: file.Unmanaged,
+		},
+		{
 			name:      "when osapi did not deploy a root-only file, such as /etc/shadow, it does not read it",
 			onDisk:    "root:*:19000:0:99999:7:::\n",
 			noRead:    true,
@@ -217,8 +224,9 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Unmanaged,
 		},
 		{
-			name:    "when the path is a directory it is refused",
+			name:    "when a deployed path is now a directory it is refused",
 			dir:     true,
+			record:  managedfile.Record{SHA256: "x"},
 			wantErr: "/etc/a: a directory, not a file: invalid input",
 		},
 		{
@@ -242,9 +250,8 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			}
 			if tc.dir {
 				s.Require().NoError(fs.MkdirAll("/etc/a", 0o755))
-			} else {
-				s.files.EXPECT().Read(gomock.Any(), "/etc/a").Return(tc.record, tc.recordErr)
 			}
+			s.files.EXPECT().Read(gomock.Any(), "/etc/a").Return(tc.record, tc.recordErr)
 			var vfs avfs.VFS = fs
 			if tc.noRead {
 				// A read of the file fails the test: the sum step reads as
@@ -252,7 +259,8 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				broken := failfs.New(fs)
 				_ = broken.SetFailFunc(
 					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
-						if f == avfs.FnOpenFile || f == avfs.FnReadFile || f == avfs.FnLstat {
+						if f == avfs.FnOpenFile || f == avfs.FnReadFile || f == avfs.FnLstat ||
+							f == avfs.FnStat {
 							return errors.New("read as root")
 						}
 

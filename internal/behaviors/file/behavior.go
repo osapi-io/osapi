@@ -97,8 +97,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(deployed),
 			behavior.After(DeleteInput{Path: path}),
 		).
-		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith").
-		Fails("A directory", StatusInput{Path: "/tmp"}, "a directory, not a file"),
+		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Deploy an object of the object store to a path").
 		Explain("Writes the object at the path with its mode and ownership, and keeps a record "+

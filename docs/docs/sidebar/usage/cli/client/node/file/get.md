@@ -155,10 +155,9 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call            | Flags                     | Fails with              |
-| --------------- | ------------------------- | ----------------------- |
-| A relative path | `--path etc/example.conf` | startswith              |
-| A directory     | `--path /tmp`             | a directory, not a file |
+| Call            | Flags                     | Fails with |
+| --------------- | ------------------------- | ---------- |
+| A relative path | `--path etc/example.conf` | startswith |
 
 ## Permission
 

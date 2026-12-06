@@ -133,16 +133,13 @@ func (l *linux) Undeploy(
 // keeps of what osapi wrote. It reads the file only at a path that osapi
 // deployed: the sum step reads as root, and file get is a read that an
 // operator can call, so the hash of a file that osapi did not deploy, such
-// as /etc/shadow, never leaves the host. A directory is refused: osapi
-// deploys files. A deployed path that is now a directory has drifted.
+// as /etc/shadow, never leaves the host. Nor does whether a path that osapi
+// did not deploy is a directory: it reads the record first. A deployed path
+// that is now a directory is refused: osapi deploys files.
 func (l *linux) Status(
 	ctx context.Context,
 	path string,
 ) (Status, error) {
-	// The agent sees a directory without root.
-	if info, err := l.h.FS.Stat(path); err == nil && info.IsDir() {
-		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
-	}
 	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, l.files,
 		managedfile.GetInput{Path: path})
 	switch {
@@ -159,6 +156,8 @@ func (l *linux) Status(
 		return Status{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	switch {
+	case now.Dir:
+		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
 	case record.PendingJob != "":
 		// A change that waits for the controller's confirm is not a drift:
 		// the file holds the pending version, or is gone for a removal.
