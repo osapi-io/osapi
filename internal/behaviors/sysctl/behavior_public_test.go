@@ -46,6 +46,47 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), sysctl.Behavior)
 }
 
+// TestStepCaps: apply refuses the parameters that need CAP_SYS_PTRACE and
+// CAP_SYS_RAWIO, so only reload, which sets each parameter of the files,
+// has them.
+func (s *BehaviorPublicTestSuite) TestStepCaps() {
+	tests := []struct {
+		name    string
+		step    string
+		want    []string
+		without []string
+	}{
+		{
+			name:    "when the step is apply",
+			step:    "apply",
+			want:    []string{"CAP_SYS_ADMIN", "CAP_NET_ADMIN", "CAP_MAC_ADMIN"},
+			without: []string{"CAP_SYS_PTRACE", "CAP_SYS_RAWIO"},
+		},
+		{
+			name: "when the step is reload",
+			step: "reload",
+			want: []string{
+				"CAP_SYS_ADMIN",
+				"CAP_SYS_PTRACE",
+				"CAP_SYS_RAWIO",
+				"CAP_NET_ADMIN",
+				"CAP_MAC_ADMIN",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			step := sysctl.Behavior.PrivilegedStep(tt.step)
+			s.Require().NotNil(step)
+			s.ElementsMatch(tt.want, step.Caps)
+			for _, c := range tt.without {
+				s.NotContains(step.Caps, c)
+			}
+		})
+	}
+}
+
 // TestUnitDevices: sysctl --system sets vm.mmap_min_addr, which needs
 // CAP_SYS_RAWIO. PrivateDevices=yes takes that capability, so the unit of a
 // step of sysctl does not set it.

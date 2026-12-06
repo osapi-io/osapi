@@ -663,6 +663,48 @@ func (s *GuardPublicTestSuite) TestReadFile() {
 	}
 }
 
+// TestOpenStream: a stream opens a regular file of each size, and refuses a
+// link and a directory as a read does.
+func (s *GuardPublicTestSuite) TestOpenStream() {
+	tests := []struct {
+		name     string
+		env      env
+		path     string
+		wantSize int64
+		wantErr  error
+	}{
+		{
+			name:     "when it opens a file larger than MaxRead",
+			path:     "/etc/app/big.conf",
+			wantSize: privileged.MaxRead + 1,
+		},
+		{
+			name:    "when it opens a link",
+			path:    "/etc/app/link.conf",
+			wantErr: privileged.ErrLink,
+		},
+		{
+			name:    "when the path is not there",
+			path:    "/etc/app/none.conf",
+			wantErr: fs.ErrNotExist,
+		},
+	}
+
+	for _, tc := range tests {
+		s.each(tc.name, tc.env, func(g avfs.VFS, _ avfs.VFS, at func(string) string) {
+			f, err := g.(interface {
+				OpenStream(name string) (avfs.File, error)
+			}).OpenStream(at(tc.path))
+			if s.done(err, tc.wantErr, false) {
+				info, err := f.Stat()
+				s.Require().NoError(err)
+				s.Equal(tc.wantSize, info.Size())
+				s.NoError(f.Close())
+			}
+		})
+	}
+}
+
 func (s *GuardPublicTestSuite) TestReadDir() {
 	tests := []struct {
 		name       string

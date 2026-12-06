@@ -22,10 +22,15 @@ package file
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path/filepath"
+
+	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -96,12 +101,43 @@ func sum(
 	if !info.Mode().IsRegular() {
 		return SumResult{}, fmt.Errorf("%s: not a regular file", path)
 	}
-	data, err := h.FS.ReadFile(path)
+	digest, err := hashFile(h.FS, path)
 	if err != nil {
 		return SumResult{}, err
 	}
 
-	return SumResult{Exists: true, SHA256: checksum(data)}, nil
+	return SumResult{Exists: true, SHA256: digest}, nil
+}
+
+// streamer is the filesystem of a root step, which opens a file to read
+// with no limit on its size. The step returns only the digest.
+type streamer interface {
+	OpenStream(name string) (avfs.File, error)
+}
+
+// hashFile is the SHA-256 of the file at path, in hex. It streams the file,
+// so a file of each size has a digest.
+func hashFile(
+	vfs avfs.VFS,
+	path string,
+) (string, error) {
+	var f avfs.File
+	var err error
+	if s, ok := vfs.(streamer); ok {
+		f, err = s.OpenStream(path)
+	} else {
+		f, err = vfs.Open(path)
+	}
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	_, err = io.Copy(hash, f)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // read is what the sum step reads of path: through the root broker when the

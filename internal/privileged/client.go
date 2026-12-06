@@ -176,8 +176,9 @@ func recordRoot(
 }
 
 // stepTarget is the input of the step of the behavior as its chain record
-// shows it: each field as name=value, by name. A secret shows its length, as in the journal, and a field of data,
-// such as the content of a file, is left out.
+// shows it: each field as name=value, by name. A secret shows its length, as
+// in the journal, and a field of data, such as the content of a file, is left
+// out.
 func stepTarget(
 	behaviorName string,
 	step string,

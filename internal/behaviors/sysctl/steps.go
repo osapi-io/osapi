@@ -81,7 +81,7 @@ func steps() []behavior.Option {
 			Arg("value", stepValue).
 			Refuses(refused...).
 			Runs("sysctl").
-			Needs(sysctlCaps...).
+			Needs(applyCaps...).
 			RootEquivalent(),
 		behavior.Privileged("reload", reloadStep).
 			Describe("Set each kernel parameter from the files again with sysctl --system").
@@ -99,6 +99,11 @@ func steps() []behavior.Option {
 var sysctlCaps = []string{
 	"CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_SYS_RAWIO", "CAP_NET_ADMIN", "CAP_MAC_ADMIN",
 }
+
+// applyCaps are the capabilities of the apply step. It refuses
+// kernel.yama.ptrace_scope and vm.mmap_min_addr, so it does not need
+// CAP_SYS_PTRACE or CAP_SYS_RAWIO, which only reload needs.
+var applyCaps = []string{"CAP_SYS_ADMIN", "CAP_NET_ADMIN", "CAP_MAC_ADMIN"}
 
 // errRefused is the error of a parameter that the steps refuse.
 var errRefused = errors.New("the privileged step refuses this kernel parameter")

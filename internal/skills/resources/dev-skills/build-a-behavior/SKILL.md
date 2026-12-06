@@ -264,7 +264,12 @@ write example with none of them.
    on the mocked provider, and `<platform>_public_test.go` for what an example
    cannot show. After you change `provider.go`, run
    `go generate ./internal/behaviors/<name>/mocks`.
-5. Run the checks below until they pass.
+5. When the behavior needs root, read `go run . dsl behavior spec get` for
+   `Root`, `Privileged`, `Writes`, `Reads`, `UsesSteps` and `UsesCalls`. The
+   agent has no root. The root broker runs only what the behavior declares.
+   Declare each call, step and path there. Then run
+   `go run . dsl behavior validate`.
+6. Run the checks below until they pass.
 
 ## Design docs
 

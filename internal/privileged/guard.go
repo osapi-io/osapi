@@ -284,6 +284,22 @@ func (g *guard) OpenFile(
 	return checkSize(name, f)
 }
 
+// OpenStream opens name to read, as OpenFile does, with no limit on its
+// size. A step that returns a digest of a file, not its content, such as
+// the sum step of file, reads the file through it.
+func (g *guard) OpenStream(
+	name string,
+) (avfs.File, error) {
+	if g.host {
+		return openHost(name, os.O_RDONLY, 0)
+	}
+	if err := g.lstatPath(name, false, true); err != nil {
+		return nil, err
+	}
+
+	return g.VFS.OpenFile(name, os.O_RDONLY, 0)
+}
+
 // checkSize refuses the file f of a read when it has more than maxRead
 // bytes, and closes it.
 func checkSize(

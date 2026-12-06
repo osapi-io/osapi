@@ -20,6 +20,7 @@
 package file_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -30,12 +31,35 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
+	"github.com/osapi-io/osapi/internal/privileged"
 )
 
 type StepsPublicTestSuite struct {
 	suite.Suite
 
 	writes []string
+}
+
+// TestSumStepLarge: on the filesystem of a root step, which reads at most
+// 1 MiB of content, the step streams a larger file through SHA-256.
+func (s *StepsPublicTestSuite) TestSumStepLarge() {
+	content := bytes.Repeat([]byte("x"), 1<<20+1)
+	digest := sha256.Sum256(content)
+	base := memfs.New()
+	s.Require().NoError(base.MkdirAll("/etc/osapi", 0o755))
+	s.Require().NoError(base.WriteFile("/etc/osapi/big.conf", content, 0o600))
+	guarded := privileged.Guard(base, nil)
+	_, err := guarded.ReadFile("/etc/osapi/big.conf")
+	s.Require().Error(err)
+
+	got, err := file.SumStep(
+		context.Background(),
+		host.Host{FS: guarded},
+		file.SumInput{Path: "/etc/osapi/big.conf"},
+	)
+
+	s.Require().NoError(err)
+	s.Equal(file.SumResult{Exists: true, SHA256: hex.EncodeToString(digest[:])}, got)
 }
 
 func TestStepsPublicTestSuite(

@@ -187,6 +187,13 @@ adds the group to the agent's unit, and the command restarts the agent.
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
 
+Some behaviors are equal to root when they are enabled. `file` writes the path
+that its caller names, as root, so it can write each file of the host. `package`
+runs the scripts of a package as root. osapi does not try to limit these
+behaviors with a sandbox. Their limits are the enabled list, and the permissions
+of the API: only an admin can call them. Enable them only on a host where an
+admin must deploy files or packages.
+
 ## The agent's unit
 
 `osapi agent service install` makes the `osapi` user, writes this unit, and
