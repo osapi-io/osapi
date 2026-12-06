@@ -22,7 +22,7 @@ package agentprivileged
 
 // NamesInput names the behaviors to enable or disable.
 type NamesInput struct {
-	Names []string `json:"name" validate:"required,dive,required" doc:"The behaviors, from osapi dsl behavior list"`
+	Names []string `json:"name" validate:"required,min=1,dive,required" doc:"The behaviors, from osapi dsl behavior list"`
 }
 
 // ListInput is the input of list, which takes none.

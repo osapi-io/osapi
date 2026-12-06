@@ -22,13 +22,13 @@ Enable the behaviors that the root broker runs work for on this host.
 | ----------- | --------------------------------------------------------- |
 | Method      | enable                                                    |
 | Description | Enable behaviors, so that the root broker runs their work |
-| Refuses     | no name, an empty name                                    |
+| Refuses     | no name, an empty name, an empty list                     |
 
 ### Flags (1)
 
-| FLAG   | TYPE      | VALIDATE               | HELP                                        |
-| ------ | --------- | ---------------------- | ------------------------------------------- |
-| --name | \[]string | required,dive,required | The behaviors, from osapi dsl behavior list |
+| FLAG   | TYPE      | VALIDATE                     | HELP                                        |
+| ------ | --------- | ---------------------------- | ------------------------------------------- |
+| --name | \[]string | required,min=1,dive,required | The behaviors, from osapi dsl behavior list |
 
 ## [osapi agent privileged disable](../../usage/cli/agent/privileged/disable.md)
 
@@ -36,13 +36,13 @@ Enable the behaviors that the root broker runs work for on this host.
 | ----------- | ------------------------------------------------------------- |
 | Method      | disable                                                       |
 | Description | Disable behaviors, so that the root broker refuses their work |
-| Refuses     | no name, an empty name                                        |
+| Refuses     | no name, an empty name, an empty list                         |
 
 ### Flags (1)
 
-| FLAG   | TYPE      | VALIDATE               | HELP                                        |
-| ------ | --------- | ---------------------- | ------------------------------------------- |
-| --name | \[]string | required,dive,required | The behaviors, from osapi dsl behavior list |
+| FLAG   | TYPE      | VALIDATE                     | HELP                                        |
+| ------ | --------- | ---------------------------- | ------------------------------------------- |
+| --name | \[]string | required,min=1,dive,required | The behaviors, from osapi dsl behavior list |
 
 ## [osapi agent privileged list](../../usage/cli/agent/privileged/list.md)
 

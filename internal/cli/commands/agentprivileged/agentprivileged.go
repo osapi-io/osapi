@@ -48,6 +48,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleEnable).
 		Fails("no name", NamesInput{}).
 		Fails("an empty name", NamesInput{Names: []string{""}}).
+		Fails("an empty list", NamesInput{Names: []string{}}).
 		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
 		Handle(Enable),
 	command.Method[NamesInput, ListOutput]("disable").
@@ -58,6 +59,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleDisable).
 		Fails("no name", NamesInput{}).
 		Fails("an empty name", NamesInput{Names: []string{""}}).
+		Fails("an empty list", NamesInput{Names: []string{}}).
 		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
 		Handle(Disable),
 	command.Method[ListInput, ListOutput]("list").

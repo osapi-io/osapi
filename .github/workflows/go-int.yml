@@ -78,48 +78,6 @@ jobs:
       # the journal of the agent and the broker.
       # The suite prepares the runner through osapi, as it prepares a lab VM
       # (test/integration/prepare_test.go), so the job has no host setup.
-      # A write that cuts the network of the runner ends the job with "The
-      # hosted runner lost communication with the server", and with no log.
-      # The watch tests the network each 10 seconds: a ping of the default
-      # gateway and a TCP connect to a fixed public address, by address and
-      # not by name, so a write that changes the resolver does not look like
-      # a lost network. A test fails when both fail. After 3 failed tests in
-      # a row, it prints the state of the network and the journal, removes
-      # the netplan files of osapi, puts back the netplan files of the runner
-      # and applies them. The runner then sends the log, and the step fails.
       - name: Integration
         # The suite with its fixture servers runs past go test's 10m default.
-        run: |
-          sudo cp -a /etc/netplan "$RUNNER_TEMP/netplan"
-          gw=$(ip -4 route show default | awk 'NR==1 {print $3}')
-          sudo GW="$gw" T="$RUNNER_TEMP" bash -c '
-            echo $$ > "$T/watch.pid"
-            misses=0
-            while sleep 10; do
-              if ping -c 1 -W 3 "$GW" >/dev/null 2>&1 ||
-                timeout 5 bash -c "</dev/tcp/1.1.1.1/443" 2>/dev/null; then
-                misses=0
-                continue
-              fi
-              misses=$((misses + 1))
-              [ "$misses" -lt 3 ] && continue
-              misses=0
-              touch "$T/network-lost"
-              echo "::error::$(date -u +%T) the runner lost its network"
-              ip -br addr; ip route; networkctl --no-pager
-              ls -l /etc/netplan /run/systemd/network
-              journalctl --no-pager -n 150 -u systemd-networkd -u "osapi-*"
-              rm -f /etc/netplan/osapi-*.yaml
-              cp -a "$T/netplan/." /etc/netplan/
-              netplan apply
-            done' &
-          code=0
-          sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int || code=$?
-          # sudo does not pass RUNNER_TEMP on, so the watch gets it as T. The
-          # watch wrote its own process ID: stop it, not the sudo above it.
-          sudo kill "$(cat "$RUNNER_TEMP/watch.pid")" 2>/dev/null || true
-          if [ -e "$RUNNER_TEMP/network-lost" ]; then
-            echo "::error::the runner lost its network during the suite"
-            code=1
-          fi
-          exit "$code"
+        run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int
