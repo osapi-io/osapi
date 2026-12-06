@@ -305,8 +305,8 @@ users:
 
 - **The credentials.** In operator mode, NATS makes the credentials of each role
   at its first start. `osapi controller service install`, as root, copies the
-  six files that the controller uses into `/var/lib/osapi/controller/nats-auth`,
-  and its config names them. The keys of the operator and of the account, and
+  files that the controller uses into `/var/lib/osapi/controller/nats-auth`, and
+  its config names them. The keys of the operator and of the account, and
   `setup.creds`, stay with NATS. Run the install again after the operator
   changes.
 - **The certificate.** The controller rotates the certificate of NATS
