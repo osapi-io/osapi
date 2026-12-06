@@ -80,6 +80,9 @@ func (s *ScenarioSuite) runScenario(
 		t.Skip("runs only against a deployment such as the lab: it takes the target down")
 	case sc.rootLinux && (runtime.GOOS != "linux" || os.Geteuid() != 0):
 		t.Skip("needs root on Linux, as on the CI runner")
+	case sc.rootLinux && serviceAgent():
+		t.Skip("the suite's own agent is the service of this host: the suite installs " +
+			"it at its start and removes it at its end")
 	}
 	if sc.rootLinux {
 		if _, err := exec.LookPath("systemctl"); err != nil {
@@ -416,6 +419,12 @@ func (r *run) command(
 	}
 	switch st.on {
 	case onHost:
+		if keyDir == "" && serviceAgent() {
+			// The keys of the agent under its real units: its own user
+			// changes them, so the agent still reads them.
+			return runAsAgent(args...)
+		}
+
 		return runAgentCLI(keyDir, args...)
 	case onFixture:
 		if keyDir != "" {

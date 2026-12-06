@@ -152,8 +152,6 @@ agent:
   max_jobs: 10
   metrics:
     enabled: false
-  privilege_escalation:
-    enabled: false
   # Command exec, command shell and docker exec. On here, for development and tests. The default is off.
   command:
     enabled: true
@@ -162,5 +160,5 @@ agent:
   # key directory is not the controller's, because the agent keeps the
   # controller's public key as controller.pub in it.
   # pki:
-  #   key_dir: /etc/osapi/pki/agent
+  #   key_dir: /var/lib/osapi/pki
 
