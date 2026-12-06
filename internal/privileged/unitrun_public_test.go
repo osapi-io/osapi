@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -56,15 +57,17 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		argv    []string
 		noDir   bool
 		missing bool
-		// run is what systemd does: it gets the paths of the three files.
-		run     func(in, out, errOut string) (privileged.Output, error)
-		want    privileged.Output
-		wantErr string
+		// run is what systemd does: it gets the paths of the three files,
+		// and a channel that closes when the broker stops the unit.
+		run       func(in, out, errOut string, stopped <-chan struct{}) (privileged.Output, error)
+		wantStops int
+		want      privileged.Output
+		wantErr   string
 	}{
 		{
 			name: "when the unit runs, its output is the files",
 			argv: argv,
-			run: func(in, out, errOut string) (privileged.Output, error) {
+			run: func(in, out, errOut string, _ <-chan struct{}) (privileged.Output, error) {
 				data, _ := os.ReadFile(in)
 				_ = os.WriteFile(out, data, 0o600)
 				_ = os.WriteFile(errOut, []byte("e\n"), 0o600)
@@ -76,7 +79,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit does not start, the output is what systemd-run says",
 			argv: argv,
-			run: func(_, _, _ string) (privileged.Output, error) {
+			run: func(_, _, _ string, _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{
 					Stderr: "Failed to start transient service unit\n",
 					Exit:   1,
@@ -87,7 +90,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the unit writes no standard error, it has only the output",
 			argv: argv,
-			run: func(_, out, _ string) (privileged.Output, error) {
+			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte("o"), 0o600)
 
 				return privileged.Output{}, nil
@@ -97,7 +100,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when the output is longer than the limit, it is cut",
 			argv: argv,
-			run: func(_, out, _ string) (privileged.Output, error) {
+			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+5)), 0o600)
 
 				return privileged.Output{}, nil
@@ -108,9 +111,38 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			},
 		},
 		{
+			name: "when the unit writes more than the limit while it runs, the broker stops it",
+			argv: argv,
+			run: func(_, out, _ string, stopped <-chan struct{}) (privileged.Output, error) {
+				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
+				select {
+				case <-stopped:
+				case <-time.After(5 * time.Second):
+					return privileged.Output{}, errors.New("not stopped")
+				}
+
+				return privileged.Output{Exit: 143}, nil
+			},
+			wantStops: 1,
+			want: privileged.Output{
+				Stdout: strings.Repeat("x", privileged.MaxOutput), Exit: 143, Truncated: true,
+			},
+		},
+		{
+			name: "when the unit writes less than the limit while it runs, the broker leaves it",
+			argv: argv,
+			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
+				_ = os.WriteFile(out, []byte("small"), 0o600)
+				time.Sleep(30 * time.Millisecond)
+
+				return privileged.Output{}, nil
+			},
+			want: privileged.Output{Stdout: "small"},
+		},
+		{
 			name: "when the output cannot be read, it fails",
 			argv: argv,
-			run: func(_, out, _ string) (privileged.Output, error) {
+			run: func(_, out, _ string, _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.Mkdir(out, 0o700)
 
 				return privileged.Output{}, nil
@@ -120,7 +152,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name: "when systemd-run cannot run, it fails",
 			argv: argv,
-			run: func(_, _, _ string) (privileged.Output, error) {
+			run: func(_, _, _ string, _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{}, errors.New("no systemd-run")
 			},
 			wantErr: "no systemd-run",
@@ -155,6 +187,15 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				runDir = filepath.Join(dir, "none")
 			}
 			base := filepath.Join(dir, "osapi-privileged-x-1-1")
+			defer privileged.SetWatchTick(5 * time.Millisecond)()
+			stopped := make(chan struct{})
+			var stops []string
+			stop := func(unit string) error {
+				stops = append(stops, unit)
+				close(stopped)
+
+				return nil
+			}
 			var got []string
 			run := privileged.UnitRun(runDir, func(
 				_ context.Context,
@@ -164,8 +205,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				got = argv
 				s.Empty(stdin)
 
-				return tt.run(base+".in", base+".out", base+".err")
-			})
+				return tt.run(base+".in", base+".out", base+".err", stopped)
+			}, stop)
 
 			out, err := run(context.Background(), tt.argv, "the input")
 
@@ -183,6 +224,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 					"--property=StandardError=truncate:" + base + ".err",
 				}, got[end-3:end])
 			}
+			s.Len(stops, tt.wantStops)
 			for _, ext := range []string{".in", ".err"} {
 				s.NoFileExists(base + ext)
 			}

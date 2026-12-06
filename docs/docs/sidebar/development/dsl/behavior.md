@@ -324,7 +324,7 @@ stop, restart, enable, signal or reboot.
 
 ## Refinements of a method
 
-### `.Named(name), .Reads(paths...), .Writes(paths...), .Needs(caps...), .Stdin(), .MaxRuntime(d) and .RootEquivalent() on a RootCall`
+### `.Named(name), .Reads(paths...), .Writes(paths...), .Needs(caps...), .Stdin(), .MaxRuntime(d), .Relaxes(settings...), .AsDynamicUser() and .RootEquivalent() on a RootCall`
 
 Named names the call, so that a behavior that requires this one can grant it
 with UsesCalls; two calls of a behavior have different names. Reads names each
@@ -335,9 +335,15 @@ that is read-only else. Needs names the capabilities that the root program
 needs, the only ones in the bounding set of its unit. Stdin lets the call read
 data on its standard input, such as a secret; the broker gives standard input to
 no other call. MaxRuntime is the longest that the call runs, 5 minutes when it
-is not set; the unit of the call stops after it. RootEquivalent marks a call
-that no shape makes safe: the page of the behavior says so. A RootEquivalent
-call still has an exact shape, which the probes test.
+is not set; the unit of the call stops after it. Relaxes turns off settings of
+the sandbox of the unit of this call only. A call that is not RootEquivalent may
+relax NoNewPrivileges only with Needs and a shape for its arguments, because on
+Fedora and openSUSE SELinux keeps a program such as ping from its own domain
+under NoNewPrivileges=yes; validate refuses each other case, and ProtectSystem
+on such a call. AsDynamicUser runs the unit as a user that systemd makes for the
+run, not root, with its Needs as ambient capabilities; it needs Needs.
+RootEquivalent marks a call that no shape makes safe: the page of the behavior
+says so. A RootEquivalent call still has an exact shape, which the probes test.
 
 Use: Reads for a program such as update-ca-certificates, which reads hooks and
 certificates. Writes and Needs for a program such as useradd, which writes

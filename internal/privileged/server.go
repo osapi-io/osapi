@@ -306,7 +306,7 @@ func (s *Server) call(
 	}
 
 	return s.run(ctx, b.Name, behavior.RuntimeOf(c.Runtime),
-		g.From.Unit(c.WritePaths, c.Caps), append([]string{path}, req.Args...), req.Stdin)
+		g.From.CallUnit(c), append([]string{path}, req.Args...), req.Stdin)
 }
 
 // step runs the privileged step that req names, of those that enabling b

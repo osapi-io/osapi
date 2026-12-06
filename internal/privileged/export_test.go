@@ -24,6 +24,7 @@ import (
 	"io"
 	"io/fs"
 	"runtime"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -126,3 +127,14 @@ func ResetSysErrs() {
 
 // NlinkOf is nlinkOf.
 var NlinkOf = nlinkOf
+
+// SetWatchTick sets how often UnitRun checks the size of the output of a
+// unit, and returns a function that puts it back.
+func SetWatchTick(
+	d time.Duration,
+) func() {
+	old := watchTick
+	watchTick = d
+
+	return func() { watchTick = old }
+}

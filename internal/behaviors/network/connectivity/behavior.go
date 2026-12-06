@@ -73,7 +73,11 @@ var Behavior = behavior.Register(behavior.Define(
 	// On Linux, ping needs a raw socket, which the agent does not have.
 	// The address is an IP address only: the input refuses a name.
 	behavior.RootOnPlatform(behavior.PlatformLinux, "ping", "-n", "-c", "3", "-W", "2",
-		behavior.Class("[0-9a-fA-F.:]", 2, 45)).Needs("CAP_NET_RAW"),
+		behavior.Class("[0-9a-fA-F.:]", 2, 45)).Needs("CAP_NET_RAW").
+		// On Fedora and openSUSE, SELinux moves ping to its own domain when it
+		// runs, which NoNewPrivileges=yes stops. ping runs as a user that
+		// systemd makes for the run, with CAP_NET_RAW only, not as root.
+		Relaxes(behavior.NoNewPrivileges).AsDynamicUser(),
 	behavior.Action("ping", Ping).
 		ReadsNothing("a ping changes nothing on the host: its result is what the call answers").
 		NotAdminOnly("root runs only ping with three packets to an IP address, with "+

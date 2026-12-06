@@ -229,6 +229,24 @@ func (b *Behavior) Unit(
 	return lines
 }
 
+// CallUnit are the properties of the transient unit of the call c of b: the
+// Unit of its writes, its capabilities and the settings that it relaxes,
+// and, for a call that runs as a dynamic user, that user with its
+// capabilities as ambient ones.
+func (b *Behavior) CallUnit(
+	c *RootCall,
+) []string {
+	lines := b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
+	if c.Dynamic {
+		sorted := slices.Clone(c.Caps)
+		slices.Sort(sorted)
+		lines = append(lines, "DynamicUser=yes",
+			"AmbientCapabilities="+strings.Join(slices.Compact(sorted), " "))
+	}
+
+	return lines
+}
+
 // systemdProblems are the problems of the groups, the sandbox settings and
 // the capabilities of b, under RuleRoot.
 func systemdProblems(

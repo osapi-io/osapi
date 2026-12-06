@@ -154,8 +154,14 @@ removes `CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
 turns off `ProtectSystem`, because `apt-get` and the scripts of a package write
 each file of the host. `docker` turns off `NoNewPrivileges`: on Fedora and
 openSUSE, the `docker` command changes its SELinux domain to reach the socket of
-the daemon, and `NoNewPrivileges=yes` stops that. A setting that a behavior
-turns off applies only to the unit of one of its calls or steps, for that run.
+the daemon, and `NoNewPrivileges=yes` stops that. The `ping` call of
+`connectivity` turns off `NoNewPrivileges` too, for the same reason, because
+SELinux moves `ping` to its own domain. An operator can call it, so it does not
+run as root: its unit runs as a user that systemd makes for the run, with
+`CAP_NET_RAW` as its only capability. A call that is not root-equivalent can
+turn off `NoNewPrivileges` only with declared capabilities and a shape for each
+argument. A setting that a behavior turns off applies only to the unit of one of
+its calls or steps, for that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no

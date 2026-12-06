@@ -30,6 +30,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 )
 
 // UnitRun is the Runner of the broker on Linux. It runs the systemd-run
@@ -46,9 +48,16 @@ import (
 // The standard input is a file, not StandardInputData, because each user
 // of the host can read the properties of a unit, and the input can hold a
 // secret.
+//
+// The files are in /run, which is memory. While the unit runs, UnitRun
+// checks the size of its output files on each watchTick, and stops the
+// unit with stop when they hold more than MaxOutput bytes together. Then
+// the output is Truncated. It does not set LimitFSIZE=, which would limit
+// each file that the program writes, such as a package of apt.
 func UnitRun(
 	dir string,
 	run Runner,
+	stop func(unit string) error,
 ) Runner {
 	return func(
 		ctx context.Context,
@@ -81,11 +90,34 @@ func UnitRun(
 			"--property=StandardOutput=truncate:" + out,
 			"--property=StandardError=truncate:" + errOut,
 		}, argv[end:])
+		done, watched := make(chan struct{}), make(chan struct{})
+		var over atomic.Bool
+		every := watchTick
+		go func() {
+			defer close(watched)
+			tick := time.NewTicker(every)
+			defer tick.Stop()
+			for {
+				select {
+				case <-done:
+					return
+				case <-tick.C:
+					if fileSize(out)+fileSize(errOut) > MaxOutput {
+						over.Store(true)
+						_ = stop(unit)
+
+						return
+					}
+				}
+			}
+		}()
 		res, err := run(ctx, withFiles, "")
+		close(done)
+		<-watched
 		if err != nil {
 			return res, err
 		}
-		room := &budget{left: MaxOutput}
+		room := &budget{left: MaxOutput, over: over.Load()}
 		stdout, outErr := readLimited(out, room)
 		if errors.Is(outErr, fs.ErrNotExist) {
 			// The unit did not start: systemd-run says why.
@@ -100,6 +132,21 @@ func UnitRun(
 
 		return res, nil
 	}
+}
+
+// watchTick is how often UnitRun checks the size of the output of a unit.
+var watchTick = 100 * time.Millisecond
+
+// fileSize is the size of the file at path, or 0 when it is not there.
+func fileSize(
+	path string,
+) int64 {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+
+	return info.Size()
 }
 
 // readLimited is what the file at path holds, as much as room has.

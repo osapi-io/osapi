@@ -66,6 +66,13 @@ type RootCall struct {
 	// Method is the method that declared the call with Method.Root. Empty
 	// is a call of each method of the behavior.
 	Method string
+	// Relaxed are the settings of the sandbox that the unit of this call
+	// turns off, set with Relaxes, in addition to those of its behavior.
+	Relaxed []Relax
+	// Dynamic runs the unit of the call as a user that systemd makes for the
+	// run, not root, set with AsDynamicUser. Its Caps are its ambient
+	// capabilities.
+	Dynamic bool
 }
 
 // RootArg is one argument of a declared call: a sequence of segments, the
@@ -265,6 +272,27 @@ func (c *RootCall) MaxRuntime(
 // call.
 func (c *RootCall) Stdin() *RootCall {
 	c.ReadsStdin = true
+
+	return c
+}
+
+// Relaxes turns off settings of the sandbox of the transient unit of this
+// call only. A call that is not RootEquivalent may relax NoNewPrivileges
+// only when it has Needs and a shape for its arguments: on Fedora and
+// openSUSE, SELinux keeps ping from its domain under NoNewPrivileges=yes.
+func (c *RootCall) Relaxes(
+	settings ...Relax,
+) *RootCall {
+	c.Relaxed = append(c.Relaxed, settings...)
+
+	return c
+}
+
+// AsDynamicUser runs the unit of the call as a user that systemd makes for
+// the run, with its Needs as ambient capabilities, so the program is not
+// root, such as ping with CAP_NET_RAW.
+func (c *RootCall) AsDynamicUser() *RootCall {
+	c.Dynamic = true
 
 	return c
 }

@@ -163,6 +163,7 @@ func (c *RootCall) problems() []string {
 		out = append(out, "it is on the denylist; run it in a privileged step, or mark the "+
 			"call RootEquivalent()")
 	}
+	out = append(out, c.relaxProblems()...)
 	if c.Args == nil {
 		// No exception: a RootEquivalent call has a shape too.
 		out = append(out, "it declares no arguments; give the exact shape of its arguments, "+
@@ -303,4 +304,29 @@ func matchPath(
 	ok, err := path.Match(p, name)
 
 	return err == nil && ok
+}
+
+// relaxProblems are the problems of the settings that c relaxes, and of
+// AsDynamicUser.
+func (c *RootCall) relaxProblems() []string {
+	var out []string
+	for _, r := range c.Relaxed {
+		switch {
+		case !slices.Contains(relaxes, r):
+			out = append(out, fmt.Sprintf("it relaxes %q, which is not a setting that a "+
+				"transient unit turns off; use one of %v", string(r), relaxes))
+		case r == ProtectSystem && !c.RootEq:
+			out = append(out, "it relaxes ProtectSystem, which only a RootEquivalent call "+
+				"may relax")
+		case r == NoNewPrivileges && !c.RootEq && (len(c.Caps) == 0 || c.Args == nil):
+			out = append(out, "it relaxes NoNewPrivileges, which a call that is not "+
+				"RootEquivalent may relax only with Needs and a shape for its arguments")
+		}
+	}
+	if c.Dynamic && len(c.Caps) == 0 {
+		out = append(out, "it runs as a dynamic user with no Needs; a program that needs "+
+			"no capability does not need root")
+	}
+
+	return out
 }

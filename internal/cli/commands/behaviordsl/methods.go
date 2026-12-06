@@ -553,7 +553,7 @@ func PrivilegesGet(
 			Reads:          append([]string{}, g.Call.ReadPaths...),
 			Writes:         append([]string{}, g.Call.WritePaths...),
 			Needs:          append([]string{}, g.Call.Caps...),
-			Unit:           g.From.Unit(g.Call.WritePaths, g.Call.Caps),
+			Unit:           g.From.CallUnit(g.Call),
 			RootEquivalent: g.Call.RootEq,
 		})
 	}

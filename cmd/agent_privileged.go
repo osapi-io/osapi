@@ -82,7 +82,8 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		// streams are files in the runtime directory of the broker.
 		run := privileged.Runner(privileged.RunCommand)
 		if platform != behavior.PlatformDarwin {
-			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand)
+			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
+				privileged.StopUnit(privileged.RunCommand))
 		}
 		s := &privileged.Server{
 			Platform: platform,

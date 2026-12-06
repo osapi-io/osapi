@@ -142,6 +142,49 @@ func (s *SystemdPublicTestSuite) TestUnit() {
 	}
 }
 
+// TestCallUnit: the unit of a call has its capabilities and the settings
+// that it relaxes, and a call of a dynamic user runs as one, with its
+// capabilities as ambient ones.
+func (s *SystemdPublicTestSuite) TestCallUnit() {
+	tests := []struct {
+		name    string
+		call    *behavior.RootCall
+		want    []string
+		wantNot []string
+	}{
+		{
+			name: "when the call runs as a dynamic user without NoNewPrivileges",
+			call: behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+				Relaxes(behavior.NoNewPrivileges).AsDynamicUser(),
+			want: []string{
+				"CapabilityBoundingSet=CAP_NET_RAW", "NoNewPrivileges=no",
+				"DynamicUser=yes", "AmbientCapabilities=CAP_NET_RAW",
+			},
+		},
+		{
+			name:    "when the call runs as root",
+			call:    behavior.Root("useradd", "x").Needs("CAP_CHOWN"),
+			want:    []string{"CapabilityBoundingSet=CAP_CHOWN", "NoNewPrivileges=yes"},
+			wantNot: []string{"DynamicUser=yes", "AmbientCapabilities=CAP_CHOWN"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := rootBehavior(tc.call)
+			calls := b.EachRootCall()
+			s.Require().Len(calls, 1)
+			got := b.CallUnit(calls[0])
+			for _, w := range tc.want {
+				s.Contains(got, w)
+			}
+			for _, w := range tc.wantNot {
+				s.NotContains(got, w)
+			}
+		})
+	}
+}
+
 func (s *SystemdPublicTestSuite) TestIsRootEquivalent() {
 	tests := []struct {
 		name string
@@ -307,6 +350,40 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			want: []string{
 				"the step signal relaxes ProtectSystem, which only a RootEquivalent step may relax",
 			},
+		},
+		{
+			name: "when a call with Needs and a shape relaxes NoNewPrivileges",
+			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+				Relaxes(behavior.NoNewPrivileges).AsDynamicUser()),
+		},
+		{
+			name: "when a call with no Needs relaxes NoNewPrivileges",
+			b:    rootBehavior(behavior.Root("ping", "-c", "1").Relaxes(behavior.NoNewPrivileges)),
+			want: []string{
+				"ping: it relaxes NoNewPrivileges, which a call that is not RootEquivalent",
+			},
+		},
+		{
+			name: "when a RootEquivalent call relaxes NoNewPrivileges",
+			b: rootBehavior(behavior.Root("docker", "ps").RootEquivalent().
+				Relaxes(behavior.NoNewPrivileges)),
+		},
+		{
+			name: "when a call relaxes a setting that a transient unit does not turn off",
+			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+				Relaxes("ProtectProc")),
+			want: []string{`ping: it relaxes "ProtectProc", which is not a setting`},
+		},
+		{
+			name: "when a call that is not RootEquivalent relaxes ProtectSystem",
+			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+				Relaxes(behavior.ProtectSystem)),
+			want: []string{"ping: it relaxes ProtectSystem, which only a RootEquivalent call"},
+		},
+		{
+			name: "when a call with no Needs runs as a dynamic user",
+			b:    rootBehavior(behavior.Root("ping", "-c", "1").AsDynamicUser()),
+			want: []string{"ping: it runs as a dynamic user with no Needs"},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",
