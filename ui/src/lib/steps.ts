@@ -39,3 +39,15 @@ export function hostSteps(job: JobDetailResponse): HostSteps[] {
     .filter((r) => (r.steps ?? []).length > 0)
     .map((r) => ({ hostname: r.hostname, steps: r.steps ?? [] }));
 }
+
+/**
+ * The label of a step: behavior.method for a call of a method, or root: and
+ * the step or the program with its target for work that the root broker ran,
+ * as osapi client job get prints it: root: write path=/etc/netplan/x.yaml.
+ */
+export function stepLabel(step: Step): string {
+  if (step.root) {
+    return `root: ${step.method} ${step.target ?? ""}`.trim();
+  }
+  return `${step.behavior}.${step.method}`;
+}

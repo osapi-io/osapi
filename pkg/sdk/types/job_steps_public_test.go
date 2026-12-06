@@ -66,6 +66,29 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 			steps: []types.Step{{Behavior: "managedfile", Method: "update", Error: "disk full"}},
 			want:  "managedfile update (failed)",
 		},
+		{
+			name: "when the broker ran a step, it is a root step with its target",
+			steps: []types.Step{
+				{
+					Behavior: "managedfile",
+					Method:   "update",
+					Changed:  &changed,
+					Steps: []types.Step{{
+						Behavior: "managedfile", Method: "write", Root: true,
+						Target: "/etc/netplan/60-osapi.yaml", Changed: &changed,
+					}},
+				},
+			},
+			want: "managedfile update (changed) → root: write /etc/netplan/60-osapi.yaml (changed)",
+		},
+		{
+			name: "when the broker refused a call, the root step failed",
+			steps: []types.Step{{
+				Behavior: "netplan", Method: "netplan", Root: true, Target: "apply",
+				Error: "refused",
+			}},
+			want: "root: netplan apply (failed)",
+		},
 	}
 
 	for _, tc := range tests {

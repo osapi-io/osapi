@@ -97,6 +97,13 @@ behavior.Schema.Validate string	boundary	derived from the struct tags, which the
 behavior.Step.Behavior string	boundary	a record that a check or a chain prints
 behavior.Step.Error string	boundary	a record that a check or a chain prints
 behavior.Step.Method string	boundary	a record that a check or a chain prints
+behavior.RootStep.Error string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Name string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Owner string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Requester string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Target string	boundary	a record of a root step that a chain prints
+behavior.Step.Requester string	boundary	a record that a check or a chain prints
+behavior.Step.Target string	boundary	a record that a check or a chain prints
 behavior.Stored(content string)	fixture	what an example sets up or expects
 behavior.Stored(name string)	fixture	what an example sets up or expects
 behavior.TemplateData.Facts map[string]any	boundary	data a template reads

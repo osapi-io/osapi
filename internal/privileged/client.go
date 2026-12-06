@@ -27,7 +27,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 )
@@ -66,6 +68,12 @@ func (c *Client) RunRoot(
 		return "", "", 0, fmt.Errorf("no behavior %s", behaviorName)
 	}
 	requester := requesterOf(ctx, b)
+	start := time.Now()
+	root := behavior.RootStep{
+		Requester: requester.Name, Owner: behaviorName, Name: program,
+		Target: strings.Join(args, " "),
+	}
+	defer func() { recordRoot(ctx, root, start) }()
 	owners := map[string]bool{}
 	for _, g := range b.GrantedCalls(c.Platform) {
 		owners[g.Owner] = true
@@ -80,19 +88,28 @@ func (c *Client) RunRoot(
 		}
 	}
 	if index < 0 {
-		return "", "", 0, fmt.Errorf("%q: no declared call of %s that %s grants matches it",
+		err := fmt.Errorf("%q: no declared call of %s that %s grants matches it",
 			strings.Join(append([]string{program}, args...), " "), behaviorName,
 			requester.Name)
+		root.Error = err.Error()
+
+		return "", "", 0, err
 	}
 	if args == nil {
 		args = []string{}
 	}
 	owner := requester.GrantedCalls(c.Platform)[index].Owner
+	root.Owner = owner
 	resp, err := c.Do(ctx, Request{
 		Requester: requester.Name, Owner: owner, Call: &index, Args: args, Stdin: stdin,
 	})
 	if err != nil {
+		root.Error = err.Error()
+
 		return "", "", 0, err
+	}
+	if resp.Exit != 0 {
+		root.Error = fmt.Sprintf("exit status %d", resp.Exit)
 	}
 	if resp.Truncated {
 		resp.Stderr += TruncatedMark
@@ -123,17 +140,74 @@ func (c *Client) Escalate(
 	if requester == "" {
 		requester = behaviorName
 	}
+	start := time.Now()
+	root := behavior.RootStep{
+		Requester: requester, Owner: behaviorName, Name: step,
+		Target: stepTarget(behaviorName, step, in),
+	}
+	defer func() { recordRoot(ctx, root, start) }()
 	resp, err := c.Do(ctx, Request{
 		Requester: requester, Owner: behaviorName, Step: step, Input: data,
 	})
 	if err != nil {
+		root.Error = err.Error()
+
 		return nil, fmt.Errorf("%s %s: %w", behaviorName, step, err)
 	}
 	if resp.Exit != 0 {
-		return nil, fmt.Errorf("%s %s: %s", behaviorName, step, strings.TrimSpace(resp.Stderr))
+		root.Error = strings.TrimSpace(resp.Stderr)
+
+		return nil, fmt.Errorf("%s %s: %s", behaviorName, step, root.Error)
 	}
+	root.Output = resp.Output
 
 	return resp.Output, nil
+}
+
+// recordRoot adds root, with the time since start, to the chain of the
+// method that runs in ctx.
+func recordRoot(
+	ctx context.Context,
+	root behavior.RootStep,
+	start time.Time,
+) {
+	root.Duration = time.Since(start)
+	behavior.AddRootStep(ctx, root)
+}
+
+// stepTarget is the input of the step of the behavior as its chain record
+// shows it: each field as name=value, by name. A secret shows its length, as in the journal, and a field of data,
+// such as the content of a file, is left out.
+func stepTarget(
+	behaviorName string,
+	step string,
+	in any,
+) string {
+	var s *behavior.PrivilegedStep
+	if b := behavior.Lookup(behaviorName); b != nil {
+		s = b.PrivilegedStep(step)
+	}
+	if s == nil {
+		return ""
+	}
+	data := map[string]bool{}
+	for _, a := range s.Args {
+		data[a.Name] = a.Data
+	}
+	fields := s.Record(in)
+	var names []string
+	for name := range fields {
+		if !data[name] {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, name+"="+fields[name])
+	}
+
+	return strings.Join(parts, " ")
 }
 
 // Ping asks the broker whether it answers, with the declarations of the

@@ -39,6 +39,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ClientPublicTestSuite struct {
@@ -224,6 +225,7 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 		wantCode   int
 		wantArgv   []string
 		wantAttrs  map[string]string
+		wantChain  string
 		wantErr    string
 	}{
 		{
@@ -231,7 +233,8 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 			program: "netplan", args: []string{"apply"},
 			out:        privileged.Output{Stdout: "out", Stderr: "err", Exit: 2},
 			wantStderr: "err", wantCode: 2,
-			wantArgv: []string{"--", "/usr/sbin/netplan", "apply"},
+			wantChain: "root: netplan apply (failed)",
+			wantArgv:  []string{"--", "/usr/sbin/netplan", "apply"},
 			wantAttrs: map[string]string{
 				"osapi.privileged.requester": "privuses", "osapi.privileged.owner": "privcall",
 				"osapi.privileged.call": "0", "process.executable.name": "netplan",
@@ -242,7 +245,8 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 			name:      "when the method of the requester runs the call of its provider",
 			requester: "privuses", behavior: "privcall", program: "netplan",
 			args: []string{"get"}, stdin: "x",
-			wantArgv: []string{"--", "/usr/sbin/netplan", "get"},
+			wantArgv:  []string{"--", "/usr/sbin/netplan", "get"},
+			wantChain: "root: netplan get",
 			wantAttrs: map[string]string{
 				"osapi.privileged.requester": "privuses", "osapi.privileged.owner": "privcall",
 			},
@@ -265,8 +269,9 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 		},
 		{
 			name: "when no call matches", behavior: "privuses", program: "netplan",
-			args:    []string{"apply", "x"},
-			wantErr: `"netplan apply x": no declared call of privuses that privuses grants`,
+			args:      []string{"apply", "x"},
+			wantErr:   `"netplan apply x": no declared call of privuses that privuses grants`,
+			wantChain: "root: netplan apply x (failed)",
 		},
 		{
 			name: "when the call reads no standard input", behavior: "privuses",
@@ -276,14 +281,20 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 		{
 			name: "when the broker refuses", behavior: "privcall", program: "netplan",
 			args: []string{"apply"}, wantErr: "the behavior privcall is not enabled",
+			wantChain: "root: netplan apply (failed)",
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.out = tc.out
-			ctx := behavior.WithRequester(context.Background(), tc.requester)
+			root := behavior.NewStep("privuses", "update", nil)
+			ctx := behavior.Record(
+				behavior.WithRequester(context.Background(), tc.requester), root)
 			stdout, stderr, code, err := s.client().RunRoot(ctx, tc.behavior, tc.program,
 				tc.args, tc.stdin)
+			if tc.wantChain != "" {
+				s.Equal(tc.wantChain, types.FormatSteps(root.Wire()))
+			}
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -305,6 +316,7 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 }
 
 func (s *ClientPublicTestSuite) TestEscalate() {
+	changed := true
 	in := noteIn{Path: "/etc/note", Text: "on"}
 	tests := []struct {
 		name      string
@@ -314,8 +326,19 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 		out       privileged.Output
 		want      string
 		wantAttrs map[string]string
+		wantChain []types.Step
 		wantErr   string
 	}{
+		{
+			name: "when the step runs, its root step holds its secret as a length", step: "note",
+			in:  noteIn{Path: "/etc/note", Text: "on", Hash: "abc"},
+			out: privileged.Output{Stdout: `{"changed":true}`}, want: `{"changed":true}`,
+			wantChain: []types.Step{{
+				Behavior: "privtest", Method: "note", Changed: &changed, Root: true,
+				Requester: "privtest",
+				Target:    "hash=(secret, 3 bytes) path=/etc/note text=on",
+			}},
+		},
 		{
 			name: "when the step runs", step: "note", in: in,
 			out: privileged.Output{Stdout: `"on"`}, want: `"on"`,
@@ -336,11 +359,24 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			name: "when the step fails", step: "note", in: in,
 			out:     privileged.Output{Stderr: "refused\n", Exit: 1},
 			wantErr: "privtest note: refused",
+			wantChain: []types.Step{{
+				Behavior: "privtest", Method: "note", Error: "refused", Root: true,
+				Requester: "privtest", Target: "hash=(secret, 0 bytes) path=/etc/note text=on",
+			}},
 		},
 		{
 			name: "when the requester grants no such step", step: "nosuch", in: in,
 			wantErr: "privtest nosuch: refused: the behavior privtest grants no privileged " +
 				"step nosuch of privtest",
+			wantChain: []types.Step{
+				{
+					Behavior:  "privtest",
+					Method:    "nosuch",
+					Root:      true,
+					Requester: "privtest",
+					Error:     "refused: the behavior privtest grants no privileged step nosuch of privtest",
+				},
+			},
 		},
 		{
 			name: "when the input does not encode", step: "note", in: func() {},
@@ -350,8 +386,17 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.out = tc.out
-			ctx := behavior.WithRequester(context.Background(), tc.requester)
+			root := behavior.NewStep("privtest", "update", nil)
+			ctx := behavior.Record(
+				behavior.WithRequester(context.Background(), tc.requester), root)
 			got, err := s.client().Escalate(ctx, "privtest", tc.step, tc.in)
+			if tc.wantChain != nil {
+				wire := root.Wire()
+				for i := range wire {
+					wire[i].DurationMS = 0
+				}
+				s.Equal(tc.wantChain, wire)
+			}
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 

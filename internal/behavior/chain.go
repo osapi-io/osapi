@@ -109,6 +109,12 @@ type Step struct {
 	// Duration is how long the call ran. It is left out of the JSON of a
 	// test, which compares the same chain run after run.
 	Duration time.Duration `json:"-"`
+	// Root marks a call or a privileged step that the root broker ran:
+	// Behavior declares it, Method is the step or the program of the call,
+	// and Target is what it acted on.
+	Root      bool   `json:"root,omitempty"`
+	Requester string `json:"requester,omitempty"`
+	Target    string `json:"target,omitempty"`
 
 	// raw is the input as the call got it, with each secret's value, for
 	// SecretLeaks. It is never marshaled.
@@ -146,6 +152,9 @@ func (s *Step) Wire() []types.Step {
 			Error:      c.Error,
 			DurationMS: c.Duration.Milliseconds(),
 			Steps:      c.Wire(),
+			Root:       c.Root,
+			Requester:  c.Requester,
+			Target:     c.Target,
 		}
 		out = append(out, w)
 	}
@@ -180,6 +189,52 @@ func Record(
 	s *Step,
 ) context.Context {
 	return context.WithValue(ctx, stepKey{}, s)
+}
+
+// RootStep is a call or a privileged step that the root broker ran, or
+// refused, for the method that runs in a context.
+type RootStep struct {
+	// Requester is the behavior whose method asked the broker.
+	Requester string
+	// Owner is the behavior that declares the call or the step.
+	Owner string
+	// Name is the name of the step, or the program of the call.
+	Name string
+	// Target is the arguments of the call, or the input of the step with
+	// the length of a secret in place of its value.
+	Target string
+	// Output is the JSON output of a step, which tells whether it changed
+	// the host.
+	Output json.RawMessage
+	// Error is why the broker refused, or why the call or the step failed.
+	Error string
+	// Duration is how long the broker took.
+	Duration time.Duration
+}
+
+// AddRootStep adds r to the step that runs in ctx, as a leaf of its chain.
+// Without a step in ctx, it records nothing.
+func AddRootStep(
+	ctx context.Context,
+	r RootStep,
+) {
+	parent, ok := ctx.Value(stepKey{}).(*Step)
+	if !ok {
+		return
+	}
+	step := &Step{
+		Behavior:  r.Owner,
+		Method:    r.Name,
+		Error:     r.Error,
+		Duration:  r.Duration,
+		Root:      true,
+		Requester: r.Requester,
+		Target:    r.Target,
+	}
+	if len(r.Output) > 0 {
+		step.Output = r.Output
+	}
+	parent.add(step)
 }
 
 // Redact is in as a step records it: when it holds a secret.Value, its
