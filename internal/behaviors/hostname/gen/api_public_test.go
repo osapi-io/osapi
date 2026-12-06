@@ -255,7 +255,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -272,7 +272,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"hostname.update",
@@ -291,7 +291,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-01"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -308,7 +308,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/hostname",
 				Body:   `{"name":"web-01"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"hostname.update",
@@ -327,7 +327,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -344,7 +344,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -361,7 +361,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -378,7 +378,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"hostname.update",
@@ -393,7 +393,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"hostname.update",
@@ -415,7 +415,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -425,7 +425,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//hostname",
 				Body:   `{"name":"web-02"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -435,7 +435,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -445,7 +445,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -455,7 +455,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -465,7 +465,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"web 01;reboot"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -475,7 +475,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -485,7 +485,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/hostname",
 				Body:   `{"name":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -522,6 +522,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 				Body:   `{"name":"web-02"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/hostname",
+				Body:   `{"name":"web-02"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

@@ -158,6 +158,9 @@ func newController(
 		apiOpts = append(apiOpts, api.WithAuditStore(auditStore))
 	}
 
+	// A custom role that gives a privileged write is in the audit log.
+	recordPrivilegedRoles(ctx, log, auditLog, cfg.Controller.API.Security.Roles)
+
 	// Each agent is admitted, and each job is signed: PKI is always on.
 	enrolled, err := startEnrollment(ctx, log, conn, namespace, cfg, auditLog)
 	if err != nil {

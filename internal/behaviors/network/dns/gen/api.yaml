@@ -66,6 +66,11 @@ components:
           type: array
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status

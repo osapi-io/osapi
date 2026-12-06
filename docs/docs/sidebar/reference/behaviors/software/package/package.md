@@ -11,41 +11,43 @@ The packages installed on the host. `osapi dsl behavior get --name package` and
 
 ## Behavior
 
-|             |                                    |
-| ----------- | ---------------------------------- |
-| Name        | package                            |
-| Description | The packages installed on the host |
-| Placement   | node                               |
-| Area        | software                           |
-| Internal    | no                                 |
-| API         | yes                                |
-| CLI         | yes                                |
-| Next        | no                                 |
-| Platforms   | debian, linux, darwin              |
-| Sudo        | none                               |
-| Runs        | none                               |
-| Writes      | none                               |
-| Keeps state | no                                 |
-| Uses        | none                               |
-| Used by     | none                               |
+|                 |                                    |
+| --------------- | ---------------------------------- |
+| Name            | package                            |
+| Description     | The packages installed on the host |
+| Placement       | node                               |
+| Area            | software                           |
+| Internal        | no                                 |
+| API             | yes                                |
+| CLI             | yes                                |
+| Next            | no                                 |
+| Platforms       | debian, linux, darwin              |
+| Root            | apt-get                            |
+| Privileged      | none                               |
+| Root equivalent | yes                                |
+| Runs            | none                               |
+| Writes          | none                               |
+| Keeps state     | no                                 |
+| Uses            | none                               |
+| Used by         | none                               |
 
 ### Methods (4)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                   | PERMISSION    | DESCRIPTION                             |
-| ------------------------ | ----- | ------ | ------------------------------------------------------- | ------------- | --------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/package                  | package:read  | List the packages installed on the host |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/package/&#123;name&#125; | package:read  | Get one installed package               |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/package                  | package:write | Install a package                       |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/package/&#123;name&#125; | package:write | Remove a package                        |
+| NAME                     | VERB  | HTTP   | ROUTE                                                   | PERMISSION    | ADMIN ONLY | DESCRIPTION                             |
+| ------------------------ | ----- | ------ | ------------------------------------------------------- | ------------- | ---------- | --------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/package                  | package:read  | no         | List the packages installed on the host |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/package/&#123;name&#125; | package:read  | no         | Get one installed package               |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/package                  | package:write | yes        | Install a package                       |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/package/&#123;name&#125; | package:write | yes        | Remove a package                        |
 
 ### Types (4)
 
-| NAME                     | INPUT                                     | OUTPUT                                                                             |
-| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| [list](#method-list)     | ListInput                                 | \[]Installed &#123; name, version, architecture, manager, description, size &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;             | Installed &#123; name, version, architecture, manager, description, size &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, version &#125; | Result &#123; name, changed &#125;                                                 |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;          | Result &#123; name, changed &#125;                                                 |
+| NAME                     | INPUT                                     | OUTPUT                                                                                       |
+| ------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [list](#method-list)     | ListInput                                 | \[]Installed &#123; name, version, architecture, manager, description, size, warnings &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;             | Installed &#123; name, version, architecture, manager, description, size, warnings &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, version &#125; | Result &#123; name, changed &#125;                                                           |
+| [delete](#method-delete) | DeleteInput &#123; name\* &#125;          | Result &#123; name, changed &#125;                                                           |
 
 ### Settings (0)
 
@@ -63,33 +65,34 @@ None. Declare them with behavior.Config.
 
 ## Method list
 
-|             |                                                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                              |
-| Verb        | read                                                                                                                              |
-| Description | List the packages installed on the host                                                                                           |
-| Detail      | Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. |
-| HTTP        | GET                                                                                                                               |
-| Route       | /api/node/&#123;hostname&#125;/package                                                                                            |
-| Permission  | package:read                                                                                                                      |
-| Command     | [osapi client node package list](../../../../usage/cli/client/node/package/list.md)                                               |
-| Input type  | ListInput                                                                                                                         |
-| Output type | \[]Installed                                                                                                                      |
+|             |                                                                                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                                                                                                                       |
+| Verb        | read                                                                                                                                                                                                                                                                                                                       |
+| Description | List the packages installed on the host                                                                                                                                                                                                                                                                                    |
+| Detail      | Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                        |
+| Route       | /api/node/&#123;hostname&#125;/package                                                                                                                                                                                                                                                                                     |
+| Permission  | package:read                                                                                                                                                                                                                                                                                                               |
+| Command     | [osapi client node package list](../../../../usage/cli/client/node/package/list.md)                                                                                                                                                                                                                                        |
+| Input type  | ListInput                                                                                                                                                                                                                                                                                                                  |
+| Output type | \[]Installed                                                                                                                                                                                                                                                                                                               |
 
 ### Input (0)
 
 None. The method takes no input; its command needs only --target.
 
-### Output (6)
+### Output (7)
 
-| FIELD        | TYPE    | DESCRIPTION                                         |
-| ------------ | ------- | --------------------------------------------------- |
-| name         | string  | The package                                         |
-| version      | string  | The installed version                               |
-| architecture | string  | The architecture it is built for, such as amd64     |
-| manager      | string  | The package database that has it: dpkg, rpm or brew |
-| description  | string  | Its one-line summary                                |
-| size         | integer | Its installed size in bytes                         |
+| FIELD        | TYPE    | DESCRIPTION                                                       |
+| ------------ | ------- | ----------------------------------------------------------------- |
+| name         | string  | The package                                                       |
+| version      | string  | The installed version                                             |
+| architecture | string  | The architecture it is built for, such as amd64                   |
+| manager      | string  | The package database that has it: dpkg, rpm or brew               |
+| description  | string  | Its one-line summary                                              |
+| size         | integer | Its installed size in bytes                                       |
+| warnings     | array   | The parts of the read that failed, when the host was read in part |
 
 ### Examples (3)
 
@@ -120,16 +123,17 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | ----------------------------------------------------------- | ------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9.+_:~=-]\*$, max length 255 | The package, such as curl |
 
-### Output (6)
+### Output (7)
 
-| FIELD        | TYPE    | DESCRIPTION                                         |
-| ------------ | ------- | --------------------------------------------------- |
-| name         | string  | The package                                         |
-| version      | string  | The installed version                               |
-| architecture | string  | The architecture it is built for, such as amd64     |
-| manager      | string  | The package database that has it: dpkg, rpm or brew |
-| description  | string  | Its one-line summary                                |
-| size         | integer | Its installed size in bytes                         |
+| FIELD        | TYPE    | DESCRIPTION                                                       |
+| ------------ | ------- | ----------------------------------------------------------------- |
+| name         | string  | The package                                                       |
+| version      | string  | The installed version                                             |
+| architecture | string  | The architecture it is built for, such as amd64                   |
+| manager      | string  | The package database that has it: dpkg, rpm or brew               |
+| description  | string  | Its one-line summary                                              |
+| size         | integer | Its installed size in bytes                                       |
+| warnings     | array   | The parts of the read that failed, when the host was read in part |
 
 ### Examples (3)
 

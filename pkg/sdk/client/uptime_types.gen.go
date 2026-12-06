@@ -22,4 +22,7 @@ type UptimeEntry struct {
 
 	// How long the host has run, in days, hours and minutes.
 	Uptime string `json:"uptime,omitempty"`
+
+	// The parts of the read that failed, when the host was read in part.
+	Warnings []string `json:"warnings,omitempty"`
 }

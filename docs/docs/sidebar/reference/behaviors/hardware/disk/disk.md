@@ -11,35 +11,37 @@ Get the disk usage of target hosts. `osapi dsl behavior get --name disk` and
 
 ## Behavior
 
-|             |                                       |
-| ----------- | ------------------------------------- |
-| Name        | disk                                  |
-| Description | Get the disk usage of target hosts    |
-| Placement   | node                                  |
-| Area        | hardware                              |
-| Internal    | no                                    |
-| API         | yes                                   |
-| CLI         | yes                                   |
-| Next        | no                                    |
-| Platforms   | linux, darwin                         |
-| Sudo        | none                                  |
-| Runs        | df                                    |
-| Writes      | none                                  |
-| Keeps state | no                                    |
-| Uses        | none                                  |
-| Used by     | [status](../../node/status/status.md) |
+|                 |                                       |
+| --------------- | ------------------------------------- |
+| Name            | disk                                  |
+| Description     | Get the disk usage of target hosts    |
+| Placement       | node                                  |
+| Area            | hardware                              |
+| Internal        | no                                    |
+| API             | yes                                   |
+| CLI             | yes                                   |
+| Next            | no                                    |
+| Platforms       | linux, darwin                         |
+| Root            | none                                  |
+| Privileged      | none                                  |
+| Root equivalent | no                                    |
+| Runs            | df                                    |
+| Writes          | none                                  |
+| Keeps state     | no                                    |
+| Uses            | none                                  |
+| Used by         | [status](../../node/status/status.md) |
 
 ### Methods (1)
 
-| NAME               | VERB | HTTP | ROUTE                               | PERMISSION | DESCRIPTION                    |
-| ------------------ | ---- | ---- | ----------------------------------- | ---------- | ------------------------------ |
-| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/disk | disk:read  | Get the disk usage of the host |
+| NAME               | VERB | HTTP | ROUTE                               | PERMISSION | ADMIN ONLY | DESCRIPTION                    |
+| ------------------ | ---- | ---- | ----------------------------------- | ---------- | ---------- | ------------------------------ |
+| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/disk | disk:read  | no         | Get the disk usage of the host |
 
 ### Types (1)
 
-| NAME               | INPUT    | OUTPUT                    |
-| ------------------ | -------- | ------------------------- |
-| [get](#method-get) | GetInput | Entry &#123; disks &#125; |
+| NAME               | INPUT    | OUTPUT                              |
+| ------------------ | -------- | ----------------------------------- |
+| [get](#method-get) | GetInput | Entry &#123; disks, warnings &#125; |
 
 ### Settings (0)
 
@@ -57,32 +59,34 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Verb        | read                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Description | Get the disk usage of the host                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Detail      | Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. |
-| HTTP        | GET                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Route       | /api/node/&#123;hostname&#125;/disk                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Permission  | disk:read                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Command     | [osapi client node disk get](../../../../usage/cli/client/node/disk/get.md)                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Input type  | GetInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Output type | Entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Verb        | read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Description | Get the disk usage of the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Detail      | Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Route       | /api/node/&#123;hostname&#125;/disk                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Permission  | disk:read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Command     | [osapi client node disk get](../../../../usage/cli/client/node/disk/get.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Input type  | GetInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Output type | Entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ### Input (0)
 
 None. The method takes no input; its command needs only --target.
 
-### Output (1)
+### Output (2)
 
-| FIELD | TYPE  | DESCRIPTION           |
-| ----- | ----- | --------------------- |
-| disks | array | Each local filesystem |
+| FIELD    | TYPE  | DESCRIPTION                                                       |
+| -------- | ----- | ----------------------------------------------------------------- |
+| disks    | array | Each local filesystem                                             |
+| warnings | array | The parts of the read that failed, when the host was read in part |
 
-### Examples (2)
+### Examples (3)
 
-| EXAMPLE                                                 | INPUT  | OUTPUT                                                                      |
-| ------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
-| A host with one local filesystem                        | (none) | disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]] |
-| A btrfs filesystem with subvolumes at /home, / and /var | (none) | disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]] |
+| EXAMPLE                                                   | INPUT  | OUTPUT                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A host with one local filesystem                          | (none) | disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]]                                                                                                                                                                                                                                                   |
+| A btrfs filesystem with subvolumes at /home, / and /var   | (none) | disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]]                                                                                                                                                                                                                                                   |
+| A btrfs filesystem whose allocation the agent cannot read | (none) | disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]], warnings=\[btrfs 0b9e1c2a-1111-4222-8333-444455556666: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: is a directory] |

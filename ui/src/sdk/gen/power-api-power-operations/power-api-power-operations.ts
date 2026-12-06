@@ -87,7 +87,7 @@ export const getPostNodePowerRebootUrl = (hostname: string,) => {
 }
 
 /**
- * Runs shutdown -r -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
+ * Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
  * @summary Reboot the host
  */
 export const postNodePowerReboot = async (hostname: string,
@@ -156,7 +156,7 @@ export const getPostNodePowerShutdownUrl = (hostname: string,) => {
 }
 
 /**
- * Runs shutdown -h -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
+ * Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
  * @summary Shut the host down
  */
 export const postNodePowerShutdown = async (hostname: string,

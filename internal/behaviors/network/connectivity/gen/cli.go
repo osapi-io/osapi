@@ -17,7 +17,7 @@ var connectivityPingCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # A host that answers\n  osapi client node connectivity ping --target web-01 --address 127.0.0.1\n\n  # A host that answers, on macOS\n  osapi client node connectivity ping --target web-01 --address 127.0.0.1\n\n  # A host that does not answer\n  osapi client node connectivity ping --target web-01 --address 192.0.2.1",
-	Long:    "Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux the agent pings without root when net.ipv4.ping_group_range admits its group.",
+	Long:    "Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux ping runs as root through the broker, with CAP_NET_RAW only.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		address, _ := cmd.Flags().GetString("address")

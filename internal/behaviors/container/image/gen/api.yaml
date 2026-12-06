@@ -17,10 +17,11 @@ components:
       name: image
       required: true
       schema:
+        maxLength: 512
         pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,image_ref
+        validate: required,image_ref,max=512
   schemas:
     ErrorResponse:
       properties:
@@ -117,10 +118,11 @@ components:
       properties:
         image:
           description: The image, such as alpine:3.20
+          maxLength: 512
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,image_ref
+            validate: required,image_ref,max=512
       required:
         - image
       type: object
@@ -209,7 +211,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/image:
     get:
-      description: Reads each image through gohai's docker collector, which runs docker images. A host whose docker does not answer reports skipped.
+      description: 'Reads each image as root, in the read step images, through gohai''s docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.'
       operationId: GetNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -270,7 +272,7 @@ paths:
       x-osapi-method: list
   /api/node/{hostname}/image/{image}:
     delete:
-      description: 'Runs docker rmi, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.'
+      description: 'Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.'
       operationId: DeleteNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -339,7 +341,7 @@ paths:
       x-osapi-method: delete
   /api/node/{hostname}/image/pull:
     post:
-      description: 'Runs docker pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.'
+      description: 'Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.'
       operationId: PostNodeImagePull
       parameters:
         - $ref: '#/components/parameters/Hostname'

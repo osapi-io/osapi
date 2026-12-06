@@ -24,4 +24,6 @@ export interface PackageInstalled {
   status: RowStatus;
   /** The installed version */
   version?: string;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

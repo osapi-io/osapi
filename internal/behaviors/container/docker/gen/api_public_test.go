@@ -475,6 +475,15 @@ func (s *APIPublicTestSuite) TestGetValidationHTTP() {
 			Token:    servertest.Read,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -868,6 +877,26 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","image":"alpine:3.20"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an image longer than 512 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker",
+				Body:   `{"name":"osapitest","image":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1147,6 +1176,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1224,7 +1263,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1241,7 +1280,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.start",
@@ -1260,7 +1299,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1277,7 +1316,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.start",
@@ -1296,7 +1335,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1313,7 +1352,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1330,7 +1369,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1347,7 +1386,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1362,7 +1401,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.start",
@@ -1377,7 +1416,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.start",
@@ -1399,7 +1438,7 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node/nowhere/docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1409,7 +1448,7 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node//docker/osapitest/start",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1419,7 +1458,17 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node/server1/docker/-f/start",
 				Body:   `{"name":"-f"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/start",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1459,6 +1508,16 @@ func (s *APIPublicTestSuite) TestStartRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/start",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1489,7 +1548,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1509,7 +1568,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.stop",
@@ -1531,7 +1590,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1551,7 +1610,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.stop",
@@ -1573,7 +1632,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1593,7 +1652,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1613,7 +1672,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1633,7 +1692,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1651,7 +1710,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"docker.stop",
@@ -1669,7 +1728,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"docker.stop",
@@ -1694,7 +1753,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/nowhere/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1704,7 +1763,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node//docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1714,7 +1773,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1724,7 +1783,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"timeout":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1734,7 +1793,17 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/docker/-f/stop",
 				Body:   `{"name":"-f"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stop",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1744,7 +1813,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":301}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1754,7 +1823,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/docker/osapitest/stop",
 				Body:   `{"name":"osapitest","timeout":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1791,6 +1860,16 @@ func (s *APIPublicTestSuite) TestStopRBACHTTP() {
 				Body:   `{"name":"osapitest","timeout":1}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/stop",
+				Body:   `{"name":"osapitest","timeout":1}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{
@@ -2059,6 +2138,16 @@ func (s *APIPublicTestSuite) TestExecValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/docker/-f/exec",
 				Body:   `{"name":"-f","command":["true"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name longer than 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/exec",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","command":["true"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

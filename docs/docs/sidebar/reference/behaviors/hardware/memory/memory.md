@@ -11,29 +11,31 @@ Get the memory usage of target hosts. `osapi dsl behavior get --name memory` and
 
 ## Behavior
 
-|             |                                       |
-| ----------- | ------------------------------------- |
-| Name        | memory                                |
-| Description | Get the memory usage of target hosts  |
-| Placement   | node                                  |
-| Area        | hardware                              |
-| Internal    | no                                    |
-| API         | yes                                   |
-| CLI         | yes                                   |
-| Next        | no                                    |
-| Platforms   | linux, darwin                         |
-| Sudo        | none                                  |
-| Runs        | none                                  |
-| Writes      | none                                  |
-| Keeps state | no                                    |
-| Uses        | none                                  |
-| Used by     | [status](../../node/status/status.md) |
+|                 |                                       |
+| --------------- | ------------------------------------- |
+| Name            | memory                                |
+| Description     | Get the memory usage of target hosts  |
+| Placement       | node                                  |
+| Area            | hardware                              |
+| Internal        | no                                    |
+| API             | yes                                   |
+| CLI             | yes                                   |
+| Next            | no                                    |
+| Platforms       | linux, darwin                         |
+| Root            | none                                  |
+| Privileged      | none                                  |
+| Root equivalent | no                                    |
+| Runs            | none                                  |
+| Writes          | none                                  |
+| Keeps state     | no                                    |
+| Uses            | none                                  |
+| Used by         | [status](../../node/status/status.md) |
 
 ### Methods (1)
 
-| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | DESCRIPTION                      |
-| ------------------ | ---- | ---- | ------------------------------------- | ----------- | -------------------------------- |
-| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/memory | memory:read | Get the memory usage of the host |
+| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | ADMIN ONLY | DESCRIPTION                      |
+| ------------------ | ---- | ---- | ------------------------------------- | ----------- | ---------- | -------------------------------- |
+| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/memory | memory:read | no         | Get the memory usage of the host |
 
 ### Types (1)
 

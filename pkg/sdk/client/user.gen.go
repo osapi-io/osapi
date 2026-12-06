@@ -19,8 +19,13 @@ type UserService struct {
 //
 // Lists each user with its IDs, home, shell, groups and whether it is locked,
 // through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and
-// from the directory service with dscl on macOS. The groups are those that
-// list the user as a member, besides its primary group.
+// from the directory service with dscl on macOS. The agent cannot read
+// /etc/shadow, so on Linux a read step reads whether each user is locked as
+// root, and returns only that. A user whose locked state is still unknown gets
+// a warning that says so. The groups are those that list the user as a member,
+// besides its primary group. A read in part, such as of a file that the agent
+// cannot read, keeps each user that it read and gives each the parts that
+// failed as warnings; a read with no user fails.
 //
 // It sends GET /api/node/{hostname}/user, and needs the permission user:read.
 func (s *UserService) List(
@@ -62,13 +67,15 @@ type UserCreateInput struct {
 // Create is the operation PostNodeUser: add a user.
 //
 // Adds the user with useradd, with its home directory, and sets its password
-// with chpasswd when one is given. The controller hashes the password, so the
-// job and NATS have only the hash. A user that the host has already does not
-// change and reports changed: false. When chpasswd fails, the user is removed
-// again with userdel, so a second run adds it with its password. Its home
-// directory goes with it only when useradd made it, so a home that was there
-// before stays. It runs on the Debian family only, and elsewhere reports
-// skipped.
+// with chpasswd when one is given, in a privileged step that runs as root. The
+// step refuses the user root, a group that gives root to its members, such as
+// sudo or docker, the ID 0 and a home outside /home. The controller hashes the
+// password, so the job and NATS have only the hash. A user that the host has
+// already does not change and reports changed: false. When chpasswd fails, the
+// user is removed again with userdel, so a second run adds it with its
+// password. Its home directory goes with it only when useradd made it, so a
+// home that was there before stays. It runs on the Debian family only, and
+// elsewhere reports skipped.
 //
 // It sends POST /api/node/{hostname}/user, and needs the permission
 // user:write.
@@ -119,9 +126,11 @@ type UserUpdateInput struct {
 //
 // Changes what the input gives and the user does not have already, with
 // usermod: its shell, its home, which usermod moves the files to, its groups,
-// which replace the groups it has, and whether it is locked. The same values
-// report changed: false. A user that the host does not have is not found. It
-// runs on the Debian family only, and elsewhere reports skipped.
+// which replace the groups it has, and whether it is locked. A privileged step
+// runs usermod as root, and refuses the user root, each user whose ID is 0, a
+// group that gives root to its members and a home outside /home. The same
+// values report changed: false. A user that the host does not have is not
+// found. It runs on the Debian family only, and elsewhere reports skipped.
 //
 // It sends PUT /api/node/{hostname}/user/{name}, and needs the permission
 // user:write.
@@ -135,9 +144,11 @@ func (s *UserService) Update(
 
 // Delete is the operation DeleteNodeUser: remove a user.
 //
-// Removes the user and its home directory with userdel -r. A user that the
-// host does not have does not change and reports changed: false. It runs on
-// the Debian family only, and elsewhere reports skipped.
+// Removes the user and its home directory with userdel -r, in a privileged
+// step that runs as root. The step refuses the user root and each user whose
+// ID is 0. A user that the host does not have does not change and reports
+// changed: false. It runs on the Debian family only, and elsewhere reports
+// skipped.
 //
 // It sends DELETE /api/node/{hostname}/user/{name}, and needs the permission
 // user:write.

@@ -30,8 +30,8 @@ An interface with servers and a domain, on one host:
 ```ansi
 $ osapi client node dns get --target web-01 --interface-name osapi0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS           [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS           [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com     -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -41,9 +41,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node dns get --target _all --interface-name osapi0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS           [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS           [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com     -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      1.1.1.1, 8.8.8.8  example.com     -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -72,8 +72,8 @@ A container with no resolvers per interface, on one host:
 ```ansi
 $ osapi client node dns get --target web-01 --interface-name osapi0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS   [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS   [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local       -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -83,9 +83,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node dns get --target _all --interface-name osapi0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS   [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS   [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local       -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      10.0.0.2  svc.local       -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -114,8 +114,8 @@ A Mac, on one host:
 ```ansi
 $ osapi client node dns get --target web-01 --interface-name en0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS  [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS  [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1                  -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -125,9 +125,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node dns get --target _all --interface-name en0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS  [0m[38;2;10;143;176mSEARCH DOMAINS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      1.1.1.1
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS  [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      1.1.1.1                  -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      1.1.1.1                  -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 

@@ -346,7 +346,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -366,7 +366,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.update",
@@ -388,7 +388,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf.tmpl","path":"/etc/osapi/file-example.conf","vars":{"port":"8080"}}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -409,7 +409,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"object_name":"example.conf.tmpl","path":"/etc/osapi/file-example.conf","vars":{"port":"8080"}}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.update",
@@ -432,7 +432,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -452,7 +452,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.update",
@@ -474,7 +474,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -494,7 +494,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -514,7 +514,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -534,7 +534,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.update",
@@ -552,7 +552,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.update",
@@ -577,7 +577,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -587,7 +587,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -597,7 +597,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -607,7 +607,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -617,7 +617,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -627,7 +627,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -637,7 +637,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"etc/x"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -647,7 +647,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -657,7 +657,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf","mode":"rw-r--r--"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -667,7 +667,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -677,7 +677,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf","group":"-r"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -687,7 +687,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf","owner":"-r"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -697,7 +697,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf","content_type":"zip"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -737,6 +737,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file",
+				Body:   `{"object_name":"example.conf","path":"/etc/osapi/file-example.conf"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -770,7 +780,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -787,7 +797,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.delete",
@@ -806,7 +816,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -823,7 +833,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.delete",
@@ -842,7 +852,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -859,7 +869,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -876,7 +886,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -893,7 +903,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"file.delete",
@@ -908,7 +918,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"file.delete",
@@ -930,7 +940,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -940,7 +950,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//file",
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -950,7 +960,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -960,7 +970,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -970,7 +980,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -980,7 +990,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"etc/x"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1017,6 +1027,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/file",
+				Body:   `{"path":"/etc/osapi/file-example.conf"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

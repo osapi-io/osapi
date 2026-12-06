@@ -15,8 +15,9 @@ type ImageService struct {
 
 // List is the operation GetNodeImage: list the images of the host.
 //
-// Reads each image through gohai's docker collector, which runs docker images.
-// A host whose docker does not answer reports skipped.
+// Reads each image as root, in the read step images, through gohai's docker
+// collector, which runs docker images: the agent is in no group that reaches
+// docker. A host whose docker does not answer reports skipped.
 //
 // It sends GET /api/node/{hostname}/image, and needs the permission
 // image:read.
@@ -36,9 +37,10 @@ type ImagePullInput struct {
 
 // Pull is the operation PostNodeImagePull: pull an image.
 //
-// Runs docker pull, and answers the ID and the size of the image that the host
-// has after it. A pull that gets nothing new, because the host had the image
-// of that reference already, reports changed: false.
+// Runs docker pull as root, in the step pull, and answers the ID and the size
+// of the image that the host has after it. A pull that gets nothing new,
+// because the host had the image of that reference already, reports changed:
+// false.
 //
 // It sends POST /api/node/{hostname}/image/pull, and needs the permission
 // image:execute.
@@ -62,8 +64,9 @@ type ImageDeleteInput struct {
 
 // Delete is the operation DeleteNodeImage: remove an image.
 //
-// Runs docker rmi, with -f when force is set, which removes an image that a
-// container uses. An image that the host does not have reports changed: false.
+// Runs docker rmi as root, in the step remove, with -f when force is set,
+// which removes an image that a container uses. An image that the host does
+// not have reports changed: false.
 //
 // It sends DELETE /api/node/{hostname}/image/{image}, and needs the permission
 // image:write.

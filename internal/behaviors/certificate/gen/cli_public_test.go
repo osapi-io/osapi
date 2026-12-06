@@ -33,6 +33,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A host with a CA file that the agent cannot read\" is run",
+			args: []string{"node", "certificate", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/certificate",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"A CA that osapi deployed reads by its name\" is run",
 			args: []string{"node", "certificate", "list", "--target", "server1"},
 			want: commandtest.Request{

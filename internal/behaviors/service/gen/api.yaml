@@ -11,8 +11,41 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,min=1,valid_target
-    ServiceName:
+    ServiceDeleteName:
       description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceDisableName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceEnableName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceGetName:
+      description: The service, such as nginx, with .service or without it
       in: path
       name: name
       required: true
@@ -21,6 +54,50 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,service_name
+    ServiceRestartName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceStartName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceStopName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceUpdateName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
   schemas:
     ErrorResponse:
       properties:
@@ -76,10 +153,11 @@ components:
       properties:
         name:
           description: The service, such as app for osapi-app.service
+          maxLength: 240
           pattern: ^[a-zA-Z0-9_@.-]+$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,service_name
+            validate: required,max=240,service_name
         object:
           description: The object that holds the unit file, from osapi client file upload
           maxLength: 255
@@ -447,7 +525,7 @@ paths:
       operationId: DeleteNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceDeleteName'
       responses:
         "200":
           content:
@@ -513,7 +591,7 @@ paths:
       operationId: GetNodeServiceByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceGetName'
       responses:
         "200":
           content:
@@ -591,7 +669,7 @@ paths:
       operationId: PutNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceUpdateName'
       requestBody:
         content:
           application/json:
@@ -666,7 +744,7 @@ paths:
       operationId: PostNodeServiceDisable
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceDisableName'
       responses:
         "200":
           content:
@@ -729,7 +807,7 @@ paths:
       operationId: PostNodeServiceEnable
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceEnableName'
       responses:
         "200":
           content:
@@ -796,7 +874,7 @@ paths:
       operationId: PostNodeServiceRestart
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceRestartName'
       responses:
         "200":
           content:
@@ -859,7 +937,7 @@ paths:
       operationId: PostNodeServiceStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceStartName'
       responses:
         "200":
           content:
@@ -922,7 +1000,7 @@ paths:
       operationId: PostNodeServiceStop
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceStopName'
       responses:
         "200":
           content:

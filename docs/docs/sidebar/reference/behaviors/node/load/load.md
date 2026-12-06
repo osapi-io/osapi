@@ -11,29 +11,31 @@ Get the load averages of target hosts. `osapi dsl behavior get --name load` and
 
 ## Behavior
 
-|             |                                       |
-| ----------- | ------------------------------------- |
-| Name        | load                                  |
-| Description | Get the load averages of target hosts |
-| Placement   | node                                  |
-| Area        | node                                  |
-| Internal    | no                                    |
-| API         | yes                                   |
-| CLI         | yes                                   |
-| Next        | no                                    |
-| Platforms   | linux, darwin                         |
-| Sudo        | none                                  |
-| Runs        | none                                  |
-| Writes      | none                                  |
-| Keeps state | no                                    |
-| Uses        | none                                  |
-| Used by     | [status](../../node/status/status.md) |
+|                 |                                       |
+| --------------- | ------------------------------------- |
+| Name            | load                                  |
+| Description     | Get the load averages of target hosts |
+| Placement       | node                                  |
+| Area            | node                                  |
+| Internal        | no                                    |
+| API             | yes                                   |
+| CLI             | yes                                   |
+| Next            | no                                    |
+| Platforms       | linux, darwin                         |
+| Root            | none                                  |
+| Privileged      | none                                  |
+| Root equivalent | no                                    |
+| Runs            | none                                  |
+| Writes          | none                                  |
+| Keeps state     | no                                    |
+| Uses            | none                                  |
+| Used by         | [status](../../node/status/status.md) |
 
 ### Methods (1)
 
-| NAME               | VERB | HTTP | ROUTE                               | PERMISSION | DESCRIPTION                       |
-| ------------------ | ---- | ---- | ----------------------------------- | ---------- | --------------------------------- |
-| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/load | load:read  | Get the load averages of the host |
+| NAME               | VERB | HTTP | ROUTE                               | PERMISSION | ADMIN ONLY | DESCRIPTION                       |
+| ------------------ | ---- | ---- | ----------------------------------- | ---------- | ---------- | --------------------------------- |
+| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/load | load:read  | no         | Get the load averages of the host |
 
 ### Types (1)
 

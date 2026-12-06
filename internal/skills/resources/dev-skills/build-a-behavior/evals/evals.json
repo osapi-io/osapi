@@ -22,7 +22,7 @@
       "id": "modules",
       "prompt": "Add a behavior to osapi that manages kernel modules loaded at boot: list them, add one, remove one, each as a file under /etc/modules-load.d. Adding one should also load it with modprobe. Name it modules.",
       "behavior": "modules",
-      "expected_output": "internal/behaviors/modules with list, create and delete, a keyed method, a Debian provider running modprobe with sudo declared, refusals for bad module names, and every check passing.",
+      "expected_output": "internal/behaviors/modules with list, create and delete, a keyed method, a Debian provider running modprobe as root with its call declared, refusals for bad module names, and every check passing.",
       "assertions": [
         "dsl behavior validate passes",
         "the behavior is registered under its name",
@@ -32,10 +32,10 @@
         "generated files are current",
         "lint reports no issues in the behavior",
         "nothing outside the behavior, its registration and generated files changed",
-        "modprobe is declared with behavior.Sudo",
+        "modprobe is declared with behavior.Root",
         "at least one refusal is declared with Fails"
       ],
-      "sudo": "modprobe",
+      "root": "modprobe",
       "refusals": true,
       "kind": "build"
     },
@@ -44,7 +44,7 @@
       "kind": "build",
       "prompt": "Add a building block to osapi that installs and removes Debian packages with apt-get, for other behaviors to use when they need a package on the host. Operators should not call it directly. Name it aptpkg.",
       "behavior": "aptpkg",
-      "expected_output": "An internal behavior: no API, CLI, routes or gen/ directory, apt-get declared with Sudo, examples whose effects test the provider, and every check passing.",
+      "expected_output": "An internal behavior: no API, CLI, routes or gen/ directory, apt-get declared with Root, examples whose effects test the provider, and every check passing.",
       "assertions": [
         "dsl behavior validate passes",
         "the behavior is registered under its name",
@@ -54,10 +54,10 @@
         "lint reports no issues in the behavior",
         "nothing outside the behavior, its registration and generated files changed",
         "it is internal: no API, no CLI, no gen/ directory",
-        "apt-get is declared with behavior.Sudo"
+        "apt-get is declared with behavior.Root"
       ],
       "internal": true,
-      "sudo": "apt-get"
+      "root": "apt-get"
     },
     {
       "id": "issue",

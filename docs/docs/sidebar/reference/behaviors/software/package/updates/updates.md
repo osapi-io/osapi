@@ -12,31 +12,33 @@ the same.
 
 ## Behavior
 
-|             |                                                |
-| ----------- | ---------------------------------------------- |
-| Name        | updates                                        |
-| Description | The updates the package index has for the host |
-| Placement   | node                                           |
-| Under       | package                                        |
-| Area        | software                                       |
-| Internal    | no                                             |
-| API         | yes                                            |
-| CLI         | yes                                            |
-| Next        | no                                             |
-| Platforms   | debian                                         |
-| Sudo        | none                                           |
-| Runs        | none                                           |
-| Writes      | none                                           |
-| Keeps state | no                                             |
-| Uses        | none                                           |
-| Used by     | none                                           |
+|                 |                                                |
+| --------------- | ---------------------------------------------- |
+| Name            | updates                                        |
+| Description     | The updates the package index has for the host |
+| Placement       | node                                           |
+| Under           | package                                        |
+| Area            | software                                       |
+| Internal        | no                                             |
+| API             | yes                                            |
+| CLI             | yes                                            |
+| Next            | no                                             |
+| Platforms       | debian                                         |
+| Root            | apt-get                                        |
+| Privileged      | none                                           |
+| Root equivalent | yes                                            |
+| Runs            | none                                           |
+| Writes          | none                                           |
+| Keeps state     | no                                             |
+| Uses            | none                                           |
+| Used by         | none                                           |
 
 ### Methods (2)
 
-| NAME                     | VERB  | HTTP | ROUTE                                          | PERMISSION    | DESCRIPTION                                       |
-| ------------------------ | ----- | ---- | ---------------------------------------------- | ------------- | ------------------------------------------------- |
-| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/package/updates | package:read  | List the packages the index has newer versions of |
-| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/package/updates | package:write | Refresh the package index                         |
+| NAME                     | VERB  | HTTP | ROUTE                                          | PERMISSION    | ADMIN ONLY | DESCRIPTION                                       |
+| ------------------------ | ----- | ---- | ---------------------------------------------- | ------------- | ---------- | ------------------------------------------------- |
+| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/package/updates | package:read  | no         | List the packages the index has newer versions of |
+| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/package/updates | package:write | yes        | Refresh the package index                         |
 
 ### Types (2)
 

@@ -17,7 +17,10 @@ type GroupService struct {
 //
 // Lists each group with its ID and its members, by name, from /etc/group
 // through gohai, on every platform. The members are the users that /etc/group
-// names; a user whose primary group it is is not listed again.
+// names; a user whose primary group it is is not listed again. A read in part,
+// such as of a file that the agent cannot read, keeps each group that it read
+// and gives each the parts that failed as warnings; a read with no group
+// fails.
 //
 // It sends GET /api/node/{hostname}/group, and needs the permission
 // group:read.
@@ -43,9 +46,12 @@ type GroupCreateInput struct {
 
 // Create is the operation PostNodeGroup: add a group.
 //
-// Adds the group with groupadd, with the ID when one is given. A group that
-// the host has already does not change and reports changed: false, whatever
-// its ID. It runs on the Debian family only, and elsewhere reports skipped.
+// Adds the group with groupadd, with the ID when one is given, in a privileged
+// step that runs as root. The step refuses a group that gives root to its
+// members, such as sudo or docker, and the ID 0 or the ID of such a group. A
+// group that the host has already does not change and reports changed: false,
+// whatever its ID. It runs on the Debian family only, and elsewhere reports
+// skipped.
 //
 // It sends POST /api/node/{hostname}/group, and needs the permission
 // group:write.
@@ -85,9 +91,11 @@ type GroupUpdateInput struct {
 // Update is the operation PutNodeGroup: set the members of a group.
 //
 // Sets the members with gpasswd -M, in place of the members that the group
-// has. The same members, in any order, do not change it and report changed:
-// false. A group that the host does not have is not found. It runs on the
-// Debian family only, and elsewhere reports skipped.
+// has, in a privileged step that runs as root. The step refuses a group that
+// gives root to its members, and a member with the name of such a group. The
+// same members, in any order, do not change it and report changed: false. A
+// group that the host does not have is not found. It runs on the Debian family
+// only, and elsewhere reports skipped.
 //
 // It sends PUT /api/node/{hostname}/group/{name}, and needs the permission
 // group:write.
@@ -101,9 +109,10 @@ func (s *GroupService) Update(
 
 // Delete is the operation DeleteNodeGroup: remove a group.
 //
-// Removes the group with groupdel. A group that the host does not have does
-// not change and reports changed: false. It runs on the Debian family only,
-// and elsewhere reports skipped.
+// Removes the group with groupdel, in a privileged step that runs as root. The
+// step refuses a group that gives root to its members. A group that the host
+// does not have does not change and reports changed: false. It runs on the
+// Debian family only, and elsewhere reports skipped.
 //
 // It sends DELETE /api/node/{hostname}/group/{name}, and needs the permission
 // group:write.

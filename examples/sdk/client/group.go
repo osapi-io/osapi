@@ -104,7 +104,7 @@ func runUpdate(
 	target string,
 ) error {
 	resp, err := c.Group.Update(ctx, target, client.GroupUpdateInput{
-		Members: []string{"root"},
+		Members: []string{"nobody"},
 		Name:    "osapitest",
 	})
 	if err != nil {

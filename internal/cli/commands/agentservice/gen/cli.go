@@ -11,16 +11,17 @@ import (
 )
 
 var serviceInstallCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent service install --join 'tls://nats.example.com:4222?creds=...&fp=SHA256%3A...&ns=osapi&token=osapi_jt_...'\n\x1b[1;38;2;0;213;255mService:\x1b[0m\n  \x1b[38;2;10;143;176mService:\x1b[0m  /etc/systemd/system/osapi-agent.service\n  \x1b[38;2;10;143;176mConfig:\x1b[0m   /etc/osapi/osapi.yaml\n  \x1b[38;2;10;143;176mJoined:\x1b[0m   yes\n  \x1b[38;2;10;143;176mNext:\x1b[0m     osapi client admission list, on a host with the CLI\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"service\": \"/etc/systemd/system/osapi-agent.service\",\n  \"config_file\": \"/etc/osapi/osapi.yaml\",\n  \"joined\": true,\n  \"next\": \"osapi client admission list, on a host with the CLI\"\n}\n```"},
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent service install --join 'tls://nats.example.com:4222?creds=...' --privileged sysctl,hostname\n\x1b[1;38;2;0;213;255mService:\x1b[0m\n  \x1b[38;2;10;143;176mService:\x1b[0m  /etc/systemd/system/osapi-agent.service\n  \x1b[38;2;10;143;176mConfig:\x1b[0m   /etc/osapi/osapi.yaml\n  \x1b[38;2;10;143;176mEnabled:\x1b[0m  none\n  \x1b[38;2;10;143;176mJoined:\x1b[0m   yes\n  \x1b[38;2;10;143;176mNext:\x1b[0m     osapi client admission list, on a host with the CLI\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"service\": \"/etc/systemd/system/osapi-agent.service\",\n  \"config_file\": \"/etc/osapi/osapi.yaml\",\n  \"enabled\": null,\n  \"joined\": true,\n  \"next\": \"osapi client admission list, on a host with the CLI\"\n}\n```"},
 	Args:        cobra.NoArgs,
-	Example:     "  osapi agent service install --join 'tls://nats.example.com:4222?creds=...&fp=SHA256%3A...&ns=osapi&token=osapi_jt_...'",
-	Long:        "Run this as root on the host. It writes the config file with the join\nstring and agent.pki.key_dir, a systemd unit (Linux) or a launch daemon\n(macOS) that runs this binary as osapi agent start, and starts it. Then\nit waits up to a minute for the join. After the join, the host keeps its\nkeys and its NATS user in agent.pki.key_dir, and each start at boot\nreads them: the join string is used one time.",
+	Example:     "  osapi agent service install --join 'tls://nats.example.com:4222?creds=...&fp=SHA256%3A...&ns=osapi&token=osapi_jt_...'\n  osapi agent service install --join 'tls://nats.example.com:4222?creds=...' --privileged sysctl,hostname",
+	Long:        "Run this as root on the host. It makes the osapi user and the osapi-admin\ngroup when they are not there (_osapi and _osapi-admin on macOS). It\nwrites the config file with the join string and agent.pki.key_dir, the\nkey directory, the unit (Linux) or the launch daemon (macOS) that runs\nthis binary as osapi agent start as the osapi user, and the socket and\nthe service of the root broker. Then it starts them, and waits up to a\nminute for the join. After the join, the host keeps its keys and its NATS\nuser in agent.pki.key_dir, and each start at boot reads them: the join\nstring is used one time. --privileged writes the enabled list of the\nbroker, as osapi agent privileged enable does.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		join, _ := cmd.Flags().GetString("join")
 		labels, _ := cmd.Flags().GetStringToString("labels")
 		force, _ := cmd.Flags().GetBool("force")
+		privileged, _ := cmd.Flags().GetStringSlice("privileged")
 
-		return clicommand.Run(cmd, agentservice.Group, "install", agentservice.InstallInput{Join: join, Labels: labels, Force: force})
+		return clicommand.Run(cmd, agentservice.Group, "install", agentservice.InstallInput{Join: join, Labels: labels, Force: force, Privileged: privileged})
 	},
 	Short: "Install the agent as a service, with a join string, and start it",
 	Use:   "install",
@@ -45,6 +46,7 @@ func init() {
 	_ = serviceInstallCmd.MarkFlagRequired("join")
 	serviceInstallCmd.Flags().StringToString("labels", nil, "Labels of the host, as key=value, beside the labels of the join token")
 	serviceInstallCmd.Flags().Bool("force", false, "Replace a config file that exists")
+	serviceInstallCmd.Flags().StringSlice("privileged", nil, "The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list")
 	serviceUninstallCmd.Flags().Bool("purge", false, "Also remove the config file and the keys of agent.pki.key_dir")
 	clicommand.AddCommands(agentservice.Group, serviceInstallCmd, serviceUninstallCmd)
 }

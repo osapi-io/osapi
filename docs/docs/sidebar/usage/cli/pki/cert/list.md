@@ -55,7 +55,7 @@ With `--json`, the command prints:
       "state": "not made",
       "component": "agent",
       "source": "self-signed",
-      "file": "/etc/osapi/pki/agent/agent-metrics.crt",
+      "file": "/var/lib/osapi/pki/agent-metrics.crt",
       "names": null,
       "expires": "0001-01-01T00:00:00Z",
       "fingerprint": "",

@@ -11,31 +11,33 @@ The Docker images of the host. `osapi dsl behavior get --name image` and
 
 ## Behavior
 
-|             |                               |
-| ----------- | ----------------------------- |
-| Name        | image                         |
-| Description | The Docker images of the host |
-| Placement   | node                          |
-| Area        | containers                    |
-| Internal    | no                            |
-| API         | yes                           |
-| CLI         | yes                           |
-| Next        | no                            |
-| Platforms   | linux, darwin                 |
-| Sudo        | docker                        |
-| Runs        | docker                        |
-| Writes      | none                          |
-| Keeps state | no                            |
-| Uses        | none                          |
-| Used by     | none                          |
+|                 |                               |
+| --------------- | ----------------------------- |
+| Name            | image                         |
+| Description     | The Docker images of the host |
+| Placement       | node                          |
+| Area            | containers                    |
+| Internal        | no                            |
+| API             | yes                           |
+| CLI             | yes                           |
+| Next            | no                            |
+| Platforms       | linux, darwin                 |
+| Root            | none                          |
+| Privileged      | images, inspect, pull, remove |
+| Root equivalent | yes                           |
+| Runs            | docker                        |
+| Writes          | none                          |
+| Keeps state     | no                            |
+| Uses            | none                          |
+| Used by         | none                          |
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                  | PERMISSION  | DESCRIPTION                 |
-| ------------------------ | ----- | ------ | ------------------------------------------------------ | ----------- | --------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/image                   | image:read  | List the images of the host |
-| [pull](#method-pull)     | write | POST   | /api/node/&#123;hostname&#125;/image/pull              | image:write | Pull an image               |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/image/&#123;image&#125; | image:write | Remove an image             |
+| NAME                     | VERB  | HTTP   | ROUTE                                                  | PERMISSION  | ADMIN ONLY | DESCRIPTION                 |
+| ------------------------ | ----- | ------ | ------------------------------------------------------ | ----------- | ---------- | --------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/image                   | image:read  | no         | List the images of the host |
+| [pull](#method-pull)     | write | POST   | /api/node/&#123;hostname&#125;/image/pull              | image:write | yes        | Pull an image               |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/image/&#123;image&#125; | image:write | yes        | Remove an image             |
 
 ### Types (3)
 
@@ -61,18 +63,18 @@ None. Declare them with behavior.Config.
 
 ## Method list
 
-|             |                                                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                              |
-| Verb        | read                                                                                                                              |
-| Description | List the images of the host                                                                                                       |
-| Detail      | Reads each image through gohai's docker collector, which runs docker images. A host whose docker does not answer reports skipped. |
-| HTTP        | GET                                                                                                                               |
-| Route       | /api/node/&#123;hostname&#125;/image                                                                                              |
-| Permission  | image:read                                                                                                                        |
-| Command     | [osapi client node image list](../../../../usage/cli/client/node/image/list.md)                                                   |
-| Input type  | ListInput                                                                                                                         |
-| Output type | \[]Entry                                                                                                                          |
+|             |                                                                                                                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                              |
+| Verb        | read                                                                                                                                                                                                              |
+| Description | List the images of the host                                                                                                                                                                                       |
+| Detail      | Reads each image as root, in the read step images, through gohai's docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped. |
+| HTTP        | GET                                                                                                                                                                                                               |
+| Route       | /api/node/&#123;hostname&#125;/image                                                                                                                                                                              |
+| Permission  | image:read                                                                                                                                                                                                        |
+| Command     | [osapi client node image list](../../../../usage/cli/client/node/image/list.md)                                                                                                                                   |
+| Input type  | ListInput                                                                                                                                                                                                         |
+| Output type | \[]Entry                                                                                                                                                                                                          |
 
 ### Input (0)
 
@@ -95,24 +97,24 @@ None. The method takes no input; its command needs only --target.
 
 ## Method pull
 
-|             |                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | pull                                                                                                                                                                                                       |
-| Verb        | write                                                                                                                                                                                                      |
-| Description | Pull an image                                                                                                                                                                                              |
-| Detail      | Runs docker pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false. |
-| HTTP        | POST                                                                                                                                                                                                       |
-| Route       | /api/node/&#123;hostname&#125;/image/pull                                                                                                                                                                  |
-| Permission  | image:execute                                                                                                                                                                                              |
-| Command     | [osapi client node image pull](../../../../usage/cli/client/node/image/pull.md)                                                                                                                            |
-| Input type  | PullInput                                                                                                                                                                                                  |
-| Output type | PullResult                                                                                                                                                                                                 |
+|             |                                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name        | pull                                                                                                                                                                                                                                 |
+| Verb        | write                                                                                                                                                                                                                                |
+| Description | Pull an image                                                                                                                                                                                                                        |
+| Detail      | Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false. |
+| HTTP        | POST                                                                                                                                                                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/image/pull                                                                                                                                                                                            |
+| Permission  | image:execute                                                                                                                                                                                                                        |
+| Command     | [osapi client node image pull](../../../../usage/cli/client/node/image/pull.md)                                                                                                                                                      |
+| Input type  | PullInput                                                                                                                                                                                                                            |
+| Output type | PullResult                                                                                                                                                                                                                           |
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                | DESCRIPTION                    |
-| ----- | ------ | -------- | ------------------------------------------ | ------------------------------ |
-| image | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9._/:@-]\*$ | The image, such as alpine:3.20 |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                | DESCRIPTION                    |
+| ----- | ------ | -------- | ---------------------------------------------------------- | ------------------------------ |
+| image | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9._/:@-]\*$, max length 512 | The image, such as alpine:3.20 |
 
 ### Output (4)
 
@@ -131,25 +133,25 @@ None. The method takes no input; its command needs only --target.
 
 ## Method delete
 
-|             |                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | delete                                                                                                                                                 |
-| Verb        | write                                                                                                                                                  |
-| Description | Remove an image                                                                                                                                        |
-| Detail      | Runs docker rmi, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false. |
-| HTTP        | DELETE                                                                                                                                                 |
-| Route       | /api/node/&#123;hostname&#125;/image/&#123;image&#125;                                                                                                 |
-| Permission  | image:write                                                                                                                                            |
-| Command     | [osapi client node image delete](../../../../usage/cli/client/node/image/delete.md)                                                                    |
-| Input type  | DeleteInput                                                                                                                                            |
-| Output type | Result                                                                                                                                                 |
+|             |                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                             |
+| Verb        | write                                                                                                                                                                              |
+| Description | Remove an image                                                                                                                                                                    |
+| Detail      | Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false. |
+| HTTP        | DELETE                                                                                                                                                                             |
+| Route       | /api/node/&#123;hostname&#125;/image/&#123;image&#125;                                                                                                                             |
+| Permission  | image:write                                                                                                                                                                        |
+| Command     | [osapi client node image delete](../../../../usage/cli/client/node/image/delete.md)                                                                                                |
+| Input type  | DeleteInput                                                                                                                                                                        |
+| Output type | Result                                                                                                                                                                             |
 
 ### Input (2)
 
-| FIELD | TYPE    | REQUIRED | CONSTRAINTS                                | DESCRIPTION                             |
-| ----- | ------- | -------- | ------------------------------------------ | --------------------------------------- |
-| image | string  | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9._/:@-]\*$ | The image, by its reference or its ID   |
-| force | boolean | no       |                                            | Remove it also when a container uses it |
+| FIELD | TYPE    | REQUIRED | CONSTRAINTS                                                | DESCRIPTION                             |
+| ----- | ------- | -------- | ---------------------------------------------------------- | --------------------------------------- |
+| image | string  | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9._/:@-]\*$, max length 512 | The image, by its reference or its ID   |
+| force | boolean | no       |                                                            | Remove it also when a container uses it |
 
 ### Output (2)
 

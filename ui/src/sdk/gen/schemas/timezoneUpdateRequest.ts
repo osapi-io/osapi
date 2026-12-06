@@ -8,7 +8,7 @@
 export interface TimezoneUpdateRequest {
   /**
      * The IANA name of the timezone, such as UTC or America/New_York
-     * @maxLength 64
+     * @maxLength 32
      * @pattern ^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$
      */
   timezone: string;

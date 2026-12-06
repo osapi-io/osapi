@@ -31,7 +31,7 @@ var (
 	sampleApproved = true
 	sampleCert     = Cert{
 		Hostname: "web-01", Name: "agent-metrics", State: "ok", Component: "agent",
-		Source: "self-signed", File: "/etc/osapi/pki/agent/agent-metrics.crt",
+		Source: "self-signed", File: "/var/lib/osapi/pki/agent-metrics.crt",
 		Names:       []string{"web-01", "10.0.0.11"},
 		Expires:     time.Date(2027, 2, 12, 19, 40, 1, 0, time.UTC),
 		DaysLeft:    &sampleDays,

@@ -34,6 +34,9 @@ type PackageInstalled struct {
 
 	// The installed version.
 	Version string `json:"version,omitempty"`
+
+	// The parts of the read that failed, when the host was read in part.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // PackageResult is the PackageResult of the spec.

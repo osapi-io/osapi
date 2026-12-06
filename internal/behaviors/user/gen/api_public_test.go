@@ -118,6 +118,74 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"gid":1000,"groups":["developers"],"home":"/home/alice","hostname":"server1","locked":false,"name":"alice","shell":"/bin/bash","status":"ok","uid":1000},{"gid":0,"home":"/root","hostname":"server1","locked":true,"name":"root","shell":"/bin/bash","status":"ok","uid":0},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A host whose groups the agent cannot read\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/user",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"user.list",
+				user.ListInput{},
+				servertest.Completed("server1", `[{"name":"alice","uid":1000,"gid":1000,"home":"/home/alice","shell":"/bin/bash","locked":false,"warnings":["read /etc/group: read /etc/group: is a directory"]},{"name":"root","uid":0,"gid":0,"home":"/root","shell":"/bin/bash","locked":true,"warnings":["read /etc/group: read /etc/group: is a directory"]}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1000,"home":"/home/alice","hostname":"server1","locked":false,"name":"alice","shell":"/bin/bash","status":"ok","uid":1000,"warnings":["read /etc/group: read /etc/group: is a directory"]},{"gid":0,"home":"/root","hostname":"server1","locked":true,"name":"root","shell":"/bin/bash","status":"ok","uid":0,"warnings":["read /etc/group: read /etc/group: is a directory"]}]}`,
+		},
+		{
+			Name: "when the example \"A host whose groups the agent cannot read\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/user",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"user.list",
+				user.ListInput{},
+				servertest.Completed("server1", `[{"name":"alice","uid":1000,"gid":1000,"home":"/home/alice","shell":"/bin/bash","locked":false,"warnings":["read /etc/group: read /etc/group: is a directory"]},{"name":"root","uid":0,"gid":0,"home":"/root","shell":"/bin/bash","locked":true,"warnings":["read /etc/group: read /etc/group: is a directory"]}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1000,"home":"/home/alice","hostname":"server1","locked":false,"name":"alice","shell":"/bin/bash","status":"ok","uid":1000,"warnings":["read /etc/group: read /etc/group: is a directory"]},{"gid":0,"home":"/root","hostname":"server1","locked":true,"name":"root","shell":"/bin/bash","status":"ok","uid":0,"warnings":["read /etc/group: read /etc/group: is a directory"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"A user that /etc/shadow does not list\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/user",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"user.list",
+				user.ListInput{},
+				servertest.Completed("server1", `[{"name":"alice","uid":1000,"gid":1000,"home":"/home/alice","shell":"/bin/bash","groups":["developers"],"locked":false,"warnings":["the agent does not run as root, so locked is unset for each account on Linux"]},{"name":"root","uid":0,"gid":0,"home":"/root","shell":"/bin/bash","locked":true}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1000,"groups":["developers"],"home":"/home/alice","hostname":"server1","locked":false,"name":"alice","shell":"/bin/bash","status":"ok","uid":1000,"warnings":["the agent does not run as root, so locked is unset for each account on Linux"]},{"gid":0,"home":"/root","hostname":"server1","locked":true,"name":"root","shell":"/bin/bash","status":"ok","uid":0}]}`,
+		},
+		{
+			Name: "when the example \"A user that /etc/shadow does not list\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/user",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"user.list",
+				user.ListInput{},
+				servertest.Completed("server1", `[{"name":"alice","uid":1000,"gid":1000,"home":"/home/alice","shell":"/bin/bash","groups":["developers"],"locked":false,"warnings":["the agent does not run as root, so locked is unset for each account on Linux"]},{"name":"root","uid":0,"gid":0,"home":"/root","shell":"/bin/bash","locked":true}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1000,"groups":["developers"],"home":"/home/alice","hostname":"server1","locked":false,"name":"alice","shell":"/bin/bash","status":"ok","uid":1000,"warnings":["the agent does not run as root, so locked is unset for each account on Linux"]},{"gid":0,"home":"/root","hostname":"server1","locked":true,"name":"root","shell":"/bin/bash","status":"ok","uid":0},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -520,14 +588,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/user",
-				Body:   `{"name":"osapitest","shell":"/bin/sh","groups":["root"],"password":"osapi-test-password","password_hash":"$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1"}`,
+				Body:   `{"name":"osapitest","shell":"/bin/sh","groups":["users"],"password":"osapi-test-password","password_hash":"$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"user.create",
 				user.CreateInput{
-					Groups:       []string{"root"},
+					Groups:       []string{"users"},
 					Name:         "osapitest",
 					Password:     secret.Value("osapi-test-password"),
 					PasswordHash: "$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1",
@@ -543,14 +611,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/user",
-				Body:   `{"name":"osapitest","shell":"/bin/sh","groups":["root"],"password":"osapi-test-password","password_hash":"$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1"}`,
+				Body:   `{"name":"osapitest","shell":"/bin/sh","groups":["users"],"password":"osapi-test-password","password_hash":"$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"user.create",
 				user.CreateInput{
-					Groups:       []string{"root"},
+					Groups:       []string{"users"},
 					Name:         "osapitest",
 					Password:     secret.Value("osapi-test-password"),
 					PasswordHash: "$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1",
@@ -1054,14 +1122,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","home":"/home/osapitest2","groups":["root"],"lock":"locked"}`,
+				Body:   `{"name":"osapitest","home":"/home/osapitest2","groups":["users"],"lock":"locked"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"user.update",
 				user.UpdateInput{
-					Groups: []string{"root"},
+					Groups: []string{"users"},
 					Home:   "/home/osapitest2",
 					Lock:   types.Lock("locked"),
 					Name:   "osapitest",
@@ -1076,14 +1144,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/user/osapitest",
-				Body:   `{"name":"osapitest","home":"/home/osapitest2","groups":["root"],"lock":"locked"}`,
+				Body:   `{"name":"osapitest","home":"/home/osapitest2","groups":["users"],"lock":"locked"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"user.update",
 				user.UpdateInput{
-					Groups: []string{"root"},
+					Groups: []string{"users"},
 					Home:   "/home/osapitest2",
 					Lock:   types.Lock("locked"),
 					Name:   "osapitest",

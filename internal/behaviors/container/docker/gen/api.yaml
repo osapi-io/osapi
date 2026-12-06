@@ -7,10 +7,11 @@ components:
       name: name
       required: true
       schema:
+        maxLength: 255
         pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,container_id
+        validate: required,container_id,max=255
     Hostname:
       description: 'Target: _all, _any, hostname, or label (group:web.dev).'
       in: path
@@ -88,16 +89,18 @@ components:
           x-osapi-secret: true
         image:
           description: The image to run, such as alpine:3.20; docker pulls it when the host does not have it
+          maxLength: 512
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,image_ref
+            validate: required,image_ref,max=512
         name:
           description: The container's name
+          maxLength: 255
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,container_id
+            validate: required,container_id,max=255
         ports:
           description: The published ports, each host:container, such as 8080:80
           items:
@@ -406,7 +409,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/docker:
     get:
-      description: 'Reads each container through gohai''s docker collector, which runs docker ps and docker inspect. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.'
+      description: 'Reads each container as root, in the read step containers, through gohai''s docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.'
       operationId: GetNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'

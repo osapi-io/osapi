@@ -13,33 +13,35 @@ examples make.
 
 ## Behavior
 
-|             |                                                          |
-| ----------- | -------------------------------------------------------- |
-| Name        | sysctl                                                   |
-| Description | Kernel parameters, written to sysctl.d files and applied |
-| Placement   | node                                                     |
-| Area        | config                                                   |
-| Internal    | no                                                       |
-| API         | yes                                                      |
-| CLI         | yes                                                      |
-| Next        | no                                                       |
-| Platforms   | debian                                                   |
-| Sudo        | sysctl                                                   |
-| Runs        | none                                                     |
-| Writes      | /etc/sysctl.d/osapi-\*.conf                              |
-| Keeps state | no                                                       |
-| Uses        | [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by     | none                                                     |
+|                 |                                                          |
+| --------------- | -------------------------------------------------------- |
+| Name            | sysctl                                                   |
+| Description     | Kernel parameters, written to sysctl.d files and applied |
+| Placement       | node                                                     |
+| Area            | config                                                   |
+| Internal        | no                                                       |
+| API             | yes                                                      |
+| CLI             | yes                                                      |
+| Next            | no                                                       |
+| Platforms       | debian                                                   |
+| Root            | none                                                     |
+| Privileged      | write, remove, apply, reload                             |
+| Root equivalent | yes                                                      |
+| Runs            | none                                                     |
+| Writes          | /etc/sysctl.d/osapi-\*.conf                              |
+| Keeps state     | no                                                       |
+| Uses            | [managedfile](../../internal/managedfile/managedfile.md) |
+| Used by         | none                                                     |
 
 ### Methods (5)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                 | PERMISSION   | DESCRIPTION                                                          |
-| ------------------------ | ----- | ------ | ----------------------------------------------------- | ------------ | -------------------------------------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/sysctl                 | sysctl:read  | List the kernel's parameters and which osapi manages                 |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:read  | Get a kernel parameter's current value, and whether osapi manages it |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/sysctl                 | sysctl:write | Manage a kernel parameter and apply it                               |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:write | Set a kernel parameter, manage it, and apply it                      |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:write | Stop the management of a kernel parameter                            |
+| NAME                     | VERB  | HTTP   | ROUTE                                                 | PERMISSION   | ADMIN ONLY | DESCRIPTION                                                          |
+| ------------------------ | ----- | ------ | ----------------------------------------------------- | ------------ | ---------- | -------------------------------------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/sysctl                 | sysctl:read  | no         | List the kernel's parameters and which osapi manages                 |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:read  | no         | Get a kernel parameter's current value, and whether osapi manages it |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/sysctl                 | sysctl:write | yes        | Manage a kernel parameter and apply it                               |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:write | yes        | Set a kernel parameter, manage it, and apply it                      |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125; | sysctl:write | yes        | Stop the management of a kernel parameter                            |
 
 ### Types (5)
 
@@ -59,13 +61,13 @@ examples make.
 
 ## Telemetry
 
-|                 |                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.sysctl.&lt;method&gt;                                                                                               |
-| Child spans     | behavior.managedfile.&lt;method&gt;, exec sysctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                    |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed              |
-| Recorded inputs | key (get, create, update, delete)                                                                                            |
+|                 |                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.sysctl.&lt;method&gt;                                                                                  |
+| Child spans     | behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put                        |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
+| Recorded inputs | key (get, create, update, delete)                                                                               |
 
 ## Method list
 
@@ -143,18 +145,18 @@ examples make.
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                                                                                                                                                       |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                        |
-| Description | Manage a kernel parameter and apply it                                                                                                                                                                                                                                                                                                                                                       |
-| Detail      | Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and applies it with sysctl -p. It fails when sysctl -p fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                         |
-| Route       | /api/node/&#123;hostname&#125;/sysctl                                                                                                                                                                                                                                                                                                                                                        |
-| Permission  | sysctl:write                                                                                                                                                                                                                                                                                                                                                                                 |
-| Command     | [osapi client node sysctl create](../../../../usage/cli/client/node/sysctl/create.md)                                                                                                                                                                                                                                                                                                        |
-| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                  |
-| Output type | MutationResult                                                                                                                                                                                                                                                                                                                                                                               |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Description | Manage a kernel parameter and apply it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Detail      | Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Route       | /api/node/&#123;hostname&#125;/sysctl                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Permission  | sysctl:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Command     | [osapi client node sysctl create](../../../../usage/cli/client/node/sysctl/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Output type | MutationResult                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Input (2)
 

@@ -59,11 +59,14 @@ type SysctlCreateInput struct {
 // it.
 //
 // Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to
-// behaviors.sysctl.dir, /etc/sysctl.d by default, and applies it with sysctl
-// -p. It fails when sysctl -p fails, because the value is not set. A second
-// run with the same value changes nothing and reports changed: false. If the
-// kernel has a different value, for example after a failed apply, it applies
-// the value again.
+// behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w.
+// Root does both, in the privileged steps of sysctl, which refuse the
+// parameters that make the kernel run a program as root, such as
+// kernel.core_pattern. To set a kernel parameter is root equivalent. It fails
+// when sysctl -w fails, because the value is not set. A second run with the
+// same value changes nothing and reports changed: false. If the kernel has a
+// different value, for example after a failed apply, it applies the value
+// again.
 //
 // It sends POST /api/node/{hostname}/sysctl, and needs the permission
 // sysctl:write.

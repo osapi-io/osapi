@@ -27,11 +27,13 @@ type UserPasswordUpdateInput struct {
 
 // Update is the operation PutNodeUserPassword: set the password of a user.
 //
-// Sets the password with chpasswd -e, from its hash on standard input. The
-// controller hashes the password, so the job and NATS have only the hash. Each
-// call makes a new hash, so it always reports changed: true. A user that the
-// host does not have is not found. It runs on the Debian family only, and
-// elsewhere reports skipped.
+// Sets the password with chpasswd -e, from its hash on standard input, in the
+// privileged step password of the user behavior, which runs as root. The step
+// refuses the user root and each user whose ID is 0. The controller hashes the
+// password, so the job and NATS have only the hash. Each call makes a new
+// hash, so it always reports changed: true. A user that the host does not have
+// is not found. It runs on the Debian family only, and elsewhere reports
+// skipped.
 //
 // It sends PUT /api/node/{hostname}/user/{name}/password, and needs the
 // permission user:write.

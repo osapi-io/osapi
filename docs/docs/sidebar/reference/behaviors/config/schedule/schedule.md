@@ -13,33 +13,35 @@ examples make.
 
 ## Behavior
 
-|             |                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| Name        | schedule                                                                                            |
-| Description | The cron entries that osapi deploys                                                                 |
-| Placement   | node                                                                                                |
-| Area        | config                                                                                              |
-| Internal    | no                                                                                                  |
-| API         | yes                                                                                                 |
-| CLI         | yes                                                                                                 |
-| Next        | no                                                                                                  |
-| Platforms   | debian                                                                                              |
-| Sudo        | none                                                                                                |
-| Runs        | none                                                                                                |
-| Writes      | /etc/cron.d/\*, /etc/cron.hourly/\*, /etc/cron.daily/\*, /etc/cron.weekly/\*, /etc/cron.monthly/\*  |
-| Keeps state | no                                                                                                  |
-| Uses        | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by     | none                                                                                                |
+|                 |                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Name            | schedule                                                                                            |
+| Description     | The cron entries that osapi deploys                                                                 |
+| Placement       | node                                                                                                |
+| Area            | config                                                                                              |
+| Internal        | no                                                                                                  |
+| API             | yes                                                                                                 |
+| CLI             | yes                                                                                                 |
+| Next            | no                                                                                                  |
+| Platforms       | debian                                                                                              |
+| Root            | none                                                                                                |
+| Privileged      | write, remove                                                                                       |
+| Root equivalent | yes                                                                                                 |
+| Runs            | none                                                                                                |
+| Writes          | /etc/cron.d/\*, /etc/cron.hourly/\*, /etc/cron.daily/\*, /etc/cron.weekly/\*, /etc/cron.monthly/\*  |
+| Keeps state     | no                                                                                                  |
+| Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
+| Used by         | none                                                                                                |
 
 ### Methods (5)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                    | PERMISSION     | DESCRIPTION                                   |
-| ------------------------ | ----- | ------ | -------------------------------------------------------- | -------------- | --------------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/schedule                  | schedule:read  | List the cron entries that osapi deployed     |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:read  | Get one cron entry that osapi deployed        |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/schedule                  | schedule:write | Deploy a cron entry                           |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | Deploy a cron entry that osapi deployed again |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | Remove a cron entry that osapi deployed       |
+| NAME                     | VERB  | HTTP   | ROUTE                                                    | PERMISSION     | ADMIN ONLY | DESCRIPTION                                   |
+| ------------------------ | ----- | ------ | -------------------------------------------------------- | -------------- | ---------- | --------------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/schedule                  | schedule:read  | no         | List the cron entries that osapi deployed     |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:read  | no         | Get one cron entry that osapi deployed        |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/schedule                  | schedule:write | yes        | Deploy a cron entry                           |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Deploy a cron entry that osapi deployed again |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Remove a cron entry that osapi deployed       |
 
 ### Types (5)
 
@@ -57,13 +59,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                 |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.schedule.&lt;method&gt;                                                                                                                |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                       |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                 |
-| Recorded inputs | name (get, create, update, delete)                                                                                                              |
+|                 |                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Span            | behavior.schedule.&lt;method&gt;                                                                                         |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed          |
+| Recorded inputs | name (get, create, update, delete)                                                                                       |
 
 ## Method list
 

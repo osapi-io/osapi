@@ -2,8 +2,9 @@
 
 List the images of the host.
 
-Reads each image through gohai's docker collector, which runs docker images. A
-host whose docker does not answer reports skipped.
+Reads each image as root, in the read step images, through gohai's docker
+collector, which runs docker images: the agent is in no group that reaches
+docker. A host whose docker does not answer reports skipped.
 
 ```bash
 osapi client node image list [flags]

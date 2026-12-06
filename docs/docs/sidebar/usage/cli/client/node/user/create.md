@@ -3,12 +3,14 @@
 Add a user.
 
 Adds the user with useradd, with its home directory, and sets its password with
-chpasswd when one is given. The controller hashes the password, so the job and
-NATS have only the hash. A user that the host has already does not change and
-reports changed: false. When chpasswd fails, the user is removed again with
-userdel, so a second run adds it with its password. Its home directory goes with
-it only when useradd made it, so a home that was there before stays. It runs on
-the Debian family only, and elsewhere reports skipped.
+chpasswd when one is given, in a privileged step that runs as root. The step
+refuses the user root, a group that gives root to its members, such as sudo or
+docker, the ID 0 and a home outside /home. The controller hashes the password,
+so the job and NATS have only the hash. A user that the host has already does
+not change and reports changed: false. When chpasswd fails, the user is removed
+again with userdel, so a second run adds it with its password. Its home
+directory goes with it only when useradd made it, so a home that was there
+before stays. It runs on the Debian family only, and elsewhere reports skipped.
 
 ```bash
 osapi client node user create [flags]
@@ -21,7 +23,7 @@ osapi client node user create [flags]
 osapi client node user create --target web-01 --name osapitest
 
 # Add a user with a shell, groups and a password
-osapi client node user create --target web-01 --name osapitest --shell /bin/sh --groups root --password -
+osapi client node user create --target web-01 --name osapitest --shell /bin/sh --groups users --password -
 
 # Add a system user with its IDs and its home
 osapi client node user create --target web-01 --name osapitest --uid 1999 --gid 100 --home /home/osapitest --system
@@ -77,7 +79,7 @@ With `--json`, the API's response:
 Add a user with a shell, groups and a password, on one host:
 
 ```ansi
-$ osapi client node user create --target web-01 --name osapitest --shell /bin/sh --groups root --password -
+$ osapi client node user create --target web-01 --name osapitest --shell /bin/sh --groups users --password -
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -88,7 +90,7 @@ $ osapi client node user create --target web-01 --name osapitest --shell /bin/sh
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node user create --target _all --name osapitest --shell /bin/sh --groups root --password -
+$ osapi client node user create --target _all --name osapitest --shell /bin/sh --groups users --password -
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -202,28 +204,33 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                        | On the host                                                                      |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| Add a user                                     | runs `useradd --create-home -- osapitest`                                        |
-| Add a user with a shell, groups and a password | runs `useradd --create-home -s /bin/sh -G root -- osapitest`; runs `chpasswd -e` |
-| Add a system user with its IDs and its home    | runs `useradd --create-home -u 1999 -g 100 -d /home/osapitest -r -- osapitest`   |
+| Example                                        | On the host                                                                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Add a user                                     | runs `osapi agent privileged run user add`; runs `useradd --create-home -- osapitest`                                         |
+| Add a user with a shell, groups and a password | runs `osapi agent privileged run user add`; runs `useradd --create-home -s /bin/sh -G users -- osapitest`; runs `chpasswd -e` |
+| Add a system user with its IDs and its home    | runs `osapi agent privileged run user add`; runs `useradd --create-home -u 1999 -g 100 -d /home/osapitest -r -- osapitest`    |
 
 The command fails in these cases:
 
-| Call                              | Flags                                                         | Fails with   |
-| --------------------------------- | ------------------------------------------------------------- | ------------ |
-| A name that is an option          | `--name -r`                                                   | account_name |
-| A name longer than 32 characters  | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                    | max          |
-| A negative user ID                | `--name osapitest --uid -1`                                   | min          |
-| A negative group ID               | `--name osapitest --gid -1`                                   | min          |
-| A home that is not absolute       | `--name osapitest --home home`                                | startswith   |
-| A home with a line break          | `--name osapitest --home $'/home/a\nb'`                       | no_linebreak |
-| A shell that is not absolute      | `--name osapitest --shell bash`                               | startswith   |
-| A shell with a line break         | `--name osapitest --shell $'/bin/a\nb'`                       | no_linebreak |
-| A group that is an option         | `--name osapitest --groups -r`                                | account_name |
-| A group longer than 32 characters | `--name osapitest --groups aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
-| A password with a line break      | `--name osapitest --password -`                               | no_linebreak |
-| A hash that is not a crypt hash   | `--name osapitest`                                            | crypt hash   |
+| Call                                             | Flags                                                         | Fails with     |
+| ------------------------------------------------ | ------------------------------------------------------------- | -------------- |
+| A name that is an option                         | `--name -r`                                                   | account_name   |
+| A name longer than 32 characters                 | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                    | max            |
+| A negative user ID                               | `--name osapitest --uid -1`                                   | min            |
+| A negative group ID                              | `--name osapitest --gid -1`                                   | min            |
+| A home that is not absolute                      | `--name osapitest --home home`                                | startswith     |
+| A home with a line break                         | `--name osapitest --home $'/home/a\nb'`                       | no_linebreak   |
+| A shell that is not absolute                     | `--name osapitest --shell bash`                               | startswith     |
+| A shell with a line break                        | `--name osapitest --shell $'/bin/a\nb'`                       | no_linebreak   |
+| A group that is an option                        | `--name osapitest --groups -r`                                | account_name   |
+| A group longer than 32 characters                | `--name osapitest --groups aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max            |
+| A password with a line break                     | `--name osapitest --password -`                               | no_linebreak   |
+| A hash that is not a crypt hash                  | `--name osapitest`                                            | crypt hash     |
+| A name of a group that gives root                | `--name docker`                                               | refuses        |
+| A group that gives root to its members           | `--name osapitest --groups sudo`                              | refuses        |
+| A group whose ID is 0                            | `--name osapitest --groups toor`                              | refuses        |
+| The ID of a group that gives root to its members | `--name osapitest --gid 27`                                   | refuses        |
+| A home outside /home                             | `--name osapitest --home /srv/osapitest`                      | does not match |
 
 ## Permission
 

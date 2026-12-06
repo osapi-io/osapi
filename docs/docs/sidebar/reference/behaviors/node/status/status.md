@@ -13,29 +13,31 @@ make.
 
 ## Behavior
 
-|             |                                                                                                                                                                                                                                  |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | status                                                                                                                                                                                                                           |
-| Description | The status summary of a node                                                                                                                                                                                                     |
-| Placement   | node                                                                                                                                                                                                                             |
-| Area        | node                                                                                                                                                                                                                             |
-| Internal    | no                                                                                                                                                                                                                               |
-| API         | yes                                                                                                                                                                                                                              |
-| CLI         | yes                                                                                                                                                                                                                              |
-| Next        | no                                                                                                                                                                                                                               |
-| Platforms   | linux, darwin                                                                                                                                                                                                                    |
-| Sudo        | none                                                                                                                                                                                                                             |
-| Runs        | none                                                                                                                                                                                                                             |
-| Writes      | none                                                                                                                                                                                                                             |
-| Keeps state | no                                                                                                                                                                                                                               |
-| Uses        | [hostname](../../config/hostname/hostname.md), [uptime](../../node/uptime/uptime.md), [os](../../node/os/os.md), [load](../../node/load/load.md), [memory](../../hardware/memory/memory.md), [disk](../../hardware/disk/disk.md) |
-| Used by     | none                                                                                                                                                                                                                             |
+|                 |                                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | status                                                                                                                                                                                                                           |
+| Description     | The status summary of a node                                                                                                                                                                                                     |
+| Placement       | node                                                                                                                                                                                                                             |
+| Area            | node                                                                                                                                                                                                                             |
+| Internal        | no                                                                                                                                                                                                                               |
+| API             | yes                                                                                                                                                                                                                              |
+| CLI             | yes                                                                                                                                                                                                                              |
+| Next            | no                                                                                                                                                                                                                               |
+| Platforms       | linux, darwin                                                                                                                                                                                                                    |
+| Root            | none                                                                                                                                                                                                                             |
+| Privileged      | none                                                                                                                                                                                                                             |
+| Root equivalent | no                                                                                                                                                                                                                               |
+| Runs            | none                                                                                                                                                                                                                             |
+| Writes          | none                                                                                                                                                                                                                             |
+| Keeps state     | no                                                                                                                                                                                                                               |
+| Uses            | [hostname](../../config/hostname/hostname.md), [uptime](../../node/uptime/uptime.md), [os](../../node/os/os.md), [load](../../node/load/load.md), [memory](../../hardware/memory/memory.md), [disk](../../hardware/disk/disk.md) |
+| Used by         | none                                                                                                                                                                                                                             |
 
 ### Methods (1)
 
-| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | DESCRIPTION                        |
-| ------------------ | ---- | ---- | ------------------------------------- | ----------- | ---------------------------------- |
-| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/status | status:read | Get the status summary of the host |
+| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | ADMIN ONLY | DESCRIPTION                        |
+| ------------------ | ---- | ---- | ------------------------------------- | ----------- | ---------- | ---------------------------------- |
+| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/status | status:read | no         | Get the status summary of the host |
 
 ### Types (1)
 
@@ -49,13 +51,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.status.&lt;method&gt;                                                                                                                                                                                                                                                                                            |
-| Child spans     | behavior.hostname.&lt;method&gt;, behavior.uptime.&lt;method&gt;, behavior.os.&lt;method&gt;, behavior.load.&lt;method&gt;, behavior.memory.&lt;method&gt;, behavior.disk.&lt;method&gt;, exec hostnamectl, exec hostname, exec sysctl, exec uname, exec sw_vers, exec vm_stat, exec df, exec lsblk, exec mount, exec zfs |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                                                                                                                 |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                                                                                                           |
-| Recorded inputs | none                                                                                                                                                                                                                                                                                                                      |
+|                 |                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.status.&lt;method&gt;                                                                                                                                                                                                                                                                          |
+| Child spans     | behavior.hostname.&lt;method&gt;, behavior.uptime.&lt;method&gt;, behavior.os.&lt;method&gt;, behavior.load.&lt;method&gt;, behavior.memory.&lt;method&gt;, behavior.disk.&lt;method&gt;, exec hostname, exec sysctl, exec uname, exec sw_vers, exec vm_stat, exec df, exec lsblk, exec mount, exec zfs |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                                                                                               |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                                                                                         |
+| Recorded inputs | none                                                                                                                                                                                                                                                                                                    |
 
 ## Method get
 

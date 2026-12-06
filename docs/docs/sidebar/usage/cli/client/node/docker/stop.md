@@ -114,12 +114,13 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                    | Flags                            | Fails with   |
-| --------------------------------------- | -------------------------------- | ------------ |
-| A container that the host does not have | `--name nothere`                 | not found    |
-| A name that is an option                | `--name -f`                      | container_id |
-| A timeout longer than 300 seconds       | `--name osapitest --timeout 301` | max          |
-| A negative timeout                      | `--name osapitest --timeout -1`  | min          |
+| Call                                    | Flags                                                                                                                                                                                                                                                                     | Fails with   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| A container that the host does not have | `--name nothere`                                                                                                                                                                                                                                                          | not found    |
+| A name that is an option                | `--name -f`                                                                                                                                                                                                                                                               | container_id |
+| A name longer than 255 characters       | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| A timeout longer than 300 seconds       | `--name osapitest --timeout 301`                                                                                                                                                                                                                                          | max          |
+| A negative timeout                      | `--name osapitest --timeout -1`                                                                                                                                                                                                                                           | min          |
 
 ## Permission
 

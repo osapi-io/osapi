@@ -11,35 +11,37 @@ Get the uptime of target hosts. `osapi dsl behavior get --name uptime` and
 
 ## Behavior
 
-|             |                                       |
-| ----------- | ------------------------------------- |
-| Name        | uptime                                |
-| Description | Get the uptime of target hosts        |
-| Placement   | node                                  |
-| Area        | node                                  |
-| Internal    | no                                    |
-| API         | yes                                   |
-| CLI         | yes                                   |
-| Next        | no                                    |
-| Platforms   | linux, darwin                         |
-| Sudo        | none                                  |
-| Runs        | none                                  |
-| Writes      | none                                  |
-| Keeps state | no                                    |
-| Uses        | none                                  |
-| Used by     | [status](../../node/status/status.md) |
+|                 |                                       |
+| --------------- | ------------------------------------- |
+| Name            | uptime                                |
+| Description     | Get the uptime of target hosts        |
+| Placement       | node                                  |
+| Area            | node                                  |
+| Internal        | no                                    |
+| API             | yes                                   |
+| CLI             | yes                                   |
+| Next            | no                                    |
+| Platforms       | linux, darwin                         |
+| Root            | none                                  |
+| Privileged      | none                                  |
+| Root equivalent | no                                    |
+| Runs            | none                                  |
+| Writes          | none                                  |
+| Keeps state     | no                                    |
+| Uses            | none                                  |
+| Used by         | [status](../../node/status/status.md) |
 
 ### Methods (1)
 
-| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | DESCRIPTION                |
-| ------------------ | ---- | ---- | ------------------------------------- | ----------- | -------------------------- |
-| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/uptime | uptime:read | Get the uptime of the host |
+| NAME               | VERB | HTTP | ROUTE                                 | PERMISSION  | ADMIN ONLY | DESCRIPTION                |
+| ------------------ | ---- | ---- | ------------------------------------- | ----------- | ---------- | -------------------------- |
+| [get](#method-get) | read | GET  | /api/node/&#123;hostname&#125;/uptime | uptime:read | no         | Get the uptime of the host |
 
 ### Types (1)
 
-| NAME               | INPUT    | OUTPUT                              |
-| ------------------ | -------- | ----------------------------------- |
-| [get](#method-get) | GetInput | Entry &#123; uptime, seconds &#125; |
+| NAME               | INPUT    | OUTPUT                                        |
+| ------------------ | -------- | --------------------------------------------- |
+| [get](#method-get) | GetInput | Entry &#123; uptime, seconds, warnings &#125; |
 
 ### Settings (0)
 
@@ -57,32 +59,34 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                             |
-| Verb        | read                                                                                                                                                                            |
-| Description | Get the uptime of the host                                                                                                                                                      |
-| Detail      | Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. |
-| HTTP        | GET                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/uptime                                                                                                                                           |
-| Permission  | uptime:read                                                                                                                                                                     |
-| Command     | [osapi client node uptime get](../../../../usage/cli/client/node/uptime/get.md)                                                                                                 |
-| Input type  | GetInput                                                                                                                                                                        |
-| Output type | Entry                                                                                                                                                                           |
+|             |                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                                                                                    |
+| Verb        | read                                                                                                                                                                                                                                                                                                                   |
+| Description | Get the uptime of the host                                                                                                                                                                                                                                                                                             |
+| Detail      | Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                    |
+| Route       | /api/node/&#123;hostname&#125;/uptime                                                                                                                                                                                                                                                                                  |
+| Permission  | uptime:read                                                                                                                                                                                                                                                                                                            |
+| Command     | [osapi client node uptime get](../../../../usage/cli/client/node/uptime/get.md)                                                                                                                                                                                                                                        |
+| Input type  | GetInput                                                                                                                                                                                                                                                                                                               |
+| Output type | Entry                                                                                                                                                                                                                                                                                                                  |
 
 ### Input (0)
 
 None. The method takes no input; its command needs only --target.
 
-### Output (2)
+### Output (3)
 
-| FIELD   | TYPE    | DESCRIPTION                                           |
-| ------- | ------- | ----------------------------------------------------- |
-| uptime  | string  | How long the host has run, in days, hours and minutes |
-| seconds | integer | How long the host has run, in seconds                 |
+| FIELD    | TYPE    | DESCRIPTION                                                       |
+| -------- | ------- | ----------------------------------------------------------------- |
+| uptime   | string  | How long the host has run, in days, hours and minutes             |
+| seconds  | integer | How long the host has run, in seconds                             |
+| warnings | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (1)
+### Examples (2)
 
-| EXAMPLE                                         | INPUT  | OUTPUT                                          |
-| ----------------------------------------------- | ------ | ----------------------------------------------- |
-| A host up for a day, two hours and five minutes | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900 |
+| EXAMPLE                                            | INPUT  | OUTPUT                                                                                                        |
+| -------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| A host up for a day, two hours and five minutes    | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900                                                               |
+| A Linux host whose boot time the agent cannot read | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900, warnings=\[read /proc/stat: read /proc/stat: is a directory] |

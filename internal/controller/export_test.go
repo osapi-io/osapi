@@ -45,6 +45,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/templates"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ExportNewMetricsProvider calls newMetricsProvider.
@@ -302,4 +303,14 @@ func SetRevocationConnect(
 	revocationConnect = fn
 
 	return func() { revocationConnect = was }
+}
+
+// ExportRecordPrivilegedRoles exposes recordPrivilegedRoles for testing.
+func ExportRecordPrivilegedRoles(
+	ctx context.Context,
+	log *slog.Logger,
+	store audit.Writer,
+	roles map[types.Role]config.CustomRole,
+) {
+	recordPrivilegedRoles(ctx, log, store, roles)
 }

@@ -96,6 +96,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","seconds":93900,"status":"ok","uptime":"1 day, 2 hours, 5 minutes"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A Linux host whose boot time the agent cannot read\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/uptime",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"uptime.get",
+				uptime.GetInput{},
+				servertest.Completed("server1", `{"uptime":"1 day, 2 hours, 5 minutes","seconds":93900,"warnings":["read /proc/stat: read /proc/stat: is a directory"]}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","seconds":93900,"status":"ok","uptime":"1 day, 2 hours, 5 minutes","warnings":["read /proc/stat: read /proc/stat: is a directory"]}]}`,
+		},
+		{
+			Name: "when the example \"A Linux host whose boot time the agent cannot read\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/uptime",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"uptime.get",
+				uptime.GetInput{},
+				servertest.Completed("server1", `{"uptime":"1 day, 2 hours, 5 minutes","seconds":93900,"warnings":["read /proc/stat: read /proc/stat: is a directory"]}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","seconds":93900,"status":"ok","uptime":"1 day, 2 hours, 5 minutes","warnings":["read /proc/stat: read /proc/stat: is a directory"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

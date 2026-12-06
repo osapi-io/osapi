@@ -106,6 +106,40 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519"},{"comment":"other@example","fingerprint":"SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE","hostname":"server1","options":"from=\"10.0.0.0/8\"","status":"ok","type":"ssh-ed25519"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A user with keys, read as the agent\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/user/osapitest/sshkey",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"sshkey.list",
+				sshkey.ListInput{Name: "osapitest"},
+				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]}`,
+		},
+		{
+			Name: "when the example \"A user with keys, read as the agent\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/user/osapitest/sshkey",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"sshkey.list",
+				sshkey.ListInput{Name: "osapitest"},
+				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A user with no keys\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -150,10 +184,10 @@ func (s *APIPublicTestSuite) TestList() {
 				"server1",
 				"sshkey.list",
 				sshkey.ListInput{Name: "osapitest"},
-				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example"}]`),
+				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]}`,
 		},
 		{
 			Name: "when the example \"A host key that gohai cannot read\" is broadcast, every host's result is returned",
@@ -166,12 +200,12 @@ func (s *APIPublicTestSuite) TestList() {
 				"_all",
 				"sshkey.list",
 				sshkey.ListInput{Name: "osapitest"},
-				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example"}]`),
+				servertest.Completed("server1", `[{"type":"ssh-ed25519","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","comment":"osapitest@example","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]}]`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"comment":"osapitest@example","fingerprint":"SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk","hostname":"server1","status":"ok","type":"ssh-ed25519","warnings":["the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",

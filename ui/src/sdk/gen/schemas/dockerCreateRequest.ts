@@ -23,11 +23,13 @@ export interface DockerCreateRequest {
   env?: DockerCreateRequestEnv;
   /**
      * The image to run, such as alpine:3.20; docker pulls it when the host does not have it
+     * @maxLength 512
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
      */
   image: string;
   /**
      * The container's name
+     * @maxLength 255
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$
      */
   name: string;

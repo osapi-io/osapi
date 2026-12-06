@@ -13,32 +13,34 @@ examples make.
 
 ## Behavior
 
-|             |                                                          |
-| ----------- | -------------------------------------------------------- |
-| Name        | ntp                                                      |
-| Description | The NTP servers of chrony, and its sync status           |
-| Placement   | node                                                     |
-| Area        | config                                                   |
-| Internal    | no                                                       |
-| API         | yes                                                      |
-| CLI         | yes                                                      |
-| Next        | no                                                       |
-| Platforms   | debian                                                   |
-| Sudo        | chronyc                                                  |
-| Runs        | chronyc                                                  |
-| Writes      | /etc/chrony/sources.d/osapi-ntp.sources                  |
-| Keeps state | no                                                       |
-| Uses        | [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by     | none                                                     |
+|                 |                                                          |
+| --------------- | -------------------------------------------------------- |
+| Name            | ntp                                                      |
+| Description     | The NTP servers of chrony, and its sync status           |
+| Placement       | node                                                     |
+| Area            | config                                                   |
+| Internal        | no                                                       |
+| API             | yes                                                      |
+| CLI             | yes                                                      |
+| Next            | no                                                       |
+| Platforms       | debian                                                   |
+| Root            | chronyc                                                  |
+| Privileged      | write, remove                                            |
+| Root equivalent | no                                                       |
+| Runs            | chronyc                                                  |
+| Writes          | /etc/chrony/sources.d/osapi-ntp.sources                  |
+| Keeps state     | no                                                       |
+| Uses            | [managedfile](../../internal/managedfile/managedfile.md) |
+| Used by         | none                                                     |
 
 ### Methods (4)
 
-| NAME                     | VERB  | HTTP   | ROUTE                              | PERMISSION | DESCRIPTION                                   |
-| ------------------------ | ----- | ------ | ---------------------------------- | ---------- | --------------------------------------------- |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/ntp | ntp:read   | Get the sync status of chrony and its sources |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/ntp | ntp:write  | Set the NTP servers that chrony uses          |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/ntp | ntp:write  | Replace the NTP servers that osapi set        |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/ntp | ntp:write  | Remove the NTP servers that osapi set         |
+| NAME                     | VERB  | HTTP   | ROUTE                              | PERMISSION | ADMIN ONLY | DESCRIPTION                                   |
+| ------------------------ | ----- | ------ | ---------------------------------- | ---------- | ---------- | --------------------------------------------- |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/ntp | ntp:read   | no         | Get the sync status of chrony and its sources |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/ntp | ntp:write  | yes        | Set the NTP servers that chrony uses          |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/ntp | ntp:write  | yes        | Replace the NTP servers that osapi set        |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/ntp | ntp:write  | yes        | Remove the NTP servers that osapi set         |
 
 ### Types (4)
 
@@ -55,13 +57,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.ntp.&lt;method&gt;                                                                                                   |
-| Child spans     | behavior.managedfile.&lt;method&gt;, exec chronyc, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                     |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed               |
-| Recorded inputs | servers (create, update)                                                                                                      |
+|                 |                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.ntp.&lt;method&gt;                                                                                     |
+| Child spans     | behavior.managedfile.&lt;method&gt;, exec chronyc, file.write, file.remove, file.chmod, kv.get, kv.put          |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
+| Recorded inputs | servers (create, update)                                                                                        |
 
 ## Method get
 

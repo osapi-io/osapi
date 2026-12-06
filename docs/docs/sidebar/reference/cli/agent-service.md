@@ -18,19 +18,20 @@ Run the agent of this host as a service that starts at boot.
 
 ## [osapi agent service install](../../usage/cli/agent/service/install.md)
 
-|             |                                                                  |
-| ----------- | ---------------------------------------------------------------- |
-| Method      | install                                                          |
-| Description | Install the agent as a service, with a join string, and start it |
-| Refuses     | no join string, a join string of more than 8192 characters       |
+|             |                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Method      | install                                                                            |
+| Description | Install the agent as a service, with a join string, and start it                   |
+| Refuses     | no join string, a join string of more than 8192 characters, an empty behavior name |
 
-### Flags (3)
+### Flags (4)
 
-| FLAG     | TYPE               | VALIDATE          | HELP                                                                   |
-| -------- | ------------------ | ----------------- | ---------------------------------------------------------------------- |
-| --join   | string             | required,max=8192 | The join string that osapi controller join token create printed.       |
-| --labels | map\[string]string | omitempty         | Labels of the host, as key=value, beside the labels of the join token. |
-| --force  | bool               | omitempty         | Replace a config file that exists.                                     |
+| FLAG         | TYPE               | VALIDATE                | HELP                                                                                                                   |
+| ------------ | ------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| --join       | string             | required,max=8192       | The join string that osapi controller join token create printed.                                                       |
+| --labels     | map\[string]string | omitempty               | Labels of the host, as key=value, beside the labels of the join token.                                                 |
+| --force      | bool               | omitempty               | Replace a config file that exists.                                                                                     |
+| --privileged | \[]string          | omitempty,dive,required | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list. |
 
 ## [osapi agent service uninstall](../../usage/cli/agent/service/uninstall.md)
 

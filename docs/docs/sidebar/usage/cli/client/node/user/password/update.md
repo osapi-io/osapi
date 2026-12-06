@@ -2,11 +2,12 @@
 
 Set the password of a user.
 
-Sets the password with chpasswd -e, from its hash on standard input. The
-controller hashes the password, so the job and NATS have only the hash. Each
-call makes a new hash, so it always reports changed: true. A user that the host
-does not have is not found. It runs on the Debian family only, and elsewhere
-reports skipped.
+Sets the password with chpasswd -e, from its hash on standard input, in the
+privileged step password of the user behavior, which runs as root. The step
+refuses the user root and each user whose ID is 0. The controller hashes the
+password, so the job and NATS have only the hash. Each call makes a new hash, so
+it always reports changed: true. A user that the host does not have is not
+found. It runs on the Debian family only, and elsewhere reports skipped.
 
 ```bash
 osapi client node user password update [flags]
@@ -65,9 +66,9 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example        | On the host        |
-| -------------- | ------------------ |
-| Set a password | runs `chpasswd -e` |
+| Example        | On the host                                                         |
+| -------------- | ------------------------------------------------------------------- |
+| Set a password | runs `osapi agent privileged run user password`; runs `chpasswd -e` |
 
 The command fails in these cases:
 
@@ -79,6 +80,8 @@ The command fails in these cases:
 | A name that is an option           | `--name -r`                                | account_name      |
 | A name longer than 32 characters   | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max               |
 | A password with a line break       | `--name alice --password -`                | no_linebreak      |
+| The user root                      | `--name root`                              | refuses           |
+| A user whose ID is 0               | `--name toor`                              | refuses           |
 
 ## Permission
 

@@ -114,12 +114,13 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                             | Flags          | Fails with               |
-| ------------------------------------------------ | -------------- | ------------------------ |
-| A service that osapi did not deploy              | `--name ssh`   | not found                |
-| A unit file or a plist that osapi did not deploy | `--name agent` | not found                |
-| A name with a space                              | `--name 'a b'` | Name                     |
-| A name that is an option                         | `--name --now` | not a valid service name |
+| Call                                             | Flags                                                                                                                                                                                                                                                      | Fails with               |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| A service that osapi did not deploy              | `--name ssh`                                                                                                                                                                                                                                               | not found                |
+| A unit file or a plist that osapi did not deploy | `--name agent`                                                                                                                                                                                                                                             | not found                |
+| A name with a space                              | `--name 'a b'`                                                                                                                                                                                                                                             | Name                     |
+| A name that is an option                         | `--name --now`                                                                                                                                                                                                                                             | not a valid service name |
+| A name over 240 characters                       | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max                      |
 
 ## Permission
 

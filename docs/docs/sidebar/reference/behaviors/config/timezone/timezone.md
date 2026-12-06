@@ -11,30 +11,32 @@ The timezone of the host. `osapi dsl behavior get --name timezone` and
 
 ## Behavior
 
-|             |                          |
-| ----------- | ------------------------ |
-| Name        | timezone                 |
-| Description | The timezone of the host |
-| Placement   | node                     |
-| Area        | config                   |
-| Internal    | no                       |
-| API         | yes                      |
-| CLI         | yes                      |
-| Next        | no                       |
-| Platforms   | linux, darwin            |
-| Sudo        | none                     |
-| Runs        | none                     |
-| Writes      | none                     |
-| Keeps state | no                       |
-| Uses        | none                     |
-| Used by     | none                     |
+|                 |                          |
+| --------------- | ------------------------ |
+| Name            | timezone                 |
+| Description     | The timezone of the host |
+| Placement       | node                     |
+| Area            | config                   |
+| Internal        | no                       |
+| API             | yes                      |
+| CLI             | yes                      |
+| Next            | no                       |
+| Platforms       | linux, darwin            |
+| Root            | timedatectl              |
+| Privileged      | none                     |
+| Root equivalent | no                       |
+| Runs            | none                     |
+| Writes          | none                     |
+| Keeps state     | no                       |
+| Uses            | none                     |
+| Used by         | none                     |
 
 ### Methods (2)
 
-| NAME                     | VERB  | HTTP | ROUTE                                   | PERMISSION     | DESCRIPTION                  |
-| ------------------------ | ----- | ---- | --------------------------------------- | -------------- | ---------------------------- |
-| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/timezone | timezone:read  | Get the timezone of the host |
-| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/timezone | timezone:write | Set the timezone of the host |
+| NAME                     | VERB  | HTTP | ROUTE                                   | PERMISSION     | ADMIN ONLY | DESCRIPTION                  |
+| ------------------------ | ----- | ---- | --------------------------------------- | -------------- | ---------- | ---------------------------- |
+| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/timezone | timezone:read  | no         | Get the timezone of the host |
+| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/timezone | timezone:write | yes        | Set the timezone of the host |
 
 ### Types (2)
 
@@ -109,7 +111,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD    | TYPE   | REQUIRED | CONSTRAINTS                                                                   | DESCRIPTION                                                    |
 | -------- | ------ | -------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| timezone | string | yes      | pattern ^\[A-Za-z0-9_+]\[A-Za-z0-9_+-]\*(/\[A-Za-z0-9_+-]+)\*$, max length 64 | The IANA name of the timezone, such as UTC or America/New_York |
+| timezone | string | yes      | pattern ^\[A-Za-z0-9_+]\[A-Za-z0-9_+-]\*(/\[A-Za-z0-9_+-]+)\*$, max length 32 | The IANA name of the timezone, such as UTC or America/New_York |
 
 ### Output (2)
 

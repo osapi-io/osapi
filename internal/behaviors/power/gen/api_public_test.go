@@ -73,7 +73,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -90,7 +90,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/_all/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.reboot",
@@ -109,7 +109,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{"delay":300,"message":"maintenance"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -129,7 +129,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/_all/power/reboot",
 				Body:   `{"delay":300,"message":"maintenance"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.reboot",
@@ -151,7 +151,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -168,7 +168,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -185,7 +185,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -202,7 +202,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.reboot",
@@ -217,7 +217,7 @@ func (s *APIPublicTestSuite) TestReboot() {
 				Path:   "/api/node/_all/power/reboot",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.reboot",
@@ -239,7 +239,7 @@ func (s *APIPublicTestSuite) TestRebootValidationHTTP() {
 				Path:   "/api/node/nowhere/power/reboot",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -249,7 +249,7 @@ func (s *APIPublicTestSuite) TestRebootValidationHTTP() {
 				Path:   "/api/node//power/reboot",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -259,7 +259,7 @@ func (s *APIPublicTestSuite) TestRebootValidationHTTP() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -269,7 +269,7 @@ func (s *APIPublicTestSuite) TestRebootValidationHTTP() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{"delay":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -279,7 +279,17 @@ func (s *APIPublicTestSuite) TestRebootValidationHTTP() {
 				Path:   "/api/node/server1/power/reboot",
 				Body:   `{"delay":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a message longer than 255 bytes, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/power/reboot",
+				Body:   `{"message":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -319,6 +329,16 @@ func (s *APIPublicTestSuite) TestRebootRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/power/reboot",
+				Body:   `{}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -349,7 +369,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -366,7 +386,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/_all/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.shutdown",
@@ -385,7 +405,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{"delay":300,"message":"maintenance"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -405,7 +425,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/_all/power/shutdown",
 				Body:   `{"delay":300,"message":"maintenance"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.shutdown",
@@ -427,7 +447,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -444,7 +464,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -461,7 +481,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -478,7 +498,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"power.shutdown",
@@ -493,7 +513,7 @@ func (s *APIPublicTestSuite) TestShutdown() {
 				Path:   "/api/node/_all/power/shutdown",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"power.shutdown",
@@ -515,7 +535,7 @@ func (s *APIPublicTestSuite) TestShutdownValidationHTTP() {
 				Path:   "/api/node/nowhere/power/shutdown",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -525,7 +545,7 @@ func (s *APIPublicTestSuite) TestShutdownValidationHTTP() {
 				Path:   "/api/node//power/shutdown",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -535,7 +555,7 @@ func (s *APIPublicTestSuite) TestShutdownValidationHTTP() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -545,7 +565,7 @@ func (s *APIPublicTestSuite) TestShutdownValidationHTTP() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{"delay":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -555,7 +575,17 @@ func (s *APIPublicTestSuite) TestShutdownValidationHTTP() {
 				Path:   "/api/node/server1/power/shutdown",
 				Body:   `{"delay":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a message longer than 255 bytes, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/power/shutdown",
+				Body:   `{"message":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -592,6 +622,16 @@ func (s *APIPublicTestSuite) TestShutdownRBACHTTP() {
 				Body:   `{}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/power/shutdown",
+				Body:   `{}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

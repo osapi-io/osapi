@@ -13,31 +13,33 @@ examples make.
 
 ## Behavior
 
-|             |                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| Name        | file                                                                                                |
-| Description | Files of the object store, deployed to the host                                                     |
-| Placement   | node                                                                                                |
-| Area        | config                                                                                              |
-| Internal    | no                                                                                                  |
-| API         | yes                                                                                                 |
-| CLI         | yes                                                                                                 |
-| Next        | no                                                                                                  |
-| Platforms   | linux, darwin                                                                                       |
-| Sudo        | none                                                                                                |
-| Runs        | none                                                                                                |
-| Writes      | \*                                                                                                  |
-| Keeps state | no                                                                                                  |
-| Uses        | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by     | none                                                                                                |
+|                 |                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Name            | file                                                                                                |
+| Description     | Files of the object store, deployed to the host                                                     |
+| Placement       | node                                                                                                |
+| Area            | config                                                                                              |
+| Internal        | no                                                                                                  |
+| API             | yes                                                                                                 |
+| CLI             | yes                                                                                                 |
+| Next            | no                                                                                                  |
+| Platforms       | linux, darwin                                                                                       |
+| Root            | none                                                                                                |
+| Privileged      | write, remove                                                                                       |
+| Root equivalent | yes                                                                                                 |
+| Runs            | none                                                                                                |
+| Writes          | \*                                                                                                  |
+| Keeps state     | no                                                                                                  |
+| Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
+| Used by         | none                                                                                                |
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP   | ROUTE                               | PERMISSION | DESCRIPTION                                         |
-| ------------------------ | ----- | ------ | ----------------------------------- | ---------- | --------------------------------------------------- |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/file | file:read  | Show whether a deployed file holds what osapi wrote |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/file | file:write | Deploy an object of the object store to a path      |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/file | file:write | Remove a file that osapi deployed                   |
+| NAME                     | VERB  | HTTP   | ROUTE                               | PERMISSION | ADMIN ONLY | DESCRIPTION                                         |
+| ------------------------ | ----- | ------ | ----------------------------------- | ---------- | ---------- | --------------------------------------------------- |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/file | file:read  | no         | Show whether a deployed file holds what osapi wrote |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/file | file:write | yes        | Deploy an object of the object store to a path      |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/file | file:write | yes        | Remove a file that osapi deployed                   |
 
 ### Types (3)
 
@@ -53,13 +55,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                 |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.file.&lt;method&gt;                                                                                                                    |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                       |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                 |
-| Recorded inputs | path (update, delete)                                                                                                                           |
+|                 |                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Span            | behavior.file.&lt;method&gt;                                                                                             |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed          |
+| Recorded inputs | path (update, delete)                                                                                                    |
 
 ## Method get
 

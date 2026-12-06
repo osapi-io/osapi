@@ -28,6 +28,9 @@ type UserSshkeyKey struct {
 
 	// The key type, such as ssh-ed25519.
 	Type string `json:"type,omitempty"`
+
+	// What the read could not see, such as a file that only its user can read.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // UserSshkeyResult is the UserSshkeyResult of the spec.

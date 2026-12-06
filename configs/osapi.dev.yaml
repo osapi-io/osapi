@@ -41,10 +41,6 @@ agent:
   metrics:
     enabled: true
     port: 9091
-  # Least-privilege mode. When enabled, write commands use sudo and
-  # Linux capabilities are verified at startup. See Agent Hardening docs.
-  privilege_escalation:
-    enabled: false
   # Command exec, command shell and docker exec. On here, for development and tests. The default is off.
   command:
     enabled: true
@@ -53,7 +49,7 @@ agent:
   # key directory is not the controller's, because the agent keeps the
   # controller's public key as controller.pub in it.
   # pki:
-  #   key_dir: /etc/osapi/pki/agent
+  #   key_dir: /var/lib/osapi/pki
 
 nats:
   stream:

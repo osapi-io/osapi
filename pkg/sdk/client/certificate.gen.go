@@ -21,7 +21,9 @@ type CertificateService struct {
 // local ones on Linux, from the family's directories, and the system keychains
 // on macOS, each with its subject, fingerprint and expiry. A CA that osapi
 // deployed reads by the name that it was deployed with, not its file's osapi-
-// name, and is managed.
+// name, and is managed. A read in part, such as of a file that the agent
+// cannot read, keeps each CA that it read and gives each the parts that failed
+// as warnings; a read with no CA fails.
 //
 // It sends GET /api/node/{hostname}/certificate, and needs the permission
 // certificate:read.
@@ -55,7 +57,9 @@ type CertificateCreateInput struct {
 // Debian family and SUSE, and with update-ca-trust on the others. Alpine
 // reports skipped. A CA that osapi deployed already with the same content does
 // not change and reports changed: false. A file of that name that osapi did
-// not write is refused. macOS reports skipped.
+// not write is refused. macOS reports skipped. A CA in the trust store is
+// trusted by each program of the host, thus to enable certificate is the same
+// as to give root.
 //
 // It sends POST /api/node/{hostname}/certificate, and needs the permission
 // certificate:write.

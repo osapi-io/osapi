@@ -116,6 +116,40 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"enabled":true,"fingerprint":"6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312","hostname":"server1","managed":false,"name":"mozilla/Example_Root","not_after":"2126-10-29T23:38:01Z","path":"/usr/share/ca-certificates/mozilla/Example_Root.crt","source":"system","status":"ok","subject":"CN=osapi example CA,O=osapi"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A host with a CA file that the agent cannot read\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/certificate",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"certificate.list",
+				certificate.ListInput{},
+				servertest.Completed("server1", `[{"name":"mozilla/Example_Root","path":"/usr/share/ca-certificates/mozilla/Example_Root.crt","source":"system","enabled":true,"subject":"CN=osapi example CA,O=osapi","fingerprint":"6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312","not_after":"2126-10-29T23:38:01Z","managed":false,"warnings":["read /usr/share/ca-certificates/loop.crt: open /usr/share/ca-certificates/loop.crt: too many levels of symbolic links"]}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"enabled":true,"fingerprint":"6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312","hostname":"server1","managed":false,"name":"mozilla/Example_Root","not_after":"2126-10-29T23:38:01Z","path":"/usr/share/ca-certificates/mozilla/Example_Root.crt","source":"system","status":"ok","subject":"CN=osapi example CA,O=osapi","warnings":["read /usr/share/ca-certificates/loop.crt: open /usr/share/ca-certificates/loop.crt: too many levels of symbolic links"]}]}`,
+		},
+		{
+			Name: "when the example \"A host with a CA file that the agent cannot read\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/certificate",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"certificate.list",
+				certificate.ListInput{},
+				servertest.Completed("server1", `[{"name":"mozilla/Example_Root","path":"/usr/share/ca-certificates/mozilla/Example_Root.crt","source":"system","enabled":true,"subject":"CN=osapi example CA,O=osapi","fingerprint":"6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312","not_after":"2126-10-29T23:38:01Z","managed":false,"warnings":["read /usr/share/ca-certificates/loop.crt: open /usr/share/ca-certificates/loop.crt: too many levels of symbolic links"]}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"enabled":true,"fingerprint":"6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312","hostname":"server1","managed":false,"name":"mozilla/Example_Root","not_after":"2126-10-29T23:38:01Z","path":"/usr/share/ca-certificates/mozilla/Example_Root.crt","source":"system","status":"ok","subject":"CN=osapi example CA,O=osapi","warnings":["read /usr/share/ca-certificates/loop.crt: open /usr/share/ca-certificates/loop.crt: too many levels of symbolic links"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A CA that osapi deployed reads by its name\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -722,7 +756,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -742,7 +776,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.create",
@@ -764,7 +798,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -784,7 +818,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.create",
@@ -806,7 +840,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -826,7 +860,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.create",
@@ -848,7 +882,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -868,7 +902,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.create",
@@ -890,7 +924,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -910,7 +944,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -930,7 +964,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -950,7 +984,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.create",
@@ -968,7 +1002,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.create",
@@ -993,7 +1027,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1003,7 +1037,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//certificate",
 				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1013,7 +1047,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"","object":"internal-ca.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1023,7 +1057,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1033,7 +1067,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1043,7 +1077,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1053,7 +1087,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"internal-ca","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1063,7 +1097,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/certificate",
 				Body:   `{"name":"a b","object":"internal-ca.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1103,6 +1137,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/certificate",
+				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1136,7 +1180,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1156,7 +1200,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.update",
@@ -1178,7 +1222,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1198,7 +1242,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.update",
@@ -1220,7 +1264,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1240,7 +1284,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.update",
@@ -1262,7 +1306,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1279,7 +1323,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.update",
@@ -1298,7 +1342,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1318,7 +1362,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1338,7 +1382,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1358,7 +1402,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1376,7 +1420,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.update",
@@ -1394,7 +1438,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.update",
@@ -1419,7 +1463,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1429,7 +1473,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//certificate/internal-ca",
 				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1439,7 +1483,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1449,7 +1493,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"object":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1459,7 +1503,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/certificate/a%20b",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1499,6 +1543,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/certificate/internal-ca",
+				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1532,7 +1586,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1549,7 +1603,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.delete",
@@ -1568,7 +1622,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1585,7 +1639,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.delete",
@@ -1604,7 +1658,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1621,7 +1675,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.delete",
@@ -1640,7 +1694,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1657,7 +1711,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.delete",
@@ -1676,7 +1730,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1693,7 +1747,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1710,7 +1764,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1727,7 +1781,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1742,7 +1796,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"certificate.delete",
@@ -1757,7 +1811,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"certificate.delete",
@@ -1779,7 +1833,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1789,7 +1843,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1799,7 +1853,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/certificate/a%20b",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1836,6 +1890,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"name":"internal-ca"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/certificate/internal-ca",
+				Body:   `{"name":"internal-ca"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

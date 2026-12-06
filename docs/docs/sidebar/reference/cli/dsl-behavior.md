@@ -66,6 +66,21 @@ List, describe and validate the behaviors this binary has.
 | ------ | ------ | -------- | ------------------------------------------ |
 | --name | string | required | The behavior, from osapi dsl behavior list |
 
+## [osapi dsl behavior privileges get](../../usage/cli/dsl/behavior/privileges/get.md)
+
+|             |                                                                           |
+| ----------- | ------------------------------------------------------------------------- |
+| Method      | privileges get                                                            |
+| Description | Show what a behavior can do as root: its calls, steps, groups and sandbox |
+| Refuses     | no name                                                                   |
+
+### Flags (2)
+
+| FLAG       | TYPE   | VALIDATE  | HELP                                                                       |
+| ---------- | ------ | --------- | -------------------------------------------------------------------------- |
+| --name     | string | required  | The behavior, from osapi dsl behavior list                                 |
+| --platform | string | omitempty | The platform, such as debian or darwin. Empty is the platform of this host |
+
 ## [osapi dsl behavior create](../../usage/cli/dsl/behavior/create.md)
 
 |             |                                                             |

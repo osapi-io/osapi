@@ -2,9 +2,10 @@
 
 Remove a user.
 
-Removes the user and its home directory with userdel -r. A user that the host
-does not have does not change and reports changed: false. It runs on the Debian
-family only, and elsewhere reports skipped.
+Removes the user and its home directory with userdel -r, in a privileged step
+that runs as root. The step refuses the user root and each user whose ID is 0. A
+user that the host does not have does not change and reports changed: false. It
+runs on the Debian family only, and elsewhere reports skipped.
 
 ```bash
 osapi client node user delete [flags]
@@ -108,9 +109,9 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example       | On the host                    |
-| ------------- | ------------------------------ |
-| Remove a user | runs `userdel -r -- osapitest` |
+| Example       | On the host                                                                   |
+| ------------- | ----------------------------------------------------------------------------- |
+| Remove a user | runs `osapi agent privileged run user remove`; runs `userdel -r -- osapitest` |
 
 The command fails in these cases:
 
@@ -118,6 +119,8 @@ The command fails in these cases:
 | -------------------------------- | ------------------------------------------ | ------------ |
 | A name that is an option         | `--name -r`                                | account_name |
 | A name longer than 32 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| The user root                    | `--name root`                              | refuses      |
+| A user whose ID is 0             | `--name toor`                              | refuses      |
 
 ## Permission
 

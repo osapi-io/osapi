@@ -33,8 +33,8 @@ A CA that osapi deployed, by the name it was deployed with, on one host:
 ```ansi
 $ osapi client node certificate get --target web-01 --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -44,9 +44,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node certificate get --target _all --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /usr/local/share/ca-certificates/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -82,8 +82,8 @@ A CA that osapi deployed on the RHEL family, on one host:
 ```ansi
 $ osapi client node certificate get --target web-01 --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -93,9 +93,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node certificate get --target _all --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                                    [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -131,8 +131,8 @@ A CA that osapi deployed on SUSE, on one host:
 ```ansi
 $ osapi client node certificate get --target web-01 --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                          [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                          [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -142,9 +142,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node certificate get --target _all --name internal-ca
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                          [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mPATH                                          [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT           [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1minternal-ca[0m  /etc/pki/trust/anchors/osapi-internal-ca.crt  local   yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  yes      internal-ca.pem  -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -180,8 +180,8 @@ A CA of a Mac, on one host:
 ```ansi
 $ osapi client node certificate get --target web-01 --name 'osapi example CA'
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME              [0m[38;2;10;143;176mPATH                                                       [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME              [0m[38;2;10;143;176mPATH                                                       [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -       -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -191,9 +191,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node certificate get --target _all --name 'osapi example CA'
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME              [0m[38;2;10;143;176mPATH                                                       [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME              [0m[38;2;10;143;176mPATH                                                       [0m[38;2;10;143;176mSOURCE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mSUBJECT                      [0m[38;2;10;143;176mFINGERPRINT                                                       [0m[38;2;10;143;176mNOT AFTER             [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mOBJECT  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -       -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapi example CA[0m  /System/Library/Keychains/SystemRootCertificates.keychain  system  yes      CN=osapi example CA,O=osapi  6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6471c5d32ddd4104c2312  2126-10-29T23:38:01Z  no       -       -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 

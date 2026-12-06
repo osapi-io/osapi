@@ -2,10 +2,12 @@
 
 Set the members of a group.
 
-Sets the members with gpasswd -M, in place of the members that the group has.
-The same members, in any order, do not change it and report changed: false. A
-group that the host does not have is not found. It runs on the Debian family
-only, and elsewhere reports skipped.
+Sets the members with gpasswd -M, in place of the members that the group has, in
+a privileged step that runs as root. The step refuses a group that gives root to
+its members, and a member with the name of such a group. The same members, in
+any order, do not change it and report changed: false. A group that the host
+does not have is not found. It runs on the Debian family only, and elsewhere
+reports skipped.
 
 ```bash
 osapi client node group update [flags]
@@ -15,10 +17,10 @@ osapi client node group update [flags]
 
 ```bash
 # Set the members
-osapi client node group update --target web-01 --name osapitest --members root
+osapi client node group update --target web-01 --name osapitest --members nobody
 
 # The members it has
-osapi client node group update --target web-01 --name osapitest --members root
+osapi client node group update --target web-01 --name osapitest --members nobody
 ```
 
 ## Result
@@ -26,7 +28,7 @@ osapi client node group update --target web-01 --name osapitest --members root
 Set the members, on one host:
 
 ```ansi
-$ osapi client node group update --target web-01 --name osapitest --members root
+$ osapi client node group update --target web-01 --name osapitest --members nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -37,7 +39,7 @@ $ osapi client node group update --target web-01 --name osapitest --members root
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node group update --target _all --name osapitest --members root
+$ osapi client node group update --target _all --name osapitest --members nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -68,7 +70,7 @@ With `--json`, the API's response:
 The members it has, on one host:
 
 ```ansi
-$ osapi client node group update --target web-01 --name osapitest --members root
+$ osapi client node group update --target web-01 --name osapitest --members nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
@@ -79,7 +81,7 @@ $ osapi client node group update --target web-01 --name osapitest --members root
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node group update --target _all --name osapitest --members root
+$ osapi client node group update --target _all --name osapitest --members nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
@@ -109,19 +111,22 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example         | On the host                         |
-| --------------- | ----------------------------------- |
-| Set the members | runs `gpasswd -M root -- osapitest` |
+| Example         | On the host                                                                            |
+| --------------- | -------------------------------------------------------------------------------------- |
+| Set the members | runs `osapi agent privileged run group members`; runs `gpasswd -M nobody -- osapitest` |
 
 The command fails in these cases:
 
-| Call                                | Flags                                                           | Fails with   |
-| ----------------------------------- | --------------------------------------------------------------- | ------------ |
-| A group that the host does not have | `--name nobody`                                                 | not found    |
-| A name that is an option            | `--name -r`                                                     | account_name |
-| A name longer than 32 characters    | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                      | max          |
-| A member that is an option          | `--name developers --members -r`                                | account_name |
-| A member longer than 32 characters  | `--name developers --members aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| Call                                              | Flags                                                           | Fails with   |
+| ------------------------------------------------- | --------------------------------------------------------------- | ------------ |
+| A group that the host does not have               | `--name nobody`                                                 | not found    |
+| A name that is an option                          | `--name -r`                                                     | account_name |
+| A name longer than 32 characters                  | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                      | max          |
+| A member that is an option                        | `--name developers --members -r`                                | account_name |
+| A member longer than 32 characters                | `--name developers --members aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| A group that gives root to its members            | `--name sudo --members alice`                                   | refuses      |
+| A group with the ID 0                             | `--name toor --members alice`                                   | refuses      |
+| A member with the name of a group that gives root | `--name developers --members docker`                            | refuses      |
 
 ## Permission
 

@@ -16,4 +16,6 @@ export interface UptimeEntry {
   status: RowStatus;
   /** How long the host has run, in days, hours and minutes */
   uptime?: string;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

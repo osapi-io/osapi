@@ -68,18 +68,19 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example       | On the host                             |
-| ------------- | --------------------------------------- |
-| Run a command | runs `docker exec osapitest echo hello` |
+| Example       | On the host                                   |
+| ------------- | --------------------------------------------- |
+| Run a command | runs `osapi agent privileged run docker exec` |
 
 The command fails in these cases:
 
-| Call                                     | Flags                                              | Fails with   |
-| ---------------------------------------- | -------------------------------------------------- | ------------ |
-| An empty command                         | `--name osapitest`                                 | min          |
-| No command                               | `--name osapitest`                                 | required     |
-| A name that is an option                 | `--name -f --command true`                         | container_id |
-| A working directory that is not absolute | `--name osapitest --command pwd --working-dir tmp` | startswith   |
+| Call                                     | Flags                                                                                                                                                                                                                                                                                    | Fails with   |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| An empty command                         | `--name osapitest`                                                                                                                                                                                                                                                                       | min          |
+| No command                               | `--name osapitest`                                                                                                                                                                                                                                                                       | required     |
+| A name that is an option                 | `--name -f --command true`                                                                                                                                                                                                                                                               | container_id |
+| A name longer than 255 characters        | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --command true` | max          |
+| A working directory that is not absolute | `--name osapitest --command pwd --working-dir tmp`                                                                                                                                                                                                                                       | startswith   |
 
 ## Permission
 

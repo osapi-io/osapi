@@ -78,8 +78,8 @@ for id in "${ids[@]}"; do
 		check "$id" "lint reports no issues in the behavior" "go tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .golangci.yml ./internal/behaviors/$dir/..."
 		check "$id" "nothing outside the behavior, its registration and generated files changed" \
 			"! git status --porcelain --untracked-files=all | awk '{print \$2}' | grep -vE '^(internal/behaviors/$dir/|internal/behaviors/all/(all.go|gen/gen.go)|docs/docs/sidebar/reference/|docs/docs/sidebar/usage/cli/|docs/docs/gen/api/|internal/controller/api/gen/|pkg/sdk/client/[a-z_]+\\.gen\\.go|ui/src/sdk/gen/|justfile)'"
-		sudo=$(field "$id" sudo)
-		[ -n "$sudo" ] && check "$id" "$sudo is declared with behavior.Sudo" "grep -rq 'behavior.Sudo(\"$sudo\"' internal/behaviors/$dir/"
+		root=$(field "$id" root)
+		[ -n "$root" ] && check "$id" "$root is declared with behavior.Root" "grep -rq 'behavior.Root(\"$root\"' internal/behaviors/$dir/"
 		[ "$(field "$id" refusals)" = "True" ] && check "$id" "at least one refusal is declared with Fails" "grep -rqE '(^|[.[:space:]])Fails\\(' internal/behaviors/$dir/"
 		[ "$(field "$id" internal)" = "True" ] && check "$id" "it is internal: no API, no CLI, no gen/ directory" \
 			"go run . dsl behavior get --name $b --json | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d[\"internal\"] and not d[\"api\"] and not d[\"cli\"] else 1)' && [ ! -d internal/behaviors/$dir/gen ]"

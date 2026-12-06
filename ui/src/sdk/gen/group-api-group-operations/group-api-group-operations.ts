@@ -90,7 +90,7 @@ export const getGetNodeGroupUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again.
+ * Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.
  * @summary List the groups of the host
  */
 export const getNodeGroup = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeGroupResponse> => {
@@ -158,7 +158,7 @@ export const getPostNodeGroupUrl = (hostname: string,) => {
 }
 
 /**
- * Adds the group with groupadd, with the ID when one is given. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.
+ * Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.
  * @summary Add a group
  */
 export const postNodeGroup = async (hostname: string,
@@ -228,7 +228,7 @@ export const getDeleteNodeGroupUrl = (hostname: string,
 }
 
 /**
- * Removes the group with groupdel. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.
+ * Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.
  * @summary Remove a group
  */
 export const deleteNodeGroup = async (hostname: string,
@@ -368,7 +368,7 @@ export const getPutNodeGroupUrl = (hostname: string,
 }
 
 /**
- * Sets the members with gpasswd -M, in place of the members that the group has. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.
+ * Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.
  * @summary Set the members of a group
  */
 export const putNodeGroup = async (hostname: string,

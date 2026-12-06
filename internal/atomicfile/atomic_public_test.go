@@ -223,7 +223,7 @@ func (s *AtomicPublicTestSuite) TestWriteSpan() {
 	})
 }
 
-func (s *AtomicPublicTestSuite) TestRemoveAndChmod() {
+func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {
 	const target = "/etc/app/app.conf"
 
 	recorder := tracetest.NewSpanRecorder()
@@ -274,6 +274,12 @@ func (s *AtomicPublicTestSuite) TestRemoveAndChmod() {
 			op:       func(ctx context.Context) error { return atomicfile.Chmod(ctx, withFile(), target, 0o600) },
 			wantSpan: "file.chmod",
 			want:     map[string]string{"file.path": target, "file.mode": "0600"},
+		},
+		{
+			name:     "Chown sets the owner in a file.chown span",
+			op:       func(ctx context.Context) error { return atomicfile.Chown(ctx, withFile(), target, 7, 8) },
+			wantSpan: "file.chown",
+			want:     map[string]string{"file.path": target, "file.uid": "7", "file.gid": "8"},
 		},
 		{
 			name:     "Chmod of a missing file fails the span",

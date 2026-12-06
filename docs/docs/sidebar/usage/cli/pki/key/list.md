@@ -55,7 +55,7 @@ With `--json`, the command prints:
       "kind": "signing",
       "component": "agent",
       "state": "ok",
-      "file": "/etc/osapi/pki/agent/agent.key",
+      "file": "/var/lib/osapi/pki/agent.key",
       "algorithm": "Ed25519",
       "approved": true,
       "fingerprint": "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
@@ -66,7 +66,7 @@ With `--json`, the command prints:
       "kind": "encryption",
       "component": "agent",
       "state": "ok",
-      "file": "/etc/osapi/pki/agent/agent.ekey",
+      "file": "/var/lib/osapi/pki/agent.ekey",
       "algorithm": "ECDH P-256",
       "approved": true,
       "public_key": "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs"

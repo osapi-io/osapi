@@ -20,4 +20,6 @@ export interface UserSshkeyKey {
   status: RowStatus;
   /** The key type, such as ssh-ed25519 */
   type?: string;
+  /** What the read could not see, such as a file that only its user can read */
+  warnings?: string[];
 }

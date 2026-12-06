@@ -70,7 +70,7 @@ var Group = endpoint.Define(
 		Permission("connectivity:execute").
 		Returns("Each target host's result, with whether it changed.").
 		Action("ping").
-		Explain("Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux the agent pings without root when net.ipv4.ping_group_range admits its group.").
+		Explain("Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux ping runs as root through the broker, with CAP_NET_RAW only.").
 		Example("--target web-01 --address 127.0.0.1", "A host that answers").
 		Example("--target web-01 --address 127.0.0.1", "A host that answers, on macOS").
 		Example("--target web-01 --address 192.0.2.1", "A host that does not answer").
