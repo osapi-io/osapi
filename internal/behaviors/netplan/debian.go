@@ -100,7 +100,7 @@ func (d *debian) Apply(
 		}
 	}
 	if j != nil && differs {
-		return d.applyPending(ctx, j, in, previous, readErr == nil)
+		return d.applyPending(ctx, j, in, readErr == nil)
 	}
 	result, err := behavior.Call(
 		ctx,
@@ -175,7 +175,7 @@ func (d *debian) Remove(
 		}
 	}
 	if j != nil && readErr == nil && d.managed(ctx, path) {
-		return d.removePending(ctx, j, path, previous)
+		return d.removePending(ctx, j, path)
 	}
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
 		managedfile.DeleteInput{Path: path})
@@ -261,21 +261,13 @@ func (d *debian) applyPending(
 	ctx context.Context,
 	j *rescue.Job,
 	in UpdateInput,
-	previous []byte,
 	existed bool,
 ) (bool, error) {
 	if err := j.Store.Check(ctx, j.ID, Behavior.Name, in.Path, []byte(in.Content)); err != nil {
 		return false, fmt.Errorf("netplan generate refused %s: %w", in.Path, err)
 	}
 	file := rescue.File{Path: in.Path, Existed: existed}
-	old := map[string][]byte{}
-	if existed {
-		old[in.Path] = previous
-		if info, err := d.fs.Stat(in.Path); err == nil {
-			file.Mode = uint32(info.Mode().Perm())
-		}
-	}
-	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}, old); err != nil {
+	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
@@ -298,14 +290,9 @@ func (d *debian) removePending(
 	ctx context.Context,
 	j *rescue.Job,
 	path string,
-	previous []byte,
 ) (bool, error) {
 	file := rescue.File{Path: path, Existed: true}
-	if info, err := d.fs.Stat(path); err == nil {
-		file.Mode = uint32(info.Mode().Perm())
-	}
-	if err := j.Begin(ctx, Behavior.Name, "delete "+path, []rescue.File{file},
-		map[string][]byte{path: previous}); err != nil {
+	if err := j.Begin(ctx, Behavior.Name, "delete "+path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,

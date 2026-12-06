@@ -28,6 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 type BehaviorPublicTestSuite struct {
@@ -43,6 +44,76 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), netplan.Behavior)
+}
+
+// TestRootCalls holds the shapes of the calls of the rescue and the check:
+// each takes the unit of a job, and only that unit.
+func (s *BehaviorPublicTestSuite) TestRootCalls() {
+	const job = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
+	tests := []struct {
+		name string
+		call string
+		args []string
+		want bool
+	}{
+		{
+			name: "when the rescue starts the unit of a job, the shape takes it",
+			call: "rescue-start",
+			args: []string{"start", rescue.Unit(job)},
+			want: true,
+		},
+		{
+			name: "when the rescue stops the unit of a job, the shape takes it",
+			call: "rescue-stop",
+			args: []string{"stop", rescue.Unit(job)},
+			want: true,
+		},
+		{
+			name: "when the check starts the unit of a job, the shape takes it",
+			call: "check",
+			args: []string{"start", rescue.CheckUnit(job)},
+			want: true,
+		},
+		{
+			name: "when the rescue starts the check unit, the shape refuses it",
+			call: "rescue-start",
+			args: []string{"start", rescue.CheckUnit(job)},
+		},
+		{
+			name: "when the check starts the rescue unit, the shape refuses it",
+			call: "check",
+			args: []string{"start", rescue.Unit(job)},
+		},
+		{
+			name: "when the job is in uppercase, the shape refuses it",
+			call: "rescue-start",
+			args: []string{"start", "osapi-rescue@9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35.service"},
+		},
+		{
+			name: "when the job has a wrong length, the shape refuses it",
+			call: "rescue-stop",
+			args: []string{"stop", "osapi-rescue@9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a3.service"},
+		},
+		{
+			name: "when the call has an extra argument, the shape refuses it",
+			call: "check",
+			args: []string{"start", rescue.CheckUnit(job), "--no-block"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var call *behavior.RootCall
+			for _, c := range netplan.Behavior.RootCalls {
+				if c.Name == tc.call {
+					call = c
+				}
+			}
+			s.Require().NotNil(call)
+			s.Equal("systemctl", call.Program)
+			s.Equal(tc.want, call.Matches(tc.args))
+		})
+	}
 }
 
 func TestBehaviorPublicTestSuite(

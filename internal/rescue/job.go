@@ -112,19 +112,18 @@ func FromContext(
 }
 
 // Begin makes the change of behavior pending: it writes the snapshot of
-// files, with the old content of each one that existed, and starts the
-// rescue unit. A second call in the same job adds to the first change.
+// files and starts the rescue unit, which keeps its own copy of the files
+// before the change. A second call in the same job adds to the first change.
 func (j *Job) Begin(
 	ctx context.Context,
 	behavior string,
 	summary string,
 	files []File,
-	old map[string][]byte,
 ) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.began {
-		if err := j.Store.Extend(ctx, j.ID, files, old); err != nil {
+		if err := j.Store.Extend(ctx, j.ID, files); err != nil {
 			return err
 		}
 		j.files = append(j.files, files...)
@@ -141,7 +140,7 @@ func (j *Job) Begin(
 		RescueAt: now.Add(j.Delay),
 		Files:    files,
 	}
-	if err := j.Store.Begin(ctx, c, old); err != nil {
+	if err := j.Store.Begin(ctx, c); err != nil {
 		return err
 	}
 	j.began = true

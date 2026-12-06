@@ -225,9 +225,13 @@ func (s *RescuePublicTestSuite) TestRescue() {
 			if tc.check {
 				s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
 				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+rescueJob+".check", 0o700))
-				s.Require().NoError(s.fs.WriteFile(rescue.Dir+"/"+rescueJob+".check/request.json",
-					[]byte(`{"behavior":"netplan","path":"/etc/netplan/x.yaml","content":"eA=="}`),
-					0o600))
+				s.Require().NoError(s.fs.WriteFile(
+					rescue.Dir+"/"+rescueJob+".check/request.json",
+					[]byte(
+						`{"behavior":"netplan","path":"/etc/netplan/osapi-x.yaml","content":"eA=="}`,
+					),
+					0o600,
+				))
 				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", nil)
 			}

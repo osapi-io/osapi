@@ -103,14 +103,16 @@ func (s *PendingPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 }
 
-// begin makes a pending change of pendingJobID that touched path.
+// begin makes a pending change of pendingJobID that touched path, with the
+// copy that its rescue unit keeps before the change: no file.
 func (s *PendingPublicTestSuite) begin() {
 	j := &rescue.Job{ID: pendingJobID, Hostname: "web-1", Delay: time.Minute, Store: s.store}
 	s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
-		[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+		[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
+	s.Require().NoError(s.fs.MkdirAll(rescue.RescueDir+"/"+pendingJobID+"/before", 0o700))
 }
 
-// settled expects the record of /etc/netplan/x.yaml to be read, with no pending change.
+// settled expects the record of /etc/netplan/osapi-x.yaml to be read, with no pending change.
 func (s *PendingPublicTestSuite) settled(
 	err error,
 ) {
@@ -160,7 +162,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			name: "when a job begins a change, the message is acked and the first result is pending",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
 
 				return json.RawMessage(`{"changed":true}`), nil
 			},
@@ -182,7 +184,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			writeErr: errors.New("no NATS"),
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -196,7 +198,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			name: "when the result cannot be kept, the pending result is still written",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -227,7 +229,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
 				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
-					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
 				rescue.FromContext(ctx).Follow(c)
@@ -257,7 +259,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
 				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
-					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
 				rescue.FromContext(ctx).Follow(c)
@@ -293,7 +295,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			repeat: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netplan", "update", nil, nil))
+				s.Require().NoError(holder.Begin(ctx, "netplan", "update", nil))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
 				rescue.FromContext(ctx).Follow(c)
@@ -316,7 +318,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				j := rescue.FromContext(ctx)
 				s.Require().
-					NoError(j.Begin(ctx, "netplan", "update", []rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+					NoError(j.Begin(ctx, "netplan", "update", []rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				// The rescue unit of the job rolls the change back.
 				go func() {
 					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
@@ -546,7 +548,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					Delay:    time.Minute,
 					Store:    store,
 				}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {
@@ -680,7 +682,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			setup: func() {
 				s.begin()
 				other := &rescue.Job{ID: "b" + pendingJobID[1:], Delay: time.Minute, Store: s.store}
-				s.Require().NoError(other.Begin(context.Background(), "netplan", "x", nil, nil))
+				s.Require().NoError(other.Begin(context.Background(), "netplan", "x", nil))
 				s.Require().NoError(s.store.MarkHandled(pendingJobID))
 				s.Require().NoError(s.store.MarkAnnounced(pendingJobID))
 			},
@@ -711,8 +713,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			setup: func() {
 				j := &rescue.Job{ID: pendingJobID, Delay: time.Minute, Store: s.store}
 				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
-					[]rescue.File{{Path: "/etc/netplan/x.yaml", Existed: true}}, nil))
-				s.Require().NoError(s.fs.Remove(rescue.Dir + "/" + pendingJobID + "/old/0"))
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml", Existed: true}}))
 				_, err := s.store.Rescue(
 					context.Background(),
 					pendingJobID,
@@ -727,7 +728,10 @@ func (s *PendingPublicTestSuite) TestReport() {
 					DoAndReturn(func(_ context.Context, _, _ string, _ []byte, _ types.AgentJobStatus,
 						msg string, _ job.ErrorCode, _ *bool, _ []types.Step,
 					) error {
-						s.Contains(msg, "rolled back: the host started again; read the old content")
+						s.Contains(
+							msg,
+							"rolled back: the host started again; put back /etc/netplan/osapi-x.yaml: no copy from before the change",
+						)
 
 						return errors.New("down")
 					})
@@ -811,7 +815,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					Delay:    time.Minute,
 					Store:    store,
 				}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
 				_ = failing.SetFailFunc(
@@ -846,7 +850,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					Store:    store,
 				}
 				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
-					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
 				_ = failing.SetFailFunc(
@@ -971,7 +975,7 @@ func (s *PendingPublicTestSuite) TestNoStore() {
 			agent.ExportSettle(
 				context.Background(),
 				a,
-				[]rescue.File{{Path: "/etc/netplan/x.yaml"}},
+				[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}},
 				pendingJobID,
 			),
 		)

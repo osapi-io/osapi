@@ -88,7 +88,7 @@ func change() rescue.Change {
 		JobID: job, Hostname: "web-1", Behavior: "netplan", Summary: "update",
 		Started: start, RescueAt: start.Add(90 * time.Second),
 		Files: []rescue.File{
-			{Path: dnsYML, Existed: true, Mode: 0o600},
+			{Path: dnsYML, Existed: true},
 			{Path: newYML},
 		},
 	}
@@ -104,13 +104,15 @@ func (s *StorePublicTestSuite) disarm() *gomock.Call {
 		[]string{"stop", "osapi-rescue@" + job + ".service"}).Return("", nil)
 }
 
-// begun is the store with change begun: dnsYML had old, and the change wrote
-// new content to both files.
+// begun is the store with change begun: dnsYML had old, the rescue unit kept
+// its copy, and the change wrote new content to both files.
 func (s *StorePublicTestSuite) begun() *rescue.Store {
 	st := s.store()
 	s.arm().Return("", nil)
+	s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 	s.Require().
-		NoError(st.Begin(context.Background(), change(), map[string][]byte{dnsYML: []byte("old")}))
+		NoError(st.Begin(context.Background(), change()))
+	s.Require().NoError(st.KeepBefore("netplan", job))
 	s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(newYML, []byte("added"), 0o600))
 
@@ -126,18 +128,16 @@ func (s *StorePublicTestSuite) TestBegin() {
 		validateFunc func(*rescue.Store, error)
 	}{
 		{
-			name: "when the timer starts, the snapshot has the change and the old content",
+			name: "when the timer starts, the snapshot has the change and no content",
 			job:  job,
 			validateFunc: func(st *rescue.Store, err error) {
 				s.Require().NoError(err)
 				got, err := st.Get(job)
 				s.Require().NoError(err)
 				s.Equal(change(), got)
-				old, err := s.fs.ReadFile(dir + "/" + job + "/old/0")
+				entries, err := s.fs.ReadDir(dir + "/" + job)
 				s.Require().NoError(err)
-				s.Equal("old", string(old))
-				_, err = s.fs.Stat(dir + "/" + job + "/old/1")
-				s.Error(err, "a file that did not exist has no old content")
+				s.Len(entries, 1)
 			},
 		},
 		{
@@ -169,11 +169,11 @@ func (s *StorePublicTestSuite) TestBegin() {
 			},
 		},
 		{
-			name: "when the old content cannot be kept, it is an error",
+			name: "when the change cannot be written, it is an error",
 			job:  job,
 			fs:   func() avfs.VFS { return failing(avfs.FnOpenFile) },
 			validateFunc: func(_ *rescue.Store, err error) {
-				s.ErrorContains(err, "keep the old content")
+				s.ErrorContains(err, "change.json")
 			},
 		},
 	}
@@ -191,7 +191,7 @@ func (s *StorePublicTestSuite) TestBegin() {
 			}
 			tc.validateFunc(
 				st,
-				st.Begin(context.Background(), c, map[string][]byte{dnsYML: []byte("old")}),
+				st.Begin(context.Background(), c),
 			)
 		})
 	}
@@ -210,8 +210,6 @@ func (s *StorePublicTestSuite) TestExtend() {
 				s.Require().NoError(err)
 				got, _ := st.Get(job)
 				s.Len(got.Files, 3)
-				old, _ := s.fs.ReadFile(dir + "/" + job + "/old/2")
-				s.Equal("third", string(old))
 			},
 		},
 		{
@@ -229,8 +227,7 @@ func (s *StorePublicTestSuite) TestExtend() {
 				st = s.begun()
 			}
 			tc.validateFunc(st, st.Extend(context.Background(), job,
-				[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml", Existed: true}},
-				map[string][]byte{"/etc/netplan/osapi-x.yaml": []byte("third")}))
+				[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml", Existed: true}}))
 		})
 	}
 }
@@ -274,7 +271,7 @@ func (s *StorePublicTestSuite) TestConfirm() {
 				st := s.store()
 				s.arm().Return("", nil)
 				ctx := behavior.WithRequester(context.Background(), "dns")
-				s.Require().NoError(st.Begin(ctx, change(), nil))
+				s.Require().NoError(st.Begin(ctx, change()))
 				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl",
 					[]string{"stop", "osapi-rescue@" + job + ".service"}).
 					DoAndReturn(func(ctx context.Context, _ string, _ []string) (string, error) {
@@ -464,14 +461,11 @@ func (s *StorePublicTestSuite) TestRescue() {
 			},
 		},
 		{
-			name: "when the old content is gone, the outcome says so",
+			name: "when a file is in the change two times, it is put back one time",
 			setup: func() *rescue.Store {
-				st := s.store()
-				c := change()
-				s.arm().Return("", nil)
-				s.Require().
-					NoError(st.Begin(context.Background(), c, map[string][]byte{dnsYML: []byte("old")}))
-				s.Require().NoError(s.fs.Remove(dir + "/" + job + "/old/0"))
+				st := s.begun()
+				s.Require().NoError(st.Extend(context.Background(), job,
+					[]rescue.File{{Path: dnsYML, Existed: true}}))
 
 				return st
 			},
@@ -480,8 +474,26 @@ func (s *StorePublicTestSuite) TestRescue() {
 			applies: true,
 			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
 				s.Require().NoError(err)
-				s.Require().Len(o.Errors, 1)
-				s.Contains(o.Errors[0], "read the old content of "+dnsYML)
+				s.Empty(o.Errors)
+				data, _ := s.fs.ReadFile(dnsYML)
+				s.Equal("old", string(data))
+			},
+		},
+		{
+			name: "when the copy from before the change is gone, the outcome says so",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.RemoveAll(RescueDir + "/" + job + "/before"))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			applies: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(o.Errors, 2)
+				s.Contains(o.Errors[0], "put back "+dnsYML+": no copy from before the change")
 			},
 		},
 	}
@@ -518,7 +530,7 @@ func (s *StorePublicTestSuite) TestRescueAll() {
 			setup: func(st *rescue.Store) {
 				s.arm().Return("", nil)
 				s.Require().
-					NoError(st.Begin(context.Background(), change(), map[string][]byte{dnsYML: []byte("old")}))
+					NoError(st.Begin(context.Background(), change()))
 				s.disarm()
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
@@ -662,7 +674,7 @@ func (s *StorePublicTestSuite) TestConfirmErrors() {
 				s.fs = failing(avfs.FnStat)
 				st := s.store()
 				s.arm().Return("", nil)
-				s.Require().NoError(st.Begin(context.Background(), change(), nil))
+				s.Require().NoError(st.Begin(context.Background(), change()))
 				s.disarm()
 				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", nil)
@@ -706,6 +718,47 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			},
 		},
 		{
+			name: "when the rescue unit starts, it keeps its own copy before it runs",
+			setup: func() (*rescue.Store, context.Context) {
+				st := s.store()
+				s.arm().Return("", nil)
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
+				s.Require().NoError(st.Begin(context.Background(), change()))
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o600))
+				s.Require().NoError(s.fs.WriteFile(newYML, []byte("added"), 0o600))
+				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+					Return("", nil)
+
+				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
+					return start.Add(time.Hour)
+				}), context.Background()
+			},
+			wantReady: true,
+			validateFunc: func(rolled bool, err error) {
+				s.Require().NoError(err)
+				s.True(rolled)
+				data, _ := s.fs.ReadFile(dnsYML)
+				s.Equal("new", string(data))
+				data, _ = s.fs.ReadFile(newYML)
+				s.Equal("added", string(data))
+			},
+		},
+		{
+			name: "when the copy cannot be kept, the unit does not run",
+			setup: func() (*rescue.Store, context.Context) {
+				st := s.store()
+				s.arm().Return("", nil)
+				s.Require().NoError(st.Begin(context.Background(), change()))
+				s.Require().NoError(s.fs.Symlink("/etc/hostname", dnsYML))
+
+				return st, context.Background()
+			},
+			validateFunc: func(rolled bool, err error) {
+				s.ErrorContains(err, "refuse "+dnsYML+": not a regular file")
+				s.False(rolled)
+			},
+		},
+		{
 			name: "when the rescue time is ahead, it waits for it",
 			setup: func() (*rescue.Store, context.Context) {
 				st := rescue.NewAt(s.fs, s.run, dir, time.Now)
@@ -713,8 +766,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 				c.Started = time.Now()
 				c.RescueAt = c.Started.Add(20 * time.Millisecond)
 				s.arm().Return("", nil)
-				s.Require().NoError(st.Begin(context.Background(), c,
-					map[string][]byte{dnsYML: []byte("old")}))
+				s.Require().NoError(st.Begin(context.Background(), c))
 				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", nil)
 
@@ -768,7 +820,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 				c.Behavior = "other"
 				s.arm().Return("", nil)
 				st := s.store()
-				s.Require().NoError(st.Begin(context.Background(), c, nil))
+				s.Require().NoError(st.Begin(context.Background(), c))
 
 				return st, context.Background()
 			},
@@ -779,12 +831,13 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 		{
 			name: "when the change is claimed after the wait, there is nothing to roll back",
 			setup: func() (*rescue.Store, context.Context) {
-				f := failing(avfs.FnRename)
-				s.Require().NoError(f.MkdirAll(dir+"/"+job, 0o700))
+				s.failFSOnly()
+				s.fail = on(avfs.FnRename, dir+"/"+job)
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job, 0o700))
 				data, _ := json.Marshal(change())
-				s.Require().NoError(f.WriteFile(dir+"/"+job+"/change.json", data, 0o600))
+				s.Require().NoError(s.fs.WriteFile(dir+"/"+job+"/change.json", data, 0o600))
 
-				return rescue.NewAt(f, s.run, dir, func() time.Time {
+				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
 					return start.Add(time.Hour)
 				}), context.Background()
 			},
@@ -1002,7 +1055,7 @@ func (s *StorePublicTestSuite) TestListAndResults() {
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 					Return("", nil)
-				s.Require().NoError(st.Begin(context.Background(), later, nil))
+				s.Require().NoError(st.Begin(context.Background(), later))
 				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm", 0o700))
 				s.Require().NoError(s.fs.MkdirAll(dir+"/c"+job[1:], 0o700))
 				changes, err := st.List()
@@ -1110,11 +1163,11 @@ func (s *StorePublicTestSuite) TestSpans() {
 				RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return("", nil).
 				AnyTimes()
-			s.Require().NoError(st.Begin(ctx, change(), map[string][]byte{dnsYML: []byte("old")}))
-			s.Require().NoError(st.Extend(ctx, job, nil, nil))
+			s.Require().NoError(st.Begin(ctx, change()))
+			s.Require().NoError(st.Extend(ctx, job, nil))
 			_, _, err := st.Confirm(ctx, job)
 			s.Require().NoError(err)
-			s.Require().NoError(st.Begin(ctx, change(), map[string][]byte{dnsYML: []byte("old")}))
+			s.Require().NoError(st.Begin(ctx, change()))
 			_, err = st.Rescue(ctx, job, "too late")
 			s.Require().NoError(err)
 			parent.End()
@@ -1205,7 +1258,8 @@ func (s *StorePublicTestSuite) begunChange(
 	c rescue.Change,
 ) *rescue.Store {
 	st := s.store()
-	s.Require().NoError(st.Begin(context.Background(), c, map[string][]byte{dnsYML: []byte("old")}))
+	s.Require().NoError(st.Begin(context.Background(), c))
+	s.Require().NoError(st.KeepBefore("netplan", job))
 
 	return st
 }
@@ -1220,21 +1274,11 @@ func (s *StorePublicTestSuite) TestFailures() {
 			name: "when change.json cannot be written, Begin removes the snapshot",
 			act: func() error {
 				s.fail = on(avfs.FnOpenFile, "change.json")
-				err := s.store().Begin(context.Background(), change(), nil)
+				err := s.store().Begin(context.Background(), change())
 				_, statErr := s.fs.Stat(dir + "/" + job)
 				s.Error(statErr)
 
 				return err
-			},
-		},
-		{
-			name: "when the old content cannot be added, Extend fails",
-			act: func() error {
-				st := s.begunChange(change())
-				s.fail = on(avfs.FnOpenFile, "/old/")
-
-				return st.Extend(context.Background(), job,
-					[]rescue.File{{Path: newYML, Existed: true}}, nil)
 			},
 		},
 		{
@@ -1310,21 +1354,21 @@ func (s *StorePublicTestSuite) TestRescueSteps() {
 			want:   "keep the tried config",
 		},
 		{
-			name:   "when the old content cannot be read, the outcome says so",
+			name:   "when the copy from before the change cannot be read, the outcome says so",
 			change: change,
-			setup:  func() { s.fail = on(avfs.FnOpenFile, "/old/0") },
-			want:   "read the old content of " + dnsYML,
+			setup:  func() { s.fail = on(avfs.FnOpenFile, "/before/osapi-dns.yaml") },
+			want:   "put back " + dnsYML,
 		},
 		{
 			name: "when a new file cannot be removed, the outcome says so",
 			change: func() rescue.Change {
 				c := change()
-				c.Files = []rescue.File{{Path: dnsYML}}
+				c.Files = []rescue.File{{Path: newYML}}
 
 				return c
 			},
-			setup: func() { s.fail = on(avfs.FnRemove, dnsYML) },
-			want:  "remove " + dnsYML,
+			setup: func() { s.fail = on(avfs.FnRemove, newYML) },
+			want:  "remove " + newYML,
 		},
 		{
 			name: "when an old file cannot be put back, the outcome says so",
@@ -1342,6 +1386,7 @@ func (s *StorePublicTestSuite) TestRescueSteps() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.failFS()
+			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 			st := s.begunChange(tc.change())
 			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 				Return("", nil).AnyTimes()
@@ -1401,6 +1446,66 @@ func (s *StorePublicTestSuite) TestRestoreConfinement() {
 				data, err := s.fs.ReadFile(secret)
 				s.Require().NoError(err)
 				s.Equal("keep", string(data))
+			},
+		},
+		{
+			name:     "when the file is a file of the host that osapi does not write, that existed, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: true}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a file of the host that osapi does not write, that did not exist, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: false}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a name that is not YAML, that existed, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: true}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a name that is not YAML, that did not exist, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: false}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
 			},
 		},
 		{
@@ -1475,15 +1580,15 @@ func (s *StorePublicTestSuite) TestRestoreConfinement() {
 			want: "/etc/netplan is not a directory",
 		},
 		{
-			name:     "when the old content is a link, it is refused and the file keeps its content",
+			name:     "when the copy from before the change is a link, it is refused and the file keeps its content",
 			behavior: "netplan",
 			files:    []rescue.File{{Path: dnsYML, Existed: true}},
 			setup: func() {
-				old := dir + "/" + job + "/old/0"
-				s.Require().NoError(s.fs.Remove(old))
-				s.Require().NoError(s.fs.Symlink("/etc/netplan/osapi-eth0.yaml", old))
+				kept := RescueDir + "/" + job + "/before/osapi-dns.yaml"
+				s.Require().NoError(s.fs.Remove(kept))
+				s.Require().NoError(s.fs.Symlink("/etc/netplan/osapi-eth0.yaml", kept))
 			},
-			want: "read the old content of " + dnsYML + ": refuse",
+			want: "put back " + dnsYML + ": the copy is not a regular file",
 			validate: func() {
 				data, err := s.fs.ReadFile(dnsYML)
 				s.Require().NoError(err)
@@ -1510,8 +1615,12 @@ func (s *StorePublicTestSuite) TestRestoreConfinement() {
 			c.Files = tc.files
 			s.arm().Return("", nil)
 			st := s.store()
+			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 			s.Require().
-				NoError(st.Begin(context.Background(), c, map[string][]byte{dnsYML: []byte("old")}))
+				NoError(st.Begin(context.Background(), c))
+			if tc.behavior == "netplan" {
+				s.Require().NoError(st.KeepBefore("netplan", job))
+			}
 			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
 			if tc.setup != nil {
 				tc.setup()
@@ -1534,7 +1643,7 @@ func (s *StorePublicTestSuite) TestRestoreConfinement() {
 		s.Require().NoError(s.fs.Symlink(secret, "/etc/netplan/osapi-link.yaml"))
 		s.arm().Return("", nil)
 		st := s.store()
-		s.Require().NoError(st.Begin(context.Background(), change(), nil))
+		s.Require().NoError(st.Begin(context.Background(), change()))
 		s.disarm()
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
 		_, err := st.Rescue(context.Background(), job, "test")
@@ -1708,12 +1817,13 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 			want: "not a regular file of a size",
 		},
 		{
-			name: "when the old directory is a link, the rescue refuses it",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.RemoveAll(p + "/old"))
-				s.Require().NoError(s.fs.Symlink(elsewhr, p+"/old"))
+			name: "when the copy from before the change is a link, the rescue refuses it",
+			plant: func(string) {
+				before := RescueDir + "/" + job + "/before"
+				s.Require().NoError(s.fs.RemoveAll(before))
+				s.Require().NoError(s.fs.Symlink(elsewhr, before))
 			},
-			want: "refuse " + dir + "/" + job + ".rescue/old: not a directory",
+			want: "refuse " + RescueDir + "/" + job + "/before: not a directory",
 		},
 	}
 
@@ -1761,6 +1871,7 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 	s.Run("when the directory of root is a link, the rescue refuses it", func() {
 		st := s.begun()
 		s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
+		s.Require().NoError(s.fs.RemoveAll(RescueDir))
 		s.Require().NoError(s.fs.Symlink(elsewhr, RescueDir))
 		s.disarm()
 
@@ -1771,7 +1882,8 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 
 	s.Run("when the directory of root cannot be made, it is an error", func() {
 		s.failFS()
-		st := s.begunChange(change())
+		st := s.store()
+		s.Require().NoError(st.Begin(context.Background(), change()))
 		s.fail = on(avfs.FnMkdirAll, "osapi-rescue")
 
 		_, err := st.Rescue(context.Background(), job, "test")
@@ -1803,7 +1915,8 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 
 	s.Run("when the directory of the job cannot be made, it is an error", func() {
 		s.failFS()
-		st := s.begunChange(change())
+		st := s.store()
+		s.Require().NoError(st.Begin(context.Background(), change()))
 		s.fail = on(avfs.FnMkdirAll, job)
 
 		_, err := st.Rescue(context.Background(), job, "test")
@@ -1981,6 +2094,13 @@ func (s *StorePublicTestSuite) TestRescuePrune() {
 		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+kept, 0o755))
 		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/not-a-job", 0o755))
 		s.Require().NoError(s.fs.MkdirAll(dir+"/"+kept+".rolled-back", 0o700))
+		const pending = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"
+		const confirming = "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee"
+		for _, j := range []string{pending, confirming} {
+			s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+j+"/before", 0o700))
+		}
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+pending, 0o700))
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+confirming+".confirm", 0o700))
 		st := s.begun()
 		s.disarm()
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
@@ -1992,6 +2112,10 @@ func (s *StorePublicTestSuite) TestRescuePrune() {
 		s.Error(statErr, "the agent forgot it")
 		_, statErr = s.fs.Stat(RescueDir + "/" + kept)
 		s.NoError(statErr, "the agent has not reported it")
+		_, statErr = s.fs.Stat(RescueDir + "/" + pending + "/before")
+		s.NoError(statErr)
+		_, statErr = s.fs.Stat(RescueDir + "/" + confirming + "/before")
+		s.NoError(statErr)
 		_, statErr = s.fs.Stat(RescueDir + "/not-a-job")
 		s.NoError(statErr, "root removes only a directory of a job")
 	})
@@ -2197,6 +2321,7 @@ func (s *StorePublicTestSuite) TestWalk() {
 		root := s.T().TempDir() + "/pending"
 		st := rescue.NewAt(osfs.NewWithNoIdm(), s.run, root,
 			func() time.Time { return start })
+		st.SetRescueRoot(s.T().TempDir() + "/rescue")
 		data, _ := json.Marshal(change())
 		s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 		s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
@@ -2247,11 +2372,12 @@ func (s *StorePublicTestSuite) TestReadRegular() {
 
 	s.Run("when a mode is wider than 0600, the file comes back at 0600", func() {
 		c := change()
-		c.Files = []rescue.File{{Path: dnsYML, Existed: true, Mode: 0o666}}
+		c.Files = []rescue.File{{Path: dnsYML, Existed: true}}
 		s.arm().Return("", nil)
 		st := s.store()
-		s.Require().NoError(st.Begin(context.Background(), c,
-			map[string][]byte{dnsYML: []byte("old")}))
+		s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o666))
+		s.Require().NoError(st.Begin(context.Background(), c))
+		s.Require().NoError(st.KeepBefore("netplan", job))
 		s.disarm()
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
 
@@ -2261,6 +2387,188 @@ func (s *StorePublicTestSuite) TestReadRegular() {
 		info, _ := s.fs.Stat(dnsYML)
 		s.Equal("-rw-------", info.Mode().Perm().String())
 	})
+}
+
+func (s *StorePublicTestSuite) TestKeepBefore() {
+	const hostYML = "/etc/netplan/50-cloud-init.yaml"
+	before := RescueDir + "/" + job + "/before"
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(error)
+	}{
+		{
+			name: "when the config has files, only the files that osapi writes are kept, at 0600",
+			setup: func() {
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("dns"), 0o644))
+				s.Require().NoError(s.fs.WriteFile(newYML, []byte("eth0"), 0o044))
+				s.Require().NoError(s.fs.WriteFile(hostYML, []byte("host"), 0o600))
+				s.Require().NoError(s.fs.WriteFile("/etc/netplan/osapi-x.conf", []byte("x"), 0o600))
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				entries, _ := s.fs.ReadDir(before)
+				names := make([]string, 0, len(entries))
+				for _, e := range entries {
+					names = append(names, e.Name())
+				}
+				s.ElementsMatch([]string{"osapi-dns.yaml", "osapi-eth0.yaml"}, names)
+				data, _ := s.fs.ReadFile(before + "/osapi-dns.yaml")
+				s.Equal("dns", string(data))
+				for _, name := range names {
+					info, _ := s.fs.Stat(before + "/" + name)
+					s.Equal("-rw-------", info.Mode().Perm().String())
+				}
+			},
+		},
+		{
+			name: "when a copy was kept, the unit keeps the first copy",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll(before, 0o700))
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("later"), 0o600))
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				_, statErr := s.fs.Stat(before + "/osapi-dns.yaml")
+				s.Error(statErr)
+			},
+		},
+		{
+			name: "when the copy is a link, it is refused",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o700))
+				s.Require().NoError(s.fs.Symlink("/etc", before))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "refuse "+before+": not a directory")
+			},
+		},
+		{
+			name: "when the config directory is gone, the copy has no file",
+			setup: func() {
+				s.Require().NoError(s.fs.RemoveAll("/etc/netplan"))
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				entries, readErr := s.fs.ReadDir(before)
+				s.Require().NoError(readErr)
+				s.Empty(entries)
+			},
+		},
+		{
+			name: "when the config directory is a link, it is refused",
+			setup: func() {
+				s.Require().NoError(s.fs.RemoveAll("/etc/netplan"))
+				s.Require().NoError(s.fs.MkdirAll("/etc/elsewhere", 0o755))
+				s.Require().NoError(s.fs.Symlink("/etc/elsewhere", "/etc/netplan"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "refuse /etc/netplan: not a directory")
+			},
+		},
+		{
+			name: "when a file that osapi writes is a link, it is refused",
+			setup: func() {
+				_ = s.fs.Remove(dnsYML)
+				s.Require().NoError(s.fs.Symlink("/etc/hostname", dnsYML))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "refuse "+dnsYML+": not a regular file")
+			},
+		},
+		{
+			name: "when the directory of root cannot be made, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnMkdirAll, "osapi-rescue")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "make "+RescueDir)
+			},
+		},
+		{
+			name: "when the directory of the job cannot be made, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnMkdirAll, RescueDir+"/"+job)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "make "+RescueDir+"/"+job)
+			},
+		},
+		{
+			name: "when the config directory cannot be read, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnReadDir, "/etc/netplan")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep the config before the change")
+			},
+		},
+		{
+			name: "when an old partial copy cannot be removed, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnRemoveAll, "before.partial")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep the config before the change")
+			},
+		},
+		{
+			name: "when the partial copy cannot be made, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnMkdirAll, "before.partial")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep the config before the change")
+			},
+		},
+		{
+			name: "when the copy cannot be put in place, it is an error",
+			setup: func() {
+				s.fail = on(avfs.FnRename, "before.partial")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep the config before the change")
+			},
+		},
+		{
+			name: "when a file cannot be looked at, it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("dns"), 0o600))
+				s.fail = on(avfs.FnLstat, dnsYML)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep "+dnsYML)
+			},
+		},
+		{
+			name: "when a file cannot be read, it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("dns"), 0o600))
+				s.fail = on(avfs.FnOpenFile, dnsYML)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep "+dnsYML)
+			},
+		},
+		{
+			name: "when a file cannot be copied, it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("dns"), 0o600))
+				s.fail = on(avfs.FnOpenFile, "before.partial/")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep "+dnsYML)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.failFSOnly()
+			tc.setup()
+			tc.validateFunc(s.store().KeepBefore("netplan", job))
+		})
+	}
 }
 
 // TestCheck holds the check of a new config: the agent asks, and the unit,
@@ -2295,7 +2603,10 @@ func (s *StorePublicTestSuite) TestCheck() {
 			content: []byte("bad"),
 			genErr:  errors.New("exit status 1"),
 			validateFunc: func(err error) {
-				s.ErrorContains(err, "exit status 1: refused key")
+				s.ErrorContains(
+					err,
+					"exit status 1: netplan refused the config; its output names no file that osapi writes",
+				)
 			},
 		},
 		{
@@ -2430,6 +2741,67 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 			[]byte(`{"behavior":"netplan","path":"`+newYML+`","content":"`+content+`"}`), 0o600))
 	}
 
+	outputs := []struct {
+		name string
+		out  string
+		want string
+	}{
+		{
+			name: "when the output names a file that osapi writes, the agent gets those lines",
+			out: "/run/osapi-rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition\n" +
+				"      nameservers: [x]\n" +
+				"/run/osapi-rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n",
+			want: "/run/osapi-rescue-check/" + job + "/etc/netplan/osapi-dns.yaml:3:5: Error in network definition",
+		},
+		{
+			name: "when the output names only another file with a secret value, the agent gets a summary",
+			out: "/run/osapi-rescue-check/" + job + "/etc/netplan/50-cloud-init.yaml:7:9: Error: password: s3cr3t-value\n" +
+				"      password: s3cr3t-value\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+		{
+			name: "when a line has the path of a file that osapi writes after other text, it is not given",
+			out:  "  key: s3cr3t-value /etc/netplan/osapi-dns.yaml:1:1\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+		{
+			name: "when a line starts with a path that has a space, it is not given",
+			out:  "/etc/netplan x/etc/netplan/osapi-dns.yaml: s3cr3t-value\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+		{
+			name: "when a line starts with no path, it is not given",
+			out:  "s3cr3t-value: /etc/netplan/osapi-dns.yaml\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+		{
+			name: "when a line starts with a path that is not a file that osapi writes, it is not given",
+			out:  "/etc/netplan/50-cloud-init.yaml: s3cr3t-value\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+		{
+			name: "when a line names a file in another directory, it is not given",
+			out:  "/etc/other/osapi-dns.yaml:1:1: token: s3cr3t-value\n",
+			want: "netplan refused the config; its output names no file that osapi writes",
+		},
+	}
+	for _, tc := range outputs {
+		s.Run(tc.name, func() {
+			s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
+			request("eA==")
+			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+				Return(tc.out, errors.New("exit status 1"))
+
+			err := s.store().RunCheck(context.Background(), job)
+
+			s.Require().Error(err)
+			s.NotContains(err.Error(), "s3cr3t-value")
+			data, readErr := s.fs.ReadFile(rescue.CheckDir + "/" + job + ".output")
+			s.Require().NoError(readErr)
+			s.Equal(tc.want, string(data))
+		})
+	}
+
 	s.Run("when the request is not a directory, the unit refuses it", func() {
 		s.Require().NoError(s.fs.MkdirAll(dir, 0o755))
 		s.Require().NoError(s.fs.WriteFile(dir+"/"+job+".check", nil, 0o600))
@@ -2489,7 +2861,8 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 		s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
 		request("eA==")
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-			Return(strings.Repeat("x", 200<<10), errors.New("exit status 1"))
+			Return(strings.Repeat("/etc/netplan/osapi-dns.yaml:1:1: x\n", 8<<10),
+				errors.New("exit status 1"))
 
 		err := s.store().RunCheck(context.Background(), job)
 

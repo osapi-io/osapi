@@ -51,3 +51,20 @@ func (s *Store) SetOwnerCheck(
 ) {
 	s.owner = f
 }
+
+// KeepBefore is the copy that the rescue unit of job keeps before the change
+// of behavior, as RescueWhenDue makes it before it tells systemd it runs.
+func (s *Store) KeepBefore(
+	behavior string,
+	job string,
+) error {
+	return s.keepBefore(rescuers[behavior], job)
+}
+
+// SetRescueRoot puts the directory of the rescue in dir, for a test on a
+// real filesystem.
+func (s *Store) SetRescueRoot(
+	dir string,
+) {
+	s.rescueRoot = dir
+}

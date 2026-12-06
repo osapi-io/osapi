@@ -475,7 +475,7 @@ func (s *DebianPublicTestSuite) pendingJob() *rescue.Job {
 		Store: rescue.NewAt(memfs.New(), run, rescue.Dir,
 			func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }),
 	}
-	s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+	s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
 
 	return j
 }

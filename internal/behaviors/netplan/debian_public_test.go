@@ -509,7 +509,7 @@ func (s *DebianPublicTestSuite) generate(
 			info, _ := s.fs.Stat(tree + netplan.Dir + "/50-cloud-init.yaml")
 			s.Equal("-rw-------", info.Mode().Perm().String())
 
-			return "refused key", err
+			return tree + netplan.Dir + "/osapi-dns.yaml:1:1: refused key", err
 		})
 }
 
@@ -629,8 +629,7 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 			holder.ID = other
 			s.arm(nil)
 			s.Require().NoError(holder.Begin(context.Background(), "netplan", "update "+path,
-				[]rescue.File{{Path: path, Existed: true, Mode: 0o600}},
-				map[string][]byte{path: []byte("old")}))
+				[]rescue.File{{Path: path, Existed: true}}))
 			if tc.onDisk != "" {
 				s.Require().NoError(s.fs.WriteFile(path, []byte(tc.onDisk), 0o600))
 			}
@@ -712,7 +711,7 @@ func (s *DebianPublicTestSuite) TestApply() {
 			validateFunc: func(j *rescue.Job, _ bool, err error) {
 				s.Require().NoError(err)
 				c, _ := j.Store.Get(pendingJob)
-				s.Equal([]rescue.File{{Path: path, Existed: true, Mode: 0o644}}, c.Files)
+				s.Equal([]rescue.File{{Path: path, Existed: true}}, c.Files)
 			},
 		},
 		{
@@ -756,7 +755,8 @@ func (s *DebianPublicTestSuite) TestApply() {
 			validateFunc: func(j *rescue.Job, _ bool, err error) {
 				s.ErrorContains(
 					err,
-					"netplan generate refused "+path+": exit status 1: refused key",
+					"netplan generate refused "+path+": exit status 1: "+
+						rescue.CheckDir+"/"+pendingJob+netplan.Dir+"/osapi-dns.yaml:1:1: refused key",
 				)
 				s.False(j.Began())
 			},
@@ -825,7 +825,7 @@ func (s *DebianPublicTestSuite) TestRemove() {
 				s.True(changed)
 				c, _ := j.Store.Get(pendingJob)
 				s.Equal("delete "+path, c.Summary)
-				s.Equal([]rescue.File{{Path: path, Existed: true, Mode: 0o600}}, c.Files)
+				s.Equal([]rescue.File{{Path: path, Existed: true}}, c.Files)
 			},
 		},
 		{

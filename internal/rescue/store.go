@@ -30,7 +30,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -51,7 +50,7 @@ const (
 	announcedFile  = "announced"
 	handledFile    = "handled"
 	outcomeFile    = "rolled-back.json"
-	oldDir         = "old"
+	beforeDir      = "before"
 	followersDir   = "followers"
 	stateName      = "state"
 	confirmSuffix  = ".confirm"
@@ -103,7 +102,15 @@ type rescuer struct {
 	check func(root string) []string
 	// extension is the suffix of the config files that a check copies.
 	extension string
+	// files is the pattern of the names in configDir that osapi writes, and
+	// thus the only files that a rescue puts back.
+	files string
 }
+
+// NetplanFiles is the pattern of the netplan files that osapi writes in
+// /etc/netplan. The netplan behavior declares its writes with it, and the
+// rescue puts back only the files that match it.
+const NetplanFiles = "osapi-*.yaml"
 
 // rescuers is the rescue of each behavior. netplan apply --state deletes
 // each virtual interface that the tried config defines and the restored one
@@ -116,6 +123,7 @@ var rescuers = map[string]rescuer{
 			return []string{"netplan", "apply", "--state", stateDir}
 		},
 		extension: ".yaml",
+		files:     NetplanFiles,
 		check: func(root string) []string {
 			return []string{"netplan", "generate", "--root-dir", root}
 		},
@@ -142,7 +150,10 @@ type Store struct {
 	fs  avfs.VFS
 	run Runner
 	dir string
-	now func() time.Time
+	// rescueRoot is RescueDir, or another directory in tests on a real
+	// filesystem.
+	rescueRoot string
+	now        func() time.Time
 	// onStep is a hook of tests: it runs before each component of a read of the
 	// snapshot is opened.
 	onStep func(string)
@@ -165,7 +176,7 @@ func NewAt(
 	dir string,
 	now func() time.Time,
 ) *Store {
-	return &Store{fs: vfs, run: run, dir: dir, now: now}
+	return &Store{fs: vfs, run: run, dir: dir, rescueRoot: RescueDir, now: now}
 }
 
 // Now is the time of the store's clock.
@@ -187,16 +198,15 @@ func Unit(
 	return TemplateUnit + job + ".service"
 }
 
-// Begin writes the snapshot of c, with the old content of each file that
-// existed, and starts the rescue unit of the job, which rolls the change
-// back at c.RescueAt. The unit is Type=notify: systemctl start returns when
-// the unit loaded and checked the job, so a unit that ends at once fails
-// the start. When the unit does not start, the snapshot is removed and the
-// change must not be made.
+// Begin writes the snapshot of c and starts the rescue unit of the job, which
+// rolls the change back at c.RescueAt. The unit is Type=notify: systemctl
+// start returns when the unit loaded and checked the job, and kept its own
+// copy of the files that the rescue puts back, so a unit that ends at once
+// fails the start. When the unit does not start, the snapshot is removed and
+// the change must not be made.
 func (s *Store) Begin(
 	ctx context.Context,
 	c Change,
-	old map[string][]byte,
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracer, "pending.begin",
 		attribute.String("osapi.job.id", c.JobID),
@@ -212,13 +222,8 @@ func (s *Store) Begin(
 		c.Requester = behavior.RequesterOf(ctx)
 	}
 	p := s.path(c.JobID, "")
-	if err := s.fs.MkdirAll(filepath.Join(p, oldDir), 0o700); err != nil {
+	if err := s.fs.MkdirAll(p, 0o700); err != nil {
 		return fmt.Errorf("make the snapshot of %s: %w", c.JobID, err)
-	}
-	if err := s.writeOld(p, c.Files, old, 0); err != nil {
-		_ = s.fs.RemoveAll(p)
-
-		return err
 	}
 	if err := s.writeJSON(filepath.Join(p, changeFile), c); err != nil {
 		_ = s.fs.RemoveAll(p)
@@ -240,7 +245,6 @@ func (s *Store) Extend(
 	ctx context.Context,
 	job string,
 	files []File,
-	old map[string][]byte,
 ) (err error) {
 	_, span := opspan.Start(ctx, tracer, "pending.extend", attribute.String("osapi.job.id", job))
 	defer func() { _ = opspan.End(span, err) }()
@@ -248,9 +252,6 @@ func (s *Store) Extend(
 	p := s.path(job, "")
 	c, err := s.readChange(p)
 	if err != nil {
-		return err
-	}
-	if err := s.writeOld(p, files, old, len(c.Files)); err != nil {
 		return err
 	}
 	c.Files = append(c.Files, files...)
@@ -456,7 +457,9 @@ func (s *Store) Rescue(
 
 // RescueWhenDue waits until the rescue time of the change of job, then rolls
 // it back, as the rescue unit of the job does. ready is called when the job
-// is loaded and checked, which is when the unit tells systemd that it runs.
+// is loaded and checked, and the unit kept its own copy of the files that a
+// rescue puts back, which is when the unit tells systemd that it runs: the
+// agent changes the files only after that.
 // It does not stop the unit, which is the process that runs it. A change
 // that Abort asked to roll back at once is rolled back at once. A rescue that
 // an earlier run left half done is finished first, with no wait. It gives
@@ -482,8 +485,12 @@ func (s *Store) RescueWhenDue(
 	if err != nil {
 		return false, err
 	}
-	if _, ok := rescuers[c.Behavior]; !ok {
+	r, ok := rescuers[c.Behavior]
+	if !ok {
 		return false, fmt.Errorf("behavior %q has no rescue", c.Behavior)
+	}
+	if err := s.keepBefore(r, job); err != nil {
+		return false, err
 	}
 	ready()
 	reason := ""
@@ -784,7 +791,7 @@ func (s *Store) outcome(
 func (s *Store) rescueDir(
 	job string,
 ) string {
-	return filepath.Join(RescueDir, job)
+	return filepath.Join(s.rescueRoot, job)
 }
 
 // finish runs the rescue of the change in p, the snapshot that Rescue renamed
@@ -805,7 +812,7 @@ func (s *Store) finish(
 	defer func() { _ = opspan.End(span, err) }()
 
 	root := s.rescueDir(job)
-	if err := s.makeDir(RescueDir); err != nil {
+	if err := s.makeDir(s.rescueRoot); err != nil {
 		return Outcome{}, err
 	}
 	s.prune()
@@ -818,13 +825,10 @@ func (s *Store) finish(
 	if err == nil {
 		c, err = s.readChange(p)
 	}
-	if err == nil {
-		err = s.requireDir(filepath.Join(p, oldDir))
-	}
 	if err != nil {
 		o.Errors = append(o.Errors, err.Error())
 	} else {
-		o.Errors = append(o.Errors, s.rollBack(ctx, p, root, c)...)
+		o.Errors = append(o.Errors, s.rollBack(ctx, root, c)...)
 	}
 	if err := s.writeRoot(filepath.Join(root, outcomeFile), o); err != nil {
 		return o, err
@@ -841,7 +845,6 @@ func (s *Store) finish(
 // step that failed.
 func (s *Store) rollBack(
 	ctx context.Context,
-	p string,
 	root string,
 	c Change,
 ) []string {
@@ -854,8 +857,13 @@ func (s *Store) rollBack(
 	if err := s.keepTried(r, root); err != nil {
 		errs = append(errs, err.Error())
 	}
-	for i, f := range c.Files {
-		if err := s.restore(ctx, p, i, r.configDir, f); err != nil {
+	seen := map[string]bool{}
+	for _, f := range c.Files {
+		if seen[f.Path] {
+			continue
+		}
+		seen[f.Path] = true
+		if err := s.restore(ctx, r, root, f.Path); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
@@ -893,9 +901,10 @@ func (s *Store) requireDir(
 }
 
 // prune removes the directory of each rescue that the agent has forgotten: the
-// agent keeps <job>.rescue or <job>.rolled-back until it reported the rescue.
+// agent keeps <job> while the change is pending or confirming, and
+// <job>.rescue or <job>.rolled-back until it reported the rescue.
 func (s *Store) prune() {
-	entries, err := s.fs.ReadDir(RescueDir)
+	entries, err := s.fs.ReadDir(s.rescueRoot)
 	if err != nil {
 		return
 	}
@@ -905,13 +914,13 @@ func (s *Store) prune() {
 			continue
 		}
 		kept := false
-		for _, suffix := range []string{rescueSuffix, rolledBackName} {
+		for _, suffix := range []string{"", confirmSuffix, rescueSuffix, rolledBackName} {
 			if _, err := s.fs.Lstat(s.path(job, suffix)); err == nil {
 				kept = true
 			}
 		}
 		if !kept {
-			_ = s.fs.RemoveAll(filepath.Join(RescueDir, job))
+			_ = s.fs.RemoveAll(filepath.Join(s.rescueRoot, job))
 		}
 	}
 }
@@ -961,41 +970,128 @@ func (s *Store) readRegular(
 	return io.ReadAll(io.LimitReader(f, maxFile))
 }
 
-// restore puts back file i of the snapshot in p: its old content, or no
-// file when it did not exist.
+// restore puts back path from the copy that the rescue unit kept in root
+// before the change: its content and mode, or no file when the copy has none.
+// The snapshot of the agent gives only which files the change touched, and
+// confine keeps those to the files that osapi writes.
 func (s *Store) restore(
 	ctx context.Context,
-	p string,
-	i int,
-	configDir string,
-	f File,
+	r rescuer,
+	root string,
+	path string,
 ) error {
-	if err := s.confine(configDir, f.Path); err != nil {
+	if err := s.confine(r, path); err != nil {
 		return err
 	}
-	if !f.Existed {
+	before := filepath.Join(root, beforeDir)
+	if err := s.requireDir(before); err != nil {
+		return fmt.Errorf("put back %s: no copy from before the change: %w", path, err)
+	}
+	kept := filepath.Join(before, filepath.Base(path))
+	info, err := s.fs.Lstat(kept)
+	if errors.Is(err, fs.ErrNotExist) {
 		if err := atomicfile.Remove(
 			ctx,
 			s.fs,
-			f.Path,
+			path,
 		); err != nil &&
 			!errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("remove %s: %w", f.Path, err)
+			return fmt.Errorf("remove %s: %w", path, err)
 		}
 
 		return nil
 	}
-	content, err := s.readRegular(filepath.Join(p, oldDir, strconv.Itoa(i)))
-	if err != nil {
-		return fmt.Errorf("read the old content of %s: %w", f.Path, err)
+	if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("put back %s: the copy is not a regular file", path)
 	}
-	// The mode comes from the snapshot: a config file is not wider than 0600.
-	mode := fs.FileMode(f.Mode).Perm() & 0o600
+	content, err := s.fs.ReadFile(kept)
+	if err != nil {
+		return fmt.Errorf("put back %s: %w", path, err)
+	}
+	if err := atomicfile.Write(ctx, s.fs, path, content, info.Mode().Perm()); err != nil {
+		return fmt.Errorf("put back %s: %w", path, err)
+	}
+
+	return nil
+}
+
+// keepBefore copies each file of r that osapi writes, as it is before the
+// change of job, in the directory of the rescue, which root owns: the
+// rescue puts back from this copy only. It copies once: a unit that starts
+// again keeps the first copy. A config directory that is a link, or a file
+// that osapi writes that is a link or not a regular file, refuses the
+// change. No config directory is a copy with no file.
+func (s *Store) keepBefore(
+	r rescuer,
+	job string,
+) error {
+	root := s.rescueDir(job)
+	if err := s.makeDir(s.rescueRoot); err != nil {
+		return err
+	}
+	if err := s.makeDir(root); err != nil {
+		return err
+	}
+	final := filepath.Join(root, beforeDir)
+	if _, err := s.fs.Lstat(final); err == nil {
+		return s.requireDir(final)
+	}
+	var entries []fs.DirEntry
+	if _, err := s.fs.Lstat(r.configDir); !errors.Is(err, fs.ErrNotExist) {
+		if err := s.requireDir(r.configDir); err != nil {
+			return err
+		}
+		if entries, err = s.fs.ReadDir(r.configDir); err != nil {
+			return fmt.Errorf("keep the config before the change: %w", err)
+		}
+	}
+	tmp := final + ".partial"
+	if err := s.fs.RemoveAll(tmp); err != nil {
+		return fmt.Errorf("keep the config before the change: %w", err)
+	}
+	if err := s.fs.MkdirAll(tmp, 0o700); err != nil {
+		return fmt.Errorf("keep the config before the change: %w", err)
+	}
+	for _, e := range entries {
+		if ok, _ := filepath.Match(r.files, e.Name()); !ok {
+			continue
+		}
+		if err := s.keepFile(r, e.Name(), tmp); err != nil {
+			return err
+		}
+	}
+	if err := s.fs.Rename(tmp, final); err != nil {
+		return fmt.Errorf("keep the config before the change: %w", err)
+	}
+
+	return nil
+}
+
+// keepFile copies the file name of the config directory of r into dir, with
+// its mode cut to 0600, or 0600 when it has no bit of its owner.
+func (s *Store) keepFile(
+	r rescuer,
+	name string,
+	dir string,
+) error {
+	path := filepath.Join(r.configDir, name)
+	info, err := s.fs.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("keep %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("refuse %s: not a regular file", path)
+	}
+	content, err := s.fs.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("keep %s: %w", path, err)
+	}
+	mode := info.Mode().Perm() & 0o600
 	if mode == 0 {
 		mode = 0o600
 	}
-	if err := atomicfile.Write(ctx, s.fs, f.Path, content, mode); err != nil {
-		return fmt.Errorf("put back %s: %w", f.Path, err)
+	if err := s.fs.WriteFile(filepath.Join(dir, name), content, mode); err != nil {
+		return fmt.Errorf("keep %s: %w", path, err)
 	}
 
 	return nil
@@ -1003,20 +1099,25 @@ func (s *Store) restore(
 
 // confine refuses a path that the rescue, which runs as root, must not
 // write for a behavior: the snapshot belongs to the agent, which is the less
-// trusted user, so the path in it is not trusted. The path must be clean and
-// directly in configDir, the directory must not be a link, and the file must
-// be a regular file or not exist. Nothing here follows a link.
+// trusted user, so the path in it is not trusted. The path must be clean,
+// directly in the config directory of r, with a name that matches the files
+// that osapi writes; the directory must not be a link, and the file must be
+// a regular file or not exist. Nothing here follows a link.
 func (s *Store) confine(
-	configDir string,
+	r rescuer,
 	path string,
 ) error {
-	if path != filepath.Clean(path) || filepath.Dir(path) != configDir ||
-		filepath.Base(path) == "." || filepath.Base(path) == ".." {
-		return fmt.Errorf("refuse %s: not a file directly in %s", path, configDir)
+	base := filepath.Base(path)
+	if path != filepath.Clean(path) || filepath.Dir(path) != r.configDir ||
+		base == "." || base == ".." {
+		return fmt.Errorf("refuse %s: not a file directly in %s", path, r.configDir)
 	}
-	dir, err := s.fs.Lstat(configDir)
+	if ok, _ := filepath.Match(r.files, base); !ok {
+		return fmt.Errorf("refuse %s: not a file that osapi writes (%s)", path, r.files)
+	}
+	dir, err := s.fs.Lstat(r.configDir)
 	if err != nil || !dir.IsDir() {
-		return fmt.Errorf("refuse %s: %s is not a directory", path, configDir)
+		return fmt.Errorf("refuse %s: %s is not a directory", path, r.configDir)
 	}
 	info, err := s.fs.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -1079,25 +1180,6 @@ func (s *Store) disarm(
 	job string,
 ) {
 	_, _ = s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"stop", Unit(job)})
-}
-
-func (s *Store) writeOld(
-	p string,
-	files []File,
-	old map[string][]byte,
-	base int,
-) error {
-	for i, f := range files {
-		if !f.Existed {
-			continue
-		}
-		name := filepath.Join(p, oldDir, strconv.Itoa(base+i))
-		if err := s.fs.WriteFile(name, old[f.Path], 0o600); err != nil {
-			return fmt.Errorf("keep the old content of %s: %w", f.Path, err)
-		}
-	}
-
-	return nil
 }
 
 func (s *Store) writeJSON(
@@ -1271,7 +1353,7 @@ func (s *Store) RunCheck(
 	if !ok {
 		return fmt.Errorf("behavior %q has no check", req.Behavior)
 	}
-	if err := s.confine(r.configDir, req.Path); err != nil {
+	if err := s.confine(r, req.Path); err != nil {
 		return err
 	}
 	tree := filepath.Join(CheckDir, job)
@@ -1322,8 +1404,11 @@ func (s *Store) RunCheck(
 	if runErr == nil {
 		return nil
 	}
-	// The agent gets the output of a check that failed, in at most maxOutput
-	// bytes, in a file that it can read and cannot write.
+	// The agent gets the lines of the output of a check that failed that
+	// name a file that osapi writes, in at most maxOutput bytes, in a file
+	// that it can read and cannot write. The other lines can quote the files
+	// of the host, which the agent cannot read.
+	out = checkLines(r, out)
 	if len(out) > maxOutput {
 		out = out[:maxOutput] + "\n[output cut]"
 	}
@@ -1333,6 +1418,51 @@ func (s *Store) RunCheck(
 	}
 
 	return fmt.Errorf("%s: %w", strings.Join(argv, " "), withOutput(runErr, out))
+}
+
+// noCheckLines is the output that the agent gets for a check that failed
+// when no line of the output names a file that osapi writes.
+const noCheckLines = "netplan refused the config; its output names no file that osapi writes"
+
+// checkLines keeps the lines of out that name a file of r that osapi
+// writes, such as .../etc/netplan/osapi-dns.yaml:3:5: Error ..., or gives
+// noCheckLines.
+func checkLines(
+	r rescuer,
+	out string,
+) string {
+	var kept []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if namesFile(r, line) {
+			kept = append(kept, line)
+		}
+	}
+	if len(kept) == 0 {
+		return noCheckLines
+	}
+
+	return strings.Join(kept, "\n")
+}
+
+// namesFile is whether line starts with the path of a file of r that osapi
+// writes, as netplan starts each error, such as
+// <tree>/etc/netplan/osapi-dns.yaml:3:5: Error .... The path can be in the
+// tree of the check.
+func namesFile(
+	r rescuer,
+	line string,
+) bool {
+	head, _, found := strings.Cut(line, ":")
+	if !found || !strings.HasPrefix(head, "/") || strings.ContainsAny(head, " \t") {
+		return false
+	}
+	dir := filepath.Dir(head)
+	if dir != r.configDir && !strings.HasSuffix(dir, r.configDir) {
+		return false
+	}
+	ok, _ := filepath.Match(r.files, filepath.Base(head))
+
+	return ok
 }
 
 // pruneChecks removes the output of each check that the agent has read: the

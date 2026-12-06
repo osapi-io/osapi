@@ -41,12 +41,10 @@ const DefaultDelay = 90 * time.Second
 type File struct {
 	// Path is the file.
 	Path string `json:"path"`
-	// Existed is whether the file was there before the change. The rescue
-	// puts back the old content of a file that existed, and removes one
-	// that did not.
+	// Existed is whether the file was there before the change, which the
+	// list of pending changes shows. The rescue does not read it: it puts
+	// back the copy that its unit kept.
 	Existed bool `json:"existed"`
-	// Mode is the permission bits of the file that existed.
-	Mode uint32 `json:"mode,omitempty"`
 }
 
 // Change is a pending change, as its change.json holds it.

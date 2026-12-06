@@ -79,10 +79,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Relaxes(behavior.ProtectKernelTunables),
 	behavior.Runs("netplan", "ip"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(Dir+"/osapi-*.yaml"),
+	behavior.Writes(Dir+"/"+rescue.NetplanFiles),
 	// Root writes the netplan files, through these steps, for netplan and
 	// for each behavior that uses it.
-	behavior.Options(managedfile.Steps(false, Dir+"/osapi-*.yaml")...),
+	behavior.Options(managedfile.Steps(false, Dir+"/"+rescue.NetplanFiles)...),
 	behavior.Write("update", Update).
 		Describe("Write a netplan file, validate it and apply it").
 		Explain("Writes the file with mode 0600, validates the whole config with netplan "+
