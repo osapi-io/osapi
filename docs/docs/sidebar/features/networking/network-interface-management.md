@@ -103,8 +103,9 @@ back, the repeat fails with `rolled_back`. A different change fails with the job
 that holds the file and the time of its rescue. Send it again after the confirm
 or the rescue.
 
-When the agent is not root, it needs three sudo rules for the rescue and check
-units: see [Agent hardening](../../operate/secure/agent-hardening.md).
+The agent starts and stops the rescue and check units through the root broker,
+as declared calls of netplan: see
+[Agent hardening](../../operate/secure/agent-hardening.md).
 
 ### DNS delete
 

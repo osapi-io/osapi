@@ -41,8 +41,9 @@ graph TD
 - **Platforms.** For each platform, for example Debian, the definition tells how
   to make the provider that does the work. On a platform that the behavior does
   not declare, its methods report `skipped`. They do not fail.
-- **The programs that it runs with sudo.** The preflight of the agent checks
-  them.
+- **The programs that it runs as root.** Each one has the exact shape of its
+  arguments, or runs in a privileged step. The root broker runs only these, for
+  a behavior that the admin enabled on the host.
 - **Examples and refusals.** An example is a sample call with the changes that
   it makes on the host. A refusal is a call that the method rejects. osapi makes
   the docs pages and the tests from them.

@@ -74,9 +74,8 @@ these steps:
    and it can change.
 1. It makes or loads its key pair and **enrolls** with the controller. It waits
    until an administrator accepts it.
-1. If privilege escalation is on, it runs a **preflight**. If sudo needs a
-   password, the agent stops. The agent shows a warning for each installed
-   program that has no sudo rule, and for each missing capability.
+1. It runs a **preflight**. A group that gives root, or a capability, stops the
+   agent. A root broker that does not answer gives a warning.
 1. It makes the **provider** for each behavior and domain on its platform. It
    writes to the log the behaviors that its platform does not support.
 1. It subscribes to the job subjects for its machine ID, for `_any`, for `_all`
@@ -91,20 +90,22 @@ While the agent runs, it does these tasks:
 - It examines its conditions, for example disk pressure and memory pressure.
 - It runs up to `agent.max_jobs` jobs at the same time.
 
-By default, the agent runs as a user without privileges. An operation that
-changes the host then fails with a permission error. The operation does not do
-something that you do not expect. To let the agent change the host, run it as
-root, or enable `agent.privilege_escalation`. Privilege escalation runs only the
-writes through sudo, with a fixed sudoers drop-in.
-[Agent hardening](../operate/secure/agent-hardening.md) gives the entries.
+The agent runs as the `osapi` user, without privileges, and never as root. An
+operation that needs root goes to the **root broker**,
+`osapi agent privileged serve`, on a Unix socket. The broker runs only the calls
+and the steps that a behavior declares, for a behavior that the admin enabled on
+the host. An operation of a behavior that is not enabled fails, and does not do
+something that you do not expect.
+[Agent hardening](../operate/secure/agent-hardening.md) tells how to enable a
+behavior.
 
 ## What each process needs
 
-| Process     | Listens on                            | Needs on the host                               | Keeps state in                 |
-| ----------- | ------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| NATS server | 4222, and a metrics port              | A directory for JetStream                       | JetStream                      |
-| Controller  | 8080 for the API and UI, 9090 metrics | No privileges                                   | NATS                           |
-| Agent       | A metrics port, when it is enabled    | Root, or sudo for the writes that you configure | NATS, and the files it manages |
+| Process     | Listens on                            | Needs on the host                                  | Keeps state in                 |
+| ----------- | ------------------------------------- | -------------------------------------------------- | ------------------------------ |
+| NATS server | 4222, and a metrics port              | A directory for JetStream                          | JetStream                      |
+| Controller  | 8080 for the API and UI, 9090 metrics | No privileges                                      | NATS                           |
+| Agent       | A metrics port, when it is enabled    | The root broker, for the behaviors that you enable | NATS, and the files it manages |
 
 ## Built on
 

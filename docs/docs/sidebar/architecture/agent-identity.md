@@ -85,7 +85,7 @@ with no administrator. A join token also admits at once
 ([Join with a token](#join-with-a-token)).
 
 1. **The agent makes its keys.** When the agent starts for the first time, it
-   makes two keys in `agent.pki.key_dir` (`/etc/osapi/pki/agent` by default):
+   makes two keys in `agent.pki.key_dir` (`/var/lib/osapi/pki` by default):
 
    | File         | Mode | Key                                                      |
    | ------------ | ---- | -------------------------------------------------------- |
@@ -103,7 +103,7 @@ with no administrator. A join token also admits at once
    that is not a P-256 key. It writes the error to the log and stops. A new key
    is not the key that the controller accepted. Thus a host with a replaced key
    gets no work until you enroll it again. If you change the user of the agent,
-   also change the owner of the directory (`chown -R osapi /etc/osapi/pki`).
+   also change the owner of the directory (`chown -R osapi /var/lib/osapi/pki`).
 
 1. **The agent sends an enrollment request.** It publishes a request to the
    controller through NATS. The request has its machine ID, hostname, the two
@@ -457,7 +457,7 @@ check refuses a key that it does not know. Do these steps in this order:
 1. Upgrade the controller. It makes its key pair in `controller.pki.key_dir` at
    its first start, and signs each job from then on.
 1. Upgrade each agent. At its first start, the agent makes its keys in
-   `agent.pki.key_dir` (`/etc/osapi/pki/agent` by default), and asks to join. It
+   `agent.pki.key_dir` (`/var/lib/osapi/pki` by default), and asks to join. It
    takes no job until the controller admits it.
 1. Admit each agent: read `osapi client admission list --state pending`, and
    admit each machine with the fingerprint that `osapi pki key get --name agent`
@@ -478,9 +478,9 @@ that host and no job ran. An agent admitted before then still reads its
 
 <!-- osapi:config agent.pki -->
 
-| Key                 | Type   | Default                | Environment               | Description                        |
-| ------------------- | ------ | ---------------------- | ------------------------- | ---------------------------------- |
-| `agent.pki.key_dir` | string | `/etc/osapi/pki/agent` | `OSAPI_AGENT_PKI_KEY_DIR` | Directory of the agent's key pair. |
+| Key                 | Type   | Default              | Environment               | Description                        |
+| ------------------- | ------ | -------------------- | ------------------------- | ---------------------------------- |
+| `agent.pki.key_dir` | string | `/var/lib/osapi/pki` | `OSAPI_AGENT_PKI_KEY_DIR` | Directory of the agent's key pair. |
 
 <!-- /osapi:config -->
 

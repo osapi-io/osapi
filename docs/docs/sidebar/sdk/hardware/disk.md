@@ -30,7 +30,9 @@ bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their
 sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on
 Linux, and apfs and hfs on macOS. Network and special filesystems are left out.
 A device that is mounted at more than one path, such as a btrfs filesystem with
-a subvolume at / and at /home, is one disk, at its shortest path.
+a subvolume at / and at /home, is one disk, at its shortest path. A read in
+part, such as a btrfs allocation that the agent cannot read, keeps the
+filesystems and gives the parts that failed as warnings.
 
 It sends `GET /api/node/{hostname}/disk`, and needs the permission `disk:read`.
 
@@ -63,6 +65,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
 | `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
 
 ### RowStatus
 

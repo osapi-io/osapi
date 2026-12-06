@@ -130,8 +130,8 @@ of its own. Only other behaviors call it, on the same host and in the same job.
 ### 8. Safe by default
 
 Each method has a permission. Each request is in the audit log. A secret input
-never goes to a log or a trace. When the agent starts, it checks that it can run
-what each behavior declares it runs with sudo.
+never goes to a log or a trace. The agent never runs as root. A root broker runs
+only what each behavior declares, for the behaviors that the admin enabled.
 
 ### 9. One host or the fleet
 

@@ -27,9 +27,9 @@ func (s *PowerService) Reboot(
 
 Reboot the host.
 
-Runs shutdown -r -- +N, with N the delay in whole minutes and at least one, so
-the agent can answer before the host goes down. A message goes to the logged-in
-users. Each run changes the host.
+Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the
+delay in whole minutes and at least one, so the agent can answer before the host
+goes down. A message goes to the logged-in users. Each run changes the host.
 
 It sends `POST /api/node/{hostname}/power/reboot`, and needs the permission
 `power:execute`.
@@ -63,9 +63,9 @@ func (s *PowerService) Shutdown(
 
 Shut the host down.
 
-Runs shutdown -h -- +N, with N the delay in whole minutes and at least one, so
-the agent can answer before the host goes down. A message goes to the logged-in
-users. Each run changes the host.
+Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the
+delay in whole minutes and at least one, so the agent can answer before the host
+goes down. A message goes to the logged-in users. Each run changes the host.
 
 It sends `POST /api/node/{hostname}/power/shutdown`, and needs the permission
 `power:execute`.
@@ -96,7 +96,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field     | Type     | Description                                                                  |
 | --------- | -------- | ---------------------------------------------------------------------------- |
 | `Delay`   | `int`    | Seconds before the host goes down. It rounds to whole minutes, at least one. |
-| `Message` | `string` | A message to the logged-in users first.                                      |
+| `Message` | `string` | A message to the logged-in users first, at most 255 bytes.                   |
 
 ### PowerResult
 
@@ -114,7 +114,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field     | Type     | Description                                                                  |
 | --------- | -------- | ---------------------------------------------------------------------------- |
 | `Delay`   | `int`    | Seconds before the host goes down. It rounds to whole minutes, at least one. |
-| `Message` | `string` | A message to the logged-in users first.                                      |
+| `Message` | `string` | A message to the logged-in users first, at most 255 bytes.                   |
 
 ### RowStatus
 

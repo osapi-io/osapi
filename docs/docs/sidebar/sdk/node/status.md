@@ -63,10 +63,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### Entry
 
-| Field     | Type     | Description                                            |
-| --------- | -------- | ------------------------------------------------------ |
-| `Seconds` | `int`    | How long the host has run, in seconds.                 |
-| `Uptime`  | `string` | How long the host has run, in days, hours and minutes. |
+| Field      | Type       | Description                                                        |
+| ---------- | ---------- | ------------------------------------------------------------------ |
+| `Seconds`  | `int`      | How long the host has run, in seconds.                             |
+| `Uptime`   | `string`   | How long the host has run, in days, hours and minutes.             |
+| `Warnings` | `[]string` | The parts of the read that failed, when the host was read in part. |
 
 ### Release
 

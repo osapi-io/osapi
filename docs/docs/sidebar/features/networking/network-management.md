@@ -56,17 +56,10 @@ the loss, and the round-trip times. A host that does not answer is 100% loss,
 not an error. Ping changes nothing on the host, so it reports `changed: false`.
 On macOS it runs `ping6` for an IPv6 address.
 
-On Linux, the `ping` of iputils sends on an ICMP datagram socket, also when the
-agent runs as root. The kernel permits this only for the groups in
-`net.ipv4.ping_group_range`. If the group of the agent is not in the range, the
-ping fails. On Debian, Ubuntu and Fedora, systemd permits each group; the
-default of the kernel permits none.
-[Agent hardening](../../operate/secure/agent-hardening.md#kernel-settings) tells
-more. To permit each group:
-
-```bash
-sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
-```
+On Linux, `ping` runs as root through the root broker, with only `CAP_NET_RAW`,
+because the agent has no raw socket. Enable `connectivity` for the broker on
+each Linux host that pings.
+[Agent hardening](../../operate/secure/agent-hardening.md#ping) tells more.
 
 `ping` sends three packets, one a second, and waits two seconds after the last,
 about four seconds in all. A reply that does not come back in that time is loss,

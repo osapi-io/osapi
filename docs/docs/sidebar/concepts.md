@@ -94,9 +94,9 @@ of the docs. Refer to [Working with an agent](agents.md).
 
 ## Least privilege
 
-The goal is that the agent never runs as root. Each behavior declares the steps
-that need root. An admin installs a sudoers file for each behavior that the host
-needs. The agent never writes its own grants.
+The agent never runs as root. Each behavior declares the calls and the steps
+that need root. A root broker on the host runs them, and only for the behaviors
+that an admin enabled there. The agent cannot change that list.
 
 Parts of this are built. Command exec and docker exec are off until you set
 `agent.command.enabled: true`. The other parts are in

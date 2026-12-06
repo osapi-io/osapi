@@ -990,6 +990,9 @@ to make the change. The page behind each link gives the reason.
   that comes after the handler. GHSA-7fjw-v3g9-326g was the result of this
   error.
   [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/providers.md)
+- **Declare each command line that runs as root.** `osapi dsl behavior spec get`
+  has the rule, under "Root" and "Privileged".
+  [Why](https://github.com/osapi-io/specs/blob/main/components/osapi/least-privilege.md)
 - **Send a secret to a command through stdin, never through an argument.** Use
   `RunPrivilegedCmdWithStdin`. The logs record arguments, and the process table
   shows them. GHSA-6gc6-px2x-q95j was the result of this error.

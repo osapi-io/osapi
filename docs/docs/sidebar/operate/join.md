@@ -54,12 +54,10 @@ the file has priority over a label of the token with the same key.
 
 ### 3. Start the agent
 
-The agent keeps its keys in `agent.pki.key_dir`, `/etc/osapi/pki` by default.
-Thus it runs as root, or as a user that owns that directory.
-
-```bash
-sudo osapi agent start
-```
+Install the agent as a service, as in
+[Run the agent as a service](#run-the-agent-as-a-service). The agent runs as the
+`osapi` user, and keeps its keys in `agent.pki.key_dir`, `/var/lib/osapi/pki` by
+default.
 
 At its first start, the agent:
 
@@ -107,77 +105,49 @@ this directory: without it, the host has no key that the controller admitted.
 
 ## Run the agent as a service
 
-One command, as root, writes the config with the join string, installs the
-service and starts it, then waits up to a minute for the join:
+One command, as root, makes the agent's user, writes the config with the join
+string, installs the agent and its root broker as services and starts them, then
+waits up to a minute for the join:
 
 ```bash
-sudo osapi agent service install --join '<the join string>' --labels group=web
-sudo osapi agent service uninstall            # stop it and remove the service
+sudo osapi agent service install --join '<the join string>' --labels group=web --privileged sysctl,hostname
+sudo osapi agent service uninstall            # stop them and remove the services
 sudo osapi agent service uninstall --purge    # also the config and the keys
 ```
 
-It writes `/etc/osapi/osapi.yaml` (mode 0600) and a systemd unit on Linux, or a
-launch daemon on macOS, as below. It does not replace a config that exists,
-unless `--force`. To write them yourself, install the binary in
-`/usr/local/bin`, then add one of these.
+`--privileged` names the behaviors whose work the root broker runs. Change the
+list later with `osapi agent privileged enable` and `disable`.
+[Agent hardening](secure/agent-hardening.md#enable-a-behavior) tells more.
 
-On Linux, `/etc/systemd/system/osapi-agent.service`:
+The command does these steps. A second run changes nothing:
 
-```ini
-[Unit]
-Description=osapi agent
-After=network-online.target
-Wants=network-online.target
+1. It makes the `osapi` user and the `osapi-admin` group, when the host does not
+   have them. On macOS, it makes `_osapi` and `_osapi-admin` with `dscl`.
+1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user.
+   It does not replace a config that exists, unless `--force`.
+1. It makes the key directory, owned by the agent's user and the admin group,
+   with mode 2750. The admin group reads the public files, and only the agent
+   reads its private keys.
+1. It writes the enabled list, `/etc/osapi-privileged/enabled`.
+1. On Linux, it writes three units in `/etc/systemd/system` and starts them:
+   `osapi-agent.service`, which runs the agent as `osapi` in
+   [its sandbox](secure/agent-hardening.md#the-agents-unit),
+   `osapi-privileged.socket` and `osapi-privileged@.service`, the root broker.
+1. On macOS, it writes two launch daemons in `/Library/LaunchDaemons`:
+   `io.osapi.agent`, which runs the agent as `_osapi`, and
+   `io.osapi.privileged`, the root broker. The keys go in
+   `/Library/Application Support/osapi/agent/pki`, and the log in
+   `/var/log/osapi/agent.log`.
 
-[Service]
-ExecStart=/usr/local/bin/osapi agent start
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl enable --now osapi-agent
-systemctl status osapi-agent
-```
-
-On macOS, `/Library/LaunchDaemons/io.osapi.agent.plist`. A launch daemon runs as
-root, at boot:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>io.osapi.agent</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/usr/local/bin/osapi</string>
-    <string>agent</string>
-    <string>start</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>KeepAlive</key>
-  <true/>
-  <key>StandardOutPath</key>
-  <string>/var/log/osapi-agent.log</string>
-  <key>StandardErrorPath</key>
-  <string>/var/log/osapi-agent.log</string>
-</dict>
-</plist>
-```
+To see the state of the services:
 
 ```bash
-sudo launchctl bootstrap system /Library/LaunchDaemons/io.osapi.agent.plist
-sudo launchctl print system/io.osapi.agent
+systemctl status osapi-agent osapi-privileged.socket
+sudo launchctl print system/io.osapi.agent          # on macOS
 ```
 
-To run the agent as a user that is not root, with sudo for each write, use the
-unit of [Agent hardening](secure/agent-hardening.md#systemd-unit-file).
+Do not run the agent as root. The agent never needs root: the broker does each
+operation that needs it.
 
 ## Admit each host by hand
 

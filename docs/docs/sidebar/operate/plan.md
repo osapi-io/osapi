@@ -15,9 +15,10 @@ decision about where each process runs, and which NATS server they share.
 | Agent      | `osapi agent start`      | 9091 for metrics only              | NATS           |
 
 Each port serves TLS by default, with a self-signed certificate that the process
-makes at its first start in its key directory, `/etc/osapi/pki`. A certificate
-of your own, as `cert_file`, replaces it. A metrics server serves HTTPS too:
-give your Prometheus the certificate, `controller-metrics.crt`,
+makes at its first start in its key directory: `/etc/osapi/pki` for the
+controller and the NATS server, `/var/lib/osapi/pki` for the agent. A
+certificate of your own, as `cert_file`, replaces it. A metrics server serves
+HTTPS too: give your Prometheus the certificate, `controller-metrics.crt`,
 `agent-metrics.crt` or `nats-metrics.crt`, as its CA.
 
 osapi's NATS server runs in operator mode by default, with credentials that it

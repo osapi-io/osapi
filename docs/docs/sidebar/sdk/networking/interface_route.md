@@ -202,6 +202,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Proto`       | `string`    | Where the route came from, such as kernel, dhcp or static; empty on macOS.                                                                                                                                               |
 | `Scope`       | `string`    | The scope, such as link; empty for a global route.                                                                                                                                                                       |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| `Warnings`    | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
 
 ### InterfaceRouteResult
 

@@ -29,7 +29,9 @@ func (s *PackageService) List(
 List the packages installed on the host.
 
 Lists each installed package with its version: dpkg on the Debian family, rpm on
-the other Linux families, and Homebrew on macOS.
+the other Linux families, and Homebrew on macOS. A read in part, such as the
+formulae with a cask list that brew refused, keeps each package that it read and
+gives each the parts that failed as warnings; a read with no package fails.
 
 It sends `GET /api/node/{hostname}/package`, and needs the permission
 `package:read`.
@@ -153,6 +155,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Size`         | `int64`     | Its installed size in bytes.                                                                                                                                                                                             |
 | `Status`       | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 | `Version`      | `string`    | The installed version.                                                                                                                                                                                                   |
+| `Warnings`     | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
 
 ### PackageResult
 
