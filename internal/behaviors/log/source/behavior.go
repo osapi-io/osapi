@@ -30,8 +30,7 @@ import (
 
 // Behavior is the sources of the systemd journal, under the log: each
 // syslog identifier that has an entry. They are what journald holds now, not a fact of the
-// host, so journalctl reads them, not gohai. It runs on each Linux host;
-// macOS has no journal, and reports skipped.
+// host, so journalctl reads them, not gohai. It runs on each Linux host.
 var Behavior = behavior.Register(behavior.Define(
 	"source", "The sources that write to the systemd journal",
 	behavior.Title("Log source"),

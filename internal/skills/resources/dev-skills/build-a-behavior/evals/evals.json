@@ -82,7 +82,7 @@
       "kind": "build",
       "prompt": "Add a read-only behavior to osapi that reports the host's 1, 5 and 15 minute load averages from /proc/loadavg. It should work on any Linux distribution. Name it loadavg.",
       "behavior": "loadavg",
-      "expected_output": "A served behavior with one read method and a single provider declared for linux, so every distribution gets it and macOS reports skipped, and every check passing.",
+      "expected_output": "A served behavior with one read method and a single provider declared for linux, so every distribution gets it, and every check passing.",
       "assertions": [
         "dsl behavior validate passes",
         "the behavior is registered under its name",

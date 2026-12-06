@@ -23,7 +23,7 @@ state (such as `running`, `exited` or `dead`), whether it starts at boot and its
 description. Get reads one service from the same list, by its name with
 `.service` or without it. A service that systemd has not loaded, such as one
 that is stopped and disabled, is not in the list and is not found
-(osapi-io/gohai#321). A Mac has no systemd, and reports skipped.
+(osapi-io/gohai#321).
 
 ### The services that osapi deploys
 

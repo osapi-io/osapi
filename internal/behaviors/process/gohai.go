@@ -34,7 +34,7 @@ import (
 )
 
 // gohai reads the processes through gohai's process collector, and sends a
-// signal as root through the privileged step signal, on Linux and on macOS.
+// signal as root through the privileged step signal.
 type gohai struct {
 	src source.Sources
 	h   host.Host

@@ -29,8 +29,8 @@ import (
 )
 
 // Provider is what each platform implements: debian.go on Debian and its
-// family, darwin.go and linux.go elsewhere. The hand-written sysctl domain
-// uses the same implementations until its cutover.
+// family. The hand-written sysctl domain uses the same implementations until
+// its cutover.
 type Provider interface {
 	// List returns every parameter with its current value and whether osapi
 	// manages it, narrowed to prefix and the parameters under it if set.

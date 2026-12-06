@@ -60,17 +60,17 @@ var (
 		FIPS:             "off",
 		Crypto:           &sampleCrypto,
 	}
-	sampleMac01 = Info{
-		Hostname:     "mac-01",
+	sampleDB01 = Info{
+		Hostname:     "db-01",
 		State:        types.AgentDraining,
 		StartedAt:    time.Date(2026, time.January, 15, 8, 30, 0, 0, time.UTC),
 		RegisteredAt: sampleSeen,
 		LoadAverage:  &LoadAverageResponse{OneMin: 1.12, FiveMin: 0.94, FifteenMin: 0.88},
-		OSInfo:       &OSInfoResponse{Distribution: "macOS", Version: "15.5", Family: "darwin"},
+		OSInfo:       &OSInfoResponse{Distribution: "Rocky Linux", Version: "9.4", Family: "rhel"},
 		Version:      "v1.4.0",
 	}
 
-	sampleList = ListAgentsResponse{Items: []Info{sampleWeb01, sampleMac01}, TotalItems: 2}
+	sampleList = ListAgentsResponse{Items: []Info{sampleWeb01, sampleDB01}, TotalItems: 2}
 )
 
 // sampleConfig is the config of an agent, as the CLI prints it.

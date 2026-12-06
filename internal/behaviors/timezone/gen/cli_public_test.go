@@ -24,16 +24,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		want commandtest.Request
 	}{
 		{
-			name: "when the example \"A Linux host on UTC\" is run",
-			args: []string{"node", "timezone", "get", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/timezone",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A Mac on UTC\" is run",
+			name: "when the example \"A host on UTC\" is run",
 			args: []string{"node", "timezone", "get", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",

@@ -23,7 +23,7 @@ make.
 | API             | yes                                                                                                                                                                                                                              |
 | CLI             | yes                                                                                                                                                                                                                              |
 | Next            | no                                                                                                                                                                                                                               |
-| Platforms       | linux, darwin                                                                                                                                                                                                                    |
+| Platforms       | linux                                                                                                                                                                                                                            |
 | Root            | none                                                                                                                                                                                                                             |
 | Privileged      | none                                                                                                                                                                                                                             |
 | Root equivalent | no                                                                                                                                                                                                                               |
@@ -51,13 +51,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.status.&lt;method&gt;                                                                                                                                                                                                                                                                          |
-| Child spans     | behavior.hostname.&lt;method&gt;, behavior.uptime.&lt;method&gt;, behavior.os.&lt;method&gt;, behavior.load.&lt;method&gt;, behavior.memory.&lt;method&gt;, behavior.disk.&lt;method&gt;, exec hostname, exec sysctl, exec uname, exec sw_vers, exec vm_stat, exec df, exec lsblk, exec mount, exec zfs |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                                                                                               |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                                                                                         |
-| Recorded inputs | none                                                                                                                                                                                                                                                                                                    |
+|                 |                                                                                                                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.status.&lt;method&gt;                                                                                                                                                                                                                     |
+| Child spans     | behavior.hostname.&lt;method&gt;, behavior.uptime.&lt;method&gt;, behavior.os.&lt;method&gt;, behavior.load.&lt;method&gt;, behavior.memory.&lt;method&gt;, behavior.disk.&lt;method&gt;, exec hostname, exec uname, exec df, exec lsblk, exec zfs |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                                          |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                                    |
+| Recorded inputs | none                                                                                                                                                                                                                                               |
 
 ## Method get
 
@@ -90,9 +90,8 @@ None. The method takes no input; its command needs only --target.
 | disks        | array  | Each local filesystem                                                 |
 | errors       | array  | Each read that failed, as name: error. The other fields still answer. |
 
-### Examples (2)
+### Examples (1)
 
 | EXAMPLE        | INPUT  | OUTPUT                                                                                                                                                                                                                                                                                                                                  |
 | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An Ubuntu host | (none) | name=web-01, uptime=map\[seconds:93900 uptime:1 day, 2 hours, 5 minutes], os_info=map\[distribution:ubuntu version:24.04], load_average=map\[15min:0.25 1min:0.32 5min:0.28], memory=map\[free:2.147483648e+09 total:8.589934592e+09 used:4.294967296e+09], disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]] |
-| A Mac          | (none) | name=web-01, uptime=map\[seconds:93900 uptime:1 day, 2 hours, 5 minutes], os_info=map\[distribution:darwin version:15.5], load_average=map\[15min:0.25 1min:0.32 5min:0.28], memory=map\[free:2.147483648e+09 total:8.589934592e+09 used:4.294967296e+09], disks=\[map\[free:3.145728e+10 name:/ total:5.24288e+10 used:2.097152e+10]]  |

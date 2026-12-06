@@ -64,7 +64,7 @@ export const getGetNodeUptimeUrl = (hostname: string,) => {
 }
 
 /**
- * Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings.
+ * Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings.
  * @summary Get the uptime of the host
  */
 export const getNodeUptime = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUptimeResponse> => {

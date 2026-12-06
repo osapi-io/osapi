@@ -117,40 +117,6 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/interface",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"interface.list",
-				iface.ListInput{},
-				servertest.Completed("server1", `[{"name":"en0","state":"up","mac":"3c:22:fb:00:00:01","mtu":1500,"ipv4":"192.168.0.40","ipv6":"","addresses":["192.168.0.40/24"],"dhcp4":false,"primary":true}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.168.0.40/24"],"dhcp4":false,"hostname":"server1","ipv4":"192.168.0.40","ipv6":"","mac":"3c:22:fb:00:00:01","mtu":1500,"name":"en0","primary":true,"state":"up","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/interface",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"interface.list",
-				iface.ListInput{},
-				servertest.Completed("server1", `[{"name":"en0","state":"up","mac":"3c:22:fb:00:00:01","mtu":1500,"ipv4":"192.168.0.40","ipv6":"","addresses":["192.168.0.40/24"],"dhcp4":false,"primary":true}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.168.0.40/24"],"dhcp4":false,"hostname":"server1","ipv4":"192.168.0.40","ipv6":"","mac":"3c:22:fb:00:00:01","mtu":1500,"name":"en0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -331,40 +297,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/interface/en0",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"interface.get",
-				iface.GetInput{Name: "en0"},
-				servertest.Completed("server1", `{"name":"en0","state":"up","mac":"3c:22:fb:00:00:01","mtu":1500,"ipv4":"192.168.0.40","ipv6":"","addresses":["192.168.0.40/24"],"dhcp4":false,"primary":true}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.168.0.40/24"],"dhcp4":false,"hostname":"server1","ipv4":"192.168.0.40","ipv6":"","mac":"3c:22:fb:00:00:01","mtu":1500,"name":"en0","primary":true,"state":"up","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/interface/en0",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"interface.get",
-				iface.GetInput{Name: "en0"},
-				servertest.Completed("server1", `{"name":"en0","state":"up","mac":"3c:22:fb:00:00:01","mtu":1500,"ipv4":"192.168.0.40","ipv6":"","addresses":["192.168.0.40/24"],"dhcp4":false,"primary":true}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.168.0.40/24"],"dhcp4":false,"hostname":"server1","ipv4":"192.168.0.40","ipv6":"","mac":"3c:22:fb:00:00:01","mtu":1500,"name":"en0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",

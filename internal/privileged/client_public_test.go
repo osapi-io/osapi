@@ -166,10 +166,6 @@ func (s *ClientPublicTestSuite) TestNewClient() {
 			name: "when the host is Linux", platform: behavior.PlatformDebian,
 			want: "/run/osapi/privileged.sock",
 		},
-		{
-			name: "when the host is macOS", platform: behavior.PlatformDarwin,
-			want: "/var/run/osapi/privileged.sock",
-		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

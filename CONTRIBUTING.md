@@ -807,8 +807,9 @@ on an agent that has it off.
   replaces the dependency. The reset puts the original back.
 - To reset replaced variables between table-driven sub-tests, use
   `suite.TearDownSubTest()`. Do not use `defer` in the loop.
-- Platform stubs: test that the Darwin and Linux stubs return `ErrUnsupported`
-  for each method.
+- Platform stubs: osapi runs on Linux only. A file with `//go:build !linux`
+  keeps a package building on a development host that is not Linux. Test that
+  each of its stubs returns its error, such as `ErrUnsupported`.
 
 ## Building and running
 

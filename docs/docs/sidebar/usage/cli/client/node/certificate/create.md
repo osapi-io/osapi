@@ -9,9 +9,9 @@ SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the
 trust store: with update-ca-certificates on the Debian family and SUSE, and with
 update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed
 already with the same content does not change and reports changed: false. A file
-of that name that osapi did not write is refused. macOS reports skipped. A CA in
-the trust store is trusted by each program of the host, thus to enable
-certificate is the same as to give root.
+of that name that osapi did not write is refused. A CA in the trust store is
+trusted by each program of the host, thus to enable certificate is the same as
+to give root.
 
 ```bash
 osapi client node certificate create [flags]
@@ -58,7 +58,7 @@ $ osapi client node certificate create --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -100,7 +100,7 @@ $ osapi client node certificate create --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -142,7 +142,7 @@ $ osapi client node certificate create --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:
@@ -184,7 +184,7 @@ $ osapi client node certificate create --target _all --name internal-ca --object
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

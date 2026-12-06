@@ -90,7 +90,7 @@ export const getGetNodeUserUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The agent cannot read /etc/shadow, so on Linux a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.
+ * Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.
  * @summary List the users of the host
  */
 export const getNodeUser = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserResponse> => {

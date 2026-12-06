@@ -40,7 +40,6 @@ var Behavior = behavior.Register(behavior.Define(
 	// The agent sends the echo requests itself, on an ICMP datagram socket:
 	// no root, no broker and no program.
 	behavior.Platform(behavior.PlatformLinux, newPinger),
-	behavior.Platform(behavior.PlatformDarwin, newPinger),
 	behavior.Action("ping", Ping).
 		ReadsNothing("a ping changes nothing on the host: its result is what the call answers").
 		Describe("Ping an address from the host").

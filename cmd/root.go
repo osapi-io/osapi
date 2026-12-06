@@ -69,7 +69,7 @@ var (
 // rootCmd represents the base command when called without any subcommands.
 var rootCmd = &cobra.Command{
 	Use:   "osapi",
-	Short: "Typed, repeatable operations for Linux and macOS hosts",
+	Short: "Typed, repeatable operations for Linux hosts",
 }
 
 // Root is the osapi command tree, with each generated and hand-written

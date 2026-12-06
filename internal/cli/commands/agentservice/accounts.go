@@ -23,35 +23,13 @@ package agentservice
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 )
 
-// The UIDs and GIDs that macOS keeps for a daemon's account: install gives
-// the accounts of the agent the first free one.
-const (
-	firstDaemonID = 200
-	lastDaemonID  = 400
-)
-
-// accounts makes the user of the agent, its group and the group of the
-// admin, when they are not there, and gives the GID of the agent's group.
-// A second run changes nothing.
+// accounts makes the system group and user osapi, with no home and no
+// shell, and the system group osapi-admin, when they are not there. A
+// second run changes nothing.
 func accounts(
-	ctx context.Context,
-	d Deps,
-	p platform,
-) (int, error) {
-	if !p.darwin {
-		return 0, linuxAccounts(ctx, d, p)
-	}
-
-	return darwinAccounts(ctx, d, p)
-}
-
-// linuxAccounts makes the system group and user osapi, with no home and
-// no shell, and the system group osapi-admin.
-func linuxAccounts(
 	ctx context.Context,
 	d Deps,
 	p platform,
@@ -86,112 +64,4 @@ func linuxAccounts(
 	}
 
 	return nil
-}
-
-// darwinAccounts makes the group and the user _osapi with dscl, with a
-// fixed ID that no other account or group has, a hidden account with no
-// shell and no home, and the group _osapi-admin. It gives the GID of
-// _osapi.
-func darwinAccounts(
-	ctx context.Context,
-	d Deps,
-	p platform,
-) (int, error) {
-	gid, err := darwinGroup(ctx, d, p.user)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := darwinGroup(ctx, d, p.admin); err != nil {
-		return 0, err
-	}
-	if d.Run(ctx, "dscl", ".", "-read", "/Users/"+p.user) == nil {
-		return gid, nil
-	}
-	id := strconv.Itoa(gid)
-	if taken, err := idTaken(ctx, d, "/Users", "UniqueID", id); err != nil || taken {
-		if id, err = freeID(ctx, d); err != nil {
-			return 0, err
-		}
-	}
-	rec := "/Users/" + p.user
-	for _, kv := range [][]string{
-		{"UniqueID", id},
-		{"PrimaryGroupID", strconv.Itoa(gid)},
-		{"UserShell", "/usr/bin/false"},
-		{"NFSHomeDirectory", "/var/empty"},
-		{"RealName", "osapi agent"},
-		{"IsHidden", "1"},
-	} {
-		if err := d.Run(ctx, "dscl", ".", "-create", rec, kv[0], kv[1]); err != nil {
-			return 0, fmt.Errorf("dscl . -create %s %s: %w", rec, kv[0], err)
-		}
-	}
-
-	return gid, nil
-}
-
-// darwinGroup makes the group name with a free GID when it is not there,
-// and gives its GID.
-func darwinGroup(
-	ctx context.Context,
-	d Deps,
-	name string,
-) (int, error) {
-	rec := "/Groups/" + name
-	if out, err := d.Output(ctx, "dscl", ".", "-read", rec, "PrimaryGroupID"); err == nil {
-		_, v, _ := strings.Cut(strings.TrimSpace(out), ":")
-
-		return strconv.Atoi(strings.TrimSpace(v))
-	}
-	id, err := freeID(ctx, d)
-	if err != nil {
-		return 0, err
-	}
-	for _, kv := range [][]string{{"PrimaryGroupID", id}, {"RealName", name}} {
-		if err := d.Run(ctx, "dscl", ".", "-create", rec, kv[0], kv[1]); err != nil {
-			return 0, fmt.Errorf("dscl . -create %s %s: %w", rec, kv[0], err)
-		}
-	}
-
-	return strconv.Atoi(id)
-}
-
-// freeID is the first ID of a daemon that no user and no group has.
-func freeID(
-	ctx context.Context,
-	d Deps,
-) (string, error) {
-	for n := firstDaemonID; n <= lastDaemonID; n++ {
-		id := strconv.Itoa(n)
-		user, err := idTaken(ctx, d, "/Users", "UniqueID", id)
-		if err != nil {
-			return "", err
-		}
-		group, err := idTaken(ctx, d, "/Groups", "PrimaryGroupID", id)
-		if err != nil {
-			return "", err
-		}
-		if !user && !group {
-			return id, nil
-		}
-	}
-
-	return "", fmt.Errorf("no ID from %d to %d is free for the accounts of osapi",
-		firstDaemonID, lastDaemonID)
-}
-
-// idTaken reports whether a record of dir has the key with the value id.
-func idTaken(
-	ctx context.Context,
-	d Deps,
-	dir string,
-	key string,
-	id string,
-) (bool, error) {
-	out, err := d.Output(ctx, "dscl", ".", "-search", dir, key, id)
-	if err != nil {
-		return false, fmt.Errorf("dscl . -search %s %s %s: %w", dir, key, id, err)
-	}
-
-	return strings.TrimSpace(out) != "", nil
 }

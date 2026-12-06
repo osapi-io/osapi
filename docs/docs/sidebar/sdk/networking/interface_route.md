@@ -30,10 +30,9 @@ func (s *InterfaceRouteService) List(
 
 List the routes of an interface.
 
-Reads the routes of the main table that go out of the interface: ip route on
-Linux, netstat on macOS. proto says where a route came from, such as dhcp,
-kernel or static. An interface with no routes has none; one the host does not
-have is not found.
+Reads the routes of the main table that go out of the interface, with ip route.
+proto says where a route came from, such as dhcp, kernel or static. An interface
+with no routes has none; one the host does not have is not found.
 
 It sends `GET /api/node/{hostname}/interface/{name}/route`, and needs the
 permission `interface:read`.
@@ -50,12 +49,6 @@ An interface with no routes, `go run interface_route.go list-2`:
 
 ```go
 resp, err := c.InterfaceRoute.List(ctx, target, "eth1")
-```
-
-A Mac, `go run interface_route.go list-3`:
-
-```go
-resp, err := c.InterfaceRoute.List(ctx, target, "en0")
 ```
 
 ### Create
@@ -199,7 +192,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Hostname`    | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
 | `Interface`   | `string`    | The interface the route goes out of.                                                                                                                                                                                     |
 | `Metric`      | `int`       | The metric; 0 when the kernel gives none.                                                                                                                                                                                |
-| `Proto`       | `string`    | Where the route came from, such as kernel, dhcp or static; empty on macOS.                                                                                                                                               |
+| `Proto`       | `string`    | Where the route came from, such as kernel, dhcp or static.                                                                                                                                                               |
 | `Scope`       | `string`    | The scope, such as link; empty for a global route.                                                                                                                                                                       |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 | `Warnings`    | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |

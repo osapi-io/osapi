@@ -23,11 +23,11 @@ examples make.
 | API             | yes                                          |
 | CLI             | yes                                          |
 | Next            | no                                           |
-| Platforms       | debian, linux, darwin                        |
+| Platforms       | debian, linux                                |
 | Root            | ip                                           |
 | Privileged      | none                                         |
 | Root equivalent | no                                           |
-| Runs            | none                                         |
+| Runs            | ip                                           |
 | Writes          | /etc/netplan/osapi-\*.yaml                   |
 | Keeps state     | no                                           |
 | Uses            | [netplan](../../internal/netplan/netplan.md) |
@@ -59,28 +59,28 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.interface.&lt;method&gt;                                                                                                                                                                           |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                   |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                             |
-| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                          |
+|                 |                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Span            | behavior.interface.&lt;method&gt;                                                                                                                                              |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                      |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                |
+| Recorded inputs | name (get, create, update, delete)                                                                                                                                             |
 
 ## Method list
 
-|             |                                                                                                                                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                                                    |
-| Verb        | read                                                                                                                                                                                                                                    |
-| Description | List the network interfaces of the host                                                                                                                                                                                                 |
-| Detail      | Reads each interface but the loopback, in the order of its index: /sys/class/net and ip on Linux, ifconfig and netstat on macOS. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route. |
-| HTTP        | GET                                                                                                                                                                                                                                     |
-| Route       | /api/node/&#123;hostname&#125;/interface                                                                                                                                                                                                |
-| Permission  | interface:read                                                                                                                                                                                                                          |
-| Command     | [osapi client node interface list](../../../../usage/cli/client/node/interface/list.md)                                                                                                                                                 |
-| Input type  | ListInput                                                                                                                                                                                                                               |
-| Output type | \[]Entry                                                                                                                                                                                                                                |
+|             |                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                            |
+| Verb        | read                                                                                                                                                                                            |
+| Description | List the network interfaces of the host                                                                                                                                                         |
+| Detail      | Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route. |
+| HTTP        | GET                                                                                                                                                                                             |
+| Route       | /api/node/&#123;hostname&#125;/interface                                                                                                                                                        |
+| Permission  | interface:read                                                                                                                                                                                  |
+| Command     | [osapi client node interface list](../../../../usage/cli/client/node/interface/list.md)                                                                                                         |
+| Input type  | ListInput                                                                                                                                                                                       |
+| Output type | \[]Entry                                                                                                                                                                                        |
 
 ### Input (0)
 
@@ -101,12 +101,11 @@ None. The method takes no input; its command needs only --target.
 | primary   | boolean | Whether it has the default route                                   |
 | warnings  | array   | The parts of the read that failed, when the host was read in part  |
 
-### Examples (2)
+### Examples (1)
 
 | EXAMPLE      | INPUT  | OUTPUT                                                                                                                                                                                 |
 | ------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A Linux host | (none) | \[addresses=\[10.0.0.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, ipv4=10.0.0.5, ipv6=2001:db8::5, mac=52:54:00:12:34:56, mtu=1500, name=eth0, primary=true, state=up] |
-| A Mac        | (none) | \[addresses=\[192.168.0.40/24], dhcp4=false, ipv4=192.168.0.40, ipv6=, mac=3c:22:fb:00:00:01, mtu=1500, name=en0, primary=true, state=up]                                              |
 
 ## Method get
 
@@ -144,12 +143,11 @@ None. The method takes no input; its command needs only --target.
 | primary   | boolean | Whether it has the default route                                   |
 | warnings  | array   | The parts of the read that failed, when the host was read in part  |
 
-### Examples (2)
+### Examples (1)
 
 | EXAMPLE                          | INPUT     | OUTPUT                                                                                                                                                                              |
 | -------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An interface with a DHCP address | name=eth0 | name=eth0, state=up, mac=52:54:00:12:34:56, mtu=1500, ipv4=10.0.0.5, ipv6=2001:db8::5, addresses=\[10.0.0.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, primary=true |
-| A Mac                            | name=en0  | name=en0, state=up, mac=3c:22:fb:00:00:01, mtu=1500, ipv4=192.168.0.40, ipv6=, addresses=\[192.168.0.40/24], dhcp4=false, primary=true                                              |
 
 ## Method create
 

@@ -42,8 +42,9 @@ import (
 )
 
 // calls is the behavior of the tests with declared calls: netplan apply,
-// netplan get, which reads standard input, netplan with no argument, and
-// netplan try, whose runtime is 1ms.
+// netplan get, which reads standard input, netplan with no argument,
+// netplan try, whose runtime is 1ms, and motdctl, whose path osapi does not
+// know.
 var calls = behavior.Register(behavior.Define("privcall", "Declared calls",
 	behavior.Node, behavior.Internal,
 	behavior.Root("netplan", "apply").Named("apply").Writes("/run/netplan/x").
@@ -51,6 +52,7 @@ var calls = behavior.Register(behavior.Define("privcall", "Declared calls",
 	behavior.Root("netplan", "get").Named("get").Stdin(),
 	behavior.Root("netplan", behavior.NoArgs).Named("bare"),
 	behavior.Root("netplan", "try").Named("try").MaxRuntime(time.Millisecond),
+	behavior.Root("motdctl", "show").Named("unknown"),
 ))
 
 // privstep is a behavior with a privileged step whose runtime is 1ms.
@@ -474,10 +476,10 @@ func (s *ServerPublicTestSuite) TestServe() {
 			want: &privileged.Response{}, wantRuns: 1,
 		},
 		{
-			name: "when a call has no path on the platform", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privcall"},
-			body:    body(callReq("privcall", "privcall", 0, "apply")),
-			wantErr: "refused: osapi has no path for netplan on darwin",
+			name: "when osapi has no path for the program", peer: 1000,
+			platform: behavior.PlatformDebian, enabled: []string{"privcall"},
+			body:    body(callReq("privcall", "privcall", 4, "show")),
+			wantErr: "refused: osapi has no path for motdctl",
 		},
 		{
 			name: "when the output of a call is cut", peer: 1000,
@@ -488,7 +490,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 		},
 		{
 			name: "when the input of a step has the most bytes that a step reads",
-			peer: 1000, platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
+			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:      strings.Replace(body(noteReq("privtest", note)), note, full, 1),
 			fake:      fake{out: privileged.Output{Stdout: `"on"` + "\n"}},
 			want:      &privileged.Response{Output: json.RawMessage(`"on"`)},
@@ -501,32 +503,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}},
 		},
 		{
-			name: "when a step runs on macOS, it runs with no unit", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
-			body:     body(noteReq("privtest", note)),
-			fake:     fake{out: privileged.Output{Stdout: `"on"` + "\n"}},
-			want:     &privileged.Response{Output: json.RawMessage(`"on"`)},
-			wantRuns: 1,
-			wantArgvTail: []string{
-				"/opt/osapi", "agent", "privileged", "run", "privtest", "note",
-			},
-			wantStdin: note,
-			wantEntries: []privileged.Entry{{
-				Behavior: "privtest", What: "privtest note",
-				Input:  `{"hash":"(secret, 3 bytes)","path":"/etc/note","text":"on"}`,
-				Result: "ok",
-			}},
-		},
-		{
 			name: "when a step of a required behavior that the requester uses runs",
-			peer: 1000, platform: behavior.PlatformDarwin, enabled: []string{"privuses"},
+			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privuses"},
 			body: body(noteReq("privuses", note)),
 			fake: fake{out: privileged.Output{Stdout: `"on"`}},
 			want: &privileged.Response{Output: json.RawMessage(`"on"`)}, wantRuns: 1,
 		},
 		{
 			name: "when a step fails, it keeps its output", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:     body(noteReq("privtest", note)),
 			fake:     fake{out: privileged.Output{Stdout: `"on"`, Stderr: "refused\n", Exit: 1}},
 			want:     &privileged.Response{Stdout: `"on"`, Stderr: "refused\n", Exit: 1},
@@ -534,21 +519,21 @@ func (s *ServerPublicTestSuite) TestServe() {
 		},
 		{
 			name: "when a step gives output that is not JSON", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
 			fake:    fake{out: privileged.Output{Stdout: `{"cut`}},
 			wantErr: "the step note gave output that is not JSON", wantRuns: 1,
 		},
 		{
 			name: "when the output of a step is cut", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
 			fake:    fake{out: privileged.Output{Stdout: `"on"`, Truncated: true}},
 			wantErr: "the step note gave more than 1048576 bytes of output", wantRuns: 1,
 		},
 		{
 			name: "when the step does not run", peer: 1000,
-			platform: behavior.PlatformDarwin, enabled: []string{"privtest"},
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
 			fake:    fake{err: errors.New("no systemd-run")},
 			wantErr: "no systemd-run", wantRuns: 1,
@@ -572,16 +557,6 @@ func (s *ServerPublicTestSuite) TestServe() {
 			fake:     fake{block: true, stopErr: errors.New("no systemctl")},
 			wantRuns: 1, wantStops: 1,
 			wantErr: "and the broker could not stop osapi-privileged-privcall-",
-		},
-		{
-			name: "when a step runs past its runtime on macOS, nothing is stopped",
-			peer: 1000, platform: behavior.PlatformDarwin, enabled: []string{"privstep"},
-			body: body(privileged.Request{
-				Requester: "privstep", Owner: "privstep", Step: "slow",
-				Input: json.RawMessage(`{}`),
-			}),
-			fake: fake{block: true}, wantRuns: 1,
-			wantErr: "stopped: it ran longer than 1ms",
 		},
 		{
 			name: "when the agent closes the connection, the broker stops the unit",

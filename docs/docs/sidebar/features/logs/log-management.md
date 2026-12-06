@@ -63,7 +63,6 @@ one row with its error.
 | Platform        | Support                                         |
 | --------------- | ----------------------------------------------- |
 | Each Linux host | Full, when the host has journald                |
-| macOS           | Skipped: macOS has no journal                   |
 | A container     | Skipped: a container has no journald of its own |
 
 The hand-written log domain read the Debian family only, and skipped the other

@@ -41,9 +41,7 @@ type MethodsPublicTestSuite struct {
 	ran []string
 	// fail makes each command that holds one of its strings fail.
 	fail []string
-	// out is the output of each dscl command that holds a key; a read of a
-	// group that is not in it fails, and a search that is not in it finds
-	// nothing.
+	// out is the output of each command that holds a key.
 	out map[string]string
 	// outFail makes each output command that holds it fail.
 	outFail string
@@ -69,8 +67,6 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.fail = nil
 	s.outFail = ""
 	s.out = map[string]string{
-		"-read /Groups/_osapi PrimaryGroupID":       "PrimaryGroupID: 201\n",
-		"-read /Groups/_osapi-admin PrimaryGroupID": "PrimaryGroupID: 202\n",
 		"id -u ":                   "999\n",
 		"id -g ":                   "998\n",
 		"getent group osapi-admin": "osapi-admin:x:997:\n",
@@ -112,10 +108,6 @@ func (s *MethodsPublicTestSuite) deps(
 					return v, nil
 				}
 			}
-			if strings.Contains(c, "-read") {
-				return "", errors.New("no such record")
-			}
-
 			return "", nil
 		},
 		ConfigFile: "/etc/osapi/osapi.yaml",
@@ -259,60 +251,6 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		s.Equal([]string{}, got.Enabled)
 		s.NotContains(s.read(got.Service), "SupplementaryGroups")
 	})
-	s.Run("macOS: the accounts, the launch daemons, bootstrapped", func() {
-		s.fail = []string{"-read /Users/_osapi"}
-		got, err := agentservice.Install(ctx, s.deps("darwin", true),
-			agentservice.InstallInput{Join: join})
-		s.Require().NoError(err)
-		s.Equal("/Library/LaunchDaemons/io.osapi.agent.plist", got.Service)
-		plist := s.read(got.Service)
-		s.Contains(plist, "<string>io.osapi.agent</string>")
-		s.Contains(plist, "<key>UserName</key>\n  <string>_osapi</string>")
-		broker := s.read("/Library/LaunchDaemons/io.osapi.privileged.plist")
-		s.Contains(broker, "<key>SockPathGroup</key>\n      <integer>201</integer>")
-		s.Contains(s.read("/etc/osapi/osapi.yaml"),
-			"key_dir: /Library/Application Support/osapi/agent/pki")
-		s.Equal([]string{
-			"dscl . -read /Users/_osapi",
-			"dscl . -create /Users/_osapi UniqueID 201",
-			"dscl . -create /Users/_osapi PrimaryGroupID 201",
-			"dscl . -create /Users/_osapi UserShell /usr/bin/false",
-			"dscl . -create /Users/_osapi NFSHomeDirectory /var/empty",
-			"dscl . -create /Users/_osapi RealName osapi agent",
-			"dscl . -create /Users/_osapi IsHidden 1",
-			"chown _osapi:_osapi /etc/osapi/osapi.yaml",
-			"makedir /Library/Application Support/osapi 755 0:0",
-			"makedir /Library/Application Support/osapi/agent 711 999:998",
-			"makedir /Library/Application Support/osapi/agent/pki 2750 999:202",
-			"install -d -m 0755 -o _osapi -g _osapi /var/log/osapi",
-			"launchctl bootstrap system /Library/LaunchDaemons/io.osapi.privileged.plist",
-			"launchctl bootstrap system /Library/LaunchDaemons/io.osapi.agent.plist",
-		}, s.ran)
-	})
-	s.Run("macOS: new groups get the first free ID, and a taken user ID moves", func() {
-		s.out = map[string]string{
-			"-search /Users UniqueID 200":        "someone\n",
-			"-search /Groups PrimaryGroupID 201": "staff2\n",
-			"id -u ":                             "202\n",
-			"id -g ":                             "202\n",
-		}
-		s.fail = []string{"-read /Users/_osapi"}
-		_, err := agentservice.Install(ctx, s.deps("darwin", true),
-			agentservice.InstallInput{Join: join})
-		s.Require().NoError(err)
-		ran := strings.Join(s.ran, "\n")
-		s.Contains(ran, "dscl . -create /Groups/_osapi PrimaryGroupID 202")
-		s.Contains(ran, "dscl . -create /Groups/_osapi RealName _osapi")
-		s.Contains(ran, "dscl . -create /Groups/_osapi-admin PrimaryGroupID 202")
-		s.Contains(ran, "dscl . -create /Users/_osapi UniqueID 202")
-		s.Contains(ran, "dscl . -create /Users/_osapi PrimaryGroupID 202")
-	})
-	s.Run("macOS: the user that is there is kept", func() {
-		_, err := agentservice.Install(ctx, s.deps("darwin", true),
-			agentservice.InstallInput{Join: join})
-		s.Require().NoError(err)
-		s.NotContains(strings.Join(s.ran, "\n"), "-create")
-	})
 	s.Run("a host that has not joined in a minute says where to look", func() {
 		got, err := agentservice.Install(ctx, s.deps("linux", false),
 			agentservice.InstallInput{Join: join})
@@ -366,7 +304,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 		{
 			name:   "a platform with no service manager that osapi knows",
-			goos:   "windows",
+			goos:   "darwin",
 			wantIs: agentservice.ErrPlatform,
 		},
 		{
@@ -437,16 +375,6 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			want: `getent group osapi-admin printed "osapi-admin:x:x:"`,
 		},
 		{
-			name: "an admin group that cannot be read on macOS",
-			goos: "darwin",
-			out: map[string]string{
-				"-read /Groups/_osapi PrimaryGroupID": "PrimaryGroupID: 201\n",
-				"id -u ":                              "999\n", "id -g ": "998\n",
-				"-read /Groups/_osapi-admin PrimaryGroupID": "PrimaryGroupID: x\n",
-			},
-			want: "strconv.Atoi",
-		},
-		{
 			name: "a parent of the state directory that cannot be made",
 			setup: func(d *agentservice.Deps) {
 				_ = avfs.WriteFile(d.FS, "/var", []byte("x"), 0o600)
@@ -479,68 +407,6 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			name: "a service that does not start",
 			fail: []string{"enable --now osapi-agent"},
 			want: "systemctl enable --now osapi-agent: failed",
-		},
-		{
-			name: "a log directory that cannot be made on macOS",
-			goos: "darwin",
-			fail: []string{"/var/log/osapi"},
-			want: "make /var/log/osapi: failed",
-		},
-		{
-			name:    "a group that cannot be read on macOS",
-			goos:    "darwin",
-			out:     map[string]string{},
-			outFail: "-search",
-			want:    "dscl . -search /Users UniqueID 200: failed",
-		},
-		{
-			name:    "a group ID that cannot be searched for on macOS",
-			goos:    "darwin",
-			out:     map[string]string{},
-			outFail: "-search /Groups",
-			want:    "dscl . -search /Groups PrimaryGroupID 200: failed",
-		},
-		{
-			name: "a group that cannot be made on macOS",
-			goos: "darwin",
-			out:  map[string]string{},
-			fail: []string{"-create /Groups/_osapi PrimaryGroupID"},
-			want: "dscl . -create /Groups/_osapi PrimaryGroupID: failed",
-		},
-		{
-			name: "an admin group that cannot be made on macOS",
-			goos: "darwin",
-			out: map[string]string{
-				"-read /Groups/_osapi PrimaryGroupID": "PrimaryGroupID: 201\n",
-			},
-			fail: []string{"-create /Groups/_osapi-admin"},
-			want: "dscl . -create /Groups/_osapi-admin PrimaryGroupID: failed",
-		},
-		{
-			name: "a user ID that cannot be searched for on macOS",
-			goos: "darwin",
-			out: map[string]string{
-				"-read /Groups/_osapi PrimaryGroupID":       "PrimaryGroupID: 201\n",
-				"-read /Groups/_osapi-admin PrimaryGroupID": "PrimaryGroupID: 202\n",
-			},
-			fail:    []string{"-read /Users/_osapi"},
-			outFail: "-search /Users",
-			want:    "dscl . -search /Users UniqueID 200: failed",
-		},
-		{
-			name: "a user that cannot be made on macOS",
-			goos: "darwin",
-			fail: []string{"-read /Users/_osapi", "-create /Users/_osapi UserShell"},
-			want: "dscl . -create /Users/_osapi UserShell: failed",
-		},
-		{
-			name: "no free ID on macOS",
-			goos: "darwin",
-			out: map[string]string{
-				"-read /Groups/_osapi-admin PrimaryGroupID": "PrimaryGroupID: 202\n",
-				"-search /Users UniqueID":                   "someone\n",
-			},
-			want: "no ID from 200 to 400 is free for the accounts of osapi",
 		},
 	}
 	for _, tc := range errs {
@@ -628,17 +494,6 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			"systemctl daemon-reload",
 		}, s.ran)
 	})
-	s.Run("macOS, with nothing installed, removes nothing and is not an error", func() {
-		s.fail = []string{"bootout"}
-		got, err := agentservice.Uninstall(ctx, s.deps("darwin", true),
-			agentservice.UninstallInput{})
-		s.Require().NoError(err)
-		s.Empty(got.Removed)
-		s.Equal([]string{
-			"launchctl bootout system/io.osapi.agent",
-			"launchctl bootout system/io.osapi.privileged",
-		}, s.ran)
-	})
 	s.Run("linux: when the range of ping cannot be put back, the units still go", func() {
 		write("/etc/systemd/system/osapi-agent.service", agentservice.PingFile)
 		s.Require().NoError(avfs.WriteFile(s.fs, agentservice.PingFile,
@@ -675,7 +530,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		d.EUID = func() int { return 501 }
 		_, err := agentservice.Uninstall(ctx, d, agentservice.UninstallInput{})
 		s.ErrorIs(err, agentservice.ErrNotRoot)
-		_, err = agentservice.Uninstall(ctx, s.deps("windows", true), agentservice.UninstallInput{})
+		_, err = agentservice.Uninstall(ctx, s.deps("darwin", true), agentservice.UninstallInput{})
 		s.ErrorIs(err, agentservice.ErrPlatform)
 	})
 }
@@ -720,16 +575,8 @@ func (s *MethodsPublicTestSuite) TestApplyGroups() {
 			},
 		},
 		{
-			name:     "when the platform is macOS, a daemon has the groups of its user",
-			platform: "darwin", groups: []string{"adm"},
-			validateFunc: func(changed bool, err error) {
-				s.Require().NoError(err)
-				s.False(changed)
-			},
-		},
-		{
 			name:     "when the platform has no service manager that osapi knows",
-			platform: "windows",
+			platform: "darwin",
 			validateFunc: func(_ bool, err error) {
 				s.ErrorIs(err, agentservice.ErrPlatform)
 			},

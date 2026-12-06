@@ -18,12 +18,12 @@ type CertificateService struct {
 // that the host trusts.
 //
 // Lists each CA of the trust store through gohai: the distribution's and the
-// local ones on Linux, from the family's directories, and the system keychains
-// on macOS, each with its subject, fingerprint and expiry. A CA that osapi
-// deployed reads by the name that it was deployed with, not its file's osapi-
-// name, and is managed. A read in part, such as of a file that the agent
-// cannot read, keeps each CA that it read and gives each the parts that failed
-// as warnings; a read with no CA fails.
+// local ones, from the family's directories, each with its subject,
+// fingerprint and expiry. A CA that osapi deployed reads by the name that it
+// was deployed with, not its file's osapi- name, and is managed. A read in
+// part, such as of a file that the agent cannot read, keeps each CA that it
+// read and gives each the parts that failed as warnings; a read with no CA
+// fails.
 //
 // It sends GET /api/node/{hostname}/certificate, and needs the permission
 // certificate:read.
@@ -57,9 +57,8 @@ type CertificateCreateInput struct {
 // Debian family and SUSE, and with update-ca-trust on the others. Alpine
 // reports skipped. A CA that osapi deployed already with the same content does
 // not change and reports changed: false. A file of that name that osapi did
-// not write is refused. macOS reports skipped. A CA in the trust store is
-// trusted by each program of the host, thus to enable certificate is the same
-// as to give root.
+// not write is refused. A CA in the trust store is trusted by each program of
+// the host, thus to enable certificate is the same as to give root.
 //
 // It sends POST /api/node/{hostname}/certificate, and needs the permission
 // certificate:write.
@@ -102,7 +101,7 @@ type CertificateUpdateInput struct {
 //
 // Writes the CA from the object, or from the one that it was deployed from
 // when the object is empty, and rebuilds the trust store when the file
-// changed. A CA that osapi did not deploy is not found. macOS reports skipped.
+// changed. A CA that osapi did not deploy is not found.
 //
 // It sends PUT /api/node/{hostname}/certificate/{name}, and needs the
 // permission certificate:write.
@@ -121,7 +120,7 @@ func (s *CertificateService) Update(
 // update-ca-certificates --fresh on the Debian family and SUSE, which removes
 // the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL
 // family. A CA that osapi did not deploy does not change and reports changed:
-// false: a system CA is not osapi's to remove. macOS reports skipped.
+// false: a system CA is not osapi's to remove.
 //
 // It sends DELETE /api/node/{hostname}/certificate/{name}, and needs the
 // permission certificate:write.

@@ -337,9 +337,9 @@ func (s *Server) call(
 	if req.Stdin != "" && !c.ReadsStdin {
 		return refuse("the call %s reads no standard input", c.Program)
 	}
-	path, ok := rootpath.Path(string(s.Platform), c.Program)
+	path, ok := rootpath.Path(c.Program)
 	if !ok {
-		return refuse("osapi has no path for %s on %s", c.Program, s.Platform)
+		return refuse("osapi has no path for %s", c.Program)
 	}
 
 	return s.run(ctx, b.Name, behavior.RuntimeOf(c.Runtime),
@@ -397,9 +397,8 @@ func (s *Server) step(
 	return resp
 }
 
-// run runs argv with stdin for the behavior: in a transient unit with
-// props and a RuntimeMaxSec of runtime on Linux, and as it is on macOS,
-// which has no such unit. It stops the run after runtime and StopGrace, and
+// run runs argv with stdin for the behavior, in a transient unit with props
+// and a RuntimeMaxSec of runtime. It stops the run after runtime and StopGrace, and
 // when the agent closes the connection.
 func (s *Server) run(
 	ctx context.Context,
@@ -409,13 +408,10 @@ func (s *Server) run(
 	argv []string,
 	stdin string,
 ) Response {
-	unit := ""
-	if s.Platform != behavior.PlatformDarwin {
-		unit = UnitName(behaviorName)
-		props = append(slices.Clone(props),
-			"RuntimeMaxSec="+strconv.FormatInt(runtime.Milliseconds(), 10)+"ms")
-		argv = UnitArgv(unit, props, argv)
-	}
+	unit := UnitName(behaviorName)
+	props = append(slices.Clone(props),
+		"RuntimeMaxSec="+strconv.FormatInt(runtime.Milliseconds(), 10)+"ms")
+	argv = UnitArgv(unit, props, argv)
 	grace := s.Grace
 	if grace <= 0 {
 		grace = StopGrace

@@ -21,7 +21,7 @@ The Docker images of the host. `osapi dsl behavior get --name image` and
 | API             | yes                           |
 | CLI             | yes                           |
 | Next            | no                            |
-| Platforms       | linux, darwin                 |
+| Platforms       | linux                         |
 | Root            | none                          |
 | Privileged      | images, inspect, pull, remove |
 | Root equivalent | yes                           |

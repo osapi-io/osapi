@@ -38,8 +38,8 @@ type PlatformProvider struct {
 }
 
 // Platform declares how the behavior's provider is built on one platform, as
-// gohai's family.Detect names it: debian, darwin and so on, or PlatformLinux for
-// every Linux host without a provider of its own. build takes the
+// gohai's family.Detect names it: debian, suse and so on, or PlatformLinux
+// for every Linux host without a provider of its own. build takes the
 // host.Host from internal/behavior/host, which is kept out of this package so the
 // SDK does not import what only the agent needs. The agent builds the provider
 // for its own platform once, at startup, and hands it to every method. On a
@@ -86,16 +86,15 @@ func Runs(
 }
 
 // PlatformPrograms are the programs that a behavior runs on one platform
-// only, such as vm_stat on darwin.
+// only, such as dpkg-query on debian.
 type PlatformPrograms struct {
 	Platform PlatformName
 	Programs []string
 }
 
 // RunsOnPlatform declares the programs the behavior's providers run as the
-// agent on platform only. linux is each platform that is not darwin. Thus the
-// agent and the integration test of a Linux host do not look for a program
-// that only macOS has.
+// agent on platform only. Thus the agent and the integration test of a
+// Fedora host do not look for a program that only the Debian family has.
 func RunsOnPlatform(
 	platform PlatformName,
 	programs ...string,
@@ -150,7 +149,6 @@ type PlatformName string
 func KnownPlatforms() []PlatformName {
 	return []PlatformName{
 		PlatformLinux,
-		PlatformDarwin,
 		PlatformDebian,
 		PlatformSUSE,
 	}
@@ -159,12 +157,9 @@ func KnownPlatforms() []PlatformName {
 // The platforms a behavior can name.
 const (
 	// PlatformLinux is any Linux host: the provider for a host whose own
-	// platform the behavior does not declare, unless it is macOS. A behavior
-	// that works the same on every distribution, such as one reading /proc,
-	// declares it once.
+	// platform the behavior does not declare. A behavior that works the same
+	// on every distribution, such as one reading /proc, declares it once.
 	PlatformLinux PlatformName = "linux"
-	// PlatformDarwin is macOS.
-	PlatformDarwin PlatformName = family.Darwin
 	// PlatformDebian is the Debian family, as gohai names it: Debian,
 	// Ubuntu, Raspbian, Linux Mint and the others of Ohai's table.
 	PlatformDebian PlatformName = family.Debian
@@ -174,10 +169,10 @@ const (
 )
 
 // Provider builds b's provider for platform with h, the host.Host the agent
-// passes: the provider declared for platform itself, or else, on a platform
-// other than macOS, the one declared for PlatformLinux. The agent runs on
-// Linux and macOS only, so every platform name but darwin is a Linux
-// distribution. It returns nil and no error when b declares neither.
+// passes: the provider declared for platform itself, or else the one
+// declared for PlatformLinux. The agent runs on Linux only, so every
+// platform name is a Linux distribution. It returns nil and no error when b
+// declares neither.
 func (b *Behavior) Provider(
 	platform PlatformName,
 	h any,
@@ -231,7 +226,7 @@ func (b *Behavior) Serves(
 // order the UI lists them. A Linux host whose platform has no family gets
 // its own name, which is none of these.
 var HostFamilies = []PlatformName{
-	family.Darwin, family.Debian, family.RHEL, family.Amazon, family.SUSE,
+	family.Debian, family.RHEL, family.Amazon, family.SUSE,
 	family.Fedora, family.WRLinux, family.Gentoo, family.Arch, family.Exherbo,
 	family.Alpine, family.ClearLinux, family.Mandriva, family.Slackware,
 }
@@ -245,13 +240,13 @@ func (b *Behavior) RunsOnHost(
 	return b.resolve(platform) != nil && m.RunsOn(platform)
 }
 
-// resolve is the provider b declares for platform itself, or else, on a
-// platform other than macOS, the one declared for PlatformLinux, or nil.
+// resolve is the provider b declares for platform itself, or else the one
+// declared for PlatformLinux, or nil.
 func (b *Behavior) resolve(
 	platform PlatformName,
 ) *PlatformProvider {
 	pp := b.platform(platform)
-	if pp == nil && platform != PlatformDarwin {
+	if pp == nil {
 		pp = b.platform(PlatformLinux)
 	}
 

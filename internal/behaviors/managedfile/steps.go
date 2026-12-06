@@ -109,9 +109,6 @@ func StepsChecked(
 		Arg("owner", namePattern).
 		Arg("group", namePattern).
 		Writes(writes...).
-		// gohai reads the users of macOS with dscl, and the user that runs
-		// it with id. On Linux it reads /etc/passwd and /etc/group only.
-		Runs("dscl", "id").
 		// The bounding set of the unit is only these: root needs
 		// CAP_DAC_OVERRIDE to write a file or a directory that it does not
 		// own, or that has no write bit for it.
@@ -221,10 +218,9 @@ func ids(
 	group string,
 ) (int, int, error) {
 	src := h.Sources()
-	if h.Platform != behavior.PlatformDarwin {
-		// /etc/passwd and /etc/group hold each account of Linux.
-		src.Exec = noCommands{}
-	}
+	// /etc/passwd and /etc/group hold each account, so gohai runs no
+	// command.
+	src.Exec = noCommands{}
 	// A read that fails in part keeps what the others read: a name that
 	// it found is good, and a name that it did not find fails with the
 	// error of the read.

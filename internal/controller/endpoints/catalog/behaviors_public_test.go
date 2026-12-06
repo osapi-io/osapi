@@ -120,7 +120,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 		behavior.Area("hardware"),
 		behavior.Requires(inner),
 		behavior.Platform[any, provider](behavior.PlatformDebian, build),
-		behavior.Platform[any, provider](behavior.PlatformDarwin, build),
+		behavior.Platform[any, provider](behavior.PlatformSUSE, build),
 		behavior.Read("list", read).
 			Example("Lists the items", itemIn{Name: "a", Token: "s3cret"}, []row{{Name: "a"}}),
 		behavior.Write("update", write).Key("name").On(behavior.PlatformDebian),
@@ -160,7 +160,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 	s.Equal("Items", item.Doc)
 	s.False(item.Internal)
 	s.Empty(item.Parent)
-	s.Equal([]string{"debian", "darwin"}, item.Platforms)
+	s.Equal([]string{"debian", "suse"}, item.Platforms)
 	s.Equal([]string{"inner"}, item.Uses)
 	s.Equal([]string{}, item.UsedBy)
 	s.Equal("item → inner", item.Chain)
@@ -172,7 +172,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 	s.Equal("GET", list.HTTPMethod)
 	s.Equal("/api/node/{hostname}/item", list.Path)
 	s.Equal(types.Permission("item:read"), list.Permission)
-	s.Equal([]string{"debian", "darwin"}, list.Platforms)
+	s.Equal([]string{"debian", "suse"}, list.Platforms)
 	s.Equal("itemIn { name*, mode, count, on, tags, labels, token }", list.Input)
 	s.Equal("[]row { name, changed, size, usage, disks, tags, ptr, hidden }", list.Output)
 	s.Equal([]catalog.Example{

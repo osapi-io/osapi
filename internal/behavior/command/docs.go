@@ -154,8 +154,9 @@ func screen(
 }
 
 // fleetHosts are the hosts of the fleet example: two that return the
-// example's output, and a Mac that skips, as it does a Linux-only behavior.
-var fleetHosts = []string{"web-01", "web-02", "mac-01"}
+// example's output, and a host of a family that the behavior has no
+// provider for, which skips.
+var fleetHosts = []string{"web-01", "web-02", "arch-01"}
 
 // fleetResult is one as the fleet answers it: its rows from each of the
 // first two hosts, and the last host skipped.

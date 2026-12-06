@@ -156,7 +156,7 @@ const (
 
 // Release is the Release of the spec.
 type Release struct {
-	// The distribution, such as ubuntu, or darwin.
+	// The distribution, such as ubuntu or fedora.
 	Distribution string `json:"distribution"`
 
 	// The version of the distribution, such as 24.04.

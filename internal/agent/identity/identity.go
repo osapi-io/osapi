@@ -29,15 +29,13 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/machineid"
-	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/job"
 )
 
 // machineIDTimeout bounds the read of the machine ID. Identity resolution
-// runs before the agent starts, with no deadline of its own. On macOS the
-// read runs ioreg, and gohai's runner bounds each command as well.
+// runs before the agent starts, with no deadline of its own.
 var machineIDTimeout = 10 * time.Second
 
 // getMachineIDFn dispatches to the platform-specific machine ID resolver.
@@ -48,25 +46,17 @@ var getMachineIDFn = defaultGetMachineID
 // Overridable in tests via export_test.go to cover all platform branches.
 var osPlatform = runtime.GOOS
 
-// machineIDRunner runs the commands of the read, such as ioreg on macOS. Nil
-// is gohai's runner; a test replaces it.
-var machineIDRunner source.Runner
-
 // defaultGetMachineID reads the machine ID through gohai's machine_id
 // collector: /etc/machine-id, then /var/lib/dbus/machine-id, then the DMI
-// product UUID on Linux, and the IOPlatformUUID of ioreg on macOS. The agent
-// must not start without one, so an empty ID is an error.
+// product UUID. The agent runs on Linux only, and must not start without a
+// machine ID, so an empty ID is an error.
 func defaultGetMachineID(
 	fs avfs.VFS,
 ) (string, error) {
-	src := source.Sources{FS: fs, Exec: machineIDRunner}
-	switch osPlatform {
-	case "linux":
-	case "darwin":
-		src.Family = family.Darwin
-	default:
+	if osPlatform != "linux" {
 		return "", fmt.Errorf("unsupported platform: %s", osPlatform)
 	}
+	src := source.Sources{FS: fs}
 
 	ctx, cancel := context.WithTimeout(context.Background(), machineIDTimeout)
 	defer cancel()

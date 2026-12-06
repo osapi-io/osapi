@@ -22,7 +22,7 @@ show the same.
 | API             | yes                                     |
 | CLI             | yes                                     |
 | Next            | no                                      |
-| Platforms       | linux, darwin                           |
+| Platforms       | linux                                   |
 | Root            | none                                    |
 | Privileged      | set                                     |
 | Root equivalent | no                                      |
@@ -62,18 +62,18 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                     |
-| Verb        | read                                                                                                    |
-| Description | Get the hostname of the host                                                                            |
-| Detail      | Reads the host's name as the hostname command prints it, on Linux and on macOS. It makes no DNS lookup. |
-| HTTP        | GET                                                                                                     |
-| Route       | /api/node/&#123;hostname&#125;/hostname                                                                 |
-| Permission  | hostname:read                                                                                           |
-| Command     | [osapi client node hostname get](../../../../usage/cli/client/node/hostname/get.md)                     |
-| Input type  | GetInput                                                                                                |
-| Output type | Entry                                                                                                   |
+|             |                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------- |
+| Name        | get                                                                                 |
+| Verb        | read                                                                                |
+| Description | Get the hostname of the host                                                        |
+| Detail      | Reads the host's name as the hostname command prints it. It makes no DNS lookup.    |
+| HTTP        | GET                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/hostname                                             |
+| Permission  | hostname:read                                                                       |
+| Command     | [osapi client node hostname get](../../../../usage/cli/client/node/hostname/get.md) |
+| Input type  | GetInput                                                                            |
+| Output type | Entry                                                                               |
 
 ### Input (0)
 

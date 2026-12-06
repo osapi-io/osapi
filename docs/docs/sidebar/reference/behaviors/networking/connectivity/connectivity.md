@@ -22,7 +22,7 @@ show the same.
 | API             | yes                                               |
 | CLI             | yes                                               |
 | Next            | no                                                |
-| Platforms       | linux, darwin                                     |
+| Platforms       | linux                                             |
 | Root            | none                                              |
 | Privileged      | none                                              |
 | Root equivalent | no                                                |

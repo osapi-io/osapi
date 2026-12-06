@@ -132,11 +132,11 @@ some of them.
 
 ### `Platform(PlatformDebian, build)`
 
-Builds the provider on that platform: a distribution, darwin, or linux for each
-Linux host without its own. On another platform, the methods report skipped. Use
-a constant: PlatformDebian, PlatformSUSE, PlatformDarwin or PlatformLinux. dsl
-behavior validate refuses a name outside KnownPlatforms, here and in On,
-RunsOnPlatform and OnPlatform.
+Builds the provider on that platform: a distribution, or linux for each Linux
+host without its own. On another platform, the methods report skipped. Use a
+constant: PlatformDebian, PlatformSUSE or PlatformLinux. dsl behavior validate
+refuses a name outside KnownPlatforms, here and in On, RunsOnPlatform and
+OnPlatform.
 
 Use: One time for each platform that the behavior supports.
 
@@ -197,12 +197,10 @@ that runs the program its caller names, such as command.
 
 ### `RunsOnPlatform(platform, programs...)`
 
-Lists the programs that the providers run as the agent on one platform only.
-linux is each platform that is not darwin. The agent and the integration test
-ask for them on that platform only.
+Lists the programs that the providers run as the agent on one platform only. The
+agent and the integration test ask for them on that platform only.
 
-Use: For a program that only one platform has, such as vm_stat or sw_vers on
-darwin.
+Use: For a program that only one platform has, such as dpkg-query on debian.
 
 ### `Privileged(name, fn)`
 
@@ -333,16 +331,15 @@ behavior writes. Writes names each file that the root program writes itself, not
 through a daemon; the transient unit of the call opens its directory in a host
 that is read-only else. Needs names the capabilities that the root program
 needs, the only ones in the bounding set of its unit. As runs the program as a
-user of the host, not as root, with no capability; only a unit of systemd
-changes the user, so validate refuses As on a call of macOS, and refuses
-As("root"). Stdin lets the call read data on its standard input, such as a
-secret; the broker gives standard input to no other call. MaxRuntime is the
-longest that the call runs, 5 minutes when it is not set; the unit of the call
-stops after it. Relaxes turns off settings of the sandbox of the unit of this
-call only; validate refuses ProtectSystem and NoNewPrivileges on a call that is
-not RootEquivalent. RootEquivalent marks a call that no shape makes safe: the
-page of the behavior says so. A RootEquivalent call still has an exact shape,
-which the probes test.
+user of the host, not as root, with no capability; validate refuses As("root").
+Stdin lets the call read data on its standard input, such as a secret; the
+broker gives standard input to no other call. MaxRuntime is the longest that the
+call runs, 5 minutes when it is not set; the unit of the call stops after it.
+Relaxes turns off settings of the sandbox of the unit of this call only;
+validate refuses ProtectSystem and NoNewPrivileges on a call that is not
+RootEquivalent. RootEquivalent marks a call that no shape makes safe: the page
+of the behavior says so. A RootEquivalent call still has an exact shape, which
+the probes test.
 
 Use: Reads for a program such as update-ca-certificates, which reads hooks and
 certificates. Writes and Needs for a program such as useradd, which writes
@@ -449,7 +446,7 @@ behavior.PlatformDebian. Elsewhere it reports skipped, and its examples run only
 with the providers that serve it.
 
 Use: When one method cannot run where the others do: a hostname read works on
-macOS, but its update runs only on debian.
+each Linux host, but its update runs only on debian.
 
 ### `` `.Root(program, args...)`, `.RootCall(call)` and `.Runs(program...)` on a method ``
 
@@ -613,9 +610,8 @@ in the lab by hand, and say how in the definition.
 On the live host of the integration test, puts the target's value of fact in the
 input's field, by its JSON name, in place of the example's value. The provider
 tests keep the example's value. FactInterface is the target's primary interface,
-FactAdminGroup root or wheel on macOS, FactUser root, FactPID 1, FactSSHService
-ssh on the Debian family or else sshd, and FactSSHUnit that service with
-.service.
+FactAdminGroup root, FactUser root, FactPID 1, FactSSHService ssh on the Debian
+family or else sshd, and FactSSHUnit that service with .service.
 
 Use: For a read example whose item the fake host has but a real host names
 differently, such as eth0. A unit gate checks that the field exists and is a
@@ -663,7 +659,7 @@ it against the lab with go test -tags integration before you push.
 
 ### `h.Platform, h.Container, h.Hostname`
 
-The platform of the agent as gohai names it, such as debian or darwin; whether
+The platform of the agent as gohai names it, such as debian or fedora; whether
 the agent runs in a container; and its hostname. The tests build the provider
 once for each platform that the behavior declares, with behaviortest.Hostname.
 
@@ -792,9 +788,9 @@ a span does not carry.
 ### `h.ListenICMP`
 
 Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux
-gives one to each group in net.ipv4.ping_group_range, and macOS to each user.
-The tests give a socket where a loopback address answers each echo request at
-once, and each other address answers none.
+gives one to each group in net.ipv4.ping_group_range. The tests give a socket
+where a loopback address answers each echo request at once, and each other
+address answers none.
 
 Use: To send ICMP echo requests, as connectivity does. Never a raw socket, a
 root call or the ping program.
@@ -1092,9 +1088,9 @@ Use: An example's fake host gives, on debian: Exists for /etc/SuSE-release,
 /etc/arch-release, /etc/debian_version, /etc/enterprise-release,
 /etc/exherbo-release, /etc/f5-release, /etc/gentoo-release, /etc/os-release,
 /etc/redhat-release, /etc/slackware-version, /etc/system-release,
-/usr/lib/os-release, Prints for uname -m. On darwin: Prints for sw_vers; sysctl
--n hw.optional.arm64; uname -m. With content, it reads more under those paths.
-gohai collector get --name platform shows it in full; platform is its package.
+/usr/lib/os-release, Prints for uname -m. With content, it reads more under
+those paths. gohai collector get --name platform shows it in full; platform is
+its package.
 
 ### `hostname`
 
@@ -1103,9 +1099,8 @@ hostname.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/hostname, Prints for hostname; hostname -s. On rhel: Exists for
-/proc/sys/kernel/hostname, Prints for hostname; hostname -s. On darwin: Exists
-for /proc/sys/kernel/hostname, Prints for hostname; hostname -s. With content,
-it reads more under those paths. gohai collector get --name hostname shows it in
+/proc/sys/kernel/hostname, Prints for hostname; hostname -s. With content, it
+reads more under those paths. gohai collector get --name hostname shows it in
 full; hostname is its package.
 
 ### `kernel`
@@ -1114,8 +1109,7 @@ Returns name, release, version, machine, processor, os, rosetta_translated.
 Build it with kernel.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for
-/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. On darwin:
-Prints for sysctl -n kern.ostype kern.osrelease kern.version hw.machine. With
+/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. With
 content, it reads more under those paths. gohai collector get --name kernel
 shows it in full; kernel is its package.
 
@@ -1124,9 +1118,9 @@ shows it in full; kernel is its package.
 Returns modules. Build it with kernelmodules.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/modules. On rhel:
-Exists for /proc/modules. On darwin: Prints for kextstat -k -l. With content, it
-reads more under those paths. gohai collector get --name kernel_modules shows it
-in full; kernelmodules is its package.
+Exists for /proc/modules. With content, it reads more under those paths. gohai
+collector get --name kernel_modules shows it in full; kernelmodules is its
+package.
 
 ### `uptime`
 
@@ -1134,9 +1128,8 @@ Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
 uptime.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/uptime. On rhel:
-Exists for /proc/uptime. On darwin: Prints for sysctl -n kern.boottime. With
-content, it reads more under those paths. gohai collector get --name uptime
-shows it in full; uptime is its package.
+Exists for /proc/uptime. With content, it reads more under those paths. gohai
+collector get --name uptime shows it in full; uptime is its package.
 
 ### `virtualization`
 
@@ -1159,12 +1152,9 @@ Use: An example's fake host gives, on debian: Exists for /.dockerenv,
 /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
 /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v "$1" sh docker; sh
 -c command -v "$1" sh nova; sh -c command -v "$1" sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. On darwin: Exists for
-/Applications/VMware Fusion.app, Prints for ioreg -n pci1ab8,4000; sh -c command
--v "$1" sh VBoxManage; sh -c command -v "$1" sh docker; sh -c command -v "$1" sh
-prlctl; sysctl -n kern.hv_vmm_present; system_profiler SPHardwareDataType. With
-content, it reads more under those paths. gohai collector get --name
-virtualization shows it in full; virtualization is its package.
+--container; systemd-detect-virt --vm. With content, it reads more under those
+paths. gohai collector get --name virtualization shows it in full;
+virtualization is its package.
 
 ### `machine_id`
 
@@ -1172,10 +1162,9 @@ Returns id, source. Build it with machineid.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/machine-id,
 /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On rhel: Exists for
-/etc/machine-id, /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On
-darwin: Prints for ioreg -rd1 -c IOPlatformExpertDevice. With content, it reads
-more under those paths. gohai collector get --name machine_id shows it in full;
-machineid is its package.
+/etc/machine-id, /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. With
+content, it reads more under those paths. gohai collector get --name machine_id
+shows it in full; machineid is its package.
 
 ### `cpu`
 
@@ -1187,18 +1176,16 @@ virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
 Build it with cpu.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/cpuinfo. On rhel:
-Exists for /proc/cpuinfo. On darwin: Prints for sysctl -n hw.logicalcpu. With
-content, it reads more under those paths. gohai collector get --name cpu shows
-it in full; cpu is its package.
+Exists for /proc/cpuinfo. With content, it reads more under those paths. gohai
+collector get --name cpu shows it in full; cpu is its package.
 
 ### `load`
 
 Returns one, five, fifteen. Build it with load.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/loadavg. On rhel:
-Exists for /proc/loadavg. On darwin: Prints for sysctl -n vm.loadavg. With
-content, it reads more under those paths. gohai collector get --name load shows
-it in full; load is its package.
+Exists for /proc/loadavg. With content, it reads more under those paths. gohai
+collector get --name load shows it in full; load is its package.
 
 ### `memory`
 
@@ -1212,9 +1199,8 @@ vmalloc_total, vmalloc_used, vmalloc_chunk, hugepages, swap. Build it with
 memory.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/meminfo. On rhel:
-Exists for /proc/meminfo. On darwin: Prints for sysctl -n hw.memsize. With
-content, it reads more under those paths. gohai collector get --name memory
-shows it in full; memory is its package.
+Exists for /proc/meminfo. With content, it reads more under those paths. gohai
+collector get --name memory shows it in full; memory is its package.
 
 ### `filesystem`
 
@@ -1222,17 +1208,15 @@ Returns mounts, unmounted, zfs_datasets. Build it with
 filesystem.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mounts. On rhel:
-Exists for /proc/mounts. On darwin: Prints for df -ki; mount. With content, it
-reads more under those paths. gohai collector get --name filesystem shows it in
-full; filesystem is its package.
+Exists for /proc/mounts. With content, it reads more under those paths. gohai
+collector get --name filesystem shows it in full; filesystem is its package.
 
 ### `disk`
 
 Returns devices. Build it with disk.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/diskstats. On
-rhel: Exists for /proc/diskstats. On darwin: Prints for ioreg -r -c
-IOBlockStorageDriver -d 2 -l -w0. With content, it reads more under those paths.
+rhel: Exists for /proc/diskstats. With content, it reads more under those paths.
 gohai collector get --name disk shows it in full; disk is its package.
 
 ### `network`
@@ -1242,20 +1226,16 @@ default_inet6_interface, default_inet6_gateway. Build it with
 network.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/class/net. On
-rhel: Exists for /sys/class/net. On darwin: Prints for ifconfig -a -v; netstat
--ibdnW; netstat -rn. With content, it reads more under those paths. gohai
-collector get --name network shows it in full; network is its package.
+rhel: Exists for /sys/class/net. With content, it reads more under those paths.
+gohai collector get --name network shows it in full; network is its package.
 
 ### `process`
 
 Returns count, processes. Build it with process.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc. On rhel: Exists
-for /proc. On darwin: Prints for ps -ax -o
-pid=,ppid=,user=,state=,pcpu=,pmem=,rss=,time=,tty=,lstart=; ps -ax -o
-pid=,ucomm=; ps -ax -ww -o pid=,args=. With content, it reads more under those
-paths. gohai collector get --name process shows it in full; process is its
-package.
+for /proc. With content, it reads more under those paths. gohai collector get
+--name process shows it in full; process is its package.
 
 ### `users`
 
@@ -1263,11 +1243,9 @@ Returns passwd, group, current_user. Build it with users.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/group,
 /etc/passwd, /etc/shadow, Prints for id -u; id -un. On rhel: Exists for
-/etc/group, /etc/passwd, /etc/shadow, Prints for id -u; id -un. On darwin:
-Exists for /etc/group, /etc/passwd, /etc/shadow, Prints for dscl . -list /Groups
-PrimaryGroupID; dscl . -list /Users AuthenticationAuthority; dscl . -list /Users
-UniqueID; id -u; id -un. With content, it reads more under those paths. gohai
-collector get --name users shows it in full; users is its package.
+/etc/group, /etc/passwd, /etc/shadow, Prints for id -u; id -un. With content, it
+reads more under those paths. gohai collector get --name users shows it in full;
+users is its package.
 
 ### `sessions`
 
@@ -1275,9 +1253,9 @@ Returns logged_in. Build it with sessions.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for loginctl --no-pager
 --no-legend --no-ask-password list-sessions. On rhel: Prints for loginctl
---no-pager --no-legend --no-ask-password list-sessions. On darwin: Exists for
-/var/run/utmpx. With content, it reads more under those paths. gohai collector
-get --name sessions shows it in full; sessions is its package.
+--no-pager --no-legend --no-ask-password list-sessions. With content, it reads
+more under those paths. gohai collector get --name sessions shows it in full;
+sessions is its package.
 
 ### `timezone`
 
@@ -1285,9 +1263,9 @@ Returns name, abbrev, offset. Build it with timezone.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/localtime,
 /etc/sysconfig/clock, /etc/timezone. On rhel: Exists for /etc/localtime,
-/etc/sysconfig/clock, /etc/timezone. On darwin: Exists for /etc/localtime. With
-content, it reads more under those paths. gohai collector get --name timezone
-shows it in full; timezone is its package.
+/etc/sysconfig/clock, /etc/timezone. With content, it reads more under those
+paths. gohai collector get --name timezone shows it in full; timezone is its
+package.
 
 ### `dns`
 
@@ -1297,27 +1275,24 @@ dns.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for /etc/resolv.conf,
 /run/systemd/resolve, Prints for resolvectl dns; resolvectl domain. On rhel:
 Exists for /etc/resolv.conf, /run/systemd/resolve, Prints for resolvectl dns;
-resolvectl domain. On darwin: Exists for /etc/resolv.conf, Prints for scutil
---dns. With content, it reads more under those paths. gohai collector get --name
-dns shows it in full; dns is its package.
+resolvectl domain. With content, it reads more under those paths. gohai
+collector get --name dns shows it in full; dns is its package.
 
 ### `root_group`
 
 Returns name. Build it with rootgroup.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/passwd. On rhel:
-Exists for /etc/passwd. On darwin: Exists for /etc/passwd. With content, it
-reads more under those paths. gohai collector get --name root_group shows it in
-full; rootgroup is its package.
+Exists for /etc/passwd. With content, it reads more under those paths. gohai
+collector get --name root_group shows it in full; rootgroup is its package.
 
 ### `shells`
 
 Returns paths. Build it with shells.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/shells. On rhel:
-Exists for /etc/shells. On darwin: Exists for /etc/shells. With content, it
-reads more under those paths. gohai collector get --name shells shows it in
-full; shells is its package.
+Exists for /etc/shells. With content, it reads more under those paths. gohai
+collector get --name shells shows it in full; shells is its package.
 
 ### `fips`
 
@@ -1325,9 +1300,9 @@ Returns kernel, policy. Build it with fips.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for
 /etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On rhel: Exists for
-/etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On darwin: nothing.
-With content, it reads more under those paths. gohai collector get --name fips
-shows it in full; fips is its package.
+/etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. With content, it
+reads more under those paths. gohai collector get --name fips shows it in full;
+fips is its package.
 
 ### `os_release`
 
@@ -1337,8 +1312,8 @@ Build it with osrelease.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/os-release,
 /usr/lib/os-release. On rhel: Exists for /etc/os-release, /usr/lib/os-release.
-On darwin: nothing. With content, it reads more under those paths. gohai
-collector get --name os_release shows it in full; osrelease is its package.
+With content, it reads more under those paths. gohai collector get --name
+os_release shows it in full; osrelease is its package.
 
 ### `lsb`
 
@@ -1346,26 +1321,24 @@ Returns id, release, codename, description. Build it with
 lsb.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for lsb_release -a. On
-rhel: Prints for lsb_release -a. On darwin: nothing. With content, it reads more
-under those paths. gohai collector get --name lsb shows it in full; lsb is its
-package.
+rhel: Prints for lsb_release -a. With content, it reads more under those paths.
+gohai collector get --name lsb shows it in full; lsb is its package.
 
 ### `init`
 
 Returns name. Build it with initd.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/1/comm. On rhel:
-Exists for /proc/1/comm. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name init shows it in full; initd is its
-package.
+Exists for /proc/1/comm. With content, it reads more under those paths. gohai
+collector get --name init shows it in full; initd is its package.
 
 ### `shard`
 
 Returns seed, inputs. Build it with shard.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: nothing. On rhel: nothing. On
-darwin: nothing. With content, it reads more under those paths. gohai collector
-get --name shard shows it in full; shard is its package.
+Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
+content, it reads more under those paths. gohai collector get --name shard shows
+it in full; shard is its package.
 
 ### `package_mgr`
 
@@ -1373,9 +1346,8 @@ Returns name, path. Build it with packagemgr.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for sh -c command -v apt;
 sh -c command -v apt-get. On rhel: Prints for sh -c command -v dnf; sh -c
-command -v yum. On darwin: Prints for sh -c command -v brew; sh -c command -v
-port. With content, it reads more under those paths. gohai collector get --name
-package_mgr shows it in full; packagemgr is its package.
+command -v yum. With content, it reads more under those paths. gohai collector
+get --name package_mgr shows it in full; packagemgr is its package.
 
 ### `gce`
 
@@ -1454,9 +1426,8 @@ Returns public_ip, private_ip. Build it with linode.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/apt/sources.list,
 /etc/apt/sources.list.d. On rhel: Exists for /etc/apt/sources.list,
-/etc/apt/sources.list.d. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name linode shows it in full; linode is its
-package.
+/etc/apt/sources.list.d. With content, it reads more under those paths. gohai
+collector get --name linode shows it in full; linode is its package.
 
 ### `openstack`
 
@@ -1505,18 +1476,16 @@ Use: An example's fake host gives, on debian: Exists for /sys/class/dmi/id,
 /sys/class/dmi/id/product_name, /sys/class/dmi/id/product_serial,
 /sys/class/dmi/id/product_sku, /sys/class/dmi/id/product_uuid,
 /sys/class/dmi/id/product_version, /sys/class/dmi/id/sys_vendor,
-/sys/firmware/devicetree/base. On darwin: nothing. With content, it reads more
-under those paths. gohai collector get --name dmi shows it in full; dmi is its
-package.
+/sys/firmware/devicetree/base. With content, it reads more under those paths.
+gohai collector get --name dmi shows it in full; dmi is its package.
 
 ### `gpu`
 
 Returns cards. Build it with gpu.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/class/drm. On
-rhel: Exists for /sys/class/drm. On darwin: Prints for system_profiler
-SPDisplaysDataType -json. With content, it reads more under those paths. gohai
-collector get --name gpu shows it in full; gpu is its package.
+rhel: Exists for /sys/class/drm. With content, it reads more under those paths.
+gohai collector get --name gpu shows it in full; gpu is its package.
 
 ### `pci`
 
@@ -1526,17 +1495,17 @@ Use: An example's fake host gives, on debian: Exists for /sys/bus/pci/devices,
 /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
 /usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On rhel: Exists for
 /sys/bus/pci/devices, /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
-/usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On darwin: nothing. With
-content, it reads more under those paths. gohai collector get --name pci shows
-it in full; pci is its package.
+/usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. With content, it reads more
+under those paths. gohai collector get --name pci shows it in full; pci is its
+package.
 
 ### `scsi`
 
 Returns devices. Build it with scsi.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for lsscsi. On rhel: Prints
-for lsscsi. On darwin: nothing. With content, it reads more under those paths.
-gohai collector get --name scsi shows it in full; scsi is its package.
+for lsscsi. With content, it reads more under those paths. gohai collector get
+--name scsi shows it in full; scsi is its package.
 
 ### `hardware`
 
@@ -1546,29 +1515,25 @@ number_processors, packages, l2_cache_core, l3_cache, physical_memory,
 boot_rom_version, os_loader_version, smc_version_system, storage, battery,
 charger. Build it with hardware.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: nothing. On rhel: nothing. On
-darwin: Prints for system_profiler SPHardwareDataType -json; system_profiler
-SPPowerDataType -json; system_profiler SPStorageDataType -json. With content, it
-reads more under those paths. gohai collector get --name hardware shows it in
-full; hardware is its package.
+Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
+content, it reads more under those paths. gohai collector get --name hardware
+shows it in full; hardware is its package.
 
 ### `block_device`
 
 Returns devices. Build it with blockdevice.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/block. On rhel:
-Exists for /sys/block. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name block_device shows it in full;
-blockdevice is its package.
+Exists for /sys/block. With content, it reads more under those paths. gohai
+collector get --name block_device shows it in full; blockdevice is its package.
 
 ### `command`
 
 Returns ps. Build it with command.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for ps -ef. On rhel: Prints
-for ps -ef. On darwin: Prints for ps -ef. With content, it reads more under
-those paths. gohai collector get --name command shows it in full; command is its
-package.
+for ps -ef. With content, it reads more under those paths. gohai collector get
+--name command shows it in full; command is its package.
 
 ### `docker`
 
@@ -1578,9 +1543,6 @@ Use: An example's fake host gives, on debian: Prints for docker images --format
 &#123;&#123;json .&#125;&#125;; docker ps -a --no-trunc --format
 &#123;&#123;json .&#125;&#125;; docker version --format
 &#123;&#123;.Server.Version&#125;&#125;. On rhel: Prints for docker images
---format &#123;&#123;json .&#125;&#125;; docker ps -a --no-trunc --format
-&#123;&#123;json .&#125;&#125;; docker version --format
-&#123;&#123;.Server.Version&#125;&#125;. On darwin: Prints for docker images
 --format &#123;&#123;json .&#125;&#125;; docker ps -a --no-trunc --format
 &#123;&#123;json .&#125;&#125;; docker version --format
 &#123;&#123;.Server.Version&#125;&#125;. With content, it reads more under those
@@ -1593,8 +1555,8 @@ Returns environment. Build it with grub2.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /boot/grub/grubenv,
 /boot/grub2/grubenv. On rhel: Exists for /boot/grub/grubenv,
-/boot/grub2/grubenv. On darwin: nothing. With content, it reads more under those
-paths. gohai collector get --name grub2 shows it in full; grub2 is its package.
+/boot/grub2/grubenv. With content, it reads more under those paths. gohai
+collector get --name grub2 shows it in full; grub2 is its package.
 
 ### `hostnamectl`
 
@@ -1604,18 +1566,17 @@ operating_system_cpe_name, virtualization, hardware_vendor, hardware_model,
 firmware_version. Build it with hostnamectl.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for hostnamectl. On rhel:
-Prints for hostnamectl. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name hostnamectl shows it in full;
-hostnamectl is its package.
+Prints for hostnamectl. With content, it reads more under those paths. gohai
+collector get --name hostnamectl shows it in full; hostnamectl is its package.
 
 ### `interrupts`
 
 Returns irqs. Build it with interrupts.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/interrupts. On
-rhel: Exists for /proc/interrupts. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name interrupts shows it in full;
-interrupts is its package.
+rhel: Exists for /proc/interrupts. With content, it reads more under those
+paths. gohai collector get --name interrupts shows it in full; interrupts is its
+package.
 
 ### `ipc`
 
@@ -1626,9 +1587,9 @@ Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/sem, /proc/sys/kernel/shmall, /proc/sys/kernel/shmmax,
 /proc/sys/kernel/shmmni. On rhel: Exists for /proc/sys/kernel/msgmax,
 /proc/sys/kernel/msgmnb, /proc/sys/kernel/msgmni, /proc/sys/kernel/sem,
-/proc/sys/kernel/shmall, /proc/sys/kernel/shmmax, /proc/sys/kernel/shmmni. On
-darwin: nothing. With content, it reads more under those paths. gohai collector
-get --name ipc shows it in full; ipc is its package.
+/proc/sys/kernel/shmall, /proc/sys/kernel/shmmax, /proc/sys/kernel/shmmni. With
+content, it reads more under those paths. gohai collector get --name ipc shows
+it in full; ipc is its package.
 
 ### `languages`
 
@@ -1638,11 +1599,9 @@ languages.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for go version; java
 --version; node --version; perl --version; python3 --version; ruby --version. On
 rhel: Prints for go version; java --version; node --version; perl --version;
-python3 --version; ruby --version. On darwin: Prints for go version; java
---version; node --version; perl --version; python3 --version; ruby --version; sh
--c command -v java; sh -c command -v python3. With content, it reads more under
-those paths. gohai collector get --name languages shows it in full; languages is
-its package.
+python3 --version; ruby --version. With content, it reads more under those
+paths. gohai collector get --name languages shows it in full; languages is its
+package.
 
 ### `libvirt`
 
@@ -1651,27 +1610,26 @@ Returns uri, version, domains. Build it with libvirt.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for virsh -c qemu:///system
 list --all; virsh -c qemu:///system uri; virsh -c qemu:///system version. On
 rhel: Prints for virsh -c qemu:///system list --all; virsh -c qemu:///system
-uri; virsh -c qemu:///system version. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name libvirt shows it in full;
-libvirt is its package.
+uri; virsh -c qemu:///system version. With content, it reads more under those
+paths. gohai collector get --name libvirt shows it in full; libvirt is its
+package.
 
 ### `livepatch`
 
 Returns patches. Build it with livepatch.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/kernel/livepatch.
-On rhel: Exists for /sys/kernel/livepatch. On darwin: nothing. With content, it
-reads more under those paths. gohai collector get --name livepatch shows it in
-full; livepatch is its package.
+On rhel: Exists for /sys/kernel/livepatch. With content, it reads more under
+those paths. gohai collector get --name livepatch shows it in full; livepatch is
+its package.
 
 ### `mdadm`
 
 Returns arrays. Build it with mdadm.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mdstat. On rhel:
-Exists for /proc/mdstat. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name mdadm shows it in full; mdadm is its
-package.
+Exists for /proc/mdstat. With content, it reads more under those paths. gohai
+collector get --name mdadm shows it in full; mdadm is its package.
 
 ### `packages`
 
@@ -1681,19 +1639,16 @@ Use: An example's fake host gives, on debian: Prints for dpkg-query -W
 -f=$&#123;Package&#125;\t$&#123;Version&#125;\t$&#123;Architecture&#125;\t$&#123;db:Status-Status&#125;\t$&#123;binary:Summary&#125;\t$&#123;Installed-Size&#125;\n.
 On rhel: Prints for rpm -qa --qf
 %&#123;NAME&#125;\t%|EPOCH?&#123;%&#123;EPOCH&#125;:&#125;:&#123;&#125;|%&#123;VERSION&#125;-%&#123;RELEASE&#125;\t%&#123;ARCH&#125;\t%&#123;SUMMARY&#125;\t%&#123;SIZE&#125;\n.
-On darwin: Exists for /opt/homebrew/bin/brew, /usr/local/bin/brew, Prints for
-brew list --cask --versions; brew list --formula --versions. With content, it
-reads more under those paths. gohai collector get --name packages shows it in
-full; packages is its package.
+With content, it reads more under those paths. gohai collector get --name
+packages shows it in full; packages is its package.
 
 ### `rpm`
 
 Returns macros. Build it with rpm.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for rpm --showrc. On rhel:
-Prints for rpm --showrc. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name rpm shows it in full; rpm is its
-package.
+Prints for rpm --showrc. With content, it reads more under those paths. gohai
+collector get --name rpm shows it in full; rpm is its package.
 
 ### `selinux`
 
@@ -1703,18 +1658,17 @@ selinux.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name selinux shows it in full; selinux is its
-package.
+/sys/fs/selinux/enforce. With content, it reads more under those paths. gohai
+collector get --name selinux shows it in full; selinux is its package.
 
 ### `services`
 
 Returns services. Build it with services.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /run/systemd/system. On
-rhel: Exists for /run/systemd/system. On darwin: Prints for launchctl print
-system. With content, it reads more under those paths. gohai collector get
---name services shows it in full; services is its package.
+rhel: Exists for /run/systemd/system. With content, it reads more under those
+paths. gohai collector get --name services shows it in full; services is its
+package.
 
 ### `ssh`
 
@@ -1725,11 +1679,8 @@ Use: An example's fake host gives, on debian: Exists for /etc/passwd,
 /etc/ssh/ssh_host_rsa_key.pub, Prints for getent passwd; sshd -T. On rhel:
 Exists for /etc/passwd, /etc/ssh/ssh_host_ecdsa_key.pub,
 /etc/ssh/ssh_host_ed25519_key.pub, /etc/ssh/ssh_host_rsa_key.pub, Prints for
-getent passwd; sshd -T. On darwin: Exists for /etc/ssh/ssh_host_ecdsa_key.pub,
-/etc/ssh/ssh_host_ed25519_key.pub, /etc/ssh/ssh_host_rsa_key.pub, Prints for
-dscl . -list /Users NFSHomeDirectory; sshd -T. With content, it reads more under
-those paths. gohai collector get --name ssh shows it in full; ssh is its
-package.
+getent passwd; sshd -T. With content, it reads more under those paths. gohai
+collector get --name ssh shows it in full; ssh is its package.
 
 ### `sysconf`
 
@@ -1739,37 +1690,33 @@ sysconf.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for getconf CLK_TCK;
 getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. On rhel:
 Prints for getconf CLK_TCK; getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf
-_NPROCESSORS_ONLN. On darwin: Prints for getconf CLK_TCK; getconf PAGESIZE;
-getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. With content, it reads
-more under those paths. gohai collector get --name sysconf shows it in full;
-sysconf is its package.
+_NPROCESSORS_ONLN. With content, it reads more under those paths. gohai
+collector get --name sysconf shows it in full; sysconf is its package.
 
 ### `sysctl`
 
 Returns params. Build it with sysctl.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for sysctl -a. On rhel:
-Prints for sysctl -a. On darwin: Prints for sysctl -a. With content, it reads
-more under those paths. gohai collector get --name sysctl shows it in full;
-sysctl is its package.
+Prints for sysctl -a. With content, it reads more under those paths. gohai
+collector get --name sysctl shows it in full; sysctl is its package.
 
 ### `systemd_paths`
 
 Returns paths. Build it with systemdpaths.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for systemd-path. On rhel:
-Prints for systemd-path. On darwin: nothing. With content, it reads more under
-those paths. gohai collector get --name systemd_paths shows it in full;
-systemdpaths is its package.
+Prints for systemd-path. With content, it reads more under those paths. gohai
+collector get --name systemd_paths shows it in full; systemdpaths is its
+package.
 
 ### `tc`
 
 Returns interfaces. Build it with tc.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for tc -s qdisc show. On
-rhel: Prints for tc -s qdisc show. On darwin: nothing. With content, it reads
-more under those paths. gohai collector get --name tc shows it in full; tc is
-its package.
+rhel: Prints for tc -s qdisc show. With content, it reads more under those
+paths. gohai collector get --name tc shows it in full; tc is its package.
 
 ### `virtualbox`
 
@@ -1778,9 +1725,8 @@ language_id. Build it with virtualbox.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for VBoxControl
 guestproperty enumerate. On rhel: Prints for VBoxControl guestproperty
-enumerate. On darwin: Prints for VBoxControl guestproperty enumerate. With
-content, it reads more under those paths. gohai collector get --name virtualbox
-shows it in full; virtualbox is its package.
+enumerate. With content, it reads more under those paths. gohai collector get
+--name virtualbox shows it in full; virtualbox is its package.
 
 ### `vmware`
 
@@ -1790,9 +1736,8 @@ Build it with vmware.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/scsi/scsi, Prints
 for vmware-toolbox-cmd -v. On rhel: Exists for /proc/scsi/scsi, Prints for
-vmware-toolbox-cmd -v. On darwin: Prints for vmware-toolbox-cmd -v. With
-content, it reads more under those paths. gohai collector get --name vmware
-shows it in full; vmware is its package.
+vmware-toolbox-cmd -v. With content, it reads more under those paths. gohai
+collector get --name vmware shows it in full; vmware is its package.
 
 ### `zpools`
 
@@ -1800,7 +1745,6 @@ Returns pools. Build it with zpools.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. On rhel: Prints for zpool list -H -o
-name,size,alloc,free,health,altroot. On darwin: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. With content, it reads more under those
 paths. gohai collector get --name zpools shows it in full; zpools is its
 package.
@@ -1815,12 +1759,9 @@ Use: An example's fake host gives, on debian: Exists for
 /etc/pki/ca-trust/source/anchors, /etc/pki/ca-trust/source/blacklist,
 /etc/pki/ca-trust/source/blocklist, /usr/share/pki/ca-trust-source,
 /usr/share/pki/ca-trust-source/blacklist,
-/usr/share/pki/ca-trust-source/blocklist. On darwin: Prints for security
-find-certificate -a -p /Library/Keychains/System.keychain; security
-find-certificate -a -p
-/System/Library/Keychains/SystemRootCertificates.keychain. With content, it
-reads more under those paths. gohai collector get --name ca_certificates shows
-it in full; cacertificates is its package.
+/usr/share/pki/ca-trust-source/blocklist. With content, it reads more under
+those paths. gohai collector get --name ca_certificates shows it in full;
+cacertificates is its package.
 
 ## Types for values
 

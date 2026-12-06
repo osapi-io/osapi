@@ -28,15 +28,15 @@ func (s *ProcessService) List(
 List the processes of the host.
 
 Lists each process with its user, state, CPU and memory, its command line and
-when it started, through gohai: from /proc on Linux and from ps on macOS. A
-process that stops while the list is read is not in it.
+when it started, through gohai, from /proc. A process that stops while the list
+is read is not in it.
 
 It sends `GET /api/node/{hostname}/process`, and needs the permission
 `process:read`.
 
 The examples of the method's definition:
 
-A Linux host that runs sleep, `go run process.go list`:
+A host that runs sleep, `go run process.go list`:
 
 ```go
 resp, err := c.Process.List(ctx, target)
@@ -62,7 +62,7 @@ It sends `GET /api/node/{hostname}/process/{pid}`, and needs the permission
 
 The examples of the method's definition:
 
-A process of a Linux host, `go run process.go get`:
+A process of the host, `go run process.go get`:
 
 ```go
 resp, err := c.Process.Get(ctx, target, 1234)
@@ -84,13 +84,11 @@ Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the
 privileged step signal, and reports changed: true. A process that the host does
 not have is not found. Root refuses a process ID below 2, because kill sends to
 a group of processes for 0 and for a negative ID, and 1 is init. It also refuses
-a kernel thread and a process of osapi. On Linux the step signals through a
-pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd:
-the step reads the start time of the process again just before kill, and a short
-window stays after that read. To signal each other process of the host is the
-power of the operation, thus it is not safe: when process is enabled, a caller
-can stop each process that the osapi user does not own, such as sshd, journald
-or dbus.
+a kernel thread and a process of osapi. The step signals through a pidfd, so a
+PID that goes to a new process gets no signal. To signal each other process of
+the host is the power of the operation, thus it is not safe: when process is
+enabled, a caller can stop each process that the osapi user does not own, such
+as sshd, journald or dbus.
 
 It sends `POST /api/node/{hostname}/process/{pid}/signal`, and needs the
 permission `process:execute`.

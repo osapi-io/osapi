@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package initsys is how osapi runs a program as a service under the service
-// manager of a host: systemd on Linux and launchd on macOS. It makes the file
+// manager of a host, systemd. It makes the file
 // of the service and the commands that load, start, stop and remove it. The
 // caller writes the file and runs the commands with its own file system and
 // runner: osapi agent service install as root, or the service behavior through
@@ -27,32 +27,23 @@
 package initsys
 
 import (
-	"bytes"
-	"encoding/xml"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 )
 
-// The directories of the service files.
-const (
-	SystemdDir = "/etc/systemd/system"
-	LaunchdDir = "/Library/LaunchDaemons"
-)
+// SystemdDir is the directory of the unit files.
+const SystemdDir = "/etc/systemd/system"
 
-// Service is a program that a service manager runs: its name, such as
-// osapi-agent, its launchd label, such as io.osapi.agent, its description,
-// the program and its arguments, and the log of launchd.
+// Service is a program that systemd runs: its name, such as osapi-agent,
+// its description, and the program and its arguments.
 type Service struct {
 	Name        string
-	Label       string
 	Description string
 	Args        []string
-	Log         string
 	// Header is the comment at the top of the file, one line each, such as
 	// who wrote it.
 	Header []string
@@ -63,9 +54,6 @@ type Service struct {
 	// Needs are the units that systemd starts before it, such as the socket
 	// of the root broker for the agent.
 	Needs []string
-	// User and Group are the user and the group that launchd runs the
-	// daemon as. Empty is root.
-	User, Group string
 }
 
 // AgentUser is the user that the agent's unit runs as.
@@ -113,12 +101,10 @@ func AgentSandbox(
 	)
 }
 
-// The names of the units of the root broker on Linux, and its label on
-// macOS.
+// The names of the units of the root broker.
 const (
 	BrokerSocketName  = "osapi-privileged.socket"
 	BrokerServiceName = "osapi-privileged@.service"
-	BrokerLabel       = "io.osapi.privileged"
 )
 
 // BrokerSocket is the socket unit of the root broker: root owns the socket
@@ -181,47 +167,6 @@ var brokerSandbox = []string{
 	"NoNewPrivileges=yes",
 	"RestrictAddressFamilies=AF_UNIX",
 	"UMask=0077",
-}
-
-// BrokerLog is the file of the standard error of the broker on macOS. With
-// inetdCompatibility, launchd connects the standard error to the socket
-// when no path is set, and an error text would go to the agent. The file is
-// in /var/log, which root owns, not in the directory of the agent.
-const BrokerLog = "/var/log/osapi-privileged.log"
-
-// BrokerPlist is the launch daemon of the root broker on macOS: launchd
-// listens on path for it, with mode 0660 and the group gid of the agent,
-// and starts one broker for each connection, with the connection as its
-// standard input and output, and its standard error in BrokerLog. macOS
-// has no transient unit, so the broker runs each call and step itself.
-func BrokerPlist(
-	bin string,
-	path string,
-	gid int,
-	header []string,
-) []byte {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-`)
-	for _, l := range header {
-		b.WriteString("<!-- " + l + " -->\n")
-	}
-	b.WriteString("<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>" +
-		BrokerLabel + "</string>\n  <key>ProgramArguments</key>\n  <array>\n")
-	for _, a := range []string{bin, "agent", "privileged", "serve"} {
-		b.WriteString("    <string>" + esc(a) + "</string>\n")
-	}
-	b.WriteString("  </array>\n  <key>inetdCompatibility</key>\n  <dict>\n" +
-		"    <key>Wait</key>\n    <false/>\n  </dict>\n  <key>Sockets</key>\n  <dict>\n" +
-		"    <key>Listeners</key>\n    <dict>\n      <key>SockPathName</key>\n      <string>" +
-		esc(path) + "</string>\n      <key>SockPathMode</key>\n      <integer>432</integer>\n" +
-		"      <key>SockPathOwner</key>\n      <integer>0</integer>\n" +
-		"      <key>SockPathGroup</key>\n      <integer>" + strconv.Itoa(gid) + "</integer>\n" +
-		"    </dict>\n  </dict>\n  <key>StandardErrorPath</key>\n  <string>" +
-		BrokerLog + "</string>\n</dict>\n</plist>\n")
-
-	return []byte(b.String())
 }
 
 // SystemdPath is the unit file of the service name, such as
@@ -388,79 +333,6 @@ func SystemdAct(
 	name string,
 ) []string {
 	return []string{"systemctl", action, name + ".service"}
-}
-
-// LaunchdPath is the plist of the label, such as
-// /Library/LaunchDaemons/io.osapi.agent.plist.
-func LaunchdPath(
-	label string,
-) string {
-	return filepath.Join(LaunchdDir, label+".plist")
-}
-
-// LaunchdPlist is the plist of s, a daemon that launchd starts at boot and
-// starts again when it stops.
-func LaunchdPlist(
-	s Service,
-) []byte {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-`)
-	for _, l := range s.Header {
-		b.WriteString("<!-- " + l + " -->\n")
-	}
-	b.WriteString(
-		"<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>" + esc(
-			s.Label,
-		) + "</string>\n",
-	)
-	b.WriteString("  <key>ProgramArguments</key>\n  <array>\n")
-	for _, a := range s.Args {
-		b.WriteString("    <string>" + esc(a) + "</string>\n")
-	}
-	b.WriteString(
-		"  </array>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n",
-	)
-	if s.User != "" {
-		b.WriteString("  <key>UserName</key>\n  <string>" + esc(s.User) + "</string>\n")
-	}
-	if s.Group != "" {
-		b.WriteString("  <key>GroupName</key>\n  <string>" + esc(s.Group) + "</string>\n")
-	}
-	if s.Log != "" {
-		b.WriteString("  <key>StandardOutPath</key>\n  <string>" + esc(s.Log) + "</string>\n")
-		b.WriteString("  <key>StandardErrorPath</key>\n  <string>" + esc(s.Log) + "</string>\n")
-	}
-	b.WriteString("</dict>\n</plist>\n")
-
-	return []byte(b.String())
-}
-
-// LaunchdLoad are the commands that load the plist of label into the system
-// domain, which starts it.
-func LaunchdLoad(
-	label string,
-) [][]string {
-	return [][]string{{"launchctl", "bootstrap", "system", LaunchdPath(label)}}
-}
-
-// LaunchdUnload are the commands that stop the daemon label and unload it.
-// Remove its plist after them, to remove the service.
-func LaunchdUnload(
-	label string,
-) [][]string {
-	return [][]string{{"launchctl", "bootout", "system/" + label}}
-}
-
-// esc is s with the characters of XML escaped.
-func esc(
-	s string,
-) string {
-	var b bytes.Buffer
-	_ = xml.EscapeText(&b, []byte(s))
-
-	return b.String()
 }
 
 // Notify tells systemd the state of this process, such as READY=1, through

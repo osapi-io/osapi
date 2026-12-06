@@ -34,8 +34,8 @@ import (
 // entry in each datagram.
 var journalSocket = "/run/systemd/journal/socket"
 
-// newSyslog opens the system log, where a host with no journal, such as
-// macOS, keeps the record.
+// newSyslog opens the system log, where a host with no journal keeps the
+// record.
 var newSyslog = func() (io.WriteCloser, error) {
 	return syslog.New(syslog.LOG_AUTHPRIV|syslog.LOG_NOTICE, "osapi-privileged")
 }

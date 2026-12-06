@@ -21,7 +21,7 @@ Get the load averages of target hosts. `osapi dsl behavior get --name load` and
 | API             | yes                                   |
 | CLI             | yes                                   |
 | Next            | no                                    |
-| Platforms       | linux, darwin                         |
+| Platforms       | linux                                 |
 | Root            | none                                  |
 | Privileged      | none                                  |
 | Root equivalent | no                                    |
@@ -52,7 +52,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.load.&lt;method&gt;                                                                                    |
-| Child spans     | exec sysctl                                                                                                     |
+| Child spans     | none                                                                                                            |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | none                                                                                                            |

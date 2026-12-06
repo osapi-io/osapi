@@ -2,16 +2,15 @@
 
 Install the agent as a service, with a join string, and start it.
 
-Run this as root on the host. It makes the osapi user and the osapi-admin group
-when they are not there (_osapi and _osapi-admin on macOS). It writes the config
-file with the join string and agent.pki.key_dir, the key directory, the unit
-(Linux) or the launch daemon (macOS) that runs this binary as osapi agent start
-as the osapi user, and the socket and the service of the root broker. Then it
-starts them, and waits up to a minute for the join. After the join, the host
-keeps its keys and its NATS user in agent.pki.key_dir, and each start at boot
-reads them: the join string is used one time. --privileged writes the enabled
-list of the broker, as osapi agent privileged enable does. On Linux, when
-net.ipv4.ping_group_range does not hold the group of osapi, it writes
+Run this as root on a Linux host. It makes the osapi user and the osapi-admin
+group when they are not there. It writes the config file with the join string
+and agent.pki.key_dir, the key directory, the systemd unit that runs this binary
+as osapi agent start as the osapi user, and the socket and the service of the
+root broker. Then it starts them, and waits up to a minute for the join. After
+the join, the host keeps its keys and its NATS user in agent.pki.key_dir, and
+each start at boot reads them: the join string is used one time. --privileged
+writes the enabled list of the broker, as osapi agent privileged enable does.
+When net.ipv4.ping_group_range does not hold the group of osapi, it writes
 /etc/sysctl.d/60-osapi-ping.conf with the smallest range that holds the range
 and the group, and applies it: the agent pings on an ICMP datagram socket, with
 no root. It never makes the range smaller.

@@ -33,10 +33,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Node),
 	behavior.CLI,
-	// gohai reads /proc/loadavg on Linux, and vm.loadavg from sysctl on macOS.
+	// gohai reads /proc/loadavg.
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "sysctl"),
 	behavior.Read("get", Get).
 		Describe("Get the load averages of the host").
 		Explain("Reads the averages of the run queue over 1, 5 and 15 minutes.").

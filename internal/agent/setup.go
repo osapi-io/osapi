@@ -48,6 +48,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// ErrNotLinux is the error of Setup on a host that is not Linux: each
+// provider reads and writes a Linux host, so the agent runs on Linux only.
+var ErrNotLinux = errors.New("the agent runs on Linux only")
+
 // detectFn and containerFn tell the platform of the host (injectable for
 // testing).
 var (
@@ -81,7 +85,8 @@ func gohaiFacts(
 // Setup connects to NATS as cfg.Agent.NATS tells, and makes the provider of
 // each operation for this host. The metrics of each call to NATS go to mp,
 // which can be nil. It returns the agent and its connection. The
-// caller closes the connection after the agent stops.
+// caller closes the connection after the agent stops. On macOS it returns
+// ErrNotLinux and connects to nothing.
 func Setup(
 	ctx context.Context,
 	log *slog.Logger,
@@ -89,6 +94,10 @@ func Setup(
 	cfg config.Config,
 	mp *sdkmetric.MeterProvider,
 ) (*Agent, *client.Connection, error) {
+	plat := detectFn()
+	if plat == family.Darwin {
+		return nil, nil, ErrNotLinux
+	}
 	cfg, err := joinNATS(ctx, log, fs, cfg)
 	if err != nil {
 		return nil, nil, err
@@ -107,11 +116,6 @@ func Setup(
 	)
 	if err != nil {
 		return nil, nil, err
-	}
-
-	plat := detectFn()
-	if plat == "darwin" {
-		log.Info("running on darwin")
 	}
 
 	execManager := exec.New(log)

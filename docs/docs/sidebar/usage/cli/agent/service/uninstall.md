@@ -2,14 +2,14 @@
 
 Stop the agent's service and remove it.
 
-Run this as root on the host. It stops the service and removes its unit or
-launch daemon. On Linux it removes /etc/sysctl.d/60-osapi-ping.conf and puts
-back the range of ping from before the install with sysctl -w. When that fails,
-it still removes the unit, and then reports the error. With --purge it also
-removes the config file and the keys in agent.pki.key_dir: then the host is new
-to osapi. To join it again, delete its admission with osapi client admission
-delete, then give it a new join string. The controller refuses a join that
-replaces the keys of an admitted machine.
+Run this as root on the host. It stops the service and removes its unit. It
+removes /etc/sysctl.d/60-osapi-ping.conf and puts back the range of ping from
+before the install with sysctl -w. When that fails, it still removes the unit,
+and then reports the error. With --purge it also removes the config file and the
+keys in agent.pki.key_dir: then the host is new to osapi. To join it again,
+delete its admission with osapi client admission delete, then give it a new join
+string. The controller refuses a join that replaces the keys of an admitted
+machine.
 
 ```bash
 osapi agent service uninstall [flags]

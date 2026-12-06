@@ -73,7 +73,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field          | Type     | Description                                     |
 | -------------- | -------- | ----------------------------------------------- |
-| `Distribution` | `string` | The distribution, such as ubuntu, or darwin.    |
+| `Distribution` | `string` | The distribution, such as ubuntu or fedora.     |
 | `Version`      | `string` | The version of the distribution, such as 24.04. |
 
 ### RowStatus

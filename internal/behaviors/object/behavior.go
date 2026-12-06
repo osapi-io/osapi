@@ -44,7 +44,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Internal,
 	behavior.Platform(behavior.PlatformDebian, newStore),
 	behavior.Platform(behavior.PlatformLinux, newStore),
-	behavior.Platform(behavior.PlatformDarwin, newStore),
 	behavior.Read("get", Get).Key("name").
 		Describe("Get an object of the object store").
 		Explain("Reads the object from the object store of the fleet, with the content type that "+

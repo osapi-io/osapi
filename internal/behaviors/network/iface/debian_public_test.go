@@ -60,7 +60,7 @@ func (s *DebianPublicTestSuite) TestContainerSkips() {
 }
 
 func (s *DebianPublicTestSuite) TestReaderWritesAreUnsupported() {
-	p, err := iface.ExportNewReader(host.Host{Platform: behavior.PlatformDarwin})
+	p, err := iface.ExportNewReader(host.Host{Platform: "fedora"})
 	s.Require().NoError(err)
 	_, err = p.Create(context.Background(), iface.Config{})
 	s.ErrorIs(err, behavior.ErrUnsupported)

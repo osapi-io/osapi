@@ -25,7 +25,7 @@ package identity
 // Identity holds the resolved machine identity for an agent.
 type Identity struct {
 	// MachineID is the unique machine identifier, typically from
-	// /etc/machine-id on Linux or IOPlatformUUID on macOS.
+	// /etc/machine-id.
 	MachineID string `json:"machine_id"`
 
 	// Hostname is the resolved hostname, either from configuration

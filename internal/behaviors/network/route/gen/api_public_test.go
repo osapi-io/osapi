@@ -145,40 +145,6 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/interface/en0/route",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"route.list",
-				route.ListInput{Name: "en0"},
-				servertest.Completed("server1", `[{"destination":"default","gateway":"192.168.0.1","interface":"en0","family":"inet","metric":0,"proto":"","scope":""}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"destination":"default","family":"inet","gateway":"192.168.0.1","hostname":"server1","interface":"en0","metric":0,"proto":"","scope":"","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/interface/en0/route",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"route.list",
-				route.ListInput{Name: "en0"},
-				servertest.Completed("server1", `[{"destination":"default","gateway":"192.168.0.1","interface":"en0","family":"inet","metric":0,"proto":"","scope":""}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"destination":"default","family":"inet","gateway":"192.168.0.1","hostname":"server1","interface":"en0","metric":0,"proto":"","scope":"","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

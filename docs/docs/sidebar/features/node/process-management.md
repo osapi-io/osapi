@@ -2,8 +2,7 @@
 
 The [process behavior](../../reference/behaviors/node/process/process.md) shows
 the processes of managed hosts, and sends a signal to one process. The agent
-reads the processes through gohai's process collector: from `/proc` on each
-Linux family, and from `ps` on macOS.
+reads the processes through gohai's process collector, from `/proc`.
 
 ## How it works
 
@@ -11,10 +10,9 @@ The agent reads the processes when the request arrives. Facts are collected at
 intervals, but process data is always live.
 
 - **List**: lists each process with its PID, name, user, state, CPU, memory,
-  command line and start time. On Linux, gohai reads `/proc/{pid}/stat`,
-  `/proc/{pid}/status` and `/proc/{pid}/cmdline`. On macOS, it runs `ps`. The
-  CPU value on Linux is the average since the process started. On macOS, it is
-  the `%cpu` of `ps`. Each row of the result is one process of one host.
+  command line and start time. gohai reads `/proc/{pid}/stat`,
+  `/proc/{pid}/status` and `/proc/{pid}/cmdline`. The CPU value is the average
+  since the process started. Each row of the result is one process of one host.
 - **Get**: reads one process by its PID, without the others. A PID that the host
   does not have is not found, and the API returns 404.
 - **Signal**: sends `TERM`, `KILL`, `HUP`, `INT`, `USR1` or `USR2` to one
@@ -55,7 +53,6 @@ names its host. A host that failed or that was skipped shows its error.
 | OS Family         | List and get | Signal |
 | ----------------- | ------------ | ------ |
 | Each Linux family | Full         | Full   |
-| Darwin            | Full         | Full   |
 
 ## Permissions
 

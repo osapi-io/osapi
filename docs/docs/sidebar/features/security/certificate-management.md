@@ -8,16 +8,15 @@ does this work.
 ## How it works
 
 `list` and `get` read the trust store through gohai's `ca_certificates`
-collector, on Linux and on macOS. Each entry has its subject, its SHA-256
-fingerprint and its expiry. Its `source` is `system` for a CA of the
-distribution, and `local` for a CA that an administrator added.
+collector. Each entry has its subject, its SHA-256 fingerprint and its expiry.
+Its `source` is `system` for a CA of the distribution, and `local` for a CA that
+an administrator added.
 
-| Family         | System CAs                                         | Local CAs                            |
-| -------------- | -------------------------------------------------- | ------------------------------------ |
-| Debian, Ubuntu | `/usr/share/ca-certificates`                       | `/usr/local/share/ca-certificates`   |
-| SUSE           | `/usr/share/pki/trust`                             | `/etc/pki/trust/anchors`             |
-| RHEL, Fedora   | `/usr/share/pki/ca-trust-source`                   | `/etc/pki/ca-trust/source/anchors`   |
-| macOS          | `/System/Library/Keychains/SystemRootCertificates` | `/Library/Keychains/System.keychain` |
+| Family         | System CAs                       | Local CAs                          |
+| -------------- | -------------------------------- | ---------------------------------- |
+| Debian, Ubuntu | `/usr/share/ca-certificates`     | `/usr/local/share/ca-certificates` |
+| SUSE           | `/usr/share/pki/trust`           | `/etc/pki/trust/anchors`           |
+| RHEL, Fedora   | `/usr/share/pki/ca-trust-source` | `/etc/pki/ca-trust/source/anchors` |
 
 `create` writes the PEM of an object from the Object Store as a file in the
 local directory of the family. The file name has the `osapi-` prefix: the CA
@@ -43,8 +42,6 @@ Each write is idempotent:
   has a mark that tells that the rebuild did not finish. After `delete`, the
   file comes back with the mark. The next write of the CA reports a change and
   removes the mark.
-
-On macOS, `create`, `update` and `delete` report `skipped`.
 
 `get` takes a name that a path segment can hold. A name with a slash, such as
 the Debian system CA `mozilla/ISRG_Root_X1`, is in `list` only.
@@ -106,7 +103,6 @@ Skipped and failed hosts appear with their error in the output.
 | Debian       | Yes       | Yes                    |
 | SUSE         | Yes       | Yes                    |
 | RHEL, Fedora | Yes       | Yes                    |
-| Darwin       | Yes       | Skipped                |
 
 Refer to [Platform Detection](../../sdk/library/platform-detection.md) for how
 osapi finds the OS family.

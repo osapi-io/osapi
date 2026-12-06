@@ -72,7 +72,7 @@ components:
     Release:
       properties:
         distribution:
-          description: The distribution, such as ubuntu, or darwin
+          description: The distribution, such as ubuntu or fedora
           type: string
         version:
           description: The version of the distribution, such as 24.04
@@ -103,7 +103,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/os:
     get:
-      description: 'Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release on Linux, and darwin with the ProductVersion of sw_vers on macOS, such as darwin 15.5.'
+      description: 'Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release, such as ubuntu 24.04.'
       operationId: GetNodeOs
       parameters:
         - $ref: '#/components/parameters/Hostname'

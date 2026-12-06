@@ -134,8 +134,8 @@ workflow file: `run`, `target` and `with`.
   of each vault. A value that you type there is a password field.
 - Above the steps, a preflight shows each permission that the plan needs and
   whether your role has it. It also shows each host where a method does not run,
-  such as a Debian-only write on a macOS host, and the steps that wait for input
-  or a target.
+  such as a Debian-only write on a Rocky Linux host, and the steps that wait for
+  input or a target.
 - **Run** runs each step that can run, in order, and continues after a step
   fails. Each result shows its job and its trace, the rows that the method
   returned, and the chain of calls on each host.

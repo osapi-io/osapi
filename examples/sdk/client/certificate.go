@@ -32,7 +32,6 @@ var examples = []struct {
 	{"list", "A Debian host with a system CA", runList},
 	{"create", "Add a CA", runCreate},
 	{"get", "A CA that osapi deployed, by the name it was deployed with", runGet},
-	{"get-2", "A CA of a Mac", runGet2},
 	{"update", "Write a CA from a new object", runUpdate},
 	{"update-2", "The object that it was deployed from", runUpdate2},
 	{"delete", "Remove a CA", runDelete},
@@ -76,20 +75,6 @@ func runGet(
 	target string,
 ) error {
 	resp, err := c.Certificate.Get(ctx, target, "internal-ca")
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runGet2 runs the example get-2: a CA of a Mac.
-func runGet2(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.Certificate.Get(ctx, target, "osapi example CA")
 	if err != nil {
 		return err
 	}

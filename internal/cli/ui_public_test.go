@@ -171,13 +171,17 @@ func (suite *UIPublicTestSuite) TestShapes() {
 			name: "mixed ok skipped and failed",
 			render: results([]cli.ResultRow{
 				ok("web-01", "vm.swappiness", "10"),
-				skipped("mac-01"),
+				skipped("arch-01"),
 				failed("web-02"),
 			}, "KEY", "VALUE"),
 		},
 		{
-			name:   "every host skipped",
-			render: results([]cli.ResultRow{skipped("mac-01"), skipped("mac-02")}, "KEY", "VALUE"),
+			name: "every host skipped",
+			render: results(
+				[]cli.ResultRow{skipped("arch-01"), skipped("arch-02")},
+				"KEY",
+				"VALUE",
+			),
 		},
 		{
 			name: "an empty list",
@@ -1491,11 +1495,11 @@ func (suite *UIPublicTestSuite) TestPrintErrors() {
 		{
 			name: "when skip shows details",
 			errors: []cli.ErrorEntry{
-				{Hostname: "mac-01", Message: "unsupported OS", Status: "skipped"},
+				{Hostname: "arch-01", Message: "unsupported OS", Status: "skipped"},
 			},
 			validateFunc: func(output string) {
 				assert.Contains(suite.T(), output, "Details:")
-				assert.Contains(suite.T(), output, "mac-01")
+				assert.Contains(suite.T(), output, "arch-01")
 				assert.Contains(suite.T(), output, "unsupported OS")
 			},
 		},
@@ -1513,11 +1517,11 @@ func (suite *UIPublicTestSuite) TestPrintErrors() {
 			name: "when multiple entries shows all",
 			errors: []cli.ErrorEntry{
 				{Hostname: "web-01", Message: "timeout", Status: "err"},
-				{Hostname: "mac-01", Message: "unsupported", Status: "skipped"},
+				{Hostname: "arch-01", Message: "unsupported", Status: "skipped"},
 			},
 			validateFunc: func(output string) {
 				assert.Contains(suite.T(), output, "web-01")
-				assert.Contains(suite.T(), output, "mac-01")
+				assert.Contains(suite.T(), output, "arch-01")
 			},
 		},
 	}

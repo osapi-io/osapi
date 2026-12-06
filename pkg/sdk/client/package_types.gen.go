@@ -18,7 +18,7 @@ type PackageInstalled struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
-	// The package database that has it: dpkg, rpm or brew.
+	// The package database that has it: dpkg or rpm.
 	Manager string `json:"manager,omitempty"`
 
 	// The package.

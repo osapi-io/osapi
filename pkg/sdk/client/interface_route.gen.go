@@ -17,10 +17,10 @@ type InterfaceRouteService struct {
 // List is the operation GetNodeInterfaceRoute: list the routes of an
 // interface.
 //
-// Reads the routes of the main table that go out of the interface: ip route on
-// Linux, netstat on macOS. proto says where a route came from, such as dhcp,
-// kernel or static. An interface with no routes has none; one the host does
-// not have is not found.
+// Reads the routes of the main table that go out of the interface, with ip
+// route. proto says where a route came from, such as dhcp, kernel or static.
+// An interface with no routes has none; one the host does not have is not
+// found.
 //
 // It sends GET /api/node/{hostname}/interface/{name}/route, and needs the
 // permission interface:read.

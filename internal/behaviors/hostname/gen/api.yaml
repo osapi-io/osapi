@@ -140,7 +140,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/hostname:
     get:
-      description: Reads the host's name as the hostname command prints it, on Linux and on macOS. It makes no DNS lookup.
+      description: Reads the host's name as the hostname command prints it. It makes no DNS lookup.
       operationId: GetNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'

@@ -47,8 +47,6 @@ var Behavior = behavior.Register(behavior.Define(
 	// The file writes are the same on each Linux family, so certificate can
 	// write a CA on RHEL and Fedora too.
 	behavior.Platform(behavior.PlatformLinux, newDebian),
-	// macOS writes and records files the same way.
-	behavior.Platform(behavior.PlatformDarwin, newDarwin),
 	// Root writes the file, through these steps. A behavior that requires
 	// managedfile declares its own, held to its own paths, and writes
 	// through them with Through. These hold each path, so they are root
@@ -98,18 +96,6 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 			behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
 			behavior.Exists("/etc/group", "root:x:0:\n"),
-			behavior.Wrote(token, "s3cret\n"),
-		).
-		Example("A secret only root reads, on a Mac",
-			UpdateInput{
-				Path: token, Content: "s3cret\n", Mode: "0600",
-				Owner: "root", Group: "wheel", Secret: true,
-			},
-			Result{Path: token, Changed: true},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints("dscl . -list /Users UniqueID", "root 0\n"),
-			behavior.Prints("dscl . -list /Users PrimaryGroupID", "root 0\n"),
-			behavior.Prints("dscl . -list /Groups PrimaryGroupID", "wheel 0\n"),
 			behavior.Wrote(token, "s3cret\n"),
 		).
 		Fails("A mode that is not octal",

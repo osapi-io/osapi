@@ -35,8 +35,7 @@ import (
 )
 
 // hostEnv is what the providers of a host are made from. Each method returns
-// the provider of one area for platform: "debian", "darwin", or any other
-// value for the Linux fallback, which does nothing.
+// the provider of one area, which reads the host through gohai.
 type hostEnv struct {
 	log       *slog.Logger
 	fs        avfs.VFS

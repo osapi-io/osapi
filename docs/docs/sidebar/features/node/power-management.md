@@ -15,9 +15,8 @@ Power operations call `shutdown` on the agent host:
 `--` ends the options of `shutdown`. Thus a message that starts with `-` is the
 message, not an option. The agent records the scheduled action and returns
 `changed: true` before the system stops. If the platform does not support the
-operation, for example on macOS agents or in a container, the job returns
-`status: skipped`. Power is a behavior: `osapi dsl behavior get --name power`
-shows its definition.
+operation, for example in a container, the job returns `status: skipped`. Power
+is a behavior: `osapi dsl behavior get --name power` shows its definition.
 
 ### Minimum delay
 
@@ -80,7 +79,6 @@ Skipped and failed hosts appear with their error in the output.
 | OS Family | Support |
 | --------- | ------- |
 | Debian    | Full    |
-| Darwin    | Skipped |
 | Linux     | Skipped |
 
 On a platform that is not supported, power operations return `status: skipped`.

@@ -25,7 +25,7 @@ type ListInput struct{}
 
 // GetInput names the certificate authority to read.
 type GetInput struct {
-	Name string `json:"name" validate:"required,max=255,ca_name" doc:"The CA, as list names it, such as internal-ca, or ISRG Root X1 on macOS; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one"`
+	Name string `json:"name" validate:"required,max=255,ca_name" doc:"The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one"`
 }
 
 // CreateInput is the CA to add to the trust store, from an object in the
@@ -50,7 +50,7 @@ type DeleteInput struct {
 // Entry is a certificate authority that the host trusts.
 type Entry struct {
 	Name        string `json:"name"                  doc:"The CA: the name it was deployed with for a CA that osapi deployed, else its file's name"`
-	Path        string `json:"path"                  doc:"The file, or on macOS the keychain, that has it"`
+	Path        string `json:"path"                  doc:"The file that has it"`
 	Source      string `json:"source"                doc:"system for a CA of the distribution, local for one an administrator added"`
 	Enabled     bool   `json:"enabled"               doc:"Whether the host trusts it: false for a system CA that the trust store turns off"`
 	Subject     string `json:"subject,omitempty"     doc:"Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US"             none:"-"`

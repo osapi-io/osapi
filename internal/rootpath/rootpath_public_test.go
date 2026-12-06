@@ -39,28 +39,21 @@ func TestRootpathPublicTestSuite(t *testing.T) {
 func (s *RootpathPublicTestSuite) TestPath() {
 	tests := []struct {
 		name    string
-		family  string
 		program string
 		want    string
 		wantOK  bool
 	}{
 		{
-			name:   "when a Linux family has no entry of its own, it gets the linux path",
-			family: "debian", program: "shutdown", want: "/usr/sbin/shutdown", wantOK: true,
+			name:    "when osapi knows the program",
+			program: "shutdown",
+			want:    "/usr/sbin/shutdown",
+			wantOK:  true,
 		},
-		{
-			name:   "when darwin has its own path",
-			family: "darwin", program: "shutdown", want: "/sbin/shutdown", wantOK: true,
-		},
-		{
-			name:   "when darwin has no path, it does not get the linux path",
-			family: "darwin", program: "systemctl",
-		},
-		{name: "when osapi does not know the program", family: "debian", program: "motdctl"},
+		{name: "when osapi does not know the program", program: "motdctl"},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, ok := rootpath.Path(tc.family, tc.program)
+			got, ok := rootpath.Path(tc.program)
 			s.Equal(tc.want, got)
 			s.Equal(tc.wantOK, ok)
 		})

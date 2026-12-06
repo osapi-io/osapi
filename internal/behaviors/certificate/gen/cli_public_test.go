@@ -69,15 +69,6 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Mac\" is run",
-			args: []string{"node", "certificate", "list", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/certificate",
-				Body:   "",
-			},
-		},
-		{
 			name: "when the example \"A CA that osapi deployed, by the name it was deployed with\" is run",
 			args: []string{"node", "certificate", "get", "--target", "server1", "--name", "internal-ca"},
 			want: commandtest.Request{
@@ -101,15 +92,6 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			want: commandtest.Request{
 				Method: "GET",
 				Path:   "/api/node/server1/certificate/internal-ca",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A CA of a Mac\" is run",
-			args: []string{"node", "certificate", "get", "--target", "server1", "--name", "osapi example CA"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/certificate/osapi%20example%20CA",
 				Body:   "",
 			},
 		},

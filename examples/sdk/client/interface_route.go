@@ -31,7 +31,6 @@ var examples = []struct {
 }{
 	{"list", "An interface with routes", runList},
 	{"list-2", "An interface with no routes", runList2},
-	{"list-3", "A Mac", runList3},
 	{"create", "A route", runCreate},
 	{"create-2", "A second route, with a metric", runCreate2},
 	{"update", "A new gateway and metric", runUpdate},
@@ -59,20 +58,6 @@ func runList2(
 	target string,
 ) error {
 	resp, err := c.InterfaceRoute.List(ctx, target, "eth1")
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runList3 runs the example list-3: a Mac.
-func runList3(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.InterfaceRoute.List(ctx, target, "en0")
 	if err != nil {
 		return err
 	}

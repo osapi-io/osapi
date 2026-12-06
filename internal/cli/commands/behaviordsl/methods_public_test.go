@@ -126,7 +126,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			in:   behaviordsl.GetInput{Name: "service"},
 			validateFunc: func(got behaviordsl.GetOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"systemctl", "launchctl"}, got.Root)
+				s.Equal([]string{"systemctl"}, got.Root)
 				s.True(got.RootEq)
 			},
 		},

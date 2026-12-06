@@ -23,11 +23,11 @@ examples make.
 | API             | yes                                             |
 | CLI             | yes                                             |
 | Next            | no                                              |
-| Platforms       | debian, linux, darwin                           |
+| Platforms       | debian, linux                                   |
 | Root            | none                                            |
 | Privileged      | none                                            |
 | Root equivalent | no                                              |
-| Runs            | none                                            |
+| Runs            | ip                                              |
 | Writes          | /etc/netplan/osapi-dns-\*.yaml                  |
 | Keeps state     | no                                              |
 | Uses            | [netplan](../../internal/netplan/netplan.md)    |
@@ -55,28 +55,28 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                                  |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                    |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                              |
-| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                                         |
+|                 |                                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                     |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec resolvectl, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                       |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                 |
+| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                            |
 
 ## Method get
 
-|             |                                                                                                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                                       |
-| Verb        | read                                                                                                                                                                                      |
-| Description | Get the DNS resolvers of an interface                                                                                                                                                     |
-| Detail      | Reads the servers and the search domains of the interface: resolvectl on Linux, with resolv.conf on a host that has no resolvers per interface, such as a container, and scutil on macOS. |
-| HTTP        | GET                                                                                                                                                                                       |
-| Route       | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125;                                                                                                                             |
-| Permission  | dns:read                                                                                                                                                                                  |
-| Command     | [osapi client node dns get](../../../../usage/cli/client/node/dns/get.md)                                                                                                                 |
-| Input type  | GetInput                                                                                                                                                                                  |
-| Output type | Entry                                                                                                                                                                                     |
+|             |                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                         |
+| Verb        | read                                                                                                                                                        |
+| Description | Get the DNS resolvers of an interface                                                                                                                       |
+| Detail      | Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container. |
+| HTTP        | GET                                                                                                                                                         |
+| Route       | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125;                                                                                               |
+| Permission  | dns:read                                                                                                                                                    |
+| Command     | [osapi client node dns get](../../../../usage/cli/client/node/dns/get.md)                                                                                   |
+| Input type  | GetInput                                                                                                                                                    |
+| Output type | Entry                                                                                                                                                       |
 
 ### Input (1)
 
@@ -92,13 +92,12 @@ None. Declare them with behavior.Config.
 | search_domains | array | The search domains                                                |
 | warnings       | array | The parts of the read that failed, when the host was read in part |
 
-### Examples (3)
+### Examples (2)
 
 | EXAMPLE                                     | INPUT                 | OUTPUT                                                    |
 | ------------------------------------------- | --------------------- | --------------------------------------------------------- |
 | An interface with servers and a domain      | interface_name=osapi0 | servers=\[1.1.1.1 8.8.8.8], search_domains=\[example.com] |
 | A container with no resolvers per interface | interface_name=osapi0 | servers=\[10.0.0.2], search_domains=\[svc.local]          |
-| A Mac                                       | interface_name=en0    | servers=\[1.1.1.1], search_domains=\[]                    |
 
 ## Method update
 

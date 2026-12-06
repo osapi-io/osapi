@@ -23,7 +23,7 @@ examples make.
 | API             | yes                                                                                                 |
 | CLI             | yes                                                                                                 |
 | Next            | no                                                                                                  |
-| Platforms       | linux, darwin                                                                                       |
+| Platforms       | linux                                                                                               |
 | Root            | none                                                                                                |
 | Privileged      | write, remove, sum                                                                                  |
 | Root equivalent | yes                                                                                                 |

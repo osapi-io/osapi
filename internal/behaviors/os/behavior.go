@@ -35,26 +35,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Node),
 	behavior.CLI,
-	// gohai reads /etc/os-release on Linux, and sw_vers on macOS. It runs
-	// uname -m for the architecture, and on macOS sysctl first, for Apple
-	// silicon.
+	// gohai reads /etc/os-release, and runs uname -m for the architecture.
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
-	behavior.RunsOnPlatform(behavior.PlatformLinux, "uname"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "sw_vers", "sysctl", "uname"),
+	behavior.Runs("uname"),
 	behavior.Read("get", Get).
 		Describe("Get the operating system of the host").
 		Explain("Reads the distribution and its version: the ID and VERSION_ID of "+
-			"/etc/os-release on Linux, and darwin with the ProductVersion of sw_vers on "+
-			"macOS, such as darwin 15.5.").
+			"/etc/os-release, such as ubuntu 24.04.").
 		Example("An Ubuntu host", GetInput{},
 			Entry{OSInfo: Release{Distribution: "ubuntu", Version: "24.04"}},
-			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Exists("/etc/os-release", "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"24.04\"\n"),
-		).
-		Example("A Mac", GetInput{},
-			Entry{OSInfo: Release{Distribution: "darwin", Version: "15.5"}},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints("sw_vers", "ProductName:\t\tmacOS\nProductVersion:\t\t15.5\nBuildVersion:\t\t24F74\n"),
 		),
 ))

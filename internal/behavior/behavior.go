@@ -474,7 +474,7 @@ func (m *Method) Runs(
 
 // RunsOn reports whether the method runs on a host whose platform is
 // platform: every platform without On, else one On names, or any platform
-// but darwin when On names PlatformLinux.
+// when On names PlatformLinux.
 func (m *Method) RunsOn(
 	platform PlatformName,
 ) bool {
@@ -491,13 +491,12 @@ func (m *Method) RunsOn(
 }
 
 // covers reports whether a declaration for platform p holds on a host whose
-// platform is platform: the same platform, or linux for each platform that
-// is not darwin.
+// platform is platform: the same platform, or linux for each platform.
 func covers(
 	p PlatformName,
 	platform PlatformName,
 ) bool {
-	return p == platform || (p == PlatformLinux && platform != PlatformDarwin)
+	return p == platform || p == PlatformLinux
 }
 
 // Always marks a method that changes the host each time it runs: an action

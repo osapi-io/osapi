@@ -67,7 +67,7 @@ func TestAPIPublicTestSuite(
 func (s *APIPublicTestSuite) TestGet() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"A Linux host on UTC\" is sent, the host's result is returned",
+			Name: "when the example \"A host on UTC\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/timezone",
@@ -83,41 +83,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"UTC","utc_offset":"+00:00"}]}`,
 		},
 		{
-			Name: "when the example \"A Linux host on UTC\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/timezone",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"timezone.get",
-				timezone.GetInput{},
-				servertest.Completed("server1", `{"timezone":"UTC","utc_offset":"+00:00"}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"UTC","utc_offset":"+00:00"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac on UTC\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/timezone",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"timezone.get",
-				timezone.GetInput{},
-				servertest.Completed("server1", `{"timezone":"UTC","utc_offset":"+00:00"}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"UTC","utc_offset":"+00:00"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac on UTC\" is broadcast, every host's result is returned",
+			Name: "when the example \"A host on UTC\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/timezone",

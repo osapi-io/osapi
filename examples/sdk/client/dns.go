@@ -30,7 +30,6 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"get", "An interface with servers and a domain", runGet},
-	{"get-2", "A Mac", runGet2},
 	{"update", "Set the servers of an interface", runUpdate},
 	{"update-2", "Set the search domains, and keep the servers", runUpdate2},
 	{"update-3", "An interface with no resolvers yet, with DHCP's dropped", runUpdate3},
@@ -44,20 +43,6 @@ func runGet(
 	target string,
 ) error {
 	resp, err := c.DNS.Get(ctx, target, "osapi0")
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runGet2 runs the example get-2: a Mac.
-func runGet2(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.DNS.Get(ctx, target, "en0")
 	if err != nil {
 		return err
 	}

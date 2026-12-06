@@ -116,7 +116,7 @@ describe("buildIndex", () => {
     expect(catalogIndex.operations.get("GetCatalog")).toBe("catalog:read");
     expect(catalogIndex.statusTones.failed).toBe("err");
     expect(catalogIndex.countTones.skipped).toBe("warn");
-    expect(catalogIndex.hostFamilies).toContain("darwin");
+    expect(catalogIndex.hostFamilies).toContain("rhel");
     expect(catalogIndex.permissions).toContain("catalog:read");
   });
 

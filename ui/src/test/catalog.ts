@@ -38,8 +38,8 @@ const method = (
     http_method: kind === "read" ? "GET" : "POST",
     path: `/api/node/{hostname}/${behavior}`,
     permission: `${behavior}:${verb}` as Permission,
-    platforms: ["debian", "darwin"],
-    runs_on: ["debian", "darwin", "fedora", "suse", "*"],
+    platforms: ["debian", "rhel"],
+    runs_on: ["debian", "rhel", "fedora", "suse", "*"],
     input: "Input {}",
     output: "Output {}",
     fields: [],
@@ -62,7 +62,7 @@ const behavior = (
   area,
   doc: `The ${title}`,
   internal: false,
-  platforms: ["debian", "darwin"],
+  platforms: ["debian", "rhel"],
   uses: [],
   used_by: [],
   chain: name,
@@ -101,7 +101,7 @@ const behaviors: CatalogBehavior[] = [
     [
       method("dns", "get", "read", {
         fields: [field("interface_name", "path")],
-        runs_on: ["debian", "darwin", "fedora", "*"],
+        runs_on: ["debian", "rhel", "fedora", "*"],
       }),
       method("dns", "update", "write", {
         fields: [
@@ -188,7 +188,7 @@ export const testCatalog: CatalogResponse = {
   ],
   status_tones: { ok: "ok", ready: "ok", skipped: "warn", failed: "err" },
   count_tones: { completed: "ok", skipped: "warn", failed: "err" },
-  host_families: ["debian", "darwin", "fedora", "suse"],
+  host_families: ["debian", "rhel", "fedora", "suse"],
   targets: [
     {
       value: "_all",

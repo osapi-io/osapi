@@ -24,7 +24,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		want commandtest.Request
 	}{
 		{
-			name: "when the example \"A Linux host that runs sleep\" is run",
+			name: "when the example \"A host that runs sleep\" is run",
 			args: []string{"node", "process", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
@@ -33,25 +33,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Mac that runs sleep\" is run",
-			args: []string{"node", "process", "list", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/process",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A process of a Linux host\" is run",
-			args: []string{"node", "process", "get", "--target", "server1", "--pid", "1234"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/process/1234",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A process of a Mac\" is run",
+			name: "when the example \"A process of the host\" is run",
 			args: []string{"node", "process", "get", "--target", "server1", "--pid", "1234"},
 			want: commandtest.Request{
 				Method: "GET",

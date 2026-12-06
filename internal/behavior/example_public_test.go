@@ -71,8 +71,8 @@ func (s *ExamplePublicTestSuite) TestFails() {
 
 func (s *ExamplePublicTestSuite) TestRunsOn() {
 	s.True(behavior.Example{}.RunsOn("debian"), "an example with no platforms runs on each")
-	limited := behavior.Example{Platforms: []behavior.PlatformName{behavior.PlatformDarwin}}
-	s.True(limited.RunsOn(behavior.PlatformDarwin))
+	limited := behavior.Example{Platforms: []behavior.PlatformName{behavior.PlatformSUSE}}
+	s.True(limited.RunsOn(behavior.PlatformSUSE))
 	s.False(limited.RunsOn("debian"))
 }
 
@@ -91,9 +91,9 @@ func (s *ExamplePublicTestSuite) TestHostOptions() {
 		},
 		{
 			name:   "when OnPlatform limits the example to platforms",
-			option: behavior.OnPlatform(behavior.PlatformDarwin, "debian"),
+			option: behavior.OnPlatform(behavior.PlatformSUSE, "debian"),
 			want: behavior.Example{
-				Platforms: []behavior.PlatformName{behavior.PlatformDarwin, "debian"},
+				Platforms: []behavior.PlatformName{behavior.PlatformSUSE, "debian"},
 			},
 		},
 		{
@@ -395,7 +395,7 @@ func ExamplePlatform() {
 	p, _ := motd.Provider("debian", h)
 	fmt.Println(p.(*motdFile).path)
 
-	p, _ = motd.Provider("darwin", h)
+	p, _ = motd.Provider("fedora", h)
 	fmt.Println(p == nil)
 
 	// Output:

@@ -19,8 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package agentservice installs the agent of this host as a service that
-// starts at boot: a systemd unit on Linux, a launch daemon on macOS, with a
-// config that has the join string.
+// starts at boot: a systemd unit, with a config that has the join string.
 package agentservice
 
 import (
@@ -36,16 +35,15 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[InstallInput, InstallOutput]("install").
 		Short("Install the agent as a service, with a join string, and start it").
-		Long("Run this as root on the host. It makes the osapi user and the osapi-admin\n"+
-			"group when they are not there (_osapi and _osapi-admin on macOS). It\n"+
-			"writes the config file with the join string and agent.pki.key_dir, the\n"+
-			"key directory, the unit (Linux) or the launch daemon (macOS) that runs\n"+
-			"this binary as osapi agent start as the osapi user, and the socket and\n"+
-			"the service of the root broker. Then it starts them, and waits up to a\n"+
+		Long("Run this as root on a Linux host. It makes the osapi user and the\n"+
+			"osapi-admin group when they are not there. It writes the config file\n"+
+			"with the join string and agent.pki.key_dir, the key directory, the\n"+
+			"systemd unit that runs this binary as osapi agent start as the osapi\n"+
+			"user, and the socket and the service of the root broker. Then it starts them, and waits up to a\n"+
 			"minute for the join. After the join, the host keeps its keys and its NATS\n"+
 			"user in agent.pki.key_dir, and each start at boot reads them: the join\n"+
 			"string is used one time. --privileged writes the enabled list of the\n"+
-			"broker, as osapi agent privileged enable does. On Linux, when\n"+
+			"broker, as osapi agent privileged enable does. When\n"+
 			"net.ipv4.ping_group_range does not hold the group of osapi, it writes\n"+
 			"/etc/sysctl.d/60-osapi-ping.conf with the smallest range that holds the\n"+
 			"range and the group, and applies it: the agent pings on an ICMP datagram\n"+
@@ -64,8 +62,8 @@ var Group = command.Register(command.Define(
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop the agent's service and remove it").
-		Long("Run this as root on the host. It stops the service and removes its unit\n"+
-			"or launch daemon. On Linux it removes /etc/sysctl.d/60-osapi-ping.conf\n"+
+		Long("Run this as root on the host. It stops the service and removes its\n"+
+			"unit. It removes /etc/sysctl.d/60-osapi-ping.conf\n"+
 			"and puts back the range of ping from before the install with sysctl -w.\n"+
 			"When that fails, it still removes the unit, and then reports the error.\n"+
 			"With --purge it also removes the config file and the\n"+

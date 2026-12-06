@@ -45,7 +45,7 @@ type Field struct {
 
 // Reads is what a collector reads on an empty host of one platform.
 type Reads struct {
-	// Platform is the platform, such as debian or darwin.
+	// Platform is the platform, such as debian or rhel.
 	Platform string `json:"platform"`
 	// Files are the files that it opens or looks at.
 	Files []string `json:"files"`

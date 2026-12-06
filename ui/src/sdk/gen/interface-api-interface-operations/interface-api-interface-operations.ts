@@ -91,7 +91,7 @@ export const getGetNodeInterfaceUrl = (hostname: string,) => {
 }
 
 /**
- * Reads each interface but the loopback, in the order of its index: /sys/class/net and ip on Linux, ifconfig and netstat on macOS. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.
+ * Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.
  * @summary List the network interfaces of the host
  */
 export const getNodeInterface = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceResponse> => {

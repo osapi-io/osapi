@@ -109,17 +109,6 @@ func (s *ProviderPublicTestSuite) TestHostnameErrors() {
 			},
 			want: "read the hostname",
 		},
-		{
-			name:     "when hostname fails on macOS",
-			platform: behavior.PlatformDarwin,
-			exec: exec{
-				err: map[string]error{
-					"hostname -s": errors.New("boom"),
-					"hostname":    errors.New("boom"),
-				},
-			},
-			want: "read the hostname",
-		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -141,10 +130,6 @@ func (s *ProviderPublicTestSuite) TestSetHostnameErrors() {
 		{
 			name: "when the host is a container", platform: behavior.PlatformLinux,
 			container: true, want: behavior.ErrUnsupported,
-		},
-		{
-			name: "when the host is macOS", platform: behavior.PlatformDarwin,
-			want: behavior.ErrUnsupported,
 		},
 		{
 			name: "when gohai cannot read the name", platform: behavior.PlatformLinux,

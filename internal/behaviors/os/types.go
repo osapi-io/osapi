@@ -30,6 +30,6 @@ type Entry struct {
 
 // Release is a distribution and its version.
 type Release struct {
-	Distribution string `json:"distribution" doc:"The distribution, such as ubuntu, or darwin"`
+	Distribution string `json:"distribution" doc:"The distribution, such as ubuntu or fedora"`
 	Version      string `json:"version"      doc:"The version of the distribution, such as 24.04"`
 }

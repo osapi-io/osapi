@@ -25,13 +25,13 @@ The command prints:
 ```ansi
 $ osapi client catalog get
 [1;38;2;0;213;255mCatalog:[0m
-  [38;2;10;143;176mHost families:[0m  debian, darwin
+  [38;2;10;143;176mHost families:[0m  debian, rhel
   [38;2;10;143;176mRender tags:[0m
   [38;2;10;143;176mOutcomes:[0m
 
 [1;38;2;255;0;255mBehaviors (1):[0m
-  [38;2;176;48;176mNAME      [0m[38;2;176;48;176mTITLE     [0m[38;2;176;48;176mAREA  [0m[38;2;176;48;176mINTERNAL  [0m[38;2;176;48;176mPLATFORMS       [0m[38;2;176;48;176mMETHODS[0m
-  [1mhostname[0m  Hostname  node  no        debian, darwin  get
+  [38;2;176;48;176mNAME      [0m[38;2;176;48;176mTITLE     [0m[38;2;176;48;176mAREA  [0m[38;2;176;48;176mINTERNAL  [0m[38;2;176;48;176mPLATFORMS      [0m[38;2;176;48;176mMETHODS[0m
+  [1mhostname[0m  Hostname  node  no        debian, linux  get
 
 [1;38;2;255;209;0mAreas (1):[0m
   [38;2;176;143;0mNAME  [0m[38;2;176;143;0mLABEL[0m
@@ -65,7 +65,7 @@ With `--json`, the API's response:
       "area": "node",
       "doc": "The hostname of a host.",
       "internal": false,
-      "platforms": ["debian", "darwin"],
+      "platforms": ["debian", "linux"],
       "uses": [],
       "used_by": [],
       "chain": "",
@@ -77,8 +77,8 @@ With `--json`, the API's response:
           "http_method": "GET",
           "path": "/api/node/{hostname}/hostname",
           "permission": "hostname:read",
-          "platforms": ["debian", "darwin"],
-          "runs_on": ["debian", "darwin"],
+          "platforms": ["debian", "linux"],
+          "runs_on": ["debian", "linux"],
           "input": "GetInput {}",
           "output": "GetOutput { hostname }",
           "fields": [],
@@ -123,7 +123,7 @@ With `--json`, the API's response:
   "count_tones": {
     "failed": "err"
   },
-  "host_families": ["debian", "darwin"],
+  "host_families": ["debian", "rhel"],
   "targets": null,
   "controller": null,
   "render_tags": null,

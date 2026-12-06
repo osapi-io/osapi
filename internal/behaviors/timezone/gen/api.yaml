@@ -143,7 +143,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/timezone:
     get:
-      description: 'Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone on Linux.'
+      description: 'Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.'
       operationId: GetNodeTimezone
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -198,7 +198,7 @@ paths:
         - timezone_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: A Linux host on UTC
+        - doc: A host on UTC
           input:
             hostname: web-01
       x-osapi-method: get

@@ -18,65 +18,42 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//go:build darwin
+//go:build !linux
 
 package process_test
 
 import (
-	"os"
-	"os/exec"
 	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
 )
 
-type SignalPublicTestSuite struct {
+type SignalOtherPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestSignalPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(SignalPublicTestSuite))
+func TestSignalOtherPublicTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(SignalOtherPublicTestSuite))
 }
 
-func (s *SignalPublicTestSuite) TestSendSignal() {
+// TestSendSignal: a host that is not Linux signals no process.
+func (s *SignalOtherPublicTestSuite) TestSendSignal() {
 	tests := []struct {
-		name string
-		// child signals a child that the test starts, in place of pid.
-		child   bool
-		pid     int
-		wantIs  error
-		wantErr string
+		name   string
+		pid    int
+		wantIs error
 	}{
-		{name: "when the process is a child of the test", child: true},
-		{
-			name:   "when the process is osapi's own program",
-			pid:    os.Getpid(),
-			wantIs: process.ErrRefused,
-		},
-		{name: "when the process is not there", pid: 999999, wantErr: "process 999999"},
+		{name: "when the host is not Linux", pid: 1, wantIs: behavior.ErrUnsupported},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			pid := tc.pid
-			var cmd *exec.Cmd
-			if tc.child {
-				cmd = exec.Command("sleep", "30")
-				s.Require().NoError(cmd.Start())
-				pid = cmd.Process.Pid
-			}
-			err := process.SendSignal(pid, syscall.SIGTERM)
-			switch {
-			case tc.wantIs != nil:
-				s.ErrorIs(err, tc.wantIs)
-			case tc.wantErr != "":
-				s.ErrorContains(err, tc.wantErr)
-			default:
-				s.NoError(err)
-				s.Error(cmd.Wait())
-			}
+			s.ErrorIs(process.SendSignal(tc.pid, syscall.SIGTERM), tc.wantIs)
 		})
 	}
 }

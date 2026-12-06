@@ -50,7 +50,7 @@ var (
 
 // Behavior is the entries of the systemd journal. They are what journald
 // holds now, not a fact of the host, so journalctl reads them, not gohai. It
-// runs on each Linux host; macOS has no journal, and reports skipped.
+// runs on each Linux host.
 var Behavior = behavior.Register(behavior.Define(
 	"log", "The entries of the systemd journal",
 	behavior.Node,

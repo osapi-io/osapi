@@ -202,11 +202,6 @@ func (s *RootPublicTestSuite) TestRootCallsOn() {
 			want:     []string{"update-ca-trust"},
 		},
 		{
-			name:     "when the platform has no call",
-			b:        withProviders,
-			platform: behavior.PlatformDarwin,
-		},
-		{
 			name: "when the platform is empty, it is each platform",
 			b:    withProviders,
 			want: []string{"update-ca-certificates", "update-ca-trust", "netplan"},
@@ -620,7 +615,7 @@ func (s *RootPublicTestSuite) TestProbes() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(tc.call.Probes(behavior.PlatformDebian))
+			tc.validateFunc(tc.call.Probes())
 		})
 	}
 }

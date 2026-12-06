@@ -79,12 +79,6 @@ func (s *ProvidersPublicTestSuite) TestProviders() {
 			except:    map[string]string{},
 		},
 		{
-			name:     "when the host is macOS uses the Darwin providers",
-			platform: "darwin",
-			buckets:  true,
-			want:     "Darwin",
-		},
-		{
 			name:     "when the platform is another one uses the Linux fallback",
 			platform: "rhel",
 			buckets:  true,

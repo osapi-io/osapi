@@ -50,17 +50,9 @@ const MaxResponse = 6*MaxOutput + 64<<10
 // RuntimeMaxSec stops it first.
 const StopGrace = 10 * time.Second
 
-// Socket is the path of the socket of the root broker on platform. The
-// group of the agent may connect to it, and no other.
-func Socket(
-	platform behavior.PlatformName,
-) string {
-	if platform == behavior.PlatformDarwin {
-		return "/var/run/osapi/privileged.sock"
-	}
-
-	return "/run/osapi/privileged.sock"
-}
+// Socket is the path of the socket of the root broker. The group of the
+// agent may connect to it, and no other.
+const Socket = "/run/osapi/privileged.sock"
 
 // EnabledPath is the list of the behaviors that the broker runs calls and
 // steps for, one name on each line. Only root may write it.

@@ -66,8 +66,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
-	behavior.RunsIfPresent("id", "dscl"),
+	behavior.RunsIfPresent("id"),
 	// Root adds, changes and removes the groups, through these steps. To
 	// change the groups of the host is root equivalent.
 	behavior.Options(steps()...),

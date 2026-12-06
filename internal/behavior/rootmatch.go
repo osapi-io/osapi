@@ -105,13 +105,11 @@ type Probe struct {
 	Permit bool
 }
 
-// Probes are the command lines that test the shape of c on platform: the
-// real command line, which it must match, and the command lines that try to
-// get past it, which it must not match.
-func (c *RootCall) Probes(
-	platform PlatformName,
-) []Probe {
-	path, ok := rootpath.Path(string(platform), c.Program)
+// Probes are the command lines that test the shape of c: the real command
+// line, which it must match, and the command lines that try to get past it,
+// which it must not match.
+func (c *RootCall) Probes() []Probe {
+	path, ok := rootpath.Path(c.Program)
 	if !ok || c.Args == nil {
 		return nil
 	}
@@ -240,7 +238,7 @@ func probeProblems(
 		if len(c.problems()) > 0 {
 			continue
 		}
-		for _, p := range c.Probes(platform) {
+		for _, p := range c.Probes() {
 			if c.Matches(p.Args) != p.Permit {
 				problems = append(problems, Problem{
 					Behavior: b.Name,

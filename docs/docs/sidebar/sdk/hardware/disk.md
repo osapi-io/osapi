@@ -26,13 +26,12 @@ func (s *DiskService) Get(
 Get the disk usage of the host.
 
 Reads the size, the used space and the free space of each local filesystem, in
-bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their
-sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on
-Linux, and apfs and hfs on macOS. Network and special filesystems are left out.
-A device that is mounted at more than one path, such as a btrfs filesystem with
-a subvolume at / and at /home, is one disk, at its shortest path. A read in
-part, such as a btrfs allocation that the agent cannot read, keeps the
-filesystems and gives the parts that failed as warnings.
+bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2,
+ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems
+are left out. A device that is mounted at more than one path, such as a btrfs
+filesystem with a subvolume at / and at /home, is one disk, at its shortest
+path. A read in part, such as a btrfs allocation that the agent cannot read,
+keeps the filesystems and gives the parts that failed as warnings.
 
 It sends `GET /api/node/{hostname}/disk`, and needs the permission `disk:read`.
 
