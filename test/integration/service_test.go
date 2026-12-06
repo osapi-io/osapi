@@ -194,8 +194,9 @@ func writeServerConfig(
 	if err := yaml.Unmarshal(data, &installed); err != nil {
 		return fmt.Errorf("parse %s: %w", file, err)
 	}
+	// The suite's config as it is, debug: false too: debug turns tracing on,
+	// and the suite's server has no tracing backend, as before.
 	delete(cfg, "agent")
-	cfg["debug"] = true
 	nats, _ := cfg["nats"].(map[string]any)
 	server, _ := nats["server"].(map[string]any)
 	controller, _ := cfg["controller"].(map[string]any)
