@@ -175,7 +175,10 @@ The fields of each type are the properties of its schema in the API's spec.
 | `DurationMS` | `int64`  |             |
 | `Error`      | `string` |             |
 | `Method`     | `string` |             |
+| `Requester`  | `string` |             |
+| `Root`       | `bool`   |             |
 | `Steps`      | `[]Step` |             |
+| `Target`     | `string` |             |
 
 ## Example
 

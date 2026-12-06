@@ -34,7 +34,7 @@ var Group = command.Register(command.Define(
 		"broker. The broker runs a declared call or a privileged step only for a\n"+
 		"behavior that is in its enabled list, /etc/osapi-privileged/enabled.\n"+
 		"Enabling a behavior also enables each behavior that it uses.\n"+
-		"[Agent hardening](../../../../operate/secure/agent-hardening.md) tells more."),
+		"[Least privilege](../../../../operate/secure/least-privilege.md) tells more."),
 	command.Under(command.ParentAgent),
 	command.Uses[Deps](),
 	command.Method[NamesInput, ListOutput]("enable").

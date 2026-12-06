@@ -298,7 +298,10 @@ A `string`, one of `submitted`, `processing`, `completed`, `failed`,
 | `DurationMS` | `int64`  |             |
 | `Error`      | `string` |             |
 | `Method`     | `string` |             |
+| `Requester`  | `string` |             |
+| `Root`       | `bool`   |             |
 | `Steps`      | `[]Step` |             |
+| `Target`     | `string` |             |
 
 ## Example
 

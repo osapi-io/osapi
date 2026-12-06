@@ -105,7 +105,7 @@ or the rescue.
 
 The agent starts and stops the rescue and check units through the root broker,
 as declared calls of netplan: see
-[Agent hardening](../../operate/secure/agent-hardening.md).
+[Least privilege](../../operate/secure/least-privilege.md).
 
 ### DNS delete
 

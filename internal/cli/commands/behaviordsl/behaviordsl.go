@@ -109,7 +109,7 @@ var Group = command.Register(command.Define(
 			"Enabling a behavior also enables each behavior that it uses, so their\n"+
 			"calls and steps are here too. It renders for the platform of this host.\n"+
 			"--platform names a different one.\n"+
-			"[Agent hardening](../../../../../operate/secure/agent-hardening.md) tells\n"+
+			"[Least privilege](../../../../../operate/secure/least-privilege.md) tells\n"+
 			"how to enable a behavior.").
 		Example("--name sysctl").
 		Prints(samplePrivileges).

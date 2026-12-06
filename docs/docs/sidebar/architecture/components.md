@@ -96,7 +96,7 @@ operation that needs root goes to the **root broker**,
 and the steps that a behavior declares, for a behavior that the admin enabled on
 the host. An operation of a behavior that is not enabled fails, and does not do
 something that you do not expect.
-[Agent hardening](../operate/secure/agent-hardening.md) tells how to enable a
+[Least privilege](../operate/secure/least-privilege.md) tells how to enable a
 behavior.
 
 ## What each process needs

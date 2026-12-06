@@ -1,15 +1,26 @@
 ---
-sidebar_label: Agent Hardening
+sidebar_label: Least Privilege
 ---
 
-# Agent hardening
+# Least privilege
 
 The agent runs as the `osapi` user (`_osapi` on macOS). It has no capability and
 no sudo rule, and it cannot get root. A behavior that needs root sends one
 request to the root broker. The broker runs only a call or a step that the
 behavior declares, and only for a behavior that the admin enabled on the host.
 
-## What the agent runs as root
+```mermaid
+flowchart LR
+  agent["agent<br/>user osapi<br/>no capability"]
+  socket["/run/osapi/privileged.sock<br/>root:osapi 0660"]
+  broker["broker<br/>osapi agent privileged serve<br/>root"]
+  unit["transient unit<br/>osapi-privileged-&lt;behavior&gt;-&lt;pid&gt;-&lt;n&gt;<br/>declared paths and capabilities"]
+  agent -- "one request" --> socket
+  socket -- "one connection" --> broker
+  broker -- "1. peer user is osapi<br/>2. same declarations<br/>3. requester is enabled<br/>4. exact shape or step" --> unit
+```
+
+## What runs as root
 
 Each behavior declares what root runs for it. There are two kinds:
 
@@ -25,9 +36,10 @@ Each behavior declares what root runs for it. There are two kinds:
 
 A call or a step that root can use to get each privilege of the host is _root
 equivalent_. A package manager, a user tool and docker are root equivalent: no
-shape of arguments makes them safe. The page of each behavior under
-[Behaviors](../../reference/behaviors/behaviors.mdx) shows its calls and steps,
-and whether it is root equivalent.
+shape of arguments makes them safe. osapi generates the page of each behavior
+under [Behaviors](../../reference/behaviors/behaviors.mdx) from its
+declarations. The page shows the calls and the steps of the behavior, and
+whether it is root equivalent.
 
 Some behaviors give much when you enable them, also when they are not root
 equivalent in each step. `certificate` is root equivalent: a CA in the trust
@@ -75,9 +87,12 @@ For each request, the broker:
 1. Compares the hash of the declarations of the agent with its own. When they
    differ, the agent did not restart after an upgrade, and the broker refuses
    the request.
-1. Refuses a behavior that is not in the enabled list.
-1. Finds the call or the step in the declarations of its own binary. The request
-   names a behavior and a call or a step, and holds the arguments or the input.
+1. Refuses a requester that the enabled list does not name. The requester is the
+   behavior whose method runs.
+1. Finds the call or the step in the declarations of its own binary, among the
+   calls and the steps that the requester declares or names from a behavior that
+   it uses. The request names the requester, the behavior that declares the call
+   or the step, and the call or the step. It holds the arguments or the input.
    It never holds a program, a path or a sandbox setting.
 1. Runs the call or the step in a transient unit of its own, named
    `osapi-privileged-<behavior>-<pid>-<n>`, with an empty environment. The unit
@@ -93,6 +108,23 @@ For each request, the broker:
 ```bash
 journalctl SYSLOG_IDENTIFIER=osapi-privileged
 ```
+
+### Who can reach the broker
+
+Only the agent's user can reach the broker. The socket is owned by `root` with
+the group `osapi` and mode 0660, so only root and the `osapi` group can connect.
+Then the broker reads the user of the peer from the kernel, with `SO_PEERCRED`
+on Linux and `getpeereid` on macOS, and refuses each user that is not the
+agent's user.
+
+The broker uses no token. The kernel gives the user of the peer with each
+connection, and a process cannot change it. A token is a secret that the agent
+keeps in a file, and a process that reads the file can send it. Thus a token
+adds no check to the user of the peer.
+
+A process that runs as `osapi` can send requests. It gets only the calls and the
+steps of the behaviors that the admin enabled, with the shapes that they
+declare.
 
 ### The sandbox of a call
 
@@ -141,11 +173,14 @@ sudo osapi agent privileged list
 ```
 
 `osapi agent service install --privileged sysctl,hostname` writes the list when
-it installs the agent. Enabling a behavior also enables each behavior that it
-uses. For example, enabling `dns` enables `netplan`. The broker reads the list
-at each request, so a change has an effect at once. When a behavior reads
-through a group, enabling it adds the group to the agent's unit, and the command
-restarts the agent.
+it installs the agent. Enable each behavior that a caller uses, not the internal
+behaviors that it uses. A behavior gets the read steps of each behavior that it
+uses, and the calls and the write steps that it names from it. For example,
+`dns` gets the `apply` and `generate` calls of `netplan`, so enabling `dns` is
+enough. `osapi agent privileged list` shows the enabled behaviors and the
+behaviors that they reach. The broker reads the list at each request, so a
+change has an effect at once. When a behavior reads through a group, enabling it
+adds the group to the agent's unit, and the command restarts the agent.
 
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
@@ -227,14 +262,17 @@ has `Restart=on-failure`, so a rescue that ends with an error runs again. A
 rescue that was killed half way is finished by the next run of the unit, and by
 the boot unit.
 
-The agent owns the snapshot that the rescue reads, so the rescue does not trust
-it. It opens each file of the snapshot without following a link and checks the
-open file. It writes or removes only a regular file that is directly in the
-config directory of the behavior, `/etc/netplan` for netplan, and it refuses any
-other path, a path with `..`, a link, and a behavior that has no rescue. It
-writes its own files, which are the copy of the tried config and its outcome, in
-`/var/lib/osapi-rescue/<job>`, a directory of root that the agent can read and
-cannot write.
+The rescue does not take the old content of a file from the agent. When the
+rescue unit starts, before it tells systemd that it is ready, root copies each
+`/etc/netplan/osapi-*.yaml` file to `/var/lib/osapi-rescue/<job>/before`, a
+directory that root owns with mode 0700. The agent changes the files only after
+that. The rescue puts back each file from that copy, with mode 0600, or removes
+a file that the copy does not have. The agent tells the rescue only which files
+the change touched, because two pending jobs can change different files. The
+rescue accepts only names that match `osapi-*.yaml` in `/etc/netplan`, the files
+that the netplan behavior declares, and refuses a link and a file that is not a
+regular file. It writes its own files, which are the copy of the tried config
+and its outcome, in `/var/lib/osapi-rescue/<job>`.
 
 The check of a new config also runs as root, in the unit
 `osapi-netplan-check@<job>.service` (`Type=oneshot`,
@@ -245,10 +283,38 @@ files into it, and runs `netplan generate --root-dir` on the tree. A link among
 the config files fails the check: a check that skips a link would check another
 config than the one that netplan reads. The start of the unit returns the exit
 status of the check. When the check fails, the unit writes the output of the
-command, cut to 64 KiB, in `/run/osapi-rescue-check/<job>.output`. That
-directory is owned by root, so the agent can read the file and cannot write it.
-The agent gives the output in the error of the job. Root removes the output at
-the next check, after the agent removed its request.
+command in `/run/osapi-rescue-check/<job>.output`: only the lines that name an
+`osapi-*.yaml` file, at most 64 KiB, or a fixed summary when no line names one.
+That directory is owned by root, so the agent can read the file and cannot write
+it. The agent gives the output in the error of the job. Root removes the output
+at the next check, after the agent removed its request.
+
+## Root steps in a job
+
+Each call and each step that the broker runs for a job is a step of its own in
+the chain of the job. It is a leaf step under the behavior that asked, and its
+name starts with `root:`:
+
+```text
+managedfile update → root: write /etc/netplan/60-osapi.yaml (changed)
+```
+
+A root step shows the requester, the call or the step, its target, whether it
+changed the host, its error and its duration. The target is the path that a step
+writes, or the program and the arguments of a call. A secret value shows as
+`<redacted>`. When the broker refuses a request, the root step fails, and its
+error gives the reason.
+
+The root steps show where each other step shows:
+
+- `osapi client job get` shows them in the chain of each host, and with `--json`
+  in `responses[].steps`.
+- `osapi client job list` counts them in its `CHAIN` column.
+- The job view of the UI shows them in the chain of each host.
+- The audit entry of the job holds the same chain.
+
+The broker also writes each request to the journal of the host, as
+[The root broker](#the-root-broker) says.
 
 ## Preflight
 

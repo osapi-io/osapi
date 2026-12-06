@@ -107,7 +107,7 @@ get root is admin only.
 
 When the agent starts, preflight checks that the broker is its only path to
 root. A group that gives root, or a capability, stops the agent.
-[Agent hardening](../operate/secure/agent-hardening.md) tells how to enable a
+[Least privilege](../operate/secure/least-privilege.md) tells how to enable a
 behavior.
 
 osapi stores a job and runs it later. Thus the API and the provider on the host
@@ -140,6 +140,6 @@ that osapi keeps for `nats.audit.max_age`. `osapi client audit list` and
   [audit](https://github.com/osapi-io/specs/blob/main/components/osapi/audit.md).
 - [Authentication](../operate/secure/authentication.md),
   [Agent identity and PKI](agent-identity.md),
-  [Agent hardening](../operate/secure/agent-hardening.md) and
+  [Least privilege](../operate/secure/least-privilege.md) and
   [Audit logging](../operate/secure/audit-logging.md) tell how to configure each
   one.

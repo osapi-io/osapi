@@ -59,7 +59,7 @@ On macOS it runs `ping6` for an IPv6 address.
 On Linux, `ping` runs as root through the root broker, with only `CAP_NET_RAW`,
 because the agent has no raw socket. Enable `connectivity` for the broker on
 each Linux host that pings.
-[Agent hardening](../../operate/secure/agent-hardening.md#ping) tells more.
+[Least privilege](../../operate/secure/least-privilege.md#ping) tells more.
 
 `ping` sends three packets, one a second, and waits two seconds after the last,
 about four seconds in all. A reply that does not come back in that time is loss,

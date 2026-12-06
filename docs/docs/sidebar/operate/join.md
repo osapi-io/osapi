@@ -117,7 +117,7 @@ sudo osapi agent service uninstall --purge    # also the config and the keys
 
 `--privileged` names the behaviors whose work the root broker runs. Change the
 list later with `osapi agent privileged enable` and `disable`.
-[Agent hardening](secure/agent-hardening.md#enable-a-behavior) tells more.
+[Least privilege](secure/least-privilege.md#enable-a-behavior) tells more.
 
 The command does these steps. A second run changes nothing:
 
@@ -131,7 +131,7 @@ The command does these steps. A second run changes nothing:
 1. It writes the enabled list, `/etc/osapi-privileged/enabled`.
 1. On Linux, it writes three units in `/etc/systemd/system` and starts them:
    `osapi-agent.service`, which runs the agent as `osapi` in
-   [its sandbox](secure/agent-hardening.md#the-agents-unit),
+   [its sandbox](secure/least-privilege.md#the-agents-unit),
    `osapi-privileged.socket` and `osapi-privileged@.service`, the root broker.
 1. On macOS, it writes two launch daemons in `/Library/LaunchDaemons`:
    `io.osapi.agent`, which runs the agent as `_osapi`, and
