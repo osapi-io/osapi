@@ -497,6 +497,84 @@ func (s *StorePublicTestSuite) TestRescue() {
 				s.Contains(o.Errors[0], "put back "+dnsYML+": no copy from before the change")
 			},
 		},
+		{
+			name: "when the directory of root above the rescue is gone, it is made again",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			applies: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				info, statErr := s.fs.Lstat("/var/lib/osapi/privileged")
+				s.Require().NoError(statErr)
+				s.True(info.IsDir())
+			},
+		},
+		{
+			name: "when the directory above the rescue is gone, the rescue is refused",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				st.SetRescueRoot("/srv/none/privileged/rescue")
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.ErrorContains(err, "refuse /srv/none: ")
+			},
+		},
+		{
+			name: "when other users can write a directory above the rescue, it is refused",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.Chmod("/var/lib", 0o777))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.ErrorContains(err,
+					"refuse /var/lib: it must be a directory of root that only root writes")
+			},
+		},
+		{
+			name: "when the directory of root above the rescue is a link, it is refused",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.MkdirAll("/tmp/elsewhere", 0o755))
+				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
+				s.Require().NoError(s.fs.Symlink("/tmp/elsewhere", "/var/lib/osapi/privileged"))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.ErrorContains(err,
+					"refuse /var/lib/osapi/privileged: it must be a directory of root")
+			},
+		},
+		{
+			name: "when a user other than root owns the path to the rescue, it is refused",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				st.SetOwnerCheck(func(uint32, uint32) bool { return false })
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.ErrorContains(err, "refuse /var/lib/osapi: it must be a directory of root")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -1773,89 +1851,6 @@ func (s *StorePublicTestSuite) TestFollowers() {
 // TestRescuePlantedLinks holds the rescue, which runs as root, to the files
 // that it writes and reads in a directory that the agent owns: a link that
 // the agent plants in the snapshot is never written through and never read.
-func (s *StorePublicTestSuite) TestRescueRootOnly() {
-	tests := []struct {
-		name string
-		// setup changes the path to the directory of the rescue.
-		setup   func(st *rescue.Store)
-		wantErr string
-	}{
-		{
-			name:  "when root alone can change the path, the rescue runs",
-			setup: func(*rescue.Store) {},
-		},
-		{
-			name: "when the directory of root is not there, it is made",
-			setup: func(*rescue.Store) {
-				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
-			},
-		},
-		{
-			name: "when the directory above it is gone, the rescue is refused",
-			setup: func(st *rescue.Store) {
-				st.SetRescueRoot("/srv/none/privileged/rescue")
-			},
-			wantErr: "refuse /srv/none: ",
-		},
-		{
-			name: "when other users can write a directory above it, the rescue is refused",
-			setup: func(*rescue.Store) {
-				s.Require().NoError(s.fs.Chmod("/var/lib", 0o777))
-			},
-			wantErr: "refuse /var/lib: it must be a directory of root that only root writes",
-		},
-		{
-			name: "when the directory of root is a link, the rescue is refused",
-			setup: func(*rescue.Store) {
-				s.Require().NoError(s.fs.MkdirAll("/tmp/elsewhere", 0o755))
-				s.Require().NoError(s.fs.RemoveAll("/var/lib/osapi/privileged"))
-				s.Require().NoError(s.fs.Symlink("/tmp/elsewhere", "/var/lib/osapi/privileged"))
-			},
-			wantErr: "refuse /var/lib/osapi/privileged: it must be a directory of root",
-		},
-		{
-			name: "when a user other than root owns the path, the rescue is refused",
-			setup: func(st *rescue.Store) {
-				st.SetOwnerCheck(func(uint32, uint32) bool { return false })
-			},
-			wantErr: "refuse /var/lib/osapi: it must be a directory of root",
-		},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			s.run.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return("", nil).
-				AnyTimes()
-			st := s.begunChange(change())
-			s.Require().NoError(s.fs.MkdirAll("/var/lib/osapi/privileged", 0o711))
-			tt.setup(st)
-
-			_, err := st.Rescue(context.Background(), job, "test")
-
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			info, statErr := s.fs.Lstat(RescueDir)
-			s.Require().NoError(statErr)
-			s.True(info.IsDir())
-		})
-	}
-
-	s.Run("when the directory of root cannot be made, the rescue fails", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.fail = on(avfs.FnMkdir, "/var/lib/osapi/privileged")
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.ErrorContains(err, "make /var/lib/osapi/privileged")
-	})
-}
-
 func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 	const (
 		secret  = "/etc/secret.conf"
@@ -1975,6 +1970,16 @@ func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
 		_, err := st.Rescue(context.Background(), job, "test")
 
 		s.ErrorContains(err, "make "+RescueDir)
+	})
+
+	s.Run("when the directory of root above the rescue cannot be made, it is an error", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.fail = on(avfs.FnMkdir, "/var/lib/osapi/privileged")
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.ErrorContains(err, "make /var/lib/osapi/privileged")
 	})
 
 	s.Run("when the old copy cannot be removed, the outcome says so", func() {

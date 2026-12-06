@@ -38,28 +38,6 @@ type StepsPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestSumStepLarge: on the filesystem of a root step, which reads at most
-// 1 MiB of content, the step streams a larger file through SHA-256.
-func (s *StepsPublicTestSuite) TestSumStepLarge() {
-	content := bytes.Repeat([]byte("x"), 1<<20+1)
-	digest := sha256.Sum256(content)
-	base := memfs.New()
-	s.Require().NoError(base.MkdirAll("/etc/osapi", 0o755))
-	s.Require().NoError(base.WriteFile("/etc/osapi/big.conf", content, 0o600))
-	guarded := privileged.Guard(base, nil)
-	_, err := guarded.ReadFile("/etc/osapi/big.conf")
-	s.Require().Error(err)
-
-	got, err := file.SumStep(
-		context.Background(),
-		host.Host{FS: guarded},
-		file.SumInput{Path: "/etc/osapi/big.conf"},
-	)
-
-	s.Require().NoError(err)
-	s.Equal(file.SumResult{Exists: true, SHA256: hex.EncodeToString(digest[:])}, got)
-}
-
 func TestStepsPublicTestSuite(
 	t *testing.T,
 ) {
@@ -71,10 +49,15 @@ func TestStepsPublicTestSuite(
 func (s *StepsPublicTestSuite) TestSumStep() {
 	content := []byte("x\n")
 	digest := sha256.Sum256(content)
+	big := bytes.Repeat([]byte("x"), 1<<20+1)
+	bigDigest := sha256.Sum256(big)
 
 	tests := []struct {
-		name    string
-		writes  []string
+		name   string
+		writes []string
+		// guarded is the filesystem of a root step, which reads at most
+		// 1 MiB of content.
+		guarded bool
 		path    string
 		want    file.SumResult
 		wantErr string
@@ -92,6 +75,12 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 		{
 			name: "when no file is there, the result is empty",
 			path: "/etc/osapi/none.conf",
+		},
+		{
+			name:    "when the file is larger than a root step reads, the step streams it",
+			guarded: true,
+			path:    "/etc/osapi/big.conf",
+			want:    file.SumResult{Exists: true, SHA256: hex.EncodeToString(bigDigest[:])},
 		},
 		{
 			name:    "when the path is a link, the step refuses it",
@@ -121,10 +110,17 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
 			s.Require().NoError(fs.WriteFile("/etc/osapi/a.conf", content, 0o600))
 			s.Require().NoError(fs.Symlink("/etc/osapi/a.conf", "/etc/osapi/link.conf"))
+			s.Require().NoError(fs.WriteFile("/etc/osapi/big.conf", big, 0o600))
+			h := host.Host{FS: fs}
+			if tt.guarded {
+				h.FS = privileged.Guard(fs, nil)
+				_, err := h.FS.ReadFile("/etc/osapi/big.conf")
+				s.Require().Error(err, "the guard reads at most 1 MiB")
+			}
 
 			got, err := file.SumStep(
 				context.Background(),
-				host.Host{FS: fs},
+				h,
 				file.SumInput{Path: tt.path},
 			)
 
