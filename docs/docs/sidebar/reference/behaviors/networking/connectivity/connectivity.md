@@ -23,7 +23,7 @@ show the same.
 | CLI             | yes                                               |
 | Next            | no                                                |
 | Platforms       | linux, darwin                                     |
-| Root            | ping                                              |
+| Root            | none                                              |
 | Privileged      | none                                              |
 | Root equivalent | no                                                |
 | Runs            | none                                              |
@@ -53,25 +53,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.connectivity.&lt;method&gt;                                                                            |
-| Child spans     | exec ping, exec ping6                                                                                           |
+| Child spans     | none                                                                                                            |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | address (ping)                                                                                                  |
 
 ## Method ping
 
-|             |                                                                                                                                                                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | ping                                                                                                                                                                                                                                                                                     |
-| Verb        | write                                                                                                                                                                                                                                                                                    |
-| Description | Ping an address from the host                                                                                                                                                                                                                                                            |
-| Detail      | Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux ping runs as root through the broker, with CAP_NET_RAW only. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                     |
-| Route       | /api/node/&#123;hostname&#125;/connectivity/ping                                                                                                                                                                                                                                         |
-| Permission  | connectivity:execute                                                                                                                                                                                                                                                                     |
-| Command     | [osapi client node connectivity ping](../../../../usage/cli/client/node/connectivity/ping.md)                                                                                                                                                                                            |
-| Input type  | PingInput                                                                                                                                                                                                                                                                                |
-| Output type | PingResult                                                                                                                                                                                                                                                                               |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | ping                                                                                                                                                                                                                                                                                                                                                                                               |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                              |
+| Description | Ping an address from the host                                                                                                                                                                                                                                                                                                                                                                      |
+| Detail      | Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which systemd sets to each group. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                               |
+| Route       | /api/node/&#123;hostname&#125;/connectivity/ping                                                                                                                                                                                                                                                                                                                                                   |
+| Permission  | connectivity:execute                                                                                                                                                                                                                                                                                                                                                                               |
+| Command     | [osapi client node connectivity ping](../../../../usage/cli/client/node/connectivity/ping.md)                                                                                                                                                                                                                                                                                                      |
+| Input type  | PingInput                                                                                                                                                                                                                                                                                                                                                                                          |
+| Output type | PingResult                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ### Input (1)
 
@@ -91,10 +91,9 @@ None. Declare them with behavior.Config.
 | max_rtt          | string  | Maximum round-trip time in milliseconds, with two decimals. Absent when no reply came back. |
 | changed          | boolean | Always false: a ping changes nothing on the host                                            |
 
-### Examples (3)
+### Examples (2)
 
-| EXAMPLE                       | INPUT             | OUTPUT                                                                                                           |
-| ----------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| A host that answers           | address=127.0.0.1 | packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.04ms, avg_rtt=0.05ms, max_rtt=0.06ms, changed=false |
-| A host that answers, on macOS | address=127.0.0.1 | packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.08ms, avg_rtt=0.14ms, max_rtt=0.17ms, changed=false |
-| A host that does not answer   | address=192.0.2.1 | packets_sent=3, packets_received=0, packet_loss=100, changed=false                                               |
+| EXAMPLE                     | INPUT             | OUTPUT                                                                                                           |
+| --------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A host that answers         | address=127.0.0.1 | packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.00ms, avg_rtt=0.00ms, max_rtt=0.00ms, changed=false |
+| A host that does not answer | address=192.0.2.1 | packets_sent=3, packets_received=0, packet_loss=100, changed=false                                               |

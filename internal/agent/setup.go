@@ -314,6 +314,7 @@ func buildRegistry(
 		Objects:         e.objects,
 		Facts:           facts,
 		Now:             time.Now,
+		ListenICMP:      host.ListenICMP,
 	}
 	// The root broker runs each declared call and each privileged step.
 	broker := privileged.NewClient(h.Platform)

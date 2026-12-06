@@ -236,11 +236,55 @@ func (b *Behavior) Unit(
 // Unit of its writes, its capabilities and the settings that it relaxes.
 // The unit runs as root. A unit of another user cannot relax
 // NoNewPrivileges: systemd sets it for such a unit when the unit has a
-// sandbox setting, such as ProtectSystem.
+// sandbox setting, such as ProtectSystem. Thus a call that is not
+// RootEquivalent cannot open the secrets of the host, secretPaths, except
+// one that it declares with Writes or Reads.
+//
+// unmountable reports a path that systemd cannot hide on the host: SELinux
+// refuses a mount over a file of type shadow_t, such as /etc/shadow on
+// Fedora and openSUSE, and the unit would fail. The unit leaves such a path
+// open. Nil is no such path.
 func (b *Behavior) CallUnit(
 	c *RootCall,
+	unmountable func(path string) bool,
 ) []string {
-	return b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
+	lines := b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
+	if c.RootEq {
+		return lines
+	}
+	var hidden []string
+	for _, p := range secretPaths {
+		if !declares(p, c.WritePaths, c.ReadPaths) && (unmountable == nil || !unmountable(p)) {
+			hidden = append(hidden, "-"+p)
+		}
+	}
+	if len(hidden) > 0 {
+		lines = append(lines, "InaccessiblePaths="+strings.Join(hidden, " "))
+	}
+
+	return lines
+}
+
+// secretPaths are the files and directories of the host that hold a secret:
+// the hashes of the passwords, the host keys of SSH, and the home of root.
+var secretPaths = []string{"/etc/shadow", "/etc/gshadow", "/etc/ssh", "/root"}
+
+// declares is whether a path in lists is p, is under p, is a pattern that
+// p matches, or is *, each path.
+func declares(
+	p string,
+	lists ...[]string,
+) bool {
+	for _, list := range lists {
+		for _, d := range list {
+			if ok, _ := path.Match(d, p); ok || d == "*" || d == p ||
+				strings.HasPrefix(d, p+"/") {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // systemdProblems are the problems of the groups, the sandbox settings and

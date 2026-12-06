@@ -167,7 +167,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindRefine,
 			Name: ".Named(name), .Reads(paths...), .Writes(paths...), .Needs(caps...), .Stdin(), .MaxRuntime(d), .Relaxes(settings...) and .RootEquivalent() on a RootCall",
-			Does: "Named names the call, so that a behavior that requires this one can grant it with UsesCalls; two calls of a behavior have different names. Reads names each path that the root program reads as input; validate refuses one that the behavior writes. Writes names each file that the root program writes itself, not through a daemon; the transient unit of the call opens its directory in a host that is read-only else. Needs names the capabilities that the root program needs, the only ones in the bounding set of its unit. Stdin lets the call read data on its standard input, such as a secret; the broker gives standard input to no other call. MaxRuntime is the longest that the call runs, 5 minutes when it is not set; the unit of the call stops after it. Relaxes turns off settings of the sandbox of the unit of this call only. A call that is not RootEquivalent may relax NoNewPrivileges only with Needs and a shape for its arguments, because on Fedora and openSUSE SELinux keeps a program such as ping from its own domain under NoNewPrivileges=yes; validate refuses each other case, and ProtectSystem on such a call. RootEquivalent marks a call that no shape makes safe: the page of the behavior says so. A RootEquivalent call still has an exact shape, which the probes test.",
+			Does: "Named names the call, so that a behavior that requires this one can grant it with UsesCalls; two calls of a behavior have different names. Reads names each path that the root program reads as input; validate refuses one that the behavior writes. Writes names each file that the root program writes itself, not through a daemon; the transient unit of the call opens its directory in a host that is read-only else. Needs names the capabilities that the root program needs, the only ones in the bounding set of its unit. Stdin lets the call read data on its standard input, such as a secret; the broker gives standard input to no other call. MaxRuntime is the longest that the call runs, 5 minutes when it is not set; the unit of the call stops after it. Relaxes turns off settings of the sandbox of the unit of this call only; validate refuses ProtectSystem and NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a call that no shape makes safe: the page of the behavior says so. A RootEquivalent call still has an exact shape, which the probes test.",
 			When: "Reads for a program such as update-ca-certificates, which reads hooks and certificates. Writes and Needs for a program such as useradd, which writes /etc/passwd and gives the new home to the user. RootEquivalent for docker, a package manager, a user tool, or a service that a job names.",
 		},
 		{
@@ -357,6 +357,12 @@ var Spec = guide.Spec{
 			Name: "h.Resolver, h.Logger",
 			Does: "The name resolver that gohai uses, such as for the canonical FQDN, and the logger of the agent. The tests give a resolver that answers without the network, and a logger that discards.",
 			When: "The resolver goes to gohai through h.Sources(). Log with h.Logger only what a span does not carry.",
+		},
+		{
+			Kind: KindHost,
+			Name: "h.ListenICMP",
+			Does: "Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux gives one to each group in net.ipv4.ping_group_range, and macOS to each user. The tests give a socket where a loopback address answers each echo request at once, and each other address answers none.",
+			When: "To send ICMP echo requests, as connectivity does. Never a raw socket, a root call or the ping program.",
 		},
 		{
 			Kind: KindCall,

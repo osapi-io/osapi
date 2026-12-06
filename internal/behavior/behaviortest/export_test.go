@@ -57,3 +57,6 @@ func SetSourceDir(
 func ExportClock() time.Time {
 	return newHost(&behavior.Behavior{Name: "clock"}, "linux").Time()
 }
+
+// ExportListenEcho opens the ICMP socket of the fake host.
+var ExportListenEcho = listenEcho

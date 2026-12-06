@@ -747,6 +747,59 @@ func (s *ServerPublicTestSuite) TestUnitName() {
 	}
 }
 
+func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
+	dir := s.T().TempDir()
+	enforcing := filepath.Join(dir, "enforcing")
+	s.Require().NoError(os.WriteFile(enforcing, []byte("1\n"), 0o600))
+	permissive := filepath.Join(dir, "permissive")
+	s.Require().NoError(os.WriteFile(permissive, []byte("0\n"), 0o600))
+	label := func(l string, err error) func(string, string, []byte) (int, error) {
+		return func(_ string, _ string, dest []byte) (int, error) {
+			return copy(dest, l), err
+		}
+	}
+	tests := []struct {
+		name    string
+		enforce string
+		get     func(string, string, []byte) (int, error)
+		want    bool
+	}{
+		{
+			name:    "when SELinux enforces and the file is shadow_t, SELinux refuses the mount",
+			enforce: enforcing,
+			get:     label("system_u:object_r:shadow_t:s0", nil),
+			want:    true,
+		},
+		{
+			name:    "when the file has another type, systemd can hide it",
+			enforce: enforcing,
+			get:     label("system_u:object_r:etc_t:s0", nil),
+		},
+		{
+			name:    "when SELinux does not enforce, systemd can hide it",
+			enforce: permissive,
+			get:     label("system_u:object_r:shadow_t:s0", nil),
+		},
+		{
+			name:    "when the host has no SELinux, systemd can hide it",
+			enforce: filepath.Join(dir, "none"),
+			get:     label("system_u:object_r:shadow_t:s0", nil),
+		},
+		{
+			name:    "when the label cannot be read, systemd can hide it",
+			enforce: enforcing,
+			get:     label("", errors.New("no attribute")),
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			defer privileged.SetSELinux(tt.enforce, tt.get)()
+
+			s.Equal(tt.want, privileged.SELinuxRefuses("/etc/shadow"))
+		})
+	}
+}
+
 func (s *ServerPublicTestSuite) TestStopUnit() {
 	stop := []string{privileged.Systemctl, "stop", "--", "u.service"}
 	kill := []string{privileged.Systemctl, "kill", "--signal=SIGKILL", "--", "u.service"}

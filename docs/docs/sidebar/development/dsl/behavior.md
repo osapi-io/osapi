@@ -336,13 +336,10 @@ needs, the only ones in the bounding set of its unit. Stdin lets the call read
 data on its standard input, such as a secret; the broker gives standard input to
 no other call. MaxRuntime is the longest that the call runs, 5 minutes when it
 is not set; the unit of the call stops after it. Relaxes turns off settings of
-the sandbox of the unit of this call only. A call that is not RootEquivalent may
-relax NoNewPrivileges only with Needs and a shape for its arguments, because on
-Fedora and openSUSE SELinux keeps a program such as ping from its own domain
-under NoNewPrivileges=yes; validate refuses each other case, and ProtectSystem
-on such a call. RootEquivalent marks a call that no shape makes safe: the page
-of the behavior says so. A RootEquivalent call still has an exact shape, which
-the probes test.
+the sandbox of the unit of this call only; validate refuses ProtectSystem and
+NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a
+call that no shape makes safe: the page of the behavior says so. A
+RootEquivalent call still has an exact shape, which the probes test.
 
 Use: Reads for a program such as update-ca-certificates, which reads hooks and
 certificates. Writes and Needs for a program such as useradd, which writes
@@ -785,6 +782,16 @@ and a logger that discards.
 
 Use: The resolver goes to gohai through h.Sources(). Log with h.Logger only what
 a span does not carry.
+
+### `h.ListenICMP`
+
+Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux
+gives one to each group in net.ipv4.ping_group_range, and macOS to each user.
+The tests give a socket where a loopback address answers each echo request at
+once, and each other address answers none.
+
+Use: To send ICMP echo requests, as connectivity does. Never a raw socket, a
+root call or the ping program.
 
 ## Calls in a provider
 

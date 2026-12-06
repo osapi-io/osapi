@@ -30,11 +30,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+	"golang.org/x/net/icmp"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/exec"
@@ -102,6 +104,24 @@ type Host struct {
 	// the agent. Nil runs RunPrivilegedCmd as the user of the process, as
 	// a privileged step, which already runs as root, does.
 	Root Root
+	// ListenICMP opens an ICMP datagram socket for network, udp4 or udp6,
+	// as the user of the agent, such as ListenICMP. A test gives one that
+	// answers without the network. Nil is a host with no ICMP socket.
+	ListenICMP func(network string) (net.PacketConn, error)
+}
+
+// ListenICMP opens an ICMP datagram socket for network, udp4 or udp6, with
+// no root: Linux gives one to each group in net.ipv4.ping_group_range, and
+// macOS gives one to each user.
+func ListenICMP(
+	network string,
+) (net.PacketConn, error) {
+	address := "0.0.0.0"
+	if network == "udp6" {
+		address = "::"
+	}
+
+	return icmp.ListenPacket(network, address)
 }
 
 // Root runs one declared call of a behavior as root.

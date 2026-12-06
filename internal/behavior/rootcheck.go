@@ -314,12 +314,9 @@ func (c *RootCall) relaxProblems() []string {
 		case !slices.Contains(relaxes, r):
 			out = append(out, fmt.Sprintf("it relaxes %q, which is not a setting that a "+
 				"transient unit turns off; use one of %v", string(r), relaxes))
-		case r == ProtectSystem && !c.RootEq:
-			out = append(out, "it relaxes ProtectSystem, which only a RootEquivalent call "+
-				"may relax")
-		case r == NoNewPrivileges && !c.RootEq && (len(c.Caps) == 0 || c.Args == nil):
-			out = append(out, "it relaxes NoNewPrivileges, which a call that is not "+
-				"RootEquivalent may relax only with Needs and a shape for its arguments")
+		case (r == ProtectSystem || r == NoNewPrivileges) && !c.RootEq:
+			out = append(out, fmt.Sprintf("it relaxes %s, which only a RootEquivalent "+
+				"call may relax", string(r)))
 		}
 	}
 	return out

@@ -79,6 +79,19 @@ func (s *HostPublicTestSuite) TestSources() {
 	s.False(host.FromGohai(context.Background()), "a command of a provider is not gohai's")
 }
 
+// TestListenICMP opens an ICMP datagram socket as the user of the test,
+// which Linux allows to each group in net.ipv4.ping_group_range, and macOS
+// to each user.
+func (s *HostPublicTestSuite) TestListenICMP() {
+	for _, network := range []string{"udp4", "udp6"} {
+		s.Run(network, func() {
+			c, err := host.ListenICMP(network)
+			s.Require().NoError(err)
+			s.NoError(c.Close())
+		})
+	}
+}
+
 func (s *HostPublicTestSuite) TestTime() {
 	fixed := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
 	s.Equal(fixed, host.Host{Now: func() time.Time { return fixed }}.Time(), "the host's clock")

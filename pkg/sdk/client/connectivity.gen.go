@@ -27,8 +27,10 @@ type ConnectivityPingInput struct {
 //
 // Sends three ICMP echo requests from the host and reports how many came back,
 // and their round-trip times. A host that does not answer is 100% loss, not an
-// error. It changes nothing, so it reports changed: false. On Linux ping runs
-// as root through the broker, with CAP_NET_RAW only.
+// error. It changes nothing, so it reports changed: false. The agent sends the
+// requests on an ICMP datagram socket, with no root. On Linux, the group of
+// the agent must be in net.ipv4.ping_group_range, which systemd sets to each
+// group.
 //
 // It sends POST /api/node/{hostname}/connectivity/ping, and needs the
 // permission connectivity:execute.

@@ -273,9 +273,8 @@ func (c *RootCall) Stdin() *RootCall {
 }
 
 // Relaxes turns off settings of the sandbox of the transient unit of this
-// call only. A call that is not RootEquivalent may relax NoNewPrivileges
-// only when it has Needs and a shape for its arguments: on Fedora and
-// openSUSE, SELinux keeps ping from its domain under NoNewPrivileges=yes.
+// call only. Only a RootEquivalent call may relax ProtectSystem or
+// NoNewPrivileges.
 func (c *RootCall) Relaxes(
 	settings ...Relax,
 ) *RootCall {

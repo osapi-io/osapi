@@ -86,13 +86,14 @@ var agentPrivilegedServeCmd = &cobra.Command{
 				privileged.StopUnit(privileged.RunCommand, privileged.Record))
 		}
 		s := &privileged.Server{
-			Platform: platform,
-			AgentUID: uint32(uid),
-			Enabled:  privileged.EnabledPath,
-			Binary:   bin,
-			Run:      run,
-			Stop:     privileged.StopUnit(privileged.RunCommand, privileged.Record),
-			Record:   privileged.Record,
+			Platform:    platform,
+			AgentUID:    uint32(uid),
+			Enabled:     privileged.EnabledPath,
+			Binary:      bin,
+			Run:         run,
+			Stop:        privileged.StopUnit(privileged.RunCommand, privileged.Record),
+			Record:      privileged.Record,
+			Unmountable: privileged.SELinuxRefuses,
 		}
 
 		return s.Serve(ctx, struct {

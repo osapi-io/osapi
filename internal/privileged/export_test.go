@@ -138,3 +138,15 @@ func SetWatchTick(
 
 	return func() { watchTick = old }
 }
+
+// SetSELinux points the check of SELinux at the file enforce and reads
+// labels with get, and gives what puts them back.
+func SetSELinux(
+	enforce string,
+	get func(path string, attr string, dest []byte) (int, error),
+) func() {
+	oldEnforce, oldGet := selinuxEnforce, getxattr
+	selinuxEnforce, getxattr = enforce, get
+
+	return func() { selinuxEnforce, getxattr = oldEnforce, oldGet }
+}

@@ -22,6 +22,7 @@ package behavior_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -154,13 +155,44 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 		call    *behavior.RootCall
 		want    []string
 		wantNot []string
+		// opensAll is a unit with no InaccessiblePaths.
+		opensAll bool
+		// unmountable are the paths that systemd cannot hide on the host.
+		unmountable []string
 	}{
 		{
 			name: "when the call relaxes NoNewPrivileges, it runs as root without it",
-			call: behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+			call: behavior.Root("docker", "ps").RootEquivalent().Needs("CAP_NET_RAW").
 				Relaxes(behavior.NoNewPrivileges),
 			want:    []string{"CapabilityBoundingSet=CAP_NET_RAW", "NoNewPrivileges=no"},
 			wantNot: []string{"DynamicUser=yes", "AmbientCapabilities=CAP_NET_RAW"},
+		},
+		{
+			name: "when the call is not RootEquivalent, it cannot open the secrets of the host",
+			call: behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN"),
+			want: []string{"InaccessiblePaths=-/etc/shadow -/etc/gshadow -/etc/ssh -/root"},
+		},
+		{
+			name:        "when systemd cannot hide a secret on the host, the unit leaves it open",
+			call:        behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN"),
+			unmountable: []string{"/etc/shadow", "/etc/gshadow"},
+			want:        []string{"InaccessiblePaths=-/etc/ssh -/root"},
+		},
+		{
+			name: "when the call writes a secret, it opens only that one",
+			call: behavior.Root("useradd", "x").Writes(behavior.AccountFiles...).
+				Reads("/etc/ssh/sshd_config.d/*.conf"),
+			want: []string{"InaccessiblePaths=-/root"},
+		},
+		{
+			name:     "when the call writes each path, it opens each secret",
+			call:     behavior.Root("tar", "x").Writes("*"),
+			opensAll: true,
+		},
+		{
+			name:     "when the call is RootEquivalent, it opens each secret",
+			call:     behavior.Root("docker", "ps").RootEquivalent(),
+			opensAll: true,
 		},
 		{
 			name:    "when the call runs as root",
@@ -175,12 +207,21 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			b := rootBehavior(tc.call)
 			calls := b.EachRootCall()
 			s.Require().Len(calls, 1)
-			got := b.CallUnit(calls[0])
+			var unmountable func(string) bool
+			if tc.unmountable != nil {
+				unmountable = func(p string) bool { return slices.Contains(tc.unmountable, p) }
+			}
+			got := b.CallUnit(calls[0], unmountable)
 			for _, w := range tc.want {
 				s.Contains(got, w)
 			}
 			for _, w := range tc.wantNot {
 				s.NotContains(got, w)
+			}
+			if tc.opensAll {
+				for _, l := range got {
+					s.NotContains(l, "InaccessiblePaths=")
+				}
 			}
 		})
 	}
@@ -353,15 +394,11 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			},
 		},
 		{
-			name: "when a call with Needs and a shape relaxes NoNewPrivileges",
-			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+			name: "when a call that is not RootEquivalent relaxes NoNewPrivileges",
+			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
 				Relaxes(behavior.NoNewPrivileges)),
-		},
-		{
-			name: "when a call with no Needs relaxes NoNewPrivileges",
-			b:    rootBehavior(behavior.Root("ping", "-c", "1").Relaxes(behavior.NoNewPrivileges)),
 			want: []string{
-				"ping: it relaxes NoNewPrivileges, which a call that is not RootEquivalent",
+				"ip: it relaxes NoNewPrivileges, which only a RootEquivalent call",
 			},
 		},
 		{
@@ -371,15 +408,15 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when a call relaxes a setting that a transient unit does not turn off",
-			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
 				Relaxes("ProtectProc")),
-			want: []string{`ping: it relaxes "ProtectProc", which is not a setting`},
+			want: []string{`ip: it relaxes "ProtectProc", which is not a setting`},
 		},
 		{
 			name: "when a call that is not RootEquivalent relaxes ProtectSystem",
-			b: rootBehavior(behavior.Root("ping", "-c", "1").Needs("CAP_NET_RAW").
+			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
 				Relaxes(behavior.ProtectSystem)),
-			want: []string{"ping: it relaxes ProtectSystem, which only a RootEquivalent call"},
+			want: []string{"ip: it relaxes ProtectSystem, which only a RootEquivalent call"},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",

@@ -36,6 +36,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rootpath"
 )
@@ -117,6 +119,9 @@ type Server struct {
 	Stop func(unit string) error
 	// Record writes the record of each request.
 	Record func(Entry)
+	// Unmountable reports a path that systemd cannot hide in the unit of a
+	// call on this host, such as SELinuxRefuses. Nil is none.
+	Unmountable func(path string) bool
 	// ReadTimeout is the longest that it waits for the request. Zero is
 	// RequestTimeout.
 	ReadTimeout time.Duration
@@ -331,7 +336,7 @@ func (s *Server) call(
 	}
 
 	return s.run(ctx, b.Name, behavior.RuntimeOf(c.Runtime),
-		g.From.CallUnit(c), append([]string{path}, req.Args...), req.Stdin)
+		g.From.CallUnit(c, s.Unmountable), append([]string{path}, req.Args...), req.Stdin)
 }
 
 // step runs the privileged step that req names, of those that enabling b
@@ -452,7 +457,8 @@ func UnitName(
 
 // UnitArgv is the command line of systemd-run that runs argv in the
 // transient unit with props: it waits for argv to end, gives its exit
-// code, and leaves no unit behind. The unit gets no environment. UnitRun
+// code, and leaves no unit behind. The unit gets the environment of
+// systemd, not of the broker, and props add only HOME=/tmp. UnitRun
 // connects its standard input, output and error to files.
 func UnitArgv(
 	unit string,
@@ -477,3 +483,25 @@ func refuse(
 ) Response {
 	return Response{Error: "refused: " + fmt.Sprintf(format, args...)}
 }
+
+// SELinuxRefuses reports whether SELinux keeps systemd from mounting over
+// path: SELinux enforces, and path has the type shadow_t, as /etc/shadow
+// and /etc/gshadow have on Fedora and openSUSE.
+func SELinuxRefuses(
+	path string,
+) bool {
+	data, err := os.ReadFile(selinuxEnforce)
+	if err != nil || strings.TrimSpace(string(data)) != "1" {
+		return false
+	}
+	label := make([]byte, 256)
+	n, err := getxattr(path, "security.selinux", label)
+
+	return err == nil && strings.Contains(string(label[:n]), ":shadow_t:")
+}
+
+// selinuxEnforce is the file that holds 1 when SELinux enforces.
+var selinuxEnforce = "/sys/fs/selinux/enforce"
+
+// getxattr reads an extended attribute of a file.
+var getxattr = unix.Getxattr

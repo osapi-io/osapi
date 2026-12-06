@@ -135,18 +135,34 @@ each file itself. The broker does not pass its own streams: on Fedora and
 openSUSE, systemd refuses them. The unit gets only what the call or the step
 declares:
 
-| Property                                                             | Value                                                                                                    |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                |
-| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                         |
-| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                              |
-| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                        |
-| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                    |
-| `PrivateTmp=yes`                                                     | always                                                                                                   |
-| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp` |
-| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                      |
-| `ProtectControlGroups=yes`                                           | always                                                                                                   |
-| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                    |
+| Property                                                             | Value                                                                                                                                                       |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                                                                   |
+| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                                                                            |
+| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                                                                                 |
+| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                                                                           |
+| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                                                                       |
+| `PrivateTmp=yes`                                                     | always                                                                                                                                                      |
+| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp`                                                    |
+| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                                                                         |
+| `ProtectControlGroups=yes`                                           | always                                                                                                                                                      |
+| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                                                                       |
+| `InaccessiblePaths=`                                                 | for a call that is not root-equivalent: each of `/etc/shadow`, `/etc/gshadow`, `/etc/ssh` and `/root` that the call does not declare in `Writes` or `Reads` |
+
+The unit of a call runs as root, with no capability that it does not declare.
+Thus it can still read each file that root owns and that has the read bit of its
+owner. `InaccessiblePaths=` hides the secrets of the host from a call that is
+not root-equivalent: the password hashes, the host keys of SSH and the home of
+root. A step runs the code of osapi, not a program, so the broker does not hide
+these paths from a step. Some read steps must read them, such as the read of a
+locked user.
+
+When SELinux enforces, it refuses a mount over a file of type `shadow_t`, and
+the unit would not start. Thus on Fedora and openSUSE the broker does not hide
+`/etc/shadow` and `/etc/gshadow`. On Fedora these files have mode 0000, so a
+call with no `CAP_DAC_OVERRIDE` or `CAP_DAC_READ_SEARCH` cannot read them. On
+openSUSE, `/etc/shadow` has mode 0640 and root owns it, so the unit of a call
+can read it. This gap stays open.
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 `/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
@@ -155,15 +171,10 @@ removes `CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set
 turns off `ProtectSystem`, because `apt-get` and the scripts of a package write
 each file of the host. `docker` turns off `NoNewPrivileges`: on Fedora and
 openSUSE, the `docker` command changes its SELinux domain to reach the socket of
-the daemon, and `NoNewPrivileges=yes` stops that. The `ping` call of
-`connectivity` turns off `NoNewPrivileges` too, for the same reason, because
-SELinux moves `ping` to its own domain. Its unit runs as root with `CAP_NET_RAW`
-as its only capability. It cannot run as a different user: systemd sets
-`NoNewPrivileges=yes` for the unit of a user that is not root when the unit has
-a sandbox setting. A call that is not root-equivalent can turn off
-`NoNewPrivileges` only with declared capabilities and a shape for each argument.
-A setting that a behavior turns off applies only to the unit of one of its calls
-or steps, for that run.
+the daemon, and `NoNewPrivileges=yes` stops that. Only a root-equivalent call or
+step can turn off `ProtectSystem` or `NoNewPrivileges`. A setting that a
+behavior turns off applies only to the unit of one of its calls or steps, for
+that run.
 
 A step writes through a guard. The guard refuses each path that the step does
 not declare. It opens each path from `/`, one part at a time, and follows no
@@ -372,16 +383,16 @@ workstation, each check gives only a warning.
 
 ## Ping
 
-On Linux, `ping` needs a raw socket. The agent's unit has `NoNewPrivileges=yes`,
-so the file capability or the set-user-ID bit of `ping` does not apply to the
-agent. Thus `connectivity` runs `ping` as root through the broker, with only
-`CAP_NET_RAW`. The broker runs only `ping -n -c 3 -W 2 <address>`, where the
-address holds only hexadecimal digits, `.` and `:`. Enable `connectivity` for
-the broker to ping from a Linux host. osapi does not change
-`net.ipv4.ping_group_range`.
+`connectivity` does not use the broker. The agent sends the ICMP echo requests
+itself, on an ICMP datagram socket, as `osapi`. It runs no `ping` program. Thus
+`connectivity` needs no root, no capability and no entry in the enabled list.
 
-On macOS, `ping` sends on an ICMP datagram socket, which macOS gives to each
-user. Thus the agent runs it as its own user.
+Linux gives an ICMP datagram socket to each group in
+`net.ipv4.ping_group_range`. The `50-default.conf` file of systemd sets it to
+`0 2147483647`, which is each group. When the kernel refuses the socket, the
+ping fails, and its error names `net.ipv4.ping_group_range`. osapi does not
+change the parameter, and does not use root for a ping. macOS gives an ICMP
+datagram socket to each user.
 
 ## What this page does not cover
 

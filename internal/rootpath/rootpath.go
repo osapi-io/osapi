@@ -45,7 +45,6 @@ var paths = map[string]map[string]string{
 	"kill":                   {linux: "/usr/bin/kill", family.Darwin: "/bin/kill"},
 	"launchctl":              {family.Darwin: "/bin/launchctl"},
 	"netplan":                {linux: "/usr/sbin/netplan"},
-	"ping":                   {linux: "/usr/bin/ping"},
 	"shutdown":               {linux: "/usr/sbin/shutdown", family.Darwin: "/sbin/shutdown"},
 	"sysctl":                 {linux: "/usr/sbin/sysctl", family.Darwin: "/usr/sbin/sysctl"},
 	"systemctl":              {linux: "/usr/bin/systemctl"},

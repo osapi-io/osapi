@@ -189,6 +189,7 @@ func newHost(
 		Now:            func() time.Time { return Now },
 		Resolver:       noNames(ctrl),
 		Escalator:      h,
+		ListenICMP:     listenEcho,
 	}
 
 	return h
