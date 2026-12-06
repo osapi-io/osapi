@@ -314,6 +314,7 @@ go generate ./internal/behaviors/all
 mise exec -- just generate   # joins its spec into the main one: SDK, UI, API docs and CLI pages
 go test ./internal/apicontract/   # the contract of the API; -update when the change is on purpose
 go run . dsl behavior validate
+go test ./internal/dslcheck/      # typed values, and each string of a DSL API listed in testdata/strings.txt
 go test ./internal/behaviors/<name>/... ./internal/behaviors/all/
 mise exec -- just test
 ```
