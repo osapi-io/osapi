@@ -48,6 +48,7 @@ var Behavior = behavior.Register(behavior.Define(
 		),
 	behavior.Write("update", Update).
 		Describe("Set the ntpconf value").
+		AdminOnly().
 		Explain("Writes the value to behaviors.ntpconf.path. Setting the value it "+
 			"already has reports changed: false.").
 		Example("A new value", UpdateInput{Value: "example"}, Result{Changed: true},

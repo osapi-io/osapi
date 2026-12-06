@@ -298,12 +298,12 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 			"debian",
 			func(host.Host) (provider, error) { return provider{}, nil },
 		),
-		behavior.Sudo("kvctl"),
+		behavior.Root("kvctl", "sync").RootEquivalent(),
 		behavior.Runs("kvstat"),
 		behavior.RunsOnPlatform(behavior.PlatformDarwin, "vm_stat"),
 		behavior.RunsIfPresent("zfs"),
 		behavior.Write("create", write).Describe("Create one").On("debian").
-			Sudo("kvsync").Runs("kvcheck").
+			Root("kvsync").Runs("kvcheck").
 			Example("One key", input{Key: "k"}, result{Key: "k"},
 				behavior.Wrote("/var/kv/k", "v\n"),
 				behavior.Removed("/var/kv/old"),

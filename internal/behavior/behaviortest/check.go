@@ -143,8 +143,9 @@ func checkExample(
 	var problems []string
 	before, gets := h.calls, h.gets
 	h.read = m.Verb == types.VerbRead && m.NonFact == ""
+	h.reading = m.Verb == types.VerbRead
 	out, err := call(m, p, ex.Input)
-	h.read = false
+	h.read, h.reading = false, false
 	if err != nil {
 		return []string{behavior.TestFailure(behavior.TestOutput, fmt.Sprintf("failed: %v", err))}
 	}

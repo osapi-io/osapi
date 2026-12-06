@@ -384,7 +384,7 @@ func ExamplePlatform() {
 		behavior.Platform("debian", func(h host.Host) (MotdProvider, error) {
 			return &motdFile{path: host.Settings[MotdSettings](h).Path}, nil
 		}),
-		behavior.Sudo("tee"),
+		behavior.Root("tee", "/etc/motd").RootEquivalent(),
 		behavior.Read("get", getMotd).Describe("Get the message of the day"),
 	)
 	motd.SetSettings(MotdSettings{Path: "/etc/motd"})

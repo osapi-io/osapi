@@ -227,32 +227,39 @@ func (s *PlatformPublicTestSuite) TestOn() {
 }
 
 func (s *PlatformPublicTestSuite) TestPrograms() {
-	b := behavior.Define("hostname", "Hostname", behavior.Node,
-		behavior.Sudo("tee"), behavior.Runs("sysctl"),
+	b := behavior.Define(
+		"hostname",
+		"Hostname",
+		behavior.Node,
+		behavior.Root("tee", "/etc/motd").RootEquivalent(),
+		behavior.Runs("sysctl"),
 		behavior.RunsOnPlatform(behavior.PlatformDarwin, "vm_stat"),
 		behavior.RunsOnPlatform(behavior.PlatformLinux, "lsblk"),
 		behavior.RunsIfPresent("zfs"),
 		behavior.Read("get", get).Runs("cat"),
-		behavior.Write("update", get).On("debian").Sudo("hostnamectl", "tee"),
+		behavior.Write("update", get).
+			On("debian").
+			Root("hostnamectl", "set-hostname").
+			Root("tee", "/etc/motd"),
 	)
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
-		wantSudo []string
+		wantRoot []string
 		wantRuns []string
 	}{
 		{
 			name: "when the method runs on the platform", platform: "debian",
-			wantSudo: []string{"tee", "hostnamectl"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
+			wantRoot: []string{"tee", "hostnamectl"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
 		},
 		{
 			name: "when the method does not run on the platform", platform: "darwin",
-			wantSudo: []string{"tee"}, wantRuns: []string{"sysctl", "vm_stat", "cat"},
+			wantRoot: []string{"tee"}, wantRuns: []string{"sysctl", "vm_stat", "cat"},
 		},
 		{
 			name:     "when the platform is empty",
 			platform: "",
-			wantSudo: []string{
+			wantRoot: []string{
 				"tee",
 				"hostnamectl",
 			},
@@ -261,8 +268,8 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			sudo, runs := b.Programs(tc.platform)
-			s.Equal(tc.wantSudo, sudo)
+			root, runs := b.Programs(tc.platform)
+			s.Equal(tc.wantRoot, root)
 			s.Equal(tc.wantRuns, runs)
 		})
 	}
@@ -271,18 +278,18 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 		behavior.Platform(behavior.PlatformDebian, func(host.Host) (fakeProvider, error) {
 			return fakeProvider{}, nil
 		}),
-		behavior.Sudo("apt-get"), behavior.Runs("apt"),
+		behavior.Root("apt-get", "update").RootEquivalent(), behavior.Runs("apt"),
 		behavior.Read("list", get),
 	)
 	onlyTests := []struct {
 		name     string
 		platform behavior.PlatformName
-		wantSudo []string
+		wantRoot []string
 		wantRuns []string
 	}{
 		{
 			name: "when the behavior has a provider for the platform", platform: "debian",
-			wantSudo: []string{"apt-get"}, wantRuns: []string{"apt"},
+			wantRoot: []string{"apt-get"}, wantRuns: []string{"apt"},
 		},
 		{
 			name:     "when the behavior has no provider for the platform, it needs no program",
@@ -291,14 +298,14 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 	}
 	for _, tc := range onlyTests {
 		s.Run(tc.name, func() {
-			sudo, runs := debianOnly.Programs(tc.platform)
-			s.Equal(tc.wantSudo, sudo)
+			root, runs := debianOnly.Programs(tc.platform)
+			s.Equal(tc.wantRoot, root)
 			s.Equal(tc.wantRuns, runs)
 		})
 	}
 }
 
-// TestProviderSudo: a program declared with SudoOnPlatform holds on each host
+// TestProviderSudo: a program declared with RootOnPlatform holds on each host
 // that its platform's provider serves, and linux does not hold on debian when
 // debian has its own provider.
 func (s *PlatformPublicTestSuite) TestProviderSudo() {
@@ -307,8 +314,8 @@ func (s *PlatformPublicTestSuite) TestProviderSudo() {
 		behavior.Platform(behavior.PlatformDebian, linux),
 		behavior.Platform(behavior.PlatformLinux, linux),
 		behavior.Platform(behavior.PlatformDarwin, linux),
-		behavior.SudoOnPlatform(behavior.PlatformDebian, "update-ca-certificates"),
-		behavior.SudoOnPlatform(behavior.PlatformLinux, "update-ca-trust"),
+		behavior.RootOnPlatform(behavior.PlatformDebian, "update-ca-certificates", behavior.NoArgs),
+		behavior.RootOnPlatform(behavior.PlatformLinux, "update-ca-trust", behavior.NoArgs),
 		behavior.Read("list", get),
 	)
 	tests := []struct {
@@ -334,18 +341,20 @@ func (s *PlatformPublicTestSuite) TestProviderSudo() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			sudo, _ := b.Programs(tc.platform)
-			s.Equal(tc.want, sudo)
+			root, _ := b.Programs(tc.platform)
+			s.Equal(tc.want, root)
 		})
 	}
 }
 
 func (s *PlatformPublicTestSuite) TestSudo() {
 	b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
-		behavior.Sudo("sysctl"), behavior.Sudo("modprobe", "tee"),
+		behavior.Root("sysctl", "--system"), behavior.Root("modprobe", "-r", "dummy"),
 	)
 
-	s.Equal([]string{"sysctl", "modprobe", "tee"}, b.Sudo)
+	s.Len(b.RootCalls, 2)
+	s.Equal("sysctl --system", b.RootCalls[0].String())
+	s.Equal("modprobe -r dummy", b.RootCalls[1].String())
 }
 
 func (s *PlatformPublicTestSuite) TestRuns() {

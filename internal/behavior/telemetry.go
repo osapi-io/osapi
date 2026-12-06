@@ -179,6 +179,10 @@ func (m *Method) observe(
 		defer unlock()
 	}
 
+	// Each call and step that runs as root in the method runs for its
+	// behavior, which the broker checks against the enabled list.
+	ctx = WithRequester(ctx, m.behaviorName())
+
 	return m.run(ctx, func(ctx context.Context) (any, any, error) {
 		return m.invoke(ctx, provider, input)
 	})
@@ -451,8 +455,8 @@ func ChildSpans(
 		each(x)
 	}
 	all(b, func(x *Behavior) {
-		sudo, runs := x.Programs("")
-		for _, p := range append(append(sudo, runs...), x.RunsIfPresent...) {
+		root, runs := x.Programs("")
+		for _, p := range append(append(root, runs...), x.RunsIfPresent...) {
 			add("exec " + p)
 		}
 	})

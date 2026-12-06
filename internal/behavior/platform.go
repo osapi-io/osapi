@@ -72,19 +72,10 @@ func Platform[H any, P any](
 	})
 }
 
-// Sudo declares the programs the behavior's providers run with sudo. The
-// agent's preflight checks it may run each one, and the behavior's docs page
-// lists them.
-func Sudo(
-	programs ...string,
-) Option {
-	return optionFunc(func(b *Behavior) { b.Sudo = append(b.Sudo, programs...) })
-}
-
-// Runs declares the programs the behavior's providers run without sudo, such
+// Runs declares the programs the behavior's providers run as the agent, such
 // as ip or dpkg-query. The agent warns when one is not installed, at start or
 // at a later heartbeat, the integration test fails when its image lacks one,
-// and the docs page lists them. A program declared with Sudo need not be declared again. AnyProgram,
+// and the docs page lists them. A program declared with Root need not be declared again. AnyProgram,
 // "*", is each program: a behavior such as command, which runs the program
 // its caller names, declares it, and the agent and the integration test look
 // for none.
@@ -101,8 +92,8 @@ type PlatformPrograms struct {
 	Programs []string
 }
 
-// RunsOnPlatform declares the programs the behavior's providers run without
-// sudo on platform only. linux is each platform that is not darwin. Thus the
+// RunsOnPlatform declares the programs the behavior's providers run as the
+// agent on platform only. linux is each platform that is not darwin. Thus the
 // agent and the integration test of a Linux host do not look for a program
 // that only macOS has.
 func RunsOnPlatform(
@@ -115,45 +106,6 @@ func RunsOnPlatform(
 			PlatformPrograms{Platform: platform, Programs: programs},
 		)
 	})
-}
-
-// SudoOnPlatform declares the programs that the provider declared for
-// platform runs with sudo, such as update-ca-certificates on debian and
-// update-ca-trust on linux. They hold on each host that this provider
-// serves: linux holds on a Debian host only when the behavior declares no
-// provider for debian. Thus the agent and the integration test do not ask a
-// host for a program that its provider does not run.
-func SudoOnPlatform(
-	platform PlatformName,
-	programs ...string,
-) Option {
-	return optionFunc(func(b *Behavior) {
-		b.ProviderSudo = append(
-			b.ProviderSudo,
-			PlatformPrograms{Platform: platform, Programs: programs},
-		)
-	})
-}
-
-// ProviderSudoOn is the programs that SudoOnPlatform declares for the
-// provider of a host whose platform is platform. An empty platform is every
-// provider.
-func (b *Behavior) ProviderSudoOn(
-	platform PlatformName,
-) []string {
-	var out []string
-	for _, ps := range b.ProviderSudo {
-		if platform == "" {
-			out = append(out, ps.Programs...)
-
-			continue
-		}
-		if pp := b.resolve(platform); pp != nil && pp == b.platform(ps.Platform) {
-			out = append(out, ps.Programs...)
-		}
-	}
-
-	return out
 }
 
 // RunsIfPresent declares the programs the behavior's providers run only when
@@ -306,14 +258,14 @@ func (b *Behavior) resolve(
 	return pp
 }
 
-// Programs are the programs b runs on platform, with sudo and without: the
+// Programs are the programs b runs on platform, as root and as the agent: the
 // behavior's own, and each method's that runs there, once each. An empty
 // platform is every platform. A behavior that declares providers and has
 // none for platform runs nothing there, so it needs no program there: an
 // agent on Fedora does not ask for the apt-get of a Debian-only behavior.
 func (b *Behavior) Programs(
 	platform PlatformName,
-) (sudo []string, runs []string) {
+) (root []string, runs []string) {
 	if platform != "" && len(b.Platforms) > 0 && b.resolve(platform) == nil {
 		return nil, nil
 	}
@@ -326,8 +278,9 @@ func (b *Behavior) Programs(
 
 		return to
 	}
-	sudo = add(sudo, b.Sudo)
-	sudo = add(sudo, b.ProviderSudoOn(platform))
+	for _, c := range b.RootCallsOn(platform) {
+		root = add(root, []string{c.Program})
+	}
 	runs = add(runs, b.Runs)
 	for _, pp := range b.PlatformRuns {
 		if platform == "" || covers(pp.Platform, platform) {
@@ -336,10 +289,9 @@ func (b *Behavior) Programs(
 	}
 	for _, m := range b.Methods {
 		if platform == "" || m.RunsOn(platform) {
-			sudo = add(sudo, m.SudoPrograms)
 			runs = add(runs, m.RunsPrograms)
 		}
 	}
 
-	return sudo, runs
+	return root, runs
 }

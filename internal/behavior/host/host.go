@@ -26,9 +26,11 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -63,7 +65,8 @@ type Host struct {
 	Logger   *slog.Logger
 	// FS is the filesystem a provider reads and writes through.
 	FS avfs.VFS
-	// Exec runs commands, with sudo for RunPrivilegedCmd when enabled.
+	// Exec runs commands. When Root is set, the host that Builder gives a
+	// behavior sends RunPrivilegedCmd and its kin to Root.
 	Exec Exec
 	// FileState records the files osapi deployed, in the bucket
 	// FileStateBucket. It is nil when the agent has no store for it.
@@ -92,6 +95,65 @@ type Host struct {
 	// agent gives none, which is the system resolver; a test gives one that
 	// answers without the network.
 	Resolver source.Resolver
+	// Escalator runs a privileged step of a behavior as root. Escalate
+	// calls it. It is nil in the host of a step, which already runs as root.
+	Escalator Escalator
+	// Root runs a declared call of a behavior as root: the root broker in
+	// the agent. Nil runs RunPrivilegedCmd as the user of the process, as
+	// a privileged step, which already runs as root, does.
+	Root Root
+}
+
+// Root runs one declared call of a behavior as root.
+type Root interface {
+	RunRoot(
+		ctx context.Context,
+		behavior string,
+		program string,
+		args []string,
+		stdin string,
+	) (stdout string, stderr string, exitCode int, err error)
+}
+
+// Escalator runs the privileged step of a behavior as root, with in as its
+// input, and gives the JSON of its output.
+type Escalator interface {
+	Escalate(
+		ctx context.Context,
+		behavior string,
+		step string,
+		in any,
+	) ([]byte, error)
+}
+
+// ErrNoEscalator is the error of Escalate on a host with no Escalator, such
+// as the host of a step.
+var ErrNoEscalator = errors.New("the host runs no privileged step")
+
+// Escalate runs the privileged step of the behavior, declared with
+// behavior.Privileged, as root with in as its input, and decodes its
+// output. The root broker of the agent runs the step in a transient unit,
+// with the input on its standard input.
+func Escalate[Out any](
+	ctx context.Context,
+	h Host,
+	behaviorName string,
+	step string,
+	in any,
+) (Out, error) {
+	var out Out
+	if h.Escalator == nil {
+		return out, ErrNoEscalator
+	}
+	data, err := h.Escalator.Escalate(ctx, behaviorName, step, in)
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return out, fmt.Errorf("decode the output of %s %s: %w", behaviorName, step, err)
+	}
+
+	return out, nil
 }
 
 // Sources are the sources a gohai collector reads this host through: its
@@ -165,9 +227,9 @@ type Exec interface {
 		name string,
 		args []string,
 	) ([]byte, error)
-	// RunPrivilegedCmd runs name with args, through sudo when the agent's
-	// privilege escalation is on. A behavior declares each program it runs
-	// this way with behavior.Sudo.
+	// RunPrivilegedCmd runs name with args as root, through the root broker
+	// in the agent. A behavior declares each program it runs this way with
+	// behavior.Root, and the broker runs only a declared shape.
 	RunPrivilegedCmd(
 		ctx context.Context,
 		name string,
@@ -290,6 +352,9 @@ func (bd *Builder) Build(
 	h := bd.host
 	h.Settings = b.CurrentSettings()
 	h.Required = required
+	if h.Root != nil {
+		h.Exec = rootExec{Exec: h.Exec, root: h.Root, behavior: b.Name}
+	}
 
 	p, err := b.Provider(h.Platform, h)
 	bd.built[b.Name] = built{provider: p, err: err}
@@ -306,4 +371,65 @@ type Objects interface {
 		ctx context.Context,
 		name string,
 	) (content []byte, contentType types.ContentType, err error)
+}
+
+// RootExec is exec with each command that runs as root sent to root,
+// named with the behavior b, as the Exec of b in a host with Root has it.
+// The rescue store of the agent runs the calls of netplan through it.
+func RootExec(
+	exec Exec,
+	root Root,
+	b string,
+) Exec {
+	return rootExec{Exec: exec, root: root, behavior: b}
+}
+
+// rootExec is the Exec of a behavior in a host with Root: it sends each
+// command that runs as root to Root, named with the behavior, and runs each
+// other command with Exec.
+type rootExec struct {
+	Exec
+	root     Root
+	behavior string
+}
+
+// RunPrivilegedCmd runs name with args through Root. Its output is the
+// standard output and the standard error, and an exit code other than 0 is
+// an error that holds them.
+func (e rootExec) RunPrivilegedCmd(
+	ctx context.Context,
+	name string,
+	args []string,
+) (string, error) {
+	return e.RunPrivilegedCmdWithStdin(ctx, name, args, "")
+}
+
+// RunPrivilegedCmdWithStdin is RunPrivilegedCmd with stdin.
+func (e rootExec) RunPrivilegedCmdWithStdin(
+	ctx context.Context,
+	name string,
+	args []string,
+	stdin string,
+) (string, error) {
+	stdout, stderr, code, err := e.root.RunRoot(ctx, e.behavior, name, args, stdin)
+	out := stdout + stderr
+	if err != nil {
+		return out, err
+	}
+	if code != 0 {
+		return out, fmt.Errorf("command %s failed with exit code %d: %s", name, code,
+			strings.TrimSpace(out))
+	}
+
+	return out, nil
+}
+
+// RunPrivilegedCmdFull runs name with args through Root.
+func (e rootExec) RunPrivilegedCmdFull(
+	ctx context.Context,
+	name string,
+	args []string,
+	stdin string,
+) (string, string, int, error) {
+	return e.root.RunRoot(ctx, e.behavior, name, args, stdin)
 }

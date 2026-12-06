@@ -78,6 +78,11 @@ type Behavior struct {
 	// one's provider first and hands it to this one's builder, and this
 	// one's methods call theirs as Go calls on the same host.
 	Requires []*Behavior
+	// Uses are the write steps and the calls of the behaviors that this
+	// one requires, which its provider runs through them, set with
+	// UsesSteps and UsesCalls. Enabling this behavior grants them, and no
+	// other write step or call of those behaviors.
+	Uses []Use
 	// Internal marks a behavior only other behaviors use: it has no route,
 	// no command, no spec and no permissions.
 	Internal bool
@@ -93,18 +98,20 @@ type Behavior struct {
 	// supports, in the order declared. On any other platform its methods are
 	// skipped.
 	Platforms []*PlatformProvider
-	// Sudo lists the programs the behavior's providers run with sudo, which
-	// the agent's preflight checks it may run.
-	Sudo []string
-	// Runs lists the programs its providers run without sudo, declared with
+	// RootCalls are the programs the behavior's providers run as root,
+	// each with the exact shape of its arguments, declared with Root and
+	// RootOnPlatform. The root broker runs only a call that matches one of
+	// them.
+	RootCalls []*RootCall
+	// Steps are the privileged steps of the behavior, declared with
+	// Privileged: work that runs as root through the root broker.
+	Steps []*PrivilegedStep
+	// Runs lists the programs its providers run as the agent, declared with
 	// Runs.
 	Runs []string
 	// PlatformRuns lists the programs its providers run on some platforms
 	// only, declared with RunsOnPlatform.
 	PlatformRuns []PlatformPrograms
-	// ProviderSudo lists the programs that one platform's provider runs with
-	// sudo, declared with SudoOnPlatform.
-	ProviderSudo []PlatformPrograms
 	// RunsIfPresent lists the programs its providers run only when the host
 	// has them, declared with RunsIfPresent.
 	RunsIfPresent []string
@@ -114,6 +121,12 @@ type Behavior struct {
 	// KeepsState is set when its providers keep a record in the file-state
 	// bucket, declared with KeepsState.
 	KeepsState bool
+	// Relaxed are the settings of the agent's sandbox that its drop-in turns
+	// off, declared with Relaxes.
+	Relaxed []Relax
+	// GroupNames are the groups that the agent joins for it, declared with
+	// Groups.
+	GroupNames []string
 }
 
 // Option configures a behavior in Define.
@@ -127,6 +140,18 @@ func (f optionFunc) apply(
 	b *Behavior,
 ) {
 	f(b)
+}
+
+// Options is opts as one Option, such as the steps that a package declares
+// for each behavior that uses it.
+func Options(
+	opts ...Option,
+) Option {
+	return optionFunc(func(b *Behavior) {
+		for _, o := range opts {
+			o.apply(b)
+		}
+	})
 }
 
 // Node places a behavior on the hosts, through the job system.
@@ -300,6 +325,9 @@ type Method struct {
 	// Admin is true for a method declared with .AdminOnly: only the admin
 	// role gets its permission, not write or read.
 	Admin bool
+	// NotAdmin is the reason of a write that reaches root and that the
+	// built-in roles still get, declared with .NotAdminOnly.
+	NotAdmin string
 	// Action is true for a write declared with Action: it is named for what
 	// it does, such as restart, and its route ends in its name.
 	Action bool
@@ -339,9 +367,10 @@ type Method struct {
 	// means every platform the behavior declares. On any other platform the
 	// method reports skipped, and its examples do not run there.
 	Platforms []PlatformName
-	// SudoPrograms and RunsPrograms are the programs only this method runs,
-	// with and without sudo. A host needs them only where the method runs.
-	SudoPrograms []string
+	// RootCalls and RunsPrograms are the programs only this method runs,
+	// as root and as the agent. A host needs them only where the method
+	// runs.
+	RootCalls    []*RootCall
 	RunsPrograms []string
 
 	provider reflect.Type
@@ -407,18 +436,34 @@ func (m *Method) On(
 	return m
 }
 
-// Sudo declares programs only this method runs with sudo, such as
-// hostnamectl for a hostname update limited with On. The behavior's Sudo is
-// for programs every method can run.
-func (m *Method) Sudo(
-	programs ...string,
+// Root declares a call that only this method runs as root, in the shape
+// of behavior.Root, such as hostnamectl set-hostname for a hostname update.
+// The behavior's Root is for calls every method can run. A read never runs
+// a program as root.
+func (m *Method) Root(
+	program string,
+	args ...any,
 ) *Method {
-	m.SudoPrograms = append(m.SudoPrograms, programs...)
+	c := newRootCall("", program, args)
+	c.Method = m.Name
+	m.RootCalls = append(m.RootCalls, c)
 
 	return m
 }
 
-// Runs declares programs only this method runs without sudo.
+// RootCall declares c, a call made with behavior.Root, as one that only
+// this method runs. It takes a call that needs more than its shape, such as
+// RootEquivalent or Reads.
+func (m *Method) RootCall(
+	c *RootCall,
+) *Method {
+	c.Method = m.Name
+	m.RootCalls = append(m.RootCalls, c)
+
+	return m
+}
+
+// Runs declares programs only this method runs as the agent.
 func (m *Method) Runs(
 	programs ...string,
 ) *Method {
@@ -540,6 +585,17 @@ func (m *Method) Shell() *Method {
 // grants. Each method of the behavior with that verb must agree.
 func (m *Method) AdminOnly() *Method {
 	m.Admin = true
+
+	return m
+}
+
+// NotAdminOnly gives the permission of a write that reaches root back to
+// the built-in roles, for the reason that behavior get and the docs page
+// print. Each method of the permission must carry the same mark.
+func (m *Method) NotAdminOnly(
+	reason string,
+) *Method {
+	m.NotAdmin = reason
 
 	return m
 }

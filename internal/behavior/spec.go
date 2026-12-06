@@ -130,32 +130,80 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
+			Name: "UsesSteps(behavior, steps...)",
+			Does: "Names the write steps of a required behavior that this behavior's provider runs through it, such as UsesSteps(user.Behavior, \"password\"). Enabling this behavior grants its own steps, the read steps of each behavior that it requires, and only these write steps of them. The broker runs no other write step of a required behavior for it. dsl behavior validate refuses a behavior that is not required, and a name that is not a write step of it.",
+			When: "When the behavior requires one with write steps, and its provider runs some of them.",
+		},
+		{
+			Kind: KindOption,
+			Name: "UsesCalls(behavior, calls...)",
+			Does: "Names the declared calls of a required behavior that this behavior's provider runs, by the names that .Named gives them, such as UsesCalls(netplan.Behavior, \"generate\", \"apply\"). Enabling this behavior grants its own calls and only these calls of the behaviors that it requires. A call that it does not name runs for no other behavior. dsl behavior validate refuses a behavior that is not required, and a name that no call of it has. IsRootEquivalent counts each granted step and call.",
+			When: "When the behavior requires one with declared calls, and its provider runs some of them.",
+		},
+		{
+			Kind: KindOption,
 			Name: `Platform(PlatformDebian, build)`,
 			Does: "Builds the provider on that platform: a distribution, darwin, or linux for each Linux host without its own. On another platform, the methods report skipped. Use a constant: PlatformDebian, PlatformSUSE, PlatformDarwin or PlatformLinux. dsl behavior validate refuses a name outside KnownPlatforms, here and in On, RunsOnPlatform and OnPlatform.",
 			When: "One time for each platform that the behavior supports.",
 		},
 		{
 			Kind: KindOption,
-			Name: "Sudo(programs...)",
-			Does: "Lists the programs that the providers run with sudo. The agent preflight checks that sudo allows each.",
-			When: "For each program that needs root.",
+			Name: "Root(program, args...)",
+			Does: "Declares one program that the providers run as root, and the exact shape of its arguments. The root broker runs the program only with an argument vector that the shape matches, argument by argument, and it takes the shape from its own binary, never from the request. Enabling the behavior with osapi agent privileged enable grants it. privileges get and dsl behavior get print it, and the fake host fails a test whose command line no declared call matches. The rule: name one program and its exact arguments, and internal/rootpath gives its absolute path on each platform. Give each argument a shape: a call without one is refused, with no exception. Write a call with no argument as NoArgs. Write a variable part as Class, a bracket class with a length, or as OneOf: the class never holds a space or a control character, and is never negated. A variable argument never starts with -: its first segment is a literal that does not start with -, or a class that does not hold -. Never declare a shell, an interpreter, an editor or a pager, a container runtime, a package manager, a file tool such as chown, cp or tee, a user or group tool, or a program that starts another, such as env or find: such work is a privileged step, or the call is marked RootEquivalent(). Work whose arguments no shape holds is a privileged step that builds the argument vector from its typed input. Each path that the root program reads as input is in Reads, and the agent does not write it. A read never runs a program as root; only a write, an action or a privileged step does. Each shape is safe when the agent's own checks are skipped.",
+			When: "For each program that needs root, once for each shape of its arguments, such as Root(\"netplan\", \"apply\").",
+		},
+		{
+			Kind: KindOption,
+			Name: "Lit(s), OneOf(values...), Class(set, n, m) and Arg(segments...)",
+			Does: "The parts of an argument of Root. A string is a literal argument, which matches byte for byte. Lit is a literal segment, OneOf matches one of its values, Class(\"[0-9a-f]\", 8) is 8 characters of the class and Class(set, n, m) from n to m of them, and Arg joins segments into one argument, such as a unit name with a fixed prefix and suffix.",
+			When: "For an argument with a variable part.",
+		},
+		{
+			Kind: KindOption,
+			Name: "NoArgs",
+			Does: "A call with no argument. There is no shape that permits each argument, and no regular expression: a shape is literals, OneOf and classes only, which the probes of validate test.",
+			When: "For a program run with no argument. An argument that literals, OneOf and classes cannot hold is a privileged step, whose Arg checks the value as root.",
+		},
+		{
+			Kind: KindRefine,
+			Name: ".Named(name), .Reads(paths...), .Writes(paths...), .Needs(caps...), .Stdin(), .MaxRuntime(d) and .RootEquivalent() on a RootCall",
+			Does: "Named names the call, so that a behavior that requires this one can grant it with UsesCalls; two calls of a behavior have different names. Reads names each path that the root program reads as input; validate refuses one that the behavior writes. Writes names each file that the root program writes itself, not through a daemon; the transient unit of the call opens its directory in a host that is read-only else. Needs names the capabilities that the root program needs, the only ones in the bounding set of its unit. Stdin lets the call read data on its standard input, such as a secret; the broker gives standard input to no other call. MaxRuntime is the longest that the call runs, 5 minutes when it is not set; the unit of the call stops after it. RootEquivalent marks a call that no shape makes safe: the page of the behavior says so. A RootEquivalent call still has an exact shape, which the probes test.",
+			When: "Reads for a program such as update-ca-certificates, which reads hooks and certificates. Writes and Needs for a program such as useradd, which writes /etc/passwd and gives the new home to the user. RootEquivalent for docker, a package manager, a user tool, or a service that a job names.",
 		},
 		{
 			Kind: KindOption,
 			Name: "Runs(programs...)",
-			Does: "Lists the programs that the providers run without sudo. The agent warns when one is not installed. Runs(behavior.AnyProgram), \"*\", is each program: the agent and the integration test look for none.",
+			Does: "Lists the programs that the providers run as the agent. The agent warns when one is not installed. Runs(behavior.AnyProgram), \"*\", is each program: the agent and the integration test look for none.",
 			When: "For each program that does not need root. AnyProgram only for a behavior that runs the program its caller names, such as command.",
 		},
 		{
 			Kind: KindOption,
 			Name: "RunsOnPlatform(platform, programs...)",
-			Does: "Lists the programs that the providers run without sudo on one platform only. linux is each platform that is not darwin. The agent and the integration test ask for them on that platform only.",
+			Does: "Lists the programs that the providers run as the agent on one platform only. linux is each platform that is not darwin. The agent and the integration test ask for them on that platform only.",
 			When: "For a program that only one platform has, such as vm_stat or sw_vers on darwin.",
 		},
 		{
 			Kind: KindOption,
-			Name: "SudoOnPlatform(platform, programs...)",
-			Does: "Lists the programs that the provider declared for one platform runs with sudo. They hold on each host that this provider serves, so linux does not hold on debian when the behavior declares a debian provider. The agent and the integration test ask for them there only.",
+			Name: "Privileged(name, fn)",
+			Does: "Declares a privileged step: fn, func(ctx context.Context, h host.Host, in In) (Out, error), runs as root on the input after its checks pass. The rule: each field of In has an Arg or a Data, and root makes those checks again, because a taken-over agent skips its own. A value of an Arg never starts with - and never holds .., whatever its pattern. The step writes only the paths of its Writes: its filesystem refuses each other path. The broker runs the step as osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input, and writes one record of each request to the journal of the host, with a Secret field as its length. A file that a behavior writes through managedfile goes through the steps of managedfile.Steps, declared by the behavior with its own paths, and managedfile.Through.",
+			When: "For work that no shape of Root makes safe, such as a write of a file in a directory that root owns, a signal, or a command line that the step builds from typed input.",
+		},
+		{
+			Kind: KindRefine,
+			Name: ".Arg(field, pattern), .Data(field, max), .Secret(), .Refuses(patterns...), .Writes(paths...), .Runs(programs...), .Needs(caps...), .MaxRuntime(d), .Read() and .RootEquivalent() on a step",
+			Does: "Arg is the check of a field by its JSON name: its value as text, or each value of a []string field, matches the whole pattern. Data is a field of data, such as the content of a file, with only a length. Secret keeps the value of the last field out of the record. Refuses names path.Match patterns that no Arg may match. Writes names the paths that the step writes, Runs the programs that it runs as root, and Needs the capabilities that it needs, the only ones in the bounding set of its unit. MaxRuntime is the longest that the step runs, 5 minutes when it is not set. Read marks a read step, which writes nothing and returns no secret, and which a read method may run. RootEquivalent marks a step that no check makes safe.",
+			When: "On each step: an Arg or a Data for each field, and Writes for each path that it writes.",
+		},
+		{
+			Kind: KindOption,
+			Name: "Options(opts...)",
+			Does: "Gives opts as one Option, such as the steps that managedfile.Steps returns.",
+			When: "For a list of options that a package makes for each behavior that uses it.",
+		},
+		{
+			Kind: KindOption,
+			Name: "RootOnPlatform(platform, program, args...)",
+			Does: "Root for the provider declared for one platform. It holds on each host that this provider serves, so linux does not hold on debian when the behavior declares a debian provider. The agent and the integration test ask for it there only.",
 			When: "For a program that each platform's provider runs in its own way, such as update-ca-certificates on debian and update-ca-trust on linux.",
 		},
 		{
@@ -175,6 +223,18 @@ var Spec = guide.Spec{
 			Name: "KeepsState",
 			Does: "Says that the providers keep a record in the file-state bucket. Each read and write of it is a kv span.",
 			When: "When the behavior keeps a record of what it wrote.",
+		},
+		{
+			Kind: KindOption,
+			Name: "Relaxes(settings...)",
+			Does: "Turns off settings of the sandbox of the transient unit of each call and step of the behavior: ProtectKernelTunables, ProtectHome, ProtectKernelModules, ProtectClock, PrivateDevices or ProtectSystem. validate refuses ProtectSystem on a behavior with no RootEquivalent call or step.",
+			When: "When a step or a declared call cannot do its work in the sandbox of its unit, such as sysctl, which writes /proc/sys, or a package manager, which writes each file. The privileges page names the cost of each.",
+		},
+		{
+			Kind: KindOption,
+			Name: "Groups(names...)",
+			Does: "Adds groups to the agent's unit, as SupplementaryGroups, when the behavior is enabled. A group is a grant that the broker does not see. behavior validate refuses a group that gives root, such as docker: a read that needs one is a read step.",
+			When: "When the behavior reads through a group, such as systemd-journal for the logs.",
 		},
 		{
 			Kind: KindOption,
@@ -228,6 +288,18 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
+			Name: "h.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)",
+			Does: "Runs a privileged step of the behavior as root, with in as its input, and decodes its output. The agent sends the request to the root broker, which checks it and runs osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input. The step makes its checks again as root. The tests run the step on the fake host, with a filesystem that writes only the paths of the step. A read escalates only to a read step.",
+			When: "For each change that needs root and that no shape of Root makes safe: a file in a directory that root owns, a signal, a kernel parameter.",
+		},
+		{
+			Kind: KindHost,
+			Name: "h.Root",
+			Does: "The root broker, which Builder.Build puts behind each RunPrivilegedCmd of h.Exec: RunRoot sends the program and its arguments, with the behavior that declares the call, and the broker runs the call only when a shape of Root matches the whole command line. Inside a privileged step h.Root is nil and h.Exec runs as root. The tests give the fake host, which checks each command line against the shapes.",
+			When: "Never directly: a provider runs a program as root through h.Exec.RunPrivilegedCmd.",
+		},
+		{
+			Kind: KindHost,
 			Name: "h.Facts",
 			Does: "The facts that the agent collected last, by their JSON names, as a func that returns them. A template that the provider renders with behavior.Render reads them as .Facts. The tests give none, so a template example reads only its vars.",
 			When: "Only to render a template that a person uploaded. A value that the provider uses itself comes from a gohai collector.",
@@ -241,7 +313,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.Exec",
-			Does: "Runs a program: RunCmd as the agent's user, RunPrivilegedCmd with sudo, RunPrivilegedCmdWithStdin for a secret, RunPrivilegedCmdFull for a command whose standard output, standard error and exit code the caller gets, such as docker exec, with a secret on standard input when it has one, RunCmdFull for the same as the agent's user, in a directory and with a timeout, such as command exec. The tests give a generated mock that records each command line and prints what the example says with Prints and PrintsAfter; Ran checks a command after. Each program is declared with Runs or Sudo.",
+			Does: "Runs a program: RunCmd as the agent's user, RunPrivilegedCmd as root through the broker, RunPrivilegedCmdWithStdin for a secret, RunPrivilegedCmdFull for a command whose standard output, standard error and exit code the caller gets, such as docker exec, with a secret on standard input when it has one, RunCmdFull for the same as the agent's user, in a directory and with a timeout, such as command exec. The tests give a generated mock that records each command line and prints what the example says with Prints and PrintsAfter; Ran checks a command after. Each program is declared with Runs or Root.",
 			When: "For a write, such as systemctl start or apt-get install, and for a read of what is not a fact of the host, with .NotAFact. A read of a fact goes through h.Sources().",
 		},
 		{
@@ -344,10 +416,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindRefine,
-			Name: "`.Sudo(program...)` and `.Runs(program...)` on a method",
-			Does: "Programs only this method runs, with sudo or without. A host needs them only " +
-				"where the method runs, so the agent's startup check and the integration test " +
-				"ask for them there only.",
+			Name: "`.Root(program, args...)`, `.RootCall(call)` and `.Runs(program...)` on a method",
+			Does: "Calls and programs only this method runs, as root or as the agent. A host needs " +
+				"them only where the method runs, so the agent's startup check and the integration " +
+				"test ask for them there only. .Root takes the shape of behavior.Root; .RootCall " +
+				"takes a call made with behavior.Root, for one that needs .RootEquivalent() or " +
+				".Reads. A read never runs a program as root.",
 			When: "With On, for a program the other platforms do not have, such as hostnamectl " +
 				"for a hostname update.",
 		},
@@ -368,7 +442,13 @@ var Spec = guide.Spec{
 				"admin role grants. With no mark, admin gets each permission; operator each read and each execute permission, and automation each read and each write permission, that is not admin only; read each read that is not admin only; auditor and observer get their lists. An action's permission is " +
 				"<name>:execute. Each method with the same verb must agree. osapi controller role get " +
 				"--name automation shows what a role gets.",
-			When: "For a write that is a trust decision or reaches root, which automation must not make, such as an account or a cron entry.",
+			When: "For a write that is a trust decision or reaches root, which automation must not make, such as an account or a cron entry. behavior validate requires it on each write and action of a behavior with a declared call or a privileged step, of its own or of a behavior that it uses.",
+		},
+		{
+			Kind: KindRefine,
+			Name: ".NotAdminOnly(reason) on a method",
+			Does: "Gives the permission of a write that reaches root back to the built-in roles, on each deployment. behavior get and the docs page of the behavior print the reason. Each method of the permission carries the same mark.",
+			When: "Only when a person decided that operator or automation keeps the write. Without it, a write that reaches root is .AdminOnly(), and a deployment gives it back with a custom role.",
 		},
 		{
 			Kind: KindRefine,

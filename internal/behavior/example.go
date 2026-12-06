@@ -455,7 +455,7 @@ func Removed(
 	return Effect{Kind: EffectRemoved, Path: path}
 }
 
-// Ran says the call runs a command, with or without sudo.
+// Ran says the call runs a command, as root or as the agent.
 func Ran(
 	name string,
 	args ...string,

@@ -251,14 +251,26 @@ func (s *ChainPublicTestSuite) TestChildSpans() {
 		{
 			name: "when it requires a behavior, each declaration of the two counts once",
 			b: func() *behavior.Behavior {
-				files := behavior.Define("files", "x", behavior.Internal,
-					behavior.Sudo("chown"), behavior.Runs("stat"),
-					behavior.Writes("*"), behavior.KeepsState)
+				files := behavior.Define(
+					"files",
+					"x",
+					behavior.Internal,
+					behavior.Root("chown", "root", "/etc/x").
+						RootEquivalent(),
+					behavior.Runs("stat"),
+					behavior.Writes("*"),
+					behavior.KeepsState,
+				)
 
-				return behavior.Define("sysctl", "x",
+				return behavior.Define(
+					"sysctl",
+					"x",
 					behavior.Requires(files, files),
-					behavior.Sudo("sysctl"), behavior.Runs("stat"),
-					behavior.Writes("/etc/sysctl.d/osapi-*.conf"))
+					behavior.Root("sysctl", "--system").
+						RootEquivalent(),
+					behavior.Runs("stat"),
+					behavior.Writes("/etc/sysctl.d/osapi-*.conf"),
+				)
 			},
 			want: []string{
 				"behavior.files.<method>",
