@@ -33,21 +33,27 @@ func (s *ServiceService) List(
 // ServiceCreateInput is the input of ServiceService.Create. A field of the
 // path goes in the path, and each other field in the body.
 type ServiceCreateInput struct {
+	// The whole unit file, at most 1 MiB, in place of an object; give it or
+	// object.
+	Content string `json:"content,omitempty"`
+
 	// The service, such as app for osapi-app.service.
 	Name string `json:"name"`
 
-	// The object that holds the unit file, from osapi client file upload.
-	Object string `json:"object"`
+	// The object that holds the unit file, from osapi client file upload; give it
+	// or content.
+	Object string `json:"object,omitempty"`
 }
 
 // Create is the operation PostNodeService: deploy a service.
 //
-// Gets the object from the object store and writes it as the unit file of the
-// service, such as /etc/systemd/system/osapi-app.service for app, then reloads
-// systemd. A unit file at that path that osapi did not write, such as the
-// agent's own osapi-agent.service, is refused. A unit file that already has
-// the content does not change. The service does not start: start and enable
-// are their own actions.
+// Gets the object from the object store, or takes the content of the input,
+// and writes it as the unit file of the service, such as
+// /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit
+// file at that path that osapi did not write, such as the agent's own
+// osapi-agent.service, is refused. A unit file that already has the content
+// does not change. The service does not start: start and enable are their own
+// actions.
 //
 // It sends POST /api/node/{hostname}/service, and needs the permission
 // service:write.
@@ -82,16 +88,21 @@ type ServiceUpdateInput struct {
 	// The name of the path: the service, such as app for osapi-app.service.
 	Name string `json:"-"`
 
-	// The object that holds the unit file, from osapi client file upload.
-	Object string `json:"object"`
+	// The whole unit file, at most 1 MiB, in place of an object; give it or
+	// object.
+	Content string `json:"content,omitempty"`
+
+	// The object that holds the unit file, from osapi client file upload; give it
+	// or content.
+	Object string `json:"object,omitempty"`
 }
 
 // Update is the operation PutNodeService: deploy a new unit file for a
 // service.
 //
-// Writes the object as the unit file of a service that osapi deployed, then
-// reloads systemd when the file changed. A service that osapi did not deploy
-// is not found.
+// Writes the object, or the content of the input, as the unit file of a
+// service that osapi deployed, then reloads systemd when the file changed. A
+// service that osapi did not deploy is not found.
 //
 // It sends PUT /api/node/{hostname}/service/{name}, and needs the permission
 // service:write.

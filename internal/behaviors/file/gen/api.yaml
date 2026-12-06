@@ -131,6 +131,12 @@ components:
       type: object
     FileUpdateRequest:
       properties:
+        content:
+          description: The whole content of the file, at most 1 MiB, in place of an object; give it or object_name
+          maxLength: 1048576
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required_without=ObjectName,excluded_with=ObjectName,omitempty,max=1048576
         content_type:
           $ref: '#/components/schemas/ContentType'
         group:
@@ -146,12 +152,12 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,file_mode
         object_name:
-          description: The object of the object store, from osapi client file list
+          description: The object of the object store, from osapi client file list; give it or content
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,max=255
+            validate: required_without=Content,excluded_with=Content,omitempty,min=1,max=255
         owner:
           description: User that owns the file; left as written when empty
           pattern: ^[a-z_][a-z0-9_-]*\$?$
@@ -172,7 +178,6 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
       required:
-        - object_name
         - path
       type: object
     FileUpdateResponse:
@@ -373,7 +378,7 @@ paths:
             path: /etc/osapi/file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object at the path with its mode and ownership, and keeps a record of it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -429,7 +434,7 @@ paths:
       security:
         - BearerAuth:
             - file:write
-      summary: Deploy an object of the object store to a path
+      summary: Deploy an object of the object store, or content, to a path
       tags:
         - file_operations
       x-osapi-area: config
@@ -446,6 +451,13 @@ paths:
             path: /etc/osapi/file-example.conf
             vars:
               port: "8080"
+        - doc: Deploy content with no object
+          input:
+            content: |
+              listen 8080
+            hostname: web-01
+            mode: "0600"
+            path: /etc/osapi/file-example.conf
       x-osapi-method: update
 tags:
   - description: Files of the object store, deployed to the host

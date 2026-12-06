@@ -720,8 +720,8 @@ func Services() []ServiceSpec {
 			Permission: "file:read",
 			Result:     "Collection[FileStatus]",
 		}, {
-			Doc:        "Deploy an object of the object store to a path",
-			Examples:   2,
+			Doc:        "Deploy an object of the object store, or content, to a path",
+			Examples:   3,
 			HTTP:       "PUT /api/node/{hostname}/file",
 			Input:      "NodeFileUpdateInput",
 			Name:       "Update",
@@ -1049,7 +1049,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a service",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "POST /api/node/{hostname}/service",
 			Input:      "ServiceCreateInput",
 			Name:       "Create",
@@ -1064,7 +1064,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a new unit file for a service",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "PUT /api/node/{hostname}/service/{name}",
 			Input:      "ServiceUpdateInput",
 			Name:       "Update",

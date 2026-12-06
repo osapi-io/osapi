@@ -32,8 +32,9 @@ type GetInput struct {
 // /etc/systemd/system/osapi-<name>.service has, and the object of the object
 // store that holds its content.
 type Unit struct {
-	Name   string `json:"name"   validate:"required,max=240,service_name" doc:"The service, such as app for osapi-app.service"                     telemetry:"attr"`
-	Object string `json:"object" validate:"required,min=1,max=255"        doc:"The object that holds the unit file, from osapi client file upload"`
+	Name    string `json:"name"              validate:"required,max=240,service_name"                                          doc:"The service, such as app for osapi-app.service"                                         telemetry:"attr"`
+	Object  string `json:"object,omitempty"  validate:"required_without=Content,excluded_with=Content,omitempty,min=1,max=255" doc:"The object that holds the unit file, from osapi client file upload; give it or content"`
+	Content string `json:"content,omitempty" validate:"required_without=Object,excluded_with=Object,omitempty,max=1048576"     doc:"The whole unit file, at most 1 MiB, in place of an object; give it or object"`
 }
 
 // CreateInput is a unit file for osapi to deploy.

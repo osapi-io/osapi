@@ -63,6 +63,13 @@ The behaviors that file calls, and each call that its examples make.
 | └─ object get         | name=example.conf                                                      | content="listen 8080\n" content_type=raw name=example.conf sha256=008… |
 | └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=false path=/etc/osapi/file-example.conf                        |
 
+## Deploy content with no object (update)
+
+| CALL                  | SENDS                                                                  | GETS                                                                   |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| file update           | content="listen 8080\n" mode=0600 path=/etc/osapi/file-example.conf    | changed=true path=/etc/osapi/file-example.conf sha256=0083dacc561dfd0… |
+| └─ managedfile update | content="listen 8080\n" content_type=raw mode=0600 path=/etc/osapi/fi… | changed=true path=/etc/osapi/file-example.conf                         |
+
 ## Remove a deployed file (delete)
 
 | CALL                  | SENDS                             | GETS                                           |

@@ -39,6 +39,10 @@ func (s *NodeFileService) Get(
 // NodeFileUpdateInput is the input of NodeFileService.Update. A field of the
 // path goes in the path, and each other field in the body.
 type NodeFileUpdateInput struct {
+	// The whole content of the file, at most 1 MiB, in place of an object; give it
+	// or object_name.
+	Content string `json:"content,omitempty"`
+
 	// ContentType is how a deploy treats a file: raw writes its bytes as they are;
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
@@ -50,8 +54,9 @@ type NodeFileUpdateInput struct {
 	// new file gets 0644.
 	Mode string `json:"mode,omitempty"`
 
-	// The object of the object store, from osapi client file list.
-	ObjectName string `json:"object_name"`
+	// The object of the object store, from osapi client file list; give it or
+	// content.
+	ObjectName string `json:"object_name,omitempty"`
 
 	// User that owns the file; left as written when empty.
 	Owner string `json:"owner,omitempty"`
@@ -63,16 +68,17 @@ type NodeFileUpdateInput struct {
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
-// Update is the operation PutNodeFile: deploy an object of the object store to
-// a path.
+// Update is the operation PutNodeFile: deploy an object of the object store,
+// or content, to a path.
 //
-// Writes the object at the path with its mode and ownership, and keeps a
-// record of it. A template object, or content_type template, is rendered first
-// with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object
-// as it was read. A file that holds the content, mode and owner already, from
-// the same object, does not change and reports changed: false. osapi client
-// file stale list compares the object now with that SHA-256, so it shows the
-// deployments whose object changed since.
+// Writes the object, or the content of the input, at the path with its mode
+// and ownership, and keeps a record of it. Content reads no object, so a host
+// with no object store deploys it. A template object, or content_type
+// template, is rendered first with .Facts, .Vars and .Hostname. The record
+// keeps the SHA-256 of the object as it was read. A file that holds the
+// content, mode and owner already, from the same object, does not change and
+// reports changed: false. osapi client file stale list compares the object now
+// with that SHA-256, so it shows the deployments whose object changed since.
 //
 // It sends PUT /api/node/{hostname}/file, and needs the permission file:write.
 func (s *NodeFileService) Update(

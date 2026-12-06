@@ -8,6 +8,11 @@ import type { ContentType } from './contentType';
 import type { FileUpdateRequestVars } from './fileUpdateRequestVars';
 
 export interface FileUpdateRequest {
+  /**
+     * The whole content of the file, at most 1 MiB, in place of an object; give it or object_name
+     * @maxLength 1048576
+     */
+  content?: string;
   content_type?: ContentType;
   /**
      * Group that owns the file; left as written when empty
@@ -20,11 +25,11 @@ export interface FileUpdateRequest {
      */
   mode?: string;
   /**
-     * The object of the object store, from osapi client file list
+     * The object of the object store, from osapi client file list; give it or content
      * @minLength 1
      * @maxLength 255
      */
-  object_name: string;
+  object_name?: string;
   /**
      * User that owns the file; left as written when empty
      * @pattern ^[a-z_][a-z0-9_-]*\$?$

@@ -84,6 +84,10 @@ osapi client node service enable --target web-01 --name app
 # Deploy a new version of the unit file
 osapi client node service update --target web-01 --name app --object app-v2.service
 
+# Deploy the unit file from its content, with no object
+osapi client node service update --target web-01 --name app \
+  --content "$(cat app.service)"
+
 # Restart it on each host of a group
 osapi client node service restart --target group:web --name app
 

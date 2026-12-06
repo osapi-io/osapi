@@ -142,10 +142,10 @@ func (d *debian) Service(
 	return s, nil
 }
 
-// Deploy writes the object of u as the unit file, and reloads systemd when
-// the file changed. When the reload fails, the unit file stays with its
-// record marked, so a retry with the same input reloads. An update of a
-// service that osapi did not deploy is not found.
+// Deploy writes the object of u, or its content, as the unit file, and
+// reloads systemd when the file changed. When the reload fails, the unit
+// file stays with its record marked, so a retry with the same input
+// reloads. An update of a service that osapi did not deploy is not found.
 func (d *debian) Deploy(
 	ctx context.Context,
 	u Unit,
@@ -165,18 +165,17 @@ func (d *debian) Deploy(
 	if _, statErr := d.fs.Stat(path); statErr == nil && !owned {
 		return false, fmt.Errorf("%s is on the host and osapi did not deploy it", path)
 	}
-	obj, err := behavior.Call(ctx, object.Behavior, object.Get, d.objects,
-		object.GetInput{Name: u.Object})
-	if err != nil {
-		return false, err
-	}
-	in := managedfile.UpdateInput{
-		Path:         path,
-		Content:      obj.Content,
-		Mode:         "0644",
-		Metadata:     map[string]string{"object": u.Object},
-		Object:       u.Object,
-		ObjectSHA256: obj.SHA256,
+	in := managedfile.UpdateInput{Path: path, Content: u.Content, Mode: "0644"}
+	// Content in the input reads no object, so a host with no object store,
+	// such as one that osapi install sets up, deploys it.
+	if u.Content == "" {
+		obj, err := behavior.Call(ctx, object.Behavior, object.Get, d.objects,
+			object.GetInput{Name: u.Object})
+		if err != nil {
+			return false, err
+		}
+		in.Content, in.ObjectSHA256, in.Object = obj.Content, obj.SHA256, u.Object
+		in.Metadata = map[string]string{"object": u.Object}
 	}
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files, in)
 	if err != nil || !result.Changed {

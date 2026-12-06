@@ -7,15 +7,20 @@
 
 export interface ServiceCreateRequest {
   /**
+     * The whole unit file, at most 1 MiB, in place of an object; give it or object
+     * @maxLength 1048576
+     */
+  content?: string;
+  /**
      * The service, such as app for osapi-app.service
      * @maxLength 240
      * @pattern ^[a-zA-Z0-9_@.-]+$
      */
   name: string;
   /**
-     * The object that holds the unit file, from osapi client file upload
+     * The object that holds the unit file, from osapi client file upload; give it or content
      * @minLength 1
      * @maxLength 255
      */
-  object: string;
+  object?: string;
 }

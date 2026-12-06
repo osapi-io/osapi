@@ -210,7 +210,7 @@ const sidebar: SidebarsConfig = {
             {
               type: "doc",
               id: "gen/api/put-node-file",
-              label: "Deploy an object of the object store to a path",
+              label: "Deploy an object of the object store, or content, to a path",
               className: "api-method put",
               key: "config-file-api-file-operations-gen-api-put-node-file",
             },

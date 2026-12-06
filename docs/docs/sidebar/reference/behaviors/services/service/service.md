@@ -50,18 +50,18 @@ examples make.
 
 ### Types (10)
 
-| NAME                       | INPUT                                      | OUTPUT                                                            |
-| -------------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| [list](#method-list)       | ListInput                                  | \[]Entry &#123; name, state, enabled, description, managed &#125; |
-| [get](#method-get)         | GetInput &#123; name\* &#125;              | Entry &#123; name, state, enabled, description, managed &#125;    |
-| [create](#method-create)   | CreateInput &#123; name\*, object\* &#125; | Result &#123; name, changed &#125;                                |
-| [update](#method-update)   | UpdateInput &#123; name\*, object\* &#125; | Result &#123; name, changed &#125;                                |
-| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;           | Result &#123; name, changed &#125;                                |
-| [start](#method-start)     | StartInput &#123; name\* &#125;            | Result &#123; name, changed &#125;                                |
-| [stop](#method-stop)       | StopInput &#123; name\* &#125;             | Result &#123; name, changed &#125;                                |
-| [restart](#method-restart) | RestartInput &#123; name\* &#125;          | Result &#123; name, changed &#125;                                |
-| [enable](#method-enable)   | EnableInput &#123; name\* &#125;           | Result &#123; name, changed &#125;                                |
-| [disable](#method-disable) | DisableInput &#123; name\* &#125;          | Result &#123; name, changed &#125;                                |
+| NAME                       | INPUT                                             | OUTPUT                                                            |
+| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| [list](#method-list)       | ListInput                                         | \[]Entry &#123; name, state, enabled, description, managed &#125; |
+| [get](#method-get)         | GetInput &#123; name\* &#125;                     | Entry &#123; name, state, enabled, description, managed &#125;    |
+| [create](#method-create)   | CreateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                |
+| [update](#method-update)   | UpdateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                |
+| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                |
+| [start](#method-start)     | StartInput &#123; name\* &#125;                   | Result &#123; name, changed &#125;                                |
+| [stop](#method-stop)       | StopInput &#123; name\* &#125;                    | Result &#123; name, changed &#125;                                |
+| [restart](#method-restart) | RestartInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                |
+| [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                |
+| [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                |
 
 ### Settings (0)
 
@@ -155,25 +155,64 @@ None. The method takes no input; its command needs only --target.
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Description | Deploy a service                                                                                                                                                                                                                                                                                                                                                                                            |
-| Detail      | Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Route       | /api/node/&#123;hostname&#125;/service                                                                                                                                                                                                                                                                                                                                                                      |
-| Permission  | service:write                                                                                                                                                                                                                                                                                                                                                                                               |
-| Command     | [osapi client node service create](../../../../usage/cli/client/node/service/create.md)                                                                                                                                                                                                                                                                                                                     |
-| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                      |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Description | Deploy a service                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Detail      | Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Route       | /api/node/&#123;hostname&#125;/service                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Permission  | service:write                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Command     | [osapi client node service create](../../../../usage/cli/client/node/service/create.md)                                                                                                                                                                                                                                                                                                                                                         |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-### Input (2)
+### Input (3)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                        |
-| ------ | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                     |
-| object | string | yes      | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload |
+| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
+| ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                                         |
+| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
+| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
+
+### Output (2)
+
+| FIELD   | TYPE    | DESCRIPTION              |
+| ------- | ------- | ------------------------ |
+| name    | string  | The service              |
+| changed | boolean | Whether the host changed |
+
+### Examples (3)
+
+| EXAMPLE                                         | INPUT                                                                                                                            | OUTPUT                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Deploy a unit file                              | name=app, object=app.service                                                                                                     | name=app, changed=true  |
+| A unit file that has the content                | name=app, object=app.service                                                                                                     | name=app, changed=false |
+| Deploy a unit file from content, with no object | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target | name=app, changed=true  |
+
+## Method update
+
+|             |                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name        | update                                                                                                                                                                                           |
+| Verb        | write                                                                                                                                                                                            |
+| Description | Deploy a new unit file for a service                                                                                                                                                             |
+| Detail      | Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found. |
+| HTTP        | PUT                                                                                                                                                                                              |
+| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;                                                                                                                                          |
+| Permission  | service:write                                                                                                                                                                                    |
+| Command     | [osapi client node service update](../../../../usage/cli/client/node/service/update.md)                                                                                                          |
+| Input type  | UpdateInput                                                                                                                                                                                      |
+| Output type | Result                                                                                                                                                                                           |
+
+### Input (3)
+
+| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
+| ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                                         |
+| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
+| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
 
 ### Output (2)
 
@@ -184,45 +223,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (2)
 
-| EXAMPLE                          | INPUT                        | OUTPUT                  |
-| -------------------------------- | ---------------------------- | ----------------------- |
-| Deploy a unit file               | name=app, object=app.service | name=app, changed=true  |
-| A unit file that has the content | name=app, object=app.service | name=app, changed=false |
-
-## Method update
-
-|             |                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | update                                                                                                                                                             |
-| Verb        | write                                                                                                                                                              |
-| Description | Deploy a new unit file for a service                                                                                                                               |
-| Detail      | Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found. |
-| HTTP        | PUT                                                                                                                                                                |
-| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;                                                                                                            |
-| Permission  | service:write                                                                                                                                                      |
-| Command     | [osapi client node service update](../../../../usage/cli/client/node/service/update.md)                                                                            |
-| Input type  | UpdateInput                                                                                                                                                        |
-| Output type | Result                                                                                                                                                             |
-
-### Input (2)
-
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                        |
-| ------ | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                     |
-| object | string | yes      | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload |
-
-### Output (2)
-
-| FIELD   | TYPE    | DESCRIPTION              |
-| ------- | ------- | ------------------------ |
-| name    | string  | The service              |
-| changed | boolean | Whether the host changed |
-
-### Examples (1)
-
-| EXAMPLE         | INPUT                           | OUTPUT                 |
-| --------------- | ------------------------------- | ---------------------- |
-| A new unit file | name=app, object=app-v2.service | name=app, changed=true |
+| EXAMPLE                                      | INPUT                                                                                                                                           | OUTPUT                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| A new unit file                              | name=app, object=app-v2.service                                                                                                                 | name=app, changed=true |
+| A new unit file from content, with no object | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target Restart=always | name=app, changed=true |
 
 ## Method delete
 

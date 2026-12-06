@@ -202,7 +202,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("create", Create).AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Deploy a service").
-		Explain("Gets the object from the object store and writes it as the unit file "+
+		Explain("Gets the object from the object store, or takes the content of the "+
+			"input, and writes it as the unit file "+
 			"of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. "+
 			"A unit file at that path that osapi did not write, such as the agent's own "+
 			"osapi-agent.service, is refused. A unit file "+
@@ -223,7 +224,19 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
 			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
 		).
+		Example("Deploy a unit file from content, with no object",
+			CreateInput{Name: "app", Content: unitText},
+			Result{Name: "app", Changed: true},
+			debianOnly,
+			behavior.Wrote(appPath, unitText),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+		).
 		Fails("An object the store does not have", CreateInput{Name: "app", Object: "nosuch"}, "not found").
+		Fails("An object and content",
+			CreateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
+		Fails("Content over 1 MiB",
+			CreateInput{Name: "app", Content: strings.Repeat("a", 1048577)}, "max").
 		Fails("A unit file that osapi did not deploy",
 			CreateInput{Name: "agent", Object: "app.service"},
 			"osapi did not deploy it", stored, agentUnit).
@@ -238,7 +251,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("update", Update).AdminOnly().Key("name").
 		On(behavior.PlatformDebian).
 		Describe("Deploy a new unit file for a service").
-		Explain("Writes the object as the unit file of a service that osapi deployed, "+
+		Explain("Writes the object, or the content of the input, as the unit file of a "+
+			"service that osapi deployed, "+
 			"then reloads systemd when the file changed. A service that osapi did not "+
 			"deploy is not found.").
 		Example("A new unit file", UpdateInput{Name: "app", Object: "app-v2.service"},
@@ -251,6 +265,16 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("systemctl", "daemon-reload"),
 			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
 		).
+		Example("A new unit file from content, with no object",
+			UpdateInput{Name: "app", Content: unitText + "Restart=always\n"},
+			Result{Name: "app", Changed: true},
+			debianOnly,
+			stored,
+			deployed,
+			behavior.Wrote(appPath, unitText+"Restart=always\n"),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+		).
 		Fails("A service that osapi did not deploy", UpdateInput{Name: "ssh", Object: "app.service"}, "not found").
 		Fails("A unit file that osapi did not deploy",
 			UpdateInput{Name: "agent", Object: "app.service"},
@@ -258,6 +282,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("No object", UpdateInput{Name: "app"}, "Object").
 		Fails("An object name over 255 characters",
 			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "Object").
+		Fails("An object and content",
+			UpdateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
+		Fails("Content over 1 MiB",
+			UpdateInput{Name: "app", Content: strings.Repeat("a", 1048577)}, "max").
 		Fails("A name with a space", UpdateInput{Name: "a b", Object: "app.service"}, "Name").
 		Fails("A name over 240 characters", UpdateInput{Name: long, Object: "app.service"}, "max").
 		Fails("A name that is an option", UpdateInput{Name: "--now", Object: "app.service"},

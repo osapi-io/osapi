@@ -96,9 +96,11 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith"),
 	behavior.Write("update", Update).AdminOnly().
-		Describe("Deploy an object of the object store to a path").
-		Explain("Writes the object at the path with its mode and ownership, and keeps a record "+
-			"of it. A template object, or content_type template, is rendered first with "+
+		Describe("Deploy an object of the object store, or content, to a path").
+		Explain("Writes the object, or the content of the input, at the path with its mode "+
+			"and ownership, and keeps a record of it. Content reads no object, so a host "+
+			"with no object store deploys it. A template object, or content_type template, "+
+			"is rendered first with "+
 			".Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
 			"was read. A file that holds the content, mode and owner already, from the same "+
 			"object, does not change and reports changed: false. osapi client file stale "+
@@ -127,8 +129,18 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(deployed),
 			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
 		).
+		Example("Deploy content with no object",
+			UpdateInput{Content: raw, Path: path, Mode: "0600"},
+			UpdateResult{Path: path, SHA256: rawSHA, Changed: true},
+			behavior.Wrote(path, raw),
+			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+		).
 		Fails("A relative path", UpdateInput{ObjectName: "example.conf", Path: "etc/x"}, "startswith").
-		Fails("No object", UpdateInput{Path: path}, "required").
+		Fails("No object and no content", UpdateInput{Path: path}, "required_without").
+		Fails("An object and content",
+			UpdateInput{ObjectName: "example.conf", Content: raw, Path: path}, "excluded_with").
+		Fails("Content over 1 MiB",
+			UpdateInput{Content: strings.Repeat("a", 1048577), Path: path}, "max").
 		Fails("A mode that is not octal",
 			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "rw-r--r--"}, "file_mode").
 		Fails("An object name longer than 255 characters",

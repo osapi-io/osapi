@@ -7,9 +7,14 @@
 
 export interface ServiceUpdateRequest {
   /**
-     * The object that holds the unit file, from osapi client file upload
+     * The whole unit file, at most 1 MiB, in place of an object; give it or object
+     * @maxLength 1048576
+     */
+  content?: string;
+  /**
+     * The object that holds the unit file, from osapi client file upload; give it or content
      * @minLength 1
      * @maxLength 255
      */
-  object: string;
+  object?: string;
 }
