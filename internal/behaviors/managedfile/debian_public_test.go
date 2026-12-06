@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -38,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
@@ -102,23 +104,65 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 
 func (s *DebianPublicTestSuite) TestWrite() {
 	tests := []struct {
-		name    string
-		wantErr string
+		name         string
+		setup        func(fs avfs.VFS) provider.FileState
+		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
 	}{
-		{name: "when the record cannot be encoded", wantErr: "marshal state: cannot encode"},
+		{
+			name: "when the record cannot be encoded",
+			setup: func(avfs.VFS) provider.FileState {
+				managedfile.SetMarshalJSON(failMarshal)
+
+				return s.state
+			},
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.EqualError(err, "marshal state: cannot encode")
+			},
+		},
+		{
+			name: "when the state is local and the file is written two times, the second write changes nothing",
+			setup: func(fs avfs.VFS) provider.FileState {
+				return localstate.New(fs, "/var/lib/osapi/state")
+			},
+			validateFunc: func(fs avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true, false}, changed)
+				data, err := fs.ReadFile(path)
+				s.Require().NoError(err)
+				s.Equal("on\n", string(data))
+				e, err := st.KVGet(
+					context.Background(),
+					"file-state",
+					managedfile.StateKey("web-01", path),
+				)
+				s.Require().NoError(err)
+				s.Contains(string(e.Value()), path)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			managedfile.SetMarshalJSON(failMarshal)
-			p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+			st := tc.setup(fs)
+			p := managedfile.NewDebian(fs, st, "file-state", nil, "web-01")
 
-			_, err := p.Write(
-				context.Background(),
-				managedfile.File{Path: path, Content: []byte("on\n")},
-			)
+			changed := make([]bool, 0, 2)
+			var err error
+			for range 2 {
+				var c bool
+				c, err = p.Write(
+					context.Background(),
+					managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
+				)
+				if err != nil {
+					break
+				}
+				changed = append(changed, c)
+			}
 
-			s.EqualError(err, tc.wantErr)
+			tc.validateFunc(fs, st, changed, err)
 		})
 	}
 }
@@ -164,51 +208,6 @@ func (s *DebianPublicTestSuite) TestWriteOfTheSameContent() {
 
 			s.NoError(err)
 			s.False(changed)
-		})
-	}
-}
-
-// TestWriteWithALocalState: on a host with no NATS, the record is in a
-// local state store. A second write of the same content changes nothing.
-func (s *DebianPublicTestSuite) TestWriteWithALocalState() {
-	tests := []struct {
-		name string
-		want []bool
-	}{
-		{
-			name: "when a file is written two times, the second write changes nothing",
-			want: []bool{true, false},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
-			st := localstate.New(fs, "/var/lib/osapi/state")
-			p := managedfile.NewDebian(fs, st, "file-state", nil, "web-01")
-
-			changed := make([]bool, 0, 2)
-			for range 2 {
-				c, err := p.Write(
-					context.Background(),
-					managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
-				)
-				s.Require().NoError(err)
-				changed = append(changed, c)
-			}
-
-			s.Equal(tc.want, changed)
-			data, err := fs.ReadFile(path)
-			s.Require().NoError(err)
-			s.Equal("on\n", string(data))
-			e, err := st.KVGet(
-				context.Background(),
-				"file-state",
-				managedfile.StateKey("web-01", path),
-			)
-			s.Require().NoError(err)
-			s.Contains(string(e.Value()), path)
 		})
 	}
 }
