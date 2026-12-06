@@ -296,7 +296,7 @@ func runAs(
 	cmd.Env = fixtureBaseEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err := runTimed(cmd)
 	if err == nil {
 		return stdout.String(), stderr.String(), 0
 	}

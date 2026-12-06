@@ -78,6 +78,35 @@ jobs:
       # the journal of the agent and the broker.
       # The suite prepares the runner through osapi, as it prepares a lab VM
       # (test/integration/prepare_test.go), so the job has no host setup.
+      # A write that cuts the network of the runner ends the job with "The
+      # hosted runner lost communication with the server", and with no log.
+      # The watch tests the network each 10 seconds. When the network is
+      # gone, it prints the state of the network and the journal, removes
+      # the netplan files of osapi, puts back the netplan files of the
+      # runner and applies them. The runner then sends the log, and the step
+      # fails.
       - name: Integration
         # The suite with its fixture servers runs past go test's 10m default.
-        run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int
+        run: |
+          sudo cp -a /etc/netplan "$RUNNER_TEMP/netplan"
+          sudo -E bash -c '
+            while sleep 10; do
+              timeout 5 bash -c "</dev/tcp/github.com/443" 2>/dev/null && continue
+              touch "$RUNNER_TEMP/network-lost"
+              echo "::error::$(date -u +%T) the runner lost its network"
+              ip -br addr; ip route; networkctl --no-pager
+              ls -l /etc/netplan /run/systemd/network
+              journalctl --no-pager -n 150 -u systemd-networkd -u "osapi-*"
+              rm -f /etc/netplan/osapi-*.yaml
+              cp -a "$RUNNER_TEMP/netplan/." /etc/netplan/
+              netplan apply
+            done' &
+          watch=$!
+          code=0
+          sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int || code=$?
+          sudo kill "$watch" 2>/dev/null || true
+          if [ -e "$RUNNER_TEMP/network-lost" ]; then
+            echo "::error::the runner lost its network during the suite"
+            code=1
+          fi
+          exit "$code"

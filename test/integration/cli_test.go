@@ -208,7 +208,7 @@ func runDirect(
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err := runTimed(cmd)
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
