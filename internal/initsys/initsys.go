@@ -23,7 +23,7 @@
 // of the service and the commands that load, start, stop and remove it. The
 // caller writes the file and runs the commands with its own file system and
 // runner: osapi agent service install as root, or the service behavior through
-// its host, with sudo.
+// its host, as root through the broker.
 package initsys
 
 import (
@@ -33,6 +33,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -54,6 +56,171 @@ type Service struct {
 	// Header is the comment at the top of the file, one line each, such as
 	// who wrote it.
 	Header []string
+	// Sandbox are the lines of the [Service] section that run the service
+	// as its own user in the sandbox of systemd, such as AgentSandbox gives.
+	// Empty runs it as root with no sandbox.
+	Sandbox []string
+	// Needs are the units that systemd starts before it, such as the socket
+	// of the root broker for the agent.
+	Needs []string
+	// User and Group are the user and the group that launchd runs the
+	// daemon as. Empty is root.
+	User, Group string
+}
+
+// AgentUser is the user that the agent's unit runs as.
+const AgentUser = "osapi"
+
+// AgentSandbox are the lines of the agent's unit: the agent runs as osapi
+// with no capability and no way to get one, in a sandbox that keeps the
+// host read-only. It gets root only through the root broker, on its
+// socket. groups are the groups of the enabled behaviors, which the agent
+// joins. The unit is the same on each host; nothing else changes it.
+func AgentSandbox(
+	groups []string,
+) []string {
+	lines := []string{
+		"User=" + AgentUser,
+		"Group=" + AgentUser,
+	}
+	if len(groups) > 0 {
+		sorted := slices.Clone(groups)
+		slices.Sort(sorted)
+		lines = append(lines, "SupplementaryGroups="+strings.Join(slices.Compact(sorted), " "))
+	}
+
+	return append(lines,
+		"NoNewPrivileges=yes",
+		"CapabilityBoundingSet=",
+		"AmbientCapabilities=",
+		"RestrictSUIDSGID=yes",
+		"ProtectSystem=strict",
+		"ProtectHome=yes",
+		"PrivateTmp=yes",
+		"PrivateDevices=yes",
+		"ProtectKernelTunables=yes",
+		"ProtectKernelModules=yes",
+		"ProtectKernelLogs=yes",
+		"ProtectClock=yes",
+		"ProtectControlGroups=yes",
+		// The broker and the journal on Unix sockets, the routes of the
+		// host on netlink, and NATS on IP.
+		"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
+		"StateDirectory=osapi",
+		"StateDirectoryMode=0711",
+		"ConfigurationDirectory=osapi",
+		"UMask=0077",
+	)
+}
+
+// The names of the units of the root broker on Linux, and its label on
+// macOS.
+const (
+	BrokerSocketName  = "osapi-privileged.socket"
+	BrokerServiceName = "osapi-privileged@.service"
+	BrokerLabel       = "io.osapi.privileged"
+)
+
+// BrokerSocket is the socket unit of the root broker: root owns the socket
+// at path, and only the group of the agent may connect to it. systemd
+// starts one broker for each connection, at most 64 at a time. systemd
+// refuses a connection past that, and the call of the agent fails with
+// that error. The trigger limit is high, so a burst of calls does not stop
+// the socket: systemd stops a socket that triggers more than the burst in
+// the interval.
+func BrokerSocket(
+	path string,
+	header []string,
+) []byte {
+	var b strings.Builder
+	for _, l := range header {
+		b.WriteString("# " + l + "\n")
+	}
+	fmt.Fprintf(&b, "[Unit]\nDescription=osapi root broker socket\n\n"+
+		"[Socket]\nListenStream=%s\nSocketUser=root\nSocketGroup=%s\nSocketMode=0660\n"+
+		"Accept=yes\nMaxConnections=64\nTriggerLimitIntervalSec=1s\nTriggerLimitBurst=200\n\n"+
+		"[Install]\nWantedBy=sockets.target\n",
+		path, AgentUser)
+
+	return []byte(b.String())
+}
+
+// BrokerService is the template unit of the root broker: it runs bin as
+// osapi agent privileged serve as root, with the connection as its
+// standard input and output, in a sandbox. It starts each call and step in
+// a transient unit of its own, which systemd-run asks systemd for.
+func BrokerService(
+	bin string,
+	header []string,
+) []byte {
+	var b strings.Builder
+	for _, l := range header {
+		b.WriteString("# " + l + "\n")
+	}
+	fmt.Fprintf(&b, "[Unit]\nDescription=osapi root broker\n\n"+
+		"[Service]\nExecStart=%s\nStandardInput=socket\nStandardOutput=socket\n"+
+		"StandardError=journal\n%s",
+		execStart([]string{bin, "agent", "privileged", "serve"}), sandbox(brokerSandbox))
+
+	return []byte(b.String())
+}
+
+// brokerSandbox are the lines of the sandbox of the broker. It reads the
+// enabled list, which root owns, and asks systemd on a Unix socket for each
+// transient unit. systemd checks that the user is root, not a capability,
+// and starts each unit as its own child, with the sandbox of the unit, not
+// this one. Thus the broker has no capability: its bounding set is empty.
+// The lab confirms that the broker starts and stops units with it.
+var brokerSandbox = []string{
+	"CapabilityBoundingSet=",
+	"ProtectSystem=strict",
+	"ProtectHome=yes",
+	"PrivateTmp=yes",
+	"PrivateDevices=yes",
+	"NoNewPrivileges=yes",
+	"RestrictAddressFamilies=AF_UNIX",
+	"UMask=0077",
+}
+
+// BrokerLog is the file of the standard error of the broker on macOS. With
+// inetdCompatibility, launchd connects the standard error to the socket
+// when no path is set, and an error text would go to the agent. The file is
+// in /var/log, which root owns, not in the directory of the agent.
+const BrokerLog = "/var/log/osapi-privileged.log"
+
+// BrokerPlist is the launch daemon of the root broker on macOS: launchd
+// listens on path for it, with mode 0660 and the group gid of the agent,
+// and starts one broker for each connection, with the connection as its
+// standard input and output, and its standard error in BrokerLog. macOS
+// has no transient unit, so the broker runs each call and step itself.
+func BrokerPlist(
+	bin string,
+	path string,
+	gid int,
+	header []string,
+) []byte {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+`)
+	for _, l := range header {
+		b.WriteString("<!-- " + l + " -->\n")
+	}
+	b.WriteString("<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>" +
+		BrokerLabel + "</string>\n  <key>ProgramArguments</key>\n  <array>\n")
+	for _, a := range []string{bin, "agent", "privileged", "serve"} {
+		b.WriteString("    <string>" + esc(a) + "</string>\n")
+	}
+	b.WriteString("  </array>\n  <key>inetdCompatibility</key>\n  <dict>\n" +
+		"    <key>Wait</key>\n    <false/>\n  </dict>\n  <key>Sockets</key>\n  <dict>\n" +
+		"    <key>Listeners</key>\n    <dict>\n      <key>SockPathName</key>\n      <string>" +
+		esc(path) + "</string>\n      <key>SockPathMode</key>\n      <integer>432</integer>\n" +
+		"      <key>SockPathOwner</key>\n      <integer>0</integer>\n" +
+		"      <key>SockPathGroup</key>\n      <integer>" + strconv.Itoa(gid) + "</integer>\n" +
+		"    </dict>\n  </dict>\n  <key>StandardErrorPath</key>\n  <string>" +
+		BrokerLog + "</string>\n</dict>\n</plist>\n")
+
+	return []byte(b.String())
 }
 
 // SystemdPath is the unit file of the service name, such as
@@ -64,8 +231,9 @@ func SystemdPath(
 	return filepath.Join(SystemdDir, name+".service")
 }
 
-// SystemdUnit is the unit file of s: it starts after the network is up, and
-// systemd starts it again 5 seconds after it stops.
+// SystemdUnit is the unit file of s: it starts after the network is up and
+// after the units that it needs, and systemd starts it again 5 seconds
+// after it stops.
 func SystemdUnit(
 	s Service,
 ) []byte {
@@ -73,13 +241,17 @@ func SystemdUnit(
 	for _, l := range s.Header {
 		b.WriteString("# " + l + "\n")
 	}
+	fmt.Fprintf(&b, "[Unit]\nDescription=%s\nAfter=network-online.target\n"+
+		"Wants=network-online.target\n", s.Description)
+	for _, n := range s.Needs {
+		fmt.Fprintf(&b, "Wants=%s\nAfter=%s\n", n, n)
+	}
 	fmt.Fprintf(
 		&b,
-		"[Unit]\nDescription=%s\nAfter=network-online.target\nWants=network-online.target\n\n"+
-			"[Service]\nExecStart=%s\nRestart=always\nRestartSec=5\n\n"+
+		"\n[Service]\nExecStart=%s\nRestart=always\nRestartSec=5\n%s\n"+
 			"[Install]\nWantedBy=multi-user.target\n",
-		s.Description,
 		execStart(s.Args),
+		sandbox(s.Sandbox),
 	)
 
 	return []byte(b.String())
@@ -136,6 +308,18 @@ func SystemdInstance(
 	}
 
 	return []byte(b.String())
+}
+
+// sandbox is the lines of the sandbox, each with its newline.
+func sandbox(
+	lines []string,
+) string {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l + "\n")
+	}
+
+	return b.String()
 }
 
 // systemdQuote escapes an argument inside the double quotes of a unit file:
@@ -237,6 +421,12 @@ func LaunchdPlist(
 	b.WriteString(
 		"  </array>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n",
 	)
+	if s.User != "" {
+		b.WriteString("  <key>UserName</key>\n  <string>" + esc(s.User) + "</string>\n")
+	}
+	if s.Group != "" {
+		b.WriteString("  <key>GroupName</key>\n  <string>" + esc(s.Group) + "</string>\n")
+	}
 	if s.Log != "" {
 		b.WriteString("  <key>StandardOutPath</key>\n  <string>" + esc(s.Log) + "</string>\n")
 		b.WriteString("  <key>StandardErrorPath</key>\n  <string>" + esc(s.Log) + "</string>\n")
