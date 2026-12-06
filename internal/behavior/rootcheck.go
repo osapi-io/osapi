@@ -113,6 +113,11 @@ func rootProblems(
 		for _, msg := range c.problems() {
 			add(c.Method, "%s: %s", c.Program, msg)
 		}
+		if c.User != "" && (c.Platform == PlatformDarwin ||
+			c.Platform == "" && b.resolve(PlatformDarwin) != nil) {
+			add(c.Method, "%s: it runs as %s, but only a unit of systemd changes the user, "+
+				"and macOS has none; declare it with RootOnPlatform for Linux", c.Program, c.User)
+		}
 		for _, p := range c.ReadPaths {
 			if writes(b.Writes, p) {
 				add(c.Method, "%s: it reads %s, which the behavior writes; root would then "+
@@ -164,6 +169,12 @@ func (c *RootCall) problems() []string {
 			"call RootEquivalent()")
 	}
 	out = append(out, c.relaxProblems()...)
+	switch {
+	case c.User == "root":
+		out = append(out, `As("root") is the default; remove it`)
+	case c.User != "" && !groupRE.MatchString(c.User):
+		out = append(out, fmt.Sprintf("the user %q is not a user name", c.User))
+	}
 	if c.Args == nil {
 		// No exception: a RootEquivalent call has a shape too.
 		out = append(out, "it declares no arguments; give the exact shape of its arguments, "+

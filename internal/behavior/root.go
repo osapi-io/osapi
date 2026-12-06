@@ -69,6 +69,9 @@ type RootCall struct {
 	// Relaxed are the settings of the sandbox that the unit of this call
 	// turns off, set with Relaxes, in addition to those of its behavior.
 	Relaxed []Relax
+	// User is the user that the transient unit of the call runs the
+	// program as, set with As. Empty is root.
+	User string
 }
 
 // RootArg is one argument of a declared call: a sequence of segments, the
@@ -279,6 +282,19 @@ func (c *RootCall) Relaxes(
 	settings ...Relax,
 ) *RootCall {
 	c.Relaxed = append(c.Relaxed, settings...)
+
+	return c
+}
+
+// As runs the program as user, not as root, such as chronyc as the user of
+// chrony, which may send commands to chronyd. The broker starts the call,
+// and its transient unit runs the program as user with no capability.
+// Prefer it to a capability that opens each file of root. Only a unit of
+// systemd can change the user, so a call of macOS cannot use it.
+func (c *RootCall) As(
+	user string,
+) *RootCall {
+	c.User = user
 
 	return c
 }

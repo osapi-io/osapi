@@ -169,6 +169,14 @@ openSUSE, `/etc/shadow` has mode 0640 and root owns it, so the unit of a call
 can read it. This gap stays open, and
 [osapi#1960](https://github.com/osapi-io/osapi/issues/1960) tracks it.
 
+A call can run as a user of the host, not as root. `chronyc reload sources` runs
+as `_chrony`, the user of chrony, with no capability. chronyc makes its client
+socket in `/run/chrony`, which has mode 0700 and belongs to chrony, and chronyd
+takes commands on that socket from root and from its own user. Without the
+socket, chronyc uses UDP, and chronyd refuses the command with "501 Not
+authorised". `CAP_DAC_OVERRIDE` would also let root make the socket, but it lets
+the unit read each file of root that the list above does not hide.
+
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 `/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
 removes `CAP_SYS_RAWIO` from the unit, and `sysctl --system` needs it to set

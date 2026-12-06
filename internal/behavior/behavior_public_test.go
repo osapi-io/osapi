@@ -81,6 +81,10 @@ var onDebian = behavior.Platform("debian", func(host.Host) (fakeProvider, error)
 	return fakeProvider{}, nil
 })
 
+var onDarwin = behavior.Platform(behavior.PlatformDarwin, func(host.Host) (fakeProvider, error) {
+	return fakeProvider{}, nil
+})
+
 type getIn struct {
 	Key string `json:"key" validate:"required" doc:"The key"`
 }

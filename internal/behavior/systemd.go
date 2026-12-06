@@ -234,7 +234,7 @@ func (b *Behavior) Unit(
 
 // CallUnit are the properties of the transient unit of the call c of b: the
 // Unit of its writes, its capabilities and the settings that it relaxes.
-// The unit runs as root. A unit of another user cannot relax
+// The unit runs as root, or as the User of c. A unit of another user cannot relax
 // NoNewPrivileges: systemd sets it for such a unit when the unit has a
 // sandbox setting, such as ProtectSystem. Thus a call that is not
 // RootEquivalent cannot open the secrets of the host, secretPaths, except
@@ -249,6 +249,9 @@ func (b *Behavior) CallUnit(
 	unmountable func(path string) bool,
 ) []string {
 	lines := b.Unit(c.WritePaths, c.Caps, c.Relaxed...)
+	if c.User != "" {
+		lines = append(lines, "User="+c.User)
+	}
 	if c.RootEq {
 		return lines
 	}

@@ -54,6 +54,10 @@ const (
 		"^,+,0.pool.ntp.org,2,6,377,13,0.000004,0.000005,0.002\n"
 )
 
+// chronyUser is the user of chrony on Debian and Ubuntu. Fedora and
+// openSUSE name it chrony, but ntp runs only on Debian.
+const chronyUser = "_chrony"
+
 // Behavior is the ntp definition. chronyc reads the sync status, which is
 // the live state of chrony and not a fact of the host; the servers that
 // osapi sets go to one file under /etc/chrony/sources.d through
@@ -71,9 +75,11 @@ var Behavior = behavior.Register(behavior.Define(
 	// chronyc makes its client socket in /run/chrony, which is chrony's
 	// and 0700, to send a command to chronyd. Without the socket, it falls
 	// back to UDP, and chronyd refuses the command: "501 Not authorised".
+	// chronyd takes commands on its socket from root and from its own
+	// user, so the call runs as that user, with no capability.
 	behavior.Root("chronyc", "reload", "sources").
-		Writes("/run/chrony/*").
-		Needs("CAP_DAC_OVERRIDE"),
+		As(chronyUser).
+		Writes("/run/chrony/*"),
 	behavior.Writes(sourcesFile),
 	// Root writes the sources file, through these steps.
 	behavior.Options(managedfile.Steps(false, sourcesFile)...),

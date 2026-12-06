@@ -195,6 +195,12 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			opensAll: true,
 		},
 		{
+			name:    "when the call runs as a user, its unit runs as that user",
+			call:    behavior.Root("chronyc", "reload", "sources").As("_chrony"),
+			want:    []string{"User=_chrony", "CapabilityBoundingSet=", "NoNewPrivileges=yes"},
+			wantNot: []string{"User=root"},
+		},
+		{
 			name:    "when the call runs as root",
 			call:    behavior.Root("useradd", "x").Needs("CAP_CHOWN"),
 			want:    []string{"CapabilityBoundingSet=CAP_CHOWN", "NoNewPrivileges=yes"},
@@ -417,6 +423,36 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
 				Relaxes(behavior.ProtectSystem)),
 			want: []string{"ip: it relaxes ProtectSystem, which only a RootEquivalent call"},
+		},
+		{
+			name: "when a call runs as a user of the host",
+			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("_chrony")),
+		},
+		{
+			name: "when a call runs as root by name",
+			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("root")),
+			want: []string{`chronyc: As("root") is the default; remove it`},
+		},
+		{
+			name: "when a call runs as a user that is not a user name",
+			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("Chrony!")),
+			want: []string{`chronyc: the user "Chrony!" is not a user name`},
+		},
+		{
+			name: "when a call of each platform runs as a user, and the behavior runs on macOS",
+			b: rootBehavior(onDarwin,
+				behavior.Root("chronyc", "reload", "sources").As("_chrony")),
+			want: []string{
+				"chronyc: it runs as _chrony, but only a unit of systemd changes the user",
+			},
+		},
+		{
+			name: "when a call of macOS runs as a user",
+			b: rootBehavior(behavior.RootOnPlatform(behavior.PlatformDarwin,
+				"chronyc", "reload", "sources").As("_chrony")),
+			want: []string{
+				"chronyc: it runs as _chrony, but only a unit of systemd changes the user",
+			},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",
