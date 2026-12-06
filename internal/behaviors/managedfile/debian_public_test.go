@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/provider/localstate"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
@@ -163,6 +164,51 @@ func (s *DebianPublicTestSuite) TestWriteOfTheSameContent() {
 
 			s.NoError(err)
 			s.False(changed)
+		})
+	}
+}
+
+// TestWriteWithALocalState: on a host with no NATS, the record is in a
+// local state store. A second write of the same content changes nothing.
+func (s *DebianPublicTestSuite) TestWriteWithALocalState() {
+	tests := []struct {
+		name string
+		want []bool
+	}{
+		{
+			name: "when a file is written two times, the second write changes nothing",
+			want: []bool{true, false},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+			st := localstate.New(fs, "/var/lib/osapi/state")
+			p := managedfile.NewDebian(fs, st, "file-state", nil, "web-01")
+
+			changed := make([]bool, 0, 2)
+			for range 2 {
+				c, err := p.Write(
+					context.Background(),
+					managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
+				)
+				s.Require().NoError(err)
+				changed = append(changed, c)
+			}
+
+			s.Equal(tc.want, changed)
+			data, err := fs.ReadFile(path)
+			s.Require().NoError(err)
+			s.Equal("on\n", string(data))
+			e, err := st.KVGet(
+				context.Background(),
+				"file-state",
+				managedfile.StateKey("web-01", path),
+			)
+			s.Require().NoError(err)
+			s.Contains(string(e.Value()), path)
 		})
 	}
 }

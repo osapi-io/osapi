@@ -31,9 +31,6 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 )
 
@@ -226,63 +223,6 @@ func (s *LocalStatePublicTestSuite) TestKVGet() {
 			tt.setup(vfs, st)
 			e, err := st.KVGet(context.Background(), bucket, tt.key)
 			tt.validateFunc(e, err)
-		})
-	}
-}
-
-// TestManagedFile checks that managedfile, which the file, service and
-// sysctl behaviors write through, writes a file and keeps its record in the
-// store, on a host with no NATS.
-func (s *LocalStatePublicTestSuite) TestManagedFile() {
-	tests := []struct {
-		name         string
-		validateFunc func(vfs avfs.VFS, st *localstate.Store, changed []bool, err error)
-	}{
-		{
-			name: "when a file is written twice, the second write changes nothing",
-			validateFunc: func(vfs avfs.VFS, st *localstate.Store, changed []bool, err error) {
-				s.Require().NoError(err)
-				s.Equal([]bool{true, false}, changed)
-				data, err := vfs.ReadFile("/etc/osapi/nats.yaml")
-				s.Require().NoError(err)
-				s.Equal("a: 1\n", string(data))
-				e, err := st.KVGet(context.Background(), bucket,
-					managedfile.StateKey("web-01", "/etc/osapi/nats.yaml"))
-				s.Require().NoError(err)
-				s.Contains(string(e.Value()), "/etc/osapi/nats.yaml")
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			vfs := memfs.New()
-			s.Require().NoError(vfs.MkdirAll("/etc/osapi", 0o755))
-			st := localstate.New(vfs, dir)
-			p, err := host.Build(managedfile.Behavior, host.Host{
-				Platform: behavior.PlatformDebian, Hostname: "web-01", FS: vfs,
-				FileState: st, FileStateBucket: bucket,
-			})
-			s.Require().NoError(err)
-			var changed []bool
-			for range 2 {
-				out, err := managedfile.Update(
-					context.Background(),
-					p.(managedfile.Provider),
-					managedfile.UpdateInput{
-						Path:    "/etc/osapi/nats.yaml",
-						Content: "a: 1\n",
-						Mode:    "0600",
-					},
-				)
-				if err != nil {
-					tt.validateFunc(vfs, st, changed, err)
-
-					return
-				}
-				changed = append(changed, out.Changed)
-			}
-			tt.validateFunc(vfs, st, changed, nil)
 		})
 	}
 }
