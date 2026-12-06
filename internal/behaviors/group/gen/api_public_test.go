@@ -116,6 +116,40 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"gid":1500,"hostname":"server1","members":["alice","bob"],"name":"developers","status":"ok"},{"gid":0,"hostname":"server1","name":"root","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A host whose users the agent cannot read\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/group",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"group.list",
+				group.ListInput{},
+				servertest.Completed("server1", `[{"name":"developers","gid":1500,"members":["alice","bob"],"warnings":["read /etc/passwd: read /etc/passwd: is a directory"]},{"name":"root","gid":0,"warnings":["read /etc/passwd: read /etc/passwd: is a directory"]}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1500,"hostname":"server1","members":["alice","bob"],"name":"developers","status":"ok","warnings":["read /etc/passwd: read /etc/passwd: is a directory"]},{"gid":0,"hostname":"server1","name":"root","status":"ok","warnings":["read /etc/passwd: read /etc/passwd: is a directory"]}]}`,
+		},
+		{
+			Name: "when the example \"A host whose users the agent cannot read\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/group",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"group.list",
+				group.ListInput{},
+				servertest.Completed("server1", `[{"name":"developers","gid":1500,"members":["alice","bob"],"warnings":["read /etc/passwd: read /etc/passwd: is a directory"]},{"name":"root","gid":0,"warnings":["read /etc/passwd: read /etc/passwd: is a directory"]}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"gid":1500,"hostname":"server1","members":["alice","bob"],"name":"developers","status":"ok","warnings":["read /etc/passwd: read /etc/passwd: is a directory"]},{"gid":0,"hostname":"server1","name":"root","status":"ok","warnings":["read /etc/passwd: read /etc/passwd: is a directory"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -484,7 +518,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -501,7 +535,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.create",
@@ -520,7 +554,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest","gid":1999,"system":true}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -541,7 +575,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/group",
 				Body:   `{"name":"osapitest","gid":1999,"system":true}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.create",
@@ -564,7 +598,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -581,7 +615,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.create",
@@ -600,7 +634,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -617,7 +651,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -634,7 +668,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -651,7 +685,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.create",
@@ -666,7 +700,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.create",
@@ -688,7 +722,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -698,7 +732,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//group",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -708,7 +742,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -718,7 +752,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -728,7 +762,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -738,7 +772,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"-r"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -748,7 +782,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -758,7 +792,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/group",
 				Body:   `{"name":"osapitest","gid":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -798,6 +832,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/group",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -826,14 +870,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -846,14 +890,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -868,14 +912,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
@@ -888,14 +932,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
@@ -910,14 +954,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Skipped("server1"),
@@ -930,14 +974,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Failed("server1", "boom"),
@@ -950,14 +994,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.TimedOut("server1"),
@@ -970,14 +1014,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 			).Fails(servertest.ErrUnreachable),
@@ -988,14 +1032,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 			).Fails(servertest.ErrUnreachable),
@@ -1006,14 +1050,14 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 			).Fails(servertest.NotFound("server1")),
@@ -1031,9 +1075,9 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/nowhere/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1041,9 +1085,9 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node//group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1053,7 +1097,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1063,7 +1107,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"members":"one"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1073,7 +1117,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/-r",
 				Body:   `{"name":"-r"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1083,7 +1127,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1093,7 +1137,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/developers",
 				Body:   `{"name":"developers","members":["-r"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1103,7 +1147,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/group/developers",
 				Body:   `{"name":"developers","members":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1117,7 +1161,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -1127,7 +1171,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -1137,9 +1181,19 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/group/osapitest",
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{
@@ -1147,14 +1201,14 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   `{"name":"osapitest","members":["root"]}`,
+				Body:   `{"name":"osapitest","members":["nobody"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.update",
 				group.UpdateInput{
-					Members: []string{"root"},
+					Members: []string{"nobody"},
 					Name:    "osapitest",
 				},
 				servertest.Skipped("server1"),
@@ -1176,7 +1230,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1193,7 +1247,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.delete",
@@ -1212,7 +1266,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1229,7 +1283,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.delete",
@@ -1248,7 +1302,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1265,7 +1319,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1282,7 +1336,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1299,7 +1353,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1314,7 +1368,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"group.delete",
@@ -1329,7 +1383,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"group.delete",
@@ -1351,7 +1405,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1361,7 +1415,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//group/osapitest",
 				Body:   `{"name":"osapitest"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1371,7 +1425,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/group/-r",
 				Body:   `{"name":"-r"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1381,7 +1435,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/group/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1418,6 +1472,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"name":"osapitest"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/group/osapitest",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

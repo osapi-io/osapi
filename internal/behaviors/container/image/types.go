@@ -25,13 +25,13 @@ type ListInput struct{}
 
 // PullInput is pull's input.
 type PullInput struct {
-	Image string `json:"image" validate:"required,image_ref" doc:"The image, such as alpine:3.20" telemetry:"attr"`
+	Image string `json:"image" validate:"required,image_ref,max=512" doc:"The image, such as alpine:3.20" telemetry:"attr"`
 }
 
 // DeleteInput is delete's input.
 type DeleteInput struct {
-	Image string `json:"image"           validate:"required,image_ref" doc:"The image, by its reference or its ID"`
-	Force bool   `json:"force,omitempty" validate:"omitempty"          doc:"Remove it also when a container uses it"`
+	Image string `json:"image"           validate:"required,image_ref,max=512" doc:"The image, by its reference or its ID"`
+	Force bool   `json:"force,omitempty" validate:"omitempty"                  doc:"Remove it also when a container uses it"`
 }
 
 // Entry is one image, as list answers it.

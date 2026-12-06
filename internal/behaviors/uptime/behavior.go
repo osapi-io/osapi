@@ -44,12 +44,23 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get the uptime of the host").
 		Explain("Reads how long the host has run since it booted: /proc/uptime on Linux, "+
 			"and the boot time that sysctl gives on macOS. The uptime is in days, hours "+
-			"and minutes, and in seconds.").
+			"and minutes, and in seconds. A read in part, such as a boot time that the "+
+			"agent cannot read on Linux, keeps the uptime and gives the parts that "+
+			"failed as warnings.").
 		Example("A host up for a day, two hours and five minutes", GetInput{},
 			Entry{Uptime: "1 day, 2 hours, 5 minutes", Seconds: 93900},
 			behavior.Exists("/proc/uptime", "93900.42 180001.15\n"),
 			behavior.Exists("/proc/stat", "btime 1767229145\n"),
 			behavior.Prints("sysctl -n kern.boottime",
 				"{ sec = 1767229145, usec = 0 } Thu Jan  1 00:59:05 2026"),
+		).
+		Example("A Linux host whose boot time the agent cannot read", GetInput{},
+			Entry{
+				Uptime: "1 day, 2 hours, 5 minutes", Seconds: 93900,
+				Warnings: []string{"read /proc/stat: read /proc/stat: is a directory"},
+			},
+			behavior.OnPlatform(behavior.PlatformLinux),
+			behavior.Exists("/proc/uptime", "93900.42 180001.15\n"),
+			behavior.Exists("/proc/stat/unreadable", ""),
 		),
 ))

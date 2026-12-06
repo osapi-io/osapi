@@ -24,6 +24,8 @@
 package image
 
 import (
+	"strings"
+
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 )
@@ -39,13 +41,13 @@ const (
 const (
 	versionCmd = "docker version --format {{.Server.Version}}"
 	imagesCmd  = "docker images --format {{json .}}"
-	inspectCmd = "docker image inspect --format {{.Id}} {{.Size}} alpine:3.20"
+	inspectCmd = "docker image inspect --format {{.Id}} {{.Size}} -- alpine:3.20"
 )
 
 var (
 	answers = behavior.Prints(versionCmd, "29.1.3\n")
-	pulled  = behavior.PrintsAfter("docker pull alpine:3.20", inspectCmd, id+" 3634816\n")
-	gone    = behavior.PrintsAfter("docker rmi alpine:3.20", inspectCmd, "")
+	pulled  = behavior.PrintsAfter("docker pull -- alpine:3.20", inspectCmd, id+" 3634816\n")
+	gone    = behavior.PrintsAfter("docker rmi -- alpine:3.20", inspectCmd, "")
 )
 
 // Behavior is the image definition.
@@ -58,11 +60,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
 	behavior.Platform(behavior.PlatformDarwin, newCLI),
-	behavior.Sudo("docker"),
 	behavior.Runs("docker"),
+	behavior.Options(steps()...),
 	behavior.Read("list", List).
 		Describe("List the images of the host").
-		Explain("Reads each image through gohai's docker collector, which runs docker images. "+
+		Explain("Reads each image as root, in the read step images, through gohai's docker "+
+			"collector, which runs docker images: the agent is in no group that reaches docker. "+
 			"A host whose docker does not answer reports skipped.").
 		Example("A host with an image", ListInput{},
 			[]Entry{{ID: "91ef0af61f39", Repository: "alpine", Tag: "3.20", Size: "7.8MB"}},
@@ -70,31 +73,37 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(imagesCmd,
 				`{"ID":"91ef0af61f39","Repository":"alpine","Tag":"3.20","Size":"7.8MB"}`+"\n"),
 		),
-	behavior.Action("pull", Pull).
+	behavior.Action("pull", Pull).AdminOnly().
 		Describe("Pull an image").
-		Explain("Runs docker pull, and answers the ID and the size of the image that the host "+
+		Explain("Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host "+
 			"has after it. A pull that gets nothing new, because the host had the image of "+
 			"that reference already, reports changed: false.").
 		Example("Pull an image", PullInput{Image: image},
 			PullResult{Image: image, ImageID: id, Size: 3634816, Changed: true},
 			pulled,
-			behavior.Ran("docker", "pull", image),
+			behavior.Ran("osapi", "agent", "privileged", "run", "image", "pull"),
+			behavior.Ran("docker", "pull", "--", image),
 			behavior.Reads(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}),
 		).
 		Fails("An image that is an option", PullInput{Image: "--all-tags"}, "image_ref").
-		Fails("No image", PullInput{}, "required"),
-	behavior.Write("delete", Delete).Key("image").
+		Fails("No image", PullInput{}, "required").
+		Fails("An image longer than 512 characters",
+			PullInput{Image: strings.Repeat("a", 513)}, "max"),
+	behavior.Write("delete", Delete).AdminOnly().Key("image").
 		Describe("Remove an image").
-		Explain("Runs docker rmi, with -f when force is set, which removes an image that a "+
+		Explain("Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a "+
 			"container uses. An image that the host does not have reports changed: false.").
 		Example("Remove an image", DeleteInput{Image: image}, Result{Image: image, Changed: true},
 			pulled, gone,
 			behavior.After(PullInput{Image: image}),
-			behavior.Ran("docker", "rmi", image),
+			behavior.Ran("osapi", "agent", "privileged", "run", "image", "remove"),
+			behavior.Ran("docker", "rmi", "--", image),
 			behavior.ReadsNone(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}, "repository", "tag"),
 		).
 		Example("An image that the host does not have", DeleteInput{Image: image}, Result{Image: image},
 			behavior.ReadsNone(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}, "repository", "tag"),
 		).
-		Fails("An image that is an option", DeleteInput{Image: "-f"}, "image_ref"),
+		Fails("An image that is an option", DeleteInput{Image: "-f"}, "image_ref").
+		Fails("An image longer than 512 characters",
+			DeleteInput{Image: strings.Repeat("a", 513)}, "max"),
 ))

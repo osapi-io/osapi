@@ -78,26 +78,26 @@ its own under it, for example `behavior.managedfile.update` under
 that a behavior can make. The tree above leaves out the `kv.put` of each status
 event.
 
-| Span                                                            | Service            | Attributes that tell you the most                                                                   |
-| --------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------- |
-| the command                                                     | `osapi-cli`        | The name is the command                                                                             |
-| `GET /api/...`                                                  | `osapi-controller` | `http.route`, `http.response.status_code`, `osapi.target`                                           |
-| `job.publish`                                                   | `osapi-controller` | `job.id`, `job.type`, `osapi.target`, `messaging.destination.name`                                  |
-| `job.collect`                                                   | `osapi-controller` | `job.expected`, `job.answered`, `job.timed_out`; a `job.timeout` event names each silent agent      |
-| `response.encode`                                               | `osapi-controller` | The time to encode the answer as JSON                                                               |
-| `response.write`                                                | `osapi-controller` | `http.response.body.size`. The time to write the answer; a slow network or client makes it long     |
-| `validate.target`, `target.resolve`                             | `osapi-controller` | `osapi.target`. A refresh of the agent cache that checks or resolves a target                       |
-| `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it           |
-| `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                 |
-| `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                       |
-| `audit.list`, `audit.get`, `audit.export`                       | `osapi-controller` | `osapi.audit.count` or `osapi.audit.id`                                                             |
-| `traces.read`                                                   | `osapi-controller` | `osapi.trace.id`, `osapi.trace.spans`. The read of a trace from Jaeger                              |
-| `job.process`                                                   | `osapi-agent`      | `osapi.agent.hostname`, `osapi.agent.machine_id`, `host.arch`, `job.status`, `job.changed`          |
-| `behavior.<name>.<method>`                                      | `osapi-agent`      | `osapi.behavior.name`, `osapi.behavior.method`, `osapi.behavior.outcome`                            |
-| `exec <program>`                                                | `osapi-agent`      | `process.executable.name`, `osapi.exec.sudo`, `process.exit.code`. The arguments are not recorded   |
-| `file.write`, `file.remove`, `file.chmod`                       | `osapi-agent`      | `file.path`, and `file.mode` and `file.size` where they apply. The content is not recorded          |
-| `kv.<op>`, `objectstore.<op>`, `stream.<op>`                    | both               | `db.operation.name`, `db.namespace` (the bucket or the stream), `nats.kv.key` or `nats.object.name` |
-| `nats.publish`, `nats.process`                                  | both               | `messaging.destination.name`, the subject                                                           |
+| Span                                                            | Service            | Attributes that tell you the most                                                                                  |
+| --------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| the command                                                     | `osapi-cli`        | The name is the command                                                                                            |
+| `GET /api/...`                                                  | `osapi-controller` | `http.route`, `http.response.status_code`, `osapi.target`                                                          |
+| `job.publish`                                                   | `osapi-controller` | `job.id`, `job.type`, `osapi.target`, `messaging.destination.name`                                                 |
+| `job.collect`                                                   | `osapi-controller` | `job.expected`, `job.answered`, `job.timed_out`; a `job.timeout` event names each silent agent                     |
+| `response.encode`                                               | `osapi-controller` | The time to encode the answer as JSON                                                                              |
+| `response.write`                                                | `osapi-controller` | `http.response.body.size`. The time to write the answer; a slow network or client makes it long                    |
+| `validate.target`, `target.resolve`                             | `osapi-controller` | `osapi.target`. A refresh of the agent cache that checks or resolves a target                                      |
+| `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it                          |
+| `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                                |
+| `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                                      |
+| `audit.list`, `audit.get`, `audit.export`                       | `osapi-controller` | `osapi.audit.count` or `osapi.audit.id`                                                                            |
+| `traces.read`                                                   | `osapi-controller` | `osapi.trace.id`, `osapi.trace.spans`. The read of a trace from Jaeger                                             |
+| `job.process`                                                   | `osapi-agent`      | `osapi.agent.hostname`, `osapi.agent.machine_id`, `host.arch`, `job.status`, `job.changed`                         |
+| `behavior.<name>.<method>`                                      | `osapi-agent`      | `osapi.behavior.name`, `osapi.behavior.method`, `osapi.behavior.outcome`                                           |
+| `exec <program>`                                                | `osapi-agent`      | `process.executable.name`, `process.exit.code`. The arguments are not recorded                                     |
+| `file.write`, `file.remove`, `file.chmod`, `file.chown`         | `osapi-agent`      | `file.path`, and `file.mode`, `file.size`, `file.uid` and `file.gid` where they apply. The content is not recorded |
+| `kv.<op>`, `objectstore.<op>`, `stream.<op>`                    | both               | `db.operation.name`, `db.namespace` (the bucket or the stream), `nats.kv.key` or `nats.object.name`                |
+| `nats.publish`, `nats.process`                                  | both               | `messaging.destination.name`, the subject                                                                          |
 
 Each span has `service.version`, the version of the binary that made it.
 

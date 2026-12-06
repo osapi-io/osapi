@@ -13,39 +13,41 @@ examples make.
 
 ## Behavior
 
-|             |                                                 |
-| ----------- | ----------------------------------------------- |
-| Name        | dns                                             |
-| Description | The DNS resolvers of each interface of the host |
-| Placement   | node                                            |
-| Area        | networking                                      |
-| Internal    | no                                              |
-| API         | yes                                             |
-| CLI         | yes                                             |
-| Next        | no                                              |
-| Platforms   | debian, linux, darwin                           |
-| Sudo        | none                                            |
-| Runs        | none                                            |
-| Writes      | /etc/netplan/osapi-dns-\*.yaml                  |
-| Keeps state | no                                              |
-| Uses        | [netplan](../../internal/netplan/netplan.md)    |
-| Used by     | none                                            |
+|                 |                                                 |
+| --------------- | ----------------------------------------------- |
+| Name            | dns                                             |
+| Description     | The DNS resolvers of each interface of the host |
+| Placement       | node                                            |
+| Area            | networking                                      |
+| Internal        | no                                              |
+| API             | yes                                             |
+| CLI             | yes                                             |
+| Next            | no                                              |
+| Platforms       | debian, linux, darwin                           |
+| Root            | none                                            |
+| Privileged      | none                                            |
+| Root equivalent | no                                              |
+| Runs            | none                                            |
+| Writes          | /etc/netplan/osapi-dns-\*.yaml                  |
+| Keeps state     | no                                              |
+| Uses            | [netplan](../../internal/netplan/netplan.md)    |
+| Used by         | none                                            |
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                         | PERMISSION | DESCRIPTION                                      |
-| ------------------------ | ----- | ------ | ------------------------------------------------------------- | ---------- | ------------------------------------------------ |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:read   | Get the DNS resolvers of an interface            |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:write  | Set the DNS resolvers of an interface            |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:write  | Drop the DNS resolvers osapi set on an interface |
+| NAME                     | VERB  | HTTP   | ROUTE                                                         | PERMISSION | ADMIN ONLY | DESCRIPTION                                      |
+| ------------------------ | ----- | ------ | ------------------------------------------------------------- | ---------- | ---------- | ------------------------------------------------ |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:read   | no         | Get the DNS resolvers of an interface            |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:write  | yes        | Set the DNS resolvers of an interface            |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125; | dns:write  | yes        | Drop the DNS resolvers osapi set on an interface |
 
 ### Types (3)
 
-| NAME                     | INPUT                                                                                            | OUTPUT                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| [get](#method-get)       | GetInput &#123; interface_name\* &#125;                                                          | Entry &#123; servers, search_domains &#125;  |
-| [update](#method-update) | UpdateInput &#123; interface_name\*, servers, search_domains, override_dhcp, rescue_after &#125; | Result &#123; interface_name, changed &#125; |
-| [delete](#method-delete) | DeleteInput &#123; interface_name\*, rescue_after &#125;                                         | Result &#123; interface_name, changed &#125; |
+| NAME                     | INPUT                                                                                            | OUTPUT                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; interface_name\* &#125;                                                          | Entry &#123; servers, search_domains, warnings &#125; |
+| [update](#method-update) | UpdateInput &#123; interface_name\*, servers, search_domains, override_dhcp, rescue_after &#125; | Result &#123; interface_name, changed &#125;          |
+| [delete](#method-delete) | DeleteInput &#123; interface_name\*, rescue_after &#125;                                         | Result &#123; interface_name, changed &#125;          |
 
 ### Settings (0)
 
@@ -53,13 +55,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                                     |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                                                         |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                           |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                     |
-| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                                                                |
+|                 |                                                                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Span            | behavior.dns.&lt;method&gt;                                                                                                                                                                                  |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                    |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                              |
+| Recorded inputs | interface_name (get, update, delete)                                                                                                                                                                         |
 
 ## Method get
 
@@ -82,12 +84,13 @@ None. Declare them with behavior.Config.
 | -------------- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | interface_name | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
 
-### Output (2)
+### Output (3)
 
-| FIELD          | TYPE  | DESCRIPTION        |
-| -------------- | ----- | ------------------ |
-| servers        | array | The DNS servers    |
-| search_domains | array | The search domains |
+| FIELD          | TYPE  | DESCRIPTION                                                       |
+| -------------- | ----- | ----------------------------------------------------------------- |
+| servers        | array | The DNS servers                                                   |
+| search_domains | array | The search domains                                                |
+| warnings       | array | The parts of the read that failed, when the host was read in part |
 
 ### Examples (3)
 

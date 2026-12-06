@@ -15,4 +15,6 @@ export interface DiskEntry {
   /** Hostname of the agent that produced this result. */
   hostname: string;
   status: RowStatus;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

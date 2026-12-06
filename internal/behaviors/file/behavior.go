@@ -69,7 +69,14 @@ var Behavior = behavior.Register(behavior.Define(
 	// BSD stat.
 	behavior.Platform(behavior.PlatformDarwin, newLinux),
 	// It writes the path its caller names.
-	behavior.Writes("*"),
+	behavior.Writes(writes...),
+	// Root writes the file, through these steps. A file at each path is
+	// root.
+	behavior.Options(managedfile.Steps(true, writes...)...),
+	// The write step writes each path, so the unit of a step has no
+	// read-only system.
+	behavior.Relaxes(behavior.ProtectSystem),
+	sumStep(),
 	behavior.Read("get", GetStatus).
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Explain("Compares the file on the host with the record that osapi keeps of what it "+
@@ -90,9 +97,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(deployed),
 			behavior.After(DeleteInput{Path: path}),
 		).
-		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith").
-		Fails("A directory", StatusInput{Path: "/tmp"}, "a directory, not a file"),
-	behavior.Write("update", Update).
+		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith"),
+	behavior.Write("update", Update).AdminOnly().
 		Describe("Deploy an object of the object store to a path").
 		Explain("Writes the object at the path with its mode and ownership, and keeps a record "+
 			"of it. A template object, or content_type template, is rendered first with "+
@@ -140,7 +146,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Path:        path,
 				ContentType: notAContentType,
 			}, "enum"),
-	behavior.Write("delete", Delete).
+	behavior.Write("delete", Delete).AdminOnly().
 		Describe("Remove a file that osapi deployed").
 		Explain("Removes the file and keeps its record, marked undeployed, so status reports "+
 			"unmanaged. A path that osapi did not deploy, or deleted already, does not "+

@@ -77,6 +77,16 @@ const caNamePattern = `^[^/%\x00-\x1f\x7f]+$`
 
 var caNameRE = regexp.MustCompile(caNamePattern)
 
+// withWarnings is e with the warnings of a read in part.
+func withWarnings(
+	e Entry,
+	warnings ...string,
+) Entry {
+	e.Warnings = warnings
+
+	return e
+}
+
 // The examples' CAs as list reads them.
 var (
 	debRoot = Entry{
@@ -122,7 +132,7 @@ var (
 // record of, whose content is an object that a person uploads once with
 // osapi client file upload.
 var Behavior = behavior.Register(behavior.Define(
-	"certificate", "The certificate authorities that the host trusts",
+	Name, "The certificate authorities that the host trusts",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Security),
@@ -138,15 +148,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// family and SUSE run update-ca-certificates, each its own. On linux, the
 	// RHEL family, Fedora and Arch run update-ca-trust. osapi does not
 	// support Alpine: it reads only there.
-	behavior.SudoOnPlatform(behavior.PlatformDebian, "update-ca-certificates"),
-	behavior.SudoOnPlatform(behavior.PlatformSUSE, "update-ca-certificates"),
-	behavior.SudoOnPlatform(behavior.PlatformLinux, "update-ca-trust"),
-	behavior.Writes(
-		"/usr/local/share/ca-certificates/osapi-*.crt",
-		"/etc/pki/ca-trust/source/anchors/osapi-*.crt",
-		"/etc/pki/trust/anchors/osapi-*.crt",
-		"/etc/ca-certificates/trust-source/anchors/osapi-*.crt",
-	),
+	// Root writes the CA files and rebuilds the trust store, through these
+	// steps.
+	behavior.Options(steps()...),
+	behavior.Writes(anchors...),
 	behavior.Validator("ca_name", caNameRE.MatchString,
 		func(t rule.Target) { t.Pattern(caNamePattern) },
 		"is not a name of a CA that a path can hold: it has a slash, a % or a control character"),
@@ -156,10 +161,20 @@ var Behavior = behavior.Register(behavior.Define(
 			"the local ones on Linux, from the family's directories, and the system "+
 			"keychains on macOS, each with its subject, fingerprint and expiry. A CA "+
 			"that osapi deployed reads by the name that it was deployed with, not its "+
-			"file's osapi- name, and is managed.").
+			"file's osapi- name, and is managed. A read in part, such as of a file that the "+
+			"agent cannot read, keeps each CA that it read and gives each the parts that "+
+			"failed as warnings; a read with no CA fails.").
 		Example("A Debian host with a system CA", ListInput{}, []Entry{debRoot},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.Exists(debSystem, pem),
+		).
+		Example("A host with a CA file that the agent cannot read", ListInput{},
+			[]Entry{withWarnings(debRoot, "read /usr/share/ca-certificates/loop.crt: open "+
+				"/usr/share/ca-certificates/loop.crt: too many levels of symbolic links")},
+			behavior.OnPlatform(behavior.PlatformDebian),
+			behavior.Exists(debSystem, pem),
+			behavior.Links("/usr/share/ca-certificates/loop.crt",
+				"/usr/share/ca-certificates/loop.crt"),
 		).
 		Example("A CA that osapi deployed reads by its name", ListInput{},
 			[]Entry{debRoot, debManaged},
@@ -208,7 +223,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A CA that the host does not trust", GetInput{Name: "nothing"}, "not found").
 		Fails("A name with a %, which an encoded slash has", GetInput{Name: "mozilla%2FExample_Root"}, "ca_name").
 		Fails("A name of 256 characters", GetInput{Name: strings.Repeat("a", 256)}, "max"),
-	behavior.Write("create", Create).
+	behavior.Write("create", Create).AdminOnly().
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
 		Describe("Add a certificate authority to the trust store").
 		Explain("Writes the PEM of the object as a file with the osapi- prefix, such as "+
@@ -220,7 +235,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"Alpine reports skipped. A CA that osapi "+
 			"deployed already with the same content does not change and reports changed: "+
 			"false. A file of that name that osapi did not write is refused. macOS "+
-			"reports skipped.").
+			"reports skipped. A CA in the trust store is trusted by each program of "+
+			"the host, thus to enable certificate is the same as to give root.").
 		Example("Add a CA", CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
 			Result{Name: "internal-ca", Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
@@ -260,7 +276,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"not a valid name").
 		Fails("No object", CreateInput{Name: "internal-ca"}, "required").
 		Fails("A name with a space", CreateInput{Name: "a b", Object: "internal-ca.pem"}, "resource_name"),
-	behavior.Write("update", Update).Key("name").
+	behavior.Write("update", Update).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
 		Describe("Write a certificate authority that osapi deployed again").
 		Explain("Writes the CA from the object, or from the one that it was deployed from "+
@@ -300,7 +316,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A CA that osapi did not deploy", UpdateInput{Name: "nothing"}, "not found").
 		Fails("A name that is an option", UpdateInput{Name: "-r"}, "not a valid name").
 		Fails("A name with a space", UpdateInput{Name: "a b"}, "resource_name"),
-	behavior.Write("delete", Delete).Key("name").
+	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
 		Describe("Remove a certificate authority that osapi deployed").
 		Explain("Removes the file of the CA and rebuilds the trust store: with "+

@@ -76,7 +76,7 @@ func runCreate2(
 	target string,
 ) error {
 	resp, err := c.User.Create(ctx, target, client.UserCreateInput{
-		Groups:   []string{"root"},
+		Groups:   []string{"users"},
 		Name:     "osapitest",
 		Password: "-",
 		Shell:    "/bin/sh",
@@ -146,7 +146,7 @@ func runUpdate2(
 	target string,
 ) error {
 	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
-		Groups: []string{"root"},
+		Groups: []string{"users"},
 		Home:   "/home/osapitest2",
 		Lock:   types.Lock("locked"),
 		Name:   "osapitest",

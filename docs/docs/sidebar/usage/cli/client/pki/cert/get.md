@@ -30,7 +30,7 @@ $ osapi client pki cert get --name agent-metrics --hostname web-01
   [38;2;10;143;176mState:[0m          ok
   [38;2;10;143;176mComponent:[0m      agent
   [38;2;10;143;176mSource:[0m         self-signed
-  [38;2;10;143;176mFile:[0m           /etc/osapi/pki/agent/agent-metrics.crt
+  [38;2;10;143;176mFile:[0m           /var/lib/osapi/agent/pki/agent-metrics.crt
   [38;2;10;143;176mNames:[0m          web-01, 10.0.0.11
   [38;2;10;143;176mExpires:[0m        2027-02-12 19:40:01
   [38;2;10;143;176mDays left:[0m      78
@@ -49,7 +49,7 @@ With `--json`, the API's response:
   "state": "ok",
   "component": "agent",
   "source": "self-signed",
-  "file": "/etc/osapi/pki/agent/agent-metrics.crt",
+  "file": "/var/lib/osapi/agent/pki/agent-metrics.crt",
   "names": ["web-01", "10.0.0.11"],
   "expires": "2027-02-12T19:40:01Z",
   "days_left": 78,

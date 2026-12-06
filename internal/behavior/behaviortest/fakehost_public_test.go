@@ -30,6 +30,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -158,10 +159,10 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 				behavior.Platform("debian", func(h host.Host) (probe, error) {
 					return probe{h: h}, nil
 				}),
-				behavior.Sudo("tee"),
+				behavior.Root("tee", behavior.OneOf("/x", "/y")).RootEquivalent(),
 				behavior.Runs(behavior.AnyProgram),
 				behavior.KeepsState,
-				behavior.Read("get", probeHost).Describe("Probe").
+				behavior.Write("update", probeHost).Describe("Probe").
 					Example("A probe", tc.in, probeOut{Seen: tc.want}, tc.options...),
 			)
 
@@ -195,5 +196,136 @@ func (s *FakeHostPublicTestSuite) TestReport() {
 			[]string{"the fake host has no answer for a call: Exec.Unknown"},
 			behaviortest.ExportReport(fatal),
 		)
+	}
+}
+
+// esc asks for a privileged step of its behavior.
+type esc struct{ h host.Host }
+
+type escIn struct {
+	Step string `json:"step"`
+	Text string `json:"text"`
+	// Send is what goes to the step: the text, a field that the step does
+	// not take, or a value that JSON cannot hold. ignore drops the error.
+	Send string `json:"send"`
+}
+
+type escOut struct {
+	Text string `json:"text"`
+}
+
+// saveIn is the input of the step save.
+type saveIn struct {
+	Text string `json:"text"`
+}
+
+// save writes in.Text to /etc/esc as root, or fails on "fail".
+func save(
+	ctx context.Context,
+	h host.Host,
+	in saveIn,
+) (string, error) {
+	if in.Text == "fail" {
+		return "", errors.New("the step failed")
+	}
+	_ = h.FS.MkdirAll("/etc", 0o755)
+
+	return in.Text, atomicfile.Write(ctx, h.FS, "/etc/esc", []byte(in.Text), 0o644)
+}
+
+// peek answers with in.Text, as a read step does.
+func peek(
+	_ context.Context,
+	_ host.Host,
+	in saveIn,
+) (string, error) {
+	return in.Text, nil
+}
+
+// escalate asks for in.Step with what in.Send says.
+func escalate(
+	ctx context.Context,
+	e esc,
+	in escIn,
+) (escOut, error) {
+	var send any = saveIn{Text: in.Text}
+	switch in.Send {
+	case "extra":
+		send = struct {
+			Text  string `json:"text"`
+			Extra string `json:"extra"`
+		}{in.Text, "x"}
+	case "func":
+		send = func() {}
+	}
+	out, err := host.Escalate[string](ctx, e.h, "esc", in.Step, send)
+	if in.Send == "ignore" {
+		return escOut{}, nil
+	}
+
+	return escOut{Text: out}, err
+}
+
+func (s *FakeHostPublicTestSuite) TestEscalate() {
+	saveStep := behavior.Privileged("save", save).Arg("text", `[a-z]{0,8}`).Writes("/etc/esc")
+	tests := []struct {
+		name   string
+		method behavior.Option
+		want   []string
+	}{
+		{
+			name: "when the step is declared, it runs as root",
+			method: behavior.Write("set", escalate).Describe("Set").
+				Example("Save", escIn{Step: "save", Text: "hi"}, escOut{Text: "hi"},
+					behavior.Wrote("/etc/esc", "hi")).
+				Fails("A step that fails", escIn{Step: "save", Text: "fail"}, "the step failed").
+				Fails("A field the step does not take",
+					escIn{Step: "save", Text: "hi", Send: "extra"}, "unknown field").
+				Fails("A value JSON cannot hold", escIn{Step: "save", Send: "func"},
+					"unsupported type"),
+		},
+		{
+			name: "when the step is not declared",
+			method: behavior.Write("set", escalate).Describe("Set").
+				Example("No step", escIn{Step: "nosuch", Send: "ignore"}, escOut{}),
+			want: []string{"escalates to esc nosuch but does not declare it with " +
+				"behavior.Privileged"},
+		},
+		{
+			name: "when a read runs a step",
+			method: behavior.Read("get", escalate).Describe("Get").
+				Example("Save", escIn{Step: "save", Text: "hi"}, escOut{Text: "hi"}).
+				NotAFact("it asks for a step"),
+			want: []string{"a read runs the privileged step esc save, which is not a read step"},
+		},
+		{
+			name: "when a read runs a read step",
+			method: behavior.Read("get", escalate).Describe("Get").
+				Example("Peek", escIn{Step: "peek", Text: "hi"}, escOut{Text: "hi"}).
+				NotAFact("it asks for a step"),
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define(
+				"esc",
+				"Escalates",
+				behavior.Node,
+				behavior.Platform(
+					"debian",
+					func(h host.Host) (esc, error) { return esc{h: h}, nil },
+				),
+				saveStep,
+				behavior.Privileged("peek", peek).Arg("text", `[a-z]{0,8}`).Read(),
+				tc.method,
+			)
+
+			got := behaviortest.Check(b)
+
+			s.Require().Len(got, len(tc.want))
+			for i, want := range tc.want {
+				s.Contains(got[i], want)
+			}
+		})
 	}
 }

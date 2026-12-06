@@ -12,28 +12,30 @@ client file upload. `osapi dsl behavior get --name object` and
 
 ## Behavior
 
-|             |                                                                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | object                                                                                                                                                                                   |
-| Description | The objects of the object store of the fleet, such as a file uploaded with osapi client file upload                                                                                      |
-| Placement   | node                                                                                                                                                                                     |
-| Internal    | yes                                                                                                                                                                                      |
-| API         | no                                                                                                                                                                                       |
-| CLI         | no                                                                                                                                                                                       |
-| Next        | no                                                                                                                                                                                       |
-| Platforms   | debian, linux, darwin                                                                                                                                                                    |
-| Sudo        | none                                                                                                                                                                                     |
-| Runs        | none                                                                                                                                                                                     |
-| Writes      | none                                                                                                                                                                                     |
-| Keeps state | no                                                                                                                                                                                       |
-| Uses        | none                                                                                                                                                                                     |
-| Used by     | [certificate](../../security/certificate/certificate.md), [file](../../config/file/file.md), [schedule](../../config/schedule/schedule.md), [service](../../services/service/service.md) |
+|                 |                                                                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | object                                                                                                                                                                                   |
+| Description     | The objects of the object store of the fleet, such as a file uploaded with osapi client file upload                                                                                      |
+| Placement       | node                                                                                                                                                                                     |
+| Internal        | yes                                                                                                                                                                                      |
+| API             | no                                                                                                                                                                                       |
+| CLI             | no                                                                                                                                                                                       |
+| Next            | no                                                                                                                                                                                       |
+| Platforms       | debian, linux, darwin                                                                                                                                                                    |
+| Root            | none                                                                                                                                                                                     |
+| Privileged      | none                                                                                                                                                                                     |
+| Root equivalent | no                                                                                                                                                                                       |
+| Runs            | none                                                                                                                                                                                     |
+| Writes          | none                                                                                                                                                                                     |
+| Keeps state     | no                                                                                                                                                                                       |
+| Uses            | none                                                                                                                                                                                     |
+| Used by         | [certificate](../../security/certificate/certificate.md), [file](../../config/file/file.md), [schedule](../../config/schedule/schedule.md), [service](../../services/service/service.md) |
 
 ### Methods (1)
 
-| NAME               | VERB | ROUTE | PERMISSION | DESCRIPTION                       |
-| ------------------ | ---- | ----- | ---------- | --------------------------------- |
-| [get](#method-get) | read | -     | -          | Get an object of the object store |
+| NAME               | VERB | ROUTE | PERMISSION | ADMIN ONLY | DESCRIPTION                       |
+| ------------------ | ---- | ----- | ---------- | ---------- | --------------------------------- |
+| [get](#method-get) | read | -     | -          | no         | Get an object of the object store |
 
 ### Types (1)
 

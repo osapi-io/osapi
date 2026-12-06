@@ -75,7 +75,7 @@ func (s *RunReadCmdPublicTestSuite) TestRunReadCmd() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			e := exec.New(slog.Default(), false)
+			e := exec.New(slog.Default())
 
 			out, err := e.RunReadCmd(context.Background(), tc.cmd, tc.args)
 

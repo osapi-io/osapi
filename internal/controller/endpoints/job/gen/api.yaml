@@ -284,10 +284,16 @@ components:
           type: string
         method:
           type: string
+        requester:
+          type: string
+        root:
+          type: boolean
         steps:
           items:
             $ref: '#/components/schemas/Step'
           type: array
+        target:
+          type: string
       required:
         - behavior
         - method

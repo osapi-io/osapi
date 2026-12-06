@@ -18,10 +18,11 @@ intervals, but process data is always live.
 - **Get**: reads one process by its PID, without the others. A PID that the host
   does not have is not found, and the API returns 404.
 - **Signal**: sends `TERM`, `KILL`, `HUP`, `INT`, `USR1` or `USR2` to one
-  process with `kill`, through sudo when the agent uses it. The agent reads the
-  process first, so a PID that the host does not have is not found. A PID below
-  1 is refused, because `kill` sends to a group of processes for 0 and for a
-  negative PID. A signal always reports `changed: true`.
+  process, as root through a privileged step of the root broker. The agent reads
+  the process first, so a PID that the host does not have is not found. A PID
+  below 1 is refused, because `kill` sends to a group of processes for 0 and for
+  a negative PID. As root, the step also refuses PID 1, the processes of osapi
+  and kernel threads. A signal always reports `changed: true`.
 
 ## CLI usage
 

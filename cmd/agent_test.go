@@ -20,10 +20,15 @@
 package cmd
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
@@ -35,13 +40,99 @@ import (
 // so the controller refused each of its results (osapi-io/osapi#1393).
 type AgentTestSuite struct {
 	suite.Suite
+
+	// args and stdin are what a row of TestAgentPrivileged changes.
+	args  []string
+	stdin *os.File
 }
 
 func (s *AgentTestSuite) TestAgentKeyDirIsItsOwn() {
-	s.Equal("/etc/osapi/pki/agent", agentcmd.Defaults.PKI.KeyDir,
-		"the docs and existing agents use this directory")
+	s.Equal("/var/lib/osapi/agent/pki", agentcmd.Defaults.PKI.KeyDir)
 	s.NotEqual(controllercmd.Defaults.PKI.KeyDir, agentcmd.Defaults.PKI.KeyDir)
 	s.NotEqual(natsserver.Defaults.Server.KeyDir, agentcmd.Defaults.PKI.KeyDir)
+}
+
+// TearDownSubTest puts back what a row of TestAgentPrivileged changed.
+func (s *AgentTestSuite) TearDownSubTest() {
+	os.Args = s.args
+	os.Stdin = s.stdin
+	rootCmd.SetArgs(nil)
+	rootCmd.SetIn(nil)
+}
+
+// TestAgentPrivileged: osapi agent privileged serve and run run as root,
+// and only the broker starts them. They read no config file and no
+// environment of the agent, and help does not list them.
+func (s *AgentTestSuite) TestAgentPrivileged() {
+	tests := []struct {
+		name string
+		args []string
+		// setup prepares the row, and gives the standard input.
+		setup func() *os.File
+		// validateFunc checks the error and the output of the command.
+		validateFunc func(err error, out string)
+	}{
+		{
+			name: "when run gets a config file that does not parse, it reads none",
+			args: []string{"agent", "privileged", "run", "nosuch", "step"},
+			setup: func() *os.File {
+				bad := filepath.Join(s.T().TempDir(), "osapi.yaml")
+				s.Require().NoError(os.WriteFile(bad, []byte(":\tnot yaml"), 0o600))
+				s.T().Setenv("OSAPI_OSAPIFILE", bad)
+				os.Args = []string{
+					"osapi",
+					"agent",
+					"privileged",
+					"run",
+					"nosuch",
+					"step",
+					"-f",
+					bad,
+				}
+				s.True(skipConfig())
+				rootCmd.SetIn(strings.NewReader("{}"))
+
+				return nil
+			},
+			validateFunc: func(err error, out string) {
+				// The broker passes the standard error on as the error of
+				// the step: it is the bare error, with no mark.
+				s.ErrorIs(err, clicommand.FailedError{})
+				s.Equal("no behavior nosuch\n", out)
+			},
+		},
+		{
+			name: "when serve gets standard input that is not a Unix socket",
+			args: []string{"agent", "privileged", "serve"},
+			setup: func() *os.File {
+				f, err := os.CreateTemp(s.T().TempDir(), "stdin")
+				s.Require().NoError(err)
+
+				return f
+			},
+			validateFunc: func(err error, _ string) {
+				s.ErrorContains(err, "the peer of the socket")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.args, s.stdin = os.Args, os.Stdin
+			if f := tc.setup(); f != nil {
+				os.Stdin = f
+			}
+			var out bytes.Buffer
+			rootCmd.SetArgs(tc.args)
+			rootCmd.SetOut(&out)
+			rootCmd.SetErr(&out)
+
+			tc.validateFunc(rootCmd.Execute(), out.String())
+
+			c, _, err := rootCmd.Find(tc.args[:3])
+			s.Require().NoError(err)
+			s.True(c.Hidden)
+		})
+	}
 }
 
 func TestAgentTestSuite(t *testing.T) {

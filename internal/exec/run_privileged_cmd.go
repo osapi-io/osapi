@@ -22,17 +22,14 @@ package exec
 
 import "context"
 
-// RunPrivilegedCmd executes the provided command with arguments. When sudo is
-// enabled, the original command is passed as an argument to "sudo -n".
+// RunPrivilegedCmd executes the provided command with arguments, as the user
+// of the process. In the agent, the host of a behavior replaces it with a
+// request to the root broker; a privileged step, which runs as root, runs it
+// directly.
 func (e *Exec) RunPrivilegedCmd(
 	ctx context.Context,
 	name string,
 	args []string,
 ) (string, error) {
-	if e.sudo {
-		args = sudoArgs(name, args)
-		name = sudoProgram
-	}
-
 	return e.RunCmdImpl(ctx, name, args, "")
 }

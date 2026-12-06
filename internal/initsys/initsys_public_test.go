@@ -63,6 +63,47 @@ func (s *InitsysPublicTestSuite) TestSystemd() {
 	)
 }
 
+func (s *InitsysPublicTestSuite) TestAgentSandbox() {
+	tests := []struct {
+		name         string
+		groups       []string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "when the agent has no group, it has no capability",
+			validateFunc: func(got []string) {
+				s.Equal([]string{"User=osapi", "Group=osapi", "NoNewPrivileges=yes"}, got[:3])
+				s.Contains(got, "CapabilityBoundingSet=")
+				s.Contains(got, "AmbientCapabilities=")
+				s.Contains(got, "ProtectSystem=strict")
+				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
+			},
+		},
+		{
+			name:   "when the agent has groups, each is a supplementary group once, in order",
+			groups: []string{"systemd-journal", "adm", "adm"},
+			validateFunc: func(got []string) {
+				s.Contains(got, "SupplementaryGroups=adm systemd-journal")
+			},
+		},
+		{
+			name:   "when the groups are not in order, the unit sorts them and the list of the caller stays",
+			groups: []string{"b", "a"},
+			validateFunc: func(got []string) {
+				s.Contains(got, "SupplementaryGroups=a b")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			groups := append([]string(nil), tc.groups...)
+			got := initsys.AgentSandbox(groups)
+			s.Equal(tc.groups, groups)
+			tc.validateFunc(got)
+		})
+	}
+}
+
 func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 	unit := func(execStart string) string {
 		return "# Written by a test.\n[Unit]\nDescription=osapi app\n" +
@@ -73,6 +114,8 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 	tests := []struct {
 		name         string
 		args         []string
+		needs        []string
+		sandbox      []string
 		validateFunc func(string)
 	}{
 		{
@@ -97,6 +140,23 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			},
 		},
 		{
+			name:  "when the service needs a unit, it wants it and starts after it",
+			args:  []string{"/usr/local/bin/osapi"},
+			needs: []string{initsys.BrokerSocketName},
+			validateFunc: func(got string) {
+				s.Contains(got, "Wants=network-online.target\nWants=osapi-privileged.socket\n"+
+					"After=osapi-privileged.socket\n\n[Service]")
+			},
+		},
+		{
+			name:    "when the service has a sandbox, its lines are in the service",
+			args:    []string{"/usr/local/bin/osapi"},
+			sandbox: []string{"User=osapi", "ProtectSystem=strict"},
+			validateFunc: func(got string) {
+				s.Contains(got, "RestartSec=5\nUser=osapi\nProtectSystem=strict\n\n[Install]")
+			},
+		},
+		{
 			name: "an empty argument stays an argument",
 			args: []string{"/bin/app", ""},
 			validateFunc: func(got string) {
@@ -109,6 +169,8 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 		s.Run(tt.name, func() {
 			service := svc
 			service.Args = tt.args
+			service.Needs = tt.needs
+			service.Sandbox = tt.sandbox
 
 			tt.validateFunc(string(initsys.SystemdUnit(service)))
 		})
@@ -216,9 +278,17 @@ func (s *InitsysPublicTestSuite) TestLaunchd() {
 	s.Contains(plist, "<key>StandardOutPath</key>\n  <string>/var/log/app.log</string>")
 	s.Contains(plist, "<key>KeepAlive</key>\n  <true/>")
 
+	s.NotContains(plist, "UserName")
+
 	noLog := svc
 	noLog.Log = ""
 	s.NotContains(string(initsys.LaunchdPlist(noLog)), "StandardOutPath")
+
+	asUser := svc
+	asUser.User, asUser.Group = "_osapi", "_osapi"
+	owned := string(initsys.LaunchdPlist(asUser))
+	s.Contains(owned, "<key>UserName</key>\n  <string>_osapi</string>")
+	s.Contains(owned, "<key>GroupName</key>\n  <string>_osapi</string>")
 
 	s.Equal(
 		[][]string{
@@ -230,4 +300,95 @@ func (s *InitsysPublicTestSuite) TestLaunchd() {
 		[][]string{{"launchctl", "bootout", "system/io.osapi.app"}},
 		initsys.LaunchdUnload("io.osapi.app"),
 	)
+}
+
+func (s *InitsysPublicTestSuite) TestBrokerSocket() {
+	tests := []struct {
+		name string
+		path string
+		want string
+	}{
+		{
+			name: "when the socket is written, it accepts a connection for each broker",
+			path: "/run/osapi/privileged.sock",
+			want: "# Written by a test.\n[Unit]\nDescription=osapi root broker socket\n\n" +
+				"[Socket]\nListenStream=/run/osapi/privileged.sock\nSocketUser=root\n" +
+				"SocketGroup=osapi\nSocketMode=0660\nAccept=yes\nMaxConnections=64\n" +
+				"TriggerLimitIntervalSec=1s\nTriggerLimitBurst=200\n\n" +
+				"[Install]\nWantedBy=sockets.target\n",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, string(initsys.BrokerSocket(tc.path, svc.Header)))
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestBrokerService() {
+	tests := []struct {
+		name    string
+		bin     string
+		want    []string
+		wantNot []string
+	}{
+		{
+			name: "when the service is written, it serves the connection as root",
+			bin:  "/usr/local/bin/osapi",
+			want: []string{
+				"# Written by a test.\n[Unit]\nDescription=osapi root broker\n",
+				"ExecStart=/usr/local/bin/osapi agent privileged serve\n" +
+					"StandardInput=socket\nStandardOutput=socket\n",
+				"CapabilityBoundingSet=\n",
+				"NoNewPrivileges=yes\n",
+				"RuntimeDirectory=osapi/privileged/%i\nRuntimeDirectoryMode=0700\n",
+			},
+			wantNot: []string{"User="},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := string(initsys.BrokerService(tc.bin, svc.Header))
+			for _, w := range tc.want {
+				s.Contains(got, w)
+			}
+			for _, w := range tc.wantNot {
+				s.NotContains(got, w)
+			}
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestBrokerPlist() {
+	tests := []struct {
+		name string
+		bin  string
+		path string
+		gid  int
+		want []string
+	}{
+		{
+			name: "when the plist is written, launchd listens for the broker",
+			bin:  "/usr/local/bin/o&sapi",
+			path: "/var/run/osapi/privileged.sock",
+			gid:  201,
+			want: []string{
+				"<!-- Written by a test. -->\n<plist",
+				"<string>io.osapi.privileged</string>",
+				"<string>/usr/local/bin/o&amp;sapi</string>",
+				"<key>SockPathName</key>\n      <string>/var/run/osapi/privileged.sock</string>",
+				"<key>SockPathMode</key>\n      <integer>432</integer>",
+				"<key>SockPathGroup</key>\n      <integer>201</integer>",
+				"<key>StandardErrorPath</key>\n  <string>/var/log/osapi-privileged.log</string>",
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := string(initsys.BrokerPlist(tc.bin, tc.path, tc.gid, svc.Header))
+			for _, w := range tc.want {
+				s.Contains(got, w)
+			}
+		})
+	}
 }

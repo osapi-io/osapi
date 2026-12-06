@@ -18,7 +18,10 @@ type PackageService struct {
 // host.
 //
 // Lists each installed package with its version: dpkg on the Debian family,
-// rpm on the other Linux families, and Homebrew on macOS.
+// rpm on the other Linux families, and Homebrew on macOS. A read in part, such
+// as the formulae with a cask list that brew refused, keeps each package that
+// it read and gives each the parts that failed as warnings; a read with no
+// package fails.
 //
 // It sends GET /api/node/{hostname}/package, and needs the permission
 // package:read.

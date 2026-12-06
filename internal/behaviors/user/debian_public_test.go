@@ -41,10 +41,24 @@ type DebianPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestCreateWhenThePasswordFails: when chpasswd fails after useradd, the
-// user is removed again, so that a second run adds it with its password
-// instead of finding it and reporting changed: false.
-func (s *DebianPublicTestSuite) TestCreateWhenThePasswordFails() {
+// accountFiles writes an /etc/passwd, an /etc/group and an /etc/shadow
+// with root to fs, and with the lines of passwd.
+func (s *DebianPublicTestSuite) accountFiles(
+	fs avfs.VFS,
+	passwd string,
+) {
+	s.Require().NoError(fs.MkdirAll("/etc", 0o755))
+	s.Require().NoError(fs.WriteFile("/etc/passwd",
+		[]byte("root:x:0:0:root:/root:/bin/sh\n"+passwd), 0o644))
+	s.Require().NoError(fs.WriteFile("/etc/group", []byte("root:x:0:\n"), 0o644))
+	s.Require().NoError(fs.WriteFile("/etc/shadow",
+		[]byte("root:*:19000:0:99999:7:::\nosapitest:!:19000:0:99999:7:::\n"), 0o600))
+}
+
+// TestAddWhenThePasswordFails: when chpasswd fails after useradd, the add
+// step removes the user again, so that a second run adds it with its
+// password instead of finding it and reporting changed: false.
+func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 	chpasswdErr := errors.New("chpasswd: PAM failure")
 	tests := []struct {
 		name        string
@@ -54,38 +68,36 @@ func (s *DebianPublicTestSuite) TestCreateWhenThePasswordFails() {
 		userdelErr  error
 		wantUseradd []string
 		wantUserdel []string
-		wantChanged bool
 	}{
 		{
-			name:        "the user is removed with the home that useradd made, and nothing changed",
+			name:        "the user is removed with the home that useradd made",
 			wantUseradd: []string{"--create-home", "--", "osapitest"},
 			wantUserdel: []string{"-r", "--", "osapitest"},
 		},
 		{
-			name:        "when userdel fails too, the user stays and both errors return",
+			name:        "when userdel fails too, both errors return",
 			userdelErr:  errors.New("userdel: user is logged in"),
 			wantUseradd: []string{"--create-home", "--", "osapitest"},
 			wantUserdel: []string{"-r", "--", "osapitest"},
-			wantChanged: true,
 		},
 		{
 			name:        "a home that was there before useradd stays",
-			home:        "/srv/svc",
+			home:        "/home/svc",
 			homeExists:  true,
-			wantUseradd: []string{"--create-home", "-d", "/srv/svc", "--", "osapitest"},
+			wantUseradd: []string{"--create-home", "-d", "/home/svc", "--", "osapitest"},
 			wantUserdel: []string{"--", "osapitest"},
 		},
 		{
 			name:        "a home that cannot be read stays, as one that was there does",
-			home:        "/srv/svc",
+			home:        "/home/svc",
 			statFails:   true,
-			wantUseradd: []string{"--create-home", "-d", "/srv/svc", "--", "osapitest"},
+			wantUseradd: []string{"--create-home", "-d", "/home/svc", "--", "osapitest"},
 			wantUserdel: []string{"--", "osapitest"},
 		},
 		{
 			name:        "a home that useradd makes goes with the user",
-			home:        "/srv/svc",
-			wantUseradd: []string{"--create-home", "-d", "/srv/svc", "--", "osapitest"},
+			home:        "/home/svc",
+			wantUseradd: []string{"--create-home", "-d", "/home/svc", "--", "osapitest"},
 			wantUserdel: []string{"-r", "--", "osapitest"},
 		},
 	}
@@ -105,44 +117,81 @@ func (s *DebianPublicTestSuite) TestCreateWhenThePasswordFails() {
 
 				return nil
 			}))
-			s.Require().NoError(fs.MkdirAll("/etc", 0o755))
-			s.Require().NoError(fs.WriteFile("/etc/passwd",
-				[]byte("root:x:0:0:root:/root:/bin/sh\n"), 0o644))
-			s.Require().NoError(fs.WriteFile("/etc/group", []byte("root:x:0:\n"), 0o644))
+			s.accountFiles(fs, "")
 			if tc.homeExists {
 				s.Require().NoError(fs.MkdirAll(tc.home, 0o755))
 			}
 			exec := hostmocks.NewMockExec(ctrl)
 			behaviortest.ReadsThroughRunCmd(exec)
-			exec.EXPECT().
-				RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return("", nil).
-				AnyTimes()
+			exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("0", nil).AnyTimes()
 			gomock.InOrder(
 				exec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "useradd", tc.wantUseradd).
+					RunCmd(gomock.Any(), "useradd", tc.wantUseradd).
 					Return("", nil),
 				exec.EXPECT().
-					RunPrivilegedCmdWithStdin(gomock.Any(), "chpasswd", []string{"-e"}, gomock.Any()).
+					RunPrivilegedCmdWithStdin(gomock.Any(), "chpasswd", []string{"-e"},
+						"osapitest:$6$salt$hash\n").
 					Return("", chpasswdErr),
 				exec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "userdel", tc.wantUserdel).
+					RunCmd(gomock.Any(), "userdel", tc.wantUserdel).
 					Return("", tc.userdelErr),
 			)
-			p, err := user.NewDebian(host.Host{FS: fs, Exec: exec, Platform: "debian"})
-			s.Require().NoError(err)
 
-			changed, err := p.Create(context.Background(), user.CreateInput{
-				Name:         "osapitest",
-				Home:         tc.home,
-				PasswordHash: "$6$salt$hash",
-			})
+			_, err := user.Behavior.PrivilegedStep("add").Run(context.Background(),
+				host.Host{FS: fs, Exec: exec, Platform: "debian"}, user.AddInput{
+					Name:         "osapitest",
+					Home:         tc.home,
+					PasswordHash: "$6$salt$hash",
+				})
 
 			s.ErrorIs(err, chpasswdErr)
-			s.Equal(tc.wantChanged, changed)
 			if tc.userdelErr != nil {
 				s.ErrorIs(err, tc.userdelErr)
 			}
+		})
+	}
+}
+
+// TestCreateWhenTheStepFails: when the add step fails, changed says
+// whether the step left the user on the host.
+func (s *DebianPublicTestSuite) TestCreateWhenTheStepFails() {
+	stepErr := errors.New("add: chpasswd failed")
+	tests := []struct {
+		name        string
+		stays       bool
+		wantChanged bool
+	}{
+		{name: "when the user went again, nothing changed"},
+		{name: "when the user stays, the host changed", stays: true, wantChanged: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			fs := memfs.New()
+			s.accountFiles(fs, "")
+			exec := hostmocks.NewMockExec(ctrl)
+			behaviortest.ReadsThroughRunCmd(exec)
+			exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("1000", nil).AnyTimes()
+			esc := hostmocks.NewMockEscalator(ctrl)
+			esc.EXPECT().
+				Escalate(gomock.Any(), "user", "add", gomock.Any()).
+				DoAndReturn(func(context.Context, string, string, any) ([]byte, error) {
+					if tc.stays {
+						s.accountFiles(fs, "osapitest:x:1001:1001::/home/osapitest:/bin/sh\n")
+					}
+
+					return nil, stepErr
+				})
+			p, err := user.NewDebian(host.Host{
+				FS: fs, Exec: exec, Platform: "debian", Escalator: esc,
+			})
+			s.Require().NoError(err)
+
+			changed, err := p.Create(context.Background(), user.CreateInput{Name: "osapitest"})
+
+			s.ErrorIs(err, stepErr)
+			s.Equal(tc.wantChanged, changed)
 		})
 	}
 }

@@ -13,30 +13,32 @@ its examples make.
 
 ## Behavior
 
-|             |                                                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | netplan                                                                                                                                      |
-| Description | The netplan files osapi writes, validated and applied                                                                                        |
-| Placement   | node                                                                                                                                         |
-| Internal    | yes                                                                                                                                          |
-| API         | no                                                                                                                                           |
-| CLI         | no                                                                                                                                           |
-| Next        | no                                                                                                                                           |
-| Platforms   | debian                                                                                                                                       |
-| Sudo        | netplan, systemctl                                                                                                                           |
-| Runs        | netplan, ip                                                                                                                                  |
-| Writes      | /etc/netplan/osapi-\*.yaml                                                                                                                   |
-| Keeps state | no                                                                                                                                           |
-| Uses        | [managedfile](../../internal/managedfile/managedfile.md)                                                                                     |
-| Used by     | [dns](../../networking/dns/dns.md), [interface](../../networking/interface/interface.md), [route](../../networking/interface/route/route.md) |
+|                 |                                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | netplan                                                                                                                                      |
+| Description     | The netplan files osapi writes, validated and applied                                                                                        |
+| Placement       | node                                                                                                                                         |
+| Internal        | yes                                                                                                                                          |
+| API             | no                                                                                                                                           |
+| CLI             | no                                                                                                                                           |
+| Next            | no                                                                                                                                           |
+| Platforms       | debian                                                                                                                                       |
+| Root            | netplan, systemctl                                                                                                                           |
+| Privileged      | write, remove, read                                                                                                                          |
+| Root equivalent | no                                                                                                                                           |
+| Runs            | netplan, ip                                                                                                                                  |
+| Writes          | /etc/netplan/osapi-\*.yaml                                                                                                                   |
+| Keeps state     | no                                                                                                                                           |
+| Uses            | [managedfile](../../internal/managedfile/managedfile.md)                                                                                     |
+| Used by         | [dns](../../networking/dns/dns.md), [interface](../../networking/interface/interface.md), [route](../../networking/interface/route/route.md) |
 
 ### Methods (3)
 
-| NAME                     | VERB  | ROUTE | PERMISSION | DESCRIPTION                                      |
-| ------------------------ | ----- | ----- | ---------- | ------------------------------------------------ |
-| [update](#method-update) | write | -     | -          | Write a netplan file, validate it and apply it   |
-| [delete](#method-delete) | write | -     | -          | Remove a netplan file and apply what is left     |
-| [get](#method-get)       | read  | -     | -          | Get what netplan status reports for an interface |
+| NAME                     | VERB  | ROUTE | PERMISSION | ADMIN ONLY | DESCRIPTION                                      |
+| ------------------------ | ----- | ----- | ---------- | ---------- | ------------------------------------------------ |
+| [update](#method-update) | write | -     | -          | no         | Write a netplan file, validate it and apply it   |
+| [delete](#method-delete) | write | -     | -          | no         | Remove a netplan file and apply what is left     |
+| [get](#method-get)       | read  | -     | -          | no         | Get what netplan status reports for an interface |
 
 ### Types (3)
 
@@ -52,13 +54,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.netplan.&lt;method&gt;                                                                                                                                      |
-| Child spans     | behavior.managedfile.&lt;method&gt;, exec netplan, exec systemctl, exec ip, exec ethtool, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                            |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                      |
-| Recorded inputs | path (update, delete), name (get)                                                                                                                                    |
+|                 |                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.netplan.&lt;method&gt;                                                                                                               |
+| Child spans     | behavior.managedfile.&lt;method&gt;, exec netplan, exec systemctl, exec ip, exec ethtool, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                     |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                               |
+| Recorded inputs | path (update, delete), name (get)                                                                                                             |
 
 ## Method update
 

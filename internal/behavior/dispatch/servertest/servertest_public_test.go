@@ -72,7 +72,7 @@ func (s *ServertestPublicTestSuite) TestRun() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify("_all", "sysctl.update",
 				sysctl.UpdateInput{Key: "vm.swappiness", Value: "10"},
 				servertest.TimedOut("server2"),
@@ -91,7 +91,7 @@ func (s *ServertestPublicTestSuite) TestRun() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -142,6 +142,15 @@ func (s *ServertestPublicTestSuite) TestRun() {
 			Name:     "when the token grants nothing, it is a 403",
 			Request:  get,
 			Token:    servertest.Lacking,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when a write is admin only, a token without admin is a 403",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/sysctl/vm.swappiness",
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 	})

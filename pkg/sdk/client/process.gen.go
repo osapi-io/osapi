@@ -58,10 +58,17 @@ type ProcessSignalInput struct {
 
 // Signal is the operation PostNodeProcessSignal: send a signal to a process.
 //
-// Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process with kill, and
-// reports changed: true. A process that the host does not have is not found. A
-// process ID below 1 is refused, because kill sends to a group of processes
-// for 0 and for a negative ID.
+// Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the
+// privileged step signal, and reports changed: true. A process that the host
+// does not have is not found. Root refuses a process ID below 2, because kill
+// sends to a group of processes for 0 and for a negative ID, and 1 is init. It
+// also refuses a kernel thread and a process of osapi. On Linux the step
+// signals through a pidfd, so a PID that goes to a new process gets no signal.
+// macOS has no pidfd: the step reads the start time of the process again just
+// before kill, and a short window stays after that read. To signal each other
+// process of the host is the power of the operation, thus it is not safe: when
+// process is enabled, a caller can stop each process that the osapi user does
+// not own, such as sshd, journald or dbus.
 //
 // It sends POST /api/node/{hostname}/process/{pid}/signal, and needs the
 // permission process:execute.

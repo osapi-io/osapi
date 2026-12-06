@@ -117,6 +117,10 @@ const (
 	// the live host says what a read answers after it, with Reads or
 	// ReadsNone, or says why no read can, with NoReadBack or ReadsNothing.
 	RuleReadBack = "readback"
+	// RuleRoot: each call that a behavior runs as root follows the rule of
+	// the Root field of osapi dsl behavior spec get, and each probe of its
+	// rendered rules passes.
+	RuleRoot = "root"
 )
 
 // tagProblems are the RuleTag problems of t's fields, and of the fields of
@@ -424,8 +428,10 @@ func ValidateBehavior(
 	for _, pr := range b.PlatformRuns {
 		unknown("", "RunsOnPlatform", pr.Platform)
 	}
-	for _, ps := range b.ProviderSudo {
-		unknown("", "SudoOnPlatform", ps.Platform)
+	for _, c := range b.RootCalls {
+		if c.Platform != "" {
+			unknown("", "RootOnPlatform", c.Platform)
+		}
 	}
 	for _, m := range b.Methods {
 		for _, e := range m.Examples {
@@ -726,8 +732,16 @@ func ValidateBehavior(
 		}
 	}
 
+	problems = append(problems, rootProblems(b)...)
+	for _, platform := range probePlatforms {
+		problems = append(problems, probeProblems(b, platform)...)
+	}
+
 	return withFixes(problems)
 }
+
+// probePlatforms are the platforms whose shapes the probes test.
+var probePlatforms = []PlatformName{PlatformDebian, PlatformSUSE, "rhel", "fedora", PlatformDarwin}
 
 // settingsProblems checks a settings struct: every exported field has a
 // mapstructure name and a doc, walking into nested structs. A nil type is a

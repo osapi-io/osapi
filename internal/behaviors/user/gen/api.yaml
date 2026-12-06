@@ -96,6 +96,11 @@ components:
         uid:
           description: Its numeric user ID
           type: integer
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -298,7 +303,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/user:
     get:
-      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The groups are those that list the user as a member, besides its primary group.'
+      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The agent cannot read /etc/shadow, so on Linux a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.'
       operationId: GetNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -358,7 +363,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -426,7 +431,7 @@ paths:
         - doc: Add a user with a shell, groups and a password
           input:
             groups:
-              - root
+              - users
             hostname: web-01
             name: osapitest
             password: '-'
@@ -442,7 +447,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/user/{name}:
     delete:
-      description: 'Removes the user and its home directory with userdel -r. A user that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: DeleteNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -566,7 +571,7 @@ paths:
             name: alice
       x-osapi-method: get
     put:
-      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. The same values report changed: false. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user whose ID is 0, a group that gives root to its members and a home outside /home. The same values report changed: false. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PutNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -636,7 +641,7 @@ paths:
         - doc: Move the home, set the groups and lock it
           input:
             groups:
-              - root
+              - users
             home: /home/osapitest2
             hostname: web-01
             lock: locked

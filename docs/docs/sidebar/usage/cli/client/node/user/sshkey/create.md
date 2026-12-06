@@ -2,11 +2,12 @@
 
 Add an authorized SSH key to a user.
 
-Adds the key line to the end of ~/.ssh/authorized_keys of the user, and makes
-the directory and the file if they are missing, with modes 700 and 600, owned by
-the user. A key that the file has already, by its fingerprint, does not change
-it. A line with no public key is refused. A user that the host does not have is
-not found. It runs on the Debian family only, and elsewhere reports skipped.
+Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the
+privileged step add, and makes the directory and the file if they are missing,
+with modes 700 and 600, owned by the user. A key that the file has already, by
+its fingerprint, does not change it. A line with no public key is refused. A
+user that the host does not have is not found. It runs on the Debian family
+only, and elsewhere reports skipped.
 
 ```bash
 osapi client node user sshkey create [flags]
@@ -200,11 +201,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                    | On the host                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add a key                                  | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example`; runs `chown -R 1001:1001 /home/osapitest/.ssh`                                                                                                 |
-| Add a second key                           | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example`; runs `chown -R 1001:1001 /home/osapitest/.ssh` |
-| A key after a last line with no line break | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example`; runs `chown -R 1001:1001 /home/osapitest/.ssh` |
+| Example                                    | On the host                                                                                                                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add a key                                  | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example`                                                                                                 |
+| Add a second key                           | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example` |
+| A key after a last line with no line break | writes `/home/osapitest/.ssh/authorized_keys`: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example` |
 
 The command fails in these cases:
 

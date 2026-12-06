@@ -53,7 +53,7 @@ func newReader(
 func (r *reader) Interfaces(
 	ctx context.Context,
 ) ([]Entry, error) {
-	info, err := r.read(ctx)
+	info, readErr, err := r.read(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,10 @@ func (r *reader) Interfaces(
 		if i.Encapsulation == "Loopback" || i.Name == "lo" || i.Name == "lo0" {
 			continue
 		}
-		entries = append(entries, entry(info, i))
+		entries = append(entries, entry(info, i, readErr))
+	}
+	if len(entries) == 0 && readErr != nil {
+		return nil, fmt.Errorf("read the interfaces: %w", readErr)
 	}
 
 	return entries, nil
@@ -75,13 +78,13 @@ func (r *reader) Interface(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
-	info, err := r.read(ctx)
+	info, readErr, err := r.read(ctx)
 	if err != nil {
 		return Entry{}, err
 	}
 	for _, i := range info.Interfaces {
 		if i.Name == name {
-			return entry(info, i), nil
+			return entry(info, i, readErr), nil
 		}
 	}
 
@@ -112,24 +115,29 @@ func (r *reader) Remove(
 	return false, behavior.ErrUnsupported
 }
 
-// read is gohai's network facts.
+// read is gohai's network facts, and the error of a read in part. A read
+// with no facts is the error.
 func (r *reader) read(
 	ctx context.Context,
-) (*network.Info, error) {
+) (*network.Info, error, error) {
 	out, err := network.NewWith(r.src).Collect(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("read the interfaces: %w", err)
+	info, ok := out.(*network.Info)
+	if !ok || info == nil {
+		return nil, nil, fmt.Errorf("read the interfaces: %w", err)
 	}
 
-	return out.(*network.Info), nil
+	return info, err, nil
 }
 
-// entry is an interface of info as osapi reports it.
+// entry is an interface of info as osapi reports it, with the parts of a
+// read in part that failed as its warnings.
 func entry(
 	info *network.Info,
 	i network.Interface,
+	readErr error,
 ) Entry {
 	e := Entry{
+		Warnings:  behavior.Warnings(readErr),
 		Name:      i.Name,
 		State:     i.State,
 		MAC:       i.MAC,

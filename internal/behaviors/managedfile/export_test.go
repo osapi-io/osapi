@@ -20,7 +20,12 @@
 
 package managedfile
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/osapi-io/gohai/pkg/gohai/source"
+)
 
 // SetMarshalJSON overrides the marshal function for testing.
 func SetMarshalJSON(
@@ -32,4 +37,15 @@ func SetMarshalJSON(
 // ResetMarshalJSON restores the default marshal function.
 func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
+}
+
+// SetCollectUsers sets the users collector of the write step, and returns
+// a function that puts it back.
+func SetCollectUsers(
+	fn func(context.Context, source.Sources) (any, error),
+) func() {
+	old := collectUsers
+	collectUsers = fn
+
+	return func() { collectUsers = old }
 }

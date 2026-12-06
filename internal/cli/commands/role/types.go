@@ -33,6 +33,9 @@ type Role struct {
 	// Permissions are what the role grants. roles get shows them; a table
 	// of roles leaves them out, because they are many.
 	Permissions []string `json:"permissions" table:"-"`
+	// Privileged are the permissions of a custom role that no built-in role
+	// but admin grants: a privileged grant, which the audit log records.
+	Privileged []string `json:"privileged" label:"Privileged grants" none:"none"`
 }
 
 // GetInput names the role to read.

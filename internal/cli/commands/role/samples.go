@@ -30,12 +30,13 @@ var (
 		{Name: "auditor", Source: "built-in"},
 		{Name: "read", Source: "built-in"},
 		{Name: "observer", Source: "built-in"},
-		{Name: "dns-ops", Source: "config"},
+		{Name: "dns-ops", Source: "config", Privileged: []string{"dns:write"}},
 	}}
 
 	sampleRole = Role{
-		Name:        "admin",
-		Source:      "built-in",
-		Permissions: []string{"status:read", "file:read", "file:write", "health:read"},
+		Name:        "dns-ops",
+		Source:      "config",
+		Permissions: []string{"dns:read", "dns:write"},
+		Privileged:  []string{"dns:write"},
 	}
 )

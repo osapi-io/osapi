@@ -14,6 +14,14 @@ and `/etc/group`. They change it on the Debian family only, with `useradd`,
 platforms, a change reports `skipped`. All operations run on the agent and use
 the job system.
 
+Each change runs as root, in a privileged step of the root broker. The step
+builds the command line from the typed input and checks it again as root. It
+refuses the user `root`, each user and group with the ID 0, and each group that
+gives root to its members, such as `sudo`, `wheel`, `docker` or `shadow`, as a
+name and as a group that a user joins. The agent cannot read `/etc/shadow`, so a
+read step gets the lock state of each user, and nothing else. These behaviors
+are root equivalent: a user tool can change who can log in.
+
 ### Users
 
 - **List**: list each user with its IDs, its home, its shell, its groups and its
@@ -54,7 +62,11 @@ platform, and it changes them on the Debian family only.
   not have reports `changed: false`
 
 A write makes the `~/.ssh` directory and the `authorized_keys` file if they are
-missing, with modes `700` and `600`, and gives them to the user with `chown`.
+missing, with modes `700` and `600`, and gives them to the user. A privileged
+step does the write as root, for a user whose home is in `/home`. It refuses the
+keys of `root` and of each user with the ID 0, and it does not follow a link.
+The list reads the keys of such a user through a read step, which gets only the
+key lines.
 
 ### Groups
 
@@ -85,7 +97,7 @@ $ osapi client node user get --target web-01 --name deploy
 
 # Create a user
 $ osapi client node user create --target web-01 \
-    --name deploy --shell /bin/bash --groups sudo,docker
+    --name deploy --shell /bin/bash --groups developers
 
 # Lock the password of a user
 $ osapi client node user update --target web-01 --name deploy --lock locked

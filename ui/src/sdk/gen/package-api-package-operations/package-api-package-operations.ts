@@ -88,7 +88,7 @@ export const getGetNodePackageUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS.
+ * Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.
  * @summary List the packages installed on the host
  */
 export const getNodePackage = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageResponse> => {

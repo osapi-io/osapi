@@ -663,7 +663,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.create",
@@ -683,7 +683,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.create",
@@ -705,7 +705,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.create",
@@ -725,7 +725,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.create",
@@ -745,7 +745,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.create",
@@ -765,7 +765,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.create",
@@ -783,7 +783,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.create",
@@ -808,7 +808,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -818,7 +818,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -828,7 +828,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -838,7 +838,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"net.ipv4.ip_forward","value":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -848,7 +848,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -858,7 +858,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -868,7 +868,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -878,7 +878,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"../etc/passwd","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -888,7 +888,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"-w","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -898,7 +898,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":".hidden","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -908,7 +908,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"vm.swappiness","value":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -918,7 +918,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl",
 				Body:   `{"key":"vm.swappiness","value":"10\nkernel.panic = 0"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -958,6 +958,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"net.ipv4.ip_forward","value":"1"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -991,7 +1001,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1011,7 +1021,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.update",
@@ -1033,7 +1043,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1053,7 +1063,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.update",
@@ -1075,7 +1085,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1095,7 +1105,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1115,7 +1125,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1135,7 +1145,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1153,7 +1163,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.update",
@@ -1171,7 +1181,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.update",
@@ -1196,7 +1206,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1206,7 +1216,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1216,7 +1226,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1226,7 +1236,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1236,7 +1246,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"value":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1246,7 +1256,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness%3Breboot",
 				Body:   `{"key":"vm.swappiness;reboot","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1256,7 +1266,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness=1",
 				Body:   `{"key":"vm.swappiness=1","value":"1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1266,7 +1276,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1276,7 +1286,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":"10\nkernel.panic = 0"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1316,6 +1326,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/vm.swappiness",
+				Body:   `{"key":"vm.swappiness","value":"10"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1349,7 +1369,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1366,7 +1386,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.delete",
@@ -1385,7 +1405,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1402,7 +1422,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.delete",
@@ -1421,7 +1441,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1438,7 +1458,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.delete",
@@ -1457,7 +1477,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1474,7 +1494,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1491,7 +1511,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1508,7 +1528,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1523,7 +1543,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"sysctl.delete",
@@ -1538,7 +1558,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"sysctl.delete",
@@ -1560,7 +1580,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1570,7 +1590,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1580,7 +1600,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness%3Breboot",
 				Body:   `{"key":"vm.swappiness;reboot"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1590,7 +1610,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness=1",
 				Body:   `{"key":"vm.swappiness=1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1627,6 +1647,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"key":"vm.swappiness"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/sysctl/vm.swappiness",
+				Body:   `{"key":"vm.swappiness"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

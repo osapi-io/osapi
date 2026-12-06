@@ -37,6 +37,9 @@ type UserAccount struct {
 
 	// Its numeric user ID.
 	UID int `json:"uid,omitempty"`
+
+	// The parts of the read that failed, when the host was read in part.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // UserResult is the UserResult of the spec.

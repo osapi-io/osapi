@@ -11,30 +11,32 @@ Reboot or shut down the host. `osapi dsl behavior get --name power` and
 
 ## Behavior
 
-|             |                              |
-| ----------- | ---------------------------- |
-| Name        | power                        |
-| Description | Reboot or shut down the host |
-| Placement   | node                         |
-| Area        | node                         |
-| Internal    | no                           |
-| API         | yes                          |
-| CLI         | yes                          |
-| Next        | no                           |
-| Platforms   | debian                       |
-| Sudo        | none                         |
-| Runs        | none                         |
-| Writes      | none                         |
-| Keeps state | no                           |
-| Uses        | none                         |
-| Used by     | none                         |
+|                 |                              |
+| --------------- | ---------------------------- |
+| Name            | power                        |
+| Description     | Reboot or shut down the host |
+| Placement       | node                         |
+| Area            | node                         |
+| Internal        | no                           |
+| API             | yes                          |
+| CLI             | yes                          |
+| Next            | no                           |
+| Platforms       | debian                       |
+| Root            | none                         |
+| Privileged      | shutdown                     |
+| Root equivalent | no                           |
+| Runs            | none                         |
+| Writes          | none                         |
+| Keeps state     | no                           |
+| Uses            | none                         |
+| Used by         | none                         |
 
 ### Methods (2)
 
-| NAME                         | VERB  | HTTP | ROUTE                                         | PERMISSION  | DESCRIPTION        |
-| ---------------------------- | ----- | ---- | --------------------------------------------- | ----------- | ------------------ |
-| [reboot](#method-reboot)     | write | POST | /api/node/&#123;hostname&#125;/power/reboot   | power:write | Reboot the host    |
-| [shutdown](#method-shutdown) | write | POST | /api/node/&#123;hostname&#125;/power/shutdown | power:write | Shut the host down |
+| NAME                         | VERB  | HTTP | ROUTE                                         | PERMISSION  | ADMIN ONLY | DESCRIPTION        |
+| ---------------------------- | ----- | ---- | --------------------------------------------- | ----------- | ---------- | ------------------ |
+| [reboot](#method-reboot)     | write | POST | /api/node/&#123;hostname&#125;/power/reboot   | power:write | yes        | Reboot the host    |
+| [shutdown](#method-shutdown) | write | POST | /api/node/&#123;hostname&#125;/power/shutdown | power:write | yes        | Shut the host down |
 
 ### Types (2)
 
@@ -52,32 +54,32 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.power.&lt;method&gt;                                                                                   |
-| Child spans     | exec shutdown                                                                                                   |
+| Child spans     | none                                                                                                            |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | delay (reboot, shutdown)                                                                                        |
 
 ## Method reboot
 
-|             |                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | reboot                                                                                                                                                                                           |
-| Verb        | write                                                                                                                                                                                            |
-| Description | Reboot the host                                                                                                                                                                                  |
-| Detail      | Runs shutdown -r -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host. |
-| HTTP        | POST                                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/power/reboot                                                                                                                                                      |
-| Permission  | power:execute                                                                                                                                                                                    |
-| Command     | [osapi client node power reboot](../../../../usage/cli/client/node/power/reboot.md)                                                                                                              |
-| Input type  | Input                                                                                                                                                                                            |
-| Output type | Result                                                                                                                                                                                           |
+|             |                                                                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | reboot                                                                                                                                                                                                                                    |
+| Verb        | write                                                                                                                                                                                                                                     |
+| Description | Reboot the host                                                                                                                                                                                                                           |
+| Detail      | Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host. |
+| HTTP        | POST                                                                                                                                                                                                                                      |
+| Route       | /api/node/&#123;hostname&#125;/power/reboot                                                                                                                                                                                               |
+| Permission  | power:execute                                                                                                                                                                                                                             |
+| Command     | [osapi client node power reboot](../../../../usage/cli/client/node/power/reboot.md)                                                                                                                                                       |
+| Input type  | Input                                                                                                                                                                                                                                     |
+| Output type | Result                                                                                                                                                                                                                                    |
 
 ### Input (2)
 
-| FIELD   | TYPE    | REQUIRED | CONSTRAINTS | DESCRIPTION                                                                  |
-| ------- | ------- | -------- | ----------- | ---------------------------------------------------------------------------- |
-| delay   | integer | no       | min 0       | Seconds before the host goes down. It rounds to whole minutes, at least one. |
-| message | string  | no       |             | A message to the logged-in users first.                                      |
+| FIELD   | TYPE    | REQUIRED | CONSTRAINTS    | DESCRIPTION                                                                  |
+| ------- | ------- | -------- | -------------- | ---------------------------------------------------------------------------- |
+| delay   | integer | no       | min 0          | Seconds before the host goes down. It rounds to whole minutes, at least one. |
+| message | string  | no       | max length 255 | A message to the logged-in users first, at most 255 bytes.                   |
 
 ### Output (3)
 
@@ -96,25 +98,25 @@ None. Declare them with behavior.Config.
 
 ## Method shutdown
 
-|             |                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | shutdown                                                                                                                                                                                         |
-| Verb        | write                                                                                                                                                                                            |
-| Description | Shut the host down                                                                                                                                                                               |
-| Detail      | Runs shutdown -h -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host. |
-| HTTP        | POST                                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/power/shutdown                                                                                                                                                    |
-| Permission  | power:execute                                                                                                                                                                                    |
-| Command     | [osapi client node power shutdown](../../../../usage/cli/client/node/power/shutdown.md)                                                                                                          |
-| Input type  | Input                                                                                                                                                                                            |
-| Output type | Result                                                                                                                                                                                           |
+|             |                                                                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | shutdown                                                                                                                                                                                                                                  |
+| Verb        | write                                                                                                                                                                                                                                     |
+| Description | Shut the host down                                                                                                                                                                                                                        |
+| Detail      | Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host. |
+| HTTP        | POST                                                                                                                                                                                                                                      |
+| Route       | /api/node/&#123;hostname&#125;/power/shutdown                                                                                                                                                                                             |
+| Permission  | power:execute                                                                                                                                                                                                                             |
+| Command     | [osapi client node power shutdown](../../../../usage/cli/client/node/power/shutdown.md)                                                                                                                                                   |
+| Input type  | Input                                                                                                                                                                                                                                     |
+| Output type | Result                                                                                                                                                                                                                                    |
 
 ### Input (2)
 
-| FIELD   | TYPE    | REQUIRED | CONSTRAINTS | DESCRIPTION                                                                  |
-| ------- | ------- | -------- | ----------- | ---------------------------------------------------------------------------- |
-| delay   | integer | no       | min 0       | Seconds before the host goes down. It rounds to whole minutes, at least one. |
-| message | string  | no       |             | A message to the logged-in users first.                                      |
+| FIELD   | TYPE    | REQUIRED | CONSTRAINTS    | DESCRIPTION                                                                  |
+| ------- | ------- | -------- | -------------- | ---------------------------------------------------------------------------- |
+| delay   | integer | no       | min 0          | Seconds before the host goes down. It rounds to whole minutes, at least one. |
+| message | string  | no       | max length 255 | A message to the logged-in users first, at most 255 bytes.                   |
 
 ### Output (3)
 

@@ -2,13 +2,14 @@ import { CornerDownRight } from "lucide-react";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { formatDurationMs } from "@/lib/format";
-import { stepRows, type HostSteps } from "@/lib/steps";
+import { stepLabel, stepRows, type HostSteps } from "@/lib/steps";
 import type { Step } from "@/sdk/gen/schemas";
 
 /**
  * StepTree is the calls that a method made on one host: each step as
  * behavior.method, under the step that called it, with whether it changed
- * the host, its error and how long it ran.
+ * the host, its error and how long it ran. Work that the root broker ran is
+ * a leaf marked root:, with what it acted on.
  */
 function StepTree({ steps }: { steps: Step[] }) {
   return (
@@ -22,8 +23,19 @@ function StepTree({ steps }: { steps: Step[] }) {
           {depth > 0 && (
             <CornerDownRight className="h-3 w-3 shrink-0 text-text-muted/60" />
           )}
-          <span className="font-mono text-text">
-            {step.behavior}.{step.method}
+          <span
+            className={
+              step.root
+                ? "font-mono text-status-pending"
+                : "font-mono text-text"
+            }
+            title={
+              step.root
+                ? `${step.behavior} ran as root for ${step.requester ?? step.behavior}`
+                : undefined
+            }
+          >
+            {stepLabel(step)}
           </span>
           {step.error ? (
             <span className="text-status-error">failed: {step.error}</span>

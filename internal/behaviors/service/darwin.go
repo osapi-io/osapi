@@ -62,9 +62,13 @@ func newDarwin(
 	return &darwin{
 		reader:  &reader{src: h.Sources()},
 		objects: host.Require[object.Provider](h, object.Behavior),
-		files:   host.Require[managedfile.Provider](h, managedfile.Behavior),
-		exec:    h.Exec,
-		fs:      h.FS,
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"service",
+		),
+		exec: h.Exec,
+		fs:   h.FS,
 	}, nil
 }
 
@@ -303,7 +307,7 @@ func (d *darwin) owned(
 	return err == nil && !rec.Undeployed, err
 }
 
-// run runs argv, a launchctl command, with sudo.
+// run runs argv, a launchctl command, as root.
 func (d *darwin) run(
 	ctx context.Context,
 	argv []string,

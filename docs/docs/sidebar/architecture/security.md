@@ -96,15 +96,19 @@ After that, osapi does not accept anything that the agent signs.
 
 ## What the agent can run
 
-By default, the agent runs as a user without privileges. With
-`agent.privilege_escalation` on, it runs the commands that change the host
-through `sudo`. It runs reads without `sudo`. The sudoers drop-in lists the
-programs and arguments that the agent can run. Linux capabilities can replace
-sudo where they include the operation.
+The agent runs as the `osapi` user, with no capability and no sudo rule. It runs
+reads as that user. For root, it sends one request to the root broker, a
+separate process on a Unix socket. The broker runs only what a behavior
+declares: a program with the exact shape of its arguments, or a privileged step
+of osapi that root checks again. It runs only for a behavior that the admin
+enabled on the host, and it runs each one in a transient unit with only the
+paths and capabilities that the call or the step declares. Each write that can
+get root is admin only.
 
-When the agent starts, a preflight lists the sudo rules one time. The agent does
-not start only when sudo needs a password. A program without a rule, or a
-missing capability, gives a warning. Only the operations that need it fail.
+When the agent starts, preflight checks that the broker is its only path to
+root. A group that gives root, or a capability, stops the agent.
+[Least privilege](../operate/secure/least-privilege.md) tells how to enable a
+behavior.
 
 osapi stores a job and runs it later. Thus the API and the provider on the host
 both check input that becomes a file path, a file name or a command argument.
@@ -136,6 +140,6 @@ that osapi keeps for `nats.audit.max_age`. `osapi client audit list` and
   [audit](https://github.com/osapi-io/specs/blob/main/components/osapi/audit.md).
 - [Authentication](../operate/secure/authentication.md),
   [Agent identity and PKI](agent-identity.md),
-  [Agent hardening](../operate/secure/agent-hardening.md) and
+  [Least privilege](../operate/secure/least-privilege.md) and
   [Audit logging](../operate/secure/audit-logging.md) tell how to configure each
   one.

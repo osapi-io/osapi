@@ -177,11 +177,12 @@ behavior.Platform(behavior.PlatformDebian, newDebian),
 behavior.Writes(defaultPath),
 ```
 
-A provider declares each program that it runs. Use `behavior.Sudo("program")`
-for a program that it runs with sudo. The preflight of the agent checks it. Use
-`behavior.Runs("program")` for a program that it runs without sudo. The agent
-gives a warning when it is missing. The tests fail when a program runs without
-its declaration.
+A provider declares each program that it runs. Use
+`behavior.Root("program", args...)` for a program that it runs as root, with the
+exact shape of its arguments. The root broker runs only a command line that the
+shape matches. Use `behavior.Runs("program")` for a program that it runs as the
+agent's user. The agent gives a warning when it is missing. The tests fail when
+a program runs without its declaration.
 
 ## The examples
 

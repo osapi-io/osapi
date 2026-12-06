@@ -33,6 +33,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A user with keys, read as the agent\" is run",
+			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/user/osapitest/sshkey",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"A user with no keys\" is run",
 			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{

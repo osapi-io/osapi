@@ -18,6 +18,86 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
+// MockRoot is a mock of Root interface.
+type MockRoot struct {
+	ctrl     *gomock.Controller
+	recorder *MockRootMockRecorder
+	isgomock struct{}
+}
+
+// MockRootMockRecorder is the mock recorder for MockRoot.
+type MockRootMockRecorder struct {
+	mock *MockRoot
+}
+
+// NewMockRoot creates a new mock instance.
+func NewMockRoot(ctrl *gomock.Controller) *MockRoot {
+	mock := &MockRoot{ctrl: ctrl}
+	mock.recorder = &MockRootMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRoot) EXPECT() *MockRootMockRecorder {
+	return m.recorder
+}
+
+// RunRoot mocks base method.
+func (m *MockRoot) RunRoot(ctx context.Context, behavior, program string, args []string, stdin string) (string, string, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RunRoot", ctx, behavior, program, args, stdin)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(int)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// RunRoot indicates an expected call of RunRoot.
+func (mr *MockRootMockRecorder) RunRoot(ctx, behavior, program, args, stdin any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunRoot", reflect.TypeOf((*MockRoot)(nil).RunRoot), ctx, behavior, program, args, stdin)
+}
+
+// MockEscalator is a mock of Escalator interface.
+type MockEscalator struct {
+	ctrl     *gomock.Controller
+	recorder *MockEscalatorMockRecorder
+	isgomock struct{}
+}
+
+// MockEscalatorMockRecorder is the mock recorder for MockEscalator.
+type MockEscalatorMockRecorder struct {
+	mock *MockEscalator
+}
+
+// NewMockEscalator creates a new mock instance.
+func NewMockEscalator(ctrl *gomock.Controller) *MockEscalator {
+	mock := &MockEscalator{ctrl: ctrl}
+	mock.recorder = &MockEscalatorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockEscalator) EXPECT() *MockEscalatorMockRecorder {
+	return m.recorder
+}
+
+// Escalate mocks base method.
+func (m *MockEscalator) Escalate(ctx context.Context, behavior, step string, in any) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Escalate", ctx, behavior, step, in)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Escalate indicates an expected call of Escalate.
+func (mr *MockEscalatorMockRecorder) Escalate(ctx, behavior, step, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Escalate", reflect.TypeOf((*MockEscalator)(nil).Escalate), ctx, behavior, step, in)
+}
+
 // MockExec is a mock of Exec interface.
 type MockExec struct {
 	ctrl     *gomock.Controller

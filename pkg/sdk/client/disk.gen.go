@@ -21,7 +21,9 @@ type DiskService struct {
 // bcachefs on Linux, and apfs and hfs on macOS. Network and special
 // filesystems are left out. A device that is mounted at more than one path,
 // such as a btrfs filesystem with a subvolume at / and at /home, is one disk,
-// at its shortest path.
+// at its shortest path. A read in part, such as a btrfs allocation that the
+// agent cannot read, keeps the filesystems and gives the parts that failed as
+// warnings.
 //
 // It sends GET /api/node/{hostname}/disk, and needs the permission disk:read.
 func (s *DiskService) Get(

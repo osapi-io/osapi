@@ -169,7 +169,8 @@ var seventeen = strings.Split(strings.Repeat("10.0.1.5/24 ", 17), " ")[:17]
 // platform; a netplan file of osapi's own configures one on the Debian
 // family.
 var Behavior = behavior.Register(behavior.Define(
-	"interface", "The network interfaces of the host",
+	"interface",
+	"The network interfaces of the host",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Networking),
@@ -178,10 +179,21 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
+	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	behavior.UsesCalls(
+		netplan.Behavior,
+		"generate",
+		"apply",
+		"rescue-start",
+		"rescue-stop",
+		"check",
+	),
 	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
 	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ifconfig", "netstat"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.SudoOnPlatform(behavior.PlatformDebian, "ip"),
+	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(
+		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))).
+		Needs("CAP_NET_ADMIN"),
 	behavior.Writes(netplan.Dir+"/osapi-*.yaml"),
 	behavior.Validator("mac_address", macRE.MatchString,
 		func(t rule.Target) { t.Pattern(macPattern) },
@@ -205,7 +217,7 @@ var Behavior = behavior.Register(behavior.Define(
 			linuxHost...).
 		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "Name").
 		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "Name"),
-	refuse(behavior.Write("create", Create).Key("name").
+	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
 		On(behavior.PlatformDebian).
 		Describe("Configure a network interface").
 		Explain("Writes a netplan file of the interface's own, such as "+
@@ -275,7 +287,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay under 15s", CreateInput{Name: "osapi0", DHCP4: true, RescueAfter: "5s"},
 			"from 15s to 10m"),
 		func(c Config) any { return CreateInput(c) }),
-	refuse(behavior.Write("update", Update).Key("name").
+	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
 		On(behavior.PlatformDebian).
 		Describe("Change the config osapi has of a network interface").
 		Explain("Writes the interface's netplan file over the one osapi has, as create "+
@@ -298,7 +310,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay over 10m", UpdateInput{Name: "osapi0", DHCP4: true, RescueAfter: "11m"},
 			"from 15s to 10m"),
 		func(c Config) any { return UpdateInput(c) }),
-	behavior.Write("delete", Delete).Key("name").
+	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian).
 		Describe("Drop the config osapi has of a network interface").
 		Explain("Removes the interface's netplan file and applies what is left. netplan "+

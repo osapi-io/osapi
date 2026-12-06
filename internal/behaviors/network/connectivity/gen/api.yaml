@@ -121,7 +121,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/connectivity/ping:
     post:
-      description: 'Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux the agent pings without root when net.ipv4.ping_group_range admits its group.'
+      description: 'Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which osapi agent service install widens to hold it.'
       operationId: PostNodeConnectivityPing
       parameters:
         - $ref: '#/components/parameters/Hostname'

@@ -45,5 +45,19 @@ func SetCollectSSH(
 	return func() { collectSSH = old }
 }
 
+// SetCollectUsers replaces gohai's users collector, and returns a func
+// that puts it back.
+func SetCollectUsers(
+	fn func(context.Context, source.Sources) (any, error),
+) func() {
+	old := collectUsers
+	collectUsers = fn
+
+	return func() { collectUsers = old }
+}
+
 // KeysOf is keysOf, for its test.
 var KeysOf = keysOf
+
+// NewDebian is newDebian, for the tests of its errors.
+var NewDebian = newDebian

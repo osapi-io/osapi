@@ -36,6 +36,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
@@ -75,6 +77,7 @@ type DebianPublicTestSuite struct {
 	memFs       avfs.VFS
 	mockStateKV *providermocks.MockFileState
 	mockExec    *execmocks.MockManager
+	mockEsc     *hostmocks.MockEscalator
 	provider    *sysctl.Debian
 }
 
@@ -84,6 +87,7 @@ func (suite *DebianPublicTestSuite) SetupTest() {
 	suite.memFs = memfs.New()
 	suite.mockStateKV = providermocks.NewMockFileState(suite.ctrl)
 	suite.mockExec = execmocks.NewMockManager(suite.ctrl)
+	suite.mockEsc = hostmocks.NewMockEscalator(suite.ctrl)
 
 	_ = suite.memFs.MkdirAll("/etc/sysctl.d", 0o755)
 
@@ -93,7 +97,7 @@ func (suite *DebianPublicTestSuite) SetupTest() {
 		suite.mockStateKV, "file-state",
 		suite.mockExec,
 		testHostname,
-	)
+	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 
 func (suite *DebianPublicTestSuite) SetupSubTest() {
@@ -118,9 +122,9 @@ func (suite *DebianPublicTestSuite) TestWithFiles() {
 			otherKV.EXPECT().
 				KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 				Return(uint64(1), nil)
-			suite.mockExec.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "sysctl", gomock.Any()).
-				Return("", nil)
+			suite.mockEsc.EXPECT().
+				Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+				Return([]byte("{}"), nil)
 
 			result, err := p.Create(
 				context.Background(),
@@ -159,9 +163,9 @@ func (suite *DebianPublicTestSuite) TestWithDir() {
 			suite.mockStateKV.EXPECT().
 				KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 				Return(uint64(1), nil)
-			suite.mockExec.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", tc.wantPath}).
-				Return("", nil)
+			suite.mockEsc.EXPECT().
+				Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+				Return([]byte("{}"), nil)
 
 			_, err := p.Create(
 				context.Background(),
@@ -193,9 +197,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -258,9 +262,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -294,9 +298,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -324,9 +328,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -512,9 +516,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", gomock.Any()).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -554,9 +558,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", gomock.Any()).
-					Return("", errors.New("sysctl failed"))
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return(nil, errors.New("sysctl failed"))
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -588,9 +592,9 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 				suite.NoError(suite.memFs.WriteFile(
 					"/proc/sys/net/ipv4/ip_forward", []byte("0\n"), 0o644,
 				))
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.CreateResult,
@@ -657,9 +661,9 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"-e", "-p", "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -852,7 +856,7 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
 					testHostname,
-				)
+				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -890,7 +894,7 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
 					testHostname,
-				)
+				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -943,9 +947,9 @@ func (suite *DebianPublicTestSuite) TestDelete() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"--system"}).
-					Return("", nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "reload", gomock.Any()).
+					Return([]byte("{}"), nil)
 			},
 			validateFunc: func(
 				result *sysctl.DeleteResult,
@@ -1142,7 +1146,7 @@ func (suite *DebianPublicTestSuite) TestDelete() {
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
 					testHostname,
-				)
+				).WithHost(host.Host{Escalator: suite.mockEsc})
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -1217,9 +1221,9 @@ func (suite *DebianPublicTestSuite) TestDelete() {
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
-				suite.mockExec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "sysctl", []string{"--system"}).
-					Return("", errors.New("sysctl failed"))
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "reload", gomock.Any()).
+					Return(nil, errors.New("sysctl failed"))
 			},
 			validateFunc: func(
 				result *sysctl.DeleteResult,
@@ -1263,7 +1267,7 @@ func (suite *DebianPublicTestSuite) failing(
 		suite.mockStateKV, "file-state",
 		suite.mockExec,
 		testHostname,
-	)
+	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 
 // kernel gives the fake /proc/sys the parameters and values given.

@@ -31,7 +31,9 @@ List the groups of the host.
 
 Lists each group with its ID and its members, by name, from /etc/group through
 gohai, on every platform. The members are the users that /etc/group names; a
-user whose primary group it is is not listed again.
+user whose primary group it is is not listed again. A read in part, such as of a
+file that the agent cannot read, keeps each group that it read and gives each
+the parts that failed as warnings; a read with no group fails.
 
 It sends `GET /api/node/{hostname}/group`, and needs the permission
 `group:read`.
@@ -56,7 +58,9 @@ func (s *GroupService) Create(
 
 Add a group.
 
-Adds the group with groupadd, with the ID when one is given. A group that the
+Adds the group with groupadd, with the ID when one is given, in a privileged
+step that runs as root. The step refuses a group that gives root to its members,
+such as sudo or docker, and the ID 0 or the ID of such a group. A group that the
 host has already does not change and reports changed: false, whatever its ID. It
 runs on the Debian family only, and elsewhere reports skipped.
 
@@ -119,10 +123,12 @@ func (s *GroupService) Update(
 
 Set the members of a group.
 
-Sets the members with gpasswd -M, in place of the members that the group has.
-The same members, in any order, do not change it and report changed: false. A
-group that the host does not have is not found. It runs on the Debian family
-only, and elsewhere reports skipped.
+Sets the members with gpasswd -M, in place of the members that the group has, in
+a privileged step that runs as root. The step refuses a group that gives root to
+its members, and a member with the name of such a group. The same members, in
+any order, do not change it and report changed: false. A group that the host
+does not have is not found. It runs on the Debian family only, and elsewhere
+reports skipped.
 
 It sends `PUT /api/node/{hostname}/group/{name}`, and needs the permission
 `group:write`.
@@ -133,7 +139,7 @@ Set the members, `go run group.go update`:
 
 ```go
 resp, err := c.Group.Update(ctx, target, client.GroupUpdateInput{
-	Members: []string{"root"},
+	Members: []string{"nobody"},
 	Name:    "osapitest",
 })
 ```
@@ -150,9 +156,10 @@ func (s *GroupService) Delete(
 
 Remove a group.
 
-Removes the group with groupdel. A group that the host does not have does not
-change and reports changed: false. It runs on the Debian family only, and
-elsewhere reports skipped.
+Removes the group with groupdel, in a privileged step that runs as root. The
+step refuses a group that gives root to its members. A group that the host does
+not have does not change and reports changed: false. It runs on the Debian
+family only, and elsewhere reports skipped.
 
 It sends `DELETE /api/node/{hostname}/group/{name}`, and needs the permission
 `group:write`.
@@ -179,6 +186,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Members`  | `[]string`  | The users it has as members, besides those whose primary group it is.                                                                                                                                                    |
 | `Name`     | `string`    | The group.                                                                                                                                                                                                               |
 | `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
 
 ### GroupCreateInput
 

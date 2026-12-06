@@ -12,30 +12,32 @@ the same.
 
 ## Behavior
 
-|             |                                               |
-| ----------- | --------------------------------------------- |
-| Name        | source                                        |
-| Description | The sources that write to the systemd journal |
-| Placement   | node                                          |
-| Under       | log                                           |
-| Area        | logs                                          |
-| Internal    | no                                            |
-| API         | yes                                           |
-| CLI         | yes                                           |
-| Next        | no                                            |
-| Platforms   | linux                                         |
-| Sudo        | none                                          |
-| Runs        | none                                          |
-| Writes      | none                                          |
-| Keeps state | no                                            |
-| Uses        | none                                          |
-| Used by     | none                                          |
+|                 |                                               |
+| --------------- | --------------------------------------------- |
+| Name            | source                                        |
+| Description     | The sources that write to the systemd journal |
+| Placement       | node                                          |
+| Under           | log                                           |
+| Area            | logs                                          |
+| Internal        | no                                            |
+| API             | yes                                           |
+| CLI             | yes                                           |
+| Next            | no                                            |
+| Platforms       | linux                                         |
+| Root            | none                                          |
+| Privileged      | none                                          |
+| Root equivalent | no                                            |
+| Runs            | none                                          |
+| Writes          | none                                          |
+| Keeps state     | no                                            |
+| Uses            | none                                          |
+| Used by         | none                                          |
 
 ### Methods (1)
 
-| NAME                 | VERB | HTTP | ROUTE                                     | PERMISSION | DESCRIPTION                     |
-| -------------------- | ---- | ---- | ----------------------------------------- | ---------- | ------------------------------- |
-| [list](#method-list) | read | GET  | /api/node/&#123;hostname&#125;/log/source | log:read   | List the sources of the journal |
+| NAME                 | VERB | HTTP | ROUTE                                     | PERMISSION | ADMIN ONLY | DESCRIPTION                     |
+| -------------------- | ---- | ---- | ----------------------------------------- | ---------- | ---------- | ------------------------------- |
+| [list](#method-list) | read | GET  | /api/node/&#123;hostname&#125;/log/source | log:read   | no         | List the sources of the journal |
 
 ### Types (1)
 

@@ -34,6 +34,9 @@ Lists each CA of the trust store through gohai: the distribution's and the local
 ones on Linux, from the family's directories, and the system keychains on macOS,
 each with its subject, fingerprint and expiry. A CA that osapi deployed reads by
 the name that it was deployed with, not its file's osapi- name, and is managed.
+A read in part, such as of a file that the agent cannot read, keeps each CA that
+it read and gives each the parts that failed as warnings; a read with no CA
+fails.
 
 It sends `GET /api/node/{hostname}/certificate`, and needs the permission
 `certificate:read`.
@@ -65,7 +68,9 @@ SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the
 trust store: with update-ca-certificates on the Debian family and SUSE, and with
 update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed
 already with the same content does not change and reports changed: false. A file
-of that name that osapi did not write is refused. macOS reports skipped.
+of that name that osapi did not write is refused. macOS reports skipped. A CA in
+the trust store is trusted by each program of the host, thus to enable
+certificate is the same as to give root.
 
 It sends `POST /api/node/{hostname}/certificate`, and needs the permission
 `certificate:write`.
@@ -207,6 +212,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Source`      | `string`    | system for a CA of the distribution, local for one an administrator added.                                                                                                                                               |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 | `Subject`     | `string`    | Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US.                                                                                                                                            |
+| `Warnings`    | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
 
 ### CertificateResult
 

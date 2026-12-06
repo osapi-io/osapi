@@ -74,6 +74,9 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--json").
 		Errors(noStore503),
 	endpoint.Post[UploadInput, UploadResponse]("upload").
+		// file:write is the permission of the file behavior too, which
+		// writes as root, so it is admin only.
+		AdminOnly().
 		Fails("no name", UploadInput{File: content}).
 		Fails("no file", UploadInput{Name: "app.conf"}).
 		Fails("a name over 255 characters", UploadInput{Name: long, File: content}).
@@ -118,6 +121,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name app.conf --json").
 		Errors(endpoint.NotFound(ErrNotFound, "File not found."), noStore503),
 	endpoint.Put[UpdateInput, UploadResponse]("update").
+		AdminOnly().
 		Handle(Update).
 		ID("PutFileByName").
 		Describe("Replace a file").
@@ -142,6 +146,7 @@ var Group = endpoint.Register(endpoint.Define(
 			noStore503,
 		),
 	endpoint.Delete[DeleteInput, struct{}]("delete").
+		AdminOnly().
 		Fails("a name over 255 characters", DeleteInput{Name: long}).
 		Handle(Delete).
 		ID("DeleteFileByName").

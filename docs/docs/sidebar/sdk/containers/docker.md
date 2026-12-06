@@ -32,10 +32,11 @@ func (s *DockerService) List(
 
 List the containers of the host.
 
-Reads each container through gohai's docker collector, which runs docker ps and
-docker inspect. state limits the list to the running or the stopped ones. A host
-whose docker does not answer reports skipped. The environment of a container
-shows only the names of its variables: osapi never reads their values.
+Reads each container as root, in the read step containers, through gohai's
+docker collector, which runs docker ps and docker inspect: the agent is in no
+group that reaches docker. state limits the list to the running or the stopped
+ones. A host whose docker does not answer reports skipped. The environment of a
+container shows only the names of its variables: osapi never reads their values.
 
 It sends `GET /api/node/{hostname}/docker`, and needs the permission
 `docker:read`.

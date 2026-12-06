@@ -22,12 +22,8 @@ package exec
 
 import "context"
 
-// sudoProgram is the program that RunPrivilegedCmdFull runs a command
-// through; a test replaces it.
-var sudoProgram = "sudo"
-
-// RunPrivilegedCmdFull runs name with args as RunPrivilegedCmd does, through
-// sudo when privilege escalation is on, and gives the standard output, the
+// RunPrivilegedCmdFull runs name with args as RunPrivilegedCmd does, and
+// gives the standard output, the
 // standard error and the exit code apart. An exit code other than 0 is not
 // an error.
 //
@@ -39,10 +35,6 @@ func (e *Exec) RunPrivilegedCmdFull(
 	args []string,
 	stdin string,
 ) (string, string, int, error) {
-	if e.sudo {
-		args = sudoArgs(name, args)
-		name = sudoProgram
-	}
 	// runFull gives a result also with an error.
 	result, err := e.runFull(ctx, name, args, "", 0, stdin)
 

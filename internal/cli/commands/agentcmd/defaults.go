@@ -53,7 +53,8 @@ var Defaults = config.AgentConfig{
 	Metrics: config.MetricsServer{
 		Enabled: true, Host: "0.0.0.0", Port: 9091, TLS: config.ServerTLS{Enabled: true},
 	},
-	// The agent keeps its keys apart from the controller's and the NATS
-	// server's, which share /etc/osapi/pki on a host that runs each.
-	PKI: config.AgentPKI{KeyDir: "/etc/osapi/pki/agent"},
+	// The agent writes its keys under the state directory of its unit,
+	// apart from the controller's and the NATS server's. It only reads
+	// /etc/osapi.
+	PKI: config.AgentPKI{KeyDir: "/var/lib/osapi/agent/pki"},
 }

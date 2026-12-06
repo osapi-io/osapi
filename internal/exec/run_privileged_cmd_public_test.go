@@ -58,15 +58,13 @@ func (s *RunPrivilegedCmdPublicTestSuite) TearDownSubTest() {
 func (s *RunPrivilegedCmdPublicTestSuite) TestRunPrivilegedCmd() {
 	tests := []struct {
 		name         string
-		sudo         bool
 		command      string
 		args         []string
 		setupMock    func()
 		validateFunc func(string, error)
 	}{
 		{
-			name:    "without sudo runs command directly",
-			sudo:    false,
+			name:    "runs the command as the user of the process",
 			command: "echo",
 			args:    []string{"-n", "hello"},
 			setupMock: func() {
@@ -80,38 +78,7 @@ func (s *RunPrivilegedCmdPublicTestSuite) TestRunPrivilegedCmd() {
 			},
 		},
 		{
-			name:    "with sudo prepends sudo to args",
-			sudo:    true,
-			command: "echo",
-			args:    []string{"-n", "hello"},
-			setupMock: func() {
-				s.mockExecutor.EXPECT().
-					Execute(gomock.Any(), "sudo", []string{"-n", "echo", "-n", "hello"}, "").
-					Return("hello", nil)
-			},
-			validateFunc: func(output string, err error) {
-				s.NoError(err)
-				s.Equal("hello", output)
-			},
-		},
-		{
-			name:    "with sudo no args",
-			sudo:    true,
-			command: "systemctl",
-			args:    nil,
-			setupMock: func() {
-				s.mockExecutor.EXPECT().
-					Execute(gomock.Any(), "sudo", []string{"-n", "systemctl"}, "").
-					Return("", nil)
-			},
-			validateFunc: func(output string, err error) {
-				s.NoError(err)
-				s.Equal("", output)
-			},
-		},
-		{
 			name:    "executor error propagates",
-			sudo:    false,
 			command: "nonexistent",
 			args:    []string{},
 			setupMock: func() {
@@ -130,7 +97,7 @@ func (s *RunPrivilegedCmdPublicTestSuite) TestRunPrivilegedCmd() {
 		s.Run(tc.name, func() {
 			tc.setupMock()
 
-			em := exec.New(s.logger, tc.sudo)
+			em := exec.New(s.logger)
 			exec.SetExecutor(em, s.mockExecutor)
 
 			output, err := em.RunPrivilegedCmd(context.Background(), tc.command, tc.args)

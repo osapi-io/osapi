@@ -139,7 +139,7 @@ func (suite *RunCmdPublicTestSuite) TestRunCmd() {
 			ctx, cancel := ctxFunc()
 			defer cancel()
 
-			em := exec.New(suite.logger, false)
+			em := exec.New(suite.logger)
 
 			tc.validateFunc(em.RunCmd(ctx, tc.command, tc.args))
 		})

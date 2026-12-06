@@ -32,13 +32,13 @@ type ListInput struct {
 
 // GetInput is get's input: the container, by its name or its ID.
 type GetInput struct {
-	Name string `json:"name" validate:"required,container_id" doc:"The container's name or ID"`
+	Name string `json:"name" validate:"required,container_id,max=255" doc:"The container's name or ID"`
 }
 
 // CreateInput is create's input.
 type CreateInput struct {
-	Name      string                  `json:"name"                         validate:"required,container_id"         doc:"The container's name"                                                                  telemetry:"attr"`
-	Image     string                  `json:"image"                        validate:"required,image_ref"            doc:"The image to run, such as alpine:3.20; docker pulls it when the host does not have it"`
+	Name      string                  `json:"name"                         validate:"required,container_id,max=255" doc:"The container's name"                                                                  telemetry:"attr"`
+	Image     string                  `json:"image"                        validate:"required,image_ref,max=512"    doc:"The image to run, such as alpine:3.20; docker pulls it when the host does not have it"`
 	HostName  string                  `json:"container_hostname,omitempty" validate:"omitempty,dns_name,max=253"    doc:"The hostname inside the container"`
 	DNS       []string                `json:"dns,omitempty"                validate:"omitempty,dive,ip"             doc:"The DNS servers of the container"`
 	Command   []string                `json:"command,omitempty"            validate:"omitempty"                     doc:"The command, in place of the image's own"`
@@ -50,26 +50,26 @@ type CreateInput struct {
 
 // DeleteInput is delete's input.
 type DeleteInput struct {
-	Name string `json:"name" validate:"required,container_id" doc:"The container's name or ID"`
+	Name string `json:"name" validate:"required,container_id,max=255" doc:"The container's name or ID"`
 }
 
 // StartInput is start's input.
 type StartInput struct {
-	Name string `json:"name" validate:"required,container_id" doc:"The container's name or ID"`
+	Name string `json:"name" validate:"required,container_id,max=255" doc:"The container's name or ID"`
 }
 
 // StopInput is stop's input.
 type StopInput struct {
-	Name    string `json:"name"              validate:"required,container_id"   doc:"The container's name or ID"`
-	Timeout int    `json:"timeout,omitempty" validate:"omitempty,min=0,max=300" doc:"Seconds to wait before docker kills it; docker's default when 0"`
+	Name    string `json:"name"              validate:"required,container_id,max=255" doc:"The container's name or ID"`
+	Timeout int    `json:"timeout,omitempty" validate:"omitempty,min=0,max=300"       doc:"Seconds to wait before docker kills it; docker's default when 0"`
 }
 
 // ExecInput is exec's input.
 type ExecInput struct {
-	Name       string                  `json:"name"                  validate:"required,container_id"  doc:"The container's name or ID"`
-	Command    []string                `json:"command"               validate:"required,min=1"         doc:"The command and its arguments"`
-	Env        map[string]secret.Value `json:"env,omitempty"         validate:"omitempty"              doc:"Environment variables for the command"`
-	WorkingDir string                  `json:"working_dir,omitempty" validate:"omitempty,startswith=/" doc:"The directory the command runs in"`
+	Name       string                  `json:"name"                  validate:"required,container_id,max=255" doc:"The container's name or ID"`
+	Command    []string                `json:"command"               validate:"required,min=1"                doc:"The command and its arguments"`
+	Env        map[string]secret.Value `json:"env,omitempty"         validate:"omitempty"                     doc:"Environment variables for the command"`
+	WorkingDir string                  `json:"working_dir,omitempty" validate:"omitempty,startswith=/"        doc:"The directory the command runs in"`
 }
 
 // Entry is one container, as list and get answer it.

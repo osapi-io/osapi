@@ -174,6 +174,9 @@ type requirement struct {
 	// fn is the Go function of one of its methods, such as Update, for the
 	// example call in the provider's comment.
 	fn string
+	// root is true for a behavior that reaches root, so that a write of the
+	// new behavior that uses it is admin only.
+	root bool
 }
 
 // resolveRequires finds each named behavior in the registry. A name that is
@@ -206,6 +209,7 @@ func resolveRequires(
 			path: fn[:dot],
 			pkg:  fn[slash:dot],
 			fn:   fn[dot+1:],
+			root: b.ReachesRoot(),
 		})
 	}
 

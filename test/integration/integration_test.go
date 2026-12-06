@@ -27,15 +27,18 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -164,15 +167,12 @@ func runSuite(
 		clientName(),
 	)
 
-	serverCmd = exec.Command(binaryPath, "start", "-f", configPath)
-	serverCmd.Env = serverEnv()
-	serverCmd.Stdout = os.Stdout
-	serverCmd.Stderr = os.Stderr
-	if err := serverCmd.Start(); err != nil {
+	err = startServer()
+	defer stopServer()
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "start server: %v\n", err)
 		return 1
 	}
-	defer stopServer()
 
 	if err := waitForReady(15 * time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "wait for ready: %v\n", err)
@@ -186,15 +186,32 @@ func runSuite(
 	}
 	defer proxy.Close()
 
+	// As root, the agent runs under its real units, which the suite
+	// installs now and removes at the end.
+	defer stopServiceAgent()
+	if err := startServiceAgent(); err != nil {
+		fmt.Fprintf(os.Stderr, "install the agent: %v\n", err)
+		printAgentJournal()
+
+		return 1
+	}
+
 	// The controller is ready before the agent's first heartbeat. A suite
 	// that runs first then finds no agent (#806). A failed first heartbeat
 	// is written again after the 10s heartbeat interval.
 	if err := waitForAgent(30 * time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "wait for agent: %v\n", err)
+		printAgentJournal()
+
 		return 1
 	}
 
-	return finish(runPrepared(m))
+	code := finish(runPrepared(m))
+	if code != 0 {
+		printAgentJournal()
+	}
+
+	return code
 }
 
 // finish is code, or 1 when the SDK's report or the spec proxy found a
@@ -252,10 +269,11 @@ func serverEnv() []string {
 		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_AGENT_NATS_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=%s", token),
-		// PKI is always on: the controller and the agent keep their keys in
-		// the suite's directory, not in /etc/osapi/pki.
+		// PKI is always on: the controller keeps its keys in the suite's
+		// directory. The agent keeps its keys there too, or, under its
+		// real units as root, in the key directory that the install made.
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "controller")),
-		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "agent")),
+		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
 	)
 }
 
@@ -285,7 +303,7 @@ func hostEnv() []string {
 		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "controller")),
-		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", filepath.Join(tempDir, "pki", "agent")),
+		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
 	}
 }
 
@@ -390,9 +408,11 @@ func waitForAgent(
 }
 
 func stopServer() {
-	if serverCmd != nil && serverCmd.Process != nil {
-		_ = serverCmd.Process.Kill()
-		_ = serverCmd.Wait()
+	for _, c := range []*exec.Cmd{serverCmd, controllerCmd, natsCmd} {
+		if c != nil && c.Process != nil {
+			_ = c.Process.Kill()
+			_ = c.Wait()
+		}
 	}
 }
 
@@ -480,22 +500,47 @@ func skipWriteOp(
 // runPrepared runs the tests on a target that prepare made ready, when the
 // write examples run, and puts back what prepare changed after them. A
 // prepare that fails stops the run: each test would fail for what is
-// missing, not for what it tests.
+// missing, not for what it tests. The target is put back on each way that
+// the run ends: the end of the tests, SIGINT or SIGTERM, and a minute before
+// the -timeout of go test, which ends the process with no defer.
 func runPrepared(
 	m *testing.M,
 ) int {
 	if !prepareWrites() {
 		return m.Run()
 	}
+	var once sync.Once
+	var putErr error
+	putBack := func() { once.Do(func() { putErr = unprepare() }) }
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	go func() {
+		if sig, ok := <-signals; ok {
+			fmt.Fprintf(os.Stderr, "%v: put back the target\n", sig)
+			putBack()
+			os.Exit(1)
+		}
+	}()
+	if f := flag.Lookup("test.timeout"); f != nil {
+		if d, err := time.ParseDuration(f.Value.String()); err == nil && d > 2*time.Minute {
+			t := time.AfterFunc(d-time.Minute, func() {
+				fmt.Fprintln(os.Stderr, "the -timeout is near: put back the target")
+				putBack()
+			})
+			defer t.Stop()
+		}
+	}
 	if err := prepare(); err != nil {
 		fmt.Fprintf(os.Stderr, "prepare the target: %v\n", err)
-		_ = unprepare()
+		putBack()
 
 		return 1
 	}
 	code := m.Run()
-	if err := unprepare(); err != nil {
-		fmt.Fprintf(os.Stderr, "put back the target: %v\n", err)
+	putBack()
+	if putErr != nil {
+		fmt.Fprintf(os.Stderr, "put back the target: %v\n", putErr)
 		code = 1
 	}
 

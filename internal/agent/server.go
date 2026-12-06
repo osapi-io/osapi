@@ -28,6 +28,8 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -76,16 +78,10 @@ func (a *Agent) Start() error {
 
 	a.refreshPrograms()
 
-	// A ping needs the agent's group in net.ipv4.ping_group_range, whatever
-	// the privileges of the agent, so this runs on each start.
-	if problem := PingProblem(a.ctx, pingSources()); problem != "" {
-		a.logger.Warn("a ping from this agent fails", slog.String("error", problem))
-	}
-
-	// Run preflight checks when privilege escalation is enabled.
-	pe := a.appConfig.Agent.PrivilegeEscalation
-	if pe.Enabled {
-		results, ok := RunPreflight(a.ctx, a.logger, a.execManager, detectFn())
+	// The agent has no path to root but the root broker.
+	{
+		results, ok := RunPreflight(a.ctx,
+			privileged.NewClient(behavior.PlatformName(detectFn())), detectFn())
 		for _, r := range results {
 			if r.Passed {
 				continue

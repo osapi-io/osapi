@@ -26,4 +26,6 @@ export interface UserAccount {
   status: RowStatus;
   /** Its numeric user ID */
   uid?: number;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

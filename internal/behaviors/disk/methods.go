@@ -20,7 +20,11 @@
 
 package disk
 
-import "context"
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+)
 
 // Get is the usage of each local filesystem of the host.
 func Get(
@@ -29,9 +33,10 @@ func Get(
 	_ GetInput,
 ) (Entry, error) {
 	disks, err := p.Disks(ctx)
+	warnings, err := behavior.Split(err)
 	if err != nil {
 		return Entry{}, err
 	}
 
-	return Entry{Disks: disks}, nil
+	return Entry{Disks: disks, Warnings: warnings}, nil
 }

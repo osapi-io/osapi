@@ -13,30 +13,32 @@ examples make.
 
 ## Behavior
 
-|             |                                        |
-| ----------- | -------------------------------------- |
-| Name        | password                               |
-| Description | The password of a user                 |
-| Placement   | node                                   |
-| Of          | user                                   |
-| Area        | security                               |
-| Internal    | no                                     |
-| API         | yes                                    |
-| CLI         | yes                                    |
-| Next        | no                                     |
-| Platforms   | debian                                 |
-| Sudo        | none                                   |
-| Runs        | none                                   |
-| Writes      | none                                   |
-| Keeps state | no                                     |
-| Uses        | [user](../../../security/user/user.md) |
-| Used by     | none                                   |
+|                 |                                        |
+| --------------- | -------------------------------------- |
+| Name            | password                               |
+| Description     | The password of a user                 |
+| Placement       | node                                   |
+| Of              | user                                   |
+| Area            | security                               |
+| Internal        | no                                     |
+| API             | yes                                    |
+| CLI             | yes                                    |
+| Next            | no                                     |
+| Platforms       | debian                                 |
+| Root            | none                                   |
+| Privileged      | none                                   |
+| Root equivalent | yes                                    |
+| Runs            | none                                   |
+| Writes          | none                                   |
+| Keeps state     | no                                     |
+| Uses            | [user](../../../security/user/user.md) |
+| Used by         | none                                   |
 
 ### Methods (1)
 
-| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION | DESCRIPTION                |
-| ------------------------ | ----- | ---- | ------------------------------------------------------------- | ---------- | -------------------------- |
-| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/user/&#123;name&#125;/password | user:write | Set the password of a user |
+| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION | ADMIN ONLY | DESCRIPTION                |
+| ------------------------ | ----- | ---- | ------------------------------------------------------------- | ---------- | ---------- | -------------------------- |
+| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/user/&#123;name&#125;/password | user:write | yes        | Set the password of a user |
 
 ### Types (1)
 
@@ -53,25 +55,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.password.&lt;method&gt;                                                                                |
-| Child spans     | behavior.user.&lt;method&gt;, exec chpasswd, exec useradd, exec userdel, exec usermod, exec id, exec dscl       |
+| Child spans     | behavior.user.&lt;method&gt;, exec id, exec dscl                                                                |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (update)                                                                                                   |
 
 ## Method update
 
-|             |                                                                                                                                                                                                                                                                                                                                     |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                                                                                                                                                                                                              |
-| Verb        | write                                                                                                                                                                                                                                                                                                                               |
-| Description | Set the password of a user                                                                                                                                                                                                                                                                                                          |
-| Detail      | Sets the password with chpasswd -e, from its hash on standard input. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                 |
-| Route       | /api/node/&#123;hostname&#125;/user/&#123;name&#125;/password                                                                                                                                                                                                                                                                       |
-| Permission  | user:write                                                                                                                                                                                                                                                                                                                          |
-| Command     | [osapi client node user password update](../../../../../usage/cli/client/node/user/password/update.md)                                                                                                                                                                                                                              |
-| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                         |
-| Output type | Result                                                                                                                                                                                                                                                                                                                              |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Description | Set the password of a user                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Detail      | Sets the password with chpasswd -e, from its hash on standard input, in the privileged step password of the user behavior, which runs as root. The step refuses the user root and each user whose ID is 0. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/user/&#123;name&#125;/password                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Permission  | user:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Command     | [osapi client node user password update](../../../../../usage/cli/client/node/user/password/update.md)                                                                                                                                                                                                                                                                                                                                                                    |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### Input (3)
 

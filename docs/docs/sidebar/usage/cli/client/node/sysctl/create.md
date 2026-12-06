@@ -3,10 +3,13 @@
 Manage a kernel parameter and apply it.
 
 Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to
-behaviors.sysctl.dir, /etc/sysctl.d by default, and applies it with sysctl -p.
-It fails when sysctl -p fails, because the value is not set. A second run with
-the same value changes nothing and reports changed: false. If the kernel has a
-different value, for example after a failed apply, it applies the value again.
+behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root
+does both, in the privileged steps of sysctl, which refuse the parameters that
+make the kernel run a program as root, such as kernel.core_pattern. To set a
+kernel parameter is root equivalent. It fails when sysctl -w fails, because the
+value is not set. A second run with the same value changes nothing and reports
+changed: false. If the kernel has a different value, for example after a failed
+apply, it applies the value again.
 
 ```bash
 osapi client node sysctl create [flags]
@@ -65,20 +68,21 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example               | On the host                                                                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Turn on IP forwarding | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -p /etc/sysctl.d/osapi-net.ipv4.ip_forward.conf` |
+| Example               | On the host                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Turn on IP forwarding | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -w net.ipv4.ip_forward=1` |
 
 The command fails in these cases:
 
-| Call                               | Flags                                                 | Fails with              |
-| ---------------------------------- | ----------------------------------------------------- | ----------------------- |
-| No key                             | `--value 1`                                           | key must not be empty   |
-| A key that is not a parameter name | `--key ../etc/passwd --value 1`                       | invalid sysctl key      |
-| A key that would read as a flag    | `--key -w --value 1`                                  | invalid sysctl key      |
-| A key that would be a hidden file  | `--key .hidden --value 1`                             | invalid sysctl key      |
-| No value                           | `--key vm.swappiness`                                 | value must not be empty |
-| A value on two lines               | `--key vm.swappiness --value $'10\nkernel.panic = 0'` | line breaks             |
+| Call                                                    | Flags                                                 | Fails with                    |
+| ------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| No key                                                  | `--value 1`                                           | key must not be empty         |
+| A key that is not a parameter name                      | `--key ../etc/passwd --value 1`                       | invalid sysctl key            |
+| A key that would read as a flag                         | `--key -w --value 1`                                  | invalid sysctl key            |
+| A key that would be a hidden file                       | `--key .hidden --value 1`                             | invalid sysctl key            |
+| No value                                                | `--key vm.swappiness`                                 | value must not be empty       |
+| A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'` | line breaks                   |
+| A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`              | refuses this kernel parameter |
 
 ## Permission
 

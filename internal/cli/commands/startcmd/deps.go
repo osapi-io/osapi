@@ -26,9 +26,11 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 )
 
-// Deps is what start uses: what each of the three components uses alone.
+// Deps is what start uses: what each of the three components uses alone,
+// and the user ID that runs it.
 type Deps struct {
 	NATS       natsserver.Deps
 	Controller controllercmd.Deps
 	Agent      agentcmd.Deps
+	EUID       func() int
 }

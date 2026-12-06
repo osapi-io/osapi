@@ -43,11 +43,22 @@ type Step struct {
 	DurationMS int64 `json:"duration_ms"`
 	// Steps are the calls that the step made.
 	Steps []Step `json:"steps,omitempty"`
+	// Root marks a call or a privileged step that the root broker ran for
+	// the method above it. Behavior is then the behavior that declares it,
+	// and Method the name of the step or the program of the call.
+	Root bool `json:"root,omitempty"`
+	// Requester is the behavior whose method asked the broker, for a root
+	// step.
+	Requester string `json:"requester,omitempty"`
+	// Target is what a root step acted on: the arguments of a call, or the
+	// input of a step, with the length of a secret in place of its value.
+	Target string `json:"target,omitempty"`
 }
 
 // FormatSteps is steps on one line: netplan update (changed) → managedfile
 // update (changed), with the calls of a step that called more than one in
-// parentheses, and a step that failed marked failed.
+// parentheses, a step that failed marked failed, and a step that the root
+// broker ran as root: write /etc/netplan/60-osapi.yaml.
 func FormatSteps(
 	steps []Step,
 ) string {
@@ -67,6 +78,9 @@ func formatStep(
 	s Step,
 ) string {
 	line := s.Behavior + " " + s.Method
+	if s.Root {
+		line = strings.TrimSpace("root: " + s.Method + " " + s.Target)
+	}
 	switch {
 	case s.Error != "":
 		line += " (failed)"

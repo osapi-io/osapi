@@ -39,7 +39,7 @@ const (
 
 // Behavior is the managedfile definition.
 var Behavior = behavior.Register(behavior.Define(
-	"managedfile", "Files osapi writes on a host and keeps a record of",
+	Name, "Files osapi writes on a host and keeps a record of",
 	behavior.Title("Managed file"),
 	behavior.Node,
 	behavior.Internal,
@@ -47,11 +47,13 @@ var Behavior = behavior.Register(behavior.Define(
 	// The file writes are the same on each Linux family, so certificate can
 	// write a CA on RHEL and Fedora too.
 	behavior.Platform(behavior.PlatformLinux, newDebian),
-	// macOS writes and records files the same way, and reads the owner
-	// with BSD stat.
+	// macOS writes and records files the same way.
 	behavior.Platform(behavior.PlatformDarwin, newDarwin),
-	behavior.Sudo("chown"),
-	behavior.Runs("stat"),
+	// Root writes the file, through these steps. A behavior that requires
+	// managedfile declares its own, held to its own paths, and writes
+	// through them with Through. These hold each path, so they are root
+	// equivalent.
+	behavior.Options(Steps(true, "*")...),
 	// It writes the path its caller names. Each behavior that requires it
 	// declares the paths it writes through it.
 	behavior.Writes("*"),
@@ -94,10 +96,9 @@ var Behavior = behavior.Register(behavior.Define(
 			},
 			Result{Path: token, Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
-			behavior.Prints("stat -c %U:%G -- "+token, "osapi:osapi"),
-			behavior.PrintsAfter("chown -- root:root "+token, "stat -c %U:%G -- "+token, "root:root"),
+			behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
+			behavior.Exists("/etc/group", "root:x:0:\n"),
 			behavior.Wrote(token, "s3cret\n"),
-			behavior.Ran("chown", "--", "root:root", token),
 		).
 		Example("A secret only root reads, on a Mac",
 			UpdateInput{
@@ -106,10 +107,10 @@ var Behavior = behavior.Register(behavior.Define(
 			},
 			Result{Path: token, Changed: true},
 			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints("stat -f %Su:%Sg -- "+token, "osapi:staff"),
-			behavior.PrintsAfter("chown -- root:wheel "+token, "stat -f %Su:%Sg -- "+token, "root:wheel"),
+			behavior.Prints("dscl . -list /Users UniqueID", "root 0\n"),
+			behavior.Prints("dscl . -list /Users PrimaryGroupID", "root 0\n"),
+			behavior.Prints("dscl . -list /Groups PrimaryGroupID", "wheel 0\n"),
 			behavior.Wrote(token, "s3cret\n"),
-			behavior.Ran("chown", "--", "root:wheel", token),
 		).
 		Fails("A mode that is not octal",
 			UpdateInput{Path: path, Content: "on\n", Mode: "rw-------"}, "invalid mode").

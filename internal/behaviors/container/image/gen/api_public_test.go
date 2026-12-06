@@ -260,7 +260,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.pull",
@@ -277,7 +277,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/_all/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"image.pull",
@@ -296,7 +296,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.pull",
@@ -313,7 +313,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.pull",
@@ -330,7 +330,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.pull",
@@ -347,7 +347,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.pull",
@@ -362,7 +362,7 @@ func (s *APIPublicTestSuite) TestPull() {
 				Path:   "/api/node/_all/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"image.pull",
@@ -384,7 +384,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/nowhere/image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -394,7 +394,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node//image/pull",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -404,7 +404,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -414,7 +414,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -424,7 +424,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -434,7 +434,7 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":"--all-tags"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -444,7 +444,17 @@ func (s *APIPublicTestSuite) TestPullValidationHTTP() {
 				Path:   "/api/node/server1/image/pull",
 				Body:   `{"image":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an image longer than 512 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/image/pull",
+				Body:   `{"image":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -484,6 +494,16 @@ func (s *APIPublicTestSuite) TestPullRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/image/pull",
+				Body:   `{"image":"alpine:3.20"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -514,7 +534,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -531,7 +551,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"image.delete",
@@ -550,7 +570,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -567,7 +587,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"image.delete",
@@ -586,7 +606,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -603,7 +623,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -620,7 +640,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -637,7 +657,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -652,7 +672,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"image.delete",
@@ -667,7 +687,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"image.delete",
@@ -689,7 +709,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -699,7 +719,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//image/alpine:3.20",
 				Body:   `{"image":"alpine:3.20"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -709,7 +729,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -719,7 +739,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/image/alpine:3.20",
 				Body:   `{"force":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -729,7 +749,17 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/image/-f",
 				Body:   `{"image":"-f"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an image longer than 512 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/image/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				Body:   `{"image":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -766,6 +796,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"image":"alpine:3.20"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/image/alpine:3.20",
+				Body:   `{"image":"alpine:3.20"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

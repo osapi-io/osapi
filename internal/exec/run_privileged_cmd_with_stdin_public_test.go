@@ -58,7 +58,6 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TearDownSubTest() {
 func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin() {
 	tests := []struct {
 		name    string
-		sudo    bool
 		command string
 		args    []string
 		stdin   string
@@ -68,8 +67,7 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin
 		validateFunc func(string, error)
 	}{
 		{
-			name:    "without sudo passes stdin to the command",
-			sudo:    false,
+			name:    "passes stdin to the command",
 			command: "chpasswd",
 			args:    nil,
 			stdin:   "john:secret\n",
@@ -84,24 +82,7 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin
 			},
 		},
 		{
-			name:    "with sudo prepends sudo and keeps stdin out of args",
-			sudo:    true,
-			command: "chpasswd",
-			args:    nil,
-			stdin:   "john:secret\n",
-			setupMock: func() {
-				s.mockExecutor.EXPECT().
-					ExecuteWithStdin(gomock.Any(), "sudo", []string{"-n", "chpasswd"}, "", "john:secret\n").
-					Return("", nil)
-			},
-			validateFunc: func(output string, err error) {
-				s.NoError(err)
-				s.Equal("", output)
-			},
-		},
-		{
 			name:    "executor error propagates",
-			sudo:    false,
 			command: "chpasswd",
 			args:    nil,
 			stdin:   "john:secret\n",
@@ -117,7 +98,6 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin
 		},
 		{
 			name:    "default executor writes stdin to the real command",
-			sudo:    false,
 			command: "cat",
 			args:    nil,
 			stdin:   "it's; $(not) `a` shell\n",
@@ -130,7 +110,7 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			em := exec.New(s.logger, tc.sudo)
+			em := exec.New(s.logger)
 			if tc.setupMock != nil {
 				tc.setupMock()
 				exec.SetExecutor(em, s.mockExecutor)

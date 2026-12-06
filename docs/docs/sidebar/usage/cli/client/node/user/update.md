@@ -4,7 +4,9 @@ Change a user.
 
 Changes what the input gives and the user does not have already, with usermod:
 its shell, its home, which usermod moves the files to, its groups, which replace
-the groups it has, and whether it is locked. The same values report changed:
+the groups it has, and whether it is locked. A privileged step runs usermod as
+root, and refuses the user root, each user whose ID is 0, a group that gives
+root to its members and a home outside /home. The same values report changed:
 false. A user that the host does not have is not found. It runs on the Debian
 family only, and elsewhere reports skipped.
 
@@ -22,7 +24,7 @@ osapi client node user update --target web-01 --name osapitest --shell /bin/bash
 osapi client node user update --target web-01 --name osapitest --shell /bin/bash
 
 # Move the home, set the groups and lock it
-osapi client node user update --target web-01 --name osapitest --home /home/osapitest2 --groups root --lock locked
+osapi client node user update --target web-01 --name osapitest --home /home/osapitest2 --groups users --lock locked
 
 # Unlock it
 osapi client node user update --target web-01 --name osapitest --lock unlocked
@@ -117,7 +119,7 @@ With `--json`, the API's response:
 Move the home, set the groups and lock it, on one host:
 
 ```ansi
-$ osapi client node user update --target web-01 --name osapitest --home /home/osapitest2 --groups root --lock locked
+$ osapi client node user update --target web-01 --name osapitest --home /home/osapitest2 --groups users --lock locked
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -128,7 +130,7 @@ $ osapi client node user update --target web-01 --name osapitest --home /home/os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node user update --target _all --name osapitest --home /home/osapitest2 --groups root --lock locked
+$ osapi client node user update --target _all --name osapitest --home /home/osapitest2 --groups users --lock locked
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -200,26 +202,30 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                   | On the host                                                   |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| Set the shell                             | runs `usermod -s /bin/bash -- osapitest`                      |
-| Move the home, set the groups and lock it | runs `usermod -d /home/osapitest2 -m -G root -L -- osapitest` |
-| Unlock it                                 | runs `usermod -U -- osapitest`                                |
+| Example                                   | On the host                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Set the shell                             | runs `osapi agent privileged run user change`; runs `usermod -s /bin/bash -- osapitest`                       |
+| Move the home, set the groups and lock it | runs `osapi agent privileged run user change`; runs `usermod -d /home/osapitest2 -m -G users -L -- osapitest` |
+| Unlock it                                 | runs `osapi agent privileged run user change`; runs `usermod -U -- osapitest`                                 |
 
 The command fails in these cases:
 
-| Call                                  | Flags                                                     | Fails with   |
-| ------------------------------------- | --------------------------------------------------------- | ------------ |
-| A user that the host does not have    | `--name nobody`                                           | not found    |
-| A name that is an option              | `--name -r`                                               | account_name |
-| A name longer than 32 characters      | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                | max          |
-| A shell that is not absolute          | `--name alice --shell bash`                               | startswith   |
-| A shell with a line break             | `--name alice --shell $'/bin/a\nb'`                       | no_linebreak |
-| A home that is not absolute           | `--name alice --home home`                                | startswith   |
-| A home with a line break              | `--name alice --home $'/home/a\nb'`                       | no_linebreak |
-| A group that is an option             | `--name alice --groups -r`                                | account_name |
-| A group longer than 32 characters     | `--name alice --groups aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
-| A lock that is not locked or unlocked | `--name alice --lock maybe`                               | enum         |
+| Call                                   | Flags                                                     | Fails with     |
+| -------------------------------------- | --------------------------------------------------------- | -------------- |
+| A user that the host does not have     | `--name nobody`                                           | not found      |
+| A name that is an option               | `--name -r`                                               | account_name   |
+| A name longer than 32 characters       | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                | max            |
+| A shell that is not absolute           | `--name alice --shell bash`                               | startswith     |
+| A shell with a line break              | `--name alice --shell $'/bin/a\nb'`                       | no_linebreak   |
+| A home that is not absolute            | `--name alice --home home`                                | startswith     |
+| A home with a line break               | `--name alice --home $'/home/a\nb'`                       | no_linebreak   |
+| A group that is an option              | `--name alice --groups -r`                                | account_name   |
+| A group longer than 32 characters      | `--name alice --groups aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max            |
+| A lock that is not locked or unlocked  | `--name alice --lock maybe`                               | enum           |
+| The user root                          | `--name root --shell /bin/sh`                             | refuses        |
+| A user whose ID is 0                   | `--name toor --shell /bin/bash`                           | refuses        |
+| A group that gives root to its members | `--name alice --groups docker`                            | refuses        |
+| A home outside /home                   | `--name alice --home /srv/alice`                          | does not match |
 
 ## Permission
 

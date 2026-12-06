@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
-import { hostSteps, stepRows } from "@/lib/steps";
+import { hostSteps, stepLabel, stepRows } from "@/lib/steps";
 
 // A dns update on two hosts: web-01 changed netplan and its file, and
 // web-02 failed in managedfile. db-01 answered with no steps.
@@ -105,5 +105,29 @@ describe("stepRows", () => {
       [2, "c"],
       [1, "d"],
     ]);
+  });
+
+  test("labels a method as behavior.method and root work as root:", () => {
+    const cases: [Parameters<typeof stepLabel>[0], string][] = [
+      [{ behavior: "dns", method: "update", duration_ms: 1 }, "dns.update"],
+      [
+        {
+          behavior: "managedfile",
+          method: "write",
+          root: true,
+          requester: "dns",
+          target: "path=/etc/netplan/60-osapi.yaml",
+          duration_ms: 1,
+        },
+        "root: write path=/etc/netplan/60-osapi.yaml",
+      ],
+      [
+        { behavior: "netplan", method: "netplan", root: true, duration_ms: 1 },
+        "root: netplan",
+      ],
+    ];
+    for (const [step, want] of cases) {
+      expect(stepLabel(step)).toBe(want);
+    }
   });
 });

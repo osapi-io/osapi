@@ -27,8 +27,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/avfs/avfs"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
@@ -42,7 +40,7 @@ type linux struct {
 	facts    func() map[string]any
 	objects  object.Provider
 	files    managedfile.Provider
-	fs       avfs.VFS
+	h        host.Host
 	hostname string
 }
 
@@ -52,9 +50,13 @@ func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	return &linux{
-		objects:  host.Require[object.Provider](h, object.Behavior),
-		files:    host.Require[managedfile.Provider](h, managedfile.Behavior),
-		fs:       h.FS,
+		objects: host.Require[object.Provider](h, object.Behavior),
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"file",
+		),
+		h:        h,
 		hostname: h.Hostname,
 		facts:    h.Facts,
 	}, nil
@@ -128,15 +130,16 @@ func (l *linux) Undeploy(
 }
 
 // Status compares the file on the host with the record that managedfile
-// keeps of what osapi wrote. A directory is refused: osapi deploys files.
+// keeps of what osapi wrote. It reads the file only at a path that osapi
+// deployed: the sum step reads as root, and file get is a read that an
+// operator can call, so the hash of a file that osapi did not deploy, such
+// as /etc/shadow, never leaves the host. Nor does whether a path that osapi
+// did not deploy is a directory: it reads the record first. A deployed path
+// that is now a directory is refused: osapi deploys files.
 func (l *linux) Status(
 	ctx context.Context,
 	path string,
 ) (Status, error) {
-	if info, err := l.fs.Stat(path); err == nil && info.IsDir() {
-		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
-	}
-
 	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, l.files,
 		managedfile.GetInput{Path: path})
 	switch {
@@ -144,29 +147,28 @@ func (l *linux) Status(
 		return Status{Path: path, State: Unmanaged}, nil
 	case err != nil:
 		return Status{}, err
-	case record.PendingJob != "":
-		// A change that waits for the controller's confirm is not a drift:
-		// the file holds the pending version, or is gone for a removal.
-		st := Status{Path: path, State: Pending}
-		if data, err := l.fs.ReadFile(path); err == nil {
-			st.SHA256 = checksum(data)
-		}
-
-		return st, nil
 	case record.Undeployed:
 		return Status{Path: path, State: Unmanaged}, nil
 	}
 
-	data, err := l.fs.ReadFile(path)
+	now, err := l.read(ctx, path)
 	if err != nil {
-		return Status{Path: path, State: Missing}, nil
+		return Status{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	sum := checksum(data)
-	if sum == record.SHA256 {
-		return Status{Path: path, State: InSync, SHA256: sum}, nil
+	switch {
+	case now.Dir:
+		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
+	case record.PendingJob != "":
+		// A change that waits for the controller's confirm is not a drift:
+		// the file holds the pending version, or is gone for a removal.
+		return Status{Path: path, State: Pending, SHA256: now.SHA256}, nil
+	case !now.Exists:
+		return Status{Path: path, State: Missing}, nil
+	case now.SHA256 == record.SHA256:
+		return Status{Path: path, State: InSync, SHA256: now.SHA256}, nil
 	}
 
-	return Status{Path: path, State: Drifted, SHA256: sum}, nil
+	return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
 }
 
 // factsNow are the agent's facts now, or none when the host gives none.

@@ -13,42 +13,44 @@ examples make.
 
 ## Behavior
 
-|             |                                                 |
-| ----------- | ----------------------------------------------- |
-| Name        | route                                           |
-| Description | The routes of an interface                      |
-| Placement   | node                                            |
-| Of          | interface                                       |
-| Area        | networking                                      |
-| Internal    | no                                              |
-| API         | yes                                             |
-| CLI         | yes                                             |
-| Next        | no                                              |
-| Platforms   | debian, linux, darwin                           |
-| Sudo        | none                                            |
-| Runs        | none                                            |
-| Writes      | /etc/netplan/osapi-\*-routes.yaml               |
-| Keeps state | no                                              |
-| Uses        | [netplan](../../../internal/netplan/netplan.md) |
-| Used by     | none                                            |
+|                 |                                                 |
+| --------------- | ----------------------------------------------- |
+| Name            | route                                           |
+| Description     | The routes of an interface                      |
+| Placement       | node                                            |
+| Of              | interface                                       |
+| Area            | networking                                      |
+| Internal        | no                                              |
+| API             | yes                                             |
+| CLI             | yes                                             |
+| Next            | no                                              |
+| Platforms       | debian, linux, darwin                           |
+| Root            | none                                            |
+| Privileged      | none                                            |
+| Root equivalent | no                                              |
+| Runs            | none                                            |
+| Writes          | /etc/netplan/osapi-\*-routes.yaml               |
+| Keeps state     | no                                              |
+| Uses            | [netplan](../../../internal/netplan/netplan.md) |
+| Used by         | none                                            |
 
 ### Methods (4)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                           | PERMISSION      | DESCRIPTION                                 |
-| ------------------------ | ----- | ------ | --------------------------------------------------------------- | --------------- | ------------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:read  | List the routes of an interface             |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | Add a static route to an interface          |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | Change the gateway or the metric of a route |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | Drop a route that osapi wrote               |
+| NAME                     | VERB  | HTTP   | ROUTE                                                           | PERMISSION      | ADMIN ONLY | DESCRIPTION                                 |
+| ------------------------ | ----- | ------ | --------------------------------------------------------------- | --------------- | ---------- | ------------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:read  | no         | List the routes of an interface             |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | yes        | Add a static route to an interface          |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | yes        | Change the gateway or the metric of a route |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route | interface:write | yes        | Drop a route that osapi wrote               |
 
 ### Types (4)
 
-| NAME                     | INPUT                                                                        | OUTPUT                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [list](#method-list)     | ListInput &#123; name\* &#125;                                               | \[]Entry &#123; destination, gateway, interface, family, metric, proto, scope &#125; |
-| [create](#method-create) | CreateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                            |
-| [update](#method-update) | UpdateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                            |
-| [delete](#method-delete) | DeleteInput &#123; name\*, destination\*, rescue_after &#125;                | Result &#123; destination, changed &#125;                                            |
+| NAME                     | INPUT                                                                        | OUTPUT                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [list](#method-list)     | ListInput &#123; name\* &#125;                                               | \[]Entry &#123; destination, gateway, interface, family, metric, proto, scope, warnings &#125; |
+| [create](#method-create) | CreateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                                      |
+| [update](#method-update) | UpdateInput &#123; name\*, destination\*, via\*, metric, rescue_after &#125; | Result &#123; destination, changed &#125;                                                      |
+| [delete](#method-delete) | DeleteInput &#123; name\*, destination\*, rescue_after &#125;                | Result &#123; destination, changed &#125;                                                      |
 
 ### Settings (0)
 
@@ -56,13 +58,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                                                      |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                          |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                    |
-| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                                                          |
+|                 |                                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                               |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                   |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                             |
+| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                                   |
 
 ## Method list
 
@@ -85,7 +87,7 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
 
-### Output (7)
+### Output (8)
 
 | FIELD       | TYPE    | DESCRIPTION                                                               |
 | ----------- | ------- | ------------------------------------------------------------------------- |
@@ -96,6 +98,7 @@ None. Declare them with behavior.Config.
 | metric      | integer | The metric; 0 when the kernel gives none                                  |
 | proto       | string  | Where the route came from, such as kernel, dhcp or static; empty on macOS |
 | scope       | string  | The scope, such as link; empty for a global route                         |
+| warnings    | array   | The parts of the read that failed, when the host was read in part         |
 
 ### Examples (3)
 

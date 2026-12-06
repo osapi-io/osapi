@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"os"
 	osexec "os/exec"
+	"os/user"
 	"sync"
 	"time"
 
@@ -53,6 +54,7 @@ import (
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider"
 	diskProv "github.com/osapi-io/osapi/internal/provider/node/disk"
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
@@ -448,22 +450,31 @@ func SetAgentHostname(
 	a.setHostname(hostname)
 }
 
-// SetProcStatusPath overrides the procStatusPath for testing.
-func SetProcStatusPath(
-	p string,
+// SetLookupGroupID overrides how preflight names a group.
+func SetLookupGroupID(
+	fn func(string) (*user.Group, error),
 ) {
-	procStatusPath = p
+	lookupGroupID = fn
 }
 
-// ResetProcStatusPath restores the default procStatusPath.
-func ResetProcStatusPath() {
-	procStatusPath = "/proc/self/status"
+// SetPreflightHost overrides the status file of the process, the user and
+// the enabled list that preflight reads.
+func SetPreflightHost(
+	status string,
+	current func() (*user.User, error),
+	enabled func() ([]string, error),
+) {
+	procSelfStatus, currentUser, readEnabled = status, current, enabled
 }
 
-func ExportCheckCapabilities(
-	logger *slog.Logger,
-) []PreflightResult {
-	return checkCapabilities(logger)
+// ResetPreflight restores what preflight reads from the host.
+func ResetPreflight() {
+	lookupGroupID = user.LookupGroupId
+	procSelfStatus = "/proc/self/status"
+	currentUser = user.Current
+	readEnabled = func() ([]string, error) {
+		return privileged.ReadEnabled(privileged.EnabledPath)
+	}
 }
 
 // --- Field accessors for Agent struct ---
@@ -710,7 +721,7 @@ func ExportProviders(
 	e := hostEnv{
 		log:             log,
 		fs:              memfs.New(),
-		exec:            exec.New(log, false),
+		exec:            exec.New(log),
 		platform:        plat,
 		container:       container,
 		hostname:        "test-host",
@@ -861,19 +872,6 @@ func ExportRecordOutcome(
 	requestType types.JobType,
 ) {
 	recordOutcome(span, response, requestType)
-}
-
-// SetPingSources overrides the sources that the start check reads
-// net.ipv4.ping_group_range through, for testing.
-func SetPingSources(
-	src source.Sources,
-) {
-	pingSources = func() source.Sources { return src }
-}
-
-// ResetPingSources restores the host as the sources of the start check.
-func ResetPingSources() {
-	pingSources = func() source.Sources { return source.Sources{} }
 }
 
 // SetProcessGroups overrides the groups of the agent for testing.

@@ -103,6 +103,17 @@ The rules:
   tagged before:"set" has a step to set it. Fix: Give the step the method's
   input type in and out, serve the behavior, give the plain secret the type
   secret.Value, and tag only the fields that the step fills before:"set".
+- `root`: Each program that the behavior runs as root is declared with
+  behavior.Root, behavior.RootOnPlatform or .Root on a method, with the exact
+  shape of its arguments, and follows the rule of the Root field of osapi dsl
+  behavior spec get. Each probe of the shape passes: the real command line
+  matches, and an extra argument, an option, a separator, a parent path, a
+  longer value and a changed literal do not. Fix: Give the exact arguments: a
+  string for a literal, behavior.OneOf for a list of values,
+  behavior.Class("\[a-z]", n, m) for a variable part, behavior.Arg to join
+  segments, and behavior.NoArgs for no argument. Run a program of the denylist,
+  or work whose arguments no shape holds, in a privileged step, or mark it
+  RootEquivalent(). Read osapi dsl behavior spec get --json, the Root field.
 - `readback`: Each write example that runs on the live host of the integration
   test says what a read of the behavior answers after it: behavior.Reads, or
   behavior.ReadsNone for an item that the example removed. A write whose result
@@ -181,8 +192,9 @@ checks these. Each failure ends with its fix:
 - `shell`: No input reaches a shell script. Fix: Run the program with its
   arguments, not through sh -c.
 - `runs`: Each program that the provider runs is declared. Fix: Add
-  behavior.Runs("program"), or behavior.Sudo("program") for a program run as
-  root.
+  behavior.Runs("program"), or behavior.Root("program", args...) with the exact
+  arguments for a program run as root. A read never runs a program as root: read
+  through gohai, as the agent, or through a read step.
 - `gohai`: A read runs each command through gohai: it reads the facts of the
   host with a gohai collector and h.Sources(), not with h.Exec. Fix: Read the
   fact with the gohai collector that has it, such as

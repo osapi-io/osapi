@@ -36,10 +36,12 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/netplan"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -112,7 +114,7 @@ func Setup(
 		log.Info("running on darwin")
 	}
 
-	execManager := exec.New(log, cfg.Agent.PrivilegeEscalation.Enabled)
+	execManager := exec.New(log)
 	hostname, _ := job.GetAgentHostname(cfg.Agent.Hostname)
 	e := hostEnv{
 		log:       log,
@@ -156,7 +158,14 @@ func Setup(
 	facts.agent = a
 	a.SetSubComponents(subComponents(cfg))
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
-	a.SetPending(rescue.New(fs, execManager), delay, e.fileState, e.fileStateBucket)
+	// The agent starts and stops the units of the rescue, which run as root,
+	// only through the broker, as calls of netplan.
+	rescueExec := host.RootExec(
+		execManager,
+		privileged.NewClient(behavior.PlatformName(e.platform)),
+		netplan.Behavior.Name,
+	)
+	a.SetPending(rescue.New(fs, rescueExec), delay, e.fileState, e.fileStateBucket)
 
 	return a, conn, nil
 }
@@ -290,7 +299,7 @@ func buildRegistry(
 	// Behaviors run beside the categories above.
 	// Each builds its own provider for this platform from what it declares.
 	// A behavior's provider reads the agent's facts as h.Facts.
-	behaviorProviders := BuildBehaviorProviders(host.Host{
+	h := host.Host{
 		Platform:  behavior.PlatformName(e.platform),
 		Container: e.container,
 		Hostname:  e.hostname,
@@ -305,7 +314,12 @@ func buildRegistry(
 		Objects:         e.objects,
 		Facts:           facts,
 		Now:             time.Now,
-	}, e.log)
+		ListenICMP:      host.ListenICMP,
+	}
+	// The root broker runs each declared call and each privileged step.
+	broker := privileged.NewClient(h.Platform)
+	h.Root, h.Escalator = broker, broker
+	behaviorProviders := BuildBehaviorProviders(h, e.log)
 	r.Register(job.CategoryBehavior, NewBehaviorProcessor(behaviorProviders, e.log))
 
 	return r

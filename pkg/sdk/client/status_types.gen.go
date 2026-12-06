@@ -11,6 +11,9 @@ type Entry struct {
 
 	// How long the host has run, in days, hours and minutes.
 	Uptime string `json:"uptime"`
+
+	// The parts of the read that failed, when the host was read in part.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // StatusEntry is the StatusEntry of the spec.

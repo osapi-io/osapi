@@ -34,6 +34,24 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A host whose groups the agent cannot read\" is run",
+			args: []string{"node", "user", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/user",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"A user that /etc/shadow does not list\" is run",
+			args: []string{"node", "user", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/user",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"A user\" is run",
 			args: []string{"node", "user", "get", "--target", "server1", "--name", "alice"},
 			want: commandtest.Request{
@@ -53,12 +71,12 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name:  "when the example \"Add a user with a shell, groups and a password\" is run",
-			args:  []string{"node", "user", "create", "--target", "server1", "--name", "osapitest", "--shell", "/bin/sh", "--groups", "root", "--password", "-"},
+			args:  []string{"node", "user", "create", "--target", "server1", "--name", "osapitest", "--shell", "/bin/sh", "--groups", "users", "--password", "-"},
 			stdin: "osapi-test-password",
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/user",
-				Body:   "{\"name\":\"osapitest\",\"shell\":\"/bin/sh\",\"groups\":[\"root\"],\"password\":\"osapi-test-password\"}",
+				Body:   "{\"name\":\"osapitest\",\"shell\":\"/bin/sh\",\"groups\":[\"users\"],\"password\":\"osapi-test-password\"}",
 			},
 		},
 		{
@@ -99,11 +117,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"Move the home, set the groups and lock it\" is run",
-			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--home", "/home/osapitest2", "--groups", "root", "--lock", "locked"},
+			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--home", "/home/osapitest2", "--groups", "users", "--lock", "locked"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   "{\"home\":\"/home/osapitest2\",\"groups\":[\"root\"],\"lock\":\"locked\"}",
+				Body:   "{\"home\":\"/home/osapitest2\",\"groups\":[\"users\"],\"lock\":\"locked\"}",
 			},
 		},
 		{

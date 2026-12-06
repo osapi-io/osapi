@@ -11,30 +11,32 @@ Run a command on target hosts. `osapi dsl behavior get --name command` and
 
 ## Behavior
 
-|             |                               |
-| ----------- | ----------------------------- |
-| Name        | command                       |
-| Description | Run a command on target hosts |
-| Placement   | node                          |
-| Area        | command                       |
-| Internal    | no                            |
-| API         | yes                           |
-| CLI         | yes                           |
-| Next        | no                            |
-| Platforms   | linux, darwin                 |
-| Sudo        | none                          |
-| Runs        | \*                            |
-| Writes      | none                          |
-| Keeps state | no                            |
-| Uses        | none                          |
-| Used by     | none                          |
+|                 |                               |
+| --------------- | ----------------------------- |
+| Name            | command                       |
+| Description     | Run a command on target hosts |
+| Placement       | node                          |
+| Area            | command                       |
+| Internal        | no                            |
+| API             | yes                           |
+| CLI             | yes                           |
+| Next            | no                            |
+| Platforms       | linux, darwin                 |
+| Root            | none                          |
+| Privileged      | none                          |
+| Root equivalent | no                            |
+| Runs            | \*                            |
+| Writes          | none                          |
+| Keeps state     | no                            |
+| Uses            | none                          |
+| Used by         | none                          |
 
 ### Methods (2)
 
-| NAME                   | VERB  | HTTP | ROUTE                                        | PERMISSION    | DESCRIPTION                           |
-| ---------------------- | ----- | ---- | -------------------------------------------- | ------------- | ------------------------------------- |
-| [exec](#method-exec)   | write | POST | /api/node/&#123;hostname&#125;/command/exec  | command:write | Run a program with its arguments      |
-| [shell](#method-shell) | write | POST | /api/node/&#123;hostname&#125;/command/shell | command:write | Run a command line through /bin/sh -c |
+| NAME                   | VERB  | HTTP | ROUTE                                        | PERMISSION    | ADMIN ONLY | DESCRIPTION                           |
+| ---------------------- | ----- | ---- | -------------------------------------------- | ------------- | ---------- | ------------------------------------- |
+| [exec](#method-exec)   | write | POST | /api/node/&#123;hostname&#125;/command/exec  | command:write | yes        | Run a program with its arguments      |
+| [shell](#method-shell) | write | POST | /api/node/&#123;hostname&#125;/command/shell | command:write | yes        | Run a command line through /bin/sh -c |
 
 ### Types (2)
 

@@ -51,7 +51,10 @@ func newReader(
 func (r *reader) List(
 	ctx context.Context,
 ) ([]Entry, error) {
+	// A read in part keeps each CA that it read, with the parts that
+	// failed as warnings. A read with no CA fails.
 	out, err := cacertificates.NewWith(r.src).Collect(ctx, nil)
+	warnings := behavior.Warnings(err)
 	list := []Entry{}
 	if info, ok := out.(*cacertificates.Info); ok {
 		for _, c := range info.Certificates {
@@ -63,11 +66,15 @@ func (r *reader) List(
 				Subject:     c.Subject,
 				Fingerprint: c.Fingerprint,
 				NotAfter:    c.NotAfter,
+				Warnings:    warnings,
 			})
 		}
 	}
+	if len(list) == 0 && err != nil {
+		return list, err
+	}
 
-	return list, err
+	return list, nil
 }
 
 // Get reads one certificate authority by its name.

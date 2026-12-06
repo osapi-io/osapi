@@ -24,6 +24,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/osapi-io/osapi/internal/behavior"
 )
 
 // Get is how long the host has run.
@@ -33,11 +35,12 @@ func Get(
 	_ GetInput,
 ) (Entry, error) {
 	d, err := p.Uptime(ctx)
+	warnings, err := behavior.Split(err)
 	if err != nil {
 		return Entry{}, err
 	}
 
-	return Entry{Uptime: words(d), Seconds: int(d.Seconds())}, nil
+	return Entry{Uptime: words(d), Seconds: int(d.Seconds()), Warnings: warnings}, nil
 }
 
 // words is d in days, hours and minutes: 1 day, 2 hours, 5 minutes.

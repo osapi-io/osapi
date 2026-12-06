@@ -23,6 +23,7 @@ package file
 import (
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 )
@@ -36,10 +37,21 @@ func NewLinux(
 	hostname string,
 	facts map[string]any,
 ) Provider {
-	l := &linux{objects: objects, files: files, fs: fs, hostname: hostname}
+	l := &linux{objects: objects, files: files, h: host.Host{FS: fs}, hostname: hostname}
 	if facts != nil {
 		l.facts = func() map[string]any { return facts }
 	}
 
 	return l
+}
+
+// SetWrites sets the paths that file writes and that its sum step reads,
+// and returns a function that puts them back.
+func SetWrites(
+	paths []string,
+) func() {
+	old := writes
+	writes = paths
+
+	return func() { writes = old }
 }

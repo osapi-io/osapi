@@ -24,7 +24,9 @@
 package behaviortest
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -52,6 +54,7 @@ import (
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/exec"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -105,12 +108,15 @@ type fakeHost struct {
 	corruptAt int
 	corrupt   []byte
 
-	// sudo and runs are the programs the behavior and the ones it requires
-	// declare with behavior.Sudo and behavior.Runs; undeclared is each
+	// root and runs are the programs the behavior and the ones it requires
+	// declare with behavior.Root and behavior.Runs; undeclared is each
 	// program run without its declaration, once.
-	sudo       []string
+	root       []*behavior.RootCall
+	steps      map[string]*behavior.PrivilegedStep
 	runs       []string
 	undeclared []string
+	// platform is the platform whose shapes check a command line as root.
+	platform behavior.PlatformName
 
 	// writes are the paths the behavior under test declares with
 	// behavior.Writes. A required behavior's paths do not count: a behavior
@@ -121,10 +127,15 @@ type fakeHost struct {
 	writes     []string
 	keepsState bool
 	setup      bool
+	// inStep is set while a privileged step runs, as root.
+	inStep bool
 
 	// read is the read under test that must read through gohai: set while
 	// a read with no NotAFact runs.
 	read bool
+	// reading is set while any read under test runs: a read never runs a
+	// program as root.
+	reading bool
 }
 
 // linuxFamily is the family of a fake host for PlatformLinux. A real agent's
@@ -154,8 +165,14 @@ func newHost(
 		exits:   map[string]int{},
 		values:  map[string][]byte{},
 		objects: map[string]behavior.Given{},
-		writes:  b.Writes,
+		steps:   map[string]*behavior.PrivilegedStep{},
+		writes:  slices.Clone(b.Writes),
 	}
+	// A step of the behavior writes as root, through the same host.
+	for _, s := range b.Steps {
+		h.writes = append(h.writes, s.WritePaths...)
+	}
+	h.platform = platform
 	h.declare(b, platform)
 	ctrl := gomock.NewController(h)
 	h.Host = host.Host{
@@ -171,9 +188,63 @@ func newHost(
 		Objects:        objects{h: h},
 		Now:            func() time.Time { return Now },
 		Resolver:       noNames(ctrl),
+		Escalator:      h,
+		ListenICMP:     listenEcho,
 	}
 
 	return h
+}
+
+// Escalate runs a privileged step on the fake host, as the broker runs one:
+// the input goes through JSON, the step makes its checks, and its
+// filesystem writes only the paths that it declares.
+func (h *fakeHost) Escalate(
+	ctx context.Context,
+	behaviorName string,
+	stepName string,
+	in any,
+) ([]byte, error) {
+	step := h.steps[behaviorName+" "+stepName]
+	if step == nil {
+		h.report(behavior.TestFailure(behavior.TestRuns, fmt.Sprintf(
+			"escalates to %s %s but does not declare it with behavior.Privileged",
+			behaviorName, stepName)))
+
+		return nil, fmt.Errorf("no privileged step %s %s", behaviorName, stepName)
+	}
+	if h.reading && !h.setup && !step.ReadOnly {
+		h.report(behavior.TestFailure(behavior.TestRuns, fmt.Sprintf(
+			"a read runs the privileged step %s %s, which is not a read step; a read "+
+				"runs as root only through a step marked Read()", behaviorName, stepName)))
+	}
+	if err := h.next(); err != nil {
+		return nil, err
+	}
+	// The run of a step is a command line of the host: the command that
+	// the broker runs for it, which an example checks with Ran.
+	line := strings.Join(append([]string{"osapi"},
+		behavior.PrivilegedArgs(behaviorName, stepName)...), " ")
+	h.ran = append(h.ran, line)
+	h.history = append(h.history, line)
+	data, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	decoded, err := step.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	root := h.Host
+	root.Escalator = nil
+	root.FS = privileged.Guard(h.FS, step.WritePaths)
+	h.inStep = true
+	out, err := step.Run(ctx, root, decoded)
+	h.inStep = false
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(out)
 }
 
 // declare adds the programs b declares for the methods platform's provider
@@ -183,14 +254,22 @@ func (h *fakeHost) declare(
 	b *behavior.Behavior,
 	platform behavior.PlatformName,
 ) {
-	h.sudo = append(append(h.sudo, b.Sudo...), b.ProviderSudoOn(platform)...)
+	for _, c := range b.RootCallsOn(platform) {
+		if c.Method == "" {
+			h.root = append(h.root, c)
+		}
+	}
 	_, runs := b.Programs(platform)
 	h.runs = append(append(h.runs, runs...), b.RunsIfPresent...)
 	for _, m := range b.Methods {
 		if platform == "" || b.Serves(m, platform) {
-			h.sudo = append(h.sudo, m.SudoPrograms...)
+			h.root = append(h.root, m.RootCalls...)
 			h.runs = append(h.runs, m.RunsPrograms...)
 		}
+	}
+	for _, s := range b.StepsOn(platform) {
+		h.steps[b.Name+" "+s.Name] = s
+		h.runs = append(h.runs, s.RunsPrograms...)
 	}
 	h.keepsState = h.keepsState || b.KeepsState
 	for _, r := range b.Requires {
@@ -198,18 +277,32 @@ func (h *fakeHost) declare(
 	}
 }
 
-// check records a program run without the declaration it needs: Sudo for
-// one run with sudo, Runs or Sudo for one run without.
+// check records a program run without the declaration it needs: a
+// declared call whose shape matches the whole command line for one run as
+// root, Runs or Root for one run as the agent.
 func (h *fakeHost) check(
 	name string,
+	args []string,
 	privileged bool,
 ) {
 	var problem string
 	switch {
-	case privileged && !slices.Contains(h.sudo, name):
+	case privileged && h.reading && !h.setup:
 		problem = behavior.TestFailure(behavior.TestRuns,
-			fmt.Sprintf("runs %s with sudo but does not declare it with behavior.Sudo", name))
-	case !privileged && !slices.Contains(h.runs, name) && !slices.Contains(h.sudo, name) &&
+			fmt.Sprintf("a read runs %s as root; a read never runs a program as root", name))
+	case privileged && !slices.ContainsFunc(h.root, func(c *behavior.RootCall) bool {
+		return c.Program == name
+	}):
+		problem = behavior.TestFailure(behavior.TestRuns,
+			fmt.Sprintf("runs %s as root but does not declare it with behavior.Root", name))
+	case privileged && !slices.ContainsFunc(h.root, func(c *behavior.RootCall) bool {
+		return c.Program == name && c.Matches(args)
+	}):
+		problem = behavior.TestFailure(behavior.TestRuns,
+			fmt.Sprintf("runs %q as root, which no declared call of %s matches",
+				strings.Join(append([]string{name}, args...), " "), name))
+	case !privileged && !slices.Contains(h.runs, name) &&
+		!slices.ContainsFunc(h.root, func(c *behavior.RootCall) bool { return c.Program == name }) &&
 		!slices.Contains(h.runs, behavior.AnyProgram):
 		problem = behavior.TestFailure(behavior.TestRuns,
 			fmt.Sprintf("runs %s but does not declare it with behavior.Runs", name))
@@ -243,6 +336,11 @@ func (h *fakeHost) checkWrite(
 		h.report(behavior.TestFailure(behavior.TestFileSpan, fmt.Sprintf(
 			"changes %s through h.FS, so the trace has no file span for it", p)))
 	}
+	if !h.inStep && !agentWritable(p) {
+		h.report(behavior.TestFailure(behavior.TestWrites, fmt.Sprintf(
+			"writes %s as the agent, which the agent's unit keeps read-only; "+
+				"write it in a privileged step, such as the steps of managedfile.Steps", p)))
+	}
 	for _, pattern := range h.writes {
 		if ok, _ := path.Match(pattern, p); ok || pattern == "*" {
 			return
@@ -250,6 +348,23 @@ func (h *fakeHost) checkWrite(
 	}
 	h.report(behavior.TestFailure(behavior.TestWrites,
 		fmt.Sprintf("writes %s but does not declare it with behavior.Writes", p)))
+}
+
+// agentDirs are the directories that the agent, as osapi, writes under its
+// unit: its StateDirectory and its private temporary directories.
+var agentDirs = []string{"/var/lib/osapi/agent/", "/tmp/", "/var/tmp/"}
+
+// agentWritable reports whether the agent can write p under its unit.
+func agentWritable(
+	p string,
+) bool {
+	for _, d := range agentDirs {
+		if strings.HasPrefix(p, d) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // fromAtomicfile reports whether the filesystem call in progress comes from
@@ -366,7 +481,7 @@ func (h *fakeHost) commands(
 	m := hostmocks.NewMockExec(ctrl)
 	m.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string) (string, error) {
-			h.check(name, false)
+			h.check(name, args, false)
 			if h.read && !h.setup && !host.FromGohai(ctx) {
 				h.report(behavior.TestFailure(behavior.TestGohai,
 					fmt.Sprintf("a read runs %s outside gohai", name)))
@@ -378,7 +493,7 @@ func (h *fakeHost) commands(
 	// gohai's reads run through RunReadCmd, as the agent runs them.
 	m.EXPECT().RunReadCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string) ([]byte, error) {
-			h.check(name, false)
+			h.check(name, args, false)
 			out, err := run(ctx, name, args)
 
 			return []byte(out), err
@@ -386,7 +501,7 @@ func (h *fakeHost) commands(
 		AnyTimes()
 	m.EXPECT().RunCmdFull(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string, _ string, _ int) (*exec.CmdResult, error) {
-			h.check(name, false)
+			h.check(name, args, false)
 			out, err := run(ctx, name, args)
 			if err != nil {
 				return nil, err
@@ -399,14 +514,14 @@ func (h *fakeHost) commands(
 		AnyTimes()
 	m.EXPECT().RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string) (string, error) {
-			h.check(name, true)
+			h.check(name, args, !h.inStep)
 
 			return run(ctx, name, args)
 		}).
 		AnyTimes()
 	m.EXPECT().RunPrivilegedCmdWithStdin(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string, _ string) (string, error) {
-			h.check(name, true)
+			h.check(name, args, !h.inStep)
 
 			return run(ctx, name, args)
 		}).
@@ -414,7 +529,7 @@ func (h *fakeHost) commands(
 
 	m.EXPECT().RunPrivilegedCmdFull(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, name string, args []string, _ string) (string, string, int, error) {
-			h.check(name, true)
+			h.check(name, args, !h.inStep)
 			out, err := run(ctx, name, args)
 			line := strings.Join(append([]string{name}, args...), " ")
 

@@ -60,7 +60,7 @@ var Group = command.Register(command.Define(
 		Long("The rescue unit of a pending change, osapi-rescue@<job>, runs this as root\n"+
 			"with --wait: it waits for the rescue time of the change, and rolls the\n"+
 			"change back when the controller did not confirm it. The rollback puts back\n"+
-			"each file of the snapshot in /var/lib/osapi/pending and applies the\n"+
+			"each file of the snapshot in /var/lib/osapi/agent/pending and applies the\n"+
 			"restored config. With --all it rolls back each pending change, as the boot\n"+
 			"does. The agent reports the rollback as the failure of the change's job.\n"+
 			"An agent host keeps no audit log, so the controller records the report\n"+

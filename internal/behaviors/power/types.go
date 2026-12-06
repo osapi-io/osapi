@@ -22,8 +22,8 @@ package power
 
 // Input is when the host goes down, and what its users read first.
 type Input struct {
-	Delay   int    `json:"delay,omitempty"   validate:"omitempty,min=0" telemetry:"attr" doc:"Seconds before the host goes down. It rounds to whole minutes, at least one."`
-	Message string `json:"message,omitempty" validate:"omitempty"                        doc:"A message to the logged-in users first."`
+	Delay   int    `json:"delay,omitempty"   validate:"omitempty,min=0"   telemetry:"attr" doc:"Seconds before the host goes down. It rounds to whole minutes, at least one."`
+	Message string `json:"message,omitempty" validate:"omitempty,max=255"                  doc:"A message to the logged-in users first, at most 255 bytes."`
 }
 
 // Result is what the host does.

@@ -69,6 +69,11 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -230,7 +235,7 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/group:
     get:
-      description: Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again.
+      description: Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.
       operationId: GetNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -290,7 +295,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the group with groupadd, with the ID when one is given. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PostNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -364,7 +369,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/group/{name}:
     delete:
-      description: 'Removes the group with groupdel. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: DeleteNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -488,7 +493,7 @@ paths:
             name: developers
       x-osapi-method: get
     put:
-      description: 'Sets the members with gpasswd -M, in place of the members that the group has. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PutNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -554,7 +559,7 @@ paths:
           input:
             hostname: web-01
             members:
-              - root
+              - nobody
             name: osapitest
       x-osapi-method: update
 tags:

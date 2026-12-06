@@ -43,13 +43,21 @@ import (
 type reader struct {
 	src   source.Sources
 	users user.Provider
+	// warnings are what a read through gohai cannot see: the agent has a
+	// broker, so it does not run as root.
+	warnings []string
 }
 
 // newReader is the provider on each platform but the Debian family.
 func newReader(
 	h host.Host,
 ) (Provider, error) {
-	return &reader{src: h.Sources(), users: host.Require[user.Provider](h, user.Behavior)}, nil
+	r := &reader{src: h.Sources(), users: host.Require[user.Provider](h, user.Behavior)}
+	if h.Escalator != nil {
+		r.warnings = behavior.PrivilegeWarning(ssh.NewWith(r.src).Privilege())
+	}
+
+	return r, nil
 }
 
 // Keys is the keys of the user, in the order of its file.
@@ -61,7 +69,7 @@ func (r *reader) Keys(
 		return nil, err
 	}
 
-	return keysOf(ctx, r.src, name)
+	return keysOf(ctx, r.src, name, r.warnings)
 }
 
 // collectSSH runs gohai's ssh collector. A test replaces it to fail.
@@ -78,6 +86,7 @@ func keysOf(
 	ctx context.Context,
 	src source.Sources,
 	name string,
+	warnings []string,
 ) ([]Key, error) {
 	out, err := collectSSH(ctx, src)
 	// A host key that does not parse keeps the fact, with its error. Only
@@ -94,6 +103,7 @@ func keysOf(
 				Fingerprint: k.FingerprintSHA256,
 				Comment:     k.Comment,
 				Options:     k.Options,
+				Warnings:    warnings,
 			})
 		}
 	}

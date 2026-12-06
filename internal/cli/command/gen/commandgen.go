@@ -342,6 +342,10 @@ func validates(
 	rule string,
 ) bool {
 	for _, r := range strings.Split(f.Tag.Get("validate"), ",") {
+		// The rules after dive check each element, not the field.
+		if r == "dive" {
+			return false
+		}
 		if r == rule {
 			return true
 		}

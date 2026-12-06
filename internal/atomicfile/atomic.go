@@ -106,6 +106,24 @@ func Chmod(
 	)
 }
 
+// Chown sets the owner and the group of path. Inside a trace, it is a span,
+// file.chown, with the path and the IDs.
+func Chown(
+	ctx context.Context,
+	vfs avfs.VFS,
+	path string,
+	uid int,
+	gid int,
+) error {
+	return traced(ctx, "file.chown", false, func() error {
+		return vfs.Chown(path, uid, gid)
+	},
+		attribute.String("file.path", path),
+		attribute.Int("file.uid", uid),
+		attribute.Int("file.gid", gid),
+	)
+}
+
 // traced runs op as the span name, with attrs, when ctx is inside a trace,
 // and without a span when it is not. With missingOK, a path that is not there
 // does not mark the span as failed.

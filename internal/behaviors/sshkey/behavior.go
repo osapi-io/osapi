@@ -39,6 +39,11 @@ const (
 	fp2  = "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE"
 )
 
+// agentWarnings are the warnings of a key that the agent reads through
+// gohai, which does not run as root.
+var agentWarnings = []string{"the agent does not run as root, so the default " +
+	"AuthorizedKeysFile, and only the authorized_keys files that the user can read"}
+
 // authorizedKeys is the file of the examples' user.
 const authorizedKeys = "/home/osapitest/.ssh/authorized_keys"
 
@@ -64,15 +69,9 @@ func with(
 		more...)
 }
 
-// chown is the call that gives the user its directory again.
-var chown = behavior.Ran("chown", "-R", "1001:1001", "/home/osapitest/.ssh")
-
-// chownFile is the chown of the file that a removal writes again.
-var chownFile = behavior.Ran("chown", "1001:1001", "/home/osapitest/.ssh/authorized_keys")
-
 // Behavior is the authorized SSH keys of a user.
 var Behavior = behavior.Register(behavior.Define(
-	"sshkey", "The authorized SSH keys of a user",
+	Name, "The authorized SSH keys of a user",
 	behavior.Title("User SSH key"),
 	behavior.Node,
 	behavior.API,
@@ -88,11 +87,24 @@ var Behavior = behavior.Register(behavior.Define(
 	// /etc/passwd when a host does not have them.
 	behavior.RunsIfPresent("dscl", "getent", "sshd"),
 	behavior.Writes("/home/*/.ssh/authorized_keys"),
+	// The keys are in the home of each user, which the sandbox of the agent
+	// hides.
+	behavior.Relaxes(behavior.ProtectHome),
+	// Root reads and writes the file of the user, through these steps.
+	behavior.Options(steps()...),
 	behavior.Read("list", List).
 		Describe("List the authorized SSH keys of a user").
-		Explain("Reads ~/.ssh/authorized_keys of the user through gohai, with the type, the "+
-			"SHA256 fingerprint, the comment and the options of each key. A user with no "+
-			"file has no keys. A user that the host does not have is not found.").
+		Explain("Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 "+
+			"fingerprint, the comment and the options of each key, with the value of a "+
+			"command= or an environment= option removed. On the Debian family, root reads "+
+			"the file of a user whose home is in /home, such as /home/osapitest, in the "+
+			"privileged step keys, "+
+			"which gives only the public keys, so a file that only the user can read has "+
+			"its keys here. The step refuses root and each user with uid 0. Elsewhere, "+
+			"and for each other user, the agent reads the file through gohai, not as "+
+			"root, so a file that only the user can read has no keys there, and each key "+
+			"it reads carries a warning that says so. A user with "+
+			"no file has no keys. A user that the host does not have is not found.").
 		Example("A user with keys", ListInput{Name: "osapitest"},
 			[]Key{
 				{Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example"},
@@ -103,17 +115,31 @@ var Behavior = behavior.Register(behavior.Define(
 					Options:     `from="10.0.0.0/8"`,
 				},
 			},
-			append(slices.Clone(osapitest), behavior.Exists(
-				authorizedKeys,
-				key1+"\n# a comment\n"+`from="10.0.0.0/8" `+key2+"\n",
-			), behavior.Live("name", behavior.FactUser))...).
+			append(slices.Clone(osapitest), behavior.OnPlatform(behavior.PlatformDebian),
+				behavior.Exists(
+					authorizedKeys,
+					key1+"\n# a comment\n"+`from="10.0.0.0/8" `+key2+"\n",
+				), behavior.Live("name", behavior.FactUser))...).
+		Example("A user with keys, read as the agent", ListInput{Name: "osapitest"},
+			[]Key{{
+				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
+				Warnings: agentWarnings,
+			}},
+			append(slices.Clone(osapitest),
+				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformDarwin),
+				behavior.Exists(authorizedKeys, key1+"\n"),
+				behavior.Live("name", behavior.FactUser))...).
 		Example("A user with no keys", ListInput{Name: "osapitest"}, []Key{},
 			append(slices.Clone(osapitest), behavior.Live("name", behavior.FactUser))...).
 		Fails("A user that the host does not have", ListInput{Name: "nobody"}, "not found",
 			osapitest...).
 		Example("A host key that gohai cannot read", ListInput{Name: "osapitest"},
-			[]Key{{Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example"}},
+			[]Key{{
+				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
+				Warnings: agentWarnings,
+			}},
 			append(slices.Clone(osapitest),
+				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformDarwin),
 				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519"),
 				behavior.Exists(authorizedKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
@@ -123,17 +149,16 @@ var Behavior = behavior.Register(behavior.Define(
 		AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Add an authorized SSH key to a user").
-		Explain("Adds the key line to the end of ~/.ssh/authorized_keys of the user, and makes "+
+		Explain("Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in "+
+			"the privileged step add, and makes "+
 			"the directory and the file if they are missing, with modes 700 and 600, owned by "+
 			"the user. A key that the file has already, by its fingerprint, does not change "+
 			"it. A line with no public key is refused. A user that the host does not have is "+
 			"not found. It runs on the Debian family only, and elsewhere reports skipped.").
-		Sudo("chown").
 		Example("Add a key", CreateInput{Name: "osapitest", Key: key1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(
 				behavior.Wrote(authorizedKeys, key1+"\n"),
-				chown,
 				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk", Comment: "osapitest@example"}),
 			)...,
 		).
@@ -142,7 +167,6 @@ var Behavior = behavior.Register(behavior.Define(
 			with(
 				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
 				behavior.Wrote(authorizedKeys, key1+"\n"+key2+"\n"),
-				chown,
 				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE", Comment: "other@example"}),
 			)...,
 		).
@@ -151,7 +175,6 @@ var Behavior = behavior.Register(behavior.Define(
 			with(
 				behavior.Exists(authorizedKeys, key1),
 				behavior.Wrote(authorizedKeys, key1+"\n"+key2+"\n"),
-				chown,
 				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE"}),
 			)...,
 		).
@@ -176,20 +199,21 @@ var Behavior = behavior.Register(behavior.Define(
 		AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Remove an authorized SSH key of a user").
-		Explain("Removes each line of the key with the fingerprint from ~/.ssh/authorized_keys "+
+		Explain("Root removes each line of the key with the fingerprint, in the privileged "+
+			"step remove, from ~/.ssh/authorized_keys "+
 			"of the user, and keeps the other lines as they are. A key that the file does not "+
 			"have, a user with no file, or a user that the host does not have, changes "+
-			"nothing. The file that it writes is owned by the user again, so that sshd "+
+			"nothing. The step writes only the file of a user in /home: a user outside it, "+
+			"such as a system user, with no such key changes nothing, and one with the key "+
+			"is an error. The file that it writes is owned by the user again, so that sshd "+
 			"reads it. It runs on the Debian family only, and elsewhere reports "+
 			"skipped.").
-		Sudo("chown").
 		Example("Remove a key", DeleteInput{Name: "osapitest", Fingerprint: fp1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(
 				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
 				behavior.After(CreateInput{Name: "osapitest", Key: key2}),
 				behavior.Wrote(authorizedKeys, key2+"\n"),
-				chownFile,
 				behavior.ReadsNone(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk"}, "fingerprint"),
 			)...,
 		).

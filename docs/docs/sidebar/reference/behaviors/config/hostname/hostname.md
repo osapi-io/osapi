@@ -12,30 +12,32 @@ show the same.
 
 ## Behavior
 
-|             |                                         |
-| ----------- | --------------------------------------- |
-| Name        | hostname                                |
-| Description | Get or set the hostname of target hosts |
-| Placement   | node                                    |
-| Area        | config                                  |
-| Internal    | no                                      |
-| API         | yes                                     |
-| CLI         | yes                                     |
-| Next        | no                                      |
-| Platforms   | linux, darwin                           |
-| Sudo        | none                                    |
-| Runs        | hostname                                |
-| Writes      | none                                    |
-| Keeps state | no                                      |
-| Uses        | none                                    |
-| Used by     | [status](../../node/status/status.md)   |
+|                 |                                         |
+| --------------- | --------------------------------------- |
+| Name            | hostname                                |
+| Description     | Get or set the hostname of target hosts |
+| Placement       | node                                    |
+| Area            | config                                  |
+| Internal        | no                                      |
+| API             | yes                                     |
+| CLI             | yes                                     |
+| Next            | no                                      |
+| Platforms       | linux, darwin                           |
+| Root            | none                                    |
+| Privileged      | set                                     |
+| Root equivalent | no                                      |
+| Runs            | hostname                                |
+| Writes          | none                                    |
+| Keeps state     | no                                      |
+| Uses            | none                                    |
+| Used by         | [status](../../node/status/status.md)   |
 
 ### Methods (2)
 
-| NAME                     | VERB  | HTTP | ROUTE                                   | PERMISSION     | DESCRIPTION                  |
-| ------------------------ | ----- | ---- | --------------------------------------- | -------------- | ---------------------------- |
-| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/hostname | hostname:read  | Get the hostname of the host |
-| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/hostname | hostname:write | Set the hostname of the host |
+| NAME                     | VERB  | HTTP | ROUTE                                   | PERMISSION     | ADMIN ONLY | DESCRIPTION                  |
+| ------------------------ | ----- | ---- | --------------------------------------- | -------------- | ---------- | ---------------------------- |
+| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/hostname | hostname:read  | no         | Get the hostname of the host |
+| [update](#method-update) | write | PUT  | /api/node/&#123;hostname&#125;/hostname | hostname:write | yes        | Set the hostname of the host |
 
 ### Types (2)
 
@@ -53,7 +55,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.hostname.&lt;method&gt;                                                                                |
-| Child spans     | exec hostnamectl, exec hostname                                                                                 |
+| Child spans     | exec hostname                                                                                                   |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (update)                                                                                                   |
@@ -91,18 +93,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method update
 
-|             |                                                                                                                                                                                                                                                                                                                       |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                                                                                                                                                                                                |
-| Verb        | write                                                                                                                                                                                                                                                                                                                 |
-| Description | Set the hostname of the host                                                                                                                                                                                                                                                                                          |
-| Detail      | Sets the static hostname with hostnamectl set-hostname, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped. |
-| HTTP        | PUT                                                                                                                                                                                                                                                                                                                   |
-| Route       | /api/node/&#123;hostname&#125;/hostname                                                                                                                                                                                                                                                                               |
-| Permission  | hostname:write                                                                                                                                                                                                                                                                                                        |
-| Command     | [osapi client node hostname update](../../../../usage/cli/client/node/hostname/update.md)                                                                                                                                                                                                                             |
-| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                           |
-| Output type | Result                                                                                                                                                                                                                                                                                                                |
+|             |                                                                                                                                                                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                                                                                                    |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                     |
+| Description | Set the hostname of the host                                                                                                                                                                                                                                                                                                                              |
+| Detail      | Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/hostname                                                                                                                                                                                                                                                                                                                   |
+| Permission  | hostname:write                                                                                                                                                                                                                                                                                                                                            |
+| Command     | [osapi client node hostname update](../../../../usage/cli/client/node/hostname/update.md)                                                                                                                                                                                                                                                                 |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                               |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                    |
 
 ### Input (1)
 

@@ -13,38 +13,40 @@ its examples make.
 
 ## Behavior
 
-|             |                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| Name        | service                                                                                             |
-| Description | The services of the host: systemd on Linux, launchd on macOS                                        |
-| Placement   | node                                                                                                |
-| Area        | services                                                                                            |
-| Internal    | no                                                                                                  |
-| API         | yes                                                                                                 |
-| CLI         | yes                                                                                                 |
-| Next        | no                                                                                                  |
-| Platforms   | debian, linux, darwin                                                                               |
-| Sudo        | systemctl, launchctl                                                                                |
-| Runs        | none                                                                                                |
-| Writes      | /etc/systemd/system/osapi-\*.service, /Library/LaunchDaemons/io.osapi.\*.plist                      |
-| Keeps state | no                                                                                                  |
-| Uses        | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by     | none                                                                                                |
+|                 |                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Name            | service                                                                                             |
+| Description     | The services of the host: systemd on Linux, launchd on macOS                                        |
+| Placement       | node                                                                                                |
+| Area            | services                                                                                            |
+| Internal        | no                                                                                                  |
+| API             | yes                                                                                                 |
+| CLI             | yes                                                                                                 |
+| Next            | no                                                                                                  |
+| Platforms       | debian, linux, darwin                                                                               |
+| Root            | systemctl, launchctl                                                                                |
+| Privileged      | write, remove                                                                                       |
+| Root equivalent | yes                                                                                                 |
+| Runs            | none                                                                                                |
+| Writes          | /etc/systemd/system/osapi-\*.service, /Library/LaunchDaemons/io.osapi.\*.plist                      |
+| Keeps state     | no                                                                                                  |
+| Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
+| Used by         | none                                                                                                |
 
 ### Methods (10)
 
-| NAME                       | VERB  | HTTP   | ROUTE                                                           | PERMISSION    | DESCRIPTION                                          |
-| -------------------------- | ----- | ------ | --------------------------------------------------------------- | ------------- | ---------------------------------------------------- |
-| [list](#method-list)       | read  | GET    | /api/node/&#123;hostname&#125;/service                          | service:read  | List the services of the host                        |
-| [get](#method-get)         | read  | GET    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:read  | Get one service                                      |
-| [create](#method-create)   | write | POST   | /api/node/&#123;hostname&#125;/service                          | service:write | Deploy a service                                     |
-| [update](#method-update)   | write | PUT    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | Deploy a new unit file for a service                 |
-| [delete](#method-delete)   | write | DELETE | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | Remove a service that osapi deployed                 |
-| [start](#method-start)     | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start   | service:write | Start a service that osapi deployed                  |
-| [stop](#method-stop)       | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/stop    | service:write | Stop a service that osapi deployed                   |
-| [restart](#method-restart) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart | service:write | Restart a service that osapi deployed                |
-| [enable](#method-enable)   | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/enable  | service:write | Make a service that osapi deployed start at boot     |
-| [disable](#method-disable) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/disable | service:write | Make a service that osapi deployed not start at boot |
+| NAME                       | VERB  | HTTP   | ROUTE                                                           | PERMISSION    | ADMIN ONLY | DESCRIPTION                                          |
+| -------------------------- | ----- | ------ | --------------------------------------------------------------- | ------------- | ---------- | ---------------------------------------------------- |
+| [list](#method-list)       | read  | GET    | /api/node/&#123;hostname&#125;/service                          | service:read  | no         | List the services of the host                        |
+| [get](#method-get)         | read  | GET    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:read  | no         | Get one service                                      |
+| [create](#method-create)   | write | POST   | /api/node/&#123;hostname&#125;/service                          | service:write | yes        | Deploy a service                                     |
+| [update](#method-update)   | write | PUT    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | yes        | Deploy a new unit file for a service                 |
+| [delete](#method-delete)   | write | DELETE | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | yes        | Remove a service that osapi deployed                 |
+| [start](#method-start)     | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start   | service:write | yes        | Start a service that osapi deployed                  |
+| [stop](#method-stop)       | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/stop    | service:write | yes        | Stop a service that osapi deployed                   |
+| [restart](#method-restart) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart | service:write | yes        | Restart a service that osapi deployed                |
+| [enable](#method-enable)   | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/enable  | service:write | yes        | Make a service that osapi deployed start at boot     |
+| [disable](#method-disable) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/disable | service:write | yes        | Make a service that osapi deployed not start at boot |
 
 ### Types (10)
 
@@ -67,13 +69,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.service.&lt;method&gt;                                                                                                                                                 |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec systemctl, exec launchctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                       |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                 |
-| Recorded inputs | name (get, create, update, delete, start, stop, restart, enable, disable)                                                                                                       |
+|                 |                                                                                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.service.&lt;method&gt;                                                                                                                          |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec systemctl, exec launchctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                          |
+| Recorded inputs | name (get, create, update, delete, start, stop, restart, enable, disable)                                                                                |
 
 ## Method list
 
@@ -171,10 +173,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (2)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                        |
-| ------ | ------ | -------- | ---------------------------- | ------------------------------------------------------------------ |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$  | The service, such as app for osapi-app.service                     |
-| object | string | yes      | min length 1, max length 255 | The object that holds the unit file, from osapi client file upload |
+| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                        |
+| ------ | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                     |
+| object | string | yes      | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload |
 
 ### Output (2)
 
@@ -209,10 +211,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (2)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                        |
-| ------ | ------ | -------- | ---------------------------- | ------------------------------------------------------------------ |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$  | The service, such as app for osapi-app.service                     |
-| object | string | yes      | min length 1, max length 255 | The object that holds the unit file, from osapi client file upload |
+| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                        |
+| ------ | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| name   | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                     |
+| object | string | yes      | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload |
 
 ### Output (2)
 
@@ -245,9 +247,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 
@@ -283,9 +285,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 
@@ -318,9 +320,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 
@@ -353,9 +355,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 
@@ -388,9 +390,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 
@@ -424,9 +426,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | --------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
 
 ### Output (2)
 

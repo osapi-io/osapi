@@ -58,12 +58,24 @@ var broken = []*behavior.Behavior{
 	}},
 }
 
+// privy is a behavior with a declared call that reads a path, a step with a
+// secret field, and a group.
+var privy = behavior.Define("privy", "Privy", behavior.Node,
+	behavior.Root("update-ca-certificates", behavior.NoArgs).Reads("/etc/ca-certificates.conf"),
+	behavior.Privileged("set", func(context.Context, any, okIn) (struct{}, error) {
+		return struct{}{}, nil
+	}).Describe("Set").Arg("key", `[a-z]{1,8}`).Secret(),
+	behavior.Groups("systemd-journal"),
+)
+
 func (s *MethodsPublicTestSuite) deps() behaviordsl.Deps {
 	return behaviordsl.Deps{
-		Behaviors: func() []*behavior.Behavior { return append(behavior.All(), broken...) },
-		Validate:  behavior.Validate,
-		Keys:      config.Keys,
-		Spec:      func() guide.Spec { return behavior.CurrentSpec(job.FactKeys()...) },
+		Behaviors: func() []*behavior.Behavior {
+			return append(append(behavior.All(), broken...), privy)
+		},
+		Validate: behavior.Validate,
+		Keys:     config.Keys,
+		Spec:     func() guide.Spec { return behavior.CurrentSpec(job.FactKeys()...) },
 		OpenAPI: func(b *behavior.Behavior) (any, error) {
 			if b.Name == "hostname" {
 				return nil, errors.New("no schema")
@@ -71,6 +83,7 @@ func (s *MethodsPublicTestSuite) deps() behaviordsl.Deps {
 
 			return map[string]any{"openapi": "3.0.0", "info": map[string]any{"title": b.Name}}, nil
 		},
+		Platform: func() behavior.PlatformName { return behavior.PlatformDebian },
 	}
 }
 
@@ -109,11 +122,22 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the providers run a program with sudo, the behavior lists it once",
+			name: "when the providers run a program as root, the behavior lists it once",
+			in:   behaviordsl.GetInput{Name: "service"},
+			validateFunc: func(got behaviordsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"systemctl", "launchctl"}, got.Root)
+				s.True(got.RootEq)
+			},
+		},
+		{
+			name: "when the behavior has privileged steps, it lists their names",
 			in:   behaviordsl.GetInput{Name: "certificate"},
 			validateFunc: func(got behaviordsl.GetOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"update-ca-certificates", "update-ca-trust"}, got.Sudo)
+				s.Equal([]string{"write", "remove", "update"}, got.Privileged)
+				s.True(got.Methods[2].AdminOnly)
+				s.False(got.Methods[0].AdminOnly)
 			},
 		},
 		{
@@ -229,6 +253,55 @@ func (s *MethodsPublicTestSuite) TestMethodGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(behaviordsl.MethodGet(context.Background(), s.deps(), tc.in))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
+	tests := []struct {
+		name         string
+		in           behaviordsl.PrivilegesInput
+		validateFunc func(behaviordsl.PrivilegesOutput, error)
+	}{
+		{
+			name: "when no platform is given, it is the default, with the steps and relaxes",
+			in:   behaviordsl.PrivilegesInput{Name: "sysctl"},
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("debian", got.Platform)
+				s.True(got.RootEquivalent)
+				s.Equal([]string{"ProtectKernelTunables=no"}, got.Relaxes)
+				s.Contains(got.Steps[0].Args, "content: data, at most 49152 bytes")
+				s.Contains(got.Steps[0].Unit, "NoNewPrivileges=yes")
+			},
+		},
+		{
+			name: "when the behavior has a call, a step and a group",
+			in:   behaviordsl.PrivilegesInput{Name: "privy", Platform: "debian"},
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Calls, 1)
+				s.Equal("update-ca-certificates \"\"", got.Calls[0].Call)
+				s.Equal("privy", got.Calls[0].Behavior)
+				s.Equal([]string{"/etc/ca-certificates.conf"}, got.Calls[0].Reads)
+				s.Contains(got.Calls[0].Unit, "ProtectSystem=strict")
+				s.Equal([]string{"key: secret, [a-z]{1,8}"}, got.Steps[0].Args)
+				s.False(got.Steps[0].Read)
+				s.Equal([]string{"systemd-journal"}, got.Groups)
+			},
+		},
+		{
+			name: "when there is no such behavior, it says how to list them",
+			in:   behaviordsl.PrivilegesInput{Name: "nope"},
+			validateFunc: func(_ behaviordsl.PrivilegesOutput, err error) {
+				s.ErrorContains(err, "osapi dsl behavior list")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(behaviordsl.PrivilegesGet(context.Background(), s.deps(), tc.in))
 		})
 	}
 }

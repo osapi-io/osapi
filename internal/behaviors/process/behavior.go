@@ -92,7 +92,7 @@ var both = []behavior.HostOption{
 // fake host only. The lab tests it by hand: start sleep 300 over ssh, then
 // signal it.
 var Behavior = behavior.Register(behavior.Define(
-	"process", "The processes of the host",
+	Name, "The processes of the host",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Node),
@@ -117,18 +117,27 @@ var Behavior = behavior.Register(behavior.Define(
 			append(ps("-p 1234"), behavior.Live("pid", behavior.FactPID))...).
 		Fails("A process that the host does not have", GetInput{PID: 99999}, "not found").
 		Fails("A process ID below 1", GetInput{PID: -1}, "min"),
-	behavior.Action("signal", Signal).Key("pid").
-		Sudo("kill").
+	// Root sends the signal, through this step, which refuses a PID below
+	// 2, a kernel thread and a process of osapi.
+	step(),
+	behavior.Action("signal", Signal).AdminOnly().Key("pid").
 		Always().
 		Describe("Send a signal to a process").
-		Explain("Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process with kill, and "+
-			"reports changed: true. A process that the host does not have is not found. "+
-			"A process ID below 1 is refused, because kill sends to a group of processes "+
-			"for 0 and for a negative ID.").
+		Explain("Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the "+
+			"privileged step signal, and reports changed: true. A process that the host does "+
+			"not have is not found. Root refuses a process ID below 2, because kill sends to "+
+			"a group of processes for 0 and for a negative ID, and 1 is init. It also refuses "+
+			"a kernel thread and a process of osapi. On Linux the step signals through a "+
+			"pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd: "+
+			"the step reads the start time of the process again just before kill, and a "+
+			"short window stays after that read. To signal each other process of the host "+
+			"is the power of the operation, thus it is not safe: when process is "+
+			"enabled, a caller can stop each process that the osapi user does not own, "+
+			"such as sshd, journald or dbus.").
 		Example("Stop a process", SignalInput{PID: 1234, Signal: "TERM"},
 			Result{PID: 1234, Signal: "TERM", Changed: true},
 			append(both,
-				behavior.Ran("kill", "-TERM", "1234"),
+				behavior.Ran("osapi", "agent", "privileged", "run", "process", "signal"),
 				behavior.NotLive("no method of process starts a process for the signal to stop"),
 			)...,
 		).

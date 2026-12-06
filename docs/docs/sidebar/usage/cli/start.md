@@ -2,9 +2,11 @@
 
 Start each component of osapi on this host.
 
-This runs the embedded NATS server, the API server and the agent together. Use
-it for a deployment on one host. For a deployment on more than one host, start
-the NATS server, the controller and each agent alone.
+This runs the embedded NATS server, the API server and the agent together, in
+the foreground, as the user that starts it. It is for a test: it refuses to run
+as root, and installs no service. A host runs each component as a service under
+its own user. The agent then gets root only through the root broker, which osapi
+agent service install installs.
 
 The NATS server starts first, and waits until it is ready. Then osapi makes the
 streams and buckets, starts the API server and starts the agent. On `SIGINT` or

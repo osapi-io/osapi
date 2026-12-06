@@ -49,15 +49,24 @@ func (r *reader) Routes(
 	ctx context.Context,
 	name string,
 ) ([]Entry, error) {
-	info, err := r.read(ctx)
+	info, readErr, err := r.read(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !has(info, name) {
 		return nil, fmt.Errorf("interface %q: %w", name, behavior.ErrNotFound)
 	}
+	out := entries(info, func(rt network.Route) bool { return rt.Interface == name })
+	// A read in part gives each route the parts that failed; with no
+	// route to give them to, it fails.
+	if len(out) == 0 && readErr != nil {
+		return nil, fmt.Errorf("read the routes: %w", readErr)
+	}
+	for i := range out {
+		out[i].Warnings = behavior.Warnings(readErr)
+	}
 
-	return entries(info, func(rt network.Route) bool { return rt.Interface == name }), nil
+	return out, nil
 }
 
 // Set is unsupported where no writer is declared.
@@ -78,16 +87,18 @@ func (r *reader) Remove(
 	return false, behavior.ErrUnsupported
 }
 
-// read is gohai's network facts.
+// read is gohai's network facts, and the error of a read in part. A read
+// with no facts is the error.
 func (r *reader) read(
 	ctx context.Context,
-) (*network.Info, error) {
+) (*network.Info, error, error) {
 	out, err := network.NewWith(r.src).Collect(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("read the routes: %w", err)
+	info, ok := out.(*network.Info)
+	if !ok || info == nil {
+		return nil, nil, fmt.Errorf("read the routes: %w", err)
 	}
 
-	return out.(*network.Info), nil
+	return info, err, nil
 }
 
 // has reports whether the host has the interface.

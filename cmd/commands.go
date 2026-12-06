@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -43,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
 	// The generated command groups register themselves in their init.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all/gen"
@@ -76,6 +78,7 @@ import (
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -147,16 +150,16 @@ func init() {
 			},
 		}
 	})
-	command.Provide(agentservice.Group, func() agentservice.Deps {
-		return agentservice.Deps{
-			FS:         osfs.NewWithNoIdm(),
-			GOOS:       runtime.GOOS,
-			EUID:       os.Geteuid,
-			Binary:     os.Executable,
-			Run:        runCommand,
-			ConfigFile: osapiFile(),
-			KeyDir:     appConfig.Agent.PKI.KeyDir,
-			Wait:       waitForFile,
+	command.Provide(agentservice.Group, agentServiceDeps)
+	command.Provide(agentprivileged.Group, func() agentprivileged.Deps {
+		return agentprivileged.Deps{
+			FS:      osfs.NewWithNoIdm(),
+			GOOS:    runtime.GOOS,
+			EUID:    os.Geteuid,
+			Enabled: privileged.EnabledPath,
+			Groups: func(ctx context.Context, groups []string) (bool, error) {
+				return agentservice.ApplyGroups(ctx, agentServiceDeps(), groups)
+			},
 		}
 	})
 	command.Provide(commanddsl.Group, commandDSLDeps)
@@ -172,7 +175,10 @@ func init() {
 		}
 	})
 	command.Provide(startcmd.Group, func() startcmd.Deps {
-		return startcmd.Deps{NATS: natsDeps(), Controller: controllerDeps(), Agent: agentDeps()}
+		return startcmd.Deps{
+			NATS: natsDeps(), Controller: controllerDeps(), Agent: agentDeps(),
+			EUID: os.Geteuid,
+		}
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
 		return versioncmd.Deps{Build: buildInfo}
@@ -297,6 +303,7 @@ func behaviorDSLDeps() behaviordsl.Deps {
 
 			return endpoint.OpenAPI(g)
 		},
+		Platform: func() behavior.PlatformName { return behavior.PlatformName(family.Detect()) },
 	}
 }
 
@@ -434,12 +441,40 @@ func runCommand(
 	name string,
 	args ...string,
 ) error {
-	out, err := osapiexec.New(logger, false).RunCmd(ctx, name, args)
+	out, err := osapiexec.New(logger).RunCmd(ctx, name, args)
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(out))
 	}
 
 	return nil
+}
+
+// agentServiceDeps are the Deps of osapi agent service.
+func agentServiceDeps() agentservice.Deps {
+	return agentservice.Deps{
+		FS:         osfs.NewWithNoIdm(),
+		GOOS:       runtime.GOOS,
+		EUID:       os.Geteuid,
+		Binary:     os.Executable,
+		Run:        runCommand,
+		Output:     commandOutput,
+		ConfigFile: osapiFile(),
+		KeyDir:     appConfig.Agent.PKI.KeyDir,
+		Enabled:    privileged.EnabledPath,
+		Wait:       waitForFile,
+		MakeDir:    agentservice.MakeDir,
+	}
+}
+
+// commandOutput runs name with args and gives its output.
+func commandOutput(
+	ctx context.Context,
+	name string,
+	args ...string,
+) (string, error) {
+	out, err := osapiexec.New(logger).RunReadCmd(ctx, name, args)
+
+	return string(out), err
 }
 
 // osapiFile is the config file of this run: -f, or the default path.

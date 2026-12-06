@@ -51,6 +51,9 @@ type Account struct {
 	Name    string   `json:"name"              doc:"The group"`
 	GID     int      `json:"gid"               doc:"Its numeric group ID"`
 	Members []string `json:"members,omitempty" doc:"The users it has as members, besides those whose primary group it is" none:"none"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the accounts in part, such as a file that the agent cannot read.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is what a write did.

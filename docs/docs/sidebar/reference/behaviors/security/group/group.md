@@ -11,43 +11,45 @@ The groups of the host. `osapi dsl behavior get --name group` and
 
 ## Behavior
 
-|             |                        |
-| ----------- | ---------------------- |
-| Name        | group                  |
-| Description | The groups of the host |
-| Placement   | node                   |
-| Area        | security               |
-| Internal    | no                     |
-| API         | yes                    |
-| CLI         | yes                    |
-| Next        | no                     |
-| Platforms   | debian, linux, darwin  |
-| Sudo        | none                   |
-| Runs        | none                   |
-| Writes      | none                   |
-| Keeps state | no                     |
-| Uses        | none                   |
-| Used by     | none                   |
+|                 |                        |
+| --------------- | ---------------------- |
+| Name            | group                  |
+| Description     | The groups of the host |
+| Placement       | node                   |
+| Area            | security               |
+| Internal        | no                     |
+| API             | yes                    |
+| CLI             | yes                    |
+| Next            | no                     |
+| Platforms       | debian, linux, darwin  |
+| Root            | none                   |
+| Privileged      | add, members, remove   |
+| Root equivalent | yes                    |
+| Runs            | none                   |
+| Writes          | none                   |
+| Keeps state     | no                     |
+| Uses            | none                   |
+| Used by         | none                   |
 
 ### Methods (5)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                 | PERMISSION  | DESCRIPTION                 |
-| ------------------------ | ----- | ------ | ----------------------------------------------------- | ----------- | --------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/group                  | group:read  | List the groups of the host |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:read  | Get one group               |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/group                  | group:write | Add a group                 |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:write | Set the members of a group  |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:write | Remove a group              |
+| NAME                     | VERB  | HTTP   | ROUTE                                                 | PERMISSION  | ADMIN ONLY | DESCRIPTION                 |
+| ------------------------ | ----- | ------ | ----------------------------------------------------- | ----------- | ---------- | --------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/group                  | group:read  | no         | List the groups of the host |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:read  | no         | Get one group               |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/group                  | group:write | yes        | Add a group                 |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:write | yes        | Set the members of a group  |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/group/&#123;name&#125; | group:write | yes        | Remove a group              |
 
 ### Types (5)
 
-| NAME                     | INPUT                                         | OUTPUT                                      |
-| ------------------------ | --------------------------------------------- | ------------------------------------------- |
-| [list](#method-list)     | ListInput                                     | \[]Account &#123; name, gid, members &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                 | Account &#123; name, gid, members &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, gid, system &#125; | Result &#123; name, changed &#125;          |
-| [update](#method-update) | UpdateInput &#123; name\*, members &#125;     | Result &#123; name, changed &#125;          |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;              | Result &#123; name, changed &#125;          |
+| NAME                     | INPUT                                         | OUTPUT                                                |
+| ------------------------ | --------------------------------------------- | ----------------------------------------------------- |
+| [list](#method-list)     | ListInput                                     | \[]Account &#123; name, gid, members, warnings &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                 | Account &#123; name, gid, members, warnings &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, gid, system &#125; | Result &#123; name, changed &#125;                    |
+| [update](#method-update) | UpdateInput &#123; name\*, members &#125;     | Result &#123; name, changed &#125;                    |
+| [delete](#method-delete) | DeleteInput &#123; name\* &#125;              | Result &#123; name, changed &#125;                    |
 
 ### Settings (0)
 
@@ -58,43 +60,45 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.group.&lt;method&gt;                                                                                   |
-| Child spans     | exec groupadd, exec gpasswd, exec groupdel, exec id, exec dscl                                                  |
+| Child spans     | exec id, exec dscl                                                                                              |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (get, create, update, delete)                                                                              |
 
 ## Method list
 
-|             |                                                                                                                                                                                                                 |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                            |
-| Verb        | read                                                                                                                                                                                                            |
-| Description | List the groups of the host                                                                                                                                                                                     |
-| Detail      | Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. |
-| HTTP        | GET                                                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/group                                                                                                                                                                            |
-| Permission  | group:read                                                                                                                                                                                                      |
-| Command     | [osapi client node group list](../../../../usage/cli/client/node/group/list.md)                                                                                                                                 |
-| Input type  | ListInput                                                                                                                                                                                                       |
-| Output type | \[]Account                                                                                                                                                                                                      |
+|             |                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                                                                                                                                                                                      |
+| Verb        | read                                                                                                                                                                                                                                                                                                                                                                                      |
+| Description | List the groups of the host                                                                                                                                                                                                                                                                                                                                                               |
+| Detail      | Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/group                                                                                                                                                                                                                                                                                                                                                      |
+| Permission  | group:read                                                                                                                                                                                                                                                                                                                                                                                |
+| Command     | [osapi client node group list](../../../../usage/cli/client/node/group/list.md)                                                                                                                                                                                                                                                                                                           |
+| Input type  | ListInput                                                                                                                                                                                                                                                                                                                                                                                 |
+| Output type | \[]Account                                                                                                                                                                                                                                                                                                                                                                                |
 
 ### Input (0)
 
 None. The method takes no input; its command needs only --target.
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                                                          |
-| ------- | ------- | -------------------------------------------------------------------- |
-| name    | string  | The group                                                            |
-| gid     | integer | Its numeric group ID                                                 |
-| members | array   | The users it has as members, besides those whose primary group it is |
+| FIELD    | TYPE    | DESCRIPTION                                                          |
+| -------- | ------- | -------------------------------------------------------------------- |
+| name     | string  | The group                                                            |
+| gid      | integer | Its numeric group ID                                                 |
+| members  | array   | The users it has as members, besides those whose primary group it is |
+| warnings | array   | The parts of the read that failed, when the host was read in part    |
 
-### Examples (1)
+### Examples (2)
 
-| EXAMPLE             | INPUT  | OUTPUT                                                                 |
-| ------------------- | ------ | ---------------------------------------------------------------------- |
-| A host with a group | (none) | \[gid=1500, members=\[alice bob], name=developers] \[gid=0, name=root] |
+| EXAMPLE                                  | INPUT  | OUTPUT                                                                                                                                                                                                 |
+| ---------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A host with a group                      | (none) | \[gid=1500, members=\[alice bob], name=developers] \[gid=0, name=root]                                                                                                                                 |
+| A host whose users the agent cannot read | (none) | \[gid=1500, members=\[alice bob], name=developers, warnings=\[read /etc/passwd: read /etc/passwd: is a directory]] \[gid=0, name=root, warnings=\[read /etc/passwd: read /etc/passwd: is a directory]] |
 
 ## Method get
 
@@ -117,13 +121,14 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | ------------------------------------------------ | ----------------------------- |
 | name  | string | yes      | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$, max length 32 | The group, such as developers |
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                                                          |
-| ------- | ------- | -------------------------------------------------------------------- |
-| name    | string  | The group                                                            |
-| gid     | integer | Its numeric group ID                                                 |
-| members | array   | The users it has as members, besides those whose primary group it is |
+| FIELD    | TYPE    | DESCRIPTION                                                          |
+| -------- | ------- | -------------------------------------------------------------------- |
+| name     | string  | The group                                                            |
+| gid      | integer | Its numeric group ID                                                 |
+| members  | array   | The users it has as members, besides those whose primary group it is |
+| warnings | array   | The parts of the read that failed, when the host was read in part    |
 
 ### Examples (1)
 
@@ -133,18 +138,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method create
 
-|             |                                                                                                                                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                        |
-| Verb        | write                                                                                                                                                                                                                         |
-| Description | Add a group                                                                                                                                                                                                                   |
-| Detail      | Adds the group with groupadd, with the ID when one is given. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | POST                                                                                                                                                                                                                          |
-| Route       | /api/node/&#123;hostname&#125;/group                                                                                                                                                                                          |
-| Permission  | group:write                                                                                                                                                                                                                   |
-| Command     | [osapi client node group create](../../../../usage/cli/client/node/group/create.md)                                                                                                                                           |
-| Input type  | CreateInput                                                                                                                                                                                                                   |
-| Output type | Result                                                                                                                                                                                                                        |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                         |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                          |
+| Description | Add a group                                                                                                                                                                                                                                                                                                                                                                                    |
+| Detail      | Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                           |
+| Route       | /api/node/&#123;hostname&#125;/group                                                                                                                                                                                                                                                                                                                                                           |
+| Permission  | group:write                                                                                                                                                                                                                                                                                                                                                                                    |
+| Command     | [osapi client node group create](../../../../usage/cli/client/node/group/create.md)                                                                                                                                                                                                                                                                                                            |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                    |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ### Input (3)
 
@@ -171,18 +176,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method update
 
-|             |                                                                                                                                                                                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                                                                                                                                                        |
-| Verb        | write                                                                                                                                                                                                                                                                         |
-| Description | Set the members of a group                                                                                                                                                                                                                                                    |
-| Detail      | Sets the members with gpasswd -M, in place of the members that the group has. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | PUT                                                                                                                                                                                                                                                                           |
-| Route       | /api/node/&#123;hostname&#125;/group/&#123;name&#125;                                                                                                                                                                                                                         |
-| Permission  | group:write                                                                                                                                                                                                                                                                   |
-| Command     | [osapi client node group update](../../../../usage/cli/client/node/group/update.md)                                                                                                                                                                                           |
-| Input type  | UpdateInput                                                                                                                                                                                                                                                                   |
-| Output type | Result                                                                                                                                                                                                                                                                        |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Description | Set the members of a group                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Detail      | Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Route       | /api/node/&#123;hostname&#125;/group/&#123;name&#125;                                                                                                                                                                                                                                                                                                                                                                      |
+| Permission  | group:write                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Command     | [osapi client node group update](../../../../usage/cli/client/node/group/update.md)                                                                                                                                                                                                                                                                                                                                        |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Input (2)
 
@@ -200,25 +205,25 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (2)
 
-| EXAMPLE            | INPUT                           | OUTPUT                        |
-| ------------------ | ------------------------------- | ----------------------------- |
-| Set the members    | name=osapitest, members=\[root] | name=osapitest, changed=true  |
-| The members it has | name=osapitest, members=\[root] | name=osapitest, changed=false |
+| EXAMPLE            | INPUT                             | OUTPUT                        |
+| ------------------ | --------------------------------- | ----------------------------- |
+| Set the members    | name=osapitest, members=\[nobody] | name=osapitest, changed=true  |
+| The members it has | name=osapitest, members=\[nobody] | name=osapitest, changed=false |
 
 ## Method delete
 
-|             |                                                                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | delete                                                                                                                                                                             |
-| Verb        | write                                                                                                                                                                              |
-| Description | Remove a group                                                                                                                                                                     |
-| Detail      | Removes the group with groupdel. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | DELETE                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/group/&#123;name&#125;                                                                                                                              |
-| Permission  | group:write                                                                                                                                                                        |
-| Command     | [osapi client node group delete](../../../../usage/cli/client/node/group/delete.md)                                                                                                |
-| Input type  | DeleteInput                                                                                                                                                                        |
-| Output type | Result                                                                                                                                                                             |
+|             |                                                                                                                                                                                                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                                                                                                                              |
+| Verb        | write                                                                                                                                                                                                                                                                               |
+| Description | Remove a group                                                                                                                                                                                                                                                                      |
+| Detail      | Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. |
+| HTTP        | DELETE                                                                                                                                                                                                                                                                              |
+| Route       | /api/node/&#123;hostname&#125;/group/&#123;name&#125;                                                                                                                                                                                                                               |
+| Permission  | group:write                                                                                                                                                                                                                                                                         |
+| Command     | [osapi client node group delete](../../../../usage/cli/client/node/group/delete.md)                                                                                                                                                                                                 |
+| Input type  | DeleteInput                                                                                                                                                                                                                                                                         |
+| Output type | Result                                                                                                                                                                                                                                                                              |
 
 ### Input (1)
 

@@ -31,10 +31,11 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 )
 
-// debian sets the password with chpasswd. It asks the user behavior whether
+// debian sets the password in the privileged step password of the user
+// behavior, which runs chpasswd as root. It asks the user behavior whether
 // the user exists.
 type debian struct {
-	exec  host.Exec
+	h     host.Host
 	users user.Provider
 }
 
@@ -48,11 +49,12 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &debian{exec: h.Exec, users: users}, nil
+	return &debian{h: h, users: users}, nil
 }
 
-// Set sets the password of the user from hash, on the standard input of
-// chpasswd, so the hash is in no argument list.
+// Set sets the password of the user from hash. The step gives the hash to
+// chpasswd on its standard input, so the hash is in no argument list, and
+// the record of the step has only its length.
 func (d *debian) Set(
 	ctx context.Context,
 	name string,
@@ -69,13 +71,10 @@ func (d *debian) Set(
 	); err != nil {
 		return err
 	}
-	if _, err := d.exec.RunPrivilegedCmdWithStdin(
-		ctx, "chpasswd", []string{"-e"}, name+":"+hash+"\n",
-	); err != nil {
-		return fmt.Errorf("set the password of user %s: %w", name, err)
-	}
+	_, err := host.Escalate[struct{}](ctx, d.h, user.Name, "password",
+		user.PasswordInput{Name: name, PasswordHash: hash})
 
-	return nil
+	return err
 }
 
 // checkHash refuses a hash that is not a crypt hash, or that would break

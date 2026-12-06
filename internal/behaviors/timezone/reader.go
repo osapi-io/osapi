@@ -57,7 +57,7 @@ func (r *reader) SetTimezone(
 	name string,
 ) (bool, error) {
 	// The name becomes an argument of timedatectl: check it here too.
-	if len(name) > 64 || !validation.TimezonePattern.MatchString(name) {
+	if len(name) > 32 || !validation.TimezonePattern.MatchString(name) {
 		return false, fmt.Errorf("%q is not a valid timezone name", name)
 	}
 	// gohai's timezone collector returns no error: a zone that it cannot

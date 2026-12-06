@@ -299,7 +299,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -316,7 +316,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.create",
@@ -335,7 +335,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -352,7 +352,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["0.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.create",
@@ -371,7 +371,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -388,7 +388,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -405,7 +405,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -422,7 +422,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.create",
@@ -437,7 +437,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.create",
@@ -459,7 +459,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -469,7 +469,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//ntp",
 				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -479,7 +479,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":null}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -489,7 +489,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -499,7 +499,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":"one"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -509,7 +509,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":null}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -519,7 +519,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -529,7 +529,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org iburst\nallow all"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -539,7 +539,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -579,6 +579,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/ntp",
+				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -609,7 +619,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -626,7 +636,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.update",
@@ -645,7 +655,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -662,7 +672,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["0.pool.ntp.org"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.update",
@@ -681,7 +691,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -698,7 +708,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -715,7 +725,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -732,7 +742,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.update",
@@ -747,7 +757,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.update",
@@ -769,7 +779,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -779,7 +789,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//ntp",
 				Body:   `{"servers":["time.cloudflare.com"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -789,7 +799,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":null}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -799,7 +809,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -809,7 +819,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":"one"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -819,7 +829,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":null}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -829,7 +839,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -839,7 +849,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org iburst\nallow all"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -849,7 +859,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{"servers":["0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org","0.pool.ntp.org"]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -889,6 +899,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/ntp",
+				Body:   `{"servers":["time.cloudflare.com"]}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -919,7 +939,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -936,7 +956,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.delete",
@@ -955,7 +975,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -972,7 +992,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.delete",
@@ -991,7 +1011,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -1008,7 +1028,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -1025,7 +1045,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -1042,7 +1062,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"ntp.delete",
@@ -1057,7 +1077,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/ntp",
 				Body:   `{}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"ntp.delete",
@@ -1079,7 +1099,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/ntp",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1089,7 +1109,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//ntp",
 				Body:   `{}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1126,6 +1146,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/ntp",
+				Body:   `{}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

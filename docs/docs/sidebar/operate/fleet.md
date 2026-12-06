@@ -123,10 +123,11 @@ The agent sends the rotation on the NATS subject `join.rotate`. In operator
 mode, a setup that an older osapi made does not have that subject: run
 [`osapi nats auth operator update`](nats.md#check-it) first.
 
-Run this on the agent's host, with the agent's config:
+Run this on the agent's host, as the agent's user, with the agent's config. The
+agent's user owns the config and the key directory, and must own the new keys:
 
 ```bash
-sudo osapi pki key rotate --name agent
+sudo -u osapi osapi pki key rotate --name agent    # _osapi on macOS
 ```
 
 1. The command makes two new keys in `agent.pki.key_dir`, beside the old keys,

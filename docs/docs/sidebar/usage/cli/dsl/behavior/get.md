@@ -3,8 +3,8 @@
 Show a behavior: its surfaces, chain, methods, types and telemetry.
 
 It shows where osapi serves the behavior, its platforms, the programs that it
-runs with sudo, the behaviors that it uses and that use it, its methods with
-their routes and permissions, its types, its settings and its telemetry.
+runs as root, the behaviors that it uses and that use it, its methods with their
+routes and permissions, its types, its settings and its telemetry.
 
 \*\*Uses\*\* lists the behaviors this one is built on. The agent builds their
 providers first, and the methods of this behavior call theirs on the same host,
@@ -33,25 +33,27 @@ The command prints:
 ```ansi
 $ osapi dsl behavior get --name sysctl
 [1;38;2;0;213;255mBehavior:[0m
-  [38;2;10;143;176mName:[0m         sysctl
-  [38;2;10;143;176mDescription:[0m  Kernel parameters, written to sysctl.d files and applied
-  [38;2;10;143;176mPlacement:[0m    node
-  [38;2;10;143;176mInternal:[0m     no
-  [38;2;10;143;176mAPI:[0m          yes
-  [38;2;10;143;176mCLI:[0m          yes
-  [38;2;10;143;176mNext:[0m         no
-  [38;2;10;143;176mPlatforms:[0m    debian
-  [38;2;10;143;176mSudo:[0m         sysctl
-  [38;2;10;143;176mRuns:[0m         none
-  [38;2;10;143;176mWrites:[0m       /etc/sysctl.d/osapi-*.conf
-  [38;2;10;143;176mKeeps state:[0m  no
-  [38;2;10;143;176mUses:[0m         managedfile
-  [38;2;10;143;176mUsed by:[0m      none
+  [38;2;10;143;176mName:[0m             sysctl
+  [38;2;10;143;176mDescription:[0m      Kernel parameters, written to sysctl.d files and applied
+  [38;2;10;143;176mPlacement:[0m        node
+  [38;2;10;143;176mInternal:[0m         no
+  [38;2;10;143;176mAPI:[0m              yes
+  [38;2;10;143;176mCLI:[0m              yes
+  [38;2;10;143;176mNext:[0m             no
+  [38;2;10;143;176mPlatforms:[0m        debian
+  [38;2;10;143;176mRoot:[0m             none
+  [38;2;10;143;176mPrivileged:[0m       write, remove, apply, reload
+  [38;2;10;143;176mRoot equivalent:[0m  yes
+  [38;2;10;143;176mRuns:[0m             none
+  [38;2;10;143;176mWrites:[0m           /etc/sysctl.d/osapi-*.conf
+  [38;2;10;143;176mKeeps state:[0m      no
+  [38;2;10;143;176mUses:[0m             managedfile
+  [38;2;10;143;176mUsed by:[0m          none
 
 [1;38;2;255;0;255mMethods (2):[0m
-  [38;2;176;48;176mNAME    [0m[38;2;176;48;176mVERB   [0m[38;2;176;48;176mHTTP  [0m[38;2;176;48;176mROUTE                              [0m[38;2;176;48;176mPERMISSION    [0m[38;2;176;48;176mDESCRIPTION[0m
-  [1mget[0m     read   GET   /api/node/[38;2;138;138;138m{hostname}[0m/sysctl/[38;2;138;138;138m{key}[0m  [38;2;138;138;138msysctl:read[0m   Get a kernel parameter's current value, and whether osapi manages it
-  [1mupdate[0m  [1mwrite[0m  PUT   /api/node/[38;2;138;138;138m{hostname}[0m/sysctl/[38;2;138;138;138m{key}[0m  [38;2;138;138;138msysctl:write[0m  Set a kernel parameter, manage it, and apply it
+  [38;2;176;48;176mNAME    [0m[38;2;176;48;176mVERB   [0m[38;2;176;48;176mHTTP  [0m[38;2;176;48;176mROUTE                              [0m[38;2;176;48;176mPERMISSION    [0m[38;2;176;48;176mADMIN ONLY  [0m[38;2;176;48;176mDESCRIPTION[0m
+  [1mget[0m     read   GET   /api/node/[38;2;138;138;138m{hostname}[0m/sysctl/[38;2;138;138;138m{key}[0m  [38;2;138;138;138msysctl:read[0m   no          Get a kernel parameter's current value, and whether osapi manages it
+  [1mupdate[0m  [1mwrite[0m  PUT   /api/node/[38;2;138;138;138m{hostname}[0m/sysctl/[38;2;138;138;138m{key}[0m  [38;2;138;138;138msysctl:write[0m  no          Set a kernel parameter, manage it, and apply it
 
 [1;38;2;255;209;0mTypes (2):[0m
   [38;2;176;143;0mNAME    [0m[38;2;176;143;0mINPUT                         [0m[38;2;176;143;0mOUTPUT[0m
@@ -82,7 +84,9 @@ With `--json`, the command prints:
   "cli": true,
   "next": false,
   "platforms": ["debian"],
-  "sudo": ["sysctl"],
+  "root": null,
+  "privileged": ["write", "remove", "apply", "reload"],
+  "root_equivalent": true,
   "runs": null,
   "writes": ["/etc/sysctl.d/osapi-*.conf"],
   "keeps_state": false,
@@ -95,6 +99,7 @@ With `--json`, the command prints:
       "http_method": "GET",
       "route": "/api/node/{hostname}/sysctl/{key}",
       "permission": "sysctl:read",
+      "admin_only": false,
       "command": "osapi client node sysctl get",
       "doc": "Get a kernel parameter's current value, and whether osapi manages it"
     },
@@ -104,6 +109,7 @@ With `--json`, the command prints:
       "http_method": "PUT",
       "route": "/api/node/{hostname}/sysctl/{key}",
       "permission": "sysctl:write",
+      "admin_only": false,
       "command": "osapi client node sysctl update",
       "doc": "Set a kernel parameter, manage it, and apply it"
     }

@@ -31,7 +31,7 @@ import (
 
 // Dir is where each pending change keeps its snapshot, one directory for
 // each job.
-const Dir = "/var/lib/osapi/pending"
+const Dir = "/var/lib/osapi/agent/pending"
 
 // DefaultDelay is how long a change stays pending before the rescue rolls it
 // back, when the agent's config does not set agent.pending.rescue_after.
@@ -41,12 +41,10 @@ const DefaultDelay = 90 * time.Second
 type File struct {
 	// Path is the file.
 	Path string `json:"path"`
-	// Existed is whether the file was there before the change. The rescue
-	// puts back the old content of a file that existed, and removes one
-	// that did not.
+	// Existed is whether the file was there before the change, which the
+	// list of pending changes shows. The rescue does not read it: it puts
+	// back the copy that its unit kept.
 	Existed bool `json:"existed"`
-	// Mode is the permission bits of the file that existed.
-	Mode uint32 `json:"mode,omitempty"`
 }
 
 // Change is a pending change, as its change.json holds it.
@@ -58,6 +56,10 @@ type Change struct {
 	// Behavior is the behavior that made the change. It decides the command
 	// that the rescue runs after it puts the files back.
 	Behavior string `json:"behavior"`
+	// Requester is the behavior whose method made the change, such as dns.
+	// The confirm, which runs outside that method, names it to the broker
+	// when it stops the rescue unit.
+	Requester string `json:"requester,omitempty"`
 	// Summary tells what the change does, such as update /etc/netplan/osapi-dns.yaml.
 	Summary string `json:"summary"`
 	// Started is when the change was made.

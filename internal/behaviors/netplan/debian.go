@@ -31,7 +31,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
@@ -53,7 +52,7 @@ type debian struct {
 	logger *slog.Logger
 	files  managedfile.Provider
 	exec   host.Exec
-	fs     avfs.VFS
+	h      host.Host
 	src    source.Sources
 }
 
@@ -62,10 +61,14 @@ func newDebian(
 ) (Provider, error) {
 	return &debian{
 		logger: h.Logger.With(slog.String("subsystem", "provider.netplan")),
-		files:  host.Require[managedfile.Provider](h, managedfile.Behavior),
-		exec:   h.Exec,
-		fs:     h.FS,
-		src:    h.Sources(),
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"netplan",
+		),
+		exec: h.Exec,
+		h:    h,
+		src:  h.Sources(),
 	}, nil
 }
 
@@ -83,9 +86,9 @@ func (d *debian) Apply(
 	}
 	applying.Lock()
 	defer applying.Unlock()
-	previous, readErr := d.fs.ReadFile(in.Path)
+	previous, mode, readErr := ReadFile(ctx, d.h, in.Path)
 	j := rescue.FromContext(ctx)
-	differs := d.differs(in.Path, previous, readErr, in.Content)
+	differs := readErr != nil || string(previous) != in.Content || mode != 0o600
 	if j != nil {
 		c, held, err := j.PendingFor(in.Path)
 		if err != nil {
@@ -96,7 +99,7 @@ func (d *debian) Apply(
 		}
 	}
 	if j != nil && differs {
-		return d.applyPending(ctx, j, in, previous, readErr == nil)
+		return d.applyPending(ctx, j, in, readErr == nil)
 	}
 	result, err := behavior.Call(
 		ctx,
@@ -158,7 +161,7 @@ func (d *debian) Remove(
 	}
 	applying.Lock()
 	defer applying.Unlock()
-	previous, readErr := d.fs.ReadFile(path)
+	previous, _, readErr := ReadFile(ctx, d.h, path)
 	j := rescue.FromContext(ctx)
 	if j != nil {
 		c, held, err := j.PendingFor(path)
@@ -171,7 +174,7 @@ func (d *debian) Remove(
 		}
 	}
 	if j != nil && readErr == nil && d.managed(ctx, path) {
-		return d.removePending(ctx, j, path, previous)
+		return d.removePending(ctx, j, path)
 	}
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
 		managedfile.DeleteInput{Path: path})
@@ -222,22 +225,6 @@ func heldByPending(
 	)
 }
 
-// differs is whether a write of content to path changes the file on disk:
-// its content, or its mode, which osapi keeps at 0600.
-func (d *debian) differs(
-	path string,
-	previous []byte,
-	readErr error,
-	content string,
-) bool {
-	if readErr != nil || string(previous) != content {
-		return true
-	}
-	info, err := d.fs.Stat(path)
-
-	return err != nil || info.Mode().Perm() != 0o600
-}
-
 // managed is whether osapi manages path, so a delete removes it.
 func (d *debian) managed(
 	ctx context.Context,
@@ -257,21 +244,13 @@ func (d *debian) applyPending(
 	ctx context.Context,
 	j *rescue.Job,
 	in UpdateInput,
-	previous []byte,
 	existed bool,
 ) (bool, error) {
 	if err := j.Store.Check(ctx, j.ID, Behavior.Name, in.Path, []byte(in.Content)); err != nil {
 		return false, fmt.Errorf("netplan generate refused %s: %w", in.Path, err)
 	}
 	file := rescue.File{Path: in.Path, Existed: existed}
-	old := map[string][]byte{}
-	if existed {
-		old[in.Path] = previous
-		if info, err := d.fs.Stat(in.Path); err == nil {
-			file.Mode = uint32(info.Mode().Perm())
-		}
-	}
-	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}, old); err != nil {
+	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
@@ -294,14 +273,9 @@ func (d *debian) removePending(
 	ctx context.Context,
 	j *rescue.Job,
 	path string,
-	previous []byte,
 ) (bool, error) {
 	file := rescue.File{Path: path, Existed: true}
-	if info, err := d.fs.Stat(path); err == nil {
-		file.Mode = uint32(info.Mode().Perm())
-	}
-	if err := j.Begin(ctx, Behavior.Name, "delete "+path, []rescue.File{file},
-		map[string][]byte{path: previous}); err != nil {
+	if err := j.Begin(ctx, Behavior.Name, "delete "+path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
@@ -416,9 +390,11 @@ func (d *debian) kind(
 	ctx context.Context,
 	name string,
 ) string {
+	// A read in part has each interface: a read that fails after the
+	// interfaces keeps them.
 	out, err := network.NewWith(d.src).Collect(ctx, nil)
 	info, ok := out.(*network.Info)
-	if err != nil || !ok {
+	if !ok || info == nil {
 		d.logger.Debug(
 			"interfaces not read, interface goes in ethernets",
 			slog.String("name", name),

@@ -171,6 +171,22 @@ var (
 	observerPermissions = []Permission{"health:read", "status:read", "agent:read", "catalog:read"}
 )
 
+// Privileged are the permissions of perms that only the admin role grants
+// among the built-in roles: a custom role or a token that names one is a
+// privileged grant, which role get shows and the audit log records.
+func Privileged(
+	perms []Permission,
+) []Permission {
+	var out []Permission
+	for _, p := range perms {
+		if AdminOnly(p) {
+			out = append(out, p)
+		}
+	}
+
+	return out
+}
+
 // AdminOnly reports whether only the admin role grants p: its verb is
 // shell or exec, or a method that needs it is marked AdminOnly.
 func AdminOnly(

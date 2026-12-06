@@ -25,6 +25,9 @@ type GroupAccount struct {
 	// ran and did not succeed; skipped, the host's OS family does not support it;
 	// timeout, the host did not answer, so nobody knows whether it ran.
 	Status types.RowStatus `json:"status"`
+
+	// The parts of the read that failed, when the host was read in part.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // GroupResult is the GroupResult of the spec.

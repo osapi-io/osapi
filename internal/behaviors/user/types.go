@@ -71,6 +71,9 @@ type Account struct {
 	Shell  string   `json:"shell"            doc:"Its login shell"`
 	Groups []string `json:"groups,omitempty" doc:"The groups it is a member of, besides its primary group" none:"none"`
 	Locked bool     `json:"locked"           doc:"Whether a login with its password is refused"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the accounts in part, such as a file that the agent cannot read.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is what a write did.

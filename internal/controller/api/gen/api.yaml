@@ -3241,7 +3241,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/certificate:
     get:
-      description: 'Lists each CA of the trust store through gohai: the distribution''s and the local ones on Linux, from the family''s directories, and the system keychains on macOS, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file''s osapi- name, and is managed.'
+      description: 'Lists each CA of the trust store through gohai: the distribution''s and the local ones on Linux, from the family''s directories, and the system keychains on macOS, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file''s osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.'
       operationId: GetNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3301,7 +3301,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family''s local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. macOS reports skipped.'
+      description: 'Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family''s local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. macOS reports skipped. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.'
       operationId: PostNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3724,7 +3724,7 @@ paths:
       x-osapi-method: shell
   /api/node/{hostname}/connectivity/ping:
     post:
-      description: 'Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux the agent pings without root when net.ipv4.ping_group_range admits its group.'
+      description: 'Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which osapi agent service install widens to hold it.'
       operationId: PostNodeConnectivityPing
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3796,7 +3796,7 @@ paths:
       x-osapi-method: ping
   /api/node/{hostname}/disk:
     get:
-      description: 'Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path.'
+      description: 'Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.'
       operationId: GetNodeDisk
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4076,7 +4076,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/docker:
     get:
-      description: 'Reads each container through gohai''s docker collector, which runs docker ps and docker inspect. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.'
+      description: 'Reads each container as root, in the read step containers, through gohai''s docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.'
       operationId: GetNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4762,7 +4762,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/group:
     get:
-      description: Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again.
+      description: Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.
       operationId: GetNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4822,7 +4822,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the group with groupadd, with the ID when one is given. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PostNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4896,7 +4896,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/group/{name}:
     delete:
-      description: 'Removes the group with groupdel. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: DeleteNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5020,7 +5020,7 @@ paths:
             name: developers
       x-osapi-method: get
     put:
-      description: 'Sets the members with gpasswd -M, in place of the members that the group has. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PutNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5086,7 +5086,7 @@ paths:
           input:
             hostname: web-01
             members:
-              - root
+              - nobody
             name: osapitest
       x-osapi-method: update
   /api/node/{hostname}/hostname:
@@ -5151,7 +5151,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     put:
-      description: 'Sets the static hostname with hostnamectl set-hostname, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped.'
+      description: 'Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped.'
       operationId: PutNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5223,7 +5223,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/image:
     get:
-      description: Reads each image through gohai's docker collector, which runs docker images. A host whose docker does not answer reports skipped.
+      description: 'Reads each image as root, in the read step images, through gohai''s docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.'
       operationId: GetNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5284,7 +5284,7 @@ paths:
       x-osapi-method: list
   /api/node/{hostname}/image/{image}:
     delete:
-      description: 'Runs docker rmi, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.'
+      description: 'Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.'
       operationId: DeleteNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5353,7 +5353,7 @@ paths:
       x-osapi-method: delete
   /api/node/{hostname}/image/pull:
     post:
-      description: 'Runs docker pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.'
+      description: 'Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.'
       operationId: PostNodeImagePull
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6673,7 +6673,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/package:
     get:
-      description: 'Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS.'
+      description: 'Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.'
       operationId: GetNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7051,7 +7051,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/pending:
     get:
-      description: 'Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.'
+      description: 'Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.'
       operationId: GetNodePending
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7175,7 +7175,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/power/reboot:
     post:
-      description: Runs shutdown -r -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
+      description: Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
       operationId: PostNodePowerReboot
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7247,7 +7247,7 @@ paths:
       x-osapi-method: reboot
   /api/node/{hostname}/power/shutdown:
     post:
-      description: Runs shutdown -h -- +N, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
+      description: Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.
       operationId: PostNodePowerShutdown
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7443,7 +7443,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/process/{pid}/signal:
     post:
-      description: 'Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process with kill, and reports changed: true. A process that the host does not have is not found. A process ID below 1 is refused, because kill sends to a group of processes for 0 and for a negative ID.'
+      description: 'Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. On Linux the step signals through a pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd: the step reads the start time of the process again just before kill, and a short window stays after that read. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus.'
       operationId: PostNodeProcessSignal
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8008,7 +8008,7 @@ paths:
       operationId: DeleteNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceDeleteName'
       responses:
         "200":
           content:
@@ -8074,7 +8074,7 @@ paths:
       operationId: GetNodeServiceByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceGetName'
       responses:
         "200":
           content:
@@ -8152,7 +8152,7 @@ paths:
       operationId: PutNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceUpdateName'
       requestBody:
         content:
           application/json:
@@ -8227,7 +8227,7 @@ paths:
       operationId: PostNodeServiceDisable
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceDisableName'
       responses:
         "200":
           content:
@@ -8290,7 +8290,7 @@ paths:
       operationId: PostNodeServiceEnable
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceEnableName'
       responses:
         "200":
           content:
@@ -8357,7 +8357,7 @@ paths:
       operationId: PostNodeServiceRestart
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceRestartName'
       responses:
         "200":
           content:
@@ -8420,7 +8420,7 @@ paths:
       operationId: PostNodeServiceStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceStartName'
       responses:
         "200":
           content:
@@ -8483,7 +8483,7 @@ paths:
       operationId: PostNodeServiceStop
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ServiceName'
+        - $ref: '#/components/parameters/ServiceStopName'
       responses:
         "200":
           content:
@@ -8679,7 +8679,7 @@ paths:
             prefix: net.bridge
       x-osapi-method: list
     post:
-      description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and applies it with sysctl -p. It fails when sysctl -p fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'
+      description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'
       operationId: PostNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9081,7 +9081,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/uptime:
     get:
-      description: 'Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds.'
+      description: 'Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings.'
       operationId: GetNodeUptime
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9142,7 +9142,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/user:
     get:
-      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The groups are those that list the user as a member, besides its primary group.'
+      description: 'Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on Linux, and from the directory service with dscl on macOS. The agent cannot read /etc/shadow, so on Linux a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.'
       operationId: GetNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9202,7 +9202,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9270,7 +9270,7 @@ paths:
         - doc: Add a user with a shell, groups and a password
           input:
             groups:
-              - root
+              - users
             hostname: web-01
             name: osapitest
             password: '-'
@@ -9286,7 +9286,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/user/{name}:
     delete:
-      description: 'Removes the user and its home directory with userdel -r. A user that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: DeleteNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9410,7 +9410,7 @@ paths:
             name: alice
       x-osapi-method: get
     put:
-      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. The same values report changed: false. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user whose ID is 0, a group that gives root to its members and a home outside /home. The same values report changed: false. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PutNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9480,7 +9480,7 @@ paths:
         - doc: Move the home, set the groups and lock it
           input:
             groups:
-              - root
+              - users
             home: /home/osapitest2
             hostname: web-01
             lock: locked
@@ -9493,7 +9493,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/user/{name}/password:
     put:
-      description: 'Sets the password with chpasswd -e, from its hash on standard input. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the password with chpasswd -e, from its hash on standard input, in the privileged step password of the user behavior, which runs as root. The step refuses the user root and each user whose ID is 0. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PutNodeUserPassword
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9563,7 +9563,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/user/{name}/sshkey:
     delete:
-      description: Removes each line of the key with the fingerprint from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.
+      description: 'Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: DeleteNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9642,7 +9642,7 @@ paths:
             name: nobody
       x-osapi-method: delete
     get:
-      description: Reads ~/.ssh/authorized_keys of the user through gohai, with the type, the SHA256 fingerprint, the comment and the options of each key. A user with no file has no keys. A user that the host does not have is not found.
+      description: Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. On the Debian family, root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. Elsewhere, and for each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.
       operationId: GetNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9704,7 +9704,7 @@ paths:
             name: osapitest
       x-osapi-method: list
     post:
-      description: Adds the key line to the end of ~/.ssh/authorized_keys of the user, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.
+      description: Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.
       operationId: PostNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -10605,10 +10605,16 @@ components:
           type: string
         method:
           type: string
+        requester:
+          type: string
+        root:
+          type: boolean
         steps:
           items:
             $ref: '#/components/schemas/Step'
           type: array
+        target:
+          type: string
       required:
         - behavior
         - method
@@ -12593,6 +12599,11 @@ components:
         subject:
           description: Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US
           type: string
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -12881,6 +12892,11 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -12945,6 +12961,11 @@ components:
           type: array
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -13098,16 +13119,18 @@ components:
           x-osapi-secret: true
         image:
           description: The image to run, such as alpine:3.20; docker pulls it when the host does not have it
+          maxLength: 512
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,image_ref
+            validate: required,image_ref,max=512
         name:
           description: The container's name
+          maxLength: 255
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,container_id
+            validate: required,container_id,max=255
         ports:
           description: The published ports, each host:container, such as 8080:80
           items:
@@ -13561,6 +13584,11 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -13851,10 +13879,11 @@ components:
       properties:
         image:
           description: The image, such as alpine:3.20
+          maxLength: 512
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,image_ref
+            validate: required,image_ref,max=512
       required:
         - image
       type: object
@@ -14075,6 +14104,11 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -14321,6 +14355,11 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -14876,6 +14915,11 @@ components:
         version:
           description: The installed version
           type: string
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -15079,10 +15123,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=0
         message:
-          description: A message to the logged-in users first.
+          description: A message to the logged-in users first, at most 255 bytes.
+          maxLength: 255
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,max=255
       type: object
     PowerRebootResponse:
       properties:
@@ -15132,10 +15177,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=0
         message:
-          description: A message to the logged-in users first.
+          description: A message to the logged-in users first, at most 255 bytes.
+          maxLength: 255
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,max=255
       type: object
     PowerShutdownResponse:
       properties:
@@ -15515,10 +15561,11 @@ components:
       properties:
         name:
           description: The service, such as app for osapi-app.service
+          maxLength: 240
           pattern: ^[a-zA-Z0-9_@.-]+$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,service_name
+            validate: required,max=240,service_name
         object:
           description: The object that holds the unit file, from osapi client file upload
           maxLength: 255
@@ -15743,6 +15790,11 @@ components:
         uptime:
           description: How long the host has run, in days, hours and minutes
           type: string
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - uptime
         - seconds
@@ -16011,11 +16063,11 @@ components:
       properties:
         timezone:
           description: The IANA name of the timezone, such as UTC or America/New_York
-          maxLength: 64
+          maxLength: 32
           pattern: ^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=64,timezone_name
+            validate: required,max=32,timezone_name
       required:
         - timezone
       type: object
@@ -16051,6 +16103,11 @@ components:
         uptime:
           description: How long the host has run, in days, hours and minutes
           type: string
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -16110,6 +16167,11 @@ components:
         uid:
           description: Its numeric user ID
           type: integer
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -16439,6 +16501,11 @@ components:
         type:
           description: The key type, such as ssh-ed25519
           type: string
+        warnings:
+          description: What the read could not see, such as a file that only its user can read
+          items:
+            type: string
+          type: array
       required:
         - hostname
         - status
@@ -16526,10 +16593,11 @@ components:
       name: name
       required: true
       schema:
+        maxLength: 255
         pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,container_id
+        validate: required,container_id,max=255
     GroupName:
       description: The group to remove, such as developers
       in: path
@@ -16547,10 +16615,11 @@ components:
       name: image
       required: true
       schema:
+        maxLength: 512
         pattern: ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,image_ref
+        validate: required,image_ref,max=512
     InterfaceName:
       description: The interface, such as eth0, or a fact such as @fact.interface.primary
       in: path
@@ -16613,8 +16682,41 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,max=64,resource_name
-    ServiceName:
+    ServiceDeleteName:
       description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceDisableName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceEnableName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceGetName:
+      description: The service, such as nginx, with .service or without it
       in: path
       name: name
       required: true
@@ -16623,6 +16725,50 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,service_name
+    ServiceRestartName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceStartName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceStopName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
+    ServiceUpdateName:
+      description: The service, such as app for osapi-app.service
+      in: path
+      name: name
+      required: true
+      schema:
+        maxLength: 240
+        pattern: ^[a-zA-Z0-9_@.-]+$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=240,service_name
     SysctlKey:
       description: Parameter name, such as net.ipv4.ip_forward
       in: path

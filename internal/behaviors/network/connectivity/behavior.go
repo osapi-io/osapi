@@ -27,36 +27,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// The ping commands and what each prints, for the examples.
-const (
-	linuxPing   = "ping -n -c 3 -W 2 127.0.0.1"
-	linuxOutput = `PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
-64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.045 ms
-64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.052 ms
-64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0.060 ms
-
---- 127.0.0.1 ping statistics ---
-3 packets transmitted, 3 received, 0% packet loss, time 2003ms
-rtt min/avg/max/mdev = 0.045/0.052/0.060/0.006 ms
-`
-	linuxLost       = "ping -n -c 3 -W 2 192.0.2.1"
-	linuxLostOutput = `PING 192.0.2.1 (192.0.2.1) 56(84) bytes of data.
-
---- 192.0.2.1 ping statistics ---
-3 packets transmitted, 0 received, 100% packet loss, time 2040ms
-`
-	darwinPing   = "ping -n -c 3 -t 4 127.0.0.1"
-	darwinOutput = `PING 127.0.0.1 (127.0.0.1): 56 data bytes
-64 bytes from 127.0.0.1: icmp_seq=0 ttl=64 time=0.081 ms
-64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.173 ms
-64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.152 ms
-
---- 127.0.0.1 ping statistics ---
-3 packets transmitted, 3 packets received, 0.0% packet loss
-round-trip min/avg/max/stddev = 0.081/0.135/0.173/0.040 ms
-`
-)
-
 // Behavior is the connectivity definition. The routes, the agent's
 // dispatch, the CLI commands, the spec, the docs pages and the tests of
 // every layer above the provider are built from it. osapi dsl behavior spec get
@@ -67,37 +37,29 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Networking),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformLinux, newLinux),
-	behavior.Platform(behavior.PlatformDarwin, newDarwin),
-	behavior.Runs("ping"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ping6"),
+	// The agent sends the echo requests itself, on an ICMP datagram socket:
+	// no root, no broker and no program.
+	behavior.Platform(behavior.PlatformLinux, newPinger),
+	behavior.Platform(behavior.PlatformDarwin, newPinger),
 	behavior.Action("ping", Ping).
 		ReadsNothing("a ping changes nothing on the host: its result is what the call answers").
 		Describe("Ping an address from the host").
 		Explain("Sends three ICMP echo requests from the host and reports how many came "+
 			"back, and their round-trip times. A host that does not answer is 100% loss, "+
-			"not an error. It changes nothing, so it reports changed: false. On Linux "+
-			"the agent pings without root when net.ipv4.ping_group_range admits its group.").
+			"not an error. It changes nothing, so it reports changed: false. The agent "+
+			"sends the requests on an ICMP datagram socket, with no root. On Linux, the "+
+			"group of the agent must be in net.ipv4.ping_group_range, which osapi "+
+			"agent service install widens to hold it.").
+		// The clock of the fake host does not move, so each round trip there
+		// is 0.00ms.
 		Example("A host that answers", PingInput{Address: "127.0.0.1"},
 			PingResult{
 				PacketsSent: 3, PacketsReceived: 3,
-				MinRTT: "0.04ms", AvgRTT: "0.05ms", MaxRTT: "0.06ms",
+				MinRTT: "0.00ms", AvgRTT: "0.00ms", MaxRTT: "0.00ms",
 			},
-			behavior.OnPlatform(behavior.PlatformLinux),
-			behavior.Prints(linuxPing, linuxOutput),
-		).
-		Example("A host that answers, on macOS", PingInput{Address: "127.0.0.1"},
-			PingResult{
-				PacketsSent: 3, PacketsReceived: 3,
-				MinRTT: "0.08ms", AvgRTT: "0.14ms", MaxRTT: "0.17ms",
-			},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints(darwinPing, darwinOutput),
 		).
 		Example("A host that does not answer", PingInput{Address: "192.0.2.1"},
 			PingResult{PacketsSent: 3, PacketLoss: 100},
-			behavior.OnPlatform(behavior.PlatformLinux),
-			behavior.Prints(linuxLost, linuxLostOutput),
 		).
 		Fails("A name, not an address", PingInput{Address: "example.com"}, "ip_or_fact"),
 ))

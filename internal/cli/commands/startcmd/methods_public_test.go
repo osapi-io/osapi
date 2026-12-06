@@ -84,10 +84,20 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		natsErr      error
 		controlErr   error
 		agentErr     error
+		euid         int
 		validateFunc func(got result)
 	}{
 		{
+			name: "when root runs it, it refuses",
+			euid: 0,
+			validateFunc: func(got result) {
+				s.ErrorIs(got.err, startcmd.ErrRoot)
+				s.Zero(got.n)
+			},
+		},
+		{
 			name: "when it starts, the controller, the agent and the NATS server run under one tracer",
+			euid: 501,
 			validateFunc: func(got result) {
 				s.Require().NoError(got.err)
 				s.Equal(3, got.n)
@@ -99,6 +109,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		},
 		{
 			name:    "when the host is not supported, it is the error",
+			euid:    501,
 			hostErr: boom,
 			validateFunc: func(got result) {
 				s.EqualError(got.err, "unsupported host: boom")
@@ -106,6 +117,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		},
 		{
 			name:      "when the tracer cannot start, it is the error",
+			euid:      501,
 			tracerErr: boom,
 			validateFunc: func(got result) {
 				s.EqualError(got.err, "start the tracer: boom")
@@ -113,6 +125,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		},
 		{
 			name:    "when the NATS server cannot start, it is the error",
+			euid:    501,
 			natsErr: boom,
 			validateFunc: func(got result) {
 				s.EqualError(got.err, "start the NATS server: boom")
@@ -120,6 +133,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		},
 		{
 			name:       "when the controller cannot start, it is the error",
+			euid:       501,
 			controlErr: boom,
 			validateFunc: func(got result) {
 				s.EqualError(got.err, "start the controller: boom")
@@ -127,6 +141,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		},
 		{
 			name:     "when the agent cannot start, it is the error",
+			euid:     501,
 			agentErr: boom,
 			validateFunc: func(got result) {
 				s.EqualError(got.err, "start the agent: boom")
@@ -140,6 +155,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			var tracer string
 			log := slog.New(slog.DiscardHandler)
 			d := startcmd.Deps{
+				EUID: func() int { return tc.euid },
 				NATS: natsserver.Deps{
 					Logger: log,
 					NewServer: func(

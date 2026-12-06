@@ -9,7 +9,6 @@ behavior.Behavior.Name string	identity	a name that the registry, the route or th
 behavior.Behavior.Runs []string	program	a program name, which preflight and the fake host check
 behavior.Behavior.RunsIfPresent []string	program	a program name, which preflight and the fake host check
 behavior.Behavior.SettingFlag(path string)	identity	a settings key, such as path
-behavior.Behavior.Sudo []string	program	a program name, which preflight and the fake host check
 behavior.Behavior.Title string	free text	prose for a page or a message
 behavior.Behavior.Writes []string	path pattern	a path or a path.Match pattern
 behavior.CurrentSpec(factKeys []string)	boundary	the fact keys that the agent reports
@@ -56,8 +55,6 @@ behavior.Method.NotAFact(why string)	free text	prose for a page or a message
 behavior.Method.ReadsNothing(why string)	free text	prose for a page or a message
 behavior.Method.Runs(programs []string)	program	a program name, which preflight and the fake host check
 behavior.Method.RunsPrograms []string	program	a program name, which preflight and the fake host check
-behavior.Method.Sudo(programs []string)	program	a program name, which preflight and the fake host check
-behavior.Method.SudoPrograms []string	program	a program name, which preflight and the fake host check
 behavior.NewStep(behavior string)	identity	a name that the registry, the route or the command path holds
 behavior.NewStep(method string)	identity	a name that the registry, the route or the command path holds
 behavior.NoReadBack(why string)	free text	prose for a page or a message
@@ -83,7 +80,6 @@ behavior.Render(text string)	free text	prose for a page or a message
 behavior.Runs(programs []string)	program	a program name, which preflight and the fake host check
 behavior.RunsIfPresent(programs []string)	program	a program name, which preflight and the fake host check
 behavior.RunsOnPlatform(programs []string)	program	a program name, which preflight and the fake host check
-behavior.SudoOnPlatform(programs []string)	program	a program name, which preflight and the fake host check
 behavior.Scaffold(doc string)	free text	prose for a page or a message
 behavior.Scaffold(goPackage string)	identity	a Go package name, which Scaffold checks
 behavior.Scaffold(name string)	identity	a name that the registry, the route or the command path holds
@@ -101,9 +97,15 @@ behavior.Schema.Validate string	boundary	derived from the struct tags, which the
 behavior.Step.Behavior string	boundary	a record that a check or a chain prints
 behavior.Step.Error string	boundary	a record that a check or a chain prints
 behavior.Step.Method string	boundary	a record that a check or a chain prints
+behavior.RootStep.Error string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Name string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Owner string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Requester string	boundary	a record of a root step that a chain prints
+behavior.RootStep.Target string	boundary	a record of a root step that a chain prints
+behavior.Step.Requester string	boundary	a record that a check or a chain prints
+behavior.Step.Target string	boundary	a record that a check or a chain prints
 behavior.Stored(content string)	fixture	what an example sets up or expects
 behavior.Stored(name string)	fixture	what an example sets up or expects
-behavior.Sudo(programs []string)	program	a program name, which preflight and the fake host check
 behavior.TemplateData.Facts map[string]any	boundary	data a template reads
 behavior.TemplateData.Hostname string	boundary	data a template reads
 behavior.TemplateData.Vars map[string]string	boundary	data a template reads
@@ -278,3 +280,68 @@ command.ReadBack.Flags string	fixture	what an example sets up or expects
 behavior.ReadBack.Fields []string	identity	the JSON names of the fields of a want, which validate checks against the type
 behavior.Reads(fields []string)	identity	the JSON names of the fields of a want, which validate checks against the type
 behavior.ReadsNone(fields []string)	identity	the JSON names of the fields of a want, which validate checks against the type
+behavior.Behavior.GroupNames []string	checked	group names; validate refuses a group that gives root and a name that the drop-in cannot hold
+behavior.Behavior.PrivilegedStep(name string)	identity	a name that the registry, the route or the command path holds
+behavior.Behavior.Unit(caps []string)	checked	capability names; validate checks each against the form CAP_NAME
+behavior.Behavior.Unit(writes []string)	path pattern	a path or a path.Match pattern
+behavior.Class(set string)	checked	a bracket class; ExpandClass refuses one that is not a plain class of printable ASCII
+behavior.Denied(program string)	program	a program name, which preflight and the fake host check
+behavior.ExpandClass(set string)	checked	a bracket class; ExpandClass refuses one that is not a plain class of printable ASCII
+behavior.Granted(names []string)	identity	a name that the registry, the route or the command path holds
+behavior.GrantedCall.Owner string	identity	a name that the registry, the route or the command path holds
+behavior.GrantedStep.Owner string	identity	a name that the registry, the route or the command path holds
+behavior.Groups(names []string)	checked	group names; validate refuses a group that gives root and a name that the drop-in cannot hold
+behavior.GroupsOf(names []string)	identity	a name that the registry, the route or the command path holds
+behavior.Lit(s string)	fixture	the exact text of a segment of an argument, which the probes test
+behavior.Method.NotAdmin string	free text	a reason that a person reads
+behavior.Method.NotAdminOnly(reason string)	free text	a reason that a person reads
+behavior.Method.Root(program string)	program	a program name, which preflight and the fake host check
+behavior.OneOf(values []string)	fixture	the exact values of a segment of an argument, which the probes test
+behavior.Privileged(name string)	identity	a name that the registry, the route or the command path holds
+behavior.PrivilegedArg.Name string	checked	an input field by json name; validate checks that the input has it
+behavior.PrivilegedArg.Pattern string	checked	a regular expression; validate compiles it
+behavior.PrivilegedArgs(behaviorName string)	identity	a name that the registry, the route or the command path holds
+behavior.PrivilegedArgs(step string)	identity	a name that the registry, the route or the command path holds
+behavior.PrivilegedStep.Arg(name string)	checked	an input field by json name; validate checks that the input has it
+behavior.PrivilegedStep.Arg(pattern string)	checked	a regular expression; validate compiles it
+behavior.PrivilegedStep.Behavior string	identity	a name that the registry, the route or the command path holds
+behavior.PrivilegedStep.Caps []string	checked	capability names; validate checks each against the form CAP_NAME
+behavior.PrivilegedStep.Data(name string)	checked	an input field by json name; validate checks that the input has it
+behavior.PrivilegedStep.Describe(text string)	free text	prose for a page or a message
+behavior.PrivilegedStep.Description string	free text	prose for a page or a message
+behavior.PrivilegedStep.Name string	identity	a name that the registry, the route or the command path holds
+behavior.PrivilegedStep.Needs(caps []string)	checked	capability names; validate checks each against the form CAP_NAME
+behavior.PrivilegedStep.Refused []string	path pattern	a path or a path.Match pattern
+behavior.PrivilegedStep.Refuses(patterns []string)	path pattern	a path or a path.Match pattern
+behavior.PrivilegedStep.Runs(programs []string)	program	a program name, which preflight and the fake host check
+behavior.PrivilegedStep.RunsPrograms []string	program	a program name, which preflight and the fake host check
+behavior.PrivilegedStep.WritePaths []string	path pattern	a path or a path.Match pattern
+behavior.PrivilegedStep.Writes(paths []string)	path pattern	a path or a path.Match pattern
+behavior.Probe.Args []string	boundary	a command line that a check prints and the shape test matches
+behavior.Probe.Name string	boundary	a record that a check prints
+behavior.Probe.Path string	boundary	a command line that a check prints and the shape test matches
+behavior.Root(program string)	program	a program name, which preflight and the fake host check
+behavior.RootCall.As(user string)	checked	a user of the host; validate checks the form of a user name, and refuses root
+behavior.RootCall.Caps []string	checked	capability names; validate checks each against the form CAP_NAME
+behavior.RootCall.Matches(args []string)	boundary	the arguments of a command line that the broker gets
+behavior.RootCall.Method string	identity	a name that the registry, the route or the command path holds
+behavior.RootCall.Needs(caps []string)	checked	capability names; validate checks each against the form CAP_NAME
+behavior.RootCall.Program string	program	a program name, which preflight and the fake host check
+behavior.RootCall.ReadPaths []string	path pattern	a path or a path.Match pattern
+behavior.RootCall.Reads(paths []string)	path pattern	a path or a path.Match pattern
+behavior.RootCall.User string	checked	set only by As, which validate checks
+behavior.RootCall.WritePaths []string	path pattern	a path or a path.Match pattern
+behavior.RootCall.Writes(paths []string)	path pattern	a path or a path.Match pattern
+behavior.RootGroup(group string)	boundary	a group name that the host holds
+behavior.RootOnPlatform(program string)	program	a program name, which preflight and the fake host check
+behavior.Segment.Class string	checked	a bracket class; ExpandClass refuses one that is not a plain class of printable ASCII
+behavior.Segment.Literal string	fixture	the exact text of a segment of an argument, which the probes test
+behavior.Segment.Values []string	fixture	the exact values of a segment of an argument, which the probes test
+behavior.Use.Calls []string	checked	call names; validate refuses a name that no call of a required behavior has
+behavior.Use.Owner string	identity	a name that the registry, the route or the command path holds
+behavior.Use.Steps []string	checked	step names; validate refuses a name that is not a write step of a required behavior
+behavior.UsesCalls(calls []string)	checked	call names; validate refuses a name that no call of a required behavior has
+behavior.UsesSteps(steps []string)	checked	step names; validate refuses a name that is not a write step of a required behavior
+behavior.WithRequester(name string)	identity	a name that the registry, the route or the command path holds
+behavior.RootCall.Name string	identity	a name that the registry, the route or the command path holds
+behavior.RootCall.Named(name string)	identity	a name that the registry, the route or the command path holds

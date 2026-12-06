@@ -60,8 +60,8 @@
 //	              build the provider on platform p, from a host.Host: debian,
 //	              darwin, or linux for every Linux host without its own; on
 //	              a platform not declared, the methods report skipped
-//	Sudo(progs)   programs the providers run with sudo; preflight checks them
-//	Runs(progs)   programs they run without sudo; the agent warns if one is missing
+//	Root(progs)   programs the providers run as root, through the broker
+//	Runs(progs)   programs they run as the agent; the agent warns if one is missing
 //	Validator(tag, check, schema, message)
 //	              a validate tag of the behavior's own
 //	Requires(bs)  behaviors it is built on; their providers reach its builder

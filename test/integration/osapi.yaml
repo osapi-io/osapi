@@ -24,6 +24,12 @@ controller:
           key: 1dcf49fb9ad538f8b70fdb4ccb73c78692022e3191dba86f63308f0c3ee0e3c3
       cors:
         allow_origins: []
+      # The custom role of the example of controller role get.
+      roles:
+        dns-ops:
+          permissions:
+            - dns:read
+            - dns:write
   nats:
     host: localhost
     port: 4222
@@ -152,8 +158,6 @@ agent:
   max_jobs: 10
   metrics:
     enabled: false
-  privilege_escalation:
-    enabled: false
   # Command exec, command shell and docker exec. On here, for development and tests. The default is off.
   command:
     enabled: true
@@ -162,5 +166,5 @@ agent:
   # key directory is not the controller's, because the agent keeps the
   # controller's public key as controller.pub in it.
   # pki:
-  #   key_dir: /etc/osapi/pki/agent
+  #   key_dir: /var/lib/osapi/agent/pki
 

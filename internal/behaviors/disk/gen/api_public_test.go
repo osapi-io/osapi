@@ -130,6 +130,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A btrfs filesystem whose allocation the agent cannot read\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/disk",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"disk.get",
+				disk.GetInput{},
+				servertest.Completed("server1", `{"disks":[{"name":"/","total":52428800000,"used":20971520000,"free":31457280000}],"warnings":["btrfs 0b9e1c2a-1111-4222-8333-444455556666: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: is a directory"]}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","status":"ok","warnings":["btrfs 0b9e1c2a-1111-4222-8333-444455556666: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: is a directory"]}]}`,
+		},
+		{
+			Name: "when the example \"A btrfs filesystem whose allocation the agent cannot read\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/disk",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"disk.get",
+				disk.GetInput{},
+				servertest.Completed("server1", `{"disks":[{"name":"/","total":52428800000,"used":20971520000,"free":31457280000}],"warnings":["btrfs 0b9e1c2a-1111-4222-8333-444455556666: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: is a directory"]}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","status":"ok","warnings":["btrfs 0b9e1c2a-1111-4222-8333-444455556666: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: read /sys/fs/btrfs/0b9e1c2a-1111-4222-8333-444455556666/allocation/data/total_bytes: is a directory"]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

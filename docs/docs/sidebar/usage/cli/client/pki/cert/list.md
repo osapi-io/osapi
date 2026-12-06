@@ -54,7 +54,7 @@ With `--json`, the API's response:
       "state": "ok",
       "component": "agent",
       "source": "self-signed",
-      "file": "/etc/osapi/pki/agent/agent-metrics.crt",
+      "file": "/var/lib/osapi/agent/pki/agent-metrics.crt",
       "names": ["web-01", "10.0.0.11"],
       "expires": "2027-02-12T19:40:01Z",
       "days_left": 78,

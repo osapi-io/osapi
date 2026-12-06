@@ -57,7 +57,7 @@ before it writes code, with a recommendation for each:
 - whether part of the work already exists as an internal behavior to require
 - whether a value changes with each call (an input) or with each host (a
   setting)
-- which programs it runs, which with sudo, and whether an input is a secret
+- which programs it runs, which as root, and whether an input is a secret
 - where the real state is: a file that osapi writes, a file that something else
   owns, the output of a program, or `/proc`
 - how "already done" looks, so that a second run changes nothing

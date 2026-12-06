@@ -50,28 +50,22 @@ the configured servers.
 
 **Ping.** Ping is the `ping` action of the
 [connectivity behavior](../../reference/behaviors/networking/connectivity/connectivity.md),
-`osapi client node connectivity ping --address <ip>`. It runs the host's `ping`,
-three echo requests, and reports what came back: the packets sent and received,
-the loss, and the round-trip times. A host that does not answer is 100% loss,
-not an error. Ping changes nothing on the host, so it reports `changed: false`.
-On macOS it runs `ping6` for an IPv6 address.
+`osapi client node connectivity ping --address <ip>`. The agent sends three ICMP
+echo requests, and reports what came back: the packets sent and received, the
+loss, and the round-trip times. A host that does not answer is 100% loss, not an
+error. Ping changes nothing on the host, so it reports `changed: false`.
 
-On Linux, the `ping` of iputils sends on an ICMP datagram socket, also when the
-agent runs as root. The kernel permits this only for the groups in
-`net.ipv4.ping_group_range`. If the group of the agent is not in the range, the
-ping fails. On Debian, Ubuntu and Fedora, systemd permits each group; the
-default of the kernel permits none.
-[Agent hardening](../../operate/secure/agent-hardening.md#kernel-settings) tells
-more. To permit each group:
+The agent sends the requests itself, on an ICMP datagram socket, with no root
+and no `ping` program. On Linux, the group of the agent must be in
+`net.ipv4.ping_group_range`. `osapi agent service install` widens the range to
+hold the group when it does not.
+[Least privilege](../../operate/secure/least-privilege.md#ping) tells more.
 
-```bash
-sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
-```
-
-`ping` sends three packets, one a second, and waits two seconds after the last,
-about four seconds in all. A reply that does not come back in that time is loss,
-in the `LOSS` column. It is not a failure of the ping. When the job ends, for
-example because it is cancelled, the ping stops.
+The agent sends each request when the reply to the last one comes back, or after
+two seconds with no reply. A reply that does not come back in two seconds is
+loss, in the `LOSS` column. It is not a failure of the ping. A host that does
+not answer takes about six seconds. When the job ends, for example because it is
+cancelled, the ping stops.
 
 If each ping from a host times out, but other traffic from that host works,
 something between the host and the target drops ICMP. An example is a VM behind

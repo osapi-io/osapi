@@ -12,30 +12,32 @@ the same.
 
 ## Behavior
 
-|             |                                                    |
-| ----------- | -------------------------------------------------- |
-| Name        | pending                                            |
-| Description | The changes that wait for the controller's confirm |
-| Placement   | node                                               |
-| Area        | node                                               |
-| Internal    | no                                                 |
-| API         | yes                                                |
-| CLI         | yes                                                |
-| Next        | no                                                 |
-| Platforms   | linux                                              |
-| Sudo        | none                                               |
-| Runs        | none                                               |
-| Writes      | none                                               |
-| Keeps state | no                                                 |
-| Uses        | none                                               |
-| Used by     | none                                               |
+|                 |                                                    |
+| --------------- | -------------------------------------------------- |
+| Name            | pending                                            |
+| Description     | The changes that wait for the controller's confirm |
+| Placement       | node                                               |
+| Area            | node                                               |
+| Internal        | no                                                 |
+| API             | yes                                                |
+| CLI             | yes                                                |
+| Next            | no                                                 |
+| Platforms       | linux                                              |
+| Root            | none                                               |
+| Privileged      | none                                               |
+| Root equivalent | no                                                 |
+| Runs            | none                                               |
+| Writes          | none                                               |
+| Keeps state     | no                                                 |
+| Uses            | none                                               |
+| Used by         | none                                               |
 
 ### Methods (2)
 
-| NAME                 | VERB | HTTP | ROUTE                                                  | PERMISSION   | DESCRIPTION                                             |
-| -------------------- | ---- | ---- | ------------------------------------------------------ | ------------ | ------------------------------------------------------- |
-| [list](#method-list) | read | GET  | /api/node/&#123;hostname&#125;/pending                 | pending:read | List the changes that wait for the controller's confirm |
-| [get](#method-get)   | read | GET  | /api/node/&#123;hostname&#125;/pending/&#123;job&#125; | pending:read | Get a pending change, and what its rescue does          |
+| NAME                 | VERB | HTTP | ROUTE                                                  | PERMISSION   | ADMIN ONLY | DESCRIPTION                                             |
+| -------------------- | ---- | ---- | ------------------------------------------------------ | ------------ | ---------- | ------------------------------------------------------- |
+| [list](#method-list) | read | GET  | /api/node/&#123;hostname&#125;/pending                 | pending:read | no         | List the changes that wait for the controller's confirm |
+| [get](#method-get)   | read | GET  | /api/node/&#123;hostname&#125;/pending/&#123;job&#125; | pending:read | no         | Get a pending change, and what its rescue does          |
 
 ### Types (2)
 
@@ -60,18 +62,18 @@ None. Declare them with behavior.Config.
 
 ## Method list
 
-|             |                                                                                                                                                                                                                                                                                                                |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                                                                                                                           |
-| Verb        | read                                                                                                                                                                                                                                                                                                           |
-| Description | List the changes that wait for the controller's confirm                                                                                                                                                                                                                                                        |
-| Detail      | Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result. |
-| HTTP        | GET                                                                                                                                                                                                                                                                                                            |
-| Route       | /api/node/&#123;hostname&#125;/pending                                                                                                                                                                                                                                                                         |
-| Permission  | pending:read                                                                                                                                                                                                                                                                                                   |
-| Command     | [osapi client node pending list](../../../../usage/cli/client/node/pending/list.md)                                                                                                                                                                                                                            |
-| Input type  | ListInput                                                                                                                                                                                                                                                                                                      |
-| Output type | \[]Entry                                                                                                                                                                                                                                                                                                       |
+|             |                                                                                                                                                                                                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                                                                                                                 |
+| Verb        | read                                                                                                                                                                                                                                                                                                                 |
+| Description | List the changes that wait for the controller's confirm                                                                                                                                                                                                                                                              |
+| Detail      | Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                  |
+| Route       | /api/node/&#123;hostname&#125;/pending                                                                                                                                                                                                                                                                               |
+| Permission  | pending:read                                                                                                                                                                                                                                                                                                         |
+| Command     | [osapi client node pending list](../../../../usage/cli/client/node/pending/list.md)                                                                                                                                                                                                                                  |
+| Input type  | ListInput                                                                                                                                                                                                                                                                                                            |
+| Output type | \[]Entry                                                                                                                                                                                                                                                                                                             |
 
 ### Input (0)
 

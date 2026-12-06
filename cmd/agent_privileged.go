@@ -1,0 +1,144 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cmd
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
+	"github.com/spf13/cobra"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
+	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/privileged"
+)
+
+// brokerTimeout bounds one request to the root broker, such as a package
+// install.
+const brokerTimeout = 30 * time.Minute
+
+// agentPrivilegedServeCmd is the root broker: systemd or launchd starts it
+// as root for each connection to its socket, with the connection as its
+// standard input and output. It reads no config file and no environment.
+var agentPrivilegedServeCmd = &cobra.Command{
+	Use:    "serve",
+	Short:  "Answer one request of the agent on the socket of the root broker",
+	Hidden: true,
+	Args:   cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		platform := behavior.PlatformName(family.Detect())
+		peer, err := privileged.PeerUID(int(os.Stdin.Fd()))
+		if err != nil {
+			return fmt.Errorf("the peer of the socket: %w", err)
+		}
+		agent, err := user.Lookup(behavior.AgentUser(platform))
+		if err != nil {
+			return fmt.Errorf("the user of the agent: %w", err)
+		}
+		uid, err := strconv.ParseUint(agent.Uid, 10, 32)
+		if err != nil {
+			return fmt.Errorf("the user ID of the agent: %w", err)
+		}
+		bin, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("find this binary: %w", err)
+		}
+		if bin, err = filepath.EvalSymlinks(bin); err != nil {
+			return fmt.Errorf("find this binary: %w", err)
+		}
+		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
+		defer cancel()
+		// On Linux, each call and step runs in a transient unit, whose
+		// streams are files in the runtime directory of the broker.
+		run := privileged.Runner(privileged.RunCommand)
+		if platform != behavior.PlatformDarwin {
+			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
+				privileged.StopUnit(privileged.RunCommand, privileged.Record))
+		}
+		s := &privileged.Server{
+			Platform:    platform,
+			AgentUID:    uint32(uid),
+			Enabled:     privileged.EnabledPath,
+			Binary:      bin,
+			Run:         run,
+			Stop:        privileged.StopUnit(privileged.RunCommand, privileged.Record),
+			Record:      privileged.Record,
+			Unmountable: privileged.SELinuxRefuses,
+		}
+
+		return s.Serve(ctx, struct {
+			io.Reader
+			io.Writer
+		}{os.Stdin, os.Stdout}, peer)
+	},
+}
+
+// agentPrivilegedRunCmd runs one privileged step of a behavior as root.
+// Only the broker runs it, in the transient unit of the step, with the
+// input as JSON on standard input. It reads no config file and no
+// environment.
+var agentPrivilegedRunCmd = &cobra.Command{
+	Use:    "run <behavior> <step>",
+	Short:  "Run a privileged step of a behavior as root",
+	Hidden: true,
+	Args:   cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		hostname, _ := os.Hostname()
+		log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
+
+		err := privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
+			cmd.OutOrStdout(), host.Host{
+				Platform: behavior.PlatformName(family.Detect()),
+				Hostname: hostname,
+				Logger:   log,
+				FS:       osfs.New(),
+				// The step runs as root, so it runs each program itself.
+				Exec: exec.New(log),
+				Now:  time.Now,
+			})
+		if err == nil {
+			return nil
+		}
+		// The broker passes the standard error to the agent as the error of
+		// the step, so it is the bare error, with no mark of the terminal.
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
+
+		return clicommand.Fail()
+	},
+}
+
+func init() {
+	clicommand.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd)
+	// The broker and the steps read no config: the agent owns it.
+	skipConfigCmds["osapi agent privileged"] = true
+}

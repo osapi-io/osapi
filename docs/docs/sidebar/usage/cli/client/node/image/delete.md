@@ -2,8 +2,9 @@
 
 Remove an image.
 
-Runs docker rmi, with -f when force is set, which removes an image that a
-container uses. An image that the host does not have reports changed: false.
+Runs docker rmi as root, in the step remove, with -f when force is set, which
+removes an image that a container uses. An image that the host does not have
+reports changed: false.
 
 ```bash
 osapi client node image delete [flags]
@@ -107,15 +108,16 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example         | On the host                   |
-| --------------- | ----------------------------- |
-| Remove an image | runs `docker rmi alpine:3.20` |
+| Example         | On the host                                                                      |
+| --------------- | -------------------------------------------------------------------------------- |
+| Remove an image | runs `osapi agent privileged run image remove`; runs `docker rmi -- alpine:3.20` |
 
 The command fails in these cases:
 
-| Call                       | Flags        | Fails with |
-| -------------------------- | ------------ | ---------- |
-| An image that is an option | `--image -f` | image_ref  |
+| Call                                | Flags                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Fails with |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| An image that is an option          | `--image -f`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | image_ref  |
+| An image longer than 512 characters | `--image aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max        |
 
 ## Permission
 

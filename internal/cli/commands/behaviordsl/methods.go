@@ -108,7 +108,9 @@ func Get(
 		Area:     b.Area,
 		Internal: b.Internal, API: b.API, CLI: b.CLI,
 		Platforms:  platformNames(b),
-		Sudo:       sudoOf(b),
+		Root:       rootOf(b),
+		Privileged: stepNames(b),
+		RootEq:     b.IsRootEquivalent(),
 		Runs:       append([]string{}, b.Runs...),
 		Writes:     append([]string{}, b.Writes...),
 		KeepsState: b.KeepsState,
@@ -149,7 +151,10 @@ func Get(
 		if recorded := m.SpanInputs(); len(recorded) > 0 {
 			out.Telemetry.Inputs[m.Name] = recorded
 		}
-		row := Method{Name: m.Name, Verb: m.Verb, Doc: m.Doc}
+		row := Method{
+			Name: m.Name, Verb: m.Verb, Doc: m.Doc, AdminOnly: m.AdminRole(),
+			NotAdmin: m.NotAdmin,
+		}
 		if b.API {
 			row.HTTPMethod, row.Route, row.Permission = m.HTTPMethod(), b.Path(
 				m,
@@ -499,19 +504,106 @@ func OpenAPIGet(
 	return OpenAPIOutput{Name: b.Name, YAML: out.String()}, nil
 }
 
-// sudoOf is each program b runs with sudo on every platform, then each that
+// rootOf is each program b runs as root on every platform, then each that
 // one platform's provider runs with it, once each: the providers of several
 // platforms can run the same program, such as update-ca-certificates on
 // debian and suse.
-func sudoOf(
+func stepNames(
 	b *behavior.Behavior,
 ) []string {
-	out := append([]string{}, b.Sudo...)
-	for _, ps := range b.ProviderSudo {
-		for _, p := range ps.Programs {
-			if !slices.Contains(out, p) {
-				out = append(out, p)
-			}
+	out := make([]string, 0, len(b.Steps))
+	for _, s := range b.Steps {
+		out = append(out, s.Name)
+	}
+
+	return out
+}
+
+// platformOf is the platform that in names, or the platform of this host.
+func platformOf(
+	d Deps,
+	in string,
+) behavior.PlatformName {
+	if in != "" {
+		return behavior.PlatformName(in)
+	}
+
+	return d.Platform()
+}
+
+// PrivilegesGet is what enabling the behavior grants on the platform.
+func PrivilegesGet(
+	_ context.Context,
+	d Deps,
+	in PrivilegesInput,
+) (PrivilegesOutput, error) {
+	b, err := find(d, in.Name)
+	if err != nil {
+		return PrivilegesOutput{}, err
+	}
+	platform := platformOf(d, in.Platform)
+	out := PrivilegesOutput{
+		Name: b.Name, Platform: string(platform), RootEquivalent: b.IsRootEquivalent(),
+		Calls: []PrivilegedCall{}, Steps: []PrivilegedStep{},
+		Groups: append([]string{}, b.GrantedGroups()...), Relaxes: []string{},
+	}
+	for _, g := range b.GrantedCalls(platform) {
+		out.Calls = append(out.Calls, PrivilegedCall{
+			Call: g.Call.String(), Behavior: g.Owner, Method: g.Call.Method,
+			Reads:          append([]string{}, g.Call.ReadPaths...),
+			Writes:         append([]string{}, g.Call.WritePaths...),
+			Needs:          append([]string{}, g.Call.Caps...),
+			Unit:           g.From.CallUnit(g.Call, nil),
+			RootEquivalent: g.Call.RootEq,
+		})
+	}
+	for _, g := range b.GrantedSteps(platform) {
+		s := g.Step
+		step := PrivilegedStep{
+			Name:           g.Owner + " " + s.Name,
+			Doc:            s.Description,
+			Writes:         append([]string{}, s.WritePaths...),
+			Runs:           append([]string{}, s.RunsPrograms...),
+			Needs:          append([]string{}, s.Caps...),
+			Refuses:        append([]string{}, s.Refused...),
+			Unit:           g.From.Unit(s.WritePaths, s.Caps, s.Relaxed...),
+			Read:           s.ReadOnly,
+			RootEquivalent: s.RootEq,
+			Args:           []string{},
+		}
+		for _, a := range s.Args {
+			step.Args = append(step.Args, argText(a))
+		}
+		out.Steps = append(out.Steps, step)
+	}
+	for _, r := range b.Relaxed {
+		out.Relaxes = append(out.Relaxes, string(r)+"=no")
+	}
+	return out, nil
+}
+
+// argText is a field of a step as a person reads it: its name and what
+// root checks of it.
+func argText(
+	a *behavior.PrivilegedArg,
+) string {
+	switch {
+	case a.Data:
+		return fmt.Sprintf("%s: data, at most %d bytes", a.Name, a.Max)
+	case a.Secret:
+		return fmt.Sprintf("%s: secret, %s", a.Name, a.Pattern)
+	default:
+		return a.Name + ": " + a.Pattern
+	}
+}
+
+func rootOf(
+	b *behavior.Behavior,
+) []string {
+	var out []string
+	for _, c := range b.EachRootCall() {
+		if !slices.Contains(out, c.Program) {
+			out = append(out, c.Program)
 		}
 	}
 

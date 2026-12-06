@@ -119,13 +119,11 @@ func (d *defaultExecutor) run(
 // New factory to create a new Exec instance.
 func New(
 	logger *slog.Logger,
-	sudo bool,
 ) *Exec {
 	l := logger.With(slog.String("subsystem", "agent.exec"))
 
 	return &Exec{
 		logger:   l,
-		sudo:     sudo,
 		executor: &defaultExecutor{logger: l},
 	}
 }

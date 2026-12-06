@@ -534,7 +534,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -554,7 +554,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/_all/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"process.signal",
@@ -576,7 +576,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -596,7 +596,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -616,7 +616,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -636,7 +636,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -654,7 +654,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/_all/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"process.signal",
@@ -672,7 +672,7 @@ func (s *APIPublicTestSuite) TestSignal() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"process.signal",
@@ -697,7 +697,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/nowhere/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -707,7 +707,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node//process/1234/signal",
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -717,7 +717,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -727,7 +727,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -737,7 +737,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"signal":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -747,7 +747,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/server1/process/-1/signal",
 				Body:   `{"pid":-1,"signal":"TERM"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -757,7 +757,7 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Path:   "/api/node/server1/process/1234/signal",
 				Body:   `{"pid":1234,"signal":"STOP"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -794,6 +794,16 @@ func (s *APIPublicTestSuite) TestSignalRBACHTTP() {
 				Body:   `{"pid":1234,"signal":"TERM"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/process/1234/signal",
+				Body:   `{"pid":1234,"signal":"TERM"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

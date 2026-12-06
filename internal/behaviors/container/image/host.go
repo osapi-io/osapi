@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	gohaidocker "github.com/osapi-io/gohai/pkg/gohai/collectors/docker"
@@ -38,30 +37,40 @@ import (
 // cli reads the images through gohai's docker collector, and changes them
 // with the docker CLI, the same on each platform.
 type cli struct {
-	src  source.Sources
-	exec host.Exec
+	h   host.Host
+	src source.Sources
 }
 
 // newCLI is the provider on each platform.
 func newCLI(
 	h host.Host,
 ) (Provider, error) {
-	return &cli{src: h.Sources(), exec: h.Exec}, nil
+	return &cli{h: h, src: h.Sources()}, nil
 }
 
-// List reads the images. A host whose docker does not answer is skipped.
+// List reads the images. The agent is in no group that reaches docker's
+// socket, so it reads them as root through the read step images. A host
+// with no escalator, such as osapi start as a person's user, reads them
+// through gohai itself. A host whose docker does not answer is skipped.
 func (c *cli) List(
 	ctx context.Context,
 ) ([]Entry, error) {
-	out, err := gohaidocker.NewWith(c.src).Collect(ctx, nil)
-	info, ok := out.(*gohaidocker.Info)
-	if err != nil || !ok || info == nil {
-		return nil, fmt.Errorf("docker does not answer on this host: %w",
-			errors.Join(behavior.ErrUnsupported, err))
-	}
-	list := make([]Entry, 0, len(info.Images))
-	for _, i := range info.Images {
-		list = append(list, Entry{ID: i.ID, Repository: i.Repository, Tag: i.Tag, Size: i.Size})
+	var list []Entry
+	if c.h.Escalator == nil {
+		info, err := collect(ctx, c.src)
+		if info == nil {
+			return nil, notAnswering(err)
+		}
+		list = entries(info)
+	} else {
+		r, err := host.Escalate[ImagesResult](ctx, c.h, Name, "images", ReadInput{})
+		if err != nil {
+			return nil, err
+		}
+		if !r.Answered {
+			return nil, notAnswering(reason(r.Reason))
+		}
+		list = r.Images
 	}
 	slices.SortFunc(list, func(a, b Entry) int {
 		return strings.Compare(a.Repository+":"+a.Tag, b.Repository+":"+b.Tag)
@@ -70,30 +79,63 @@ func (c *cli) List(
 	return list, nil
 }
 
-// inspect is the ID and the size of image on the host; an empty ID when the
-// host does not have it. A failure of docker, such as a daemon that does not
-// answer, is an error, not an image that the host does not have.
+// collect is what gohai reads of docker on src. A fact that gohai reads in
+// part, with an error, is kept; nil is a docker that does not answer, with
+// its error.
+func collect(
+	ctx context.Context,
+	src source.Sources,
+) (*gohaidocker.Info, error) {
+	out, err := gohaidocker.NewWith(src).Collect(ctx, nil)
+	info, _ := out.(*gohaidocker.Info)
+
+	return info, err
+}
+
+// entries are the images of info, as list shows them.
+func entries(
+	info *gohaidocker.Info,
+) []Entry {
+	list := make([]Entry, 0, len(info.Images))
+	for _, i := range info.Images {
+		list = append(list, Entry{ID: i.ID, Repository: i.Repository, Tag: i.Tag, Size: i.Size})
+	}
+
+	return list
+}
+
+// notAnswering is the error of a docker that does not answer: skipped.
+func notAnswering(
+	err error,
+) error {
+	return fmt.Errorf("docker does not answer on this host: %w",
+		errors.Join(behavior.ErrUnsupported, err))
+}
+
+// reason is the error that the read step gave as text, or nil for none.
+func reason(
+	text string,
+) error {
+	if text == "" {
+		return nil
+	}
+
+	return errors.New(text)
+}
+
+// inspect is the ID and the size of image on the host, which root reads in
+// the read step inspect; an empty ID when the host does not have it.
 func (c *cli) inspect(
 	ctx context.Context,
 	image string,
 ) (string, int64, error) {
-	out, err := c.exec.RunPrivilegedCmd(ctx, "docker",
-		[]string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", image})
-	if err != nil {
-		if strings.Contains(strings.ToLower(out), "no such image") {
-			return "", 0, nil
-		}
+	r, err := host.Escalate[InspectResult](ctx, c.h, Name, "inspect", RefInput{Image: image})
 
-		return "", 0, fmt.Errorf("docker image inspect %s: %w: %s",
-			image, err, strings.TrimSpace(out))
-	}
-	id, size, _ := strings.Cut(strings.TrimSpace(out), " ")
-	n, _ := strconv.ParseInt(size, 10, 64)
-
-	return id, n, nil
+	return r.ID, r.Size, err
 }
 
-// Pull pulls the image, and reports whether the host got a new one.
+// Pull pulls the image as root, in the step pull, and reports whether the
+// host got a new one.
 func (c *cli) Pull(
 	ctx context.Context,
 	image string,
@@ -102,13 +144,9 @@ func (c *cli) Pull(
 	if err != nil {
 		return PullResult{}, err
 	}
-	if out, err := c.exec.RunPrivilegedCmd(ctx, "docker", []string{"pull", image}); err != nil {
-		return PullResult{}, fmt.Errorf(
-			"docker pull %s: %w: %s",
-			image,
-			err,
-			strings.TrimSpace(out),
-		)
+	if _, err := host.Escalate[StepResult](ctx, c.h, Name, "pull",
+		RefInput{Image: image}); err != nil {
+		return PullResult{}, err
 	}
 	id, size, err := c.inspect(ctx, image)
 	if err != nil {
@@ -118,8 +156,8 @@ func (c *cli) Pull(
 	return PullResult{Image: image, ImageID: id, Size: size, Changed: id != before}, nil
 }
 
-// Delete removes the image. One that the host does not have does not change
-// it.
+// Delete removes the image as root, in the step remove. One that the host
+// does not have does not change it.
 func (c *cli) Delete(
 	ctx context.Context,
 	image string,
@@ -132,12 +170,9 @@ func (c *cli) Delete(
 	if id == "" {
 		return false, nil
 	}
-	args := []string{"rmi"}
-	if force {
-		args = append(args, "-f")
-	}
-	if out, err := c.exec.RunPrivilegedCmd(ctx, "docker", append(args, image)); err != nil {
-		return false, fmt.Errorf("docker rmi %s: %w: %s", image, err, strings.TrimSpace(out))
+	if _, err := host.Escalate[StepResult](ctx, c.h, Name, "remove",
+		RefInput{Image: image, Force: force}); err != nil {
+		return false, err
 	}
 
 	return true, nil

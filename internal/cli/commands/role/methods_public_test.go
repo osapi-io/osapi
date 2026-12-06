@@ -58,7 +58,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.config.EXPECT().CustomRoles().Return(authtoken.CustomRoles{
 					"ops":      {"trace:read"},
-					"security": {"audit:read"},
+					"security": {"audit:read", "docker:exec"},
 				}, nil)
 			},
 			validateFunc: func(got role.ListOutput, err error) {
@@ -73,6 +73,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 					"ops/config", "security/config",
 				}, names)
 				s.Equal([]string{"trace:read"}, got.Roles[6].Permissions)
+				s.Empty(got.Roles[6].Privileged)
+				s.Equal([]string{"docker:exec"}, got.Roles[7].Privileged)
+				s.Empty(got.Roles[0].Privileged)
 				perms, _ := authtoken.RolePermissions("read")
 				s.Equal(authtoken.Strings(perms), got.Roles[4].Permissions)
 			},
@@ -127,7 +130,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			validateFunc: func(got role.Role, err error) {
 				s.Require().NoError(err)
 				s.Equal(
-					role.Role{Name: "ops", Source: "config", Permissions: []string{"trace:read"}},
+					role.Role{
+						Name: "ops", Source: "config", Permissions: []string{"trace:read"},
+						Privileged: []string{},
+					},
 					got,
 				)
 			},

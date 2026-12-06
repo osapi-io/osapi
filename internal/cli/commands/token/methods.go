@@ -71,8 +71,18 @@ func Generate(
 	}
 	// The entry names who the token is for and what it gives, never the
 	// token.
-	audit.RecordLocal(ctx, d.Audit, "token.generate", in.Subject, fmt.Sprintf(
-		"kid=%s roles=%v permissions=%v targets=%v", key.ID, in.Roles, in.Permissions, in.Targets))
+	summary := fmt.Sprintf("kid=%s roles=%v permissions=%v targets=%v", key.ID, in.Roles,
+		in.Permissions, in.Targets)
+	// A direct permission that no built-in role but admin grants is a
+	// privileged grant: the entry names it.
+	perms := make([]authtoken.Permission, 0, len(in.Permissions))
+	for _, p := range in.Permissions {
+		perms = append(perms, authtoken.Permission(p))
+	}
+	if priv := authtoken.Privileged(perms); len(priv) > 0 {
+		summary += fmt.Sprintf(" privileged=%v", priv)
+	}
+	audit.RecordLocal(ctx, d.Audit, "token.generate", in.Subject, summary)
 
 	return GenerateOutput{
 		Token:       token,

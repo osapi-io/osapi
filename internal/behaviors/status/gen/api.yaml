@@ -59,6 +59,11 @@ components:
         uptime:
           description: How long the host has run, in days, hours and minutes
           type: string
+        warnings:
+          description: The parts of the read that failed, when the host was read in part
+          items:
+            type: string
+          type: array
       required:
         - uptime
         - seconds

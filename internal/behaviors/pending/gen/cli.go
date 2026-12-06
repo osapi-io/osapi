@@ -17,7 +17,7 @@ var pendingListCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # No change waits\n  osapi client node pending list --target web-01\n\n  # A netplan change\n  osapi client node pending list --target web-01",
-	Long:    "Reads the snapshots in /var/lib/osapi/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.",
+	Long:    "Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 

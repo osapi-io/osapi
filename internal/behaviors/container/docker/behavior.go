@@ -40,6 +40,16 @@ const (
 	id    = "3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7"
 )
 
+// The shapes of the arguments of docker as root. A name is as container_id
+// has it, and the timeout of stop is 1 to 300 seconds: 0 is no -t.
+var (
+	shapeName = behavior.Arg(
+		behavior.Class("[a-zA-Z0-9]", 1),
+		behavior.Class("[a-zA-Z0-9_.-]", 0, 254),
+	)
+	shapeTimeout = behavior.Arg(behavior.Class("[1-9]", 1), behavior.Class("[0-9]", 0, 2))
+)
+
 // The commands that gohai's docker collector runs, and the docker CLI calls
 // of the writes.
 const (
@@ -106,12 +116,20 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
 	behavior.Platform(behavior.PlatformDarwin, newCLI),
-	behavior.Sudo("docker"),
+	// The docker command changes its SELinux domain to reach the socket of
+	// the daemon on Fedora and openSUSE, which NoNewPrivileges=yes stops.
+	behavior.Relaxes(behavior.NoNewPrivileges),
+	behavior.Root("docker", "rm", "-f", shapeName).RootEquivalent(),
+	behavior.Root("docker", "start", shapeName).RootEquivalent(),
+	behavior.Root("docker", "stop", shapeName).RootEquivalent(),
+	behavior.Root("docker", "stop", "-t", shapeTimeout, shapeName).RootEquivalent(),
 	behavior.Runs("docker"),
+	behavior.Options(steps()...),
 	behavior.Read("list", List).
 		Describe("List the containers of the host").
-		Explain("Reads each container through gohai's docker collector, which runs docker ps "+
-			"and docker inspect. state limits the list to the running or the stopped ones. "+
+		Explain("Reads each container as root, in the read step containers, through gohai's "+
+			"docker collector, which runs docker ps and docker inspect: the agent is in no "+
+			"group that reaches docker. state limits the list to the running or the stopped ones. "+
 			"A host whose docker does not answer reports skipped. The environment of a "+
 			"container shows only the names of its variables: osapi never reads their values.").
 		Example("A host with a container", ListInput{}, []Entry{web},
@@ -129,7 +147,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.NotLive("the container is the one that the docker write examples make, "+
 				"and their reads back read it")).
 		Fails("A container that the host does not have", GetInput{Name: "nothere"}, "not found").
-		Fails("A name that is an option", GetInput{Name: "-f"}, "container_id"),
+		Fails("A name that is an option", GetInput{Name: "-f"}, "container_id").
+		Fails("A name longer than 255 characters", GetInput{Name: strings.Repeat("a", 256)}, "max"),
 	behavior.Write("create", Create).
 		AdminOnly().
 		Describe("Create a container").
@@ -144,7 +163,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"reports changed: false.").
 		Example("Create a container", toCreate, Result{Name: name, ID: id, Changed: true},
 			answers, made, created, details,
-			behavior.Ran("docker", "create", "--name", name, image, "sleep", "300"),
+			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "create"),
 			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Image: "alpine:3.20"}),
 		).
 		Example("A container that the host has", toCreate, Result{Name: name, ID: id},
@@ -169,7 +188,10 @@ var Behavior = behavior.Register(behavior.Define(
 				Image:   image,
 				Volumes: []string{"data:/data"},
 			}, "volume_mapping").
-		Fails("No name", CreateInput{Image: image}, "required"),
+		Fails("No name", CreateInput{Image: image}, "required").
+		Fails("A name longer than 255 characters", CreateInput{Name: strings.Repeat("a", 256), Image: image}, "max").
+		Fails("An image longer than 512 characters",
+			CreateInput{Name: name, Image: strings.Repeat("a", 513)}, "max"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
 		Describe("Remove a container").
@@ -186,8 +208,9 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: name}, answers,
 			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
 		).
-		Fails("A name that is an option", DeleteInput{Name: "-f"}, "container_id"),
-	behavior.Action("start", Start).Key("name").
+		Fails("A name that is an option", DeleteInput{Name: "-f"}, "container_id").
+		Fails("A name longer than 255 characters", DeleteInput{Name: strings.Repeat("a", 256)}, "max"),
+	behavior.Action("start", Start).AdminOnly().Key("name").
 		Describe("Start a container").
 		Explain("Runs docker start. A container that runs already reports changed: false, and "+
 			"one that the host does not have is not found.").
@@ -203,8 +226,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", State: "running"}),
 		).
 		Fails("A container that the host does not have", StartInput{Name: "nothere"}, "not found").
-		Fails("A name that is an option", StartInput{Name: "-f"}, "container_id"),
-	behavior.Action("stop", Stop).Key("name").
+		Fails("A name that is an option", StartInput{Name: "-f"}, "container_id").
+		Fails("A name longer than 255 characters", StartInput{Name: strings.Repeat("a", 256)}, "max"),
+	behavior.Action("stop", Stop).AdminOnly().Key("name").
 		Describe("Stop a container").
 		Explain("Runs docker stop, which waits timeout seconds before docker kills the "+
 			"container, or docker's default of 10 when it is 0. A container that does not "+
@@ -222,6 +246,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A container that the host does not have", StopInput{Name: "nothere"}, "not found").
 		Fails("A name that is an option", StopInput{Name: "-f"}, "container_id").
+		Fails("A name longer than 255 characters", StopInput{Name: strings.Repeat("a", 256)}, "max").
 		Fails("A timeout longer than 300 seconds", StopInput{Name: name, Timeout: 301}, "max").
 		Fails("A negative timeout", StopInput{Name: name, Timeout: -1}, "min"),
 	behavior.Action("exec", Exec).Key("name").
@@ -240,11 +265,13 @@ var Behavior = behavior.Register(behavior.Define(
 			answers, made, created, started, details,
 			behavior.Prints("docker exec osapitest echo hello", "hello\n"),
 			behavior.After(toRun),
-			behavior.Ran("docker", "exec", name, "echo", "hello"),
+			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "exec"),
 		).
 		Fails("An empty command", ExecInput{Name: name, Command: []string{}}, "min").
 		Fails("No command", ExecInput{Name: name}, "required").
 		Fails("A name that is an option", ExecInput{Name: "-f", Command: []string{"true"}}, "container_id").
+		Fails("A name longer than 255 characters",
+			ExecInput{Name: strings.Repeat("a", 256), Command: []string{"true"}}, "max").
 		Fails("A working directory that is not absolute",
 			ExecInput{Name: name, Command: []string{"pwd"}, WorkingDir: "tmp"}, "startswith"),
 ))

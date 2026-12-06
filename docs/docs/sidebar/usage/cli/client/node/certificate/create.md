@@ -9,7 +9,9 @@ SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the
 trust store: with update-ca-certificates on the Debian family and SUSE, and with
 update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed
 already with the same content does not change and reports changed: false. A file
-of that name that osapi did not write is refused. macOS reports skipped.
+of that name that osapi did not write is refused. macOS reports skipped. A CA in
+the trust store is trusted by each program of the host, thus to enable
+certificate is the same as to give root.
 
 ```bash
 osapi client node certificate create [flags]

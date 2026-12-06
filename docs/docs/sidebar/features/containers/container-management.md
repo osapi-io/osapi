@@ -47,8 +47,9 @@ that gets no new image reports `changed: false`.
 ## How it works
 
 Each method runs on the agent. Reads go through gohai, which runs
-`docker version`, `docker ps` and `docker inspect`. Writes run the docker CLI
-with sudo. A host where `docker version` does not answer reports `skipped`.
+`docker version`, `docker ps` and `docker inspect`. Writes run the docker CLI as
+root through the root broker. A host where `docker version` does not answer
+reports `skipped`.
 
 You can target one host, broadcast to all hosts with `_all`, or target a label.
 Refer to the CLI reference of
@@ -57,8 +58,10 @@ Refer to the CLI reference of
 
 ## Configuration
 
-The behaviors need no section of their own in `osapi.yaml`. The agent's user
-must be able to run `docker` with sudo.
+The behaviors need no section of their own in `osapi.yaml`. Enable `docker` and
+`image` on the host with `osapi agent privileged enable`, so that the root
+broker runs their writes. They are root equivalent: a container runtime gives
+root on the host.
 
 **exec is off by default.** The agent refuses each exec until you set
 `agent.command.enabled: true`, the same setting as command execution. The other

@@ -132,7 +132,9 @@ func (s *CommandSmokeSuite) TestExamples() {
 				// A command that reads the files of a component on its host
 				// runs against a fixture server of the suite's own when the
 				// suite runs against a deployment, whose files are elsewhere.
-				if p.host && deployment() {
+				// As root, the agent's files belong to its real units, so
+				// such a command runs against a fixture server there too.
+				if p.host && (deployment() || serviceAgent()) {
 					hostTarget = s.hostFixture()
 					defer func() { hostTarget = nil }()
 				}

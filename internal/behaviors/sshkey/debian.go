@@ -23,17 +23,12 @@ package sshkey
 import (
 	"context"
 	"errors"
-	"io/fs"
+	"fmt"
 	"path"
-	"strconv"
-	"strings"
+	"regexp"
 
-	"github.com/avfs/avfs"
-
-	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/user"
 )
 
 // The modes that sshd's StrictModes accepts.
@@ -43,11 +38,11 @@ const (
 )
 
 // debian is the provider on the Debian family: it reads as the reader
-// does, and writes ~/.ssh/authorized_keys of the user.
+// does, and root writes ~/.ssh/authorized_keys of the user through the
+// privileged steps of sshkey.
 type debian struct {
 	*reader
-	fs   avfs.VFS
-	exec host.Exec
+	h host.Host
 }
 
 // newDebian is the provider on the Debian family.
@@ -56,30 +51,38 @@ func newDebian(
 ) (Provider, error) {
 	r, _ := newReader(h)
 
-	return &debian{reader: r.(*reader), fs: h.FS, exec: h.Exec}, nil
+	return &debian{reader: r.(*reader), h: h}, nil
 }
 
-// file is the authorized_keys of the user, read through the user behavior,
-// with its content; none when the file does not exist.
-func (d *debian) file(
+// homeUser is the name of a user whose keys the step keys reads.
+var homeUser = regexp.MustCompile(`^` + userPattern + `$`)
+
+// Keys is the keys of the user. Root reads the file of a user in /home, in
+// the privileged step keys, so a file that only the user can read has its
+// keys here. The agent reads the file of each other user, such as root,
+// through gohai.
+func (d *debian) Keys(
 	ctx context.Context,
 	name string,
-) (user.Account, string, string, error) {
+) ([]Key, error) {
 	u, err := d.user(ctx, name)
 	if err != nil {
-		return u, "", "", err
+		return nil, err
 	}
-	p := path.Join(u.Home, ".ssh", "authorized_keys")
-	b, err := d.fs.ReadFile(p)
-	if errors.Is(err, fs.ErrNotExist) {
-		return u, p, "", nil
+	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
+		return keysOf(ctx, d.src, name, d.warnings)
+	}
+	res, err := host.Escalate[KeysResult](ctx, d.h, Name, "keys", KeysInput{User: name})
+	if res.Keys == nil {
+		res.Keys = []Key{}
 	}
 
-	return u, p, string(b), err
+	return res.Keys, err
 }
 
-// Add appends the line, after the user's other keys. The directory and the
-// file belong to the user, so that sshd reads them.
+// Add appends the line, after the user's other keys, as root in the
+// privileged step add. The directory and the file belong to the user, so
+// that sshd reads them.
 func (d *debian) Add(
 	ctx context.Context,
 	name string,
@@ -89,75 +92,66 @@ func (d *debian) Add(
 	if err != nil {
 		return "", false, err
 	}
-	u, p, content, err := d.file(ctx, name)
+	u, err := d.user(ctx, name)
 	if err != nil {
 		return fp, false, err
 	}
-	for _, l := range strings.Split(content, "\n") {
-		if have, err := fingerprint(l); err == nil && have == fp {
-			return fp, false, nil
-		}
-	}
-	if content != "" && !strings.HasSuffix(content, "\n") {
-		content += "\n"
-	}
-	dir := path.Dir(p)
-	if err := d.fs.MkdirAll(dir, dirMode); err != nil {
-		return fp, false, err
-	}
-	if err := atomicfile.Write(
-		ctx,
-		d.fs,
-		p,
-		[]byte(content+strings.TrimSpace(line)+"\n"),
-		fileMode,
-	); err != nil {
-		return fp, false, err
-	}
-	owner := strconv.Itoa(u.UID) + ":" + strconv.Itoa(u.GID)
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "chown", []string{"-R", owner, dir}); err != nil {
-		return fp, false, err
-	}
+	res, err := host.Escalate[StepResult](ctx, d.h, Name, "add", StepInput{
+		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
+		Line: line,
+	})
 
-	return fp, true, nil
+	return fp, res.Changed, err
 }
 
-// Remove drops each line of the key with the fingerprint, and keeps the
-// others as they are. The file that it writes is new, so it gives the file
-// to the user again, as Add does: sshd refuses a file that the user does not
-// own.
+// Remove drops each line of the key with the fingerprint, as root in the
+// privileged step remove, and keeps the others as they are. A user that the
+// host does not have has no key to remove.
 func (d *debian) Remove(
 	ctx context.Context,
 	name string,
 	fp string,
 ) (bool, error) {
-	u, p, content, err := d.file(ctx, name)
+	u, err := d.user(ctx, name)
 	if errors.Is(err, behavior.ErrNotFound) {
-		// A user that the host does not have has no key to remove.
 		return false, nil
 	}
-	if err != nil || content == "" {
+	if err != nil {
 		return false, err
 	}
-	var keep []string
-	for _, l := range strings.Split(content, "\n") {
-		if have, err := fingerprint(l); err == nil && have == fp {
-			continue
+	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
+		// The step changes only the file of a user in /home. A user outside
+		// it, such as a system user, with no such key has none to remove.
+		return false, d.outsideHome(ctx, name, fp)
+	}
+	res, err := host.Escalate[StepResult](ctx, d.h, Name, "remove", StepInput{
+		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
+		Fingerprint: fp,
+	})
+
+	return res.Changed, err
+}
+
+// errOutsideHome is the error of a change to the keys of a user that the
+// steps of sshkey do not write: a user whose home is not in /home, or root.
+var errOutsideHome = errors.New("osapi changes only the authorized_keys of a user in /home")
+
+// outsideHome is nil when the user, outside /home, has no key with the
+// fingerprint fp, and errOutsideHome when it has one.
+func (d *debian) outsideHome(
+	ctx context.Context,
+	name string,
+	fp string,
+) error {
+	keys, err := keysOf(ctx, d.src, name, d.warnings)
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if k.Fingerprint == fp {
+			return fmt.Errorf("%s: %w", name, errOutsideHome)
 		}
-		keep = append(keep, l)
-	}
-	out := strings.Join(keep, "\n")
-	if out == content {
-		return false, nil
 	}
 
-	if err := atomicfile.Write(ctx, d.fs, p, []byte(out), fileMode); err != nil {
-		return false, err
-	}
-	owner := strconv.Itoa(u.UID) + ":" + strconv.Itoa(u.GID)
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "chown", []string{owner, p}); err != nil {
-		return true, err
-	}
-
-	return true, nil
+	return nil
 }

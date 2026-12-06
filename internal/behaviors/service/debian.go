@@ -82,9 +82,13 @@ func newDebian(
 	return &debian{
 		reader:  &reader{src: h.Sources()},
 		objects: host.Require[object.Provider](h, object.Behavior),
-		files:   host.Require[managedfile.Provider](h, managedfile.Behavior),
-		exec:    h.Exec,
-		fs:      h.FS,
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"service",
+		),
+		exec: h.Exec,
+		fs:   h.FS,
 	}, nil
 }
 
@@ -322,8 +326,7 @@ func (d *debian) record(
 	return rec, err == nil && !rec.Undeployed, err
 }
 
-// systemctl runs systemctl with args, as root.
-// run runs argv, a command of initsys, with sudo.
+// run runs argv, a command of initsys, as root.
 func (d *debian) run(
 	ctx context.Context,
 	argv []string,

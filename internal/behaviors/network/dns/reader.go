@@ -52,20 +52,32 @@ func (r *reader) Resolvers(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
-	out, _ := gohaidns.NewWith(r.src).Collect(ctx, nil)
-	info := &gohaidns.Info{}
-	if read, ok := out.(*gohaidns.Info); ok {
-		info = read
+	// A read in part, such as resolv.conf with a resolvectl that does not
+	// answer, keeps what it read, with the parts that failed as warnings.
+	// A read with no facts fails.
+	out, err := gohaidns.NewWith(r.src).Collect(ctx, nil)
+	info, ok := out.(*gohaidns.Info)
+	if !ok || info == nil {
+		return Entry{}, fmt.Errorf("read the resolvers: %w", err)
 	}
+	warnings := behavior.Warnings(err)
 	if len(info.Interfaces) == 0 {
-		return Entry{Servers: orEmpty(info.Nameservers), SearchDomains: orEmpty(info.Search)}, nil
+		return Entry{
+			Servers:       orEmpty(info.Nameservers),
+			SearchDomains: orEmpty(info.Search),
+			Warnings:      warnings,
+		}, nil
 	}
 	res, ok := info.Interfaces[name]
 	if !ok {
 		return Entry{}, fmt.Errorf("interface %q: %w", name, behavior.ErrNotFound)
 	}
 
-	return Entry{Servers: orEmpty(res.Nameservers), SearchDomains: orEmpty(res.Domains)}, nil
+	return Entry{
+		Servers:       orEmpty(res.Nameservers),
+		SearchDomains: orEmpty(res.Domains),
+		Warnings:      warnings,
+	}, nil
 }
 
 // Set is unsupported where no writer is declared.

@@ -8,6 +8,7 @@
 export interface ServiceCreateRequest {
   /**
      * The service, such as app for osapi-app.service
+     * @maxLength 240
      * @pattern ^[a-zA-Z0-9_@.-]+$
      */
   name: string;

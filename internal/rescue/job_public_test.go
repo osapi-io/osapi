@@ -56,6 +56,7 @@ func (s *JobPublicTestSuite) job(
 ) *rescue.Job {
 	fs := memfs.New()
 	_ = fs.MkdirAll("/etc/netplan", 0o755)
+	_ = fs.MkdirAll("/var/lib/osapi", 0o755)
 
 	return &rescue.Job{
 		ID: job, Hostname: "web-1", Delay: 90 * time.Second, OnBegin: onBegin,
@@ -124,7 +125,6 @@ func (s *JobPublicTestSuite) TestBegin() {
 				"netplan",
 				"update",
 				[]rescue.File{{Path: dnsYML}},
-				nil,
 			)
 			if tc.broken {
 				s.Require().NoError(j.Store.SaveResult(job, nil))
@@ -134,7 +134,7 @@ func (s *JobPublicTestSuite) TestBegin() {
 			}
 			if tc.twice || tc.broken {
 				err = j.Begin(context.Background(), "netplan", "update",
-					[]rescue.File{{Path: newYML}}, nil)
+					[]rescue.File{{Path: newYML}})
 			}
 			tc.validateFunc(j, told, err)
 		})
@@ -179,7 +179,7 @@ func (s *JobPublicTestSuite) TestPendingFor() {
 			if tc.begin != "" {
 				owner := &rescue.Job{ID: tc.begin, Delay: time.Minute, Store: j.Store}
 				s.Require().NoError(owner.Begin(context.Background(), "netplan", "update",
-					[]rescue.File{{Path: dnsYML}}, nil))
+					[]rescue.File{{Path: dnsYML}}))
 			}
 
 			c, found, err := j.PendingFor(tc.path)
@@ -213,7 +213,7 @@ func (s *JobPublicTestSuite) TestFollow() {
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 			Return("", nil).AnyTimes()
 		holder := &rescue.Job{ID: other, Delay: time.Minute, Store: j.Store}
-		s.Require().NoError(holder.Begin(context.Background(), "netplan", "update", nil, nil))
+		s.Require().NoError(holder.Begin(context.Background(), "netplan", "update", nil))
 		c, err := j.Store.Get(other)
 		s.Require().NoError(err)
 
@@ -257,7 +257,7 @@ func (s *JobPublicTestSuite) TestAbort() {
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 					Return("", nil)
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", nil)
@@ -340,7 +340,7 @@ func (s *JobPublicTestSuite) TestDelay() {
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 					Return("", nil)
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
 			}
 			tc.validateFunc(j, rescue.Delay(rescue.WithJob(context.Background(), j), tc.after))
 		})

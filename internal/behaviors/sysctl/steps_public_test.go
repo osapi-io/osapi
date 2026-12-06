@@ -1,0 +1,156 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package sysctl_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+)
+
+type StepsPublicTestSuite struct {
+	suite.Suite
+}
+
+func TestStepsPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(StepsPublicTestSuite))
+}
+
+// TestWrite: root checks the parameter in a conf file before it writes it,
+// also when the agent that asked skipped its own checks.
+func (s *StepsPublicTestSuite) TestWrite() {
+	tests := []struct {
+		name    string
+		content string
+		wantErr string
+	}{
+		{name: "when the file sets one parameter", content: "vm.swappiness = 10\n"},
+		{
+			name:    "when the file has more than one line",
+			content: "vm.swappiness = 10\nkernel.core_pattern = |/x\n",
+			wantErr: "one key = value line",
+		},
+		{
+			name:    "when the file is not a key = value line",
+			content: "vm.swappiness\n",
+			wantErr: "one key = value line",
+		},
+		{
+			name:    "when the parameter makes the kernel run a program",
+			content: "kernel.core_pattern = core\n",
+			wantErr: "refuses this kernel parameter",
+		},
+		{
+			name:    "when the value holds a slash",
+			content: "vm.swappiness = /x\n",
+			wantErr: "not a value that the apply step allows",
+		},
+		{
+			name:    "when the value is empty",
+			content: "vm.swappiness = \n",
+			wantErr: "not a value that the apply step allows",
+		},
+		{
+			name:    "when the key holds a slash",
+			content: "vm/swappiness = 10\n",
+			wantErr: "not a kernel parameter name",
+		},
+		{
+			name:    "when the key is kernel.poweroff_cmd",
+			content: "kernel.poweroff_cmd = x\n",
+			wantErr: "refuses this kernel parameter",
+		},
+		{
+			name:    "when the key is kernel.hotplug",
+			content: "kernel.hotplug = x\n",
+			wantErr: "refuses this kernel parameter",
+		},
+		{
+			name:    "when the key is under fs.binfmt_misc",
+			content: "fs.binfmt_misc.register = x\n",
+			wantErr: "refuses this kernel parameter",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := sysctl.Behavior.PrivilegedStep("write").Run(context.Background(),
+				host.Host{FS: memfs.New()}, managedfile.WriteInput{
+					Path: "/etc/sysctl.d/osapi-vm.swappiness.conf", Content: []byte(tc.content),
+					Mode: 0o644,
+				})
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
+}
+
+// TestApply: root refuses a value or a parameter that the step does not
+// allow, before it runs sysctl.
+func (s *StepsPublicTestSuite) TestApply() {
+	tests := []struct {
+		name    string
+		in      sysctl.ApplyInput
+		wantErr string
+	}{
+		{
+			name:    "when the value holds a slash",
+			in:      sysctl.ApplyInput{Key: "vm.swappiness", Value: "/x"},
+			wantErr: "value",
+		},
+		{
+			name:    "when the key is kernel.core_pattern",
+			in:      sysctl.ApplyInput{Key: "kernel.core_pattern", Value: "core"},
+			wantErr: "kernel.core_pattern",
+		},
+		{
+			name:    "when the key is kernel.poweroff_cmd",
+			in:      sysctl.ApplyInput{Key: "kernel.poweroff_cmd", Value: "x"},
+			wantErr: "kernel.poweroff_cmd",
+		},
+		{
+			name:    "when the key is kernel.hotplug",
+			in:      sysctl.ApplyInput{Key: "kernel.hotplug", Value: "x"},
+			wantErr: "kernel.hotplug",
+		},
+		{
+			name:    "when the key is under fs.binfmt_misc",
+			in:      sysctl.ApplyInput{Key: "fs.binfmt_misc.register", Value: "x"},
+			wantErr: "fs.binfmt_misc.register",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := sysctl.Behavior.PrivilegedStep("apply").Run(context.Background(),
+				host.Host{FS: memfs.New()}, tc.in)
+			s.ErrorContains(err, tc.wantErr)
+		})
+	}
+}

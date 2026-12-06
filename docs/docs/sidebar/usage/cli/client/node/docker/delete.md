@@ -114,9 +114,10 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                     | Flags       | Fails with   |
-| ------------------------ | ----------- | ------------ |
-| A name that is an option | `--name -f` | container_id |
+| Call                              | Flags                                                                                                                                                                                                                                                                     | Fails with   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| A name that is an option          | `--name -f`                                                                                                                                                                                                                                                               | container_id |
+| A name longer than 255 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
 
 ## Permission
 

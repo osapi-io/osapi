@@ -23,6 +23,8 @@ package host_test
 import (
 	"context"
 	"errors"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 
@@ -77,6 +79,26 @@ func (s *HostPublicTestSuite) TestSources() {
 
 	s.Nil(host.Host{}.Sources().Exec, "a host with no Exec gives gohai none")
 	s.False(host.FromGohai(context.Background()), "a command of a provider is not gohai's")
+}
+
+// TestListenICMP opens an ICMP datagram socket as the user of the test.
+// macOS gives one to each user. Linux gives one only to a group in
+// net.ipv4.ping_group_range, and the kernel default, "1 0", which Ubuntu
+// keeps, gives none. Thus a refusal on Linux is a pass, when the error is
+// the refusal of the kernel.
+func (s *HostPublicTestSuite) TestListenICMP() {
+	for _, network := range []string{"udp4", "udp6"} {
+		s.Run(network, func() {
+			c, err := host.ListenICMP(network)
+			if err != nil {
+				s.Equal("linux", runtime.GOOS)
+				s.True(errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM))
+
+				return
+			}
+			s.NoError(c.Close())
+		})
+	}
 }
 
 func (s *HostPublicTestSuite) TestTime() {
@@ -269,6 +291,139 @@ func (s *HostPublicTestSuite) TestBuilder() {
 	})
 }
 
+// TestRoot: with Root, a provider's privileged commands go to the broker,
+// named with its behavior, and its other commands to Exec.
+func (s *HostPublicTestSuite) TestRoot() {
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		// expect sets what the exec and the root get.
+		expect func(exec *mocks.MockExec, root *mocks.MockRoot)
+		// run runs the command, and gives what it gave.
+		run     func(e host.Exec) ([]any, error)
+		want    []any
+		wantErr string
+	}{
+		{
+			name: "when a command runs as the agent, the exec runs it",
+			expect: func(exec *mocks.MockExec, _ *mocks.MockRoot) {
+				exec.EXPECT().RunCmd(ctx, "ip", []string{"a"}).Return("up", nil)
+			},
+			run: func(e host.Exec) ([]any, error) {
+				out, err := e.RunCmd(ctx, "ip", []string{"a"})
+
+				return []any{out}, err
+			},
+			want: []any{"up"},
+		},
+		{
+			name: "when a privileged command runs, the root runs it",
+			expect: func(_ *mocks.MockExec, root *mocks.MockRoot) {
+				root.EXPECT().RunRoot(ctx, "netplan", "netplan", []string{"apply"}, "").
+					Return("ok\n", "warn\n", 0, nil)
+			},
+			run: func(e host.Exec) ([]any, error) {
+				out, err := e.RunPrivilegedCmd(ctx, "netplan", []string{"apply"})
+
+				return []any{out}, err
+			},
+			want: []any{"ok\nwarn\n"},
+		},
+		{
+			name: "when a privileged command with standard input exits non-zero",
+			expect: func(_ *mocks.MockExec, root *mocks.MockRoot) {
+				root.EXPECT().RunRoot(ctx, "netplan", "netplan", []string{"get"}, "x").
+					Return("", "bad\n", 2, nil)
+			},
+			run: func(e host.Exec) ([]any, error) {
+				out, err := e.RunPrivilegedCmdWithStdin(ctx, "netplan", []string{"get"}, "x")
+
+				return []any{out}, err
+			},
+			want:    []any{"bad\n"},
+			wantErr: "command netplan failed with exit code 2: bad",
+		},
+		{
+			name: "when the root refuses a privileged command",
+			expect: func(_ *mocks.MockExec, root *mocks.MockRoot) {
+				root.EXPECT().RunRoot(ctx, "netplan", "netplan", []string{"get"}, "").
+					Return("", "", 0, errors.New("refused"))
+			},
+			run: func(e host.Exec) ([]any, error) {
+				_, err := e.RunPrivilegedCmd(ctx, "netplan", []string{"get"})
+
+				return nil, err
+			},
+			wantErr: "refused",
+		},
+		{
+			name: "when a privileged command gives each stream and its exit code",
+			expect: func(_ *mocks.MockExec, root *mocks.MockRoot) {
+				root.EXPECT().RunRoot(ctx, "netplan", "netplan", []string{"get"}, "y").
+					Return("o", "e", 3, nil)
+			},
+			run: func(e host.Exec) ([]any, error) {
+				stdout, stderr, code, err := e.RunPrivilegedCmdFull(
+					ctx, "netplan", []string{"get"}, "y")
+
+				return []any{stdout, stderr, code}, err
+			},
+			want: []any{"o", "e", 3},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			exec := mocks.NewMockExec(ctrl)
+			root := mocks.NewMockRoot(ctrl)
+			b := behavior.Define("netplan", "Netplan", behavior.Node,
+				behavior.Platform("debian", func(h host.Host) (host.Exec, error) {
+					return h.Exec, nil
+				}),
+			)
+			p, err := host.Build(b, host.Host{Platform: "debian", Exec: exec, Root: root})
+			s.Require().NoError(err)
+			tc.expect(exec, root)
+
+			got, err := tc.run(p.(host.Exec))
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
+func (s *HostPublicTestSuite) TestRootExec() {
+	ctx := context.Background()
+	tests := []struct {
+		name     string
+		behavior string
+		want     string
+	}{
+		{
+			name:     "when a command runs as root, the root runs it for the behavior",
+			behavior: "netplan",
+			want:     "ok\n",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			root := mocks.NewMockRoot(ctrl)
+			root.EXPECT().RunRoot(ctx, tc.behavior, "systemctl", []string{"start", "u"}, "").
+				Return(tc.want, "", 0, nil)
+			e := host.RootExec(mocks.NewMockExec(ctrl), root, tc.behavior)
+
+			got, err := e.RunPrivilegedCmd(ctx, "systemctl", []string{"start", "u"})
+			s.NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
 // counted is a provider that records which build of its behavior made it.
 type counted struct{ n int }
 
@@ -288,6 +443,43 @@ func (s *HostPublicTestSuite) TestRequire() {
 		host.Require[files](host.Host{}, b),
 		"a provider not built reads as the zero value",
 	)
+}
+
+func (s *HostPublicTestSuite) TestEscalate() {
+	tests := []struct {
+		name    string
+		data    []byte
+		err     error
+		none    bool
+		want    int
+		wantErr string
+	}{
+		{name: "when the step runs, its output is decoded", data: []byte("42"), want: 42},
+		{name: "when the step fails", err: errors.New("refused"), wantErr: "refused"},
+		{
+			name: "when the output is not the type", data: []byte(`"x"`),
+			wantErr: "decode the output of sysctl apply",
+		},
+		{name: "when the host has no Escalator", none: true, wantErr: "runs no privileged step"},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			h := host.Host{}
+			if !tc.none {
+				esc := mocks.NewMockEscalator(gomock.NewController(s.T()))
+				esc.EXPECT().Escalate(gomock.Any(), "sysctl", "apply", "in").Return(tc.data, tc.err)
+				h.Escalator = esc
+			}
+			got, err := host.Escalate[int](context.Background(), h, "sysctl", "apply", "in")
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
 }
 
 func TestHostPublicTestSuite(t *testing.T) {

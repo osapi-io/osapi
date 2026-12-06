@@ -26,4 +26,6 @@ export interface InterfaceRouteEntry {
   /** The scope, such as link; empty for a global route */
   scope?: string;
   status: RowStatus;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

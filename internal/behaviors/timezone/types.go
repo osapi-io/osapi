@@ -31,7 +31,7 @@ type Entry struct {
 
 // UpdateInput is the timezone to set.
 type UpdateInput struct {
-	Timezone string `json:"timezone" validate:"required,max=64,timezone_name" doc:"The IANA name of the timezone, such as UTC or America/New_York" telemetry:"attr"`
+	Timezone string `json:"timezone" validate:"required,max=32,timezone_name" doc:"The IANA name of the timezone, such as UTC or America/New_York" telemetry:"attr"`
 }
 
 // Result is the timezone after the update.

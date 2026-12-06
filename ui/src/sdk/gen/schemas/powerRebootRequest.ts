@@ -11,6 +11,9 @@ export interface PowerRebootRequest {
      * @minimum 0
      */
   delay?: number;
-  /** A message to the logged-in users first. */
+  /**
+     * A message to the logged-in users first, at most 255 bytes.
+     * @maxLength 255
+     */
   message?: string;
 }

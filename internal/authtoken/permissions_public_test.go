@@ -133,12 +133,10 @@ func (s *PermissionsPublicTestSuite) TestResolvePermissions() {
 				for _, p := range []string{
 					string(types.PermHostnameRead),
 					string(types.PermDnsRead),
-					string(types.PermDnsWrite),
 					string(types.PermJobRead),
 					string(types.PermJobWrite),
 					string(types.PermHealthRead),
 					string(types.PermFileRead),
-					string(types.PermFileWrite),
 				} {
 					s.True(resolved[string(p)], "expected permission %s to be present", p)
 				}
@@ -279,7 +277,6 @@ func (s *PermissionsPublicTestSuite) TestResolvePermissions() {
 				for _, p := range []string{
 					string(types.PermHostnameRead),
 					string(types.PermDnsRead),
-					string(types.PermDnsWrite),
 					string(types.PermJobRead),
 					string(types.PermJobWrite),
 					string(types.PermHealthRead),
@@ -372,17 +369,17 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					authtoken.Permission("motdperm:write"),
 					"a write is not an action",
 				)
-				s.Contains(perms, types.PermPowerExecute)
-				s.Contains(perms, types.PermProcessExecute)
+				s.NotContains(perms, types.PermPowerExecute)
+				s.NotContains(perms, types.PermProcessExecute)
+				s.Contains(perms, types.PermConnectivityExecute)
 				s.NotContains(
 					perms,
 					types.PermCommandExecute,
 					"an arbitrary command is admin only",
 				)
-				s.Contains(
+				s.NotContains(
 					perms,
 					types.PermDockerExecute,
-					"a container's start and stop are not admin only",
 				)
 				s.NotContains(
 					perms,
@@ -413,7 +410,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 				s.NotContains(perms, types.PermPowerExecute, "an action is not a write")
 				s.NotContains(perms, types.PermUserWrite, "an account reaches root")
 				s.NotContains(perms, types.PermScheduleWrite, "a cron entry runs as any user")
-				s.Contains(perms, types.PermFileWrite, "a file stays with automation")
+				s.NotContains(perms, types.PermFileWrite)
 				s.Contains(perms, types.PermJobWrite)
 				s.Contains(perms, types.PermSecretRead)
 				s.Contains(perms, types.PermSecretWrite)
@@ -493,12 +490,42 @@ func (s *PermissionsPublicTestSuite) TestRoles() {
 	)
 }
 
+func (s *PermissionsPublicTestSuite) TestPrivileged() {
+	tests := []struct {
+		name  string
+		perms []authtoken.Permission
+		want  []authtoken.Permission
+	}{
+		{
+			name:  "when a permission is admin-only, it is privileged",
+			perms: []authtoken.Permission{types.PermTraceRead, types.PermDockerExec},
+			want:  []authtoken.Permission{types.PermDockerExec},
+		},
+		{
+			name:  "when no permission is admin-only, none is privileged",
+			perms: []authtoken.Permission{types.PermTraceRead},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := authtoken.Privileged(tc.perms)
+			if tc.want == nil {
+				s.Empty(got)
+
+				return
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
 func (s *PermissionsPublicTestSuite) TestAdminOnly() {
 	s.True(authtoken.AdminOnly(types.PermCommandShell), "by its verb")
 	s.True(authtoken.AdminOnly(types.PermDockerExec), "by its verb")
 	s.True(authtoken.AdminOnly(types.PermCommandExecute), "by its mark")
-	s.False(authtoken.AdminOnly(types.PermPowerExecute), "an execute verb is not admin only")
-	s.True(authtoken.AdminOnly(types.PermAgentWrite), "by its mark")
+	s.True(authtoken.AdminOnly(types.PermPowerExecute))
+	s.False(authtoken.AdminOnly(types.PermConnectivityExecute))
+	s.True(authtoken.AdminOnly(types.PermAgentWrite))
 	s.False(authtoken.AdminOnly(types.PermAgentRead))
 }
 

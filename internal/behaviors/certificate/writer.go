@@ -48,7 +48,7 @@ type writer struct {
 	*reader
 	objects object.Provider
 	files   managedfile.Provider
-	exec    host.Exec
+	h       host.Host
 	fs      avfs.VFS
 	// dir is the local directory of the family, and update the program that
 	// rebuilds its trust store from it.
@@ -89,11 +89,12 @@ func newWriter(
 	return &writer{
 		reader:  &reader{src: h.Sources()},
 		objects: objects,
-		files:   files,
-		exec:    h.Exec,
-		fs:      h.FS,
-		dir:     dir,
-		update:  update,
+		// Root writes the CA files, through the steps of certificate.
+		files:  managedfile.Through(files, h, Name),
+		h:      h,
+		fs:     h.FS,
+		dir:    dir,
+		update: update,
 	}, nil
 }
 
@@ -279,7 +280,8 @@ func (w *writer) rebuild(
 	ctx context.Context,
 	args []string,
 ) error {
-	if _, err := w.exec.RunPrivilegedCmd(ctx, w.update, args); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, w.h, Name, "update",
+		UpdateStepInput{Fresh: len(args) > 0}); err != nil {
 		return fmt.Errorf("%s: %w", w.update, err)
 	}
 

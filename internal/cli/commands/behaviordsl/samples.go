@@ -77,15 +77,16 @@ var (
 	}}
 
 	sampleGet = GetOutput{
-		Name:      "sysctl",
-		Doc:       "Kernel parameters, written to sysctl.d files and applied",
-		Placement: behavior.NodePlacement,
-		API:       true,
-		CLI:       true,
-		Platforms: []string{"debian"},
-		Sudo:      []string{"sysctl"},
-		Writes:    []string{"/etc/sysctl.d/osapi-*.conf"},
-		Uses:      []string{"managedfile"},
+		Name:       "sysctl",
+		Doc:        "Kernel parameters, written to sysctl.d files and applied",
+		Placement:  behavior.NodePlacement,
+		API:        true,
+		CLI:        true,
+		Platforms:  []string{"debian"},
+		Privileged: []string{"write", "remove", "apply", "reload"},
+		RootEq:     true,
+		Writes:     []string{"/etc/sysctl.d/osapi-*.conf"},
+		Uses:       []string{"managedfile"},
 		Methods: []Method{
 			{
 				Name:       "get",
@@ -214,4 +215,31 @@ var (
 	}}}
 
 	sampleValidate = ValidateOutput{Behaviors: 33, Valid: true}
+)
+
+// The sample of privileges get.
+var (
+	samplePrivileges = PrivilegesOutput{
+		Name: "sysctl", Platform: "debian", RootEquivalent: true,
+		Calls: []PrivilegedCall{},
+		Steps: []PrivilegedStep{
+			{
+				Name: "sysctl apply", Doc: "Set one kernel parameter with sysctl -w",
+				Args:  []string{"key: [a-z0-9_.-]{1,255}", "value: data, at most 4096 bytes"},
+				Runs:  []string{"sysctl"},
+				Needs: []string{}, Writes: []string{"/etc/sysctl.d/*"},
+				Refuses: []string{"kernel.core_pattern", "kernel.modprobe"},
+				Unit: []string{
+					"ProtectSystem=strict", "ReadWritePaths=-/etc/sysctl.d",
+					"CapabilityBoundingSet=", "NoNewPrivileges=yes", "PrivateTmp=yes",
+					"ProtectHome=yes", "PrivateDevices=yes", "ProtectKernelTunables=no",
+					"ProtectKernelModules=yes", "ProtectClock=yes", "ProtectControlGroups=yes",
+					"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
+				},
+				RootEquivalent: true,
+			},
+		},
+		Groups:  []string{},
+		Relaxes: []string{"ProtectKernelTunables=no"},
+	}
 )

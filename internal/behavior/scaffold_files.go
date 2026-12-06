@@ -23,6 +23,7 @@ package behavior
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,6 +305,13 @@ func (sc scaffold) behaviorFile() *jen.File {
 		}
 		opts = append(opts, b("Requires").Call(required...))
 	}
+	update := b("Write").Call(jen.Lit("update"), jen.Id("Update")).
+		Add(next("Describe", jen.Lit("Set the "+sc.name+" value")))
+	if slices.ContainsFunc(sc.requires, func(r requirement) bool { return r.root }) {
+		// A write of a behavior that uses one that reaches root is admin
+		// only.
+		update.Add(next("AdminOnly"))
+	}
 	opts = append(opts,
 		b("Platform").Call(b("PlatformDebian"), jen.Id("newDebian")),
 		b("Writes").Call(jen.Id("defaultPath")),
@@ -315,8 +323,7 @@ func (sc scaffold) behaviorFile() *jen.File {
 				jen.Id("Entry").Values(example("example")),
 				jen.Line().Add(b("After").Call(jen.Id("UpdateInput").Values(example("example")))).
 					Op(",").Line())),
-		b("Write").Call(jen.Lit("update"), jen.Id("Update")).
-			Add(next("Describe", jen.Lit("Set the "+sc.name+" value"))).
+		update.
 			Add(next("Explain",
 				jen.Lit("Writes the value to behaviors."+sc.name+".path. Setting the value it ").
 					Op("+").Line().Lit("already has reports changed: false."))).
@@ -397,8 +404,13 @@ func (sc scaffold) providerFile() *jen.File {
 
 func (sc scaffold) settingsFile() *jen.File {
 	f := sc.newFile()
-	comments(f, "defaultPath is where the value is kept unless the config says otherwise.")
-	f.Const().Id("defaultPath").Op("=").Lit("/etc/osapi/" + sc.name)
+	comments(f,
+		"defaultPath is where the value is kept unless the config says otherwise. It",
+		"is under /var/lib/osapi/agent, which the agent writes as itself. A file in a",
+		"directory that the agent's unit keeps read-only, such as /etc, is written",
+		"in a privileged step, such as the steps of managedfile.Steps.",
+	)
+	f.Const().Id("defaultPath").Op("=").Lit("/var/lib/osapi/agent/" + sc.name)
 	f.Line()
 	comments(f,
 		"Settings is the agent's standing config for "+sc.name+", under",
@@ -735,7 +747,7 @@ func (sc scaffold) debianTestFile() *jen.File {
 		field("FS", jen.Qual(memfsPath, "New").Call()),
 		field(
 			"Settings",
-			q("Settings").Values(field("Path", jen.Lit("/etc/osapi/"+sc.name))),
+			q("Settings").Values(field("Path", jen.Lit("/var/lib/osapi/agent/"+sc.name))),
 		),
 	}
 	if len(sc.requires) > 0 {

@@ -41,7 +41,7 @@ var (
 	}
 	SampleList = ListOutput{Items: []CertInfo{SampleCert, {
 		Name: "agent-metrics", State: "not made", Component: "agent", Source: "self-signed",
-		File: "/etc/osapi/pki/agent/agent-metrics.crt",
+		File: "/var/lib/osapi/agent/pki/agent-metrics.crt",
 	}}}
 	SampleRotate = RotateOutput{Cert: SampleCert, Next: "restart the server to serve it"}
 )

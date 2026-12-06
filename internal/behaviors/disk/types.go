@@ -26,6 +26,9 @@ type GetInput struct{}
 // Entry is the usage of each local filesystem of the host.
 type Entry struct {
 	Disks []Disk `json:"disks" doc:"Each local filesystem"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the host in part.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Disk is one mounted filesystem and its usage, in bytes.

@@ -13,43 +13,45 @@ examples make.
 
 ## Behavior
 
-|             |                                              |
-| ----------- | -------------------------------------------- |
-| Name        | interface                                    |
-| Description | The network interfaces of the host           |
-| Placement   | node                                         |
-| Area        | networking                                   |
-| Internal    | no                                           |
-| API         | yes                                          |
-| CLI         | yes                                          |
-| Next        | no                                           |
-| Platforms   | debian, linux, darwin                        |
-| Sudo        | ip                                           |
-| Runs        | none                                         |
-| Writes      | /etc/netplan/osapi-\*.yaml                   |
-| Keeps state | no                                           |
-| Uses        | [netplan](../../internal/netplan/netplan.md) |
-| Used by     | none                                         |
+|                 |                                              |
+| --------------- | -------------------------------------------- |
+| Name            | interface                                    |
+| Description     | The network interfaces of the host           |
+| Placement       | node                                         |
+| Area            | networking                                   |
+| Internal        | no                                           |
+| API             | yes                                          |
+| CLI             | yes                                          |
+| Next            | no                                           |
+| Platforms       | debian, linux, darwin                        |
+| Root            | ip                                           |
+| Privileged      | none                                         |
+| Root equivalent | no                                           |
+| Runs            | none                                         |
+| Writes          | /etc/netplan/osapi-\*.yaml                   |
+| Keeps state     | no                                           |
+| Uses            | [netplan](../../internal/netplan/netplan.md) |
+| Used by         | none                                         |
 
 ### Methods (5)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                     | PERMISSION      | DESCRIPTION                                        |
-| ------------------------ | ----- | ------ | --------------------------------------------------------- | --------------- | -------------------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/interface                  | interface:read  | List the network interfaces of the host            |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:read  | Get a network interface of the host                |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | Configure a network interface                      |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | Change the config osapi has of a network interface |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | Drop the config osapi has of a network interface   |
+| NAME                     | VERB  | HTTP   | ROUTE                                                     | PERMISSION      | ADMIN ONLY | DESCRIPTION                                        |
+| ------------------------ | ----- | ------ | --------------------------------------------------------- | --------------- | ---------- | -------------------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/interface                  | interface:read  | no         | List the network interfaces of the host            |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:read  | no         | Get a network interface of the host                |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | yes        | Configure a network interface                      |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | yes        | Change the config osapi has of a network interface |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/interface/&#123;name&#125; | interface:write | yes        | Drop the config osapi has of a network interface   |
 
 ### Types (5)
 
-| NAME                     | INPUT                                                                                                                          | OUTPUT                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| [list](#method-list)     | ListInput                                                                                                                      | \[]Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                                  | Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                  |
-| [update](#method-update) | UpdateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                  |
-| [delete](#method-delete) | DeleteInput &#123; name\*, rescue_after &#125;                                                                                 | Result &#123; name, changed &#125;                                                  |
+| NAME                     | INPUT                                                                                                                          | OUTPUT                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [list](#method-list)     | ListInput                                                                                                                      | \[]Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary, warnings &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                                  | Entry &#123; name, state, mac, mtu, ipv4, ipv6, addresses, dhcp4, primary, warnings &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                            |
+| [update](#method-update) | UpdateInput &#123; name\*, type, dhcp4, dhcp6, addresses, gateway4, gateway6, mtu, mac_address, wakeonlan, rescue_after &#125; | Result &#123; name, changed &#125;                                                            |
+| [delete](#method-delete) | DeleteInput &#123; name\*, rescue_after &#125;                                                                                 | Result &#123; name, changed &#125;                                                            |
 
 ### Settings (0)
 
@@ -57,13 +59,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.interface.&lt;method&gt;                                                                                                                                                                                                  |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                                          |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                                    |
-| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                                                 |
+|                 |                                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.interface.&lt;method&gt;                                                                                                                                                                           |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                   |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                             |
+| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                          |
 
 ## Method list
 
@@ -84,7 +86,7 @@ None. Declare them with behavior.Config.
 
 None. The method takes no input; its command needs only --target.
 
-### Output (9)
+### Output (10)
 
 | FIELD     | TYPE    | DESCRIPTION                                                        |
 | --------- | ------- | ------------------------------------------------------------------ |
@@ -97,6 +99,7 @@ None. The method takes no input; its command needs only --target.
 | addresses | array   | Each of its addresses, in CIDR notation                            |
 | dhcp4     | boolean | Whether DHCP gave it an IPv4 address: a route of it has proto dhcp |
 | primary   | boolean | Whether it has the default route                                   |
+| warnings  | array   | The parts of the read that failed, when the host was read in part  |
 
 ### Examples (2)
 
@@ -126,7 +129,7 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary |
 
-### Output (9)
+### Output (10)
 
 | FIELD     | TYPE    | DESCRIPTION                                                        |
 | --------- | ------- | ------------------------------------------------------------------ |
@@ -139,6 +142,7 @@ None. The method takes no input; its command needs only --target.
 | addresses | array   | Each of its addresses, in CIDR notation                            |
 | dhcp4     | boolean | Whether DHCP gave it an IPv4 address: a route of it has proto dhcp |
 | primary   | boolean | Whether it has the default route                                   |
+| warnings  | array   | The parts of the read that failed, when the host was read in part  |
 
 ### Examples (2)
 

@@ -37,9 +37,35 @@ import (
 const (
 	etcPasswd = "root:x:0:0:root:/root:/bin/bash\n" +
 		"alice:x:1000:1000:Alice:/home/alice:/bin/bash\n"
-	etcGroup  = "root:x:0:\nalice:x:1000:\ndevelopers:x:1500:alice\n"
+	etcGroup  = "root:x:0:\nusers:x:100:\nalice:x:1000:\ndevelopers:x:1500:alice\n"
 	etcShadow = "root:*:19000:0:99999:7:::\nalice:$6$s$h:19000:0:99999:7:::\n"
 )
+
+// ran is the run of the privileged step of user named step, as the broker
+// runs it.
+func ran(
+	step string,
+) behavior.Effect {
+	return behavior.Ran("osapi", behavior.PrivilegedArgs(Name, step)...)
+}
+
+// rootHost is a host with root and alice, and with the group sudo and the
+// user and the group toor, whose IDs are 0, which the steps refuse.
+func rootHost() []behavior.HostOption {
+	return []behavior.HostOption{
+		behavior.Exists("/etc/passwd", etcPasswd+"toor:x:0:0::/root:/bin/sh\n"),
+		behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\ntoor:x:0:\n"),
+		behavior.Exists("/etc/shadow", etcShadow),
+	}
+}
+
+// unreadable are the warnings of a read whose /etc/group the agent cannot
+// read.
+// lockedUnset is the warning of a user whose locked state the agent, which
+// does not run as root, could not read.
+const lockedUnset = "the agent does not run as root, so locked is unset for each account on Linux"
+
+var unreadable = []string{"read /etc/group: read /etc/group: is a directory"}
 
 var alice = Account{
 	Name: "alice", UID: 1000, GID: 1000, Home: "/home/alice", Shell: "/bin/bash",
@@ -97,6 +123,12 @@ func withHost(
 	return append(append([]behavior.HostOption{}, etcFiles...), opts...)
 }
 
+// homeFiles are the files that useradd, usermod and userdel write: the
+// account files, the home of the user and its mail spool.
+var homeFiles = append([]string{
+	"/home/*", "/var/mail/*", "/var/spool/mail/*",
+}, behavior.AccountFiles...)
+
 // Behavior is the user behavior: the users of the host. The integration test
 // runs the write examples as root on CI's runner, each from its user removed
 // first. osapitest is a name nothing on the runner has.
@@ -109,17 +141,60 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
+	// useradd --create-home makes a home, which the sandbox of the agent
+	// hides.
+	behavior.Relaxes(behavior.ProtectHome),
 	behavior.RunsIfPresent("id", "dscl"),
+	// Root adds, changes and removes the users, and reads whether each is
+	// locked, through these steps. To change the users of the host is root
+	// equivalent.
+	behavior.Options(steps()...),
 	behavior.Read("list", List).
 		Describe("List the users of the host").
 		Explain("Lists each user with its IDs, home, shell, groups and whether it is "+
 			"locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow on "+
-			"Linux, and from the directory service with dscl on macOS. The groups are "+
-			"those that list the user as a member, besides its primary group.").
+			"Linux, and from the directory service with dscl on macOS. The agent cannot read "+
+			"/etc/shadow, so on Linux a read step reads whether each user is locked as "+
+			"root, and returns only that. A user whose locked state is still unknown gets "+
+			"a warning that says so. The groups are "+
+			"those that list the user as a member, besides its primary group. A read in "+
+			"part, such as of a file that the agent cannot read, keeps each user that it "+
+			"read and gives each the parts that failed as warnings; a read with no user "+
+			"fails.").
 		Example("A host with users", ListInput{},
 			[]Account{alice, {Name: "root", Home: "/root", Shell: "/bin/bash", Locked: true}},
 			withHost()...,
-		),
+		).
+		Example("A host whose groups the agent cannot read", ListInput{},
+			[]Account{
+				{
+					Name: "alice", UID: 1000, GID: 1000, Home: "/home/alice", Shell: "/bin/bash",
+					Warnings: unreadable,
+				},
+				{
+					Name: "root", Home: "/root", Shell: "/bin/bash", Locked: true,
+					Warnings: unreadable,
+				},
+			},
+			behavior.Exists("/etc/passwd", etcPasswd),
+			behavior.Exists("/etc/shadow", etcShadow),
+			behavior.Exists("/etc/group/unreadable", ""),
+		).
+		Example("A user that /etc/shadow does not list", ListInput{},
+			[]Account{
+				{
+					Name: "alice", UID: 1000, GID: 1000, Home: "/home/alice", Shell: "/bin/bash",
+					Groups:   []string{"developers"},
+					Warnings: []string{lockedUnset},
+				},
+				{Name: "root", Home: "/root", Shell: "/bin/bash", Locked: true},
+			},
+			behavior.Exists("/etc/passwd", etcPasswd),
+			behavior.Exists("/etc/group", etcGroup),
+			behavior.Exists("/etc/shadow", "root:*:19000:0:99999:7:::\n"),
+		).
+		Fails("A host whose users the agent cannot read", ListInput{}, "/etc/passwd",
+			behavior.Exists("/etc/passwd/unreadable", "")),
 	behavior.Read("get", Get).Key("name").
 		Describe("Get one user").
 		Explain("Reads one user from the same list. A user that the host does not have "+
@@ -134,11 +209,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("create", Create).
 		AdminOnly().
 		On(behavior.PlatformDebian).
-		Sudo("useradd", "chpasswd", "userdel").
 		Before(hashCreate).
 		Describe("Add a user").
 		Explain("Adds the user with useradd, with its home directory, and sets its "+
-			"password with chpasswd when one is given. The controller hashes the "+
+			"password with chpasswd when one is given, in a privileged step that runs as "+
+			"root. The step refuses the user root, a group that gives root to its members, "+
+			"such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the "+
 			"password, so the job and NATS have only the hash. A user that the host "+
 			"has already does not change and reports changed: false. When chpasswd "+
 			"fails, the user is removed again with userdel, so a second run adds it "+
@@ -147,21 +223,25 @@ var Behavior = behavior.Register(behavior.Define(
 			"family only, and elsewhere reports skipped.").
 		Example("Add a user", CreateInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
-			withHost(newUser, behavior.Ran("useradd", "--create-home", "--", "osapitest"),
+			withHost(
+				newUser,
+				ran("add"),
+				behavior.Ran("useradd", "--create-home", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}),
 			)...,
 		).
 		Example("Add a user with a shell, groups and a password",
 			CreateInput{
-				Name: "osapitest", Shell: "/bin/sh", Groups: []string{"root"},
+				Name: "osapitest", Shell: "/bin/sh", Groups: []string{"users"},
 				Password: "osapi-test-password", PasswordHash: testHash,
 			},
 			Result{Name: "osapitest", Changed: true},
 			withHost(
 				behavior.ExistsAfter(
-					"useradd --create-home -s /bin/sh -G root -- osapitest", "/etc/passwd",
+					"useradd --create-home -s /bin/sh -G users -- osapitest", "/etc/passwd",
 					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/sh\n"),
-				behavior.Ran("useradd", "--create-home", "-s", "/bin/sh", "-G", "root", "--", "osapitest"),
+				ran("add"),
+				behavior.Ran("useradd", "--create-home", "-s", "/bin/sh", "-G", "users", "--", "osapitest"),
 				behavior.Ran("chpasswd", "-e"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/bin/sh"}),
 			)...,
@@ -179,6 +259,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.ExistsAfter(
 					"useradd --create-home -u 1999 -g 100 -d /home/osapitest -r -- osapitest",
 					"/etc/passwd", etcPasswd+"osapitest:x:1999:100::/home/osapitest:/bin/sh\n"),
+				ran("add"),
 				behavior.Ran("useradd", "--create-home", "-u", "1999", "-g", "100",
 					"-d", "/home/osapitest", "-r", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", UID: 1999, GID: 100, Home: "/home/osapitest"}),
@@ -207,15 +288,27 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Name: "osapitest", Password: "a\nb"}, "no_linebreak").
 		Fails("A hash that is not a crypt hash",
 			CreateInput{Name: "osapitest", PasswordHash: "plain"}, "crypt hash",
-			withHost()...),
+			withHost()...).
+		Fails("A name of a group that gives root", CreateInput{Name: "docker"}, "refuses",
+			rootHost()...).
+		Fails("A group that gives root to its members",
+			CreateInput{Name: "osapitest", Groups: []string{"sudo"}}, "refuses", rootHost()...).
+		Fails("A group whose ID is 0",
+			CreateInput{Name: "osapitest", Groups: []string{"toor"}}, "refuses", rootHost()...).
+		Fails("The ID of a group that gives root to its members",
+			CreateInput{Name: "osapitest", GID: 27}, "refuses", rootHost()...).
+		Fails("A home outside /home",
+			CreateInput{Name: "osapitest", Home: "/srv/osapitest"}, "does not match",
+			rootHost()...),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).
-		Sudo("usermod").
 		Describe("Change a user").
 		Explain("Changes what the input gives and the user does not have already, with "+
 			"usermod: its shell, its home, which usermod moves the files to, its groups, "+
-			"which replace the groups it has, and whether it is locked. The same values "+
+			"which replace the groups it has, and whether it is locked. A privileged step "+
+			"runs usermod as root, and refuses the user root, each user whose ID is 0, a "+
+			"group that gives root to its members and a home outside /home. The same values "+
 			"report changed: false. A user that the host does not have is not found. It "+
 			"runs on the Debian family only, and elsewhere reports skipped.").
 		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/bin/bash"},
@@ -225,6 +318,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.ExistsAfter("usermod -s /bin/bash -- osapitest", "/etc/passwd",
 					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/bash\n"),
 				behavior.After(CreateInput{Name: "osapitest"}),
+				ran("change"),
 				behavior.Ran("usermod", "-s", "/bin/bash", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/bin/bash"}),
 			)...,
@@ -244,19 +338,20 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{
 				Name:   "osapitest",
 				Home:   "/home/osapitest2",
-				Groups: []string{"root"},
+				Groups: []string{"users"},
 				Lock:   "locked",
 			},
 			Result{Name: "osapitest", Changed: true},
 			withHost(append(
 				withPassword(),
-				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G root -L -- osapitest", "/etc/passwd",
+				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G users -L -- osapitest", "/etc/passwd",
 					etcPasswd+"osapitest:x:1001:1001::/home/osapitest2:/bin/sh\n"),
-				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G root -L -- osapitest", "/etc/group",
-					"root:x:0:osapitest\nalice:x:1000:\ndevelopers:x:1500:alice\n"),
-				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G root -L -- osapitest", "/etc/shadow",
+				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G users -L -- osapitest", "/etc/group",
+					"root:x:0:\nusers:x:100:osapitest\nalice:x:1000:\ndevelopers:x:1500:alice\n"),
+				behavior.ExistsAfter("usermod -d /home/osapitest2 -m -G users -L -- osapitest", "/etc/shadow",
 					etcShadow+shadowLocked),
-				behavior.Ran("usermod", "-d", "/home/osapitest2", "-m", "-G", "root", "-L", "--", "osapitest"),
+				ran("change"),
+				behavior.Ran("usermod", "-d", "/home/osapitest2", "-m", "-G", "users", "-L", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Home: "/home/osapitest2", Locked: true}),
 			)...)...,
 		).
@@ -267,6 +362,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.ExistsAfter("usermod -L -- osapitest", "/etc/shadow", etcShadow+shadowLocked),
 				behavior.ExistsAfter("usermod -U -- osapitest", "/etc/shadow", etcShadow+shadowSet),
 				behavior.After(UpdateInput{Name: "osapitest", Lock: "locked"}),
+				ran("change"),
 				behavior.Ran("usermod", "-U", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}, "name", "locked"),
 			)...)...,
@@ -285,13 +381,22 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A group longer than 32 characters",
 			UpdateInput{Name: "alice", Groups: []string{strings.Repeat("a", 33)}}, "max").
 		Fails("A lock that is not locked or unlocked",
-			UpdateInput{Name: "alice", Lock: "maybe"}, "enum"),
+			UpdateInput{Name: "alice", Lock: "maybe"}, "enum").
+		Fails("The user root", UpdateInput{Name: "root", Shell: "/bin/sh"}, "refuses",
+			rootHost()...).
+		Fails("A user whose ID is 0", UpdateInput{Name: "toor", Shell: "/bin/bash"}, "refuses",
+			rootHost()...).
+		Fails("A group that gives root to its members",
+			UpdateInput{Name: "alice", Groups: []string{"docker"}}, "refuses", rootHost()...).
+		Fails("A home outside /home", UpdateInput{Name: "alice", Home: "/srv/alice"},
+			"does not match", rootHost()...),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).
-		Sudo("userdel").
 		Describe("Remove a user").
-		Explain("Removes the user and its home directory with userdel -r. A user that "+
+		Explain("Removes the user and its home directory with userdel -r, in a privileged "+
+			"step that runs as root. The step refuses the user root and each user whose ID "+
+			"is 0. A user that "+
 			"the host does not have does not change and reports changed: false. It runs "+
 			"on the Debian family only, and elsewhere reports skipped.").
 		Example("Remove a user", DeleteInput{Name: "osapitest"},
@@ -299,6 +404,7 @@ var Behavior = behavior.Register(behavior.Define(
 			withHost(newUser,
 				behavior.ExistsAfter("userdel -r -- osapitest", "/etc/passwd", etcPasswd),
 				behavior.After(CreateInput{Name: "osapitest"}),
+				ran("remove"),
 				behavior.Ran("userdel", "-r", "--", "osapitest"),
 				behavior.ReadsNone(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}, "name"),
 			)...,
@@ -311,5 +417,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A name that is an option", DeleteInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
-			DeleteInput{Name: strings.Repeat("a", 33)}, "max"),
+			DeleteInput{Name: strings.Repeat("a", 33)}, "max").
+		Fails("The user root", DeleteInput{Name: "root"}, "refuses", rootHost()...).
+		Fails("A user whose ID is 0", DeleteInput{Name: "toor"}, "refuses", rootHost()...),
 ))

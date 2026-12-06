@@ -42,15 +42,21 @@ var Group = command.Register(command.Define(
 			"`controller.api.security.roles` gets a column of its own. Without a config\n"+
 			"file it shows the built-in roles only. A behavior's permissions are\n"+
 			"`<name>:<verb>`, such as `dns:read` and `dns:write`. A rule gives each\n"+
-			"built-in role its permissions. Use this list, not a table in the docs.").
+			"built-in role its permissions. Use this list, not a table in the docs.\n"+
+			"A permission of a custom role that no built-in role but admin grants is a\n"+
+			"privileged grant.").
 		Example("").
 		Prints(sampleRoles).
 		Example("--json").
 		Handle(List),
 	command.Method[GetInput, Role]("get").
 		Short("Show a role and each permission it grants").
-		Example("--name admin").
+		Long("A custom role that names a permission that no built-in role but admin\n"+
+			"grants, such as a write that reaches root, shows it as a privileged grant.\n"+
+			"The controller writes an audit entry for such a role when it starts.").
+		Example("--name dns-ops").
 		Prints(sampleRole).
+		Example("--name admin").
 		Fails("no name", GetInput{}).
 		Handle(Get),
 ))

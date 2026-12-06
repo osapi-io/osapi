@@ -2,9 +2,9 @@
 
 Pull an image.
 
-Runs docker pull, and answers the ID and the size of the image that the host has
-after it. A pull that gets nothing new, because the host had the image of that
-reference already, reports changed: false.
+Runs docker pull as root, in the step pull, and answers the ID and the size of
+the image that the host has after it. A pull that gets nothing new, because the
+host had the image of that reference already, reports changed: false.
 
 ```bash
 osapi client node image pull [flags]
@@ -65,16 +65,17 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example       | On the host                    |
-| ------------- | ------------------------------ |
-| Pull an image | runs `docker pull alpine:3.20` |
+| Example       | On the host                                                                     |
+| ------------- | ------------------------------------------------------------------------------- |
+| Pull an image | runs `osapi agent privileged run image pull`; runs `docker pull -- alpine:3.20` |
 
 The command fails in these cases:
 
-| Call                       | Flags                | Fails with |
-| -------------------------- | -------------------- | ---------- |
-| An image that is an option | `--image --all-tags` | image_ref  |
-| No image                   |                      | required   |
+| Call                                | Flags                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Fails with |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| An image that is an option          | `--image --all-tags`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | image_ref  |
+| No image                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | required   |
+| An image longer than 512 characters | `--image aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max        |
 
 ## Permission
 

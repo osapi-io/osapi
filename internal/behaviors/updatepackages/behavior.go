@@ -23,6 +23,8 @@
 package updatepackages
 
 import (
+	"time"
+
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
@@ -56,9 +58,14 @@ var Behavior = behavior.Register(behavior.Define(
 				"curl/noble-updates 8.5.0-2ubuntu10.1 amd64 [upgradable from: 8.5.0-2ubuntu10]\n"+
 				"openssl/noble-updates 3.0.13-0ubuntu3.1 amd64 [upgradable from: 3.0.13-0ubuntu3]\n"),
 		),
-	behavior.Write("update", Update).
+	behavior.Write("update", Update).AdminOnly().
 		ReadsNothing("it refreshes the package index, whose updates are what the repositories have: no value of the example is in the read").
-		Sudo("apt-get").
+		RootCall(behavior.Root("apt-get", "update").RootEquivalent().
+			Writes("/var/lib/apt/*", "/var/cache/apt/*", "/var/log/apt/*").
+			// apt-get changes to the user _apt to download the index.
+			Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_SETUID", "CAP_SETGID").
+			// A slow mirror can take more than the default 5 minutes.
+			MaxRuntime(30*time.Minute)).
 		Describe("Refresh the package index").
 		Explain("Runs apt-get update. It reports changed: true when the Release file "+
 			"of a repository under /var/lib/apt/lists changed, and changed: false when "+

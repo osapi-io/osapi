@@ -88,7 +88,7 @@ export const getGetNodeImageUrl = (hostname: string,) => {
 }
 
 /**
- * Reads each image through gohai's docker collector, which runs docker images. A host whose docker does not answer reports skipped.
+ * Reads each image as root, in the read step images, through gohai's docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.
  * @summary List the images of the host
  */
 export const getNodeImage = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeImageResponse> => {
@@ -157,7 +157,7 @@ export const getDeleteNodeImageUrl = (hostname: string,
 }
 
 /**
- * Runs docker rmi, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.
+ * Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.
  * @summary Remove an image
  */
 export const deleteNodeImage = async (hostname: string,
@@ -227,7 +227,7 @@ export const getPostNodeImagePullUrl = (hostname: string,) => {
 }
 
 /**
- * Runs docker pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.
+ * Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.
  * @summary Pull an image
  */
 export const postNodeImagePull = async (hostname: string,

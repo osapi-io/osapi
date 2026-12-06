@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -180,6 +181,26 @@ var macAction = map[string][]behavior.HostOption{
 	},
 }
 
+// unitPaths are the unit files and the plists that osapi writes.
+var unitPaths = []string{
+	"/etc/systemd/system/osapi-*.service", "/Library/LaunchDaemons/io.osapi.*.plist",
+}
+
+// serviceClass is the name of a service as validation's service_name takes
+// it, in a unit name or a label of at most 255 characters.
+var serviceClass = behavior.Class("[a-zA-Z0-9_@.-]", 1, 240)
+
+// long is a service name over the 240 characters that serviceClass takes.
+var long = strings.Repeat("a", 241)
+
+// unitArg is the unit of a service that osapi deployed, as systemctl
+// names it.
+var unitArg = behavior.Arg(behavior.Lit(prefix), serviceClass, behavior.Lit(".service"))
+
+// labelArg is the daemon of a service that osapi deployed, in the system
+// domain of launchd.
+var labelArg = behavior.Arg(behavior.Lit("system/"+labelPrefix), serviceClass)
+
 // Behavior is the systemd services of the host. gohai reads every service.
 // osapi writes and acts on the services it deploys only: each has a unit file
 // /etc/systemd/system/osapi-<name>.service that managedfile has a record of,
@@ -197,12 +218,30 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newDarwin),
-	behavior.Writes("/etc/systemd/system/osapi-*.service"),
-	behavior.Writes("/Library/LaunchDaemons/io.osapi.*.plist"),
+	behavior.Writes(unitPaths...),
+	// Root writes the unit or the plist, through these steps. A service
+	// runs as root.
+	behavior.Options(managedfile.Steps(true, unitPaths...)...),
 	behavior.RunsOnPlatform(behavior.PlatformLinux, "systemctl"),
 	behavior.RunsOnPlatform(behavior.PlatformDarwin, "launchctl"),
-	behavior.SudoOnPlatform(behavior.PlatformDebian, "systemctl"),
-	behavior.SudoOnPlatform(behavior.PlatformDarwin, "launchctl"),
+	// Each call acts on a service that osapi deployed only: a unit named
+	// osapi-<name>.service, or a daemon labeled io.osapi.<name>. A service
+	// runs as root, so each call is root equivalent.
+	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "daemon-reload").
+		RootEquivalent(),
+	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "disable", "--now",
+		unitArg).RootEquivalent(),
+	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl",
+		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
+		RootEquivalent(),
+	behavior.RootOnPlatform(behavior.PlatformDarwin, "launchctl", "bootstrap", "system",
+		behavior.Arg(behavior.Lit(initsys.LaunchdDir+"/"+labelPrefix), serviceClass,
+			behavior.Lit(".plist"))).RootEquivalent(),
+	behavior.RootOnPlatform(behavior.PlatformDarwin, "launchctl",
+		behavior.OneOf("kickstart", "bootout", "enable", "disable"), labelArg).
+		RootEquivalent(),
+	behavior.RootOnPlatform(behavior.PlatformDarwin, "launchctl", "kickstart", "-k",
+		labelArg).RootEquivalent(),
 	behavior.Read("list", List).
 		Describe("List the services of the host").
 		Explain("Lists each service that systemd has loaded, with its state, whether it "+
@@ -282,7 +321,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A service that systemd has not loaded", GetInput{Name: "nosuch"}, "not found").
 		Fails("A name with a space", GetInput{Name: "a b"}, "Name"),
-	behavior.Write("create", Create).
+	behavior.Write("create", Create).AdminOnly().
 		On(behavior.PlatformDebian, behavior.PlatformDarwin).
 		Describe("Deploy a service").
 		Explain("Gets the object from the object store and writes it as the unit file "+
@@ -323,13 +362,15 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A unit file or a plist that osapi did not deploy",
 			CreateInput{Name: "agent", Object: "app.service"},
 			"osapi did not deploy it", stored, agentUnit, agentPlist).
+		Fails("A name over 240 characters",
+			CreateInput{Name: long, Object: "app.service"}, "max").
 		Fails("No object", CreateInput{Name: "app"}, "Object").
 		Fails("An object name over 255 characters",
 			CreateInput{Name: "app", Object: strings.Repeat("a", 256)}, "Object").
 		Fails("A name with a space", CreateInput{Name: "a b", Object: "app.service"}, "Name").
 		Fails("A name that is an option", CreateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
-	behavior.Write("update", Update).Key("name").
+	behavior.Write("update", Update).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformDarwin).
 		Describe("Deploy a new unit file for a service").
 		Explain("Writes the object as the unit file of a service that osapi deployed, "+
@@ -361,9 +402,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An object name over 255 characters",
 			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "Object").
 		Fails("A name with a space", UpdateInput{Name: "a b", Object: "app.service"}, "Name").
+		Fails("A name over 240 characters", UpdateInput{Name: long, Object: "app.service"}, "max").
 		Fails("A name that is an option", UpdateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
-	behavior.Write("delete", Delete).Key("name").
+	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformDarwin).
 		Describe("Remove a service that osapi deployed").
 		Explain("Stops and disables the service, removes its unit file and reloads "+
@@ -403,6 +445,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Name: "agent"}, Entry{Name: "agent", Managed: true}, "name", "managed"),
 		).
 		Fails("A name with a space", DeleteInput{Name: "a b"}, "Name").
+		Fails("A name over 240 characters", DeleteInput{Name: long}, "max").
 		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid service name"),
 	action(
 		"start",
@@ -420,6 +463,7 @@ var Behavior = behavior.Register(behavior.Define(
 		StartInput{Name: "agent"},
 		StartInput{Name: "a b"},
 		StartInput{Name: "--now"},
+		StartInput{Name: long},
 	),
 	action(
 		"stop",
@@ -437,6 +481,7 @@ var Behavior = behavior.Register(behavior.Define(
 		StopInput{Name: "agent"},
 		StopInput{Name: "a b"},
 		StopInput{Name: "--now"},
+		StopInput{Name: long},
 	),
 	action(
 		"restart",
@@ -454,6 +499,7 @@ var Behavior = behavior.Register(behavior.Define(
 		RestartInput{Name: "agent"},
 		RestartInput{Name: "a b"},
 		RestartInput{Name: "--now"},
+		RestartInput{Name: long},
 	),
 	action(
 		"enable",
@@ -472,6 +518,7 @@ var Behavior = behavior.Register(behavior.Define(
 		EnableInput{Name: "agent"},
 		EnableInput{Name: "a b"},
 		EnableInput{Name: "--now"},
+		EnableInput{Name: long},
 	).
 		Example("A unit with no [Install] section", EnableInput{Name: "static"},
 			Result{Name: "static"},
@@ -500,6 +547,7 @@ var Behavior = behavior.Register(behavior.Define(
 		DisableInput{Name: "agent"},
 		DisableInput{Name: "a b"},
 		DisableInput{Name: "--now"},
+		DisableInput{Name: long},
 	),
 ))
 
@@ -520,6 +568,7 @@ func action[In any](
 	agent In,
 	slash In,
 	option In,
+	tooLong In,
 ) *behavior.Method {
 	ran := "systemctl " + name + " osapi-app.service"
 	// A live host starts each example from a unit that create deployed: dead
@@ -543,7 +592,7 @@ func action[In any](
 	readBack := actionReadBack[name]
 	host = append(host, readBack)
 	mac = append(mac, readBack)
-	m := behavior.Action(name, fn).Key("name").
+	m := behavior.Action(name, fn).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformDarwin).
 		Describe(describe).
 		Explain(explain+" A service that osapi did not deploy is not found.").
@@ -559,7 +608,8 @@ func action[In any](
 		Fails("A unit file or a plist that osapi did not deploy", agent, "not found",
 			agentUnit, agentPlist).
 		Fails("A name with a space", slash, "Name").
-		Fails("A name that is an option", option, "not a valid service name")
+		Fails("A name that is an option", option, "not a valid service name").
+		Fails("A name over 240 characters", tooLong, "max")
 	if name == "restart" {
 		m = m.Always()
 	}

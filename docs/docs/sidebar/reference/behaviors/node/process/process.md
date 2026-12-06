@@ -11,31 +11,33 @@ The processes of the host. `osapi dsl behavior get --name process` and
 
 ## Behavior
 
-|             |                           |
-| ----------- | ------------------------- |
-| Name        | process                   |
-| Description | The processes of the host |
-| Placement   | node                      |
-| Area        | node                      |
-| Internal    | no                        |
-| API         | yes                       |
-| CLI         | yes                       |
-| Next        | no                        |
-| Platforms   | linux, darwin             |
-| Sudo        | none                      |
-| Runs        | none                      |
-| Writes      | none                      |
-| Keeps state | no                        |
-| Uses        | none                      |
-| Used by     | none                      |
+|                 |                           |
+| --------------- | ------------------------- |
+| Name            | process                   |
+| Description     | The processes of the host |
+| Placement       | node                      |
+| Area            | node                      |
+| Internal        | no                        |
+| API             | yes                       |
+| CLI             | yes                       |
+| Next            | no                        |
+| Platforms       | linux, darwin             |
+| Root            | none                      |
+| Privileged      | signal                    |
+| Root equivalent | no                        |
+| Runs            | none                      |
+| Writes          | none                      |
+| Keeps state     | no                        |
+| Uses            | none                      |
+| Used by         | none                      |
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION    | DESCRIPTION                    |
-| ------------------------ | ----- | ---- | ------------------------------------------------------------- | ------------- | ------------------------------ |
-| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/process                        | process:read  | List the processes of the host |
-| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;        | process:read  | Get one process                |
-| [signal](#method-signal) | write | POST | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal | process:write | Send a signal to a process     |
+| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION    | ADMIN ONLY | DESCRIPTION                    |
+| ------------------------ | ----- | ---- | ------------------------------------------------------------- | ------------- | ---------- | ------------------------------ |
+| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/process                        | process:read  | no         | List the processes of the host |
+| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;        | process:read  | no         | Get one process                |
+| [signal](#method-signal) | write | POST | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal | process:write | yes        | Send a signal to a process     |
 
 ### Types (3)
 
@@ -54,7 +56,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.process.&lt;method&gt;                                                                                 |
-| Child spans     | exec kill, exec ps                                                                                              |
+| Child spans     | exec ps                                                                                                         |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | pid (get, signal), signal (signal)                                                                              |
@@ -143,18 +145,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method signal
 
-|             |                                                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | signal                                                                                                                                                                                                                                                     |
-| Verb        | write                                                                                                                                                                                                                                                      |
-| Description | Send a signal to a process                                                                                                                                                                                                                                 |
-| Detail      | Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process with kill, and reports changed: true. A process that the host does not have is not found. A process ID below 1 is refused, because kill sends to a group of processes for 0 and for a negative ID. |
-| HTTP        | POST                                                                                                                                                                                                                                                       |
-| Route       | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal                                                                                                                                                                                              |
-| Permission  | process:execute                                                                                                                                                                                                                                            |
-| Command     | [osapi client node process signal](../../../../usage/cli/client/node/process/signal.md)                                                                                                                                                                    |
-| Input type  | SignalInput                                                                                                                                                                                                                                                |
-| Output type | Result                                                                                                                                                                                                                                                     |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Description | Send a signal to a process                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Detail      | Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. On Linux the step signals through a pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd: the step reads the start time of the process again just before kill, and a short window stays after that read. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Permission  | process:execute                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Command     | [osapi client node process signal](../../../../usage/cli/client/node/process/signal.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Input type  | SignalInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Input (2)
 

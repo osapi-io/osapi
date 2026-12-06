@@ -2,9 +2,10 @@
 
 Remove a group.
 
-Removes the group with groupdel. A group that the host does not have does not
-change and reports changed: false. It runs on the Debian family only, and
-elsewhere reports skipped.
+Removes the group with groupdel, in a privileged step that runs as root. The
+step refuses a group that gives root to its members. A group that the host does
+not have does not change and reports changed: false. It runs on the Debian
+family only, and elsewhere reports skipped.
 
 ```bash
 osapi client node group delete [flags]
@@ -108,16 +109,18 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example        | On the host                  |
-| -------------- | ---------------------------- |
-| Remove a group | runs `groupdel -- osapitest` |
+| Example        | On the host                                                                  |
+| -------------- | ---------------------------------------------------------------------------- |
+| Remove a group | runs `osapi agent privileged run group remove`; runs `groupdel -- osapitest` |
 
 The command fails in these cases:
 
-| Call                             | Flags                                      | Fails with   |
-| -------------------------------- | ------------------------------------------ | ------------ |
-| A name that is an option         | `--name -r`                                | account_name |
-| A name longer than 32 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| Call                                   | Flags                                      | Fails with   |
+| -------------------------------------- | ------------------------------------------ | ------------ |
+| A name that is an option               | `--name -r`                                | account_name |
+| A name longer than 32 characters       | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| A group that gives root to its members | `--name sudo`                              | refuses      |
+| A group with the ID 0                  | `--name toor`                              | refuses      |
 
 ## Permission
 

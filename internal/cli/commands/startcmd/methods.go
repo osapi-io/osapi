@@ -22,6 +22,7 @@ package startcmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -31,6 +32,13 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 )
 
+// ErrRoot is osapi start run as root. It runs the three components as the
+// user that starts it, for a test. A host runs each as a service under its
+// own user.
+var ErrRoot = errors.New("osapi start is for a test and does not run as root: run it as " +
+	"your own user, or install each component as a service, such as with osapi agent " +
+	"service install")
+
 // Start checks the host and starts one tracer. Then it makes the NATS
 // server, which the others connect to, the controller and the agent, with
 // the namespace of the controller for the job subjects. The agent's
@@ -39,6 +47,9 @@ func Start(
 	ctx context.Context,
 	d Deps,
 ) (command.Running, error) {
+	if d.EUID() == 0 {
+		return command.Running{}, ErrRoot
+	}
 	if err := d.Agent.CheckHost(); err != nil {
 		return command.Running{}, fmt.Errorf("unsupported host: %w", err)
 	}

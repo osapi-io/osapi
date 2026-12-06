@@ -38,6 +38,7 @@ type debian struct {
 	*reader
 	netplan   netplan.Provider
 	fs        avfs.VFS
+	h         host.Host
 	exec      host.Exec
 	container bool
 }
@@ -49,6 +50,7 @@ func newDebian(
 		reader:    &reader{src: h.Sources()},
 		netplan:   host.Require[netplan.Provider](h, netplan.Behavior),
 		fs:        h.FS,
+		h:         h,
 		exec:      h.Exec,
 		container: h.Container,
 	}, nil
@@ -112,7 +114,7 @@ func (d *debian) Remove(
 	if d.container {
 		return false, behavior.ErrUnsupported
 	}
-	data, _ := d.fs.ReadFile(file(name))
+	data, _, _ := netplan.ReadFile(ctx, d.h, file(name))
 	dummy := strings.Contains(string(data), "\n  "+dummySection+":\n")
 	result, err := behavior.Call(ctx, netplan.Behavior, netplan.Delete, d.netplan,
 		netplan.DeleteInput{Path: file(name)})

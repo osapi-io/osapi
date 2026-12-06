@@ -8,6 +8,7 @@
 export interface ImagePullRequest {
   /**
      * The image, such as alpine:3.20
+     * @maxLength 512
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
      */
   image: string;

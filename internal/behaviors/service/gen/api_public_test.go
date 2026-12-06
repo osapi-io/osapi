@@ -738,7 +738,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -758,7 +758,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.create",
@@ -780,7 +780,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -800,7 +800,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.create",
@@ -822,7 +822,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -842,7 +842,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/service",
 				Body:   `{"name":"app","object":"app.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.create",
@@ -864,7 +864,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -884,7 +884,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/service",
 				Body:   `{"name":"app","object":"app.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.create",
@@ -906,7 +906,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -926,7 +926,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -946,7 +946,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -966,7 +966,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.create",
@@ -984,7 +984,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.create",
@@ -1009,7 +1009,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1019,7 +1019,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//service",
 				Body:   `{"name":"app","object":"app.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1029,7 +1029,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"","object":"app.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1039,7 +1039,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1049,7 +1049,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1059,7 +1059,17 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","object":"app.service"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1069,7 +1079,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1079,7 +1089,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"app","object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1089,7 +1099,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/service",
 				Body:   `{"name":"a b","object":"app.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1129,6 +1139,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service",
+				Body:   `{"name":"app","object":"app.service"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1162,7 +1182,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1182,7 +1202,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.update",
@@ -1204,7 +1224,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1224,7 +1244,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app","object":"app-v2.plist"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.update",
@@ -1246,7 +1266,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1266,7 +1286,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1286,7 +1306,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1306,7 +1326,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1324,7 +1344,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.update",
@@ -1342,7 +1362,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.update",
@@ -1367,7 +1387,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1377,7 +1397,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//service/app",
 				Body:   `{"name":"app","object":"app-v2.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1387,7 +1407,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1397,7 +1417,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1407,7 +1427,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"object":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1417,7 +1437,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1427,7 +1447,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app","object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1437,7 +1457,17 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b",
 				Body:   `{"name":"a b","object":"app.service"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","object":"app.service"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1477,6 +1507,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/service/app",
+				Body:   `{"name":"app","object":"app-v2.service"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1510,7 +1550,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1527,7 +1567,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1546,7 +1586,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1563,7 +1603,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1582,7 +1622,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/agent",
 				Body:   `{"name":"agent"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1599,7 +1639,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/agent",
 				Body:   `{"name":"agent"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1618,7 +1658,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1635,7 +1675,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1654,7 +1694,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/agent",
 				Body:   `{"name":"agent"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1671,7 +1711,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/agent",
 				Body:   `{"name":"agent"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1690,7 +1730,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1707,7 +1747,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1724,7 +1764,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1741,7 +1781,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1756,7 +1796,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.delete",
@@ -1771,7 +1811,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.delete",
@@ -1793,7 +1833,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1803,7 +1843,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//service/app",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1813,7 +1853,17 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1853,6 +1903,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/service/app",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
@@ -1883,7 +1943,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -1900,7 +1960,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.start",
@@ -1919,7 +1979,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -1936,7 +1996,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.start",
@@ -1955,7 +2015,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -1972,7 +2032,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -1989,7 +2049,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -2006,7 +2066,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -2021,7 +2081,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/_all/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.start",
@@ -2036,7 +2096,7 @@ func (s *APIPublicTestSuite) TestStart() {
 				Path:   "/api/node/server1/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.start",
@@ -2058,7 +2118,7 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2068,7 +2128,7 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node//service/app/start",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2078,7 +2138,17 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b/start",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/start",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -2118,6 +2188,16 @@ func (s *APIPublicTestSuite) TestStartRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/app/start",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2148,7 +2228,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2165,7 +2245,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.stop",
@@ -2184,7 +2264,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2201,7 +2281,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.stop",
@@ -2220,7 +2300,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2237,7 +2317,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2254,7 +2334,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2271,7 +2351,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2286,7 +2366,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/_all/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.stop",
@@ -2301,7 +2381,7 @@ func (s *APIPublicTestSuite) TestStop() {
 				Path:   "/api/node/server1/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.stop",
@@ -2323,7 +2403,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2333,7 +2413,7 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node//service/app/stop",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2343,7 +2423,17 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b/stop",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stop",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -2383,6 +2473,16 @@ func (s *APIPublicTestSuite) TestStopRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/app/stop",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2413,7 +2513,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2430,7 +2530,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/_all/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.restart",
@@ -2449,7 +2549,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2466,7 +2566,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/_all/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.restart",
@@ -2485,7 +2585,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2502,7 +2602,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2519,7 +2619,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2536,7 +2636,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2551,7 +2651,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/_all/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.restart",
@@ -2566,7 +2666,7 @@ func (s *APIPublicTestSuite) TestRestart() {
 				Path:   "/api/node/server1/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.restart",
@@ -2588,7 +2688,7 @@ func (s *APIPublicTestSuite) TestRestartValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2598,7 +2698,7 @@ func (s *APIPublicTestSuite) TestRestartValidationHTTP() {
 				Path:   "/api/node//service/app/restart",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2608,7 +2708,17 @@ func (s *APIPublicTestSuite) TestRestartValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b/restart",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/restart",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -2648,6 +2758,16 @@ func (s *APIPublicTestSuite) TestRestartRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/app/restart",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2678,7 +2798,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2695,7 +2815,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/_all/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.enable",
@@ -2714,7 +2834,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2731,7 +2851,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/_all/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.enable",
@@ -2750,7 +2870,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/static/enable",
 				Body:   `{"name":"static"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2767,7 +2887,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/_all/service/static/enable",
 				Body:   `{"name":"static"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.enable",
@@ -2786,7 +2906,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2803,7 +2923,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2820,7 +2940,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2837,7 +2957,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2852,7 +2972,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/_all/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.enable",
@@ -2867,7 +2987,7 @@ func (s *APIPublicTestSuite) TestEnable() {
 				Path:   "/api/node/server1/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.enable",
@@ -2889,7 +3009,7 @@ func (s *APIPublicTestSuite) TestEnableValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2899,7 +3019,7 @@ func (s *APIPublicTestSuite) TestEnableValidationHTTP() {
 				Path:   "/api/node//service/app/enable",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -2909,7 +3029,17 @@ func (s *APIPublicTestSuite) TestEnableValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b/enable",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/enable",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -2949,6 +3079,16 @@ func (s *APIPublicTestSuite) TestEnableRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/app/enable",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2979,7 +3119,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -2996,7 +3136,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/_all/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.disable",
@@ -3015,7 +3155,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3032,7 +3172,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/_all/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.disable",
@@ -3051,7 +3191,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3068,7 +3208,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3085,7 +3225,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3102,7 +3242,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3117,7 +3257,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/_all/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"service.disable",
@@ -3132,7 +3272,7 @@ func (s *APIPublicTestSuite) TestDisable() {
 				Path:   "/api/node/server1/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"service.disable",
@@ -3154,7 +3294,7 @@ func (s *APIPublicTestSuite) TestDisableValidationHTTP() {
 				Path:   "/api/node/nowhere/service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -3164,7 +3304,7 @@ func (s *APIPublicTestSuite) TestDisableValidationHTTP() {
 				Path:   "/api/node//service/app/disable",
 				Body:   `{"name":"app"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -3174,7 +3314,17 @@ func (s *APIPublicTestSuite) TestDisableValidationHTTP() {
 				Path:   "/api/node/server1/service/a%20b/disable",
 				Body:   `{"name":"a b"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name over 240 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/disable",
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -3211,6 +3361,16 @@ func (s *APIPublicTestSuite) TestDisableRBACHTTP() {
 				Body:   `{"name":"app"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/app/disable",
+				Body:   `{"name":"app"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

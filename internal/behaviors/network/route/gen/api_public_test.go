@@ -342,7 +342,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -363,7 +363,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.create",
@@ -386,7 +386,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"2001:db8:1::/48","via":"2001:db8::1","metric":200}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -408,7 +408,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"2001:db8:1::/48","via":"2001:db8::1","metric":200}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.create",
@@ -432,7 +432,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -453,7 +453,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.create",
@@ -476,7 +476,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -497,7 +497,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -518,7 +518,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -539,7 +539,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.create",
@@ -558,7 +558,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.create",
@@ -584,7 +584,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/nowhere/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -594,7 +594,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node//interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -604,7 +604,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -614,7 +614,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -624,7 +624,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -634,7 +634,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"destination":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -644,7 +644,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"10.0.0.0","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -654,7 +654,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"gateway"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -664,7 +664,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","metric":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -674,7 +674,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","metric":4294967296}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -684,7 +684,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -694,7 +694,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","rescue_after":"soon"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -734,6 +734,16 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -768,7 +778,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.update",
@@ -790,7 +800,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.update",
@@ -814,7 +824,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.update",
@@ -836,7 +846,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.update",
@@ -858,7 +868,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.update",
@@ -880,7 +890,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.update",
@@ -900,7 +910,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.update",
@@ -927,7 +937,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/nowhere/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -937,7 +947,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node//interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -947,7 +957,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"","via":"192.0.2.2","metric":10}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -957,7 +967,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"","metric":10}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -967,7 +977,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -977,7 +987,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"destination":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -987,7 +997,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"10.0.0.0","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -997,7 +1007,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"gateway"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1007,7 +1017,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","metric":-1}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1017,7 +1027,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","metric":4294967296}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1027,7 +1037,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1037,7 +1047,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.1","rescue_after":"soon"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1077,6 +1087,16 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			WantCode: http.StatusForbidden,
 		},
 		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","via":"192.0.2.2","metric":10}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusForbidden,
+		},
+		{
 			Name: "when the token has the admin role, the request runs",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1112,7 +1132,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1132,7 +1152,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.delete",
@@ -1154,7 +1174,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1174,7 +1194,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.delete",
@@ -1196,7 +1216,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1216,7 +1236,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.delete",
@@ -1238,7 +1258,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1258,7 +1278,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1278,7 +1298,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1298,7 +1318,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"route.delete",
@@ -1316,7 +1336,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 				Path:   "/api/node/_all/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token: servertest.Write,
+			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"route.delete",
@@ -1341,7 +1361,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/nowhere/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1351,7 +1371,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node//interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1361,7 +1381,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":""}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1371,7 +1391,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1381,7 +1401,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"destination":[]}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1391,7 +1411,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"10.0.0.0"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1401,7 +1421,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
@@ -1411,7 +1431,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24","rescue_after":"soon"}`,
 			},
-			Token:    servertest.Write,
+			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 	})
@@ -1448,6 +1468,16 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
 			},
 			Token:    servertest.Read,
+			WantCode: http.StatusForbidden,
+		},
+		{
+			Name: "when the token has the write role, it is a 403: the method is admin only",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"198.51.100.0/24"}`,
+			},
+			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
 		},
 		{

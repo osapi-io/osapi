@@ -30,4 +30,6 @@ export interface CertificateEntry {
   status: RowStatus;
   /** Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US */
   subject?: string;
+  /** The parts of the read that failed, when the host was read in part */
+  warnings?: string[];
 }

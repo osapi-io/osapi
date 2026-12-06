@@ -33,6 +33,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A host whose users the agent cannot read\" is run",
+			args: []string{"node", "group", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/group",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"A group\" is run",
 			args: []string{"node", "group", "get", "--target", "server1", "--name", "developers"},
 			want: commandtest.Request{
@@ -70,20 +79,20 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"Set the members\" is run",
-			args: []string{"node", "group", "update", "--target", "server1", "--name", "osapitest", "--members", "root"},
+			args: []string{"node", "group", "update", "--target", "server1", "--name", "osapitest", "--members", "nobody"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   "{\"members\":[\"root\"]}",
+				Body:   "{\"members\":[\"nobody\"]}",
 			},
 		},
 		{
 			name: "when the example \"The members it has\" is run",
-			args: []string{"node", "group", "update", "--target", "server1", "--name", "osapitest", "--members", "root"},
+			args: []string{"node", "group", "update", "--target", "server1", "--name", "osapitest", "--members", "nobody"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/group/osapitest",
-				Body:   "{\"members\":[\"root\"]}",
+				Body:   "{\"members\":[\"nobody\"]}",
 			},
 		},
 		{
