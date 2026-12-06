@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package | OSAPI"><meta data-rh="true" name="description" content="The packages installed on the host. osapi dsl behavior get --name package and"><meta data-rh="true" property="og:description" content="The packages installed on the host. osapi dsl behavior get --name package and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Package","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -84,7 +84,15 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>package</td></tr><tr><td>Description</td><td>The packages installed on the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>package</td></tr><tr><td>Description</td><td>The packages installed on the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Root</td><td>apt-get</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-4">Methods (4)<a href="#methods-4" class="hash-link" aria-label="Direct link to Methods (4)" title="Direct link to Methods (4)" translate="no">​</a></h3>
 
 
@@ -131,7 +139,12 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/package</td><td>package:read</td><td>List the packages installed on the host</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/package/{name}</td><td>package:read</td><td>Get one installed package</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/package</td><td>package:write</td><td>Install a package</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/package/{name}</td><td>package:write</td><td>Remove a package</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/package</td><td>package:read</td><td>no</td><td>List the packages installed on the host</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/package/{name}</td><td>package:read</td><td>no</td><td>Get one installed package</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/package</td><td>package:write</td><td>yes</td><td>Install a package</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/package/{name}</td><td>package:write</td><td>yes</td><td>Remove a package</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-4">Types (4)<a href="#types-4" class="hash-link" aria-label="Direct link to Types (4)" title="Direct link to Types (4)" translate="no">​</a></h3>
 
 
@@ -163,7 +176,7 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Installed { name, version, architecture, manager, description, size }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Installed { name, version, architecture, manager, description, size }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, version }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Installed { name, version, architecture, manager, description, size, warnings }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Installed { name, version, architecture, manager, description, size, warnings }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, version }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -247,10 +260,10 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the packages installed on the host</td></tr><tr><td>Detail</td><td>Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package</td></tr><tr><td>Permission</td><td>package:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/list">osapi client node package list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Installed</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the packages installed on the host</td></tr><tr><td>Detail</td><td>Lists each installed package with its version: dpkg on the Debian family, rpm on the other Linux families, and Homebrew on macOS. A read in part, such as the formulae with a cask list that brew refused, keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package</td></tr><tr><td>Permission</td><td>package:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/list">osapi client node package list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Installed</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0">Input (0)<a href="#input-0" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-6">Output (6)<a href="#output-6" class="hash-link" aria-label="Direct link to Output (6)" title="Direct link to Output (6)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-7">Output (7)<a href="#output-7" class="hash-link" aria-label="Direct link to Output (7)" title="Direct link to Output (7)" translate="no">​</a></h3>
 
 
 
@@ -291,7 +304,12 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg, rpm or brew</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg, rpm or brew</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr><tr><td>warnings</td><td>array</td><td>The parts of the read that failed, when the host was read in part</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
@@ -391,7 +409,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9.+_:~=-]*$, max length 255</td><td>The package, such as curl</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-6-1">Output (6)<a href="#output-6-1" class="hash-link" aria-label="Direct link to Output (6)" title="Direct link to Output (6)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-7-1">Output (7)<a href="#output-7-1" class="hash-link" aria-label="Direct link to Output (7)" title="Direct link to Output (7)" translate="no">​</a></h3>
 
 
 
@@ -432,7 +450,12 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg, rpm or brew</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg, rpm or brew</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr><tr><td>warnings</td><td>array</td><td>The parts of the read that failed, when the host was read in part</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-1">Examples (3)<a href="#examples-3-1" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
@@ -693,6 +716,6 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>A package that is not installed</td><td>name=tree</td><td>name=tree, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package/updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package updates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-6" class="table-of-contents__link toc-highlight">Output (6)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-6-1" class="table-of-contents__link toc-highlight">Output (6)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>A package that is not installed</td><td>name=tree</td><td>name=tree, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package/updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package updates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-7" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-7-1" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

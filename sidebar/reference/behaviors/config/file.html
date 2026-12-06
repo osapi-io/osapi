@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/file"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File | OSAPI"><meta data-rh="true" name="description" content="Files of the object store, deployed to the host."><meta data-rh="true" property="og:description" content="Files of the object store, deployed to the host."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/file"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/file" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/file" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"File","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/file/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -86,7 +86,15 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>file</td></tr><tr><td>Description</td><td>Files of the object store, deployed to the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>*</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/object">object</a>, <a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>file</td></tr><tr><td>Description</td><td>Files of the object store, deployed to the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>write, remove, sum</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>*</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/object">object</a>, <a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
 
 
@@ -125,7 +133,11 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/file</td><td>file:read</td><td>Show whether a deployed file holds what osapi wrote</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/file</td><td>file:write</td><td>Deploy an object of the object store to a path</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/file</td><td>file:write</td><td>Remove a file that osapi deployed</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/file</td><td>file:read</td><td>no</td><td>Show whether a deployed file holds what osapi wrote</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/file</td><td>file:write</td><td>yes</td><td>Deploy an object of the object store to a path</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/file</td><td>file:write</td><td>yes</td><td>Remove a file that osapi deployed</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -185,7 +197,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.file.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (update, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.file.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (update, delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 

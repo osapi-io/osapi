@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">NTP | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="NTP | OSAPI"><meta data-rh="true" name="description" content="The NTP servers of chrony, and its sync status."><meta data-rh="true" property="og:description" content="The NTP servers of chrony, and its sync status."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"NTP","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -86,7 +86,15 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ntp</td></tr><tr><td>Description</td><td>The NTP servers of chrony, and its sync status</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian</td></tr><tr><td>Sudo</td><td>chronyc</td></tr><tr><td>Runs</td><td>chronyc</td></tr><tr><td>Writes</td><td>/etc/chrony/sources.d/osapi-ntp.sources</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ntp</td></tr><tr><td>Description</td><td>The NTP servers of chrony, and its sync status</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian</td></tr><tr><td>Root</td><td>chronyc</td></tr><tr><td>Privileged</td><td>write, remove</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>chronyc</td></tr><tr><td>Writes</td><td>/etc/chrony/sources.d/osapi-ntp.sources</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-4">Methods (4)<a href="#methods-4" class="hash-link" aria-label="Direct link to Methods (4)" title="Direct link to Methods (4)" translate="no">​</a></h3>
 
 
@@ -133,7 +141,12 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/ntp</td><td>ntp:read</td><td>Get the sync status of chrony and its sources</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>Set the NTP servers that chrony uses</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>Replace the NTP servers that osapi set</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>Remove the NTP servers that osapi set</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/ntp</td><td>ntp:read</td><td>no</td><td>Get the sync status of chrony and its sources</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>yes</td><td>Set the NTP servers that chrony uses</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>yes</td><td>Replace the NTP servers that osapi set</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/ntp</td><td>ntp:write</td><td>yes</td><td>Remove the NTP servers that osapi set</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-4">Types (4)<a href="#types-4" class="hash-link" aria-label="Direct link to Types (4)" title="Direct link to Types (4)" translate="no">​</a></h3>
 
 
@@ -198,7 +211,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.ntp.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.managedfile.&lt;method&gt;, exec chronyc, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>servers (create, update)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.ntp.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.managedfile.&lt;method&gt;, exec chronyc, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>servers (create, update)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 

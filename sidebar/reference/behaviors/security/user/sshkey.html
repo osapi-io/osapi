@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">User SSH key | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/sshkey"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="User SSH key | OSAPI"><meta data-rh="true" name="description" content="The authorized SSH keys of a user. osapi dsl behavior get --name sshkey and"><meta data-rh="true" property="og:description" content="The authorized SSH keys of a user. osapi dsl behavior get --name sshkey and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/sshkey"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/sshkey" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/sshkey" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"User","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/"},{"@type":"ListItem","position":4,"name":"User SSH key","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/user/sshkey/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -90,7 +90,15 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>sshkey</td></tr><tr><td>Description</td><td>The authorized SSH keys of a user</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Of</td><td>user</td></tr><tr><td>Area</td><td>security</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>/home/*/.ssh/authorized_keys</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/security/user">user</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>sshkey</td></tr><tr><td>Description</td><td>The authorized SSH keys of a user</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Of</td><td>user</td></tr><tr><td>Area</td><td>security</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>add, remove, keys</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>/home/*/.ssh/authorized_keys</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/security/user">user</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
 
 
@@ -129,7 +137,11 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:read</td><td>List the authorized SSH keys of a user</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:write</td><td>Add an authorized SSH key to a user</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:write</td><td>Remove an authorized SSH key of a user</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:read</td><td>no</td><td>List the authorized SSH keys of a user</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:write</td><td>yes</td><td>Add an authorized SSH key to a user</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/user/{name}/sshkey</td><td>user:write</td><td>yes</td><td>Remove an authorized SSH key of a user</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -156,7 +168,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput { name* }</td><td>[]Key { type, fingerprint, comment, options }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, key* }</td><td>Result { fingerprint, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name*, fingerprint* }</td><td>Result { fingerprint, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput { name* }</td><td>[]Key { type, fingerprint, comment, options, warnings }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, key* }</td><td>Result { fingerprint, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name*, fingerprint* }</td><td>Result { fingerprint, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -189,7 +201,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.sshkey.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.user.&lt;method&gt;, exec chown, exec dscl, exec getent, exec sshd, exec useradd, exec chpasswd, exec userdel, exec usermod, exec id, file.write, file.remove, file.chmod</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (list, create, delete), fingerprint (delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.sshkey.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.user.&lt;method&gt;, exec dscl, exec getent, exec sshd, exec id, file.write, file.remove, file.chmod</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (list, create, delete), fingerprint (delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-list">Method list<a href="#method-list" class="hash-link" aria-label="Direct link to Method list" title="Direct link to Method list" translate="no">​</a></h2>
 
 
@@ -240,7 +252,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the authorized SSH keys of a user</td></tr><tr><td>Detail</td><td>Reads ~/.ssh/authorized_keys of the user through gohai, with the type, the SHA256 fingerprint, the comment and the options of each key. A user with no file has no keys. A user that the host does not have is not found.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/list">osapi client node user sshkey list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Key</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the authorized SSH keys of a user</td></tr><tr><td>Detail</td><td>Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. On the Debian family, root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. Elsewhere, and for each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/list">osapi client node user sshkey list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Key</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -262,7 +274,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The user, such as alice</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-5">Output (5)<a href="#output-5" class="hash-link" aria-label="Direct link to Output (5)" title="Direct link to Output (5)" translate="no">​</a></h3>
 
 
 
@@ -293,8 +305,13 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>type</td><td>string</td><td>The key type, such as ssh-ed25519</td></tr><tr><td>fingerprint</td><td>string</td><td>The SHA256 fingerprint of the key</td></tr><tr><td>comment</td><td>string</td><td>The comment after the key, such as alice@laptop</td></tr><tr><td>options</td><td>string</td><td>The options before the key, such as from=&quot;10.0.0.0/8&quot;</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>type</td><td>string</td><td>The key type, such as ssh-ed25519</td></tr><tr><td>fingerprint</td><td>string</td><td>The SHA256 fingerprint of the key</td></tr><tr><td>comment</td><td>string</td><td>The comment after the key, such as alice@laptop</td></tr><tr><td>options</td><td>string</td><td>The options before the key, such as from=&quot;10.0.0.0/8&quot;</td></tr><tr><td>warnings</td><td>array</td><td>What the read could not see, such as a file that only its user can read</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -320,7 +337,12 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A user with keys</td><td>name=osapitest</td><td>[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519] [comment=other@example, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, options=from=&quot;10.0.0.0/8&quot;, type=ssh-ed25519]</td></tr><tr><td>A user with no keys</td><td>name=osapitest</td><td></td></tr><tr><td>A host key that gohai cannot read</td><td>name=osapitest</td><td>[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519]</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A user with keys</td><td>name=osapitest</td><td>[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519] [comment=other@example, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, options=from=&quot;10.0.0.0/8&quot;, type=ssh-ed25519]</td></tr><tr><td>A user with keys, read as the agent</td><td>name=osapitest</td><td>[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519, warnings=[the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read]]</td></tr><tr><td>A user with no keys</td><td>name=osapitest</td><td></td></tr><tr><td>A host key that gohai cannot read</td><td>name=osapitest</td><td>[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519, warnings=[the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read]]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-create">Method create<a href="#method-create" class="hash-link" aria-label="Direct link to Method create" title="Direct link to Method create" translate="no">​</a></h2>
 
 
@@ -371,7 +393,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Add an authorized SSH key to a user</td></tr><tr><td>Detail</td><td>Adds the key line to the end of ~/.ssh/authorized_keys of the user, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/create">osapi client node user sshkey create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Add an authorized SSH key to a user</td></tr><tr><td>Detail</td><td>Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/create">osapi client node user sshkey create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
@@ -422,7 +444,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>fingerprint</td><td>string</td><td>The SHA256 fingerprint of the key</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4-1">Examples (4)<a href="#examples-4-1" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -504,7 +526,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove an authorized SSH key of a user</td></tr><tr><td>Detail</td><td>Removes each line of the key with the fingerprint from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/delete">osapi client node user sshkey delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove an authorized SSH key of a user</td></tr><tr><td>Detail</td><td>Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/user/{name}/sshkey</td></tr><tr><td>Permission</td><td>user:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/user/sshkey/delete">osapi client node user sshkey delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2-1">Input (2)<a href="#input-2-1" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
@@ -555,7 +577,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>fingerprint</td><td>string</td><td>The SHA256 fingerprint of the key</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-1">Examples (3)<a href="#examples-3-1" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -581,6 +603,6 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a key</td><td>name=osapitest, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk</td><td>fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, changed=true</td></tr><tr><td>A key the user does not have</td><td>name=osapitest, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE</td><td>fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, changed=false</td></tr><tr><td>A user that the host does not have</td><td>name=nobody, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk</td><td>fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/security/user/password"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User password</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/containers/docker"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Container</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-3" class="table-of-contents__link toc-highlight">Methods (3)</a></li><li><a href="#types-3" class="table-of-contents__link toc-highlight">Types (3)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-2-1" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a key</td><td>name=osapitest, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk</td><td>fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, changed=true</td></tr><tr><td>A key the user does not have</td><td>name=osapitest, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE</td><td>fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, changed=false</td></tr><tr><td>A user that the host does not have</td><td>name=nobody, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk</td><td>fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/security/user/password"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User password</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/containers/docker"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Container</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-3" class="table-of-contents__link toc-highlight">Methods (3)</a></li><li><a href="#types-3" class="table-of-contents__link toc-highlight">Types (3)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4-1" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-2-1" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

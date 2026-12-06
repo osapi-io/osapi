@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">DNS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/dns"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="DNS | OSAPI"><meta data-rh="true" name="description" content="The DNS resolvers of each interface of the host."><meta data-rh="true" property="og:description" content="The DNS resolvers of each interface of the host."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/dns"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/dns" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/dns" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"DNS","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/dns/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -86,7 +86,15 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>dns</td></tr><tr><td>Description</td><td>The DNS resolvers of each interface of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>networking</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>/etc/netplan/osapi-dns-*.yaml</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/netplan">netplan</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>dns</td></tr><tr><td>Description</td><td>The DNS resolvers of each interface of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>networking</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>/etc/netplan/osapi-dns-*.yaml</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/netplan">netplan</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
 
 
@@ -125,7 +133,11 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:read</td><td>Get the DNS resolvers of an interface</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:write</td><td>Set the DNS resolvers of an interface</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:write</td><td>Drop the DNS resolvers osapi set on an interface</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:read</td><td>no</td><td>Get the DNS resolvers of an interface</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>PUT</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:write</td><td>yes</td><td>Set the DNS resolvers of an interface</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/dns/{interface_name}</td><td>dns:write</td><td>yes</td><td>Drop the DNS resolvers osapi set on an interface</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -152,7 +164,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { interface_name* }</td><td>Entry { servers, search_domains }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { interface_name*, servers, search_domains, override_dhcp, rescue_after }</td><td>Result { interface_name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { interface_name*, rescue_after }</td><td>Result { interface_name, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { interface_name* }</td><td>Entry { servers, search_domains, warnings }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { interface_name*, servers, search_domains, override_dhcp, rescue_after }</td><td>Result { interface_name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { interface_name*, rescue_after }</td><td>Result { interface_name, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -185,7 +197,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.dns.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>interface_name (get, update, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.dns.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec scutil, exec resolvectl, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>interface_name (get, update, delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -258,7 +270,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>interface_name</td><td>string</td><td>yes</td><td>pattern ^(@fact.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$</td><td>The interface, such as eth0, or a fact such as @fact.interface.primary</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
 
@@ -279,7 +291,12 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>servers</td><td>array</td><td>The DNS servers</td></tr><tr><td>search_domains</td><td>array</td><td>The search domains</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>servers</td><td>array</td><td>The DNS servers</td></tr><tr><td>search_domains</td><td>array</td><td>The search domains</td></tr><tr><td>warnings</td><td>array</td><td>The parts of the read that failed, when the host was read in part</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
@@ -407,7 +424,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>interface_name</td><td>string</td><td>yes</td><td>pattern ^(@fact.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$</td><td>The interface, such as eth0, or a fact such as @fact.interface.primary</td></tr><tr><td>servers</td><td>array</td><td>no</td><td></td><td>The DNS servers, IPv4 or IPv6; the interface&#x27;s own when empty</td></tr><tr><td>search_domains</td><td>array</td><td>no</td><td></td><td>The search domains; the interface&#x27;s own when empty</td></tr><tr><td>override_dhcp</td><td>boolean</td><td>no</td><td></td><td>Use only these servers: drop the ones DHCP gives</td></tr><tr><td>rescue_after</td><td>string</td><td>no</td><td></td><td>How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
 
@@ -535,7 +552,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>interface_name</td><td>string</td><td>yes</td><td>pattern ^(@fact.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$</td><td>The interface, such as eth0, or a fact such as @fact.interface.primary</td></tr><tr><td>rescue_after</td><td>string</td><td>no</td><td></td><td>How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-2">Output (2)<a href="#output-2-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
 
@@ -578,6 +595,6 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>An interface osapi set</td><td>interface_name=osapi0</td><td>interface_name=osapi0, changed=true</td></tr><tr><td>An interface osapi set nothing on</td><td>interface_name=osapi0</td><td>interface_name=osapi0, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/networking/connectivity"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Connectivity</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/networking/interface"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Interface</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-3" class="table-of-contents__link toc-highlight">Methods (3)</a></li><li><a href="#types-3" class="table-of-contents__link toc-highlight">Types (3)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-5" class="table-of-contents__link toc-highlight">Input (5)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>An interface osapi set</td><td>interface_name=osapi0</td><td>interface_name=osapi0, changed=true</td></tr><tr><td>An interface osapi set nothing on</td><td>interface_name=osapi0</td><td>interface_name=osapi0, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/networking/connectivity"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Connectivity</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/networking/interface"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Interface</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-3" class="table-of-contents__link toc-highlight">Methods (3)</a></li><li><a href="#types-3" class="table-of-contents__link toc-highlight">Types (3)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-5" class="table-of-contents__link toc-highlight">Input (5)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

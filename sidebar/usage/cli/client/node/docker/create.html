@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Create | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Create | OSAPI"><meta data-rh="true" name="description" content="Create a container."><meta data-rh="true" property="og:description" content="Create a container."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Client","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/"},{"@type":"ListItem","position":4,"name":"Node","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/"},{"@type":"ListItem","position":5,"name":"Docker","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/"},{"@type":"ListItem","position":6,"name":"Create","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -79,7 +79,7 @@ not made again, and reports changed: false.</p>
 
 
 
-<table><thead><tr><th>Example</th><th>On the host</th></tr></thead><tbody><tr><td>Create a container</td><td>runs <code>docker create --name osapitest alpine:3.20 sleep 300</code></td></tr></tbody></table>
+<table><thead><tr><th>Example</th><th>On the host</th></tr></thead><tbody><tr><td>Create a container</td><td>runs <code>osapi agent privileged run docker create</code></td></tr></tbody></table>
 <p>The command fails in these cases:</p>
 
 
@@ -136,7 +136,17 @@ not made again, and reports changed: false.</p>
 
 
 
-<table><thead><tr><th>Call</th><th>Flags</th><th>Fails with</th></tr></thead><tbody><tr><td>A name that is an option</td><td><code>--name -f --image alpine:3.20</code></td><td>container_id</td></tr><tr><td>No image</td><td><code>--name osapitest</code></td><td>required</td></tr><tr><td>An image that is an option</td><td><code>--name osapitest --image --privileged</code></td><td>image_ref</td></tr><tr><td>A hostname that is an option</td><td><code>--name osapitest --image alpine:3.20 --container-hostname -x</code></td><td>dns_name</td></tr><tr><td>A hostname longer than 253 characters</td><td><code>--name osapitest --image alpine:3.20 --container-hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</code></td><td>max</td></tr><tr><td>A DNS server that is not an address</td><td><code>--name osapitest --image alpine:3.20 --dns nameserver</code></td><td>ip</td></tr><tr><td>A port that is not host:container</td><td><code>--name osapitest --image alpine:3.20 --ports 80</code></td><td>port_mapping</td></tr><tr><td>A bind mount that is not two absolute paths</td><td><code>--name osapitest --image alpine:3.20 --volumes data:/data</code></td><td>volume_mapping</td></tr><tr><td>No name</td><td><code>--image alpine:3.20</code></td><td>required</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Call</th><th>Flags</th><th>Fails with</th></tr></thead><tbody><tr><td>A name that is an option</td><td><code>--name -f --image alpine:3.20</code></td><td>container_id</td></tr><tr><td>No image</td><td><code>--name osapitest</code></td><td>required</td></tr><tr><td>An image that is an option</td><td><code>--name osapitest --image --privileged</code></td><td>image_ref</td></tr><tr><td>A hostname that is an option</td><td><code>--name osapitest --image alpine:3.20 --container-hostname -x</code></td><td>dns_name</td></tr><tr><td>A hostname longer than 253 characters</td><td><code>--name osapitest --image alpine:3.20 --container-hostname aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</code></td><td>max</td></tr><tr><td>A DNS server that is not an address</td><td><code>--name osapitest --image alpine:3.20 --dns nameserver</code></td><td>ip</td></tr><tr><td>A port that is not host:container</td><td><code>--name osapitest --image alpine:3.20 --ports 80</code></td><td>port_mapping</td></tr><tr><td>A bind mount that is not two absolute paths</td><td><code>--name osapitest --image alpine:3.20 --volumes data:/data</code></td><td>volume_mapping</td></tr><tr><td>No name</td><td><code>--image alpine:3.20</code></td><td>required</td></tr><tr><td>A name longer than 255 characters</td><td><code>--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --image alpine:3.20</code></td><td>max</td></tr><tr><td>An image longer than 512 characters</td><td><code>--name osapitest --image aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</code></td><td>max</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="permission">Permission<a href="#permission" class="hash-link" aria-label="Direct link to Permission" title="Direct link to Permission" translate="no">​</a></h2>
 <p>It needs the <code>docker:write</code> permission.
 <code>osapi controller role get --name &lt;role&gt;</code> shows what a role grants.</p>

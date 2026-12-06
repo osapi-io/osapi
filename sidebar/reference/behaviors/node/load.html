@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Load | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/node/load"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Load | OSAPI"><meta data-rh="true" name="description" content="Get the load averages of target hosts. osapi dsl behavior get --name load and"><meta data-rh="true" property="og:description" content="Get the load averages of target hosts. osapi dsl behavior get --name load and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/node/load"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/node/load" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/node/load" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Load","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/node/load/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -84,7 +84,15 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>load</td></tr><tr><td>Description</td><td>Get the load averages of target hosts</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>node</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td><a class="" href="/osapi/sidebar/reference/behaviors/node/status">status</a></td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>load</td></tr><tr><td>Description</td><td>Get the load averages of target hosts</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>node</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td><a class="" href="/osapi/sidebar/reference/behaviors/node/status">status</a></td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-1">Methods (1)<a href="#methods-1" class="hash-link" aria-label="Direct link to Methods (1)" title="Direct link to Methods (1)" translate="no">​</a></h3>
 
 
@@ -107,7 +115,9 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/load</td><td>load:read</td><td>Get the load averages of the host</td></tr></tbody></table>
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/load</td><td>load:read</td><td>no</td><td>Get the load averages of the host</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-1">Types (1)<a href="#types-1" class="hash-link" aria-label="Direct link to Types (1)" title="Direct link to Types (1)" translate="no">​</a></h3>
 
 

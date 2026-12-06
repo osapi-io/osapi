@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Connectivity | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/connectivity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Connectivity | OSAPI"><meta data-rh="true" name="description" content="Whether the host reaches an address, by ICMP ping."><meta data-rh="true" property="og:description" content="Whether the host reaches an address, by ICMP ping."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/connectivity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/connectivity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/connectivity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Connectivity","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/networking/connectivity/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -85,7 +85,15 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>connectivity</td></tr><tr><td>Description</td><td>Whether the host reaches an address, by ICMP ping</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>networking</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>ping</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>connectivity</td></tr><tr><td>Description</td><td>Whether the host reaches an address, by ICMP ping</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>networking</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-1">Methods (1)<a href="#methods-1" class="hash-link" aria-label="Direct link to Methods (1)" title="Direct link to Methods (1)" translate="no">​</a></h3>
 
 
@@ -108,7 +116,9 @@ show the same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-ping" class="">ping</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/connectivity/ping</td><td>connectivity:write</td><td>Ping an address from the host</td></tr></tbody></table>
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-ping" class="">ping</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/connectivity/ping</td><td>connectivity:write</td><td>no</td><td>Ping an address from the host</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-1">Types (1)<a href="#types-1" class="hash-link" aria-label="Direct link to Types (1)" title="Direct link to Types (1)" translate="no">​</a></h3>
 
 
@@ -158,7 +168,7 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.connectivity.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec ping, exec ping6</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>address (ping)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.connectivity.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>none</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>address (ping)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-ping">Method ping<a href="#method-ping" class="hash-link" aria-label="Direct link to Method ping" title="Direct link to Method ping" translate="no">​</a></h2>
 
 
@@ -209,7 +219,7 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ping</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Ping an address from the host</td></tr><tr><td>Detail</td><td>Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. On Linux the agent pings without root when net.ipv4.ping_group_range admits its group.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/connectivity/ping</td></tr><tr><td>Permission</td><td>connectivity:execute</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/connectivity/ping">osapi client node connectivity ping</a></td></tr><tr><td>Input type</td><td>PingInput</td></tr><tr><td>Output type</td><td>PingResult</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ping</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Ping an address from the host</td></tr><tr><td>Detail</td><td>Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which osapi agent service install widens to hold it.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/connectivity/ping</td></tr><tr><td>Permission</td><td>connectivity:execute</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/connectivity/ping">osapi client node connectivity ping</a></td></tr><tr><td>Input type</td><td>PingInput</td></tr><tr><td>Output type</td><td>PingResult</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -276,7 +286,7 @@ show the same.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>packets_sent</td><td>integer</td><td>Number of packets sent</td></tr><tr><td>packets_received</td><td>integer</td><td>Number of packets received</td></tr><tr><td>packet_loss</td><td>number</td><td>Percentage of packet loss</td></tr><tr><td>min_rtt</td><td>string</td><td>Minimum round-trip time in milliseconds, with two decimals. Absent when no reply came back.</td></tr><tr><td>avg_rtt</td><td>string</td><td>Average round-trip time in milliseconds, with two decimals. Absent when no reply came back.</td></tr><tr><td>max_rtt</td><td>string</td><td>Maximum round-trip time in milliseconds, with two decimals. Absent when no reply came back.</td></tr><tr><td>changed</td><td>boolean</td><td>Always false: a ping changes nothing on the host</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2">Examples (2)<a href="#examples-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -297,11 +307,6 @@ show the same.</p>
 
 
 
-
-
-
-
-
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A host that answers</td><td>address=127.0.0.1</td><td>packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.04ms, avg_rtt=0.05ms, max_rtt=0.06ms, changed=false</td></tr><tr><td>A host that answers, on macOS</td><td>address=127.0.0.1</td><td>packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.08ms, avg_rtt=0.14ms, max_rtt=0.17ms, changed=false</td></tr><tr><td>A host that does not answer</td><td>address=192.0.2.1</td><td>packets_sent=3, packets_received=0, packet_loss=100, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/logs/log/source"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Log source</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/networking/dns"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">DNS</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-1" class="table-of-contents__link toc-highlight">Methods (1)</a></li><li><a href="#types-1" class="table-of-contents__link toc-highlight">Types (1)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-ping" class="table-of-contents__link toc-highlight">Method ping</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-7" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A host that answers</td><td>address=127.0.0.1</td><td>packets_sent=3, packets_received=3, packet_loss=0, min_rtt=0.00ms, avg_rtt=0.00ms, max_rtt=0.00ms, changed=false</td></tr><tr><td>A host that does not answer</td><td>address=192.0.2.1</td><td>packets_sent=3, packets_received=0, packet_loss=100, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/logs/log/source"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Log source</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/networking/dns"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">DNS</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-1" class="table-of-contents__link toc-highlight">Methods (1)</a></li><li><a href="#types-1" class="table-of-contents__link toc-highlight">Types (1)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-ping" class="table-of-contents__link toc-highlight">Method ping</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-7" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

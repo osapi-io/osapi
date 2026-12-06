@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Audit | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/audit"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Audit | OSAPI"><meta data-rh="true" name="description" content="c.Audit calls the API&#x27;s Audit group. Audit log endpoints for viewing API"><meta data-rh="true" property="og:description" content="c.Audit calls the API&#x27;s Audit group. Audit log endpoints for viewing API"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Audit","item":"https://osapi-io.github.io/osapi/sidebar/sdk/audit/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -292,7 +292,22 @@ outside the target scope of the token is not found.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Behavior</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Changed</code></td><td><code>bool</code></td><td></td></tr><tr><td><code>DurationMS</code></td><td><code>int64</code></td><td></td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Method</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Steps</code></td><td><code>[]Step</code></td><td></td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Behavior</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Changed</code></td><td><code>bool</code></td><td></td></tr><tr><td><code>DurationMS</code></td><td><code>int64</code></td><td></td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Method</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Requester</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Root</code></td><td><code>bool</code></td><td></td></tr><tr><td><code>Steps</code></td><td><code>[]Step</code></td><td></td></tr><tr><td><code>Target</code></td><td><code>string</code></td><td></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/audit.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/audit.go</code></a>
 runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/hardware/memory"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Memory</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/admission"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Admission</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#export" class="table-of-contents__link toc-highlight">Export</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#auditentry" class="table-of-contents__link toc-highlight">AuditEntry</a></li><li><a href="#auditentryresponse" class="table-of-contents__link toc-highlight">AuditEntryResponse</a></li><li><a href="#auditentrystepsitem" class="table-of-contents__link toc-highlight">AuditEntryStepsItem</a></li><li><a href="#listauditresponse" class="table-of-contents__link toc-highlight">ListAuditResponse</a></li><li><a href="#step" class="table-of-contents__link toc-highlight">Step</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>

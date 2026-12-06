@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container image | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container image | OSAPI"><meta data-rh="true" name="description" content="The Docker images of the host. osapi dsl behavior get --name image and"><meta data-rh="true" property="og:description" content="The Docker images of the host. osapi dsl behavior get --name image and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Container image","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -84,7 +84,15 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>image</td></tr><tr><td>Description</td><td>The Docker images of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>containers</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>docker</td></tr><tr><td>Runs</td><td>docker</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>image</td></tr><tr><td>Description</td><td>The Docker images of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>containers</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>images, inspect, pull, remove</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>docker</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
 
 
@@ -123,7 +131,11 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/image</td><td>image:read</td><td>List the images of the host</td></tr><tr><td><a href="#method-pull" class="">pull</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/image/pull</td><td>image:write</td><td>Pull an image</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/image/{image}</td><td>image:write</td><td>Remove an image</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/image</td><td>image:read</td><td>no</td><td>List the images of the host</td></tr><tr><td><a href="#method-pull" class="">pull</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/image/pull</td><td>image:write</td><td>yes</td><td>Pull an image</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/image/{image}</td><td>image:write</td><td>yes</td><td>Remove an image</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -234,7 +246,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the images of the host</td></tr><tr><td>Detail</td><td>Reads each image through gohai&#x27;s docker collector, which runs docker images. A host whose docker does not answer reports skipped.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image</td></tr><tr><td>Permission</td><td>image:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/list">osapi client node image list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Entry</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the images of the host</td></tr><tr><td>Detail</td><td>Reads each image as root, in the read step images, through gohai&#x27;s docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image</td></tr><tr><td>Permission</td><td>image:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/list">osapi client node image list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Entry</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0">Input (0)<a href="#input-0" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
@@ -336,7 +348,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>pull</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Pull an image</td></tr><tr><td>Detail</td><td>Runs docker pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image/pull</td></tr><tr><td>Permission</td><td>image:execute</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/pull">osapi client node image pull</a></td></tr><tr><td>Input type</td><td>PullInput</td></tr><tr><td>Output type</td><td>PullResult</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>pull</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Pull an image</td></tr><tr><td>Detail</td><td>Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image/pull</td></tr><tr><td>Permission</td><td>image:execute</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/pull">osapi client node image pull</a></td></tr><tr><td>Input type</td><td>PullInput</td></tr><tr><td>Output type</td><td>PullResult</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -357,7 +369,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$</td><td>The image, such as alpine:3.20</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$, max length 512</td><td>The image, such as alpine:3.20</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-1">Output (4)<a href="#output-4-1" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
@@ -457,7 +469,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove an image</td></tr><tr><td>Detail</td><td>Runs docker rmi, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image/{image}</td></tr><tr><td>Permission</td><td>image:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/delete">osapi client node image delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove an image</td></tr><tr><td>Detail</td><td>Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/image/{image}</td></tr><tr><td>Permission</td><td>image:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/image/delete">osapi client node image delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
@@ -485,7 +497,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$</td><td>The image, by its reference or its ID</td></tr><tr><td>force</td><td>boolean</td><td>no</td><td></td><td>Remove it also when a container uses it</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$, max length 512</td><td>The image, by its reference or its ID</td></tr><tr><td>force</td><td>boolean</td><td>no</td><td></td><td>Remove it also when a container uses it</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 

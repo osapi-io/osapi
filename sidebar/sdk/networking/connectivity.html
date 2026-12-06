@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Connectivity | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/networking/connectivity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Connectivity | OSAPI"><meta data-rh="true" name="description" content="c.Connectivity calls the API&#x27;s Connectivity group. Whether the host reaches an"><meta data-rh="true" property="og:description" content="c.Connectivity calls the API&#x27;s Connectivity group. Whether the host reaches an"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/networking/connectivity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/networking/connectivity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/networking/connectivity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Connectivity","item":"https://osapi-io.github.io/osapi/sidebar/sdk/networking/connectivity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -38,8 +38,10 @@ address, by ICMP ping.</p>
 <p>Ping an address from the host.</p>
 <p>Sends three ICMP echo requests from the host and reports how many came back, and
 their round-trip times. A host that does not answer is 100% loss, not an error.
-It changes nothing, so it reports changed: false. On Linux the agent pings
-without root when net.ipv4.ping_group_range admits its group.</p>
+It changes nothing, so it reports changed: false. The agent sends the requests
+on an ICMP datagram socket, with no root. On Linux, the group of the agent must
+be in net.ipv4.ping_group_range, which osapi agent service install widens to
+hold it.</p>
 <p>It sends <code>POST /api/node/{hostname}/connectivity/ping</code>, and needs the permission
 <code>connectivity:execute</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>

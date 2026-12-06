@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Disk | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/disk"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Disk | OSAPI"><meta data-rh="true" name="description" content="c.Disk calls the API&#x27;s Disk group. Get the disk usage of target hosts."><meta data-rh="true" property="og:description" content="c.Disk calls the API&#x27;s Disk group. Get the disk usage of target hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/disk"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/disk" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/disk" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Disk","item":"https://osapi-io.github.io/osapi/sidebar/sdk/hardware/disk"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -40,7 +40,9 @@ bytes: the mounts of /proc/mounts on Linux and of mount on macOS, with their
 sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs on
 Linux, and apfs and hfs on macOS. Network and special filesystems are left out.
 A device that is mounted at more than one path, such as a btrfs filesystem with
-a subvolume at / and at /home, is one disk, at its shortest path.</p>
+a subvolume at / and at /home, is one disk, at its shortest path. A read in
+part, such as a btrfs allocation that the agent cannot read, keeps the
+filesystems and gives the parts that failed as warnings.</p>
 <p>It sends <code>GET /api/node/{hostname}/disk</code>, and needs the permission <code>disk:read</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>
 <p>A host with one local filesystem, <code>go run disk.go get</code>:</p>
@@ -110,7 +112,12 @@ a subvolume at / and at /home, is one disk, at its shortest path.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Disks</code></td><td><code>[]Disk</code></td><td>Each local filesystem.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host&#x27;s OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Disks</code></td><td><code>[]Disk</code></td><td>Each local filesystem.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host&#x27;s OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran.</td></tr><tr><td><code>Warnings</code></td><td><code>[]string</code></td><td>The parts of the read that failed, when the host was read in part.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rowstatus">RowStatus<a href="#rowstatus" class="hash-link" aria-label="Direct link to RowStatus" title="Direct link to RowStatus" translate="no">​</a></h3>
 <p>What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host&#x27;s OS family does not support it; timeout,

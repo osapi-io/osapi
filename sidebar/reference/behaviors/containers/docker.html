@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container | OSAPI"><meta data-rh="true" name="description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><meta data-rh="true" property="og:description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Container","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -84,7 +84,15 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>docker</td></tr><tr><td>Description</td><td>The Docker containers of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>containers</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>docker</td></tr><tr><td>Runs</td><td>docker</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>docker</td></tr><tr><td>Description</td><td>The Docker containers of the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>containers</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>docker</td></tr><tr><td>Privileged</td><td>containers, create, exec</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>docker</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-7">Methods (7)<a href="#methods-7" class="hash-link" aria-label="Direct link to Methods (7)" title="Direct link to Methods (7)" translate="no">​</a></h3>
 
 
@@ -155,7 +163,15 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/docker</td><td>docker:read</td><td>List the containers of the host</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/docker/{name}</td><td>docker:read</td><td>Get one container</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker</td><td>docker:write</td><td>Create a container</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/docker/{name}</td><td>docker:write</td><td>Remove a container</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/start</td><td>docker:write</td><td>Start a container</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/stop</td><td>docker:write</td><td>Stop a container</td></tr><tr><td><a href="#method-exec" class="">exec</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/exec</td><td>docker:write</td><td>Run a command in a container</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/docker</td><td>docker:read</td><td>no</td><td>List the containers of the host</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/docker/{name}</td><td>docker:read</td><td>no</td><td>Get one container</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker</td><td>docker:write</td><td>yes</td><td>Create a container</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/docker/{name}</td><td>docker:write</td><td>yes</td><td>Remove a container</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/start</td><td>docker:write</td><td>yes</td><td>Start a container</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/stop</td><td>docker:write</td><td>yes</td><td>Stop a container</td></tr><tr><td><a href="#method-exec" class="">exec</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/docker/{name}/exec</td><td>docker:write</td><td>yes</td><td>Run a command in a container</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-7">Types (7)<a href="#types-7" class="hash-link" aria-label="Direct link to Types (7)" title="Direct link to Types (7)" translate="no">​</a></h3>
 
 
@@ -286,7 +302,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the containers of the host</td></tr><tr><td>Detail</td><td>Reads each container through gohai&#x27;s docker collector, which runs docker ps and docker inspect. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/docker</td></tr><tr><td>Permission</td><td>docker:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/docker/list">osapi client node docker list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Entry</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the containers of the host</td></tr><tr><td>Detail</td><td>Reads each container as root, in the read step containers, through gohai&#x27;s docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/docker</td></tr><tr><td>Permission</td><td>docker:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/docker/list">osapi client node docker list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Entry</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -468,7 +484,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-11-1">Output (11)<a href="#output-11-1" class="hash-link" aria-label="Direct link to Output (11)" title="Direct link to Output (11)" translate="no">​</a></h3>
 
 
@@ -680,7 +696,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$</td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it</td></tr><tr><td>container_hostname</td><td>string</td><td>no</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9.-]*$, max length 253</td><td>The hostname inside the container</td></tr><tr><td>dns</td><td>array</td><td>no</td><td></td><td>The DNS servers of the container</td></tr><tr><td>command</td><td>array</td><td>no</td><td></td><td>The command, in place of the image&#x27;s own</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>The environment variables of the container. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>ports</td><td>array</td><td>no</td><td></td><td>The published ports, each host:container, such as 8080:80</td></tr><tr><td>volumes</td><td>array</td><td>no</td><td></td><td>The bind mounts, each host:container, such as /srv/data:/data</td></tr><tr><td>auto_start</td><td>boolean</td><td>no</td><td></td><td>Start the container once it is created</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$, max length 512</td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it</td></tr><tr><td>container_hostname</td><td>string</td><td>no</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9.-]*$, max length 253</td><td>The hostname inside the container</td></tr><tr><td>dns</td><td>array</td><td>no</td><td></td><td>The DNS servers of the container</td></tr><tr><td>command</td><td>array</td><td>no</td><td></td><td>The command, in place of the image&#x27;s own</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>The environment variables of the container. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>ports</td><td>array</td><td>no</td><td></td><td>The published ports, each host:container, such as 8080:80</td></tr><tr><td>volumes</td><td>array</td><td>no</td><td></td><td>The bind mounts, each host:container, such as /srv/data:/data</td></tr><tr><td>auto_start</td><td>boolean</td><td>no</td><td></td><td>Start the container once it is created</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
@@ -801,7 +817,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-1">Output (3)<a href="#output-3-1" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
@@ -922,7 +938,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-2">Output (3)<a href="#output-3-2" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
@@ -1050,7 +1066,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name or ID</td></tr><tr><td>timeout</td><td>integer</td><td>no</td><td>min 0, max 300</td><td>Seconds to wait before docker kills it; docker&#x27;s default when 0</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr><tr><td>timeout</td><td>integer</td><td>no</td><td>min 0, max 300</td><td>Seconds to wait before docker kills it; docker&#x27;s default when 0</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-3">Output (3)<a href="#output-3-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
@@ -1192,7 +1208,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$</td><td>The container&#x27;s name or ID</td></tr><tr><td>command</td><td>array</td><td>yes</td><td></td><td>The command and its arguments</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>Environment variables for the command. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>working_dir</td><td>string</td><td>no</td><td>pattern ^/</td><td>The directory the command runs in</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr><tr><td>command</td><td>array</td><td>yes</td><td></td><td>The command and its arguments</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>Environment variables for the command. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>working_dir</td><td>string</td><td>no</td><td>pattern ^/</td><td>The directory the command runs in</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 

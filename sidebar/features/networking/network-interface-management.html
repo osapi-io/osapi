@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network interface management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network interface management | OSAPI"><meta data-rh="true" name="description" content="osapi manages the network interface configuration and the static routes of"><meta data-rh="true" property="og:description" content="osapi manages the network interface configuration and the static routes of"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Network interface management","item":"https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -74,9 +74,10 @@ The unit runs as root: it runs <code>netplan generate --root-dir</code> on a cop
 <code>/etc/netplan</code> that it makes under <code>/run</code>. If netplan refuses it, nothing
 changes, and the job returns the error.</li>
 <li class="">The agent keeps a snapshot of each file that the change touches in
-<code>/var/lib/osapi/pending/&lt;job&gt;/</code>, and starts the unit <code>osapi-rescue@&lt;job&gt;</code>, an
-instance of the template that <code>osapi agent service install</code> writes. The unit
-waits for the time of the rescue.</li>
+<code>/var/lib/osapi/agent/pending/&lt;job&gt;/</code>, and starts the unit
+<code>osapi-rescue@&lt;job&gt;</code>, an instance of the template that
+<code>osapi agent service install</code> writes. The unit waits for the time of the
+rescue.</li>
 <li class="">The agent writes the file and runs <code>netplan apply</code>. The first result of the
 job is <code>pending</code>, with the time of the rescue. If <code>netplan apply</code> fails, the
 agent rolls the change back at once, and the job returns the error.</li>
@@ -107,8 +108,9 @@ first change, the repeat is <code>completed</code>. When the rescue rolls the fi
 back, the repeat fails with <code>rolled_back</code>. A different change fails with the job
 that holds the file and the time of its rescue. Send it again after the confirm
 or the rescue.</p>
-<p>When the agent is not root, it needs three sudo rules for the rescue and check
-units: see <a class="" href="/osapi/sidebar/operate/secure/agent-hardening">Agent hardening</a>.</p>
+<p>The agent starts and stops the rescue and check units through the root broker,
+as declared calls of netplan: see
+<a class="" href="/osapi/sidebar/operate/secure/least-privilege">Least privilege</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dns-delete">DNS delete<a href="#dns-delete" class="hash-link" aria-label="Direct link to DNS delete" title="Direct link to DNS delete" translate="no">​</a></h3>
 <p>The DNS behavior also supports delete: it removes the interface&#x27;s own
 <code>/etc/netplan/osapi-dns-&lt;interface&gt;.yaml</code> and runs <code>netplan apply</code>. It returns

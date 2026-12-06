@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Managed file | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Managed file | OSAPI"><meta data-rh="true" name="description" content="Files osapi writes on a host and keeps a record of."><meta data-rh="true" property="og:description" content="Files osapi writes on a host and keeps a record of."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Managed file","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -81,7 +81,15 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>managedfile</td></tr><tr><td>Description</td><td>Files osapi writes on a host and keeps a record of</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Internal</td><td>yes</td></tr><tr><td>API</td><td>no</td></tr><tr><td>CLI</td><td>no</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Sudo</td><td>chown</td></tr><tr><td>Runs</td><td>stat</td></tr><tr><td>Writes</td><td>*</td></tr><tr><td>Keeps state</td><td>yes</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td><a class="" href="/osapi/sidebar/reference/behaviors/security/certificate">certificate</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/file">file</a>, <a class="" href="/osapi/sidebar/reference/behaviors/internal/netplan">netplan</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/ntp">ntp</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/schedule">schedule</a>, <a class="" href="/osapi/sidebar/reference/behaviors/services/service">service</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/sysctl">sysctl</a></td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>managedfile</td></tr><tr><td>Description</td><td>Files osapi writes on a host and keeps a record of</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Internal</td><td>yes</td></tr><tr><td>API</td><td>no</td></tr><tr><td>CLI</td><td>no</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>write, remove</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>*</td></tr><tr><td>Keeps state</td><td>yes</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td><a class="" href="/osapi/sidebar/reference/behaviors/security/certificate">certificate</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/file">file</a>, <a class="" href="/osapi/sidebar/reference/behaviors/internal/netplan">netplan</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/ntp">ntp</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/schedule">schedule</a>, <a class="" href="/osapi/sidebar/reference/behaviors/services/service">service</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/sysctl">sysctl</a></td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
 
 
@@ -116,7 +124,11 @@ show the same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>-</td><td>-</td><td>Read the record of a file osapi wrote</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>-</td><td>-</td><td>Write a file and keep a record of it</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>-</td><td>-</td><td>Remove a file osapi wrote and stop managing it</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>-</td><td>-</td><td>no</td><td>Read the record of a file osapi wrote</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Write a file and keep a record of it</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Remove a file osapi wrote and stop managing it</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -176,7 +188,7 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.managedfile.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec chown, exec stat, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (get, update, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.managedfile.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (get, update, delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 

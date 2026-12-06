@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Security | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/security"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Security | OSAPI"><meta data-rh="true" name="description" content="Four things control what can occur on a host:"><meta data-rh="true" property="og:description" content="Four things control what can occur on a host:"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/security"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/security" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/security" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Security","item":"https://osapi-io.github.io/osapi/sidebar/architecture/security"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -74,14 +74,18 @@ starts. During it, osapi accepts the old key and the new key.</p>
 <p><code>osapi client admission revoke</code> removes the stored key of an admitted machine.
 After that, osapi does not accept anything that the agent signs.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-agent-can-run">What the agent can run<a href="#what-the-agent-can-run" class="hash-link" aria-label="Direct link to What the agent can run" title="Direct link to What the agent can run" translate="no">​</a></h2>
-<p>By default, the agent runs as a user without privileges. With
-<code>agent.privilege_escalation</code> on, it runs the commands that change the host
-through <code>sudo</code>. It runs reads without <code>sudo</code>. The sudoers drop-in lists the
-programs and arguments that the agent can run. Linux capabilities can replace
-sudo where they include the operation.</p>
-<p>When the agent starts, a preflight lists the sudo rules one time. The agent does
-not start only when sudo needs a password. A program without a rule, or a
-missing capability, gives a warning. Only the operations that need it fail.</p>
+<p>The agent runs as the <code>osapi</code> user, with no capability and no sudo rule. It runs
+reads as that user. For root, it sends one request to the root broker, a
+separate process on a Unix socket. The broker runs only what a behavior
+declares: a program with the exact shape of its arguments, or a privileged step
+of osapi that root checks again. It runs only for a behavior that the admin
+enabled on the host, and it runs each one in a transient unit with only the
+paths and capabilities that the call or the step declares. Each write that can
+get root is admin only.</p>
+<p>When the agent starts, preflight checks that the broker is its only path to
+root. A group that gives root, or a capability, stops the agent.
+<a class="" href="/osapi/sidebar/operate/secure/least-privilege">Least privilege</a> tells how to enable a
+behavior.</p>
 <p>osapi stores a job and runs it later. Thus the API and the provider on the host
 both check input that becomes a file path, a file name or a command argument.
 The API checks it before it puts the job on the queue. The provider checks it
@@ -109,7 +113,7 @@ and
 <a href="https://github.com/osapi-io/specs/blob/main/components/osapi/audit.md" target="_blank" rel="noopener noreferrer" class="">audit</a>.</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/secure/authentication">Authentication</a>,
 <a class="" href="/osapi/sidebar/architecture/agent-identity">Agent identity and PKI</a>,
-<a class="" href="/osapi/sidebar/operate/secure/agent-hardening">Agent hardening</a> and
+<a class="" href="/osapi/sidebar/operate/secure/least-privilege">Least privilege</a> and
 <a class="" href="/osapi/sidebar/operate/secure/audit-logging">Audit logging</a> tell how to configure each
 one.</li>
 </ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/state"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">State and storage</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#who-sends-the-request" class="table-of-contents__link toc-highlight">Who sends the request</a></li><li><a href="#what-the-client-can-do" class="table-of-contents__link toc-highlight">What the client can do</a></li><li><a href="#which-agent-can-answer" class="table-of-contents__link toc-highlight">Which agent can answer</a></li><li><a href="#what-the-agent-can-run" class="table-of-contents__link toc-highlight">What the agent can run</a></li><li><a href="#audit" class="table-of-contents__link toc-highlight">Audit</a></li><li><a href="#design-details" class="table-of-contents__link toc-highlight">Design details</a></li></ul></div></div></div></div></main></div></div></div></div>

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/networking/network-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network management | OSAPI"><meta data-rh="true" name="description" content="osapi can query and update the network configuration of managed hosts. Network"><meta data-rh="true" property="og:description" content="osapi can query and update the network configuration of managed hosts. Network"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Network management","item":"https://osapi-io.github.io/osapi/sidebar/features/networking/network-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -75,23 +75,20 @@ Thus DNS servers from IPv6 RA can still show in the <code>resolvectl</code> outp
 the configured servers.</p></div></div>
 <p><strong>Ping.</strong> Ping is the <code>ping</code> action of the
 <a class="" href="/osapi/sidebar/reference/behaviors/networking/connectivity">connectivity behavior</a>,
-<code>osapi client node connectivity ping --address &lt;ip&gt;</code>. It runs the host&#x27;s <code>ping</code>,
-three echo requests, and reports what came back: the packets sent and received,
-the loss, and the round-trip times. A host that does not answer is 100% loss,
-not an error. Ping changes nothing on the host, so it reports <code>changed: false</code>.
-On macOS it runs <code>ping6</code> for an IPv6 address.</p>
-<p>On Linux, the <code>ping</code> of iputils sends on an ICMP datagram socket, also when the
-agent runs as root. The kernel permits this only for the groups in
-<code>net.ipv4.ping_group_range</code>. If the group of the agent is not in the range, the
-ping fails. On Debian, Ubuntu and Fedora, systemd permits each group; the
-default of the kernel permits none.
-<a class="" href="/osapi/sidebar/operate/secure/agent-hardening#kernel-settings">Agent hardening</a> tells
-more. To permit each group:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">sysctl</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-w</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#6b5cff">net.ipv4.ping_group_range</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token string" style="color:#ffd100">&quot;0 2147483647&quot;</span><br></div></code></pre></div></div>
-<p><code>ping</code> sends three packets, one a second, and waits two seconds after the last,
-about four seconds in all. A reply that does not come back in that time is loss,
-in the <code>LOSS</code> column. It is not a failure of the ping. When the job ends, for
-example because it is cancelled, the ping stops.</p>
+<code>osapi client node connectivity ping --address &lt;ip&gt;</code>. The agent sends three ICMP
+echo requests, and reports what came back: the packets sent and received, the
+loss, and the round-trip times. A host that does not answer is 100% loss, not an
+error. Ping changes nothing on the host, so it reports <code>changed: false</code>.</p>
+<p>The agent sends the requests itself, on an ICMP datagram socket, with no root
+and no <code>ping</code> program. On Linux, the group of the agent must be in
+<code>net.ipv4.ping_group_range</code>. <code>osapi agent service install</code> widens the range to
+hold the group when it does not.
+<a class="" href="/osapi/sidebar/operate/secure/least-privilege#ping">Least privilege</a> tells more.</p>
+<p>The agent sends each request when the reply to the last one comes back, or after
+two seconds with no reply. A reply that does not come back in two seconds is
+loss, in the <code>LOSS</code> column. It is not a failure of the ping. A host that does
+not answer takes about six seconds. When the job ends, for example because it is
+cancelled, the ping stops.</p>
 <p>If each ping from a host times out, but other traffic from that host works,
 something between the host and the target drops ICMP. An example is a VM behind
 the NAT of a Mac with the stealth mode of the macOS firewall on: the Mac drops

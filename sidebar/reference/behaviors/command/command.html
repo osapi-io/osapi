@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Command | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/command/command"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Command | OSAPI"><meta data-rh="true" name="description" content="Run a command on target hosts. osapi dsl behavior get --name command and"><meta data-rh="true" property="og:description" content="Run a command on target hosts. osapi dsl behavior get --name command and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/command/command"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/command/command" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/command/command" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Command","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/command/command/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -84,7 +84,15 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>command</td></tr><tr><td>Description</td><td>Run a command on target hosts</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>command</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Sudo</td><td>none</td></tr><tr><td>Runs</td><td>*</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>command</td></tr><tr><td>Description</td><td>Run a command on target hosts</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>command</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>linux, darwin</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>*</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-2">Methods (2)<a href="#methods-2" class="hash-link" aria-label="Direct link to Methods (2)" title="Direct link to Methods (2)" translate="no">​</a></h3>
 
 
@@ -115,7 +123,10 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-exec" class="">exec</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/command/exec</td><td>command:write</td><td>Run a program with its arguments</td></tr><tr><td><a href="#method-shell" class="">shell</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/command/shell</td><td>command:write</td><td>Run a command line through /bin/sh -c</td></tr></tbody></table>
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-exec" class="">exec</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/command/exec</td><td>command:write</td><td>yes</td><td>Run a program with its arguments</td></tr><tr><td><a href="#method-shell" class="">shell</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/command/shell</td><td>command:write</td><td>yes</td><td>Run a command line through /bin/sh -c</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-2">Types (2)<a href="#types-2" class="hash-link" aria-label="Direct link to Types (2)" title="Direct link to Types (2)" translate="no">​</a></h3>
 
 

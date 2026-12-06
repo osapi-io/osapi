@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Get | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/get"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Get | OSAPI"><meta data-rh="true" name="description" content="Get one installed package."><meta data-rh="true" property="og:description" content="Get one installed package."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/get"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/get" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/get" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Client","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/"},{"@type":"ListItem","position":4,"name":"Node","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/"},{"@type":"ListItem","position":5,"name":"Package","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/"},{"@type":"ListItem","position":6,"name":"Get","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/package/get"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.746a5eb8.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.23f3991c.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.daeb7500.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.370bc166.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -22,16 +22,16 @@ found.</p>
 <p>An installed package, on one host:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target web-01 --name curl
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION          </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION                                              </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION          </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION                                              </span><span style="color:rgb(10, 143, 176)">SIZE      </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB  -
 
   1 host: <span style="color:rgb(103, 234, 147)">1 ok</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span></pre>
 <p>On each host, where one cannot run it:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target _all --name curl
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION          </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION                                              </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB
-  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION          </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION                                              </span><span style="color:rgb(10, 143, 176)">SIZE      </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB  -
+  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.5.0-2ubuntu10  amd64         dpkg     command line tool for transferring data with URL syntax  500.0 KB  -
 
   3 hosts: <span style="color:rgb(103, 234, 147)">2 ok</span>, <span style="color:#ffd787">1 skipped</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span>
 
@@ -42,16 +42,16 @@ found.</p>
 <p>An installed formula, on one host:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target web-01 --name jq
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION  </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION  </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE  </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew                        -
 
   1 host: <span style="color:rgb(103, 234, 147)">1 ok</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span></pre>
 <p>On each host, where one cannot run it:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target _all --name jq
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION  </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew
-  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION  </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE  </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew                        -
+  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">jq</span>    1.7.1                  brew                        -
 
   3 hosts: <span style="color:rgb(103, 234, 147)">2 ok</span>, <span style="color:#ffd787">1 skipped</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span>
 
@@ -62,16 +62,16 @@ found.</p>
 <p>An installed RPM, on one host:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target web-01 --name curl
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION       </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION       </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE  </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm                         -
 
   1 host: <span style="color:rgb(103, 234, 147)">1 ok</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span></pre>
 <p>On each host, where one cannot run it:</p>
 <pre class="osapi-terminal">$ osapi client node package get --target _all --name curl
 <span style="color:rgb(0, 213, 255);font-weight:bold">Results:</span>
-  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION       </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE</span>
-  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm
-  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm
+  <span style="color:rgb(10, 143, 176)">HOSTNAME  </span><span style="color:rgb(10, 143, 176)">STATUS  </span><span style="color:rgb(10, 143, 176)">NAME  </span><span style="color:rgb(10, 143, 176)">VERSION       </span><span style="color:rgb(10, 143, 176)">ARCHITECTURE  </span><span style="color:rgb(10, 143, 176)">MANAGER  </span><span style="color:rgb(10, 143, 176)">DESCRIPTION  </span><span style="color:rgb(10, 143, 176)">SIZE  </span><span style="color:rgb(10, 143, 176)">WARNINGS</span>
+  <span style="font-weight:bold">web-01</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm                         -
+  <span style="font-weight:bold">web-02</span>    <span style="color:rgb(103, 234, 147)">ok</span>      <span style="font-weight:bold">curl</span>  8.6.0-7.fc40  x86_64        rpm                         -
 
   3 hosts: <span style="color:rgb(103, 234, 147)">2 ok</span>, <span style="color:#ffd787">1 skipped</span>   <span style="color:rgb(138, 138, 138)">job 550e8400-e29b-41d4-a716-446655440000</span>   <span style="color:rgb(138, 138, 138)">trace 26e448c9dbe1c4a8d216a98c675079c9</span>
 
