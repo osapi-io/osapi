@@ -122,3 +122,12 @@ export function summarize(v: unknown): string {
 export function operationType(operation?: { type: string }): string {
   return operation?.type || "Unknown";
 }
+
+// formatLeft is the time until at, as 1m 05s, and 0s when it has passed.
+export function formatLeft(at: string | undefined, now: number): string {
+  if (!at) return "-";
+  const s = Math.max(0, Math.floor((Date.parse(at) - now) / 1000));
+  const m = Math.floor(s / 60);
+  const rest = String(s % 60).padStart(2, "0");
+  return m > 0 ? `${m}m ${rest}s` : `${s}s`;
+}

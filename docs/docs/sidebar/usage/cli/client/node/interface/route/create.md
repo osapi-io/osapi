@@ -174,11 +174,13 @@ The command fails in these cases:
 | An interface in a match that takes other interfaces  | `--name enp0s1 --destination 198.51.100.0/24 --via 192.0.2.1`                     | also takes enp0s2              |
 | An interface in a match that takes it alone, for now | `--name enp0s1 --destination 198.51.100.0/24 --via 192.0.2.1`                     | any interface it matches later |
 | An interface the host does not have                  | `--name eth9 --destination 198.51.100.0/24 --via 192.0.2.1`                       | not found                      |
+| A rescue delay under 15s                             | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --rescue-after 5s`   | from 15s to 10m                |
 | A destination that is not CIDR                       | `--name osapi0 --destination 10.0.0.0 --via 192.0.2.1`                            | Destination                    |
 | A gateway that is not an address                     | `--name osapi0 --destination 198.51.100.0/24 --via gateway`                       | Via                            |
 | A metric below 0                                     | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric -1`         | Metric                         |
 | A metric over 4294967295                             | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric 4294967296` | Metric                         |
 | A name that is not an interface name                 | `--name 'eth0;reboot' --destination 198.51.100.0/24 --via 192.0.2.1`              | Name                           |
+| A rescue delay that is not a duration                | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --rescue-after soon` | RescueAfter                    |
 
 ## Permission
 
@@ -187,13 +189,14 @@ It needs the `interface:write` permission.
 
 ## Flags
 
-| Flag            | Description                                                                                | Default |
-| --------------- | ------------------------------------------------------------------------------------------ | ------- |
-| `--destination` | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route (required) |         |
-| `--metric`      | The metric, from 0 to 4294967295; none when it is 0                                        |         |
-| `--name`        | The interface, such as eth0, or a fact such as @fact.interface.primary (required)          |         |
-| `-T, --target`  | Target: _all, _any, hostname, or label (group:web.dev)                                     | `_all`  |
-| `--via`         | The gateway, an address of the destination's family, such as 192.168.1.1 (required)        |         |
+| Flag             | Description                                                                                                                           | Default |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--destination`  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route (required)                                            |         |
+| `--metric`       | The metric, from 0 to 4294967295; none when it is 0                                                                                   |         |
+| `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
+| `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                                                                                | `_all`  |
+| `--via`          | The gateway, an address of the destination's family, such as 192.168.1.1 (required)                                                   |         |
 
 ## Global flags
 

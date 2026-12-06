@@ -9,6 +9,7 @@ import type {
   InterfaceCollectionResponse,
   InterfaceCreateRequest,
   InterfaceCreateResponse,
+  InterfaceDeleteRequest,
   InterfaceDeleteResponse,
   InterfaceGetResponse,
   InterfaceUpdateRequest,
@@ -163,14 +164,15 @@ export const getDeleteNodeInterfaceUrl = (hostname: string,
  * @summary Drop the config osapi has of a network interface
  */
 export const deleteNodeInterface = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceResponse> => {
+    name: string,
+    interfaceDeleteRequest: InterfaceDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceResponse> => {
 
   return apiFetch<deleteNodeInterfaceResponse>(getDeleteNodeInterfaceUrl(hostname,name),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(interfaceDeleteRequest)
   }
 );}
 

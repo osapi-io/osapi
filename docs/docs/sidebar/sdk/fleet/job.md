@@ -166,8 +166,8 @@ The status of a job on one host. The controller records submitted and retried;
 an agent records acknowledged, started, completed, failed or skipped; and
 timeout is a host whose agent did not answer in time.
 
-A `string`, one of `submitted`, `acknowledged`, `started`, `completed`,
-`failed`, `skipped`, `retried`, `timeout`, `refused`.
+A `string`, one of `submitted`, `acknowledged`, `started`, `pending`,
+`completed`, `failed`, `skipped`, `retried`, `timeout`, `refused`.
 
 ### CreateJobResponse
 

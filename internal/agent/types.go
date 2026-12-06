@@ -38,10 +38,12 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -77,6 +79,18 @@ type Agent struct {
 
 	// registry dispatches job requests to the appropriate processor.
 	registry *ProviderRegistry
+
+	// pending keeps the snapshots of the changes that wait for the
+	// controller's confirm, and pendingDelay is how long they wait.
+	pending      *rescue.Store
+	pendingDelay time.Duration
+	// finishing makes one caller at a time finish a confirm: the confirm job
+	// and the reporter can both reach one.
+	finishing sync.Mutex
+	// fileState and fileStateBucket hold the records of managed files,
+	// which a confirm or a rescue of a pending change settles.
+	fileState       provider.FileState
+	fileStateBucket string
 
 	// Providers used directly by the heartbeat and facts collection.
 	// These must remain as direct fields so the heartbeat can read

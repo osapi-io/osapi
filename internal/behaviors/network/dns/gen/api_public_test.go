@@ -685,6 +685,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Token:    servertest.Write,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a rescue delay that is not a duration, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"],"rescue_after":"soon"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -944,11 +954,41 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when the body is not JSON, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when rescue_after has the wrong type, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"rescue_after":[]}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an interface name that is not alphanumeric, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/dns/osapi0%3Breboot",
 				Body:   `{"interface_name":"osapi0;reboot"}`,
+			},
+			Token:    servertest.Write,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay that is not a duration, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","rescue_after":"soon"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusBadRequest,

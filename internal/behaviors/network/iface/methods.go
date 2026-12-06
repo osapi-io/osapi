@@ -20,7 +20,13 @@
 
 package iface
 
-import "context"
+import (
+	"context"
+	"fmt"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/rescue"
+)
 
 // List is every interface of the host but lo.
 func List(
@@ -46,6 +52,9 @@ func Create(
 	p Provider,
 	in CreateInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Create(ctx, Config(in))
 
 	return Result{Name: in.Name, Changed: changed}, err
@@ -57,6 +66,9 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Update(ctx, Config(in))
 
 	return Result{Name: in.Name, Changed: changed}, err
@@ -68,6 +80,9 @@ func Delete(
 	p Provider,
 	in DeleteInput,
 ) (Result, error) {
+	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
+		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+	}
 	changed, err := p.Remove(ctx, in.Name)
 
 	return Result{Name: in.Name, Changed: changed}, err

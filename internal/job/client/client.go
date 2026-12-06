@@ -43,6 +43,9 @@ import (
 type Client struct {
 	logger     *slog.Logger
 	natsClient NATSClient
+	// confirming is each pending change whose confirm runs, by job and
+	// host, so a change is confirmed once.
+	confirming sync.Map
 	// jobsBucket, registryBucket, factsBucket and stateBucket are the KV
 	// buckets of the jobs and their responses, the registry, the facts and
 	// the agent state. A bucket that the config does not name is "".
@@ -416,6 +419,7 @@ func (c *Client) publishAndWait(
 				slog.String("status", string(response.Status)),
 			)
 			c.followRename(ctx, req, response)
+			c.startConfirm(ctx, jobID, response, nil)
 
 			endCollectSpan(colSpan, 1, map[string]*job.Response{response.Hostname: response})
 
@@ -617,6 +621,7 @@ func (c *Client) publishAndCollect(
 				slog.String("status", string(response.Status)),
 			)
 			c.followRename(ctx, req, response)
+			c.startConfirm(ctx, jobID, response, nil)
 
 			responses[hostname] = response
 			audit.RecordSteps(ctx, jobID, hostname, response.Steps)

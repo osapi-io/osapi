@@ -101,6 +101,10 @@ type services struct {
 	// index has for the host.
 	PackageUpdates *PackageUpdatesService
 
+	// Pending calls the API's Pending group: the changes that wait for the
+	// controller's confirm.
+	Pending *PendingService
+
 	// Pki calls the API's Pki group: the certificates of the fleet, and the
 	// rotation of the controller's key and of the NATS server's certificate.
 	Pki *PkiService
@@ -180,6 +184,7 @@ func (s *services) wire(c *Client) {
 	s.OS = &OSService{client: c}
 	s.Package = &PackageService{client: c}
 	s.PackageUpdates = &PackageUpdatesService{client: c}
+	s.Pending = &PendingService{client: c}
 	s.Pki = &PkiService{client: c}
 	s.Power = &PowerService{client: c}
 	s.Process = &ProcessService{client: c}

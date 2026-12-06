@@ -55,6 +55,7 @@ components:
         - failed
         - skipped
         - timeout
+        - pending
       type: string
     UserSshkeyCollectionResponse:
       properties:

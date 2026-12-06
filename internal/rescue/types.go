@@ -1,0 +1,107 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+// Package rescue keeps a change that can cut the host off from osapi as
+// pending: a snapshot of what the change replaces, and a systemd timer that
+// puts the snapshot back when the controller does not confirm the change in
+// time. The design is in specs, components/osapi/pending-changes.md.
+package rescue
+
+import (
+	"context"
+	"time"
+)
+
+// Dir is where each pending change keeps its snapshot, one directory for
+// each job.
+const Dir = "/var/lib/osapi/pending"
+
+// DefaultDelay is how long a change stays pending before the rescue rolls it
+// back, when the agent's config does not set agent.pending.rescue_after.
+const DefaultDelay = 90 * time.Second
+
+// File is one file that a change touches.
+type File struct {
+	// Path is the file.
+	Path string `json:"path"`
+	// Existed is whether the file was there before the change. The rescue
+	// puts back the old content of a file that existed, and removes one
+	// that did not.
+	Existed bool `json:"existed"`
+	// Mode is the permission bits of the file that existed.
+	Mode uint32 `json:"mode,omitempty"`
+}
+
+// Change is a pending change, as its change.json holds it.
+type Change struct {
+	// JobID is the job that made the change.
+	JobID string `json:"job_id"`
+	// Hostname is the host the change is on.
+	Hostname string `json:"hostname"`
+	// Behavior is the behavior that made the change. It decides the command
+	// that the rescue runs after it puts the files back.
+	Behavior string `json:"behavior"`
+	// Summary tells what the change does, such as update /etc/netplan/osapi-dns.yaml.
+	Summary string `json:"summary"`
+	// Started is when the change was made.
+	Started time.Time `json:"started"`
+	// RescueAt is when the rescue rolls the change back.
+	RescueAt time.Time `json:"rescue_at"`
+	// Files is each file that the change touches.
+	Files []File `json:"files"`
+}
+
+// Outcome is what the rescue did, as its rolled-back.json holds it.
+type Outcome struct {
+	// At is when the rescue ran.
+	At time.Time `json:"at"`
+	// Reason is why the change was rolled back.
+	Reason string `json:"reason"`
+	// Errors is each step of the rescue that failed. The rescue does each
+	// step that it can.
+	Errors []string `json:"errors,omitempty"`
+}
+
+// Follower is a job that repeated the change of a pending job, so it waits
+// for that job: it is completed when the controller confirms the change, and
+// failed when the rescue rolls it back.
+type Follower struct {
+	// Job is the job that repeated the change.
+	Job string
+	// Result is what the repeat returned.
+	Result []byte
+}
+
+// RolledBack is a change that the rescue rolled back, and what it did.
+type RolledBack struct {
+	Change    Change
+	Outcome   Outcome
+	Followers []Follower
+}
+
+// Runner runs a command as root. host.Exec is one, and the
+// rescue gives the command's own runner.
+type Runner interface {
+	RunPrivilegedCmd(
+		ctx context.Context,
+		name string,
+		args []string,
+	) (string, error)
+}

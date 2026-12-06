@@ -104,7 +104,57 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			string(unit),
 			"ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent start",
 		)
-		s.Equal([]string{"systemctl daemon-reload", "systemctl enable --now osapi-agent"}, s.ran)
+		s.Equal([]string{
+			"systemctl daemon-reload", "systemctl enable --now osapi-agent",
+			"systemctl enable osapi-rescue-boot",
+		}, s.ran)
+		boot, _ := avfs.ReadFile(s.fs, "/etc/systemd/system/osapi-rescue-boot.service")
+		s.Contains(string(boot), "Type=oneshot")
+		s.Contains(string(boot), "Before=osapi-agent.service")
+		s.Contains(
+			string(boot),
+			"ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --all",
+		)
+		template, _ := avfs.ReadFile(s.fs, "/etc/systemd/system/osapi-rescue@.service")
+		s.Contains(string(template), "Type=notify")
+		s.Contains(string(template), "Restart=on-failure")
+		s.Contains(
+			string(template),
+			"ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --wait --job %i",
+		)
+		s.NotContains(string(template), "[Install]", "nothing starts an instance at boot")
+		check, _ := avfs.ReadFile(s.fs, "/etc/systemd/system/osapi-netplan-check@.service")
+		s.Contains(string(check), "Type=oneshot")
+		s.NotContains(string(check), "Restart=")
+		s.Contains(
+			string(check),
+			"ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --check --job %i",
+		)
+	})
+	s.Run("linux: a boot rescue unit that cannot be written is an error", func() {
+		s.Require().NoError(s.fs.MkdirAll("/etc/systemd/system/osapi-rescue-boot.service", 0o755))
+		_, err := agentservice.Install(ctx, s.deps("linux", true), agentservice.InstallInput{
+			Join: join, Force: true,
+		})
+		s.ErrorContains(err, "osapi-rescue-boot.service")
+		s.Require().NoError(s.fs.RemoveAll("/etc/systemd/system/osapi-rescue-boot.service"))
+	})
+	s.Run("linux: a rescue template that cannot be written is an error", func() {
+		s.Require().NoError(s.fs.MkdirAll("/etc/systemd/system/osapi-rescue@.service", 0o755))
+		_, err := agentservice.Install(ctx, s.deps("linux", true), agentservice.InstallInput{
+			Join: join, Force: true,
+		})
+		s.ErrorContains(err, "osapi-rescue@.service")
+		s.Require().NoError(s.fs.RemoveAll("/etc/systemd/system/osapi-rescue@.service"))
+	})
+	s.Run("linux: a check template that cannot be written is an error", func() {
+		s.Require().
+			NoError(s.fs.MkdirAll("/etc/systemd/system/osapi-netplan-check@.service", 0o755))
+		_, err := agentservice.Install(ctx, s.deps("linux", true), agentservice.InstallInput{
+			Join: join, Force: true,
+		})
+		s.ErrorContains(err, "osapi-netplan-check@.service")
+		s.Require().NoError(s.fs.RemoveAll("/etc/systemd/system/osapi-netplan-check@.service"))
 	})
 	s.Run("macOS: the launch daemon, bootstrapped", func() {
 		got, err := agentservice.Install(
@@ -209,12 +259,39 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	})
 }
 
+// TestRescueFiles holds the units that Install writes for the rescue: a test
+// of a host writes them from the same function.
+func (s *MethodsPublicTestSuite) TestRescueFiles() {
+	files := agentservice.RescueFiles("/usr/local/bin/osapi", "/etc/osapi/osapi.yaml")
+
+	paths := make([]string, 0, len(files))
+	bodies := map[string]string{}
+	for _, f := range files {
+		paths = append(paths, f.Path)
+		bodies[f.Path] = string(f.Body)
+	}
+	s.Equal([]string{
+		"/etc/systemd/system/osapi-rescue-boot.service",
+		"/etc/systemd/system/osapi-rescue@.service",
+		"/etc/systemd/system/osapi-netplan-check@.service",
+	}, paths)
+	s.Contains(bodies[paths[0]], "agent rescue --all")
+	s.Contains(bodies[paths[1]], "Type=notify")
+	s.Contains(bodies[paths[2]], "Type=oneshot")
+}
+
 func (s *MethodsPublicTestSuite) TestUninstall() {
 	ctx := context.Background()
 	s.Run("stops the service and removes the unit, and with --purge the config and keys", func() {
 		s.Require().NoError(s.fs.MkdirAll("/etc/systemd/system", 0o755))
 		s.Require().
 			NoError(avfs.WriteFile(s.fs, "/etc/systemd/system/osapi-agent.service", []byte("x"), 0o644))
+		s.Require().NoError(
+			avfs.WriteFile(s.fs, "/etc/systemd/system/osapi-rescue-boot.service", []byte("x"), 0o644),
+		)
+		s.Require().NoError(
+			avfs.WriteFile(s.fs, "/etc/systemd/system/osapi-rescue@.service", []byte("x"), 0o644),
+		)
 		s.Require().NoError(s.fs.MkdirAll("/etc/osapi/pki", 0o700))
 		s.Require().NoError(avfs.WriteFile(s.fs, "/etc/osapi/osapi.yaml", []byte("x"), 0o600))
 		got, err := agentservice.Uninstall(
@@ -224,9 +301,15 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		)
 		s.Require().NoError(err)
 		s.Equal([]string{
-			"/etc/systemd/system/osapi-agent.service", "/etc/osapi/osapi.yaml", "/etc/osapi/pki",
+			"/etc/systemd/system/osapi-agent.service",
+			"/etc/systemd/system/osapi-rescue-boot.service",
+			"/etc/systemd/system/osapi-rescue@.service",
+			"/etc/osapi/osapi.yaml", "/etc/osapi/pki",
 		}, got.Removed)
-		s.Equal([]string{"systemctl disable --now osapi-agent", "systemctl daemon-reload"}, s.ran)
+		s.Equal([]string{
+			"systemctl disable --now osapi-agent", "systemctl daemon-reload",
+			"systemctl disable osapi-rescue-boot",
+		}, s.ran)
 	})
 	s.Run("macOS, with nothing installed, removes nothing and is not an error", func() {
 		got, err := agentservice.Uninstall(

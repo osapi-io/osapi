@@ -1,0 +1,992 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package agent_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/agent"
+	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/mocks"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
+	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
+	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
+	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
+	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
+	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	pendingJobID = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
+	// holderJobID is a job whose change pendingJobID repeats.
+	holderJobID = "7e1d4c8a-2b3f-4a9c-8d5e-6f0a1b2c3d4e"
+)
+
+type PendingPublicTestSuite struct {
+	suite.Suite
+
+	ctrl  *gomock.Controller
+	jobs  *mocks.MockJobClient
+	run   *rescuemocks.MockRunner
+	state *providermocks.MockFileState
+	fs    avfs.VFS
+	store *rescue.Store
+	agent *agent.Agent
+}
+
+func (s *PendingPublicTestSuite) SetupSubTest() {
+	s.ctrl = gomock.NewController(s.T())
+	s.jobs = mocks.NewMockJobClient(s.ctrl)
+	s.run = rescuemocks.NewMockRunner(s.ctrl)
+	s.run.EXPECT().
+		RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return("", nil).
+		AnyTimes()
+	s.state = providermocks.NewMockFileState(s.ctrl)
+	s.fs = memfs.New()
+	s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
+	s.store = rescue.NewAt(s.fs, s.run, rescue.Dir,
+		func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) })
+	s.agent = newTestAgent(newTestAgentParams{
+		jobClient:       s.jobs,
+		streamName:      "test-stream",
+		hostProvider:    hostMocks.NewDefaultMockProvider(s.ctrl),
+		diskProvider:    diskMocks.NewDefaultMockProvider(s.ctrl),
+		memoryProvider:  memoryMocks.NewDefaultMockProvider(s.ctrl),
+		loadProvider:    loadMocks.NewDefaultMockProvider(s.ctrl),
+		processProvider: processMocks.NewDefaultMockProvider(s.ctrl),
+	})
+	s.agent.SetPending(s.store, time.Minute, s.state, "file-state")
+}
+
+func (s *PendingPublicTestSuite) TearDownSubTest() {
+	agent.ResetAgentProcessorFn(s.agent)
+	agent.ResetPendingReportInterval()
+	s.ctrl.Finish()
+}
+
+// begin makes a pending change of pendingJobID that touched path.
+func (s *PendingPublicTestSuite) begin() {
+	j := &rescue.Job{ID: pendingJobID, Hostname: "web-1", Delay: time.Minute, Store: s.store}
+	s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+		[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+}
+
+// settled expects the record of /etc/netplan/x.yaml to be read, with no pending change.
+func (s *PendingPublicTestSuite) settled(
+	err error,
+) {
+	s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, err)
+}
+
+func (s *PendingPublicTestSuite) msg(
+	ackErr error,
+	acks bool,
+) jetstream.Msg {
+	m := agentmocks.NewMockMsg(s.ctrl)
+	m.EXPECT().Subject().Return("jobs.modify.host.test-agent").AnyTimes()
+	m.EXPECT().Data().Return([]byte(pendingJobID)).AnyTimes()
+	m.EXPECT().Headers().Return(nil).AnyTimes()
+	m.EXPECT().InProgress().Return(nil).AnyTimes()
+	if acks {
+		m.EXPECT().Ack().Return(ackErr)
+	}
+
+	return m
+}
+
+func (s *PendingPublicTestSuite) TestHandle() {
+	var (
+		mu    sync.Mutex
+		order []string
+		done  chan struct{}
+	)
+	record := func(what string) {
+		mu.Lock()
+		defer mu.Unlock()
+		order = append(order, what)
+	}
+	tests := []struct {
+		name     string
+		ackErr   error
+		writeErr error
+		repeat   bool // the job repeats a pending change, so it does not ack early
+		// interleave is whether the confirm of the first change comes while
+		// the repeat writes its pending result.
+		interleave   bool
+		processor    func(context.Context, job.Request) (json.RawMessage, error)
+		setup        func()
+		validateFunc func(error)
+	}{
+		{
+			name: "when a job begins a change, the message is acked and the first result is pending",
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				s.Require().
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+
+				return json.RawMessage(`{"changed":true}`), nil
+			},
+			setup: func() {
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusPending, gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				s.True(s.store.Announced(pendingJobID))
+				result, _ := s.store.Result(pendingJobID)
+				s.JSONEq(`{"changed":true}`, string(result))
+			},
+		},
+		{
+			name:     "when the pending result cannot be written, the reporter writes it later",
+			ackErr:   errors.New("acked"),
+			writeErr: errors.New("no NATS"),
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				s.Require().
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+
+				return json.RawMessage(`{}`), nil
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				s.False(s.store.Announced(pendingJobID))
+				s.True(s.store.Handled(pendingJobID), "the reporter writes it again")
+			},
+		},
+		{
+			name: "when the result cannot be kept, the pending result is still written",
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				s.Require().
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil, nil))
+
+				return json.RawMessage(`{}`), nil
+			},
+			setup: func() {
+				failing := failfs.New(memfs.New())
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, "result.json") {
+							return errors.New("full")
+						}
+
+						return nil
+					},
+				)
+				s.agent.SetPending(rescue.NewAt(failing, s.run, rescue.Dir,
+					func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }),
+					time.Minute, s.state, "file-state")
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusPending, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:   "when a job repeats a pending change, it is pending with it and changed nothing",
+			repeat: true,
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
+				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
+					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+				c, err := s.store.Get(holderJobID)
+				s.Require().NoError(err)
+				rescue.FromContext(ctx).Follow(c)
+
+				return json.RawMessage(`{"changed":false}`), nil
+			},
+			setup: func() {
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusPending, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				s.False(s.store.Handled(pendingJobID), "the repeat has no snapshot of its own")
+				s.False(s.store.Announced(pendingJobID))
+				_, _, confirmErr := s.store.Confirm(context.Background(), holderJobID)
+				s.Require().NoError(confirmErr)
+				s.Equal(
+					[]rescue.Follower{{Job: pendingJobID, Result: []byte(`{"changed":false}`)}},
+					s.store.ConfirmFollowers(holderJobID),
+				)
+			},
+		},
+		{
+			name:       "when the confirm comes while the repeat writes, the final result is last",
+			repeat:     true,
+			interleave: true,
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
+				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
+					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+				c, err := s.store.Get(holderJobID)
+				s.Require().NoError(err)
+				rescue.FromContext(ctx).Follow(c)
+
+				return json.RawMessage(`{}`), nil
+			},
+			setup: func() {
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus,
+						string, job.ErrorCode, *bool, []types.Step,
+					) error {
+						record("completed")
+
+						return nil
+					})
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				<-done
+				s.Equal([]string{"pending", "completed"}, order)
+			},
+		},
+		{
+			name:   "when the change a repeat waits for ended, the repeat fails and is sent again",
+			repeat: true,
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
+				s.Require().NoError(holder.Begin(ctx, "netplan", "update", nil, nil))
+				c, err := s.store.Get(holderJobID)
+				s.Require().NoError(err)
+				rescue.FromContext(ctx).Follow(c)
+				_, _, err = s.store.Confirm(ctx, holderJobID)
+				s.Require().NoError(err)
+				s.Require().NoError(s.store.FinishConfirm(holderJobID))
+
+				return json.RawMessage(`{}`), nil
+			},
+			setup: func() {
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the change rolled back at once, its records are settled",
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				j := rescue.FromContext(ctx)
+				s.Require().
+					NoError(j.Begin(ctx, "netplan", "update", []rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+				// The rescue unit of the job rolls the change back.
+				go func() {
+					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
+				}()
+				_ = j.Abort(ctx, "apply failed")
+
+				return nil, errors.New("apply failed, so the change was rolled back")
+			},
+			setup: func() {
+				s.settled(errors.New("timeout"))
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			order = nil
+			done = make(chan struct{})
+			agent.SetAgentProcessorFn(s.agent, "test", tc.processor)
+			s.jobs.EXPECT().
+				HasJobResponse(gomock.Any(), pendingJobID, gomock.Any()).
+				Return(false, nil)
+			s.jobs.EXPECT().GetJobData(gomock.Any(), "jobs."+pendingJobID).Return(signedJob(`{
+				"id": "`+pendingJobID+`", "operation": {"type": "test.do", "data": {}}}`), nil)
+			s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+				types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).Return(nil)
+			s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+				types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).Return(nil)
+			s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, _ []byte, status types.AgentJobStatus,
+					msg string, _ job.ErrorCode, changed *bool, _ []types.Step,
+				) error {
+					if status == types.AgentJobStatusPending && tc.interleave {
+						// The confirm of the first change arrives now.
+						_, _, confirmErr := s.store.Confirm(context.Background(), holderJobID)
+						s.Require().NoError(confirmErr)
+						go func() {
+							defer close(done)
+							_ = agent.ExportFinishConfirm(
+								context.Background(), s.agent, holderJobID,
+							)
+						}()
+						time.Sleep(50 * time.Millisecond)
+						select {
+						case <-done:
+							s.Fail("the confirm finished while the repeat held the lock")
+						default:
+						}
+						record("pending")
+					}
+					if status == types.AgentJobStatusPending {
+						s.Contains(
+							msg,
+							"pending: the rescue rolls the change back at 2026-01-01T00:01:00Z",
+						)
+						if changed != nil {
+							s.False(*changed, "a repeat changed nothing")
+						}
+					}
+
+					return tc.writeErr
+				})
+			if tc.setup != nil {
+				tc.setup()
+			}
+			tc.validateFunc(
+				agent.ExportHandleJobMessage(
+					context.Background(),
+					s.agent,
+					s.msg(tc.ackErr, !tc.repeat),
+				),
+			)
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestConfirm() {
+	tests := []struct {
+		name         string
+		op           string
+		data         string
+		setup        func()
+		validateFunc func(json.RawMessage, error)
+	}{
+		{
+			name: "when the change is pending, it is confirmed and the job gets its final result",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.SaveResult(pendingJobID, []byte(`{"changed":true}`)))
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+					[]byte(
+						`{"changed":true}`,
+					), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
+					gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+			},
+			validateFunc: func(out json.RawMessage, err error) {
+				s.Require().NoError(err)
+				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":true}`, string(out))
+				confirming, _ := s.store.Confirming()
+				s.Empty(confirming, "a finished confirm leaves no snapshot")
+			},
+		},
+		{
+			name: "when a repeat waits for the change, it is completed with no change of its own",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, []byte(`{"n":1}`)))
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
+					gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
+					[]byte(`{"n":1}`), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
+					gomock.Cond(func(changed *bool) bool { return changed != nil && !*changed }),
+					gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), gomock.Any(),
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
+					Return(nil).Times(2)
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.Require().NoError(err)
+				confirming, _ := s.store.Confirming()
+				s.Empty(confirming)
+			},
+		},
+		{
+			name: "when the result of a repeat cannot be written, the confirm stays",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, nil))
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any()).Return(errors.New("down"))
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "write the result of "+holderJobID)
+				confirming, _ := s.store.Confirming()
+				s.Equal([]string{pendingJobID}, confirming)
+			},
+		},
+		{
+			name: "when the records cannot be settled, it is an error and the confirm stays",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.settled(errors.New("timeout"))
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "settle the records of "+pendingJobID)
+				confirming, _ := s.store.Confirming()
+				s.Equal([]string{pendingJobID}, confirming)
+			},
+		},
+		{
+			name: "when the final result cannot be written, the confirm stays and comes again",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.SaveResult(pendingJobID, []byte(`{"changed":true}`)))
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound).Times(2)
+				gomock.InOrder(
+					s.jobs.EXPECT().
+						WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+							types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+							gomock.Any(), gomock.Any()).
+						Return(errors.New("down")),
+					s.jobs.EXPECT().
+						WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+							[]byte(`{"changed":true}`), types.AgentJobStatusCompleted,
+							gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+						Return(nil),
+				)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+				_, err := agent.ExportProcessJobOperation(s.agent, job.Request{
+					Category: job.PendingCategory, Operation: job.PendingConfirm,
+					Data: json.RawMessage(`{"job_id":"` + pendingJobID + `"}`),
+				})
+				s.ErrorContains(err, "write the result of "+pendingJobID)
+				confirming, _ := s.store.Confirming()
+				s.Equal([]string{pendingJobID}, confirming, "the snapshot and the result stay")
+			},
+			validateFunc: func(out json.RawMessage, err error) {
+				s.Require().NoError(err)
+				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":true}`, string(out))
+				confirming, _ := s.store.Confirming()
+				s.Empty(confirming)
+			},
+		},
+		{
+			name: "when the snapshot of a confirm cannot be removed, it is an error and stays",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				failing := failfs.New(memfs.New())
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				s.agent.SetPending(store, time.Minute, s.state, "file-state")
+				j := &rescue.Job{
+					ID:       pendingJobID,
+					Hostname: "web-1",
+					Delay:    time.Minute,
+					Store:    store,
+				}
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnRemoveAll {
+							return errors.New("busy")
+						}
+
+						return nil
+					},
+				)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "remove the snapshot of "+pendingJobID)
+			},
+		},
+		{
+			name: "when the final result cannot be written, it is an error",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "write the result of "+pendingJobID)
+			},
+		},
+		{
+			name: "when the change was confirmed before, the confirm changes nothing",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			validateFunc: func(out json.RawMessage, err error) {
+				s.Require().NoError(err)
+				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":false}`, string(out))
+			},
+		},
+		{
+			name: "when the rescue rolled the change back, the confirm is a no-op",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+			},
+			validateFunc: func(out json.RawMessage, err error) {
+				s.Require().NoError(err)
+				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":false}`, string(out))
+			},
+		},
+		{
+			name: "when the job is not an ID, the confirm is an error",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"../x"}`,
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "confirm ../x")
+			},
+		},
+		{
+			name: "when the confirm has no job, it is an error",
+			op:   job.PendingConfirm,
+			data: `{}`,
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "needs the job_id")
+			},
+		},
+		{
+			name: "when the operation is not a confirm, it is an error",
+			op:   "other",
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "unsupported pending operation: other")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.setup != nil {
+				tc.setup()
+			}
+			tc.validateFunc(agent.ExportProcessJobOperation(s.agent, job.Request{
+				Category: job.PendingCategory, Operation: tc.op, Data: json.RawMessage(tc.data),
+			}))
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestReport() {
+	tests := []struct {
+		name  string
+		times int
+		setup func()
+	}{
+		{
+			name: "when a pending result was not written, it is written and marked",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.SaveResult(pendingJobID, []byte(`{}`)))
+				s.Require().NoError(s.store.MarkHandled(pendingJobID))
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.T().Cleanup(func() { s.True(s.store.Announced(pendingJobID)) })
+			},
+		},
+		{
+			name: "when the pending result cannot be written, it is tried again later",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.SaveResult(pendingJobID, []byte(`{}`)))
+				s.Require().NoError(s.store.MarkHandled(pendingJobID))
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+			},
+		},
+		{
+			name: "when a change is announced, or its job runs still, nothing is written",
+			setup: func() {
+				s.begin()
+				other := &rescue.Job{ID: "b" + pendingJobID[1:], Delay: time.Minute, Store: s.store}
+				s.Require().NoError(other.Begin(context.Background(), "netplan", "x", nil, nil))
+				s.Require().NoError(s.store.MarkHandled(pendingJobID))
+				s.Require().NoError(s.store.MarkAnnounced(pendingJobID))
+			},
+		},
+		{
+			name: "when the rescue ran, the job fails as rolled back and the rescue is forgotten",
+			setup: func() {
+				s.begin()
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed,
+						"rolled back: the controller did not hear from web-1 within 1m0s",
+						job.ErrorCodeRolledBack, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
+				s.T().Cleanup(func() {
+					rolled, _ := s.store.RolledBack()
+					s.Empty(rolled)
+				})
+			},
+		},
+		{
+			name: "when the rescue had a reason and failed steps, the result says so",
+			setup: func() {
+				j := &rescue.Job{ID: pendingJobID, Delay: time.Minute, Store: s.store}
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+					[]rescue.File{{Path: "/etc/netplan/x.yaml", Existed: true}}, nil))
+				s.Require().NoError(s.fs.Remove(rescue.Dir + "/" + pendingJobID + "/old/0"))
+				_, err := s.store.Rescue(
+					context.Background(),
+					pendingJobID,
+					"the host started again",
+				)
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+						gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, _ []byte, _ types.AgentJobStatus,
+						msg string, _ job.ErrorCode, _ *bool, _ []types.Step,
+					) error {
+						s.Contains(msg, "rolled back: the host started again; read the old content")
+
+						return errors.New("down")
+					})
+				s.T().Cleanup(func() {
+					rolled, _ := s.store.RolledBack()
+					s.Len(rolled, 1, "a rollback that was not reported stays")
+				})
+			},
+		},
+		{
+			name: "when the store cannot be read, the reporter goes on",
+			setup: func() {
+				failing := failfs.New(memfs.New())
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnReadDir {
+							return errors.New("denied")
+						}
+
+						return nil
+					},
+				)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				s.agent.SetPending(store, 0, nil, "")
+			},
+		},
+		{
+			name: "when a confirm did not finish, as after a restart, the reporter finishes it",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.SaveResult(pendingJobID, []byte(`{"ok":true}`)))
+				_, _, err := s.store.Confirm(context.Background(), pendingJobID)
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), []byte(`{"ok":true}`),
+						types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+				s.T().Cleanup(func() {
+					confirming, _ := s.store.Confirming()
+					s.Empty(confirming)
+				})
+			},
+		},
+		{
+			name: "when a confirm cannot be finished, the snapshot stays for the next pass",
+			setup: func() {
+				s.begin()
+				_, _, err := s.store.Confirm(context.Background(), pendingJobID)
+				s.Require().NoError(err)
+				s.settled(errors.New("timeout"))
+				s.T().Cleanup(func() {
+					confirming, _ := s.store.Confirming()
+					s.Equal([]string{pendingJobID}, confirming)
+				})
+			},
+		},
+		{
+			name: "when a confirm has no readable change, the reporter goes on and the snapshot stays",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+".confirm", 0o700))
+				s.T().Cleanup(func() {
+					confirming, _ := s.store.Confirming()
+					s.Equal([]string{pendingJobID}, confirming)
+				})
+			},
+		},
+		{
+			name:  "when the report cannot be marked, the result is still written",
+			times: 1,
+			setup: func() {
+				failing := failfs.New(memfs.New())
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				s.agent.SetPending(store, time.Minute, s.state, "file-state")
+				j := &rescue.Job{
+					ID:       pendingJobID,
+					Hostname: "web-1",
+					Delay:    time.Minute,
+					Store:    store,
+				}
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil, nil))
+				_, err := store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, ".reported") {
+							return errors.New("full")
+						}
+
+						return nil
+					},
+				)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
+			},
+		},
+		{
+			name:  "when what the rescue kept cannot be removed, the result is written once",
+			times: 3,
+			setup: func() {
+				failing := failfs.New(memfs.New())
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				s.agent.SetPending(store, time.Minute, s.state, "file-state")
+				j := &rescue.Job{
+					ID:       pendingJobID,
+					Hostname: "web-1",
+					Delay:    time.Minute,
+					Store:    store,
+				}
+				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+					[]rescue.File{{Path: "/etc/netplan/x.yaml"}}, nil))
+				_, err := store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnRemoveAll {
+							return errors.New("permission denied")
+						}
+
+						return nil
+					},
+				)
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound).Times(1)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+						gomock.Any(), gomock.Any()).
+					Return(nil).Times(1)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil).Times(1)
+				s.T().Cleanup(func() { s.True(store.Reported(pendingJobID)) })
+			},
+		},
+		{
+			name: "when a repeat waits for a change that the rescue rolled back, it fails too",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, nil))
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				for _, id := range []string{pendingJobID, holderJobID} {
+					s.jobs.EXPECT().
+						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(),
+							types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+							gomock.Any(), gomock.Any()).
+						Return(nil)
+					s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), id,
+						types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
+				}
+				s.T().Cleanup(func() {
+					rolled, _ := s.store.RolledBack()
+					s.Empty(rolled)
+				})
+			},
+		},
+		{
+			name: "when the failure of a repeat cannot be written, the rollback is reported later",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, nil))
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(), gomock.Any(),
+						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+						gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+				s.T().Cleanup(func() { s.False(s.store.Reported(pendingJobID)) })
+			},
+		},
+		{
+			name: "when the records cannot be settled, the rollback is reported later",
+			setup: func() {
+				s.begin()
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				s.settled(errors.New("timeout"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			tc.setup()
+			for range max(tc.times, 1) {
+				agent.ExportReportPending(context.Background(), s.agent)
+			}
+			names := make([]string, 0, len(recorder.Ended()))
+			for _, span := range recorder.Ended() {
+				names = append(names, span.Name())
+			}
+			s.Contains(names, "pending.report")
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestFinishConfirm() {
+	s.Run("when no confirm began, another caller finished it and nothing is written", func() {
+		s.NoError(agent.ExportFinishConfirm(context.Background(), s.agent, pendingJobID))
+	})
+}
+
+func (s *PendingPublicTestSuite) TestReporter() {
+	s.Run("when the agent runs, the reporter runs until the agent stops", func() {
+		agent.SetPendingReportInterval(time.Millisecond)
+		ctx, cancel := context.WithCancel(context.Background())
+		wait := agent.ExportStartPendingReporter(ctx, s.agent)
+		time.Sleep(5 * time.Millisecond)
+		cancel()
+		wait()
+	})
+}
+
+func (s *PendingPublicTestSuite) TestNoStore() {
+	s.Run("when the agent has no store, no change can be pending", func() {
+		a := newTestAgent(newTestAgentParams{jobClient: s.jobs, streamName: "test-stream"})
+		s.Nil(agent.ExportPendingJob(a, pendingJobID))
+		wait := agent.ExportStartPendingReporter(context.Background(), a)
+		wait()
+		s.NoError(
+			agent.ExportSettle(
+				context.Background(),
+				a,
+				[]rescue.File{{Path: "/etc/netplan/x.yaml"}},
+				pendingJobID,
+			),
+		)
+	})
+}
+
+func (s *PendingPublicTestSuite) TestDelay() {
+	s.Run("when no delay is set, a change waits the default", func() {
+		s.agent.SetPending(s.store, 0, s.state, "file-state")
+		s.Equal(rescue.DefaultDelay, agent.ExportPendingJob(s.agent, pendingJobID).Delay)
+	})
+}
+
+func TestPendingPublicTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(PendingPublicTestSuite))
+}

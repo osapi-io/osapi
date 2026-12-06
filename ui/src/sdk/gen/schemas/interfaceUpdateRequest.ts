@@ -31,6 +31,8 @@ export interface InterfaceUpdateRequest {
      * @maximum 9000
      */
   mtu?: number;
+  /** How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty */
+  rescue_after?: string;
   type?: InterfaceType;
   /** Turn on wake-on-LAN */
   wakeonlan?: boolean;

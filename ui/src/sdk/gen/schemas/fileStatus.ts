@@ -15,7 +15,7 @@ export interface FileStatus {
   path?: string;
   /** SHA-256 of the file on the host, when it is there */
   sha256?: string;
-  /** in-sync, drifted, missing or unmanaged */
+  /** in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm */
   state?: string;
   status: RowStatus;
 }

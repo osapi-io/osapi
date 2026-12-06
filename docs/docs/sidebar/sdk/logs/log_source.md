@@ -60,7 +60,7 @@ What happened on the host: ok, the operation ran and succeeded; failed, it ran
 and did not succeed; skipped, the host's OS family does not support it; timeout,
 the host did not answer, so nobody knows whether it ran.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`.
+A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 ## Example
 

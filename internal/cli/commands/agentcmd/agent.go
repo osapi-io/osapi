@@ -55,4 +55,28 @@ var Group = command.Register(command.Define(
 			"agent.consumer.inactive_threshold",
 		).
 		Setup(Start),
+	command.Method[RescueInput, RescueOutput]("rescue").
+		Short("Roll back a pending change on this host").
+		Long("The rescue unit of a pending change, osapi-rescue@<job>, runs this as root\n"+
+			"with --wait: it waits for the rescue time of the change, and rolls the\n"+
+			"change back when the controller did not confirm it. The rollback puts back\n"+
+			"each file of the snapshot in /var/lib/osapi/pending and applies the\n"+
+			"restored config. With --all it rolls back each pending change, as the boot\n"+
+			"does. The agent reports the rollback as the failure of the change's job.\n"+
+			"An agent host keeps no audit log, so the controller records the report\n"+
+			"as the audit entry pending.rollback. The rescue unit is Type=notify: the\n"+
+			"command tells systemd that it is ready after it loaded the job. With\n"+
+			"--check it runs as the check unit instead, which validates the new config\n"+
+			"that the agent asked for, and fails when the config is refused.").
+		Example("--job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35").
+		Prints(sampleRescue).
+		Example("--all").
+		Prints(sampleRescue).
+		Example("--wait --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35").
+		Prints(sampleRescue).
+		Example("--check --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35").
+		Prints(sampleCheck).
+		Fails("a job that is not a UUID", RescueInput{Job: "../etc"}).
+		Audits("pending.rescue").
+		Handle(Rescue),
 ))

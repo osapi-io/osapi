@@ -57,16 +57,54 @@ Give the interface a definition of its own first. An interface that the host
 does not have is not found: `netplan status` lists only the interfaces that
 Netplan manages, so osapi reads the interfaces through gohai.
 
-After it writes each file, the agent runs `netplan generate` to validate the
-syntax before it applies the file. If validation fails, the agent puts back the
-content that the file had, or removes a new file, and the job returns an error.
-Thus a bad configuration does not stop the network connection.
+### A change is pending until the controller confirms it
 
-If `netplan apply` fails, the file stays, and the job returns an error. The
-record of the file has a mark that tells that the apply did not finish. Thus a
-retry with the same input reports a change and runs `netplan apply` again. A
-delete whose `netplan apply` fails puts back the file with the mark, so a retry
-removes it again.
+A netplan change can cut the host off from osapi, for example a route that takes
+the path to the NATS server. Thus each interface, route and DNS write is a
+pending change:
+
+1. The agent asks the unit `osapi-netplan-check@<job>` to check the new config.
+   The unit runs as root: it runs `netplan generate --root-dir` on a copy of
+   `/etc/netplan` that it makes under `/run`. If netplan refuses it, nothing
+   changes, and the job returns the error.
+2. The agent keeps a snapshot of each file that the change touches in
+   `/var/lib/osapi/pending/<job>/`, and starts the unit `osapi-rescue@<job>`, an
+   instance of the template that `osapi agent service install` writes. The unit
+   waits for the time of the rescue.
+3. The agent writes the file and runs `netplan apply`. The first result of the
+   job is `pending`, with the time of the rescue. If `netplan apply` fails, the
+   agent rolls the change back at once, and the job returns the error.
+4. The controller confirms the change when it gets the pending result. The agent
+   stops the unit, the record of the file becomes managed, and the job gets its
+   final result, `ok`. The agent keeps the snapshot until the records are
+   settled and the result is written, so a confirm that fails or comes again
+   finishes.
+5. If no confirm comes before the rescue time, the unit runs
+   `osapi agent rescue --wait --job <job>`. It puts each file back and runs
+   `netplan apply --state` with the config that the change tried. Thus netplan
+   also deletes an interface that the change added. When the agent reaches the
+   controller again, the job fails with `rolled back`, and the record keeps the
+   version that osapi managed before. Nothing applies the change again.
+
+The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
+`--rescue-after` on a write sets the time for that change, from 15s to 10m.
+`osapi client node pending list` shows each change that waits, and
+`osapi client node pending get --job <job>` shows what its rescue does. The
+dashboard shows a `pending` badge with the countdown on the card of the host. A
+file status of a pending change is `pending`, not `drifted`. A reboot during the
+wait rolls each pending change back: `osapi agent service install` adds
+`osapi-rescue-boot.service`, which runs `osapi agent rescue --all` at boot.
+
+While a file has a pending change, a second change to it from another job does
+not run. The same change again changes nothing and waits for the first change:
+its result is `pending` with `changed: false`. When the controller confirms the
+first change, the repeat is `completed`. When the rescue rolls the first change
+back, the repeat fails with `rolled_back`. A different change fails with the job
+that holds the file and the time of its rescue. Send it again after the confirm
+or the rescue.
+
+When the agent is not root, it needs three sudo rules for the rescue and check
+units: see [Agent hardening](../../operate/secure/agent-hardening.md).
 
 ### DNS delete
 
@@ -76,10 +114,11 @@ The DNS behavior also supports delete: it removes the interface's own
 
 ## Safety features
 
-- **Validation with netplan generate.** All writes run `netplan generate` before
-  they apply. If the generated configuration is not valid, the agent puts back
-  the previous file, and the job returns an error. The previous configuration
-  stays.
+- **Validation with netplan generate.** All writes run `netplan generate` on a
+  copy of the config before they change the host. If netplan refuses it, the
+  config on the host does not change, and the job returns an error.
+- **A pending change and its rescue.** A change that cuts the host off from
+  osapi rolls back on the host by itself, and its job fails.
 - **Protection of the default route.** The route behavior does not write a
   default route (`0.0.0.0/0` or `::/0`). Thus a wrong route does not cut the
   host off.

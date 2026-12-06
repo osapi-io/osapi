@@ -1,0 +1,129 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+// Package agentcmd is the agent group: osapi agent start, which runs the
+// agent on a managed host. The package is not named agent, which is the
+// agent itself.
+package agentcmd
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+)
+
+// bootReason is why the boot rolls back each pending change.
+const bootReason = "the host started again before the controller confirmed the change"
+
+// Rescue rolls back the pending change of in.Job, or each one with in.All.
+// A change that the controller confirmed first has nothing to roll back.
+func Rescue(
+	ctx context.Context,
+	d Deps,
+	in RescueInput,
+) (out RescueOutput, err error) {
+	target := in.Job
+	if in.All {
+		target = "all"
+	}
+	ctx, span := opspan.Root(ctx, "osapi-agent", "pending.rescue_command",
+		attribute.String("osapi.job.id", target))
+	defer func() { _ = opspan.End(span, err) }()
+
+	out, err = rescueJobs(ctx, d, in)
+	// The agent host keeps no audit log of its own, so Audit writes the entry
+	// where the controller keeps it, and the controller audits the result
+	// that the agent reports.
+	if len(out.RolledBack) > 0 {
+		audit.RecordLocal(ctx, d.Audit, "pending.rescue", target,
+			"rolled back: "+strings.Join(out.RolledBack, ","))
+	}
+
+	return out, err
+}
+
+// rescueJobs rolls back the changes that in names.
+func rescueJobs(
+	ctx context.Context,
+	d Deps,
+	in RescueInput,
+) (RescueOutput, error) {
+	store := rescue.New(d.FS, d.Runner)
+	if in.All {
+		jobs, err := store.RescueAll(ctx, bootReason)
+
+		return RescueOutput{RolledBack: nonNil(jobs)}, err
+	}
+	if in.Job == "" {
+		return RescueOutput{}, errors.New(
+			"name the job with --job, or roll back each change with --all",
+		)
+	}
+	if in.Check {
+		return RescueOutput{RolledBack: []string{}}, store.RunCheck(ctx, in.Job)
+	}
+	if in.Wait {
+		// The unit is Type=notify: ready tells systemd that the job is loaded
+		// and checked, which is when its start returns.
+		ready := func() {
+			if d.Notify != nil {
+				_ = d.Notify("READY=1")
+			}
+		}
+		rolled, err := store.RescueWhenDue(ctx, in.Job, ready)
+		if err != nil {
+			if errors.Is(err, rescue.ErrNotPending) {
+				return RescueOutput{RolledBack: []string{}}, nil
+			}
+
+			return RescueOutput{}, err
+		}
+		if !rolled {
+			return RescueOutput{RolledBack: []string{}}, nil
+		}
+
+		return RescueOutput{RolledBack: []string{in.Job}}, nil
+	}
+	if _, err := store.Rescue(ctx, in.Job, ""); err != nil {
+		if errors.Is(err, rescue.ErrNotPending) {
+			return RescueOutput{RolledBack: []string{}}, nil
+		}
+
+		return RescueOutput{}, err
+	}
+
+	return RescueOutput{RolledBack: []string{in.Job}}, nil
+}
+
+func nonNil(
+	jobs []string,
+) []string {
+	if jobs == nil {
+		return []string{}
+	}
+
+	return jobs
+}

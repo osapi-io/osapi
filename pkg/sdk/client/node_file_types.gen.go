@@ -38,7 +38,8 @@ type FileStatus struct {
 	// SHA-256 of the file on the host, when it is there.
 	SHA256 string `json:"sha256,omitempty"`
 
-	// in-sync, drifted, missing or unmanaged.
+	// in-sync, drifted, missing, unmanaged, or pending while a change waits for
+	// the controller's confirm.
 	State string `json:"state,omitempty"`
 
 	// What happened on the host: ok, the operation ran and succeeded; failed, it

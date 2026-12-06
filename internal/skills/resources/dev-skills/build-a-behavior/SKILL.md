@@ -277,6 +277,31 @@ its permission. Thus a new behavior does not need its own specs page. Change
 `components/osapi/behaviors.md` in specs only when the work changes the platform
 itself: a new option, rule, surface or check that every behavior gets.
 
+## Telemetry
+
+The platform gives each behavior its telemetry. Do not write it again:
+
+- Each call is a span, `behavior.<name>.<method>`, from
+  `internal/behavior/telemetry.go`. The span has the attributes
+  `osapi.behavior.name`, `osapi.behavior.method` and `osapi.behavior.verb`, the
+  outcome, and for a write whether it changed the host.
+- Each call adds to the metrics `osapi_behavior_calls_total`,
+  `osapi_behavior_duration_seconds` and `osapi_behavior_changes_total`.
+- Each command that a provider runs through `h.Exec` is a child span of its own,
+  `exec <program>`, from `internal/exec/span.go`.
+
+Add a span only for an operation that reads or writes NATS, a vault or a file
+directly, not through `h.Exec` or a building block. Start it with
+`opspan.Start(ctx, tracer, "<area>.<verb>", attrs...)` and end it with
+`opspan.End(span, err)`, so an error marks it failed. Give each attribute a name
+of the form `osapi.<thing>`, such as `osapi.job.id`. A span never holds the
+value of a secret, a token or a key: name it by its ID. CONTRIBUTING.md, section
+"Audit and spans", has the rule.
+
+A test of the change asserts each span that it adds: its name, its parent and
+its attributes. `TestSpans` in `internal/rescue/store_public_test.go` is an
+example. It records the `pending.*` spans with `tracetest.NewSpanRecorder`.
+
 ## Check it
 
 ```bash

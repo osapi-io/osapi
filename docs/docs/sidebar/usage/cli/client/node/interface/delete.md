@@ -114,9 +114,11 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                 | Flags                  | Fails with |
-| ------------------------------------ | ---------------------- | ---------- |
-| A name that is not an interface name | `--name 'eth0;reboot'` | Name       |
+| Call                                  | Flags                               | Fails with      |
+| ------------------------------------- | ----------------------------------- | --------------- |
+| A name that is not an interface name  | `--name 'eth0;reboot'`              | Name            |
+| A rescue delay that is not a duration | `--name osapi0 --rescue-after soon` | RescueAfter     |
+| A rescue delay under 15s              | `--name osapi0 --rescue-after 5s`   | from 15s to 10m |
 
 ## Permission
 
@@ -125,10 +127,11 @@ It needs the `interface:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                                       | Default |
-| -------------- | --------------------------------------------------------------------------------- | ------- |
-| `--name`       | The interface, such as eth0, or a fact such as @fact.interface.primary (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                            | `_all`  |
+| Flag             | Description                                                                                                                           | Default |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
+| `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                                                                                | `_all`  |
 
 ## Global flags
 

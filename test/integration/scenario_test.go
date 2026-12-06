@@ -126,6 +126,9 @@ type step struct {
 	exits bool
 	// fails is that the command must exit with an error.
 	fails bool
+	// anyExit is a command whose exit is not judged, such as a change that
+	// cuts the agent off: whether its answer comes back first is a race.
+	anyExit bool
 	// exec is a program of the host, not osapi, such as systemctl, whose
 	// output the checks read.
 	exec   []string
@@ -203,7 +206,7 @@ func values(
 				next = append(next, list...)
 			case isFilter:
 				for _, item := range list {
-					if m, ok := item.(map[string]any); ok && text(m[k]) == want {
+					if m, ok := item.(map[string]any); ok && text(nested(m, k)) == want {
 						next = append(next, item)
 					}
 				}
@@ -245,6 +248,24 @@ func splitStepPath(
 	}
 
 	return append(out, path[start:])
+}
+
+// nested is the value at key in m, where key names a field of a field with a
+// dot, such as operation.type.
+func nested(
+	m map[string]any,
+	key string,
+) any {
+	var cur any = m
+	for _, part := range strings.Split(key, ".") {
+		next, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur = next[part]
+	}
+
+	return cur
 }
 
 // text is a JSON value as the checks compare it.
@@ -506,8 +527,8 @@ func (s *ScenarioTestSuite) checkStep(
 func (s *ScenarioTestSuite) TestChecks() {
 	var doc any
 	s.Require().NoError(json.Unmarshal([]byte(`{"items":[
-		{"hostname":"a.local","state":"Ready","n":2,"ok":true},
-		{"hostname":"b","state":"Pending","n":3,"ok":false}]}`), &doc))
+		{"hostname":"a.local","state":"Ready","n":2,"ok":true,"op":{"type":"node.x.create"}},
+		{"hostname":"b","state":"Pending","n":3,"ok":false,"op":{"type":"node.y.create"}}]}`), &doc))
 	none := func(string) bool { return false }
 	tests := []struct {
 		name string
@@ -519,6 +540,17 @@ func (s *ScenarioTestSuite) TestChecks() {
 			name: "a filter, a value with a dot",
 			path: "items[state=Ready].hostname",
 			c:    check{op: "==", want: "a.local"},
+		},
+		{
+			name: "a filter on a field of a field",
+			path: "items[op.type=node.y.create].hostname",
+			c:    check{op: "==", want: "b"},
+		},
+		{
+			name: "a filter on a field that is not a map",
+			path: "items[state.type=Ready].hostname",
+			c:    check{op: "nonempty"},
+			fail: true,
 		},
 		{name: "an index", path: "items[1].n", c: check{op: "==", want: "3"}},
 		{name: "each value", path: "items[*].state", c: check{op: "==", want: "Ready"}, fail: true},
