@@ -79,7 +79,7 @@ func (s *MethodsPublicTestSuite) natsOnHost(
 	s.Require().NoError(s.fs.MkdirAll(natsAuth, 0o700))
 	for _, name := range []string{
 		"controller.creds", "system.creds", "agent-signing.nk", "join-signing.nk",
-		"operator-signing.nk", "account.jwt", "operator.nk", "setup.creds",
+		"account.pub", "operator-signing.nk", "account.jwt", "operator.nk", "setup.creds",
 	} {
 		s.Require().
 			NoError(avfs.WriteFile(s.fs, filepath.Join(natsAuth, name), []byte(name), 0o600))
@@ -246,13 +246,15 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Equal([]string{
 					copies + "/controller.creds", copies + "/system.creds",
 					copies + "/agent-signing.nk", copies + "/join-signing.nk",
-					copies + "/operator-signing.nk", copies + "/account.jwt",
+					copies + "/account.pub", copies + "/operator-signing.nk",
+					copies + "/account.jwt",
 				}, got.Credentials)
 				s.Equal(map[string]string{
 					copies + "/controller.creds":    "controller.creds 600 980:981",
 					copies + "/system.creds":        "system.creds 600 980:981",
 					copies + "/agent-signing.nk":    "agent-signing.nk 600 980:981",
 					copies + "/join-signing.nk":     "join-signing.nk 600 980:981",
+					copies + "/account.pub":         "account.pub 600 980:981",
 					copies + "/operator-signing.nk": "operator-signing.nk 600 980:981",
 					copies + "/account.jwt":         "account.jwt 600 980:981",
 				}, s.copied)

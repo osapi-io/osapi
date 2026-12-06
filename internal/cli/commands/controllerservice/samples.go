@@ -30,6 +30,7 @@ var (
 			"/var/lib/osapi/controller/nats-auth/system.creds",
 			"/var/lib/osapi/controller/nats-auth/agent-signing.nk",
 			"/var/lib/osapi/controller/nats-auth/join-signing.nk",
+			"/var/lib/osapi/controller/nats-auth/account.pub",
 			"/var/lib/osapi/controller/nats-auth/operator-signing.nk",
 			"/var/lib/osapi/controller/nats-auth/account.jwt",
 		},

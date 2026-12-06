@@ -62,6 +62,9 @@ const (
 	joinSigning     = "join-signing.nk"
 	operatorSigning = "operator-signing.nk"
 	accountJWT      = "account.jwt"
+	// accountPub is beside the signing key of the join: the controller reads
+	// the account of the users that it mints from it.
+	accountPub = "account.pub"
 )
 
 // credentialsDir is the directory of the copies, in the state of the
@@ -70,7 +73,8 @@ const credentialsDir = "nats-auth"
 
 // credentialFiles are the files that install copies, in order.
 var credentialFiles = []string{
-	controllerCreds, systemCreds, agentSigning, joinSigning, operatorSigning, accountJWT,
+	controllerCreds, systemCreds, agentSigning, joinSigning, accountPub, operatorSigning,
+	accountJWT,
 }
 
 // Install makes the user and the groups of the controller, the directories

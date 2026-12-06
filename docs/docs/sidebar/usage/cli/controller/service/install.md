@@ -34,7 +34,7 @@ $ osapi controller service install
 [1;38;2;0;213;255mService:[0m
   [38;2;10;143;176mService:[0m      /etc/systemd/system/osapi-controller.service
   [38;2;10;143;176mConfig:[0m       /etc/osapi/controller.yaml
-  [38;2;10;143;176mCredentials:[0m  /var/lib/osapi/controller/nats-auth/controller.creds, /var/lib/osapi/controller/nats-auth/system.creds, /var/lib/osapi/controller/nats-auth/agent-signing.nk, /var/lib/osapi/controller/nats-auth/join-signing.nk, /var/lib/osapi/controller/nats-auth/operator-signing.nk, /var/lib/osapi/controller/nats-auth/account.jwt
+  [38;2;10;143;176mCredentials:[0m  /var/lib/osapi/controller/nats-auth/controller.creds, /var/lib/osapi/controller/nats-auth/system.creds, /var/lib/osapi/controller/nats-auth/agent-signing.nk, /var/lib/osapi/controller/nats-auth/join-signing.nk, /var/lib/osapi/controller/nats-auth/account.pub, /var/lib/osapi/controller/nats-auth/operator-signing.nk, /var/lib/osapi/controller/nats-auth/account.jwt
   [38;2;10;143;176mReady:[0m        yes
   [38;2;10;143;176mNext:[0m         osapi controller token generate -r admin -u <you>, on this host
 ```
@@ -50,6 +50,7 @@ With `--json`, the command prints:
     "/var/lib/osapi/controller/nats-auth/system.creds",
     "/var/lib/osapi/controller/nats-auth/agent-signing.nk",
     "/var/lib/osapi/controller/nats-auth/join-signing.nk",
+    "/var/lib/osapi/controller/nats-auth/account.pub",
     "/var/lib/osapi/controller/nats-auth/operator-signing.nk",
     "/var/lib/osapi/controller/nats-auth/account.jwt"
   ],
