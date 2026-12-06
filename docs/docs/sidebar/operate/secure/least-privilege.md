@@ -162,7 +162,8 @@ the unit would not start. Thus on Fedora and openSUSE the broker does not hide
 `/etc/shadow` and `/etc/gshadow`. On Fedora these files have mode 0000, so a
 call with no `CAP_DAC_OVERRIDE` or `CAP_DAC_READ_SEARCH` cannot read them. On
 openSUSE, `/etc/shadow` has mode 0640 and root owns it, so the unit of a call
-can read it. This gap stays open.
+can read it. This gap stays open, and
+[osapi#1960](https://github.com/osapi-io/osapi/issues/1960) tracks it.
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 `/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
