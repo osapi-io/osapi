@@ -1,7 +1,7 @@
 ---
 name: Labeler
 on:
-  - pull_request_target
+  - pull_request
 
 
 # A new push to a pull request cancels its run in progress, so a stale run
