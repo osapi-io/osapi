@@ -10,10 +10,10 @@ nothing and returns `changed: false`.
 
 ### Get
 
-gohai reads the timezone on every Linux family and on macOS. The name is the
-zone that `/etc/localtime` links to, such as `America/New_York`. On Linux, when
-there is no link, the name is in `/etc/timezone`. The offset is the offset of
-the host's clock from UTC now, such as `-05:00`.
+gohai reads the timezone on every Linux family. The name is the zone that
+`/etc/localtime` links to, such as `America/New_York`. When there is no link,
+the name is in `/etc/timezone`. The offset is the offset of the host's clock
+from UTC now, such as `-05:00`.
 
 ### Update
 

@@ -21,7 +21,7 @@ Get the uptime of target hosts. `osapi dsl behavior get --name uptime` and
 | API             | yes                                   |
 | CLI             | yes                                   |
 | Next            | no                                    |
-| Platforms       | linux, darwin                         |
+| Platforms       | linux                                 |
 | Root            | none                                  |
 | Privileged      | none                                  |
 | Root equivalent | no                                    |
@@ -52,25 +52,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.uptime.&lt;method&gt;                                                                                  |
-| Child spans     | exec sysctl                                                                                                     |
+| Child spans     | none                                                                                                            |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | none                                                                                                            |
 
 ## Method get
 
-|             |                                                                                                                                                                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                                                                                                                                                                    |
-| Verb        | read                                                                                                                                                                                                                                                                                                                   |
-| Description | Get the uptime of the host                                                                                                                                                                                                                                                                                             |
-| Detail      | Reads how long the host has run since it booted: /proc/uptime on Linux, and the boot time that sysctl gives on macOS. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read on Linux, keeps the uptime and gives the parts that failed as warnings. |
-| HTTP        | GET                                                                                                                                                                                                                                                                                                                    |
-| Route       | /api/node/&#123;hostname&#125;/uptime                                                                                                                                                                                                                                                                                  |
-| Permission  | uptime:read                                                                                                                                                                                                                                                                                                            |
-| Command     | [osapi client node uptime get](../../../../usage/cli/client/node/uptime/get.md)                                                                                                                                                                                                                                        |
-| Input type  | GetInput                                                                                                                                                                                                                                                                                                               |
-| Output type | Entry                                                                                                                                                                                                                                                                                                                  |
+|             |                                                                                                                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                         |
+| Verb        | read                                                                                                                                                                                                                                                        |
+| Description | Get the uptime of the host                                                                                                                                                                                                                                  |
+| Detail      | Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings. |
+| HTTP        | GET                                                                                                                                                                                                                                                         |
+| Route       | /api/node/&#123;hostname&#125;/uptime                                                                                                                                                                                                                       |
+| Permission  | uptime:read                                                                                                                                                                                                                                                 |
+| Command     | [osapi client node uptime get](../../../../usage/cli/client/node/uptime/get.md)                                                                                                                                                                             |
+| Input type  | GetInput                                                                                                                                                                                                                                                    |
+| Output type | Entry                                                                                                                                                                                                                                                       |
 
 ### Input (0)
 
@@ -86,7 +86,7 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (2)
 
-| EXAMPLE                                            | INPUT  | OUTPUT                                                                                                        |
-| -------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
-| A host up for a day, two hours and five minutes    | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900                                                               |
-| A Linux host whose boot time the agent cannot read | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900, warnings=\[read /proc/stat: read /proc/stat: is a directory] |
+| EXAMPLE                                         | INPUT  | OUTPUT                                                                                                        |
+| ----------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| A host up for a day, two hours and five minutes | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900                                                               |
+| A host whose boot time the agent cannot read    | (none) | uptime=1 day, 2 hours, 5 minutes, seconds=93900, warnings=\[read /proc/stat: read /proc/stat: is a directory] |

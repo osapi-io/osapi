@@ -58,7 +58,7 @@ A host gives `skipped` when the operation does not run on its platform, and
 `failed` when the operation failed. Such a host has no row in the table. The
 summary line counts it, and the **Details** section gives the reason:
 
-<!-- osapi:output sysctl list web-01 mac-01:skipped web-02:failed -->
+<!-- osapi:output sysctl list web-01 arch-01:skipped web-02:failed -->
 
 ```ansi
 $ osapi client node sysctl list --target _all
@@ -71,8 +71,8 @@ $ osapi client node sysctl list --target _all
   3 hosts: [38;2;103;234;147m1 ok[0m, [38;5;222m1 skipped[0m, [38;2;239;68;68m1 failed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
-  [1mweb-02[0m  [38;2;239;68;68mfailed [0m  permission denied
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1mweb-02 [0m  [38;2;239;68;68mfailed [0m  permission denied
 ```
 
 <!-- /osapi:output -->

@@ -23,7 +23,6 @@ package privileged
 import (
 	"io"
 	"io/fs"
-	"runtime"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -58,47 +57,15 @@ func SetStat(
 	return func() { stat = old }
 }
 
-// SystemLink is a system link of the table of the walk.
-type SystemLink = systemLink
-
-// NewSystemLink is a system link at link, whose target is target.
-func NewSystemLink(
-	link string,
-	target string,
-) SystemLink {
-	return systemLink{link: link, target: target}
-}
-
-// LinksFor is linksFor.
-var LinksFor = linksFor
-
-// LstatLink is the lstatLink of the host.
-var LstatLink = lstatLink
-
 // MaxRead is the most bytes of a file that a step reads.
 const MaxRead = maxRead
 
-// SetSystemLinks sets the system links of the walk and the lstat that
-// checks them. ResetSystemLinks puts them back.
-func SetSystemLinks(
-	links []SystemLink,
-	lstat func(string) (uint32, string, error),
-) {
-	systemLinks, lstatLink = links, lstat
-}
-
-// ResetSystemLinks puts back the system links of the host and its lstat.
-func ResetSystemLinks() {
-	systemLinks, lstatLink = linksFor(runtime.GOOS), LstatLink
-}
-
 // SetSysErrs makes the system calls that a real path cannot make fail: the
-// open of /, fstat, readlinkat and ftruncate, each with its error when it
+// open of /, fstat and ftruncate, each with its error when it
 // is not nil. ResetSysErrs puts them back.
 func SetSysErrs(
 	root error,
 	stat error,
-	readlink error,
 	truncate error,
 ) {
 	if root != nil {
@@ -107,22 +74,17 @@ func SetSysErrs(
 	if stat != nil {
 		fstat = func(int, *unix.Stat_t) error { return stat }
 	}
-	if readlink != nil {
-		readlinkat = func(int, string, []byte) (int, error) { return 0, readlink }
-	}
 	if truncate != nil {
 		ftruncateFd = func(int, int64) error { return truncate }
 	}
 }
 
 // The system calls of the host, which ResetSysErrs puts back.
-var defaultOpenRoot, defaultFstat, defaultReadlinkat, defaultFtruncate = openRoot, fstat,
-	readlinkat, ftruncateFd
+var defaultOpenRoot, defaultFstat, defaultFtruncate = openRoot, fstat, ftruncateFd
 
 // ResetSysErrs puts back the system calls of the host.
 func ResetSysErrs() {
-	openRoot, fstat, readlinkat, ftruncateFd = defaultOpenRoot, defaultFstat,
-		defaultReadlinkat, defaultFtruncate
+	openRoot, fstat, ftruncateFd = defaultOpenRoot, defaultFstat, defaultFtruncate
 }
 
 // NlinkOf is nlinkOf.

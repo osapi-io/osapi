@@ -24,7 +24,6 @@ import (
 	"runtime"
 
 	"github.com/avfs/avfs"
-	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
 // SetGetMachineIDFn overrides the getMachineIDFn function for testing.
@@ -56,15 +55,4 @@ func SetOSPlatform(
 // ResetOSPlatform restores the osPlatform variable to its default.
 func ResetOSPlatform() {
 	osPlatform = runtime.GOOS
-}
-
-// SetMachineIDRunner replaces the runner of the commands of the read, and
-// returns a function that puts it back.
-func SetMachineIDRunner(
-	r source.Runner,
-) func() {
-	old := machineIDRunner
-	machineIDRunner = r
-
-	return func() { machineIDRunner = old }
 }

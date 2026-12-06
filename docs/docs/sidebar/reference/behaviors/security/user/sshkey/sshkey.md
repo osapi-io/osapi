@@ -24,7 +24,7 @@ examples make.
 | API             | yes                                    |
 | CLI             | yes                                    |
 | Next            | no                                     |
-| Platforms       | debian, linux, darwin                  |
+| Platforms       | debian, linux                          |
 | Root            | none                                   |
 | Privileged      | add, remove, keys                      |
 | Root equivalent | yes                                    |
@@ -59,7 +59,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.sshkey.&lt;method&gt;                                                                                  |
-| Child spans     | behavior.user.&lt;method&gt;, exec dscl, exec getent, exec sshd, exec id, file.write, file.remove, file.chmod   |
+| Child spans     | behavior.user.&lt;method&gt;, exec getent, exec sshd, exec id, file.write, file.remove, file.chmod              |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (list, create, delete), fingerprint (delete)                                                               |

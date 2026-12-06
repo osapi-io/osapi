@@ -86,10 +86,10 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag         | Description                                                                | Default |
-| ------------ | -------------------------------------------------------------------------- | ------- |
-| `--name`     | The behavior, from osapi dsl behavior list (required)                      |         |
-| `--platform` | The platform, such as debian or darwin. Empty is the platform of this host |         |
+| Flag         | Description                                                              | Default |
+| ------------ | ------------------------------------------------------------------------ | ------- |
+| `--name`     | The behavior, from osapi dsl behavior list (required)                    |         |
+| `--platform` | The platform, such as debian or suse. Empty is the platform of this host |         |
 
 ## Global flags
 

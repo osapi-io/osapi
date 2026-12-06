@@ -55,7 +55,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.password.&lt;method&gt;                                                                                |
-| Child spans     | behavior.user.&lt;method&gt;, exec id, exec dscl                                                                |
+| Child spans     | behavior.user.&lt;method&gt;, exec id                                                                           |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (update)                                                                                                   |

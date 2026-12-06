@@ -96,40 +96,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","load_average":{"15min":0.25,"1min":0.32,"5min":0.28},"memory":{"free":2147483648,"total":8589934592,"used":4294967296},"name":"web-01","os_info":{"distribution":"ubuntu","version":"24.04"},"status":"ok","uptime":{"seconds":93900,"uptime":"1 day, 2 hours, 5 minutes"}},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/status",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"status.get",
-				status.GetInput{},
-				servertest.Completed("server1", `{"name":"web-01","uptime":{"uptime":"1 day, 2 hours, 5 minutes","seconds":93900},"os_info":{"distribution":"darwin","version":"15.5"},"load_average":{"1min":0.32,"5min":0.28,"15min":0.25},"memory":{"total":8589934592,"free":2147483648,"used":4294967296},"disks":[{"name":"/","total":52428800000,"used":20971520000,"free":31457280000}]}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","load_average":{"15min":0.25,"1min":0.32,"5min":0.28},"memory":{"free":2147483648,"total":8589934592,"used":4294967296},"name":"web-01","os_info":{"distribution":"darwin","version":"15.5"},"status":"ok","uptime":{"seconds":93900,"uptime":"1 day, 2 hours, 5 minutes"}}]}`,
-		},
-		{
-			Name: "when the example \"A Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/status",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"status.get",
-				status.GetInput{},
-				servertest.Completed("server1", `{"name":"web-01","uptime":{"uptime":"1 day, 2 hours, 5 minutes","seconds":93900},"os_info":{"distribution":"darwin","version":"15.5"},"load_average":{"1min":0.32,"5min":0.28,"15min":0.25},"memory":{"total":8589934592,"free":2147483648,"used":4294967296},"disks":[{"name":"/","total":52428800000,"used":20971520000,"free":31457280000}]}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"disks":[{"free":31457280000,"name":"/","total":52428800000,"used":20971520000}],"hostname":"server1","load_average":{"15min":0.25,"1min":0.32,"5min":0.28},"memory":{"free":2147483648,"total":8589934592,"used":4294967296},"name":"web-01","os_info":{"distribution":"darwin","version":"15.5"},"status":"ok","uptime":{"seconds":93900,"uptime":"1 day, 2 hours, 5 minutes"}},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

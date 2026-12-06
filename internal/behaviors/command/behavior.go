@@ -36,7 +36,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Command),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newRunner),
-	behavior.Platform(behavior.PlatformDarwin, newRunner),
 	// The program is the caller's: any one, on each platform.
 	behavior.Runs(behavior.AnyProgram),
 	behavior.Action("exec", Exec).AdminOnly().Always().

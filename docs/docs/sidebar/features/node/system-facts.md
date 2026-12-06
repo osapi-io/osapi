@@ -18,17 +18,17 @@ the facts in the `agent-facts` KV bucket, with a 5-minute TTL.
 | Kernel Version    | OS kernel version string                           | `6.8.0-51-generic`   |
 | FQDN              | Fully qualified domain name                        | `web-01.example.com` |
 | CPU Count         | Number of logical CPUs                             | `8`                  |
-| Service Manager   | Init system                                        | `systemd`, `launchd` |
-| Package Manager   | System package manager                             | `apt`, `brew`        |
+| Service Manager   | Init system                                        | `systemd`            |
+| Package Manager   | System package manager                             | `apt`, `zypper`      |
 | Interfaces        | Network interfaces with IPv4, IPv6, MAC and family | Refer to below       |
-| Primary Interface | Interface name of the default route                | `eth0`, `en0`        |
+| Primary Interface | Interface name of the default route                | `eth0`, `ens3`       |
 | Routes            | IP routing table entries                           | Refer to below       |
 
 ### Network interfaces
 
 Each interface entry has:
 
-- **Name**: the interface name, for example `eth0` or `en0`
+- **Name**: the interface name, for example `eth0` or `ens3`
 - **IPv4**: the IPv4 address, if it has one
 - **IPv6**: the IPv6 address, if it has one
 - **MAC**: the hardware address
@@ -46,7 +46,7 @@ Each route entry has:
 - **Mask**: the CIDR mask, for example `/24`. The default route is `/0`
 - **Metric**: the route metric (Linux only)
 
-The list has only IPv4 routes, on Linux and on macOS.
+The list has only IPv4 routes.
 
 ## Fact references (`@fact.*`)
 
@@ -177,21 +177,21 @@ settings.
 ## Platform support
 
 gohai collects the facts, with one call to these collectors, on each Linux
-family and on macOS: Fedora, RHEL and Arch get the same facts as Debian. A
-feature that is not supported on a family still reports `skipped`.
+family: Fedora, RHEL and Arch get the same facts as Debian. A feature that is
+not supported on a family still reports `skipped`.
 
-| Fact              | gohai collector  | Linux reads                         | macOS reads             |
-| ----------------- | ---------------- | ----------------------------------- | ----------------------- |
-| Architecture      | `kernel`         | `uname -m`                          | `uname -m`              |
-| Kernel Version    | `kernel`         | `uname -r`                          | `uname -r`              |
-| FQDN              | `hostname`       | `hostname -s`, then DNS             | `hostname -s`, then DNS |
-| CPU Count         | `cpu`            | `/proc/cpuinfo`                     | `sysctl hw.logicalcpu`  |
-| Service Manager   | `init`           | the init process                    | `launchd`               |
-| Package Manager   | `package_mgr`    | the manager of the family on `PATH` | `brew`, `port`          |
-| Interfaces        | `network`        | `/sys/class/net`, `ip addr`         | `ifconfig`              |
-| Primary Interface | `network`        | `ip route`                          | `netstat -rn`           |
-| Routes            | `network`        | `ip route`                          | `netstat -rn`           |
-| Containerized     | `virtualization` | Ohai's container cascade            | Ohai's cascade          |
+| Fact              | gohai collector  | Linux reads                         |
+| ----------------- | ---------------- | ----------------------------------- |
+| Architecture      | `kernel`         | `uname -m`                          |
+| Kernel Version    | `kernel`         | `uname -r`                          |
+| FQDN              | `hostname`       | `hostname -s`, then DNS             |
+| CPU Count         | `cpu`            | `/proc/cpuinfo`                     |
+| Service Manager   | `init`           | the init process                    |
+| Package Manager   | `package_mgr`    | the manager of the family on `PATH` |
+| Interfaces        | `network`        | `/sys/class/net`, `ip addr`         |
+| Primary Interface | `network`        | `ip route`                          |
+| Routes            | `network`        | `ip route`                          |
+| Containerized     | `virtualization` | Ohai's container cascade            |
 
 A collector error does not stop the agent. If a collector fails, the agent still
 publishes the facts that it collected. Thus `@fact.interface.primary` can be

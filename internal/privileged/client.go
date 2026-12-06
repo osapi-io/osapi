@@ -44,11 +44,11 @@ type Client struct {
 }
 
 // NewClient is the Client of an agent on platform, with the socket of the
-// platform.
+// broker.
 func NewClient(
 	platform behavior.PlatformName,
 ) *Client {
-	return &Client{Platform: platform, Socket: Socket(platform)}
+	return &Client{Platform: platform, Socket: Socket}
 }
 
 // RunRoot runs program with args and stdin as root, as the declared call of

@@ -66,7 +66,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
 	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
 	behavior.UsesCalls(
@@ -77,19 +76,18 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-stop",
 		"check",
 	),
-	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
+	behavior.Runs("ip"),
 	// A host with no systemd-resolved, such as openSUSE with NetworkManager
 	// or a container, has no resolvectl: get reads resolv.conf there
 	// (osapi-io/osapi#1496).
 	behavior.RunsIfPresent("resolvectl"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "scutil"),
 	behavior.Writes(netplan.Dir+"/osapi-dns-*.yaml"),
 	behavior.Read("get", Get).Key("interface_name").
 		Describe("Get the DNS resolvers of an interface").
-		Explain("Reads the servers and the search domains of the interface: resolvectl "+
-			"on Linux, with resolv.conf on a host that has no resolvers per interface, "+
-			"such as a container, and scutil on macOS.").
+		Explain("Reads the servers and the search domains of the interface: resolvectl, "+
+			"with resolv.conf on a host that has no resolvers per interface, "+
+			"such as a container.").
 		Example("An interface with servers and a domain", GetInput{InterfaceName: "osapi0"},
 			Entry{Servers: []string{"1.1.1.1", "8.8.8.8"}, SearchDomains: []string{"example.com"}},
 			append(
@@ -105,21 +103,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Exists("/etc/resolv.conf", "nameserver 10.0.0.2\nsearch svc.local\n"),
 			behavior.Live("interface_name", behavior.FactInterface),
 		).
-		Example("A Mac", GetInput{InterfaceName: "en0"},
-			Entry{Servers: []string{"1.1.1.1"}, SearchDomains: []string{}},
-			behavior.OnPlatform(behavior.PlatformDarwin),
-			behavior.Prints(
-				"scutil --dns",
-				"DNS configuration\n\nresolver #1\n  nameserver[0] : 1.1.1.1\n  if_index : 14 (en0)\n",
-			),
-		).
 		Fails("An interface the host does not have", GetInput{InterfaceName: "eth9"}, "not found",
-			append([]behavior.HostOption{
-				behavior.Prints(
-					"scutil --dns",
-					"resolver #1\n  nameserver[0] : 1.1.1.1\n  if_index : 14 (en0)\n",
-				),
-			}, linuxHost...)...).
+			linuxHost...).
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
 			"InterfaceName"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").

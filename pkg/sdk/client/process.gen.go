@@ -19,8 +19,8 @@ type ProcessService struct {
 // List is the operation GetNodeProcess: list the processes of the host.
 //
 // Lists each process with its user, state, CPU and memory, its command line
-// and when it started, through gohai: from /proc on Linux and from ps on
-// macOS. A process that stops while the list is read is not in it.
+// and when it started, through gohai, from /proc. A process that stops while
+// the list is read is not in it.
 //
 // It sends GET /api/node/{hostname}/process, and needs the permission
 // process:read.
@@ -62,13 +62,11 @@ type ProcessSignalInput struct {
 // privileged step signal, and reports changed: true. A process that the host
 // does not have is not found. Root refuses a process ID below 2, because kill
 // sends to a group of processes for 0 and for a negative ID, and 1 is init. It
-// also refuses a kernel thread and a process of osapi. On Linux the step
-// signals through a pidfd, so a PID that goes to a new process gets no signal.
-// macOS has no pidfd: the step reads the start time of the process again just
-// before kill, and a short window stays after that read. To signal each other
-// process of the host is the power of the operation, thus it is not safe: when
-// process is enabled, a caller can stop each process that the osapi user does
-// not own, such as sshd, journald or dbus.
+// also refuses a kernel thread and a process of osapi. The step signals
+// through a pidfd, so a PID that goes to a new process gets no signal. To
+// signal each other process of the host is the power of the operation, thus it
+// is not safe: when process is enabled, a caller can stop each process that
+// the osapi user does not own, such as sshd, journald or dbus.
 //
 // It sends POST /api/node/{hostname}/process/{pid}/signal, and needs the
 // permission process:execute.

@@ -6,13 +6,11 @@ Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the
 privileged step signal, and reports changed: true. A process that the host does
 not have is not found. Root refuses a process ID below 2, because kill sends to
 a group of processes for 0 and for a negative ID, and 1 is init. It also refuses
-a kernel thread and a process of osapi. On Linux the step signals through a
-pidfd, so a PID that goes to a new process gets no signal. macOS has no pidfd:
-the step reads the start time of the process again just before kill, and a short
-window stays after that read. To signal each other process of the host is the
-power of the operation, thus it is not safe: when process is enabled, a caller
-can stop each process that the osapi user does not own, such as sshd, journald
-or dbus.
+a kernel thread and a process of osapi. The step signals through a pidfd, so a
+PID that goes to a new process gets no signal. To signal each other process of
+the host is the power of the operation, thus it is not safe: when process is
+enabled, a caller can stop each process that the osapi user does not own, such
+as sshd, journald or dbus.
 
 ```bash
 osapi client node process signal [flags]
@@ -50,7 +48,7 @@ $ osapi client node process signal --target _all --pid 1234 --signal TERM
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
 [1;38;2;255;0;255mDetails:[0m
-  [1mmac-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
 ```
 
 With `--json`, the API's response:

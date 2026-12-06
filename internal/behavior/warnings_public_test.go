@@ -40,7 +40,7 @@ func TestWarningsPublicTestSuite(t *testing.T) {
 }
 
 func (s *WarningsPublicTestSuite) TestWarnings() {
-	a, b := errors.New("read /etc/shadow: permission denied"), errors.New("dscl failed")
+	a, b := errors.New("read /etc/shadow: permission denied"), errors.New("getent failed")
 	tests := []struct {
 		name string
 		err  error
@@ -51,7 +51,7 @@ func (s *WarningsPublicTestSuite) TestWarnings() {
 		{
 			name: "when the errors are joined, in a wrapped join",
 			err:  fmt.Errorf("users: %w", errors.Join(a, errors.Join(b))),
-			want: []string{"users: read /etc/shadow: permission denied", "dscl failed"},
+			want: []string{"users: read /etc/shadow: permission denied", "getent failed"},
 		},
 		{
 			name: "when the joins nest",

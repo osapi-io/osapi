@@ -24,11 +24,11 @@ examples make.
 | API             | yes                                             |
 | CLI             | yes                                             |
 | Next            | no                                              |
-| Platforms       | debian, linux, darwin                           |
+| Platforms       | debian, linux                                   |
 | Root            | none                                            |
 | Privileged      | none                                            |
 | Root equivalent | no                                              |
-| Runs            | none                                            |
+| Runs            | ip                                              |
 | Writes          | /etc/netplan/osapi-\*-routes.yaml               |
 | Keeps state     | no                                              |
 | Uses            | [netplan](../../../internal/netplan/netplan.md) |
@@ -58,28 +58,28 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                               |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ifconfig, exec netstat, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                   |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                             |
-| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                                   |
+|                 |                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Span            | behavior.route.&lt;method&gt;                                                                                                                                                  |
+| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                      |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                |
+| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                      |
 
 ## Method list
 
-|             |                                                                                                                                                                                                                                                          |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                                                                     |
-| Verb        | read                                                                                                                                                                                                                                                     |
-| Description | List the routes of an interface                                                                                                                                                                                                                          |
-| Detail      | Reads the routes of the main table that go out of the interface: ip route on Linux, netstat on macOS. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found. |
-| HTTP        | GET                                                                                                                                                                                                                                                      |
-| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                                                                          |
-| Permission  | interface:read                                                                                                                                                                                                                                           |
-| Command     | [osapi client node interface route list](../../../../../usage/cli/client/node/interface/route/list.md)                                                                                                                                                   |
-| Input type  | ListInput                                                                                                                                                                                                                                                |
-| Output type | \[]Entry                                                                                                                                                                                                                                                 |
+|             |                                                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                               |
+| Verb        | read                                                                                                                                                                                                                               |
+| Description | List the routes of an interface                                                                                                                                                                                                    |
+| Detail      | Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found. |
+| HTTP        | GET                                                                                                                                                                                                                                |
+| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                                                    |
+| Permission  | interface:read                                                                                                                                                                                                                     |
+| Command     | [osapi client node interface route list](../../../../../usage/cli/client/node/interface/route/list.md)                                                                                                                             |
+| Input type  | ListInput                                                                                                                                                                                                                          |
+| Output type | \[]Entry                                                                                                                                                                                                                           |
 
 ### Input (1)
 
@@ -89,24 +89,23 @@ None. Declare them with behavior.Config.
 
 ### Output (8)
 
-| FIELD       | TYPE    | DESCRIPTION                                                               |
-| ----------- | ------- | ------------------------------------------------------------------------- |
-| destination | string  | The destination in CIDR notation, or default                              |
-| gateway     | string  | The gateway; empty for a route on the link                                |
-| interface   | string  | The interface the route goes out of                                       |
-| family      | string  | inet or inet6                                                             |
-| metric      | integer | The metric; 0 when the kernel gives none                                  |
-| proto       | string  | Where the route came from, such as kernel, dhcp or static; empty on macOS |
-| scope       | string  | The scope, such as link; empty for a global route                         |
-| warnings    | array   | The parts of the read that failed, when the host was read in part         |
+| FIELD       | TYPE    | DESCRIPTION                                                       |
+| ----------- | ------- | ----------------------------------------------------------------- |
+| destination | string  | The destination in CIDR notation, or default                      |
+| gateway     | string  | The gateway; empty for a route on the link                        |
+| interface   | string  | The interface the route goes out of                               |
+| family      | string  | inet or inet6                                                     |
+| metric      | integer | The metric; 0 when the kernel gives none                          |
+| proto       | string  | Where the route came from, such as kernel, dhcp or static         |
+| scope       | string  | The scope, such as link; empty for a global route                 |
+| warnings    | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (3)
+### Examples (2)
 
 | EXAMPLE                     | INPUT     | OUTPUT                                                                                                                                                                                                                                                                                                                    |
 | --------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An interface with routes    | name=eth0 | \[destination=default, family=inet, gateway=10.0.0.1, interface=eth0, metric=100, proto=dhcp, scope=] \[destination=10.0.0.0/24, family=inet, gateway=, interface=eth0, metric=0, proto=kernel, scope=link] \[destination=10.20.0.0/16, family=inet, gateway=10.0.0.254, interface=eth0, metric=50, proto=static, scope=] |
 | An interface with no routes | name=eth1 |                                                                                                                                                                                                                                                                                                                           |
-| A Mac                       | name=en0  | \[destination=default, family=inet, gateway=192.168.0.1, interface=en0, metric=0, proto=, scope=]                                                                                                                                                                                                                         |
 
 ## Method create
 

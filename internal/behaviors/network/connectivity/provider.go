@@ -23,8 +23,7 @@ package connectivity
 import "context"
 
 // Provider is what each platform implements. pinger.go is the provider of
-// Linux and of macOS, and mocks/ generates the double for the methods'
-// tests.
+// each Linux host, and mocks/ generates the double for the methods' tests.
 type Provider interface {
 	// Ping sends three packets to address and reports what came back. A
 	// host that does not answer is a result with 100% loss, not an error.

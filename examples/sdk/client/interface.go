@@ -32,7 +32,6 @@ var examples = []struct {
 }{
 	{"list", "A Linux host", runList},
 	{"get", "An interface with a DHCP address", runGet},
-	{"get-2", "A Mac", runGet2},
 	{"create", "A dummy interface with a static address", runCreate},
 	{"create-2", "Each setting", runCreate2},
 	{"create-3", "An interface the host has", runCreate3},
@@ -61,20 +60,6 @@ func runGet(
 	target string,
 ) error {
 	resp, err := c.Interface.Get(ctx, target, "eth0")
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runGet2 runs the example get-2: a Mac.
-func runGet2(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.Interface.Get(ctx, target, "en0")
 	if err != nil {
 		return err
 	}

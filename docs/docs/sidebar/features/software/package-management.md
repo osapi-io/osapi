@@ -13,10 +13,9 @@ on the Debian family. It is two behaviors:
 ### List and get
 
 gohai reads the installed packages on every platform: `dpkg-query` on the Debian
-family, `rpm` on the other Linux families, and Homebrew on macOS. Each package
-has its name, version, architecture, package database, summary and installed
-size. Get reads one package from the same list. A package that is not installed
-is not found.
+family, and `rpm` on the other Linux families. Each package has its name,
+version, architecture, package database, summary and installed size. Get reads
+one package from the same list. A package that is not installed is not found.
 
 ### Install and remove
 

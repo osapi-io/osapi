@@ -21,7 +21,7 @@ The Docker containers of the host. `osapi dsl behavior get --name docker` and
 | API             | yes                               |
 | CLI             | yes                               |
 | Next            | no                                |
-| Platforms       | linux, darwin                     |
+| Platforms       | linux                             |
 | Root            | docker                            |
 | Privileged      | containers, create, exec          |
 | Root equivalent | yes                               |

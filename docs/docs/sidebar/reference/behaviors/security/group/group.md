@@ -21,7 +21,7 @@ The groups of the host. `osapi dsl behavior get --name group` and
 | API             | yes                    |
 | CLI             | yes                    |
 | Next            | no                     |
-| Platforms       | debian, linux, darwin  |
+| Platforms       | debian, linux          |
 | Root            | none                   |
 | Privileged      | add, members, remove   |
 | Root equivalent | yes                    |
@@ -60,7 +60,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.group.&lt;method&gt;                                                                                   |
-| Child spans     | exec id, exec dscl                                                                                              |
+| Child spans     | exec id                                                                                                         |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (get, create, update, delete)                                                                              |

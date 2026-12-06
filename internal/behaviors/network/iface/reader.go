@@ -35,9 +35,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the interfaces through gohai: /sys/class/net and ip on
-// Linux, ifconfig and netstat on macOS. It does not write them: a platform
-// with no writer reports skipped.
+// reader reads the interfaces through gohai: /sys/class/net and ip. It does
+// not write them: a platform with no writer reports skipped.
 type reader struct {
 	src source.Sources
 }

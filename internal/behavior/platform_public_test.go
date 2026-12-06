@@ -55,15 +55,6 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			want: fakeProvider{prefix: "web-01"},
 		},
 		{
-			name:     "when only linux is declared, macOS does not get it",
-			declared: "linux",
-			platform: "darwin",
-			host:     host.Host{},
-			build: func(host.Host) (fakeProvider, error) {
-				return fakeProvider{prefix: "linux"}, nil
-			},
-		},
-		{
 			name:     "when the platform is declared, its builder gets the host",
 			platform: "debian",
 			host:     host.Host{Hostname: "web-01"},
@@ -74,7 +65,7 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 		},
 		{
 			name:     "when the platform is not declared",
-			platform: "darwin",
+			platform: "fedora",
 			host:     host.Host{},
 			build: func(host.Host) (fakeProvider, error) {
 				return fakeProvider{}, nil
@@ -183,30 +174,25 @@ func (s *PlatformPublicTestSuite) TestOn() {
 		{
 			name: "when the host is another distribution", on: []behavior.PlatformName{"debian"},
 			platforms: []behavior.PlatformName{"linux"}, host: "fedora", wantRuns: false,
-			serves: "darwin", wantServes: false,
+			serves: "suse", wantServes: false,
 		},
 		{
 			name:       "when On names linux and the host is a distribution",
 			on:         []behavior.PlatformName{"linux"},
-			platforms:  []behavior.PlatformName{"linux", "darwin"},
+			platforms:  []behavior.PlatformName{"linux", "suse"},
 			host:       "fedora",
 			wantRuns:   true,
-			serves:     "darwin",
+			serves:     "suse",
 			wantServes: false,
 			wantOnHost: true,
 		},
 		{
-			name: "when On names linux and the host is macOS", on: []behavior.PlatformName{"linux"},
-			platforms: []behavior.PlatformName{"linux"}, host: "darwin", wantRuns: false,
-			serves: "linux", wantServes: true,
-		},
-		{
 			name:       "when On names a platform with no provider",
-			on:         []behavior.PlatformName{"darwin"},
-			platforms:  []behavior.PlatformName{"linux"},
-			host:       "darwin",
+			on:         []behavior.PlatformName{"suse"},
+			platforms:  []behavior.PlatformName{"debian"},
+			host:       "suse",
 			wantRuns:   true,
-			serves:     "linux",
+			serves:     "debian",
 			wantServes: false,
 		},
 	}
@@ -233,7 +219,7 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 		behavior.Node,
 		behavior.Root("tee", "/etc/motd").RootEquivalent(),
 		behavior.Runs("sysctl"),
-		behavior.RunsOnPlatform(behavior.PlatformDarwin, "vm_stat"),
+		behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
 		behavior.RunsOnPlatform(behavior.PlatformLinux, "lsblk"),
 		behavior.RunsIfPresent("zfs"),
 		behavior.Read("get", get).Runs("cat"),
@@ -250,11 +236,12 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 	}{
 		{
 			name: "when the method runs on the platform", platform: "debian",
-			wantRoot: []string{"tee", "hostnamectl"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
+			wantRoot: []string{"tee", "hostnamectl"},
+			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
 		},
 		{
-			name: "when the method does not run on the platform", platform: "darwin",
-			wantRoot: []string{"tee"}, wantRuns: []string{"sysctl", "vm_stat", "cat"},
+			name: "when the method does not run on the platform", platform: "fedora",
+			wantRoot: []string{"tee"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
 		},
 		{
 			name:     "when the platform is empty",
@@ -263,7 +250,7 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 				"tee",
 				"hostnamectl",
 			},
-			wantRuns: []string{"sysctl", "vm_stat", "lsblk", "cat"},
+			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
 		},
 	}
 	for _, tc := range tests {
@@ -313,7 +300,6 @@ func (s *PlatformPublicTestSuite) TestProviderSudo() {
 	b := behavior.Define("certificate", "CAs", behavior.Node,
 		behavior.Platform(behavior.PlatformDebian, linux),
 		behavior.Platform(behavior.PlatformLinux, linux),
-		behavior.Platform(behavior.PlatformDarwin, linux),
 		behavior.RootOnPlatform(behavior.PlatformDebian, "update-ca-certificates", behavior.NoArgs),
 		behavior.RootOnPlatform(behavior.PlatformLinux, "update-ca-trust", behavior.NoArgs),
 		behavior.Read("list", get),
@@ -333,7 +319,6 @@ func (s *PlatformPublicTestSuite) TestProviderSudo() {
 			platform: "rhel",
 			want:     []string{"update-ca-trust"},
 		},
-		{name: "when the provider declares none", platform: "darwin"},
 		{
 			name: "when the platform is empty",
 			want: []string{"update-ca-certificates", "update-ca-trust"},

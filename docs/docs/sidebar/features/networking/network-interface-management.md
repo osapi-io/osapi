@@ -10,18 +10,17 @@ management of Ubuntu.
 Interfaces are the
 [interface behavior](../../reference/behaviors/networking/interface/interface.md).
 `list` and `get` read each interface through gohai on every platform:
-`/sys/class/net` and `ip` on Linux, and `ifconfig` and `netstat` on macOS. An
-interface has its state, MAC address, MTU and addresses. `dhcp4` is true when a
-route of the interface has proto `dhcp`. `primary` is true when the interface
-has the default route. `list` leaves out the loopback.
+`/sys/class/net` and `ip`. An interface has its state, MAC address, MTU and
+addresses. `dhcp4` is true when a route of the interface has proto `dhcp`.
+`primary` is true when the interface has the default route. `list` leaves out
+the loopback.
 
 Routes are the
 [route behavior](../../reference/behaviors/networking/interface/route/route.md),
 under an interface: `osapi client node interface route`. `list` reads the routes
 of the main table that go out of the interface, through gohai on every platform:
-`ip route` on Linux, and `netstat` on macOS. A route has its destination,
-gateway, interface, family, metric, `proto` (where it came from, such as `dhcp`,
-`kernel` or `static`) and scope.
+`ip route`. A route has its destination, gateway, interface, family, metric,
+`proto` (where it came from, such as `dhcp`, `kernel` or `static`) and scope.
 
 `create`, `update` and `delete` write a Netplan file of the interface's own on
 the Debian family, through the internal

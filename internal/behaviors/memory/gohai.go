@@ -30,8 +30,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the memory with gohai's memory collector, on Linux and on
-// macOS, through the host's sources.
+// reader reads the memory with gohai's memory collector, through the host's
+// sources.
 type reader struct {
 	src source.Sources
 }

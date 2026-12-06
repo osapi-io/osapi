@@ -96,7 +96,7 @@ components:
     Release:
       properties:
         distribution:
-          description: The distribution, such as ubuntu, or darwin
+          description: The distribution, such as ubuntu or fedora
           type: string
         version:
           description: The version of the distribution, such as 24.04

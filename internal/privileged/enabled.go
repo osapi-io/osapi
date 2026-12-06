@@ -37,6 +37,10 @@ import (
 // root could have written.
 var ErrUnsafeEnabled = errors.New("only root may own and write the enabled list")
 
+// ErrNotLinux is the error of the broker on a host that is not Linux: the
+// broker runs on Linux only.
+var ErrNotLinux = errors.New("the root broker runs on Linux only")
+
 // stat is os.Lstat; a test replaces it to give the owner of a file.
 var stat = os.Lstat
 

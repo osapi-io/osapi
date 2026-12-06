@@ -32,7 +32,7 @@ import (
 var _ Provider = (*Gohai)(nil)
 
 // Gohai reads the host's memory with gohai's memory collector, on every
-// Linux family and on macOS.
+// Linux family.
 type Gohai struct {
 	// Sources are what the collector reads. A zero field is the real
 	// host's.

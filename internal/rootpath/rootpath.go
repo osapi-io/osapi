@@ -19,61 +19,41 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package rootpath is the absolute path of each program that osapi runs as
-// root, on each platform. The root broker runs the program by this path,
-// never by a name that a PATH resolves.
+// root. The root broker runs the program by this path, never by a name that
+// a PATH resolves.
 package rootpath
 
-import "github.com/osapi-io/gohai/pkg/gohai/family"
-
-// linux is the key of the path that each Linux family has, unless the
-// family has its own.
-const linux = "linux"
-
-// paths are the absolute paths of each program: by family, with linux for
-// each Linux family that has no entry of its own.
-var paths = map[string]map[string]string{
-	"chronyc":                {linux: "/usr/bin/chronyc"},
-	"chown":                  {linux: "/usr/bin/chown", family.Darwin: "/usr/sbin/chown"},
-	"chpasswd":               {linux: "/usr/sbin/chpasswd"},
-	"docker":                 {linux: "/usr/bin/docker", family.Darwin: "/usr/local/bin/docker"},
-	"gpasswd":                {linux: "/usr/bin/gpasswd"},
-	"groupadd":               {linux: "/usr/sbin/groupadd"},
-	"groupdel":               {linux: "/usr/sbin/groupdel"},
-	"hostnamectl":            {linux: "/usr/bin/hostnamectl"},
-	"ip":                     {linux: "/usr/sbin/ip"},
-	"apt-get":                {linux: "/usr/bin/apt-get"},
-	"kill":                   {linux: "/usr/bin/kill", family.Darwin: "/bin/kill"},
-	"launchctl":              {family.Darwin: "/bin/launchctl"},
-	"netplan":                {linux: "/usr/sbin/netplan"},
-	"shutdown":               {linux: "/usr/sbin/shutdown", family.Darwin: "/sbin/shutdown"},
-	"sysctl":                 {linux: "/usr/sbin/sysctl", family.Darwin: "/usr/sbin/sysctl"},
-	"systemctl":              {linux: "/usr/bin/systemctl"},
-	"timedatectl":            {linux: "/usr/bin/timedatectl"},
-	"update-ca-certificates": {linux: "/usr/sbin/update-ca-certificates"},
-	"update-ca-trust":        {linux: "/usr/bin/update-ca-trust"},
-	"useradd":                {linux: "/usr/sbin/useradd"},
-	"userdel":                {linux: "/usr/sbin/userdel"},
-	"usermod":                {linux: "/usr/sbin/usermod"},
+// paths are the absolute paths of each program.
+var paths = map[string]string{
+	"chronyc":                "/usr/bin/chronyc",
+	"chown":                  "/usr/bin/chown",
+	"chpasswd":               "/usr/sbin/chpasswd",
+	"docker":                 "/usr/bin/docker",
+	"gpasswd":                "/usr/bin/gpasswd",
+	"groupadd":               "/usr/sbin/groupadd",
+	"groupdel":               "/usr/sbin/groupdel",
+	"hostnamectl":            "/usr/bin/hostnamectl",
+	"ip":                     "/usr/sbin/ip",
+	"apt-get":                "/usr/bin/apt-get",
+	"kill":                   "/usr/bin/kill",
+	"netplan":                "/usr/sbin/netplan",
+	"shutdown":               "/usr/sbin/shutdown",
+	"sysctl":                 "/usr/sbin/sysctl",
+	"systemctl":              "/usr/bin/systemctl",
+	"timedatectl":            "/usr/bin/timedatectl",
+	"update-ca-certificates": "/usr/sbin/update-ca-certificates",
+	"update-ca-trust":        "/usr/bin/update-ca-trust",
+	"useradd":                "/usr/sbin/useradd",
+	"userdel":                "/usr/sbin/userdel",
+	"usermod":                "/usr/sbin/usermod",
 }
 
-// Path is the absolute path of program on a host of the platform fam, a
-// gohai family such as debian or darwin. It is false when osapi does not
-// know the program on that platform.
+// Path is the absolute path of program. It is false when osapi does not
+// know the program.
 func Path(
-	fam string,
 	program string,
 ) (string, bool) {
-	byFamily, ok := paths[program]
-	if !ok {
-		return "", false
-	}
-	if p, ok := byFamily[fam]; ok {
-		return p, true
-	}
-	if fam == family.Darwin {
-		return "", false
-	}
-	p, ok := byFamily[linux]
+	p, ok := paths[program]
 
 	return p, ok
 }

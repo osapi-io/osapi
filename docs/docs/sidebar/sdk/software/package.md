@@ -28,10 +28,9 @@ func (s *PackageService) List(
 
 List the packages installed on the host.
 
-Lists each installed package with its version: dpkg on the Debian family, rpm on
-the other Linux families, and Homebrew on macOS. A read in part, such as the
-formulae with a cask list that brew refused, keeps each package that it read and
-gives each the parts that failed as warnings; a read with no package fails.
+Lists each installed package with its version: dpkg on the Debian family, and
+rpm on the other Linux families. A read in part keeps each package that it read
+and gives each the parts that failed as warnings; a read with no package fails.
 
 It sends `GET /api/node/{hostname}/package`, and needs the permission
 `package:read`.
@@ -98,12 +97,6 @@ An installed package, `go run package.go get`:
 resp, err := c.Package.Get(ctx, target, "curl")
 ```
 
-An installed formula, `go run package.go get-2`:
-
-```go
-resp, err := c.Package.Get(ctx, target, "jq")
-```
-
 ### Delete
 
 ```go
@@ -150,7 +143,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Description`  | `string`    | Its one-line summary.                                                                                                                                                                                                    |
 | `Error`        | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname`     | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Manager`      | `string`    | The package database that has it: dpkg, rpm or brew.                                                                                                                                                                     |
+| `Manager`      | `string`    | The package database that has it: dpkg or rpm.                                                                                                                                                                           |
 | `Name`         | `string`    | The package.                                                                                                                                                                                                             |
 | `Size`         | `int64`     | Its installed size in bytes.                                                                                                                                                                                             |
 | `Status`       | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |

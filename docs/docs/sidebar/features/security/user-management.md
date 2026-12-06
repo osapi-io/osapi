@@ -170,7 +170,6 @@ pages give the permission of each method.
 | OS Family | Read | Change  |
 | --------- | ---- | ------- |
 | Debian    | Yes  | Yes     |
-| Darwin    | Yes  | Skipped |
 | Linux     | Yes  | Skipped |
 
 On a platform that is not supported, a change returns `status: skipped`. It does

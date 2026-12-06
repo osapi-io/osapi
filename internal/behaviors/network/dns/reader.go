@@ -31,8 +31,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the resolvers through gohai: resolvectl and resolv.conf on
-// Linux, scutil on macOS. It does not set them: a platform with no writer
+// reader reads the resolvers through gohai: resolvectl and resolv.conf. It
+// does not set them: a platform with no writer
 // reports skipped.
 type reader struct {
 	src source.Sources

@@ -58,7 +58,7 @@
 //	Config(v)     declare settings, with v as their defaults
 //	Platform(p, build)
 //	              build the provider on platform p, from a host.Host: debian,
-//	              darwin, or linux for every Linux host without its own; on
+//	              suse, or linux for every Linux host without its own; on
 //	              a platform not declared, the methods report skipped
 //	Root(progs)   programs the providers run as root, through the broker
 //	Runs(progs)   programs they run as the agent; the agent warns if one is missing

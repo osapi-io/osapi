@@ -21,7 +21,7 @@ Run a command on target hosts. `osapi dsl behavior get --name command` and
 | API             | yes                           |
 | CLI             | yes                           |
 | Next            | no                            |
-| Platforms       | linux, darwin                 |
+| Platforms       | linux                         |
 | Root            | none                          |
 | Privileged      | none                          |
 | Root equivalent | no                            |

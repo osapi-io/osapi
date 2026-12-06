@@ -16,7 +16,7 @@ type TimezoneService struct {
 // Get is the operation GetNodeTimezone: get the timezone of the host.
 //
 // Reads the IANA name of the timezone and its offset from UTC now: the zone
-// that /etc/localtime links to, or /etc/timezone on Linux.
+// that /etc/localtime links to, or /etc/timezone.
 //
 // It sends GET /api/node/{hostname}/timezone, and needs the permission
 // timezone:read.

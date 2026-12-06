@@ -282,22 +282,6 @@ func (s *SystemdPublicTestSuite) TestIsRootEquivalent() {
 	}
 }
 
-func (s *SystemdPublicTestSuite) TestAgentUser() {
-	tests := []struct {
-		name     string
-		platform behavior.PlatformName
-		want     string
-	}{
-		{name: "when the platform is Linux", platform: behavior.PlatformDebian, want: "osapi"},
-		{name: "when the platform is macOS", platform: behavior.PlatformDarwin, want: "_osapi"},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, behavior.AgentUser(tc.platform))
-		})
-	}
-}
-
 func (s *SystemdPublicTestSuite) TestRootGroup() {
 	tests := []struct {
 		name  string
@@ -437,22 +421,6 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			name: "when a call runs as a user that is not a user name",
 			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("Chrony!")),
 			want: []string{`chronyc: the user "Chrony!" is not a user name`},
-		},
-		{
-			name: "when a call of each platform runs as a user, and the behavior runs on macOS",
-			b: rootBehavior(onDarwin,
-				behavior.Root("chronyc", "reload", "sources").As("_chrony")),
-			want: []string{
-				"chronyc: it runs as _chrony, but only a unit of systemd changes the user",
-			},
-		},
-		{
-			name: "when a call of macOS runs as a user",
-			b: rootBehavior(behavior.RootOnPlatform(behavior.PlatformDarwin,
-				"chronyc", "reload", "sources").As("_chrony")),
-			want: []string{
-				"chronyc: it runs as _chrony, but only a unit of systemd changes the user",
-			},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",

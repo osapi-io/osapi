@@ -31,23 +31,6 @@ func liveWriteScenarios() []scenario {
 			name: "a signal stops a process that a command started", writeOp: "PROCESS",
 			steps: []step{
 				{
-					name: "the target is Linux",
-					cli: []string{
-						"client",
-						"node",
-						"os",
-						"get",
-						"--target",
-						"{target}",
-						"--json",
-					},
-					skipIf: &check{
-						path: "results[0].os_info.distribution",
-						op:   "==",
-						want: "darwin",
-					},
-				},
-				{
 					name: "start a sleep in its own session",
 					cli: []string{
 						"client", "node", "command", "shell", "--target", "{target}", "--json",
@@ -157,23 +140,6 @@ func liveWriteScenarios() []scenario {
 			name: "a reboot of a lab VM brings its agent back on a new boot", writeOp: "POWER",
 			labOnly: true,
 			steps: []step{
-				{
-					name: "the target is a Linux VM",
-					cli: []string{
-						"client",
-						"node",
-						"os",
-						"get",
-						"--target",
-						"{target}",
-						"--json",
-					},
-					skipIf: &check{
-						path: "results[0].os_info.distribution",
-						op:   "==",
-						want: "darwin",
-					},
-				},
 				{
 					name: "read the boot ID",
 					cli: []string{

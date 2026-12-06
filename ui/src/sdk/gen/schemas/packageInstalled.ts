@@ -15,7 +15,7 @@ export interface PackageInstalled {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
-  /** The package database that has it: dpkg, rpm or brew */
+  /** The package database that has it: dpkg or rpm */
   manager?: string;
   /** The package */
   name?: string;

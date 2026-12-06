@@ -40,7 +40,7 @@ var localTypes = map[string]bool{
 }
 
 // reader reads the local filesystems with gohai's filesystem collector,
-// on Linux and on macOS, through the host's sources.
+// through the host's sources.
 type reader struct {
 	src source.Sources
 }

@@ -165,7 +165,7 @@ components:
           description: The metric; 0 when the kernel gives none
           type: integer
         proto:
-          description: Where the route came from, such as kernel, dhcp or static; empty on macOS
+          description: Where the route came from, such as kernel, dhcp or static
           type: string
         scope:
           description: The scope, such as link; empty for a global route
@@ -338,7 +338,7 @@ paths:
             name: osapi0
       x-osapi-method: delete
     get:
-      description: 'Reads the routes of the main table that go out of the interface: ip route on Linux, netstat on macOS. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.'
+      description: Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.
       operationId: GetNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -402,10 +402,6 @@ paths:
           input:
             hostname: web-01
             name: eth1
-        - doc: A Mac
-          input:
-            hostname: web-01
-            name: en0
       x-osapi-method: list
     post:
       description: 'Adds the route to the interface''s netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the route would go on each interface the match takes. It runs on the Debian family, and elsewhere, and in a container, reports skipped.'

@@ -27,14 +27,14 @@ func (s *TimezoneService) Get(
 Get the timezone of the host.
 
 Reads the IANA name of the timezone and its offset from UTC now: the zone that
-/etc/localtime links to, or /etc/timezone on Linux.
+/etc/localtime links to, or /etc/timezone.
 
 It sends `GET /api/node/{hostname}/timezone`, and needs the permission
 `timezone:read`.
 
 The examples of the method's definition:
 
-A Linux host on UTC, `go run timezone.go get`:
+A host on UTC, `go run timezone.go get`:
 
 ```go
 resp, err := c.Timezone.Get(ctx, target)

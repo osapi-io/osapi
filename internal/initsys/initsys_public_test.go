@@ -40,9 +40,8 @@ func TestInitsysPublicTestSuite(t *testing.T) {
 }
 
 var svc = initsys.Service{
-	Name: "osapi-app", Label: "io.osapi.app", Description: "osapi app",
+	Name: "osapi-app", Description: "osapi app",
 	Args:   []string{"/usr/local/bin/app", "--name", "a&b<c>"},
-	Log:    "/var/log/app.log",
 	Header: []string{"Written by a test."},
 }
 
@@ -269,39 +268,6 @@ func (s *InitsysPublicTestSuite) TestNotify() {
 	})
 }
 
-func (s *InitsysPublicTestSuite) TestLaunchd() {
-	s.Equal("/Library/LaunchDaemons/io.osapi.app.plist", initsys.LaunchdPath("io.osapi.app"))
-	plist := string(initsys.LaunchdPlist(svc))
-	s.Contains(plist, "<!-- Written by a test. -->\n<plist")
-	s.Contains(plist, "<string>io.osapi.app</string>")
-	s.Contains(plist, "<string>a&amp;b&lt;c&gt;</string>", "an argument is XML-escaped")
-	s.Contains(plist, "<key>StandardOutPath</key>\n  <string>/var/log/app.log</string>")
-	s.Contains(plist, "<key>KeepAlive</key>\n  <true/>")
-
-	s.NotContains(plist, "UserName")
-
-	noLog := svc
-	noLog.Log = ""
-	s.NotContains(string(initsys.LaunchdPlist(noLog)), "StandardOutPath")
-
-	asUser := svc
-	asUser.User, asUser.Group = "_osapi", "_osapi"
-	owned := string(initsys.LaunchdPlist(asUser))
-	s.Contains(owned, "<key>UserName</key>\n  <string>_osapi</string>")
-	s.Contains(owned, "<key>GroupName</key>\n  <string>_osapi</string>")
-
-	s.Equal(
-		[][]string{
-			{"launchctl", "bootstrap", "system", "/Library/LaunchDaemons/io.osapi.app.plist"},
-		},
-		initsys.LaunchdLoad("io.osapi.app"),
-	)
-	s.Equal(
-		[][]string{{"launchctl", "bootout", "system/io.osapi.app"}},
-		initsys.LaunchdUnload("io.osapi.app"),
-	)
-}
-
 func (s *InitsysPublicTestSuite) TestBrokerSocket() {
 	tests := []struct {
 		name string
@@ -354,40 +320,6 @@ func (s *InitsysPublicTestSuite) TestBrokerService() {
 			}
 			for _, w := range tc.wantNot {
 				s.NotContains(got, w)
-			}
-		})
-	}
-}
-
-func (s *InitsysPublicTestSuite) TestBrokerPlist() {
-	tests := []struct {
-		name string
-		bin  string
-		path string
-		gid  int
-		want []string
-	}{
-		{
-			name: "when the plist is written, launchd listens for the broker",
-			bin:  "/usr/local/bin/o&sapi",
-			path: "/var/run/osapi/privileged.sock",
-			gid:  201,
-			want: []string{
-				"<!-- Written by a test. -->\n<plist",
-				"<string>io.osapi.privileged</string>",
-				"<string>/usr/local/bin/o&amp;sapi</string>",
-				"<key>SockPathName</key>\n      <string>/var/run/osapi/privileged.sock</string>",
-				"<key>SockPathMode</key>\n      <integer>432</integer>",
-				"<key>SockPathGroup</key>\n      <integer>201</integer>",
-				"<key>StandardErrorPath</key>\n  <string>/var/log/osapi-privileged.log</string>",
-			},
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			got := string(initsys.BrokerPlist(tc.bin, tc.path, tc.gid, svc.Header))
-			for _, w := range tc.want {
-				s.Contains(got, w)
 			}
 		})
 	}

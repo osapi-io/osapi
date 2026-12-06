@@ -22,10 +22,10 @@ For interface and route management details, see
 [dns behavior](../../reference/behaviors/networking/dns/dns.md). A query reads
 the servers and the search domains of an interface through gohai on every
 platform: `resolvectl` on Linux, `resolv.conf` on a host that has no resolvers
-per interface, such as a container, and `scutil` on macOS. An update writes a
-Netplan file of the interface's own, `/etc/netplan/osapi-dns-<interface>.yaml`,
-on the Debian family. It validates the file with `netplan generate` on a copy of
-the config, and applies it as a pending change that the controller confirms
+per interface, such as a container. An update writes a Netplan file of the
+interface's own, `/etc/netplan/osapi-dns-<interface>.yaml`, on the Debian
+family. It validates the file with `netplan generate` on a copy of the config,
+and applies it as a pending change that the controller confirms
 ([pending changes](network-interface-management.md#a-change-is-pending-until-the-controller-confirms-it)).
 Thus DNS changes stay after a reboot, and the resolvers of each interface are
 separate. An update or a delete reports skipped in a container and on other

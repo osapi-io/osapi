@@ -34,7 +34,7 @@ import (
 )
 
 // reader reads the groups through gohai's users collector, which reads
-// /etc/group on Linux and on macOS. It changes nothing.
+// /etc/group. It changes nothing.
 type reader struct {
 	src source.Sources
 }

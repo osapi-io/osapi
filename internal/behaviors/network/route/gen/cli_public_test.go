@@ -42,15 +42,6 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Mac\" is run",
-			args: []string{"node", "interface", "route", "list", "--target", "server1", "--name", "en0"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/interface/en0/route",
-				Body:   "",
-			},
-		},
-		{
 			name: "when the example \"A route\" is run",
 			args: []string{"node", "interface", "route", "create", "--target", "server1", "--name", "osapi0", "--destination", "198.51.100.0/24", "--via", "192.0.2.1"},
 			want: commandtest.Request{

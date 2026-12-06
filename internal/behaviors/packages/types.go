@@ -44,11 +44,11 @@ type Installed struct {
 	Name         string `json:"name"                   doc:"The package"`
 	Version      string `json:"version"                doc:"The installed version"`
 	Architecture string `json:"architecture,omitempty" doc:"The architecture it is built for, such as amd64"`
-	Manager      string `json:"manager"                doc:"The package database that has it: dpkg, rpm or brew"`
+	Manager      string `json:"manager"                doc:"The package database that has it: dpkg or rpm"`
 	Description  string `json:"description,omitempty"  doc:"Its one-line summary"`
-	Size         int64  `json:"size,omitempty"         doc:"Its installed size in bytes"                         render:"bytes"`
+	Size         int64  `json:"size,omitempty"         doc:"Its installed size in bytes"                     render:"bytes"`
 	// Warnings are the parts of the read that failed, when gohai read
-	// the packages in part, such as a brew list that brew refused.
+	// the packages in part.
 	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 

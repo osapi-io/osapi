@@ -33,7 +33,7 @@ var sampleCatalog = Response{
 		Title:     "Hostname",
 		Area:      "node",
 		Doc:       "The hostname of a host.",
-		Platforms: []string{"debian", "darwin"},
+		Platforms: []string{"debian", "linux"},
 		Uses:      []string{},
 		UsedBy:    []string{},
 		Methods: []Method{{
@@ -43,8 +43,8 @@ var sampleCatalog = Response{
 			HTTPMethod: "GET",
 			Path:       "/api/node/{hostname}/hostname",
 			Permission: types.PermHostnameRead,
-			Platforms:  []string{"debian", "darwin"},
-			RunsOn:     []string{"debian", "darwin"},
+			Platforms:  []string{"debian", "linux"},
+			RunsOn:     []string{"debian", "linux"},
 			Input:      "GetInput {}",
 			Output:     "GetOutput { hostname }",
 			Fields:     []Field{},
@@ -67,5 +67,5 @@ var sampleCatalog = Response{
 	},
 	StatusTones:  map[string]string{"ok": "ok", "failed": "err"},
 	CountTones:   map[string]string{"failed": "err"},
-	HostFamilies: []string{"debian", "darwin"},
+	HostFamilies: []string{"debian", "rhel"},
 }

@@ -133,7 +133,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			cfg:  func() config.Config { return agentConfig(s.T()) },
 		},
 		{
-			name: "when the host is macOS makes the agent",
+			name: "when the host is macOS, the agent does not start",
 			cfg:  func() config.Config { return agentConfig(s.T()) },
 			setup: func() {
 				agent.SetPlatformFns(
@@ -141,6 +141,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 					func() bool { return false },
 				)
 			},
+			wantErr: "the agent runs on Linux only",
 		},
 		{
 			name: "when the Object Store does not open makes the agent without it",

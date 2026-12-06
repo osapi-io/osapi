@@ -152,15 +152,6 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			wantFatal: map[string]string{"capabilities": "read "},
 		},
 		{
-			name:     "when the platform is darwin, no capability is checked",
-			platform: "darwin",
-			username: "_osapi",
-			noStatus: true,
-			wantOK:   true,
-			wantPass: []string{"groups"},
-			wantNone: []string{"capabilities", "CapPrm"},
-		},
-		{
 			name:     "when the agent is in a root group, it fails, and an undeclared group warns",
 			username: "osapi",
 			status:   clean,

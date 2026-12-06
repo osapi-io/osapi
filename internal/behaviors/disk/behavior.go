@@ -34,20 +34,16 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Hardware),
 	behavior.CLI,
-	// gohai reads /proc/mounts, df, lsblk and zfs on Linux, and mount and df
-	// on macOS.
+	// gohai reads /proc/mounts, df, lsblk and zfs.
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Runs("df"),
-	behavior.RunsOnPlatform(behavior.PlatformLinux, "lsblk"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "mount"),
+	behavior.Runs("lsblk"),
 	behavior.RunsIfPresent("zfs"),
 	behavior.Read("get", Get).
 		Describe("Get the disk usage of the host").
 		Explain("Reads the size, the used space and the free space of each local "+
-			"filesystem, in bytes: the mounts of /proc/mounts on Linux and of mount on "+
-			"macOS, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, "+
-			"f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special "+
+			"filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. "+
+			"Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special "+
 			"filesystems are left out. A device that is mounted at more than one path, "+
 			"such as a btrfs filesystem with a subvolume at / and at /home, is one disk, "+
 			"at its shortest path. A read in part, such as a btrfs allocation that the "+

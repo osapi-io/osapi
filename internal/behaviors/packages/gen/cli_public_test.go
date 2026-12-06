@@ -42,29 +42,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Mac\" is run",
-			args: []string{"node", "package", "list", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/package",
-				Body:   "",
-			},
-		},
-		{
 			name: "when the example \"An installed package\" is run",
 			args: []string{"node", "package", "get", "--target", "server1", "--name", "curl"},
 			want: commandtest.Request{
 				Method: "GET",
 				Path:   "/api/node/server1/package/curl",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"An installed formula\" is run",
-			args: []string{"node", "package", "get", "--target", "server1", "--name", "jq"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/package/jq",
 				Body:   "",
 			},
 		},

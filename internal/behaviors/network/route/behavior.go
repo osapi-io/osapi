@@ -65,22 +65,6 @@ var eth0Routes = []Entry{
 	},
 }
 
-// The host of the Mac examples.
-var darwinHost = []behavior.HostOption{
-	behavior.OnPlatform(behavior.PlatformDarwin),
-	behavior.Prints("ifconfig -a -v",
-		"en0: flags=8863<UP,BROADCAST,RUNNING,MULTICAST> mtu 1500 index 14\n"+
-			"\tinet 192.168.0.40 netmask 0xffffff00 broadcast 192.168.0.255\n"),
-	behavior.Prints("netstat -rn", "Routing tables\n\nInternet:\n"+
-		"Destination        Gateway            Flags               Netif Expire\n"+
-		"default            192.168.0.1        UGScg                 en0\n"),
-}
-
-// en0Routes is the routes of en0 on darwinHost.
-var en0Routes = []Entry{
-	{Destination: "default", Gateway: "192.168.0.1", Interface: "en0", Family: "inet"},
-}
-
 // osapi0 is the interface of the write examples, and the routes osapi writes
 // for it. The integration tests run the examples on a live host, with osapi0
 // a dummy interface, so a route goes only to documentation addresses.
@@ -171,7 +155,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Of(iface.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
 	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
 	behavior.UsesCalls(
@@ -182,14 +165,13 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-stop",
 		"check",
 	),
-	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ifconfig", "netstat"),
+	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(netplan.Dir+"/osapi-*-routes.yaml"),
 	behavior.Read("list", List).
 		Describe("List the routes of an interface").
-		Explain("Reads the routes of the main table that go out of the interface: ip route "+
-			"on Linux, netstat on macOS. proto says where a route came from, such as dhcp, "+
+		Explain("Reads the routes of the main table that go out of the interface, with ip "+
+			"route. proto says where a route came from, such as dhcp, "+
 			"kernel or static. An interface with no routes has none; one the host does not "+
 			"have is not found.").
 		Example("An interface with routes", ListInput{Name: "eth0"}, eth0Routes,
@@ -201,8 +183,6 @@ var Behavior = behavior.Register(behavior.Define(
 					"a second interface with no routes, which a real host may not have",
 				),
 			)...).
-		Example("A Mac", ListInput{Name: "en0"}, en0Routes,
-			append(slices.Clone(darwinHost), behavior.Live("name", behavior.FactInterface))...).
 		Fails("An interface the host does not have", ListInput{Name: "eth9"}, "not found",
 			linuxHost...).
 		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "Name"),

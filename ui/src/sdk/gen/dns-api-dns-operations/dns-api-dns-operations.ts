@@ -160,7 +160,7 @@ export const getGetNodeDnsByKeyUrl = (hostname: string,
 }
 
 /**
- * Reads the servers and the search domains of the interface: resolvectl on Linux, with resolv.conf on a host that has no resolvers per interface, such as a container, and scutil on macOS.
+ * Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container.
  * @summary Get the DNS resolvers of an interface
  */
 export const getNodeDnsByKey = async (hostname: string,

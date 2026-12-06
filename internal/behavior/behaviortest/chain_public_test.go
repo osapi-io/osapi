@@ -105,8 +105,8 @@ func caller(
 		),
 		behavior.Read("get", callerGet).
 			Example("A text", echoIn{Text: "hi"}, echoOut{Text: "hi"}).
-			Example("Not on this platform", echoIn{Text: "mac"}, echoOut{Text: "mac"},
-				behavior.OnPlatform(behavior.PlatformDarwin)).
+			Example("Not on this platform", echoIn{Text: "suse"}, echoOut{Text: "suse"},
+				behavior.OnPlatform(behavior.PlatformSUSE)).
 			Example("An example the fake host cannot set up", echoIn{Text: "x"}, echoOut{Text: "x"},
 				behavior.After(42)),
 	}, opts...)...)

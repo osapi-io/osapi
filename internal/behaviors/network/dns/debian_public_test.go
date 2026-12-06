@@ -81,11 +81,11 @@ func (s *DebianPublicTestSuite) TestNetplanReadFails() {
 }
 
 func (s *DebianPublicTestSuite) TestReaderWritesAreUnsupported() {
-	p, err := dns.ExportNewReader(host.Host{Platform: behavior.PlatformDarwin})
+	p, err := dns.ExportNewReader(host.Host{Platform: "fedora"})
 	s.Require().NoError(err)
 	_, err = p.Set(context.Background(), dns.UpdateInput{})
 	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Remove(context.Background(), "en0")
+	_, err = p.Remove(context.Background(), "eth0")
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }
 

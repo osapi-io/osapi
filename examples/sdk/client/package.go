@@ -32,7 +32,6 @@ var examples = []struct {
 	{"list", "A Debian host", runList},
 	{"create", "Install a package", runCreate},
 	{"get", "An installed package", runGet},
-	{"get-2", "An installed formula", runGet2},
 	{"delete", "Remove a package", runDelete},
 }
 
@@ -71,20 +70,6 @@ func runGet(
 	target string,
 ) error {
 	resp, err := c.Package.Get(ctx, target, "curl")
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runGet2 runs the example get-2: an installed formula.
-func runGet2(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.Package.Get(ctx, target, "jq")
 	if err != nil {
 		return err
 	}

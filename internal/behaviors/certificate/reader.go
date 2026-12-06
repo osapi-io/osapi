@@ -32,14 +32,13 @@ import (
 )
 
 // reader reads the certificate authorities through gohai's ca_certificates
-// collector: each family's own directories on Linux, and the system
-// keychains on macOS. It changes nothing.
+// collector, from each family's own directories. It changes nothing.
 type reader struct {
 	src source.Sources
 }
 
-// newReader is the provider on macOS, where osapi does not change the trust
-// store.
+// newReader is the provider where osapi does not change the trust store:
+// Alpine, and an agent with no file state store or no object store.
 func newReader(
 	h host.Host,
 ) (Provider, error) {

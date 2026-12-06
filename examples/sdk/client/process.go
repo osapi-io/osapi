@@ -30,12 +30,12 @@ var examples = []struct {
 	doc  string
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
-	{"list", "A Linux host that runs sleep", runList},
-	{"get", "A process of a Linux host", runGet},
+	{"list", "A host that runs sleep", runList},
+	{"get", "A process of the host", runGet},
 	{"signal", "Stop a process", runSignal},
 }
 
-// runList runs the example list: a Linux host that runs sleep.
+// runList runs the example list: a host that runs sleep.
 func runList(
 	ctx context.Context,
 	c *client.Client,
@@ -49,7 +49,7 @@ func runList(
 	return show(resp.Data)
 }
 
-// runGet runs the example get: a process of a Linux host.
+// runGet runs the example get: a process of the host.
 func runGet(
 	ctx context.Context,
 	c *client.Client,

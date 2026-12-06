@@ -261,10 +261,8 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					if ex.NotLive != "" {
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
 					}
-					// An example of another platform, such as a plist on a
-					// Mac, sets up a host that this one is not: on Linux its
-					// After deploys a plist as a unit, which breaks the
-					// systemd examples after it (osapi-io/osapi#1545).
+					// An example of another platform sets up a host that
+					// this one is not (osapi-io/osapi#1545).
 					if platform := s.platform(); !runsOn(ex, platform) {
 						s.T().
 							Skipf("an example of %v, and the target is %s", ex.Platforms, platform)
@@ -475,7 +473,7 @@ func hasEach(
 }
 
 // platform is the platform of the target, as gohai's family.Detect names
-// it, such as debian or darwin: the os_info.family of the agent that the
+// it, such as debian or suse: the os_info.family of the agent that the
 // suite targets.
 func (s *BehaviorSmokeSuite) platform() behavior.PlatformName {
 	if s.family != "" {
@@ -505,13 +503,12 @@ func (s *BehaviorSmokeSuite) platform() behavior.PlatformName {
 }
 
 // runsOn reports whether ex runs on a host of platform: an example of no
-// platform runs on each, and one of PlatformLinux on each but macOS.
+// platform runs on each, and one of PlatformLinux on each.
 func runsOn(
 	ex behavior.Example,
 	platform behavior.PlatformName,
 ) bool {
-	return ex.RunsOn(platform) ||
-		platform != behavior.PlatformDarwin && ex.RunsOn(behavior.PlatformLinux)
+	return ex.RunsOn(platform) || ex.RunsOn(behavior.PlatformLinux)
 }
 
 // refreshIndex refreshes the package index of the target, as a person does

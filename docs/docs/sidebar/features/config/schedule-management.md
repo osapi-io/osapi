@@ -183,7 +183,6 @@ management API after you remove the scheduled entry.
 | OS family | List, Get | Create, Update, Delete |
 | --------- | --------- | ---------------------- |
 | Debian    | Full      | Full                   |
-| Darwin    | Skipped   | Skipped                |
 
 On a platform that is not supported, schedule operations return
 `status: skipped`. They do not fail. Refer to

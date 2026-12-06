@@ -73,7 +73,7 @@ func TestAPIPublicTestSuite(
 func (s *APIPublicTestSuite) TestList() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"A Linux host that runs sleep\" is sent, the host's result is returned",
+			Name: "when the example \"A host that runs sleep\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/process",
@@ -89,7 +89,7 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"start_time":"2026-01-02T02:55:45Z","state":"sleep","status":"ok","user":"alice"}]}`,
 		},
 		{
-			Name: "when the example \"A Linux host that runs sleep\" is broadcast, every host's result is returned",
+			Name: "when the example \"A host that runs sleep\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/process",
@@ -105,40 +105,6 @@ func (s *APIPublicTestSuite) TestList() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"start_time":"2026-01-02T02:55:45Z","state":"sleep","status":"ok","user":"alice"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac that runs sleep\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/process",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"process.list",
-				process.ListInput{},
-				servertest.Completed("server1", `[{"pid":1234,"name":"sleep","user":"alice","state":"sleep","cpu_percent":5,"mem_percent":1,"mem_rss":20971520,"command":"sleep 300"}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"state":"sleep","status":"ok","user":"alice"}]}`,
-		},
-		{
-			Name: "when the example \"A Mac that runs sleep\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/process",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"process.list",
-				process.ListInput{},
-				servertest.Completed("server1", `[{"pid":1234,"name":"sleep","user":"alice","state":"sleep","cpu_percent":5,"mem_percent":1,"mem_rss":20971520,"command":"sleep 300"}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"state":"sleep","status":"ok","user":"alice"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
@@ -289,7 +255,7 @@ func (s *APIPublicTestSuite) TestListRBACHTTP() {
 func (s *APIPublicTestSuite) TestGet() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"A process of a Linux host\" is sent, the host's result is returned",
+			Name: "when the example \"A process of the host\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/process/1234",
@@ -305,7 +271,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"start_time":"2026-01-02T02:55:45Z","state":"sleep","status":"ok","user":"alice"}]}`,
 		},
 		{
-			Name: "when the example \"A process of a Linux host\" is broadcast, every host's result is returned",
+			Name: "when the example \"A process of the host\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/process/1234",
@@ -321,40 +287,6 @@ func (s *APIPublicTestSuite) TestGet() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"start_time":"2026-01-02T02:55:45Z","state":"sleep","status":"ok","user":"alice"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A process of a Mac\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/process/1234",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"process.get",
-				process.GetInput{PID: 1234},
-				servertest.Completed("server1", `{"pid":1234,"name":"sleep","user":"alice","state":"sleep","cpu_percent":5,"mem_percent":1,"mem_rss":20971520,"command":"sleep 300"}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"state":"sleep","status":"ok","user":"alice"}]}`,
-		},
-		{
-			Name: "when the example \"A process of a Mac\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/process/1234",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"process.get",
-				process.GetInput{PID: 1234},
-				servertest.Completed("server1", `{"pid":1234,"name":"sleep","user":"alice","state":"sleep","cpu_percent":5,"mem_percent":1,"mem_rss":20971520,"command":"sleep 300"}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"command":"sleep 300","cpu_percent":5,"hostname":"server1","mem_percent":1,"mem_rss":20971520,"name":"sleep","pid":1234,"state":"sleep","status":"ok","user":"alice"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",

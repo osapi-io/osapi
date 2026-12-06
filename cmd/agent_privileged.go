@@ -47,9 +47,9 @@ import (
 // install.
 const brokerTimeout = 30 * time.Minute
 
-// agentPrivilegedServeCmd is the root broker: systemd or launchd starts it
-// as root for each connection to its socket, with the connection as its
-// standard input and output. It reads no config file and no environment.
+// agentPrivilegedServeCmd is the root broker: systemd starts it as root
+// for each connection to its socket, with the connection as its standard
+// input and output. It reads no config file and no environment.
 var agentPrivilegedServeCmd = &cobra.Command{
 	Use:    "serve",
 	Short:  "Answer one request of the agent on the socket of the root broker",
@@ -61,7 +61,7 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("the peer of the socket: %w", err)
 		}
-		agent, err := user.Lookup(behavior.AgentUser(platform))
+		agent, err := user.Lookup(behavior.AgentUser)
 		if err != nil {
 			return fmt.Errorf("the user of the agent: %w", err)
 		}
@@ -78,13 +78,10 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
 		defer cancel()
-		// On Linux, each call and step runs in a transient unit, whose
-		// streams are files in the runtime directory of the broker.
-		run := privileged.Runner(privileged.RunCommand)
-		if platform != behavior.PlatformDarwin {
-			run = privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
-				privileged.StopUnit(privileged.RunCommand, privileged.Record))
-		}
+		// Each call and step runs in a transient unit, whose streams are
+		// files in the runtime directory of the broker.
+		run := privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
+			privileged.StopUnit(privileged.RunCommand, privileged.Record))
 		s := &privileged.Server{
 			Platform:    platform,
 			AgentUID:    uint32(uid),

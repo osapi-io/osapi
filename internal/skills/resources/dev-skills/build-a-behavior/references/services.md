@@ -10,9 +10,9 @@ cannot test it.
 In tests, no real program runs. The filesystem of the fake host is in memory.
 Its command runner is a generated mock. The mock records each command line and
 gives the output that the example declares. Thus a behavior for Debian that runs
-`dpkg-query` and writes `/etc` gets tests on macOS and in CI, where neither
-exists. Only CI runs the real commands: its `Integration` step runs the write
-examples as root on a throwaway Linux runner.
+`dpkg-query` and writes `/etc` gets tests on a development host and in CI, where
+neither exists. Only CI runs the real commands: its `Integration` step runs the
+write examples as root on a throwaway Linux runner.
 
 `osapi dsl behavior spec get` lists each service of the host under "The host a
 provider gets", and a test fails when a service has no entry there.

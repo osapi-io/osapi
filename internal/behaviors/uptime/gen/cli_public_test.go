@@ -33,7 +33,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A Linux host whose boot time the agent cannot read\" is run",
+			name: "when the example \"A host whose boot time the agent cannot read\" is run",
 			args: []string{"node", "uptime", "get", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",

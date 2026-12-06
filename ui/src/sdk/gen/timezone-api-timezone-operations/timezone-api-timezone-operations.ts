@@ -86,7 +86,7 @@ export const getGetNodeTimezoneUrl = (hostname: string,) => {
 }
 
 /**
- * Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone on Linux.
+ * Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.
  * @summary Get the timezone of the host
  */
 export const getNodeTimezone = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeTimezoneResponse> => {

@@ -96,7 +96,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","seconds":93900,"status":"ok","uptime":"1 day, 2 hours, 5 minutes"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A Linux host whose boot time the agent cannot read\" is sent, the host's result is returned",
+			Name: "when the example \"A host whose boot time the agent cannot read\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/uptime",
@@ -112,7 +112,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","seconds":93900,"status":"ok","uptime":"1 day, 2 hours, 5 minutes","warnings":["read /proc/stat: read /proc/stat: is a directory"]}]}`,
 		},
 		{
-			Name: "when the example \"A Linux host whose boot time the agent cannot read\" is broadcast, every host's result is returned",
+			Name: "when the example \"A host whose boot time the agent cannot read\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/uptime",

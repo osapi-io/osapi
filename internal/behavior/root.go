@@ -289,8 +289,7 @@ func (c *RootCall) Relaxes(
 // As runs the program as user, not as root, such as chronyc as the user of
 // chrony, which may send commands to chronyd. The broker starts the call,
 // and its transient unit runs the program as user with no capability.
-// Prefer it to a capability that opens each file of root. Only a unit of
-// systemd can change the user, so a call of macOS cannot use it.
+// Prefer it to a capability that opens each file of root.
 func (c *RootCall) As(
 	user string,
 ) *RootCall {
