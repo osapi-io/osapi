@@ -69,15 +69,20 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Platform(behavior.PlatformDarwin, newDarwin),
-	behavior.Runs("ping"),
-	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ping6"),
+	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ping", "ping6"),
+	// On Linux, ping needs a raw socket, which the agent does not have.
+	// The address is an IP address only: the input refuses a name.
+	behavior.RootOnPlatform(behavior.PlatformLinux, "ping", "-n", "-c", "3", "-W", "2",
+		behavior.Class("[0-9a-fA-F.:]", 2, 45)).Needs("CAP_NET_RAW"),
 	behavior.Action("ping", Ping).
 		ReadsNothing("a ping changes nothing on the host: its result is what the call answers").
+		NotAdminOnly("root runs only ping with three packets to an IP address, with "+
+			"CAP_NET_RAW only, and the ping changes nothing on the host").
 		Describe("Ping an address from the host").
 		Explain("Sends three ICMP echo requests from the host and reports how many came "+
 			"back, and their round-trip times. A host that does not answer is 100% loss, "+
 			"not an error. It changes nothing, so it reports changed: false. On Linux "+
-			"the agent pings without root when net.ipv4.ping_group_range admits its group.").
+			"ping runs as root through the broker, with CAP_NET_RAW only.").
 		Example("A host that answers", PingInput{Address: "127.0.0.1"},
 			PingResult{
 				PacketsSent: 3, PacketsReceived: 3,

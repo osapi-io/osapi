@@ -22,7 +22,9 @@ package image_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	osexec "os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -42,7 +44,7 @@ type HostPublicTestSuite struct {
 func (s *HostPublicTestSuite) TestProvider() {
 	ctx := context.Background()
 	boom := errors.New("boom")
-	inspect := []string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", "alpine"}
+	inspect := []string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", "--", "alpine"}
 
 	s.Run("a host whose docker does not answer is skipped", func() {
 		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
@@ -68,27 +70,130 @@ func (s *HostPublicTestSuite) TestProvider() {
 	})
 	s.Run("a pull that fails is the error", func() {
 		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		behaviortest.ReadsThroughRunCmd(m)
-		m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", inspect).
+		m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).
 			Return("Error: No such image: alpine\n", boom)
 		m.EXPECT().
-			RunPrivilegedCmd(gomock.Any(), "docker", []string{"pull", "alpine"}).
+			RunCmd(gomock.Any(), "docker", []string{"pull", "--", "alpine"}).
 			Return("denied", boom)
-		p, _ := image.NewCLI(host.Host{Exec: m})
-		_, err := p.Pull(ctx, "alpine")
+		_, err := s.throughSteps(m).Pull(ctx, "alpine")
 		s.ErrorIs(err, boom)
+		s.ErrorContains(err, "docker pull alpine")
 	})
 	s.Run("delete with force runs docker rmi -f, and its failure is the error", func() {
 		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		behaviortest.ReadsThroughRunCmd(m)
-		m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", inspect).Return("sha256:x 1\n", nil)
+		m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).Return("sha256:x 1\n", nil)
 		m.EXPECT().
-			RunPrivilegedCmd(gomock.Any(), "docker", []string{"rmi", "-f", "alpine"}).
+			RunCmd(gomock.Any(), "docker", []string{"rmi", "-f", "--", "alpine"}).
 			Return("in use", boom)
-		p, _ := image.NewCLI(host.Host{Exec: m})
-		_, err := p.Delete(ctx, "alpine", true)
+		_, err := s.throughSteps(m).Delete(ctx, "alpine", true)
 		s.ErrorIs(err, boom)
 	})
+	s.Run("with no escalator, a write is the error of the escalation", func() {
+		p, _ := image.NewCLI(host.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))})
+		_, err := p.Pull(ctx, "alpine")
+		s.ErrorIs(err, host.ErrNoEscalator)
+	})
+}
+
+// throughSteps is the provider of an agent whose escalator runs each step
+// of image on a host whose commands, as root, are root.
+func (s *HostPublicTestSuite) throughSteps(
+	root *hostmocks.MockExec,
+) image.Provider {
+	esc := hostmocks.NewMockEscalator(gomock.NewController(s.T()))
+	esc.EXPECT().Escalate(gomock.Any(), image.Name, gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, _ string, step string, in any) ([]byte, error) {
+			out, err := image.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+			if err != nil {
+				return nil, err
+			}
+
+			return json.Marshal(out)
+		}).AnyTimes()
+	p, err := image.NewCLI(host.Host{Escalator: esc})
+	s.Require().NoError(err)
+
+	return p
+}
+
+// TestReadStep: the agent reads the images through the read step, as root.
+func (s *HostPublicTestSuite) TestReadStep() {
+	ctx := context.Background()
+	provider := func(version error, escErr error) image.Provider {
+		ctrl := gomock.NewController(s.T())
+		root := hostmocks.NewMockExec(ctrl)
+		root.EXPECT().RunReadCmd(gomock.Any(), "docker", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
+				if args[0] == "version" {
+					return []byte("29\n"), version
+				}
+				if args[0] == "images" {
+					return []byte(`{"Repository":"alpine","Tag":"3"}` + "\n"), nil
+				}
+
+				return nil, nil
+			}).AnyTimes()
+		esc := hostmocks.NewMockEscalator(ctrl)
+		esc.EXPECT().Escalate(gomock.Any(), image.Name, "images", gomock.Any()).
+			DoAndReturn(func(ctx context.Context, _ string, step string, in any) ([]byte, error) {
+				if escErr != nil {
+					return nil, escErr
+				}
+				out, err := image.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+				s.Require().NoError(err)
+
+				return json.Marshal(out)
+			})
+		p, err := image.NewCLI(host.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc})
+		s.Require().NoError(err)
+
+		return p
+	}
+	tests := []struct {
+		name    string
+		version error
+		escErr  error
+		want    []image.Entry
+		wantIs  error
+		wantErr string
+	}{
+		{
+			name: "when the step reads the images as root",
+			want: []image.Entry{{Repository: "alpine", Tag: "3"}},
+		},
+		{
+			name:    "when docker does not answer, it is skipped with the reason",
+			version: errors.New("no daemon"),
+			wantIs:  behavior.ErrUnsupported,
+			wantErr: "no daemon",
+		},
+		{
+			name:    "when the host has no docker command, it is skipped",
+			version: osexec.ErrNotFound,
+			wantIs:  behavior.ErrUnsupported,
+		},
+		{
+			name:    "when the escalation fails, it is the error",
+			escErr:  errors.New("refused"),
+			wantErr: "refused",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := provider(tc.version, tc.escErr).List(ctx)
+			if tc.wantIs != nil {
+				s.ErrorIs(err, tc.wantIs)
+			}
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			}
+			if tc.wantIs != nil || tc.wantErr != "" {
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
 }
 
 // TestDockerFails: an inspect that fails for a reason other than an image
@@ -98,7 +203,7 @@ func (s *HostPublicTestSuite) TestProvider() {
 func (s *HostPublicTestSuite) TestDockerFails() {
 	ctx := context.Background()
 	down := errors.New("exit status 1")
-	inspect := []string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", "alpine"}
+	inspect := []string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", "--", "alpine"}
 	daemon := "Cannot connect to the Docker daemon at unix:///var/run/docker.sock.\n"
 	tests := []struct {
 		name string
@@ -129,7 +234,7 @@ func (s *HostPublicTestSuite) TestDockerFails() {
 				return err
 			},
 			more: func(m *hostmocks.MockExec) {
-				m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", []string{"pull", "alpine"}).
+				m.EXPECT().RunCmd(gomock.Any(), "docker", []string{"pull", "--", "alpine"}).
 					Return("", nil)
 			},
 		},
@@ -137,17 +242,15 @@ func (s *HostPublicTestSuite) TestDockerFails() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			behaviortest.ReadsThroughRunCmd(m)
 			if tc.more != nil {
 				// The first inspect finds no image; the one after the pull fails.
-				m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", inspect).
+				m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).
 					Return("Error: No such image: alpine\n", down)
 				tc.more(m)
 			}
-			m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", inspect).Return(daemon, down)
-			p, _ := image.NewCLI(host.Host{Exec: m})
+			m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).Return(daemon, down)
 
-			err := tc.call(p)
+			err := tc.call(s.throughSteps(m))
 			s.ErrorIs(err, down)
 			s.ErrorContains(err, "Cannot connect to the Docker daemon")
 		})

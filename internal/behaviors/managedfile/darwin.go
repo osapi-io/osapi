@@ -25,12 +25,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// bsdStat are the arguments of the BSD stat of macOS that print
-// owner:group. It has no -c.
-var bsdStat = []string{"-f", "%Su:%Sg"}
-
-// newDarwin is the provider on macOS: the Linux one, with BSD stat. It
-// needs the file state store, and declines a host without one.
+// newDarwin is the provider on macOS: the Linux one. It needs the file
+// state store, and declines a host without one.
 func newDarwin(
 	h host.Host,
 ) (Provider, error) {
@@ -44,6 +40,7 @@ func newDarwin(
 		bucket:   h.FileStateBucket,
 		exec:     h.Exec,
 		hostname: h.Hostname,
-		stat:     bsdStat,
+		h:        h,
+		owner:    Name,
 	}, nil
 }

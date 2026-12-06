@@ -52,7 +52,11 @@ func newDebian(
 	if h.Container {
 		return nil, behavior.ErrUnsupported
 	}
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	files := managedfile.Through(
+		host.Require[managedfile.Provider](h, managedfile.Behavior),
+		h,
+		"ntp",
+	)
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}

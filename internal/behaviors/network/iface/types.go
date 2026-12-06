@@ -70,6 +70,9 @@ type Entry struct {
 	Addresses []string `json:"addresses" doc:"Each of its addresses, in CIDR notation"`
 	DHCP4     bool     `json:"dhcp4"     doc:"Whether DHCP gave it an IPv4 address: a route of it has proto dhcp"`
 	Primary   bool     `json:"primary"   doc:"Whether it has the default route"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the network in part, such as a command that the agent cannot run.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is an interface after a write or a removal.

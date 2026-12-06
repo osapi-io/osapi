@@ -75,15 +75,17 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Of(user.Behavior),
 	behavior.Requires(user.Behavior),
+	behavior.UsesSteps(user.Behavior, "password"),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Write("update", Update).
 		ReadsNothing("no read shows a password or its hash: the host keeps them, and osapi never reads them back").
 		AdminOnly().
-		Sudo("chpasswd").
 		Always().
 		Before(hashPassword).
 		Describe("Set the password of a user").
-		Explain("Sets the password with chpasswd -e, from its hash on standard input. "+
+		Explain("Sets the password with chpasswd -e, from its hash on standard input, in "+
+			"the privileged step password of the user behavior, which runs as root. The "+
+			"step refuses the user root and each user whose ID is 0. "+
 			"The controller hashes the password, so the job and NATS have only the "+
 			"hash. Each call makes a new hash, so it always reports changed: true. A "+
 			"user that the host does not have is not found. It runs on the Debian "+
@@ -97,6 +99,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapitest", Changed: true},
 			withHost(newUser,
 				behavior.After(user.CreateInput{Name: "osapitest"}),
+				behavior.Ran("osapi", behavior.PrivilegedArgs(user.Name, "password")...),
 				behavior.Ran("chpasswd", "-e"),
 			)...,
 		).
@@ -109,5 +112,12 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 32 characters",
 			UpdateInput{Name: strings.Repeat("a", 33)}, "max").
 		Fails("A password with a line break",
-			UpdateInput{Name: "alice", Password: "a\nb"}, "no_linebreak"),
+			UpdateInput{Name: "alice", Password: "a\nb"}, "no_linebreak").
+		Fails("The user root", UpdateInput{Name: "root", PasswordHash: testHash}, "refuses",
+			withHost()...).
+		Fails("A user whose ID is 0", UpdateInput{Name: "toor", PasswordHash: testHash},
+			"refuses",
+			behavior.Exists("/etc/passwd", etcPasswd+"toor:x:0:0::/root:/bin/sh\n"),
+			behavior.Exists("/etc/group", etcGroup),
+			behavior.Exists("/etc/shadow", etcShadow)),
 ))

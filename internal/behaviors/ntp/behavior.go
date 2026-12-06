@@ -68,8 +68,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Runs("chronyc"),
-	behavior.Sudo("chronyc"),
+	behavior.Root("chronyc", "reload", "sources"),
 	behavior.Writes(sourcesFile),
+	// Root writes the sources file, through these steps.
+	behavior.Options(managedfile.Steps(false, sourcesFile)...),
 	behavior.Validator("ntp_server", serverRE.MatchString,
 		func(t rule.Target) { t.Pattern(serverPattern) },
 		"is not a hostname or an IP address"),
@@ -97,7 +99,7 @@ var Behavior = behavior.Register(behavior.Define(
 					"Leap status     : Not synchronised\n"),
 			behavior.Prints("chronyc -c sources", ""),
 		),
-	behavior.Write("create", Create).
+	behavior.Write("create", Create).AdminOnly().
 		Describe("Set the NTP servers that chrony uses").
 		Explain("Writes a server line for each server to "+sourcesFile+", and reloads "+
 			"the sources with chronyc reload sources. A file that has the same servers "+
@@ -119,7 +121,7 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Servers: []string{"0.pool.ntp.org iburst\nallow all"}},
 			"is not a hostname or an IP address").
 		Fails("More than 16 servers", CreateInput{Servers: make17()}, "max"),
-	behavior.Write("update", Update).
+	behavior.Write("update", Update).AdminOnly().
 		Describe("Replace the NTP servers that osapi set").
 		Explain("The same as create, for servers that osapi set already. It fails with "+
 			"not found when osapi set none. The servers that the file has already "+
@@ -144,7 +146,7 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Servers: []string{"0.pool.ntp.org iburst\nallow all"}},
 			"is not a hostname or an IP address").
 		Fails("More than 16 servers", UpdateInput{Servers: make17()}, "max"),
-	behavior.Write("delete", Delete).
+	behavior.Write("delete", Delete).AdminOnly().
 		Describe("Remove the NTP servers that osapi set").
 		Explain("Removes "+sourcesFile+" and reloads the sources, so chrony uses its "+
 			"other sources. When osapi set no servers, it reports changed: false.").

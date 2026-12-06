@@ -56,6 +56,9 @@ type Entry struct {
 	Metric      int    `json:"metric"      doc:"The metric; 0 when the kernel gives none"`
 	Proto       string `json:"proto"       doc:"Where the route came from, such as kernel, dhcp or static; empty on macOS"`
 	Scope       string `json:"scope"       doc:"The scope, such as link; empty for a global route"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the network in part, such as a command that the agent cannot run.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is a route after a write or a removal.

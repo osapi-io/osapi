@@ -24,6 +24,7 @@ package packages
 
 import (
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -50,6 +51,31 @@ const tree = "tree\t2.1.1-2\tamd64\tinstalled\tdisplays an indented directory tr
 // installed is dpkg-query's line for curl.
 const installed = "curl\t8.5.0-2ubuntu10\tamd64\tinstalled\tcommand line tool for transferring data with URL syntax\t500\n"
 
+// packageCaps are the capabilities that apt-get and the scripts of a
+// package need as root: to set the owner, the mode and the file
+// capabilities of each file that it installs, and to stop a process.
+var packageCaps = []string{
+	"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_FSETID", "CAP_SETFCAP", "CAP_KILL",
+}
+
+// packageArg is the package argument of apt-get: a name, or name=version, as
+// validation.PackageNamePattern and PackageVersionPattern take them. It
+// follows --, and its first character is never -.
+var packageArg = behavior.Arg(
+	behavior.Class("[a-zA-Z0-9]", 1),
+	behavior.Class("[a-zA-Z0-9.+_:~=-]", 0, 510),
+)
+
+// aptGet is the call of apt-get with the command, install or remove, for
+// one package: apt-get waits for the lock of dpkg, and never asks. It runs
+// at most 30 minutes, for a slow mirror and the scripts of a package.
+func aptGet(
+	command string,
+) *behavior.RootCall {
+	return behavior.Root("apt-get", command, "-y", "-o", "DPkg::Lock::Timeout=300", "--",
+		packageArg).RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
+}
+
 // Behavior is the packages installed on the host. gohai reads them on every
 // platform; apt-get installs and removes them on the Debian family.
 var Behavior = behavior.Register(behavior.Define(
@@ -59,6 +85,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Software),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
+	// apt-get and the scripts of a package write each file of the host.
+	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
@@ -67,7 +95,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("list", List).
 		Describe("List the packages installed on the host").
 		Explain("Lists each installed package with its version: dpkg on the Debian "+
-			"family, rpm on the other Linux families, and Homebrew on macOS.").
+			"family, rpm on the other Linux families, and Homebrew on macOS. A read in "+
+			"part, such as the formulae with a cask list that brew refused, keeps each "+
+			"package that it read and gives each the parts that failed as warnings; a "+
+			"read with no package fails.").
 		Example("A Debian host", ListInput{}, []Installed{curl},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.Prints(dpkg, installed+"tree\t2.1.1-2\tamd64\tdeinstall\tdisplays an indented directory tree\t100\n"),
@@ -111,9 +142,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is an option", GetInput{Name: "-oAPT::Get=x"}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
-	behavior.Write("create", Create).
+	behavior.Write("create", Create).AdminOnly().
 		On(behavior.PlatformDebian).
-		Sudo("apt-get").
+		RootCall(aptGet("install")).
 		Describe("Install a package").
 		Explain("Installs the package with apt-get install, at the version when one is "+
 			"given. A package that is installed, at that version when one is given, "+
@@ -138,9 +169,9 @@ var Behavior = behavior.Register(behavior.Define(
 				Name:    "tree",
 				Version: strings.Repeat("1", 256),
 			}, "not a valid package version"),
-	behavior.Write("delete", Delete).Key("name").
+	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian).
-		Sudo("apt-get").
+		RootCall(aptGet("remove")).
 		Describe("Remove a package").
 		Explain("Removes the package with apt-get remove. A package that is not "+
 			"installed does not change and reports changed: false. It runs on the "+

@@ -80,8 +80,12 @@ func newDebian(
 	h host.Host,
 ) (Provider, error) {
 	return &debian{
-		objects:  host.Require[object.Provider](h, object.Behavior),
-		files:    host.Require[managedfile.Provider](h, managedfile.Behavior),
+		objects: host.Require[object.Provider](h, object.Behavior),
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"schedule",
+		),
 		fs:       h.FS,
 		hostname: h.Hostname,
 		facts:    h.Facts,

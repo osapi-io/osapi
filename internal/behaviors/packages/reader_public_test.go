@@ -22,8 +22,10 @@ package packages_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -110,4 +112,71 @@ func TestReaderPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(ReaderPublicTestSuite))
+}
+
+// TestBrewInPart: a brew that lists the formulae and refuses the casks
+// keeps the formulae, each with the failure as a warning, and get finds
+// one. With no formula to carry the warning, the read fails.
+func (s *ReaderPublicTestSuite) TestBrewInPart() {
+	ctx := context.Background()
+	reader := func(formulae string) packages.Provider {
+		exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
+		behaviortest.ReadsThroughRunCmd(exec)
+		exec.EXPECT().RunCmd(gomock.Any(), "brew", []string{"list", "--formula", "--versions"}).
+			Return(formulae, nil).AnyTimes()
+		exec.EXPECT().RunCmd(gomock.Any(), "brew", []string{"list", "--cask", "--versions"}).
+			Return("", errors.New("cask refused")).AnyTimes()
+		p, err := packages.ExportNewReader(host.Host{
+			FS: memfs.New(), Exec: exec, Platform: behavior.PlatformDarwin,
+		})
+		s.Require().NoError(err)
+
+		return p
+	}
+	warnings := []string{"brew list --cask: cask refused"}
+	list := func(formulae string) func() (any, error) {
+		return func() (any, error) {
+			return packages.List(ctx, reader(formulae), packages.ListInput{})
+		}
+	}
+	tests := []struct {
+		name    string
+		call    func() (any, error)
+		want    any
+		wantErr string
+	}{
+		{
+			name: "when the casks fail, each formula has the warning",
+			call: list("jq 1.7.1\n"),
+			want: []packages.Installed{
+				{Name: "jq", Version: "1.7.1", Manager: "brew", Warnings: warnings},
+			},
+		},
+		{
+			name: "when the casks fail, a get has the warning",
+			call: func() (any, error) {
+				one, err := packages.Get(ctx, reader("jq 1.7.1\n"), packages.GetInput{Name: "jq"})
+
+				return one.Warnings, err
+			},
+			want: warnings,
+		},
+		{
+			name:    "when the casks fail and there is no formula, it is the error",
+			call:    list(""),
+			wantErr: "cask refused",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := tc.call()
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
 }

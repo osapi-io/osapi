@@ -26,25 +26,24 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// debian changes the groups with groupadd, gpasswd and groupdel, and reads
-// them as reader does. Each write reads first, so a second run reports
-// changed: false.
+// debian changes the groups in the privileged steps of group, which run
+// groupadd, gpasswd and groupdel as root, and reads them as reader does.
+// Each write reads first, so a second run reports changed: false.
 type debian struct {
 	*reader
-	exec host.Exec
+	h host.Host
 }
 
 // newDebian is the provider on the Debian family.
 func newDebian(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{reader: &reader{src: h.Sources()}, exec: h.Exec}, nil
+	return &debian{reader: &reader{src: h.Sources()}, h: h}, nil
 }
 
 // Create adds the group. A group that the host has already does not change.
@@ -55,14 +54,11 @@ func (d *debian) Create(
 	if _, err := d.Get(ctx, in.Name); err == nil || !errors.Is(err, behavior.ErrNotFound) {
 		return false, err
 	}
-	var args []string
+	add := AddInput{Name: in.Name, System: in.System}
 	if in.GID != 0 {
-		args = append(args, "-g", strconv.Itoa(in.GID))
+		add.GID = strconv.Itoa(in.GID)
 	}
-	if in.System {
-		args = append(args, "-r")
-	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "groupadd", append(args, "--", in.Name)); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "add", add); err != nil {
 		return false, fmt.Errorf("add group %s: %w", in.Name, err)
 	}
 
@@ -83,10 +79,8 @@ func (d *debian) Update(
 	if sameMembers(g.Members, members) {
 		return false, nil
 	}
-	if _, err := d.exec.RunPrivilegedCmd(
-		ctx,
-		"gpasswd",
-		[]string{"-M", strings.Join(members, ","), "--", name},
+	if _, err := host.Escalate[struct{}](
+		ctx, d.h, Name, "members", MembersInput{Name: name, Members: members},
 	); err != nil {
 		return false, fmt.Errorf("set the members of group %s: %w", name, err)
 	}
@@ -103,7 +97,13 @@ func (d *debian) Delete(
 	if _, err := d.Get(ctx, name); err != nil {
 		return false, ignoreNotFound(err)
 	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "groupdel", []string{"--", name}); err != nil {
+	if _, err := host.Escalate[struct{}](
+		ctx,
+		d.h,
+		Name,
+		"remove",
+		RemoveInput{Name: name},
+	); err != nil {
 		return false, fmt.Errorf("remove group %s: %w", name, err)
 	}
 

@@ -62,10 +62,14 @@ func newDebian(
 ) (Provider, error) {
 	return &debian{
 		logger: h.Logger.With(slog.String("subsystem", "provider.netplan")),
-		files:  host.Require[managedfile.Provider](h, managedfile.Behavior),
-		exec:   h.Exec,
-		fs:     h.FS,
-		src:    h.Sources(),
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"netplan",
+		),
+		exec: h.Exec,
+		fs:   h.FS,
+		src:  h.Sources(),
 	}, nil
 }
 
@@ -416,9 +420,11 @@ func (d *debian) kind(
 	ctx context.Context,
 	name string,
 ) string {
+	// A read in part has each interface: a read that fails after the
+	// interfaces keeps them.
 	out, err := network.NewWith(d.src).Collect(ctx, nil)
 	info, ok := out.(*network.Info)
-	if err != nil || !ok {
+	if !ok || info == nil {
 		d.logger.Debug(
 			"interfaces not read, interface goes in ethernets",
 			slog.String("name", name),

@@ -25,6 +25,7 @@ package netplan
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // The file of the examples, and its YAML.
@@ -38,6 +39,23 @@ const status = `{"netplan-global-state":{"online":true},` +
 	`"enp0s1":{"index":2,"type":"ethernet","id":"all"},"enp0s2":{"index":3,"type":"ethernet","id":"all"},` +
 	`"bond0":{"index":4,"type":"bond","id":"bond0"},"lo":{"index":1,"type":"ethernet"}}`
 
+// runFiles are the files that netplan generate and apply write.
+var runFiles = []string{
+	"/run/systemd/network/*", "/run/NetworkManager/*", "/run/udev/rules.d/*", "/run/netplan/*",
+}
+
+// unitOf is the argument that names the instance of template for one job:
+// the template, a lowercase UUID, and .service.
+func unitOf(
+	template string,
+) behavior.RootArg {
+	hex := func(n int) behavior.Segment { return behavior.Class("[0-9a-f]", n) }
+
+	return behavior.Arg(behavior.Lit(template), hex(8), behavior.Lit("-"), hex(4),
+		behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(12),
+		behavior.Lit(".service"))
+}
+
 // Behavior writes, validates and applies the netplan files of the dns,
 // interface and route behaviors, which require it. It keeps each file's
 // record through managedfile.
@@ -47,10 +65,24 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Internal,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Sudo("netplan", "systemctl"),
+	// generate writes the files of networkd and NetworkManager under /run.
+	// apply also renames links and sets their state, and has udev read the
+	// links again through /sys.
+	behavior.Root("netplan", "generate").Named("generate").Writes(runFiles...),
+	behavior.Root("netplan", "apply").Named("apply").Writes(runFiles...).Needs("CAP_NET_ADMIN"),
+	// The rescue of a pending change and the check of a new config run in
+	// units of root that osapi agent service install writes. The agent starts
+	// and stops the instance of one job, named by its lowercase UUID.
+	behavior.Root("systemctl", "start", unitOf(rescue.TemplateUnit)).Named("rescue-start"),
+	behavior.Root("systemctl", "stop", unitOf(rescue.TemplateUnit)).Named("rescue-stop"),
+	behavior.Root("systemctl", "start", unitOf(rescue.CheckTemplate)).Named("check"),
+	behavior.Relaxes(behavior.ProtectKernelTunables),
 	behavior.Runs("netplan", "ip"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(Dir+"/osapi-*.yaml"),
+	// Root writes the netplan files, through these steps, for netplan and
+	// for each behavior that uses it.
+	behavior.Options(managedfile.Steps(false, Dir+"/osapi-*.yaml")...),
 	behavior.Write("update", Update).
 		Describe("Write a netplan file, validate it and apply it").
 		Explain("Writes the file with mode 0600, validates the whole config with netplan "+

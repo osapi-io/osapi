@@ -57,6 +57,10 @@ func (r *reader) List(
 	if errors.Is(err, collector.ErrUnsupported) {
 		return nil, fmt.Errorf("packages on %s: %w", r.src.Family, behavior.ErrUnsupported)
 	}
+	// A read in part, such as brew's formulae with a cask list that brew
+	// refused, keeps each package that it read, with the parts that failed
+	// as warnings. A read with no package fails.
+	warnings := behavior.Warnings(err)
 	list := []Installed{}
 	if info, ok := out.(*gohaipkg.Info); ok {
 		for _, p := range info.Packages {
@@ -67,11 +71,15 @@ func (r *reader) List(
 				Manager:      p.PackageManager,
 				Description:  p.Description,
 				Size:         p.Size,
+				Warnings:     warnings,
 			})
 		}
 	}
+	if len(list) == 0 && err != nil {
+		return list, err
+	}
 
-	return list, err
+	return list, nil
 }
 
 // Get is the installed package named name.
@@ -85,7 +93,7 @@ func (r *reader) Get(
 	list, err := r.List(ctx)
 	for _, p := range list {
 		if p.Name == name {
-			return p, err
+			return p, nil
 		}
 	}
 	if err == nil {

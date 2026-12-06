@@ -23,7 +23,6 @@ package process
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/process"
@@ -35,16 +34,16 @@ import (
 )
 
 // gohai reads the processes through gohai's process collector, and sends a
-// signal with kill, on Linux and on macOS.
+// signal as root through the privileged step signal, on Linux and on macOS.
 type gohai struct {
-	src  source.Sources
-	exec host.Exec
+	src source.Sources
+	h   host.Host
 }
 
 func newGohai(
 	h host.Host,
 ) (Provider, error) {
-	return &gohai{src: h.Sources(), exec: h.Exec}, nil
+	return &gohai{src: h.Sources(), h: h}, nil
 }
 
 // List is each process that gohai reads.
@@ -86,11 +85,8 @@ func (g *gohai) Signal(
 	if _, err := g.Get(ctx, pid); err != nil {
 		return err
 	}
-	if _, err := g.exec.RunPrivilegedCmd(
-		ctx,
-		"kill",
-		[]string{"-" + string(signal), strconv.Itoa(pid)},
-	); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, g.h, Name, "signal",
+		StepInput{PID: pid, Signal: string(signal)}); err != nil {
 		return fmt.Errorf("signal %s to process %d: %w", signal, pid, err)
 	}
 

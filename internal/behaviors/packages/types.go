@@ -47,6 +47,9 @@ type Installed struct {
 	Manager      string `json:"manager"                doc:"The package database that has it: dpkg, rpm or brew"`
 	Description  string `json:"description,omitempty"  doc:"Its one-line summary"`
 	Size         int64  `json:"size,omitempty"         doc:"Its installed size in bytes"                         render:"bytes"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the packages in part, such as a brew list that brew refused.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is the package after an install or a removal.

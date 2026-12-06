@@ -34,7 +34,7 @@ const minDelayMinutes = 1
 
 // debian runs shutdown on the Debian family.
 type debian struct {
-	exec host.Exec
+	h host.Host
 }
 
 // newDebian is the provider on the Debian family.
@@ -47,40 +47,35 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &debian{exec: h.Exec}, nil
+	return &debian{h: h}, nil
 }
 
-// Reboot runs shutdown -r +N.
+// Reboot runs shutdown -r +N, as root in the step shutdown.
 func (d *debian) Reboot(
 	ctx context.Context,
 	in Input,
 ) (Result, error) {
-	return d.run(ctx, "reboot", "-r", in)
+	return d.run(ctx, "reboot", in)
 }
 
-// Shutdown runs shutdown -h +N.
+// Shutdown runs shutdown -h +N, as root in the step shutdown.
 func (d *debian) Shutdown(
 	ctx context.Context,
 	in Input,
 ) (Result, error) {
-	return d.run(ctx, "shutdown", "-h", in)
+	return d.run(ctx, "shutdown", in)
 }
 
-// run runs shutdown with flag after the delay in whole minutes, at least
-// one, and the message.
+// run runs the step shutdown for action after the delay in whole minutes,
+// at least one, with the message.
 func (d *debian) run(
 	ctx context.Context,
 	action string,
-	flag string,
 	in Input,
 ) (Result, error) {
 	minutes := max(in.Delay/60, minDelayMinutes)
-	// -- ends the options, so a message that starts with - is the message.
-	args := []string{flag, "--", fmt.Sprintf("+%d", minutes)}
-	if in.Message != "" {
-		args = append(args, in.Message)
-	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "shutdown", args); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "shutdown",
+		StepInput{Action: action, Minutes: minutes, Message: in.Message}); err != nil {
 		return Result{}, fmt.Errorf("power: %s: %w", action, err)
 	}
 

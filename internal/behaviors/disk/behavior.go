@@ -50,7 +50,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"f2fs and bcachefs on Linux, and apfs and hfs on macOS. Network and special "+
 			"filesystems are left out. A device that is mounted at more than one path, "+
 			"such as a btrfs filesystem with a subvolume at / and at /home, is one disk, "+
-			"at its shortest path.").
+			"at its shortest path. A read in part, such as a btrfs allocation that the "+
+			"agent cannot read, keeps the filesystems and gives the parts that failed "+
+			"as warnings.").
 		Example("A host with one local filesystem", GetInput{},
 			Entry{
 				Disks: []Disk{
@@ -84,5 +86,31 @@ var Behavior = behavior.Register(behavior.Define(
 					"/dev/vda3 51200000 20480000 30720000 40% /home\n"+
 					"/dev/vda3 51200000 20480000 30720000 40% /\n"+
 					"/dev/vda3 51200000 20480000 30720000 40% /var\n"),
+		).
+		Example("A btrfs filesystem whose allocation the agent cannot read", GetInput{},
+			Entry{
+				Disks: []Disk{
+					{Name: "/", Total: 52428800000, Used: 20971520000, Free: 31457280000},
+				},
+				Warnings: []string{"btrfs " + btrfsUUID + ": read " + btrfsTotal + ": read " +
+					btrfsTotal + ": is a directory"},
+			},
+			behavior.OnPlatform(behavior.PlatformLinux),
+			behavior.Exists("/proc/mounts", "/dev/vda3 / btrfs rw,relatime,subvol=/root 0 0\n"),
+			behavior.Prints("df -akP",
+				"Filesystem 1024-blocks Used Available Capacity Mounted on\n"+
+					"/dev/vda3 51200000 20480000 30720000 40% /\n"),
+			behavior.Prints("lsblk -J -p -o NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,PARTUUID,PARTLABEL",
+				`{"blockdevices":[{"name":"/dev/vda3","uuid":"`+btrfsUUID+`",`+
+					`"fstype":"btrfs","mountpoint":"/"}]}`),
+			behavior.Exists(btrfsTotal+"/unreadable", ""),
+			behavior.Exists("/sys/fs/btrfs/"+btrfsUUID+"/allocation/data/bytes_used", "0"),
 		),
 ))
+
+// btrfsUUID is the UUID of the examples' btrfs filesystem.
+const btrfsUUID = "0b9e1c2a-1111-4222-8333-444455556666"
+
+// btrfsTotal is the size file of the data allocation of the examples' btrfs
+// filesystem.
+const btrfsTotal = "/sys/fs/btrfs/" + btrfsUUID + "/allocation/data/total_bytes"

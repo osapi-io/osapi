@@ -115,11 +115,14 @@ func (d *debian) has(
 	ctx context.Context,
 	name string,
 ) error {
+	// A read in part has each interface: a read that fails after the
+	// interfaces keeps them.
 	out, err := network.NewWith(d.src).Collect(ctx, nil)
-	if err != nil {
+	info, ok := out.(*network.Info)
+	if !ok || info == nil {
 		return fmt.Errorf("read the interfaces: %w", err)
 	}
-	for _, i := range out.(*network.Info).Interfaces {
+	for _, i := range info.Interfaces {
 		if i.Name == name {
 			return nil
 		}

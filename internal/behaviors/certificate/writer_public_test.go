@@ -54,6 +54,7 @@ type WriterPublicTestSuite struct {
 	files   *managedfilemocks.MockProvider
 	objects *objectmocks.MockProvider
 	exec    *hostmocks.MockExec
+	esc     *hostmocks.MockEscalator
 	fs      avfs.VFS
 }
 
@@ -62,15 +63,17 @@ func (s *WriterPublicTestSuite) SetupSubTest() {
 	s.files = managedfilemocks.NewMockProvider(ctrl)
 	s.objects = objectmocks.NewMockProvider(ctrl)
 	s.exec = hostmocks.NewMockExec(ctrl)
+	s.esc = hostmocks.NewMockEscalator(ctrl)
 	s.fs = memfs.New()
 	s.Require().NoError(s.fs.MkdirAll("/usr/local/share/ca-certificates", 0o755))
 }
 
 func (s *WriterPublicTestSuite) writer() certificate.Provider {
 	p, err := certificate.NewWriter(host.Host{
-		Platform: behavior.PlatformDebian,
-		FS:       s.fs,
-		Exec:     s.exec,
+		Platform:  behavior.PlatformDebian,
+		FS:        s.fs,
+		Exec:      s.exec,
+		Escalator: s.esc,
 		Required: map[string]any{
 			managedfile.Behavior.Name: s.files,
 			object.Behavior.Name:      s.objects,
@@ -99,10 +102,11 @@ func marked() gomock.Matcher {
 func (s *WriterPublicTestSuite) TestNoObjectStore() {
 	s.Run("a deploy is unsupported", func() {
 		p, err := certificate.NewWriter(host.Host{
-			Platform: behavior.PlatformDebian,
-			FS:       s.fs,
-			Exec:     s.exec,
-			Required: map[string]any{managedfile.Behavior.Name: s.files},
+			Platform:  behavior.PlatformDebian,
+			FS:        s.fs,
+			Exec:      s.exec,
+			Escalator: s.esc,
+			Required:  map[string]any{managedfile.Behavior.Name: s.files},
 		})
 		s.Require().NoError(err)
 
@@ -153,9 +157,9 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedDeploy() {
 				return f.Metadata[managedfile.Unapplied] == ""
 			})).Return(tc.written, nil)
 			if tc.written {
-				s.exec.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "update-ca-certificates", gomock.Any()).
-					Return("", tc.rebuild)
+				s.esc.EXPECT().
+					Escalate(gomock.Any(), "certificate", "update", gomock.Any()).
+					Return([]byte("{}"), tc.rebuild)
 			}
 			if tc.rebuild != nil {
 				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
@@ -204,9 +208,10 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRemove() {
 				ObjectSHA256: "abc",
 			}, nil)
 			s.files.EXPECT().Remove(gomock.Any(), caPath).Return(true, nil)
-			s.exec.EXPECT().RunPrivilegedCmd(
-				gomock.Any(), "update-ca-certificates", []string{"--fresh"},
-			).Return("", errors.New("cannot link"))
+			s.esc.EXPECT().Escalate(
+				gomock.Any(), "certificate", "update",
+				certificate.UpdateStepInput{Fresh: true},
+			).Return(nil, errors.New("cannot link"))
 			if tc.onDisk {
 				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
 			}

@@ -50,10 +50,11 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.OnPlatform(behavior.PlatformDarwin),
 			behavior.Links("/etc/localtime", "/var/db/timezone/zoneinfo/UTC"),
 		),
-	behavior.Write("update", Update).
+	behavior.Write("update", Update).AdminOnly().
 		On(behavior.PlatformDebian).
 		Runs("timedatectl").
-		Sudo("timedatectl").
+		Root("timedatectl", "set-timezone", behavior.Arg(
+			behavior.Class("[A-Za-z0-9_+]", 1), behavior.Class("[A-Za-z0-9_+/-]", 0, 31))).
 		Describe("Set the timezone of the host").
 		Explain("Sets the timezone with timedatectl set-timezone. A host that already "+
 			"has the timezone, as gohai reads it, does not change and reports changed: false. It runs on "+
@@ -80,6 +81,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"not a valid timezone name").
 		Fails("A name that starts with a dash", UpdateInput{Timezone: "-UTC"},
 			"not a valid timezone name").
-		Fails("A name longer than 64 characters",
-			UpdateInput{Timezone: strings.Repeat("a", 65)}, "timezone"),
+		// 32 is the longest IANA name, and the longest that the shape
+		// of timedatectl permits.
+		Fails("A name longer than 32 characters",
+			UpdateInput{Timezone: strings.Repeat("a", 33)}, "timezone"),
 ))

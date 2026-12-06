@@ -22,7 +22,9 @@ package docker_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	osexec "os/exec"
 	"strings"
 	"testing"
 
@@ -34,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
+	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
@@ -48,54 +51,80 @@ type HostPublicTestSuite struct {
 }
 
 // docker answers as a host whose one container, web, is in state; an empty
-// state is a host with no container. calls are the privileged calls the
-// test expects, with what each answers.
+// state is a host with no container. expect gets the calls that the test
+// expects, with what each answers: m is the agent's, and root is the one of
+// the privileged steps, which run as root.
 func (s *HostPublicTestSuite) provider(
 	state string,
 	enabled bool,
-	expect func(m *hostmocks.MockExec),
+	expect func(m, root *hostmocks.MockExec),
 ) docker.Provider {
-	m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+	ctrl := gomock.NewController(s.T())
+	m := hostmocks.NewMockExec(ctrl)
+	root := hostmocks.NewMockExec(ctrl)
+	esc := hostmocks.NewMockEscalator(ctrl)
+	esc.EXPECT().Escalate(gomock.Any(), docker.Name, gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, _ string, step string, in any) ([]byte, error) {
+			out, err := docker.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+			if err != nil {
+				return nil, err
+			}
+
+			return json.Marshal(out)
+		}).AnyTimes()
 	behaviortest.ReadsThroughRunCmd(m)
+	answer := func(args []string) (string, error) {
+		switch strings.Join(args, " ") {
+		case "version --format {{.Server.Version}}":
+			if state == "down" {
+				return "", errors.New("no daemon")
+			}
+			if state == "absent" {
+				return "", osexec.ErrNotFound
+			}
+			return "29.1.3\n", nil
+		case "ps -a --no-trunc --format {{json .}}":
+			if state == "" {
+				return "", nil
+			}
+			if state == "prefix" {
+				// web's ID starts with abc, and a second container is named abc.
+				return `{"ID":"abc123","Names":"web","State":"running"}` + "\n" +
+					`{"ID":"fff999","Names":"abc","State":"exited"}` + "\n", nil
+			}
+			if state == "ambiguous" {
+				return `{"ID":"abc123","Names":"web","State":"running"}` + "\n" +
+					`{"ID":"abc456","Names":"api","State":"exited"}` + "\n", nil
+			}
+			if state == "two" {
+				return `{"ID":"def456","Names":"web","State":"running"}` + "\n" +
+					`{"ID":"abc123","Names":"api","State":"exited"}` + "\n", nil
+			}
+			return strings.Replace(psLine, "%s", state, 1) + "\n", nil
+		case "inspect " + cid:
+			return inspect, nil
+		}
+		// gohai inspects each container of ps in one call.
+		if strings.HasPrefix(strings.Join(args, " "), "inspect ") {
+			return "[]", nil
+		}
+		return "", nil
+	}
 	m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
-			switch strings.Join(args, " ") {
-			case "version --format {{.Server.Version}}":
-				if state == "down" {
-					return "", errors.New("no daemon")
-				}
-				return "29.1.3\n", nil
-			case "ps -a --no-trunc --format {{json .}}":
-				if state == "" {
-					return "", nil
-				}
-				if state == "prefix" {
-					// web's ID starts with abc, and a second container is named abc.
-					return `{"ID":"abc123","Names":"web","State":"running"}` + "\n" +
-						`{"ID":"fff999","Names":"abc","State":"exited"}` + "\n", nil
-				}
-				if state == "ambiguous" {
-					return `{"ID":"abc123","Names":"web","State":"running"}` + "\n" +
-						`{"ID":"abc456","Names":"api","State":"exited"}` + "\n", nil
-				}
-				if state == "two" {
-					return `{"ID":"def456","Names":"web","State":"running"}` + "\n" +
-						`{"ID":"abc123","Names":"api","State":"exited"}` + "\n", nil
-				}
-				return strings.Replace(psLine, "%s", state, 1) + "\n", nil
-			case "inspect " + cid:
-				return inspect, nil
-			}
-			// gohai inspects each container of ps in one call.
-			if strings.HasPrefix(strings.Join(args, " "), "inspect ") {
-				return "[]", nil
-			}
-			return "", nil
+			return answer(args)
+		}).AnyTimes()
+	// The read step reads the containers as root, through gohai.
+	root.EXPECT().RunReadCmd(gomock.Any(), "docker", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
+			out, err := answer(args)
+
+			return []byte(out), err
 		}).AnyTimes()
 	if expect != nil {
-		expect(m)
+		expect(m, root)
 	}
-	p, err := docker.NewCLI(host.Host{Exec: m, CommandEnabled: enabled})
+	p, err := docker.NewCLI(host.Host{Exec: m, Escalator: esc, CommandEnabled: enabled})
 	s.Require().NoError(err)
 
 	return p
@@ -124,6 +153,85 @@ func (s *HostPublicTestSuite) TestReads() {
 	)
 }
 
+// TestReadPaths: the agent reads through the read step, and a host with no
+// escalator reads through gohai itself.
+func (s *HostPublicTestSuite) TestReadPaths() {
+	// gohai answers as the agent's docker, with version's error.
+	agent := func(version error) docker.Provider {
+		ctrl := gomock.NewController(s.T())
+		m := hostmocks.NewMockExec(ctrl)
+		behaviortest.ReadsThroughRunCmd(m)
+		m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+				switch args[0] {
+				case "version":
+					return "29.1.3\n", version
+				case "ps":
+					return strings.Replace(psLine, "%s", "running", 1) + "\n", nil
+				}
+
+				return "[]", nil
+			}).AnyTimes()
+		p, err := docker.NewCLI(host.Host{Exec: m})
+		s.Require().NoError(err)
+
+		return p
+	}
+	tests := []struct {
+		name     string
+		provider func() docker.Provider
+		wantIs   error
+		wantErr  string
+		wantLen  int
+	}{
+		{
+			name:     "when the host has no docker command, it is skipped",
+			provider: func() docker.Provider { return s.provider("absent", true, nil) },
+			wantIs:   behavior.ErrUnsupported,
+		},
+		{
+			name: "when the escalation fails, it is the error",
+			provider: func() docker.Provider {
+				ctrl := gomock.NewController(s.T())
+				esc := hostmocks.NewMockEscalator(ctrl)
+				esc.EXPECT().Escalate(gomock.Any(), docker.Name, "containers", gomock.Any()).
+					Return(nil, errors.New("refused"))
+				p, err := docker.NewCLI(
+					host.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc},
+				)
+				s.Require().NoError(err)
+
+				return p
+			},
+			wantErr: "refused",
+		},
+		{
+			name:     "when there is no escalator, the read runs gohai",
+			provider: func() docker.Provider { return agent(nil) },
+			wantLen:  1,
+		},
+		{
+			name:     "when there is no escalator and docker does not answer, it is skipped",
+			provider: func() docker.Provider { return agent(errors.New("no daemon")) },
+			wantIs:   behavior.ErrUnsupported,
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := tc.provider().List(context.Background(), "")
+			switch {
+			case tc.wantIs != nil:
+				s.ErrorIs(err, tc.wantIs)
+			case tc.wantErr != "":
+				s.EqualError(err, tc.wantErr)
+			default:
+				s.Require().NoError(err)
+				s.Len(got, tc.wantLen)
+			}
+		})
+	}
+}
+
 // TestLookup: an exact name or ID wins over the start of another
 // container's ID, a start of two IDs is refused, and create looks for its
 // name only.
@@ -140,8 +248,8 @@ func (s *HostPublicTestSuite) TestLookup() {
 	_, err = s.provider("ambiguous", true, nil).Get(ctx, "zzz")
 	s.ErrorIs(err, behavior.ErrNotFound)
 
-	p := s.provider("running", true, func(m *hostmocks.MockExec) {
-		m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker",
+	p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+		root.EXPECT().RunCmd(gomock.Any(), "docker",
 			[]string{"create", "--name", "abc", "nginx"}).Return("fff999\n", nil)
 	})
 	created, err := p.Create(ctx, docker.CreateInput{Name: "abc", Image: "nginx"})
@@ -181,8 +289,8 @@ func (s *HostPublicTestSuite) TestCreate() {
 	}
 
 	s.Run("each option goes to docker create, the environment on standard input", func() {
-		p := s.provider("", true, func(m *hostmocks.MockExec) {
-			m.EXPECT().RunPrivilegedCmdWithStdin(gomock.Any(), "docker", []string{
+		p := s.provider("", true, func(m, root *hostmocks.MockExec) {
+			root.EXPECT().RunPrivilegedCmdWithStdin(gomock.Any(), "docker", []string{
 				"create", "--name", "web", "--hostname", "box", "--dns", "1.1.1.1",
 				"-p", "8080:80", "-v", "/a:/b", "--env-file", "/dev/stdin", "nginx", "run",
 			}, "A=1\nB=2\n").Return(cid+"\n", nil)
@@ -195,9 +303,9 @@ func (s *HostPublicTestSuite) TestCreate() {
 		s.Equal(docker.Result{Name: "web", ID: cid, Changed: true}, got)
 	})
 	s.Run("a create that fails names the container", func() {
-		p := s.provider("", true, func(m *hostmocks.MockExec) {
-			m.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "docker", gomock.Any()).
+		p := s.provider("", true, func(_, root *hostmocks.MockExec) {
+			root.EXPECT().
+				RunCmd(gomock.Any(), "docker", gomock.Any()).
 				Return("no such image", boom)
 		})
 		_, err := p.Create(ctx, docker.CreateInput{Name: "web", Image: "nginx"})
@@ -205,8 +313,8 @@ func (s *HostPublicTestSuite) TestCreate() {
 		s.ErrorContains(err, "no such image")
 	})
 	s.Run("a start after the create that fails is the error", func() {
-		p := s.provider("", true, func(m *hostmocks.MockExec) {
-			m.EXPECT().RunPrivilegedCmd(gomock.Any(), "docker", gomock.Any()).Return(cid, nil)
+		p := s.provider("", true, func(m, root *hostmocks.MockExec) {
+			root.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return(cid, nil)
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
 				Return("", boom)
@@ -215,7 +323,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 		s.ErrorIs(err, boom)
 	})
 	s.Run("a container that exists and is stopped is started when auto_start is set", func() {
-		p := s.provider("exited", true, func(m *hostmocks.MockExec) {
+		p := s.provider("exited", true, func(m, _ *hostmocks.MockExec) {
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
 				Return("", nil)
@@ -225,7 +333,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 		s.Equal(docker.Result{Name: "web", ID: cid, Changed: true}, got)
 	})
 	s.Run("a start of a container that exists that fails is the error", func() {
-		p := s.provider("exited", true, func(m *hostmocks.MockExec) {
+		p := s.provider("exited", true, func(m, _ *hostmocks.MockExec) {
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
 				Return("", boom)
@@ -239,7 +347,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 	commandsOff := []struct {
 		name         string
 		in           docker.CreateInput
-		expect       func(m *hostmocks.MockExec)
+		expect       func(m, root *hostmocks.MockExec)
 		validateFunc func(docker.Result, error)
 	}{
 		{
@@ -259,9 +367,9 @@ func (s *HostPublicTestSuite) TestCreate() {
 		{
 			name: "with commands off, a create with neither is made",
 			in:   docker.CreateInput{Name: "new", Image: "alpine"},
-			expect: func(m *hostmocks.MockExec) {
-				m.EXPECT().
-					RunPrivilegedCmd(gomock.Any(), "docker", []string{"create", "--name", "new", "alpine"}).
+			expect: func(_, root *hostmocks.MockExec) {
+				root.EXPECT().
+					RunCmd(gomock.Any(), "docker", []string{"create", "--name", "new", "alpine"}).
 					Return("abc\n", nil)
 			},
 			validateFunc: func(got docker.Result, err error) {
@@ -288,7 +396,7 @@ func (s *HostPublicTestSuite) TestChanges() {
 	boom := errors.New("boom")
 
 	s.Run("delete runs docker rm -f, and its failure is the error", func() {
-		p := s.provider("running", true, func(m *hostmocks.MockExec) {
+		p := s.provider("running", true, func(m, _ *hostmocks.MockExec) {
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"rm", "-f", "web"}).
 				Return("busy", boom)
@@ -301,14 +409,14 @@ func (s *HostPublicTestSuite) TestChanges() {
 		s.ErrorIs(err, behavior.ErrUnsupported)
 	})
 	s.Run("start and stop that fail are the error", func() {
-		p := s.provider("exited", true, func(m *hostmocks.MockExec) {
+		p := s.provider("exited", true, func(m, _ *hostmocks.MockExec) {
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
 				Return("", boom)
 		})
 		_, err := p.Start(ctx, "web")
 		s.ErrorIs(err, boom)
-		p = s.provider("running", true, func(m *hostmocks.MockExec) {
+		p = s.provider("running", true, func(m, _ *hostmocks.MockExec) {
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"stop", "web"}).
 				Return("", boom)
@@ -329,8 +437,8 @@ func (s *HostPublicTestSuite) TestExec() {
 	s.Run(
 		"the environment goes on standard input, never in the arguments, and a code other than 0 is an answer",
 		func() {
-			p := s.provider("running", true, func(m *hostmocks.MockExec) {
-				m.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "docker", []string{
+			p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+				root.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "docker", []string{
 					"exec", "--env-file", "/dev/stdin", "-w", "/tmp", "web", "false",
 				}, "A=1\nB=2\n").Return("out", "err", 1, nil)
 			})
@@ -345,12 +453,39 @@ func (s *HostPublicTestSuite) TestExec() {
 			)
 		},
 	)
+	s.Run("a command with no environment has no standard input", func() {
+		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+			root.EXPECT().
+				RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "true"}, "", 0).
+				Return(&exec.CmdResult{Stdout: "ok"}, nil)
+		})
+		got, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"true"}})
+		s.Require().NoError(err)
+		s.Equal(docker.ExecResult{Stdout: "ok", Changed: true}, got)
+	})
+	s.Run("a command whose environment docker cannot read is the error", func() {
+		boom := errors.New("boom")
+		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+			root.EXPECT().
+				RunPrivilegedCmdFull(gomock.Any(), "docker", gomock.Any(), "A=1\n").
+				Return("", "", -1, boom)
+		})
+		_, err := p.Exec(ctx, docker.ExecInput{
+			Name: "web", Command: []string{"x"}, Env: map[string]secret.Value{"A": "1"},
+		})
+		s.ErrorIs(err, boom)
+	})
+	s.Run("a step input that root refuses is the error", func() {
+		_, err := s.provider("running", true, nil).
+			Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}, WorkingDir: "/a/../b"})
+		s.ErrorContains(err, "..")
+	})
 	s.Run("a command that docker cannot run is the error", func() {
 		boom := errors.New("boom")
-		p := s.provider("running", true, func(m *hostmocks.MockExec) {
-			m.EXPECT().
-				RunPrivilegedCmdFull(gomock.Any(), "docker", []string{"exec", "web", "x"}, "").
-				Return("", "", -1, boom)
+		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+			root.EXPECT().
+				RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "x"}, "", 0).
+				Return(nil, boom)
 		})
 		_, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}})
 		s.ErrorIs(err, boom)

@@ -76,7 +76,7 @@ func (s *ReaderPublicTestSuite) TestKeysOf() {
 			restore := sshkey.SetCollectSSH(tc.collect)
 			defer restore()
 
-			keys, err := sshkey.KeysOf(context.Background(), source.Sources{}, "alice")
+			keys, err := sshkey.KeysOf(context.Background(), source.Sources{}, "alice", nil)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 

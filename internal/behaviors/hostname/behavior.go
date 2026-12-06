@@ -31,7 +31,7 @@ import (
 
 // Behavior is the hostname definition.
 var Behavior = behavior.Register(behavior.Define(
-	"hostname", "Get or set the hostname of target hosts",
+	Name, "Get or set the hostname of target hosts",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Config),
@@ -40,6 +40,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Platform(behavior.PlatformDarwin, newDarwin),
 	behavior.Runs("hostname"),
+	// Root sets the name, through this step.
+	step(),
 	behavior.Read("get", Get).
 		Describe("Get the hostname of the host").
 		Explain("Reads the host's name as the hostname command prints it, on Linux and "+
@@ -48,11 +50,11 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints("hostname", "web-01\n"),
 			behavior.Prints("hostname -s", "web-01\n"),
 		),
-	behavior.Write("update", Update).
+	behavior.Write("update", Update).AdminOnly().
 		On(behavior.PlatformDebian).
-		Sudo("hostnamectl").
 		Describe("Set the hostname of the host").
-		Explain("Sets the static hostname with hostnamectl set-hostname, which keeps it "+
+		Explain("Sets the static hostname with hostnamectl set-hostname, as root in the "+
+			"privileged step set, which keeps it "+
 			"after a reboot. A host that already has the name does not change and "+
 			"reports changed: false. It runs on the Debian family only, and elsewhere "+
 			"reports skipped. In a container the runtime owns the hostname, so there "+

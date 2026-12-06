@@ -27,6 +27,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/filesystem"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
@@ -57,13 +58,16 @@ func newReader(
 func (r *reader) Disks(
 	ctx context.Context,
 ) ([]Disk, error) {
+	// A read in part, such as a btrfs volume whose details do not read,
+	// keeps the mounts: the error is behavior.Partial.
 	got, err := filesystem.NewWith(r.src).Collect(ctx, nil)
-	if err != nil {
+	info, ok := got.(*filesystem.Info)
+	if !ok || info == nil {
 		return nil, fmt.Errorf("read filesystems: %w", err)
 	}
 	disks := []Disk{}
 	at := map[string]int{}
-	for _, m := range got.(*filesystem.Info).Mounts {
+	for _, m := range info.Mounts {
 		if m.Device == "" || !localTypes[m.Type] || m.Total == 0 {
 			continue
 		}
@@ -79,5 +83,5 @@ func (r *reader) Disks(
 		disks = append(disks, d)
 	}
 
-	return disks, nil
+	return disks, behavior.Partial(err)
 }

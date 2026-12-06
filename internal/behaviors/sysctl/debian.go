@@ -72,6 +72,8 @@ type Debian struct {
 	files managedfile.Provider
 	// dir is where the conf files are written: behaviors.sysctl.dir.
 	dir string
+	// h is the host whose Escalator runs the privileged steps of sysctl.
+	h host.Host
 }
 
 // NewDebianProvider factory to create a new Debian instance.
@@ -99,6 +101,15 @@ func (d *Debian) WithFiles(
 	files managedfile.Provider,
 ) *Debian {
 	d.files = files
+
+	return d
+}
+
+// WithHost sets the host whose Escalator runs the privileged steps.
+func (d *Debian) WithHost(
+	h host.Host,
+) *Debian {
+	d.h = h
 
 	return d
 }
@@ -225,11 +236,8 @@ func (d *Debian) deploy(
 	// is not loaded, is not: -e skips it, and the file sets it when the module
 	// loads, as a file in sysctl.d does at boot. List and Get report it as
 	// managed, with the value of the file.
-	if _, execErr := d.execManager.RunPrivilegedCmd(
-		ctx,
-		"sysctl",
-		[]string{"-e", "-p", confPath},
-	); execErr != nil {
+	if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+		ApplyInput{Key: entry.Key, Value: entry.Value}); execErr != nil {
 		return nil, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, execErr)
 	}
 
@@ -276,11 +284,8 @@ func (d *Debian) Delete(
 
 	// Reload sysctl defaults.
 	if changed {
-		if _, execErr := d.execManager.RunPrivilegedCmd(
-			ctx,
-			"sysctl",
-			[]string{"--system"},
-		); execErr != nil {
+		if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "reload",
+			ReloadInput{}); execErr != nil {
 			return nil, fmt.Errorf("sysctl delete: reload: %w", execErr)
 		}
 	}

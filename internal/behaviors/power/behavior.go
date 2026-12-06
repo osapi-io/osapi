@@ -26,6 +26,7 @@ package power
 
 import (
 	"context"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -33,12 +34,14 @@ import (
 
 // Behavior is the power definition.
 var Behavior = behavior.Register(behavior.Define(
-	"power", "Reboot or shut down the host",
+	Name, "Reboot or shut down the host",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Node),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
+	// Root runs shutdown, through this step.
+	step(),
 	action("reboot", Reboot, "Reboot the host", "-r"),
 	action("shutdown", Shutdown, "Shut the host down", "-h"),
 ))
@@ -51,12 +54,12 @@ func action(
 	describe string,
 	flag string,
 ) *behavior.Method {
-	return behavior.Action(name, fn).
-		Sudo("shutdown").
+	return behavior.Action(name, fn).AdminOnly().
 		Always().
 		Disrupts("the host goes down, and the test with it").
 		Describe(describe).
-		Explain("Runs shutdown "+flag+" -- +N, with N the delay in whole minutes and at "+
+		Explain("Runs shutdown "+flag+" -- +N as root, in the privileged step shutdown, "+
+			"with N the delay in whole minutes and at "+
 			"least one, so the agent can answer before the host goes down. A message "+
 			"goes to the logged-in users. Each run changes the host.").
 		Example("In one minute", Input{}, Result{Action: name, Delay: 60, Changed: true},
@@ -66,5 +69,7 @@ func action(
 			Result{Action: name, Delay: 300, Changed: true},
 			behavior.Ran("shutdown", flag, "--", "+5", "maintenance"),
 		).
-		Fails("A negative delay", Input{Delay: -1}, "Delay")
+		Fails("A negative delay", Input{Delay: -1}, "Delay").
+		Fails("A message longer than 255 bytes", Input{Message: strings.Repeat("a", 256)},
+			"Message")
 }

@@ -48,12 +48,17 @@ var keyRE = regexp.MustCompile(keyPattern)
 // Behavior is the sysctl definition. Everything else, the routes, the agent's
 // dispatch, the CLI commands, the spec and the docs, is built from it.
 var Behavior = behavior.Register(behavior.Define(
-	"sysctl", "Kernel parameters, written to sysctl.d files and applied",
+	Name, "Kernel parameters, written to sysctl.d files and applied",
 	behavior.Node,
 	behavior.Config(defaults),
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Sudo("sysctl"),
+	// Root writes the conf files and sets the parameters, through these
+	// steps. To set a kernel parameter is root equivalent.
+	behavior.Options(steps()...),
+	// The apply step writes /proc/sys, which the sandbox of the agent keeps
+	// read-only.
+	behavior.Relaxes(behavior.ProtectKernelTunables),
 	// The conf files, in the default directory. behaviors.sysctl.dir can
 	// move them.
 	behavior.Writes(DefaultDir+"/osapi-*.conf"),
@@ -113,11 +118,13 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A key that is not a parameter name", GetInput{Key: "vm.swappiness;reboot"},
 			"invalid sysctl key").
 		Fails("A key holding a value", GetInput{Key: "vm.swappiness=1"}, "invalid sysctl key"),
-	behavior.Write("create", Create).
+	behavior.Write("create", Create).AdminOnly().
 		Describe("Manage a kernel parameter and apply it").
 		Explain("Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, "+
-			"and applies it with sysctl -p. "+
-			"It fails when sysctl -p fails, because the value is not set. "+
+			"and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, "+
+			"which refuse the parameters that make the kernel run a program as root, such as "+
+			"kernel.core_pattern. To set a kernel parameter is root equivalent. "+
+			"It fails when sysctl -w fails, because the value is not set. "+
 			"A second run with the same value changes nothing and reports changed: false. "+
 			"If the kernel has a different value, for example after a failed apply, "+
 			"it applies the value again.").
@@ -125,7 +132,7 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Key: "net.ipv4.ip_forward", Value: "1"},
 			MutationResult{Key: "net.ipv4.ip_forward", Changed: true},
 			behavior.Wrote(conf("net.ipv4.ip_forward"), "net.ipv4.ip_forward = 1\n"),
-			behavior.Ran("sysctl", "-e", "-p", conf("net.ipv4.ip_forward")),
+			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.ip_forward=1"),
 			behavior.Reads(GetInput{Key: "net.ipv4.ip_forward"}, Entry{Key: "net.ipv4.ip_forward", Value: "1", Managed: true}),
 		).
 		Fails("No key", CreateInput{Value: "1"}, "key must not be empty").
@@ -137,8 +144,11 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Key: ".hidden", Value: "1"}, "invalid sysctl key").
 		Fails("No value", CreateInput{Key: "vm.swappiness"}, "value must not be empty").
 		Fails("A value on two lines",
-			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks"),
-	behavior.Write("update", Update).Key("key").
+			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks").
+		Fails("A parameter that makes the kernel run a program as root",
+			CreateInput{Key: "kernel.core_pattern", Value: "core"},
+			"refuses this kernel parameter"),
+	behavior.Write("update", Update).AdminOnly().Key("key").
 		Describe("Set a kernel parameter, manage it, and apply it").
 		Explain("The same as create, addressed by the parameter: osapi manages the parameter "+
 			"from then on whether it did before or not. Setting the value it already has "+
@@ -148,14 +158,14 @@ var Behavior = behavior.Register(behavior.Define(
 			MutationResult{Key: "vm.swappiness", Changed: true},
 			behavior.After(CreateInput{Key: "vm.swappiness", Value: "60"}),
 			behavior.Wrote(conf("vm.swappiness"), "vm.swappiness = 10\n"),
-			behavior.Ran("sysctl", "-e", "-p", conf("vm.swappiness")),
+			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
 			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
 		).
 		Example("A parameter osapi did not manage",
 			UpdateInput{Key: "vm.swappiness", Value: "10"},
 			MutationResult{Key: "vm.swappiness", Changed: true},
 			behavior.Wrote(conf("vm.swappiness"), "vm.swappiness = 10\n"),
-			behavior.Ran("sysctl", "-e", "-p", conf("vm.swappiness")),
+			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
 			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
 		).
 		Fails("No key", UpdateInput{Value: "10"}, "key must not be empty").
@@ -166,7 +176,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("No value", UpdateInput{Key: "vm.swappiness"}, "value must not be empty").
 		Fails("A value on two lines",
 			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks"),
-	behavior.Write("delete", Delete).Key("key").
+	behavior.Write("delete", Delete).AdminOnly().Key("key").
 		Describe("Stop the management of a kernel parameter").
 		Explain("Removes the file that osapi wrote for it and reloads with sysctl --system. "+
 			"Then a setting for the key in a different file takes effect. If there is no "+

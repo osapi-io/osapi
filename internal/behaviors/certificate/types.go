@@ -58,6 +58,9 @@ type Entry struct {
 	NotAfter    string `json:"not_after,omitempty"   doc:"When it expires"                                                                          none:"-"`
 	Managed     bool   `json:"managed"               doc:"Whether osapi deployed it, and its writes change it"`
 	Object      string `json:"object,omitempty"      doc:"The object that osapi deployed it from"                                                   none:"-"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the trust store in part, such as a file that the agent cannot read.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is what a write did.

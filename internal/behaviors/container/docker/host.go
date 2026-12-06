@@ -43,8 +43,8 @@ import (
 // them with the docker CLI. It is the same on each platform: docker answers
 // the same way on each.
 type cli struct {
+	h       host.Host
 	src     source.Sources
-	exec    host.Exec
 	enabled bool
 }
 
@@ -52,22 +52,78 @@ type cli struct {
 func newCLI(
 	h host.Host,
 ) (Provider, error) {
-	return &cli{src: h.Sources(), exec: h.Exec, enabled: h.CommandEnabled}, nil
+	return &cli{h: h, src: h.Sources(), enabled: h.CommandEnabled}, nil
 }
 
-// containers are the containers that gohai reads. A host whose docker does
-// not answer has no containers to read, which is skipped, not failed.
+// containers are the containers of the host. The agent is in no group that
+// reaches docker's socket, so it reads them as root through the read step
+// containers. A host with no escalator, such as osapi start as a person's
+// user, reads them through gohai itself. A host whose docker does not
+// answer has no containers to read, which is skipped, not failed.
 func (c *cli) containers(
 	ctx context.Context,
-) ([]gohaidocker.Container, error) {
-	out, err := gohaidocker.NewWith(c.src).Collect(ctx, nil)
-	info, ok := out.(*gohaidocker.Info)
-	if err != nil || !ok || info == nil {
-		return nil, fmt.Errorf("docker does not answer on this host: %w",
-			errors.Join(behavior.ErrUnsupported, err))
+) ([]Entry, error) {
+	if c.h.Escalator == nil {
+		info, err := collect(ctx, c.src)
+		if info == nil {
+			return nil, notAnswering(err)
+		}
+
+		return entries(info), nil
+	}
+	r, err := host.Escalate[ContainersResult](ctx, c.h, Name, "containers", ReadInput{})
+	if err != nil {
+		return nil, err
+	}
+	if !r.Answered {
+		return nil, notAnswering(reason(r.Reason))
 	}
 
-	return info.Containers, nil
+	return r.Containers, nil
+}
+
+// collect is what gohai reads of docker on src. A fact that gohai reads in
+// part, with an error, is kept; nil is a docker that does not answer, with
+// its error.
+func collect(
+	ctx context.Context,
+	src source.Sources,
+) (*gohaidocker.Info, error) {
+	out, err := gohaidocker.NewWith(src).Collect(ctx, nil)
+	info, _ := out.(*gohaidocker.Info)
+
+	return info, err
+}
+
+// entries are the containers of info, as the reads show them.
+func entries(
+	info *gohaidocker.Info,
+) []Entry {
+	out := make([]Entry, 0, len(info.Containers))
+	for _, g := range info.Containers {
+		out = append(out, entry(g))
+	}
+
+	return out
+}
+
+// notAnswering is the error of a docker that does not answer: skipped.
+func notAnswering(
+	err error,
+) error {
+	return fmt.Errorf("docker does not answer on this host: %w",
+		errors.Join(behavior.ErrUnsupported, err))
+}
+
+// reason is the error that the read step gave as text, or nil for none.
+func reason(
+	text string,
+) error {
+	if text == "" {
+		return nil
+	}
+
+	return errors.New(text)
 }
 
 // List reads the containers, of state: running, stopped, or all when empty.
@@ -85,7 +141,7 @@ func (c *cli) List(
 		if (state == "running" && !running) || (state == "stopped" && running) {
 			continue
 		}
-		list = append(list, entry(g))
+		list = append(list, g)
 	}
 	slices.SortFunc(list, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
 
@@ -105,10 +161,10 @@ func (c *cli) Get(
 	// abc is abc, also when another container's ID starts with abc.
 	for _, g := range all {
 		if g.Name == name || g.ID == name {
-			return entry(g), nil
+			return g, nil
 		}
 	}
-	var found []gohaidocker.Container
+	var found []Entry
 	for _, g := range all {
 		if strings.HasPrefix(g.ID, name) {
 			found = append(found, g)
@@ -118,7 +174,7 @@ func (c *cli) Get(
 	case 0:
 		return Entry{}, fmt.Errorf("container %q: %w", name, behavior.ErrNotFound)
 	case 1:
-		return entry(found[0]), nil
+		return found[0], nil
 	default:
 		return Entry{}, fmt.Errorf("container %q is the start of the ID of %d containers: "+
 			"give more of the ID, or the name", name, len(found))
@@ -138,7 +194,7 @@ func (c *cli) byName(
 	}
 	for _, g := range all {
 		if g.Name == name {
-			return entry(g), nil
+			return g, nil
 		}
 	}
 
@@ -171,46 +227,21 @@ func (c *cli) Create(
 		return Result{}, err
 	}
 
-	args := []string{"create", "--name", in.Name}
-	if in.HostName != "" {
-		args = append(args, "--hostname", in.HostName)
-	}
-	for _, d := range in.DNS {
-		args = append(args, "--dns", d)
-	}
-	for _, p := range in.Ports {
-		args = append(args, "-p", p)
-	}
-	for _, v := range in.Volumes {
-		args = append(args, "-v", v)
-	}
-	var out string
-	if len(in.Env) > 0 {
-		// The values go on standard input, not in the arguments, which each
-		// user of the host can read.
-		file, fileErr := envFile(in.Env)
-		if fileErr != nil {
-			return Result{}, fileErr
-		}
-		args = append(args, "--env-file", "/dev/stdin", in.Image)
-		args = append(args, in.Command...)
-		out, err = c.exec.RunPrivilegedCmdWithStdin(ctx, "docker", args, file)
-	} else {
-		args = append(args, in.Image)
-		args = append(args, in.Command...)
-		out, err = c.exec.RunPrivilegedCmd(ctx, "docker", args)
-	}
+	// The values of the environment go on docker's standard input, not in
+	// its arguments, which each user of the host can read.
+	file, err := envFile(in.Env)
 	if err != nil {
-		return Result{}, fmt.Errorf(
-			"docker create %s: %w: %s",
-			in.Name,
-			err,
-			strings.TrimSpace(out),
-		)
+		return Result{}, err
 	}
-	id := strings.TrimSpace(out)
+	made, err := host.Escalate[CreateStepResult](ctx, c.h, Name, "create", CreateStepInput{
+		Name: in.Name, Image: in.Image, HostName: in.HostName, DNS: in.DNS,
+		Ports: in.Ports, Volumes: in.Volumes, Command: in.Command, Env: file,
+	})
+	if err != nil {
+		return Result{}, err
+	}
 	if in.AutoStart {
-		if _, err := c.exec.RunPrivilegedCmd(
+		if _, err := c.h.Exec.RunPrivilegedCmd(
 			ctx,
 			"docker",
 			[]string{"start", in.Name},
@@ -219,7 +250,7 @@ func (c *cli) Create(
 		}
 	}
 
-	return Result{Name: in.Name, ID: id, Changed: true}, nil
+	return Result{Name: in.Name, ID: made.ID, Changed: true}, nil
 }
 
 // Delete removes the container, also one that runs, as docker rm -f does.
@@ -233,7 +264,11 @@ func (c *cli) Delete(
 	} else if err != nil {
 		return false, err
 	}
-	if out, err := c.exec.RunPrivilegedCmd(ctx, "docker", []string{"rm", "-f", name}); err != nil {
+	if out, err := c.h.Exec.RunPrivilegedCmd(
+		ctx,
+		"docker",
+		[]string{"rm", "-f", name},
+	); err != nil {
 		return false, fmt.Errorf("docker rm %s: %w: %s", name, err, strings.TrimSpace(out))
 	}
 
@@ -252,7 +287,7 @@ func (c *cli) Start(
 	if e.State == "running" {
 		return false, nil
 	}
-	if out, err := c.exec.RunPrivilegedCmd(ctx, "docker", []string{"start", name}); err != nil {
+	if out, err := c.h.Exec.RunPrivilegedCmd(ctx, "docker", []string{"start", name}); err != nil {
 		return false, fmt.Errorf("docker start %s: %w: %s", name, err, strings.TrimSpace(out))
 	}
 
@@ -277,7 +312,7 @@ func (c *cli) Stop(
 	if timeout > 0 {
 		args = append(args, "-t", strconv.Itoa(timeout))
 	}
-	if out, err := c.exec.RunPrivilegedCmd(ctx, "docker", append(args, name)); err != nil {
+	if out, err := c.h.Exec.RunPrivilegedCmd(ctx, "docker", append(args, name)); err != nil {
 		return false, fmt.Errorf("docker stop %s: %w: %s", name, err, strings.TrimSpace(out))
 	}
 
@@ -293,29 +328,25 @@ func (c *cli) Exec(
 	if !c.enabled {
 		return ExecResult{}, host.ErrCommandDisabled
 	}
-	args := []string{"exec"}
-	stdin := ""
-	if len(in.Env) > 0 {
-		// The values go on standard input, not in the arguments, which each
-		// user of the host can read. Without -i, docker exec gives the
-		// container no standard input, so docker reads all of it.
-		args = append(args, "--env-file", "/dev/stdin")
-		file, err := envFile(in.Env)
-		if err != nil {
-			return ExecResult{}, err
-		}
-		stdin = file
-	}
-	if in.WorkingDir != "" {
-		args = append(args, "-w", in.WorkingDir)
-	}
-	args = append(append(args, in.Name), in.Command...)
-	stdout, stderr, code, err := c.exec.RunPrivilegedCmdFull(ctx, "docker", args, stdin)
+	// The values of the environment go on docker's standard input, not in
+	// its arguments, which each user of the host can read.
+	file, err := envFile(in.Env)
 	if err != nil {
-		return ExecResult{}, fmt.Errorf("docker exec %s: %w", in.Name, err)
+		return ExecResult{}, err
+	}
+	ran, err := host.Escalate[ExecStepResult](ctx, c.h, Name, "exec", ExecStepInput{
+		Name: in.Name, WorkingDir: in.WorkingDir, Command: in.Command, Env: file,
+	})
+	if err != nil {
+		return ExecResult{}, err
 	}
 
-	return ExecResult{Stdout: stdout, Stderr: stderr, ExitCode: code, Changed: true}, nil
+	return ExecResult{
+		Stdout:   ran.Stdout,
+		Stderr:   ran.Stderr,
+		ExitCode: ran.ExitCode,
+		Changed:  true,
+	}, nil
 }
 
 // envFile is env as docker's --env-file reads it: one KEY=value a line,

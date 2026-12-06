@@ -23,13 +23,9 @@ package user
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -40,24 +36,25 @@ import (
 // ships it.
 const defaultHome = "/home"
 
-// debian changes the users with useradd, usermod, userdel and chpasswd, and
-// reads them as reader does. Each write reads first, so a second run reports
-// changed: false.
+// debian changes the users in the privileged steps of user, which run
+// useradd, usermod, userdel and chpasswd as root, and reads them as reader
+// does. Each write reads first, so a second run reports changed: false.
 type debian struct {
 	*reader
-	exec host.Exec
-	fs   avfs.VFS
+	h host.Host
 }
 
 // newDebian is the provider on the Debian family.
 func newDebian(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{reader: &reader{src: h.Sources()}, exec: h.Exec, fs: h.FS}, nil
+	return &debian{reader: &reader{h: h}, h: h}, nil
 }
 
 // Create adds the user, with its home directory, and sets its password when
-// in has its hash. A user that the host has already does not change.
+// in has its hash. A user that the host has already does not change. When
+// the step fails, the user is there or not as the step left it, and changed
+// says which.
 func (d *debian) Create(
 	ctx context.Context,
 	in CreateInput,
@@ -70,53 +67,24 @@ func (d *debian) Create(
 			return false, err
 		}
 	}
-	args := []string{"--create-home"}
+	add := AddInput{
+		Name:         in.Name,
+		Home:         in.Home,
+		Shell:        in.Shell,
+		Groups:       in.Groups,
+		System:       in.System,
+		PasswordHash: in.PasswordHash,
+	}
 	if in.UID != 0 {
-		args = append(args, "-u", strconv.Itoa(in.UID))
+		add.UID = strconv.Itoa(in.UID)
 	}
 	if in.GID != 0 {
-		args = append(args, "-g", strconv.Itoa(in.GID))
+		add.GID = strconv.Itoa(in.GID)
 	}
-	if in.Home != "" {
-		args = append(args, "-d", in.Home)
-	}
-	if in.Shell != "" {
-		args = append(args, "-s", in.Shell)
-	}
-	if len(in.Groups) > 0 {
-		args = append(args, "-G", strings.Join(in.Groups, ","))
-	}
-	if in.System {
-		args = append(args, "-r")
-	}
-	// useradd keeps a home directory that is there already, so the clean-up
-	// below removes the home only when it was not there. A stat that fails
-	// for another reason keeps the home: the clean-up must not remove data.
-	home := in.Home
-	if home == "" {
-		home = defaultHome + "/" + in.Name
-	}
-	undo := []string{"--", in.Name}
-	if _, err := d.fs.Stat(home); errors.Is(err, fs.ErrNotExist) {
-		undo = []string{"-r", "--", in.Name}
-	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "useradd", append(args, "--", in.Name)); err != nil {
-		return false, fmt.Errorf("add user %s: %w", in.Name, err)
-	}
-	if in.PasswordHash != "" {
-		if err := d.chpasswd(ctx, in.Name, in.PasswordHash); err != nil {
-			// A user with no password would stay: a second run finds it and
-			// reports changed: false, and nothing sets the password. Thus
-			// the user goes, and a second run adds it again. Its home goes
-			// with it only when useradd made it.
-			if _, delErr := d.exec.RunPrivilegedCmd(ctx, "userdel", undo); delErr != nil {
-				return true, errors.Join(
-					err, fmt.Errorf("remove user %s after it: %w", in.Name, delErr),
-				)
-			}
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "add", add); err != nil {
+		_, getErr := d.Get(ctx, in.Name)
 
-			return false, err
-		}
+		return getErr == nil, err
 	}
 
 	return true, nil
@@ -132,27 +100,27 @@ func (d *debian) Update(
 	if err != nil {
 		return false, err
 	}
-	var args []string
+	change := ChangeInput{Name: in.Name}
 	if in.Shell != "" && in.Shell != u.Shell {
-		args = append(args, "-s", in.Shell)
+		change.Shell = in.Shell
 	}
 	if in.Home != "" && in.Home != u.Home {
-		args = append(args, "-d", in.Home, "-m")
+		change.Home = in.Home
 	}
 	if len(in.Groups) > 0 && !sameGroups(u.Groups, in.Groups) {
-		args = append(args, "-G", strings.Join(in.Groups, ","))
+		change.Groups = in.Groups
 	}
 	switch {
 	case in.Lock == lockLocked && !u.Locked:
-		args = append(args, "-L")
+		change.Lock = lockLocked
 	case in.Lock == lockUnlocked && u.Locked:
-		args = append(args, "-U")
+		change.Lock = lockUnlocked
 	}
-	if len(args) == 0 {
+	if change.Shell == "" && change.Home == "" && change.Groups == nil && change.Lock == "" {
 		return false, nil
 	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "usermod", append(args, "--", in.Name)); err != nil {
-		return false, fmt.Errorf("change user %s: %w", in.Name, err)
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "change", change); err != nil {
+		return false, err
 	}
 
 	return true, nil
@@ -173,27 +141,12 @@ func (d *debian) Delete(
 	if _, err := d.Get(ctx, name); err != nil {
 		return false, ignoreNotFound(err)
 	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "userdel", []string{"-r", "--", name}); err != nil {
-		return false, fmt.Errorf("remove user %s: %w", name, err)
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "remove",
+		RemoveInput{Name: name}); err != nil {
+		return false, err
 	}
 
 	return true, nil
-}
-
-// chpasswd sets the password of name from hash, on standard input, so the
-// hash is in no argument list.
-func (d *debian) chpasswd(
-	ctx context.Context,
-	name string,
-	hash string,
-) error {
-	if _, err := d.exec.RunPrivilegedCmdWithStdin(
-		ctx, "chpasswd", []string{"-e"}, name+":"+hash+"\n",
-	); err != nil {
-		return fmt.Errorf("set the password of user %s: %w", name, err)
-	}
-
-	return nil
 }
 
 // checkHash refuses a hash that is not a crypt hash, or that would break

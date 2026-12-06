@@ -97,7 +97,12 @@ func (s *PingerPublicTestSuite) TestPing() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			exec := hostmocks.NewMockExec(ctrl)
-			exec.EXPECT().RunCmd(gomock.Any(), tc.command, tc.args).Return(tc.out, tc.err)
+			if tc.platform == behavior.PlatformLinux {
+				exec.EXPECT().RunPrivilegedCmd(gomock.Any(), tc.command, tc.args).
+					Return(tc.out, tc.err)
+			} else {
+				exec.EXPECT().RunCmd(gomock.Any(), tc.command, tc.args).Return(tc.out, tc.err)
+			}
 			p, err := connectivity.Behavior.Provider(tc.platform, host.Host{Exec: exec})
 			s.Require().NoError(err)
 

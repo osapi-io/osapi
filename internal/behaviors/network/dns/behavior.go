@@ -57,7 +57,8 @@ const (
 // them on every platform; a netplan file of their own sets them on the
 // Debian family.
 var Behavior = behavior.Register(behavior.Define(
-	"dns", "The DNS resolvers of each interface of the host",
+	"dns",
+	"The DNS resolvers of each interface of the host",
 	behavior.Title("DNS"),
 	behavior.Node,
 	behavior.API,
@@ -67,6 +68,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
+	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	behavior.UsesCalls(
+		netplan.Behavior,
+		"generate",
+		"apply",
+		"rescue-start",
+		"rescue-stop",
+		"check",
+	),
 	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
 	// A host with no systemd-resolved, such as openSUSE with NetworkManager
 	// or a container, has no resolvectl: get reads resolv.conf there
@@ -112,7 +122,7 @@ var Behavior = behavior.Register(behavior.Define(
 			}, linuxHost...)...).
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
 			"InterfaceName"),
-	behavior.Write("update", Update).Key("interface_name").
+	behavior.Write("update", Update).AdminOnly().Key("interface_name").
 		On(behavior.PlatformDebian).
 		Describe("Set the DNS resolvers of an interface").
 		Explain("Writes a netplan file of the interface's own, "+
@@ -218,7 +228,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay under 15s",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
 			"from 15s to 10m"),
-	behavior.Write("delete", Delete).Key("interface_name").
+	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
 		On(behavior.PlatformDebian).
 		Describe("Drop the DNS resolvers osapi set on an interface").
 		Explain("Removes the interface's netplan file and applies what is left. An "+

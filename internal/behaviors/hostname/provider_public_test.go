@@ -152,12 +152,11 @@ func (s *ProviderPublicTestSuite) TestSetHostnameErrors() {
 			wantText: "read the hostname",
 		},
 		{
-			name: "when hostnamectl cannot set the name", platform: behavior.PlatformLinux,
+			name: "when root cannot set the name", platform: behavior.PlatformLinux,
 			exec: exec{
 				out: map[string]string{"hostname": "web-01\n", "hostname -s": "web-01\n"},
-				err: map[string]error{"hostnamectl set-hostname web-02": errors.New("boom")},
 			},
-			wantText: "set the hostname: boom",
+			wantText: "set the hostname: the host runs no privileged step",
 		},
 	}
 	for _, tc := range tests {

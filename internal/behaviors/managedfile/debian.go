@@ -21,7 +21,6 @@
 package managedfile
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,15 +28,11 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/provider"
@@ -55,13 +50,12 @@ type debian struct {
 	bucket   string
 	exec     host.Exec
 	hostname string
-	// stat are the arguments of stat that print a file's owner and group
-	// as owner:group: GNU's on Linux, BSD's on macOS.
-	stat []string
+	// h is the host whose Escalator runs the steps of owner, the behavior
+	// that writes through this provider. With no Escalator, the steps run
+	// in the agent.
+	h     host.Host
+	owner string
 }
-
-// gnuStat are the arguments of GNU stat that print owner:group.
-var gnuStat = []string{"-c", "%U:%G"}
 
 // NewDebian is the provider for a filesystem and a file state store. The
 // hand-written domains that write managed files build one with it.
@@ -73,7 +67,8 @@ func NewDebian(
 	hostname string,
 ) Provider {
 	return &debian{
-		fs: fs, state: state, bucket: bucket, exec: exec, hostname: hostname, stat: gnuStat,
+		fs: fs, state: state, bucket: bucket, exec: exec, hostname: hostname,
+		owner: Name,
 	}
 }
 
@@ -86,7 +81,10 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return NewDebian(h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname), nil
+	d := NewDebian(h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).(*debian)
+	d.h = h
+
+	return d, nil
 }
 
 // Write makes f.Path hold f.Content with its mode and ownership. Whether it
@@ -106,34 +104,14 @@ func (d *debian) Write(
 		}
 	}
 
-	changed := false
-	if onDisk, err := d.fs.ReadFile(f.Path); err != nil || !bytes.Equal(onDisk, f.Content) {
-		if err := d.fs.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
-			return false, fmt.Errorf("create directory: %w", err)
-		}
-		// Atomically: a reader of the directory never sees half a file.
-		if err := atomicfile.Write(ctx, d.fs, f.Path, f.Content, mode); err != nil {
-			return false, fmt.Errorf("write file: %w", err)
-		}
-		changed = true
-	}
-
-	info, err := d.fs.Stat(f.Path)
-	if err != nil {
-		return false, fmt.Errorf("stat file: %w", err)
-	}
-	if info.Mode().Perm() != mode.Perm() {
-		if err := atomicfile.Chmod(ctx, d.fs, f.Path, mode); err != nil {
-			return false, fmt.Errorf("set mode: %w", err)
-		}
-		changed = true
-	}
-
-	owned, err := d.own(ctx, f)
+	changed, err := d.step(ctx, "write", WriteInput{
+		Path: f.Path, Content: f.Content, Mode: uint32(mode.Perm()),
+		Owner: f.Owner, Group: f.Group,
+	})
 	if err != nil {
 		return false, err
 	}
-	if !changed && !owned {
+	if !changed {
 		stale, err := d.stale(ctx, f)
 		if err != nil {
 			return false, err
@@ -222,37 +200,6 @@ func (d *debian) record(
 	return entry, nil
 }
 
-// own gives f.Path f's owner and group when it does not have them, and
-// reports whether it had to. The current owner comes from stat and the change
-// from chown with sudo, since the agent is not root.
-func (d *debian) own(
-	ctx context.Context,
-	f File,
-) (bool, error) {
-	if f.Owner == "" && f.Group == "" {
-		return false, nil
-	}
-
-	out, err := d.exec.RunCmd(ctx, "stat", append(slices.Clone(d.stat), "--", f.Path))
-	if err != nil {
-		return false, fmt.Errorf("read ownership: %w", err)
-	}
-	owner, group, _ := strings.Cut(strings.TrimSpace(out), ":")
-	if (f.Owner == "" || f.Owner == owner) && (f.Group == "" || f.Group == group) {
-		return false, nil
-	}
-
-	spec := f.Owner
-	if f.Group != "" {
-		spec += ":" + f.Group
-	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "chown", []string{"--", spec, f.Path}); err != nil {
-		return false, fmt.Errorf("set ownership: %w", err)
-	}
-
-	return true, nil
-}
-
 // Remove deletes path when its record says osapi manages it. A file osapi
 // has no record of, or has already stopped managing, is left alone. A record
 // that cannot be read, or a store that cannot be read, is an error: the file
@@ -278,12 +225,9 @@ func (d *debian) Remove(
 		return false, nil
 	}
 
-	changed := false
-	if _, err := d.fs.Stat(path); err == nil {
-		if err := atomicfile.Remove(ctx, d.fs, path); err != nil {
-			return false, fmt.Errorf("remove file: %w", err)
-		}
-		changed = true
+	changed, err := d.step(ctx, "remove", RemoveInput{Path: path})
+	if err != nil {
+		return false, err
 	}
 
 	if j := rescue.FromContext(ctx); j != nil && j.Began() {

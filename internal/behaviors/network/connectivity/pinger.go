@@ -30,28 +30,31 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// pinger runs the platform's ping, with the arguments that args gives, and
-// reads its summary. The ping of Linux (iputils) and the ping of macOS print
-// the same two summary lines, so one parser reads both.
+// pinger runs the platform's ping through run, with the arguments that args
+// gives, and reads its summary. The ping of Linux (iputils) and the ping of
+// macOS print the same two summary lines, so one parser reads both.
 type pinger struct {
-	exec host.Exec
+	run  func(ctx context.Context, name string, args []string) (string, error)
 	args func(address string) (string, []string)
 }
 
-// newLinux is the provider on Linux: iputils ping, which reaches an
-// address without root when net.ipv4.ping_group_range admits the agent's
-// group, or through its own file capability.
+// newLinux is the provider on Linux: iputils ping, as root through the
+// broker with CAP_NET_RAW only. The agent's unit has NoNewPrivileges=yes,
+// so the file capability or the set-user-ID bit of ping does not apply to
+// the agent, and osapi does not change net.ipv4.ping_group_range.
 func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &pinger{exec: h.Exec, args: linuxArgs}, nil
+	return &pinger{run: h.Exec.RunPrivilegedCmd, args: linuxArgs}, nil
 }
 
 // newDarwin is the provider on macOS: ping, or ping6 for an IPv6 address.
+// It sends on an ICMP datagram socket, which macOS gives to each user, so
+// it runs as the agent.
 func newDarwin(
 	h host.Host,
 ) (Provider, error) {
-	return &pinger{exec: h.Exec, args: darwinArgs}, nil
+	return &pinger{run: h.Exec.RunCmd, args: darwinArgs}, nil
 }
 
 // linuxArgs sends three packets, one a second, waits two seconds after the
@@ -95,7 +98,7 @@ func (p *pinger) Ping(
 	address string,
 ) (PingResult, error) {
 	name, args := p.args(address)
-	out, err := p.exec.RunCmd(ctx, name, args)
+	out, err := p.run(ctx, name, args)
 	counts := countsLine.FindStringSubmatch(out)
 	if counts == nil {
 		if err != nil {

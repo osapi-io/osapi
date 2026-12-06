@@ -68,6 +68,12 @@ var entry = Entry{
 	Source: "cron.d",
 }
 
+// cronPaths are the files of the cron entries that osapi writes.
+var cronPaths = []string{
+	"/etc/cron.d/*", "/etc/cron.hourly/*", "/etc/cron.daily/*",
+	"/etc/cron.weekly/*", "/etc/cron.monthly/*",
+}
+
 // Behavior is the cron entries that osapi deploys. Each is an object that a
 // person uploads once with osapi client file upload, written as a file that
 // managedfile keeps a record of: /etc/cron.d/<name> for an entry with a
@@ -84,10 +90,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Writes(
-		"/etc/cron.d/*", "/etc/cron.hourly/*", "/etc/cron.daily/*",
-		"/etc/cron.weekly/*", "/etc/cron.monthly/*",
-	),
+	behavior.Writes(cronPaths...),
+	// Root writes the cron files, through these steps. An entry runs as
+	// each user that it names, root too.
+	behavior.Options(managedfile.Steps(true, cronPaths...)...),
 	behavior.Read("list", List).
 		Describe("List the cron entries that osapi deployed").
 		Explain("Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and "+

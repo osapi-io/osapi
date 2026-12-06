@@ -27,4 +27,7 @@ type GetInput struct{}
 type Entry struct {
 	Uptime  string `json:"uptime"  doc:"How long the host has run, in days, hours and minutes"`
 	Seconds int    `json:"seconds" doc:"How long the host has run, in seconds"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the host in part, such as a boot time that the agent cannot read.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }

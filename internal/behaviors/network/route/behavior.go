@@ -161,7 +161,8 @@ func refuse(
 // a netplan file of osapi's own writes them on the Debian family, one route a
 // call, as ip route add and ip route del do.
 var Behavior = behavior.Register(behavior.Define(
-	"route", "The routes of an interface",
+	"route",
+	"The routes of an interface",
 	behavior.Title("Interface route"),
 	behavior.Node,
 	behavior.API,
@@ -172,6 +173,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Platform(behavior.PlatformDarwin, newReader),
 	behavior.Requires(netplan.Behavior),
+	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	behavior.UsesCalls(
+		netplan.Behavior,
+		"generate",
+		"apply",
+		"rescue-start",
+		"rescue-stop",
+		"check",
+	),
 	behavior.RunsOnPlatform(behavior.PlatformLinux, "ip"),
 	behavior.RunsOnPlatform(behavior.PlatformDarwin, "ifconfig", "netstat"),
 	behavior.RunsIfPresent("ethtool"),
@@ -196,7 +206,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface the host does not have", ListInput{Name: "eth9"}, "not found",
 			linuxHost...).
 		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "Name"),
-	refuse(behavior.Write("create", Create).
+	refuse(behavior.Write("create", Create).AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Add a static route to an interface").
 		Explain("Adds the route to the interface's netplan file, such as "+
@@ -259,7 +269,7 @@ var Behavior = behavior.Register(behavior.Define(
 			osapi0Host...).
 		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "from 15s to 10m"),
 		func(r Route) any { return CreateInput(r) }),
-	refuse(behavior.Write("update", Update).
+	refuse(behavior.Write("update", Update).AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Change the gateway or the metric of a route").
 		Explain("Writes the route over the one osapi has to the same destination, and "+
@@ -285,7 +295,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "from 15s to 10m"),
 		func(r Route) any { return UpdateInput(r) }),
-	behavior.Write("delete", Delete).
+	behavior.Write("delete", Delete).AdminOnly().
 		On(behavior.PlatformDebian).
 		Describe("Drop a route that osapi wrote").
 		Explain("Drops the route from the interface's netplan file and applies what is "+

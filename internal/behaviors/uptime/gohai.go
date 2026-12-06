@@ -28,6 +28,7 @@ import (
 	gohai "github.com/osapi-io/gohai/pkg/gohai/collectors/uptime"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
@@ -47,10 +48,13 @@ func newReader(
 func (r *reader) Uptime(
 	ctx context.Context,
 ) (time.Duration, error) {
+	// A read in part, such as a boot time that does not read, keeps the
+	// uptime: the error is behavior.Partial.
 	got, err := gohai.NewWith(r.src).Collect(ctx, nil)
-	if err != nil {
+	info, ok := got.(*gohai.Info)
+	if !ok || info == nil {
 		return 0, fmt.Errorf("read uptime: %w", err)
 	}
 
-	return time.Duration(got.(*gohai.Info).Seconds) * time.Second, nil
+	return time.Duration(info.Seconds) * time.Second, behavior.Partial(err)
 }

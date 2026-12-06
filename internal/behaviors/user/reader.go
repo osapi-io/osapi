@@ -23,11 +23,11 @@ package user
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
-	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -35,26 +35,41 @@ import (
 
 // reader reads the users through gohai's users collector, which reads
 // /etc/passwd, /etc/group and /etc/shadow on Linux, and the directory
-// service on macOS. It changes nothing.
+// service on macOS. It changes nothing. The agent cannot read /etc/shadow,
+// so on Linux it reads whether each user is locked in the read step locked,
+// as root.
 type reader struct {
-	src source.Sources
+	h host.Host
 }
 
 // newReader is the provider on each platform but the Debian family.
 func newReader(
 	h host.Host,
 ) (Provider, error) {
-	return &reader{src: h.Sources()}, nil
+	return &reader{h: h}, nil
 }
 
 // List reads every user of the host, by name.
 func (r *reader) List(
 	ctx context.Context,
 ) ([]Account, error) {
-	out, err := users.NewWith(r.src).Collect(ctx, nil)
+	// A read in part keeps each user that it read, with the parts that
+	// failed as warnings. A read with no user fails.
+	c := users.NewWith(r.h.Sources())
+	out, err := c.Collect(ctx, nil)
+	warnings := behavior.Warnings(err)
 	list := []Account{}
 	if info, ok := out.(*users.Info); ok {
+		if lockErr := r.locked(ctx, info); lockErr != nil {
+			return nil, lockErr
+		}
 		for name, u := range info.Passwd {
+			w := warnings
+			// The agent does not run as root, and neither gohai nor the read
+			// step locked could tell whether this user is locked.
+			if r.h.Escalator != nil && u.Locked == nil {
+				w = append(slices.Clone(warnings), behavior.PrivilegeWarning(c.Privilege())...)
+			}
 			list = append(list, Account{
 				Name:   name,
 				UID:    u.UID,
@@ -63,12 +78,43 @@ func (r *reader) List(
 				Shell:  u.Shell,
 				Groups: memberOf(info.Group, name),
 				Locked: u.Locked != nil && *u.Locked,
+
+				Warnings: w,
 			})
 		}
 	}
+	if len(list) == 0 && err != nil {
+		return list, err
+	}
 	slices.SortFunc(list, func(a, b Account) int { return strings.Compare(a.Name, b.Name) })
 
-	return list, err
+	return list, nil
+}
+
+// locked sets whether each user is locked from the read step locked, when
+// gohai could not read it: the agent cannot read /etc/shadow, and root can.
+// A host with no broker, such as one where the agent runs as root, reads it
+// through gohai.
+func (r *reader) locked(
+	ctx context.Context,
+	info *users.Info,
+) error {
+	if r.h.Escalator == nil || !slices.ContainsFunc(slices.Collect(maps.Values(info.Passwd)),
+		func(u users.PasswdEntry) bool { return u.Locked == nil }) {
+		return nil
+	}
+	out, err := host.Escalate[LockedResult](ctx, r.h, Name, "locked", LockedInput{})
+	if err != nil {
+		return fmt.Errorf("read whether each user is locked: %w", err)
+	}
+	for _, l := range out.Users {
+		if u, ok := info.Passwd[l.Name]; ok {
+			u.Locked = &l.Locked
+			info.Passwd[l.Name] = u
+		}
+	}
+
+	return nil
 }
 
 // memberOf is the groups that list name as a member, by name.
@@ -95,7 +141,7 @@ func (r *reader) Get(
 	list, err := r.List(ctx)
 	for _, u := range list {
 		if u.Name == name {
-			return u, err
+			return u, nil
 		}
 	}
 	if err == nil {

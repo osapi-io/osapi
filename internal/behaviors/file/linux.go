@@ -52,8 +52,12 @@ func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	return &linux{
-		objects:  host.Require[object.Provider](h, object.Behavior),
-		files:    host.Require[managedfile.Provider](h, managedfile.Behavior),
+		objects: host.Require[object.Provider](h, object.Behavior),
+		files: managedfile.Through(
+			host.Require[managedfile.Provider](h, managedfile.Behavior),
+			h,
+			"file",
+		),
 		fs:       h.FS,
 		hostname: h.Hostname,
 		facts:    h.Facts,

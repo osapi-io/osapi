@@ -33,7 +33,7 @@ import (
 // linux reads the kernel's hostname and sets it with hostnamectl.
 type linux struct {
 	src       source.Sources
-	exec      host.Exec
+	h         host.Host
 	container bool
 }
 
@@ -41,7 +41,7 @@ type linux struct {
 func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &linux{src: h.Sources(), exec: h.Exec, container: h.Container}, nil
+	return &linux{src: h.Sources(), h: h, container: h.Container}, nil
 }
 
 // Hostname is the host's name, read with gohai.
@@ -68,11 +68,8 @@ func (l *linux) SetHostname(
 	if current == name {
 		return false, nil
 	}
-	if _, err := l.exec.RunPrivilegedCmd(
-		ctx,
-		"hostnamectl",
-		[]string{"set-hostname", name},
-	); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "set",
+		StepInput{Name: name}); err != nil {
 		return false, fmt.Errorf("set the hostname: %w", err)
 	}
 

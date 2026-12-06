@@ -58,5 +58,8 @@ func newDebian(
 
 	return NewDebianProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).
 		WithDir(host.Settings[Settings](h).Dir).
-		WithFiles(files), nil
+		WithHost(h).
+		// The conf files are written by root, through the steps of sysctl,
+		// which hold the paths of sysctl.
+		WithFiles(managedfile.Through(files, h, Name)), nil
 }

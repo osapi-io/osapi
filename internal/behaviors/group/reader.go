@@ -50,16 +50,24 @@ func newReader(
 func (r *reader) List(
 	ctx context.Context,
 ) ([]Account, error) {
+	// A read in part keeps each group that it read, with the parts that
+	// failed as warnings. A read with no group fails.
 	out, err := users.NewWith(r.src).Collect(ctx, nil)
+	warnings := behavior.Warnings(err)
 	list := []Account{}
 	if info, ok := out.(*users.Info); ok {
 		for name, g := range info.Group {
-			list = append(list, Account{Name: name, GID: g.GID, Members: g.Members})
+			list = append(list, Account{
+				Name: name, GID: g.GID, Members: g.Members, Warnings: warnings,
+			})
 		}
+	}
+	if len(list) == 0 && err != nil {
+		return list, err
 	}
 	slices.SortFunc(list, func(a, b Account) int { return strings.Compare(a.Name, b.Name) })
 
-	return list, err
+	return list, nil
 }
 
 // Get reads one group.
@@ -70,7 +78,7 @@ func (r *reader) Get(
 	list, err := r.List(ctx)
 	for _, g := range list {
 		if g.Name == name {
-			return g, err
+			return g, nil
 		}
 	}
 	if err == nil {

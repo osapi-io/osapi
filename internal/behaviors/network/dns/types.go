@@ -44,6 +44,9 @@ type DeleteInput struct {
 type Entry struct {
 	Servers       []string `json:"servers"        doc:"The DNS servers"`
 	SearchDomains []string `json:"search_domains" doc:"The search domains"`
+	// Warnings are the parts of the read that failed, when gohai read
+	// the resolvers in part, such as resolvectl that does not answer.
+	Warnings []string `json:"warnings,omitempty" doc:"The parts of the read that failed, when the host was read in part" none:"-"`
 }
 
 // Result is an interface after an update or a removal.
