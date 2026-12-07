@@ -54,6 +54,18 @@ const MinSigningKeyLen = 32
 // never leaves a directory in a file name.
 var interfaceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`)
 
+// interfaceName reports whether v is an interface name that osapi can manage.
+// The network behaviors write one netplan file for each interface:
+// osapi-<name>.yaml, osapi-dns-<name>.yaml and osapi-<name>-routes.yaml. A
+// name that starts with dns- or ends with -routes would give one behavior
+// the file of a different behavior, so it is refused.
+func interfaceName(
+	v string,
+) bool {
+	return interfaceNamePattern.MatchString(v) &&
+		!strings.HasPrefix(v, "dns-") && !strings.HasSuffix(v, "-routes")
+}
+
 // PackageVersionPattern is a Debian package version, such as 8.5.0-2ubuntu10
 // or 1:2.3: a digit first, then letters, digits and . + ~ : -. It becomes
 // part of an apt-get argument, so the provider checks it again.
@@ -236,7 +248,7 @@ func init() {
 		if strings.HasPrefix(v, facts.Prefix) {
 			return facts.IsKnownKey(v[len(facts.Prefix):])
 		}
-		return interfaceNamePattern.MatchString(v)
+		return interfaceName(v)
 	})
 
 	// ip_or_fact accepts IP addresses (v4/v6) or @fact. prefixed references
