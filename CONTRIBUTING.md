@@ -648,6 +648,8 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
   alias or a setter. Do not use an alias to test again what the test of the
   caller already reaches. Use it for a helper that has its own contract.
 
+### Tests in this repository
+
 In this repository, an external test is in a `_test` package next to the code
 that it tests. The tables have `validateFunc` callbacks.
 
