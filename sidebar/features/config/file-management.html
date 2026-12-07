@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File management | OSAPI"><meta data-rh="true" name="description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><meta data-rh="true" property="og:description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"File management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/file-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.ea20450b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.9baf004d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.c19c9831.js" defer="defer"></script>
 </head>
 <body>
@@ -92,9 +92,13 @@ write the object again.</li>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="file-deploy-flow">File deploy flow<a href="#file-deploy-flow" class="hash-link" aria-label="Direct link to File deploy flow" title="Direct link to File deploy flow" translate="no">​</a></h3>
 <p>A deploy follows the standard <a class="" href="/osapi/sidebar/features/platform/job-system">job processing flow</a>.
 The agent gets the file from the Object Store and renders it if it is a
-template. Then it compares the result with <strong>the file on disk</strong>. If they are
-different, because the file is not there or because somebody changed it, the
-agent writes the file and records the new SHA-256.</p>
+template. A deploy can give the whole file in <code>--content</code> in place of
+<code>--object-name</code>. Then the agent reads no object, so a host with no Object Store
+can deploy it, such as a host that <code>osapi install</code> sets up before NATS exists. A
+request has one of the two, not both. The content is 1 MiB or less. Then it
+compares the result with <strong>the file on disk</strong>. If they are different, because
+the file is not there or because somebody changed it, the agent writes the file
+and records the new SHA-256.</p>
 <p>The agent compares with the disk, not with the record of the last deploy. A
 configuration that somebody changed by hand still has the SHA that the record
 keeps. A comparison with the record shows no change, and the drift stays.</p>

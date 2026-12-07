@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Service | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Service | OSAPI"><meta data-rh="true" name="description" content="The systemd services of the host. osapi dsl behavior get --name service and"><meta data-rh="true" property="og:description" content="The systemd services of the host. osapi dsl behavior get --name service and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Service","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.ea20450b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.9baf004d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.c19c9831.js" defer="defer"></script>
 </head>
 <body>
@@ -262,7 +262,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Entry { name, state, enabled, description, managed }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { name, state, enabled, description, managed }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, object* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { name*, object* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>StartInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>StopInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-restart" class="">restart</a></td><td>RestartInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-enable" class="">enable</a></td><td>EnableInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-disable" class="">disable</a></td><td>DisableInput { name* }</td><td>Result { name, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Entry { name, state, enabled, description, managed }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { name, state, enabled, description, managed }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, object, content }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { name*, object, content }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>StartInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>StopInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-restart" class="">restart</a></td><td>RestartInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-enable" class="">enable</a></td><td>EnableInput { name* }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-disable" class="">disable</a></td><td>DisableInput { name* }</td><td>Result { name, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -599,8 +599,8 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a service</td></tr><tr><td>Detail</td><td>Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent&#x27;s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/service</td></tr><tr><td>Permission</td><td>service:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/service/create">osapi client node service create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a service</td></tr><tr><td>Detail</td><td>Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent&#x27;s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/service</td></tr><tr><td>Permission</td><td>service:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/service/create">osapi client node service create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-3">Input (3)<a href="#input-3" class="hash-link" aria-label="Direct link to Input (3)" title="Direct link to Input (3)" translate="no">​</a></h3>
 
 
 
@@ -627,7 +627,14 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload</td></tr></tbody></table>
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -650,7 +657,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -671,7 +678,12 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Deploy a unit file</td><td>name=app, object=app.service</td><td>name=app, changed=true</td></tr><tr><td>A unit file that has the content</td><td>name=app, object=app.service</td><td>name=app, changed=false</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Deploy a unit file</td><td>name=app, object=app.service</td><td>name=app, changed=true</td></tr><tr><td>A unit file that has the content</td><td>name=app, object=app.service</td><td>name=app, changed=false</td></tr><tr><td>Deploy a unit file from content, with no object</td><td>name=app, content=[Unit] Description=Example app [Service] ExecStart=/bin/sleep infinity [Install] WantedBy=multi-user.target</td><td>name=app, changed=true</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-update">Method update<a href="#method-update" class="hash-link" aria-label="Direct link to Method update" title="Direct link to Method update" translate="no">​</a></h2>
 
 
@@ -722,8 +734,8 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a new unit file for a service</td></tr><tr><td>Detail</td><td>Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/service/{name}</td></tr><tr><td>Permission</td><td>service:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/service/update">osapi client node service update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2-1">Input (2)<a href="#input-2-1" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a new unit file for a service</td></tr><tr><td>Detail</td><td>Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/service/{name}</td></tr><tr><td>Permission</td><td>service:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/service/update">osapi client node service update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-3-1">Input (3)<a href="#input-3-1" class="hash-link" aria-label="Direct link to Input (3)" title="Direct link to Input (3)" translate="no">​</a></h3>
 
 
 
@@ -750,7 +762,14 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload</td></tr></tbody></table>
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -773,7 +792,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -789,7 +808,12 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A new unit file</td><td>name=app, object=app-v2.service</td><td>name=app, changed=true</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A new unit file</td><td>name=app, object=app-v2.service</td><td>name=app, changed=true</td></tr><tr><td>A new unit file from content, with no object</td><td>name=app, content=[Unit] Description=Example app [Service] ExecStart=/bin/sleep infinity [Install] WantedBy=multi-user.target Restart=always</td><td>name=app, changed=true</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
@@ -884,7 +908,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-1">Examples (3)<a href="#examples-3-1" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -1005,7 +1029,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-1">Examples (1)<a href="#examples-1-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
 
@@ -1116,7 +1140,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-2">Examples (1)<a href="#examples-1-2" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-1">Examples (1)<a href="#examples-1-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
 
@@ -1227,7 +1251,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-3">Examples (1)<a href="#examples-1-3" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-2">Examples (1)<a href="#examples-1-2" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
 
@@ -1454,7 +1478,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The service</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-4">Examples (1)<a href="#examples-1-4" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-3">Examples (1)<a href="#examples-1-3" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
 
@@ -1470,6 +1494,6 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Disable the service</td><td>name=app</td><td>name=app, changed=true</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Behaviors</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-10" class="table-of-contents__link toc-highlight">Methods (10)</a></li><li><a href="#types-10" class="table-of-contents__link toc-highlight">Types (10)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-5-1" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-2-1" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-start" class="table-of-contents__link toc-highlight">Method start</a><ul><li><a href="#input-1-2" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-3" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-stop" class="table-of-contents__link toc-highlight">Method stop</a><ul><li><a href="#input-1-3" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-4" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-2" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-restart" class="table-of-contents__link toc-highlight">Method restart</a><ul><li><a href="#input-1-4" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-5" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-3" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-enable" class="table-of-contents__link toc-highlight">Method enable</a><ul><li><a href="#input-1-5" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-6" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-disable" class="table-of-contents__link toc-highlight">Method disable</a><ul><li><a href="#input-1-6" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-7" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-4" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Disable the service</td><td>name=app</td><td>name=app, changed=true</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Behaviors</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-10" class="table-of-contents__link toc-highlight">Methods (10)</a></li><li><a href="#types-10" class="table-of-contents__link toc-highlight">Types (10)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-5-1" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-3" class="table-of-contents__link toc-highlight">Input (3)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-3-1" class="table-of-contents__link toc-highlight">Input (3)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-start" class="table-of-contents__link toc-highlight">Method start</a><ul><li><a href="#input-1-2" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-3" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-stop" class="table-of-contents__link toc-highlight">Method stop</a><ul><li><a href="#input-1-3" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-4" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-restart" class="table-of-contents__link toc-highlight">Method restart</a><ul><li><a href="#input-1-4" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-5" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-2" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-enable" class="table-of-contents__link toc-highlight">Method enable</a><ul><li><a href="#input-1-5" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-6" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-disable" class="table-of-contents__link toc-highlight">Method disable</a><ul><li><a href="#input-1-6" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-7" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1-3" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
