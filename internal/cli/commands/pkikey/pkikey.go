@@ -62,10 +62,13 @@ var Group = command.Register(command.Define(
 		Handle(Get),
 	command.Method[CreateInput, Key]("create").
 		Short("Make a key that is not on this host").
-		Long("It makes the key with the name, with mode 0600: the signing key of the\n"+
-			"controller, the two keys of the agent, a random key for the JetStream\n"+
-			"store, or a random AES-256 key for a vault. It refuses a key that is there,\n"+
-			"because a new key in its place is a rotation: a JetStream store and the\n"+
+		Long("It makes the key with the name: the signing key of the controller, the\n"+
+			"two keys of the agent, a random key for the JetStream store, or a random\n"+
+			"AES-256 key for a vault. The signing key of the controller, a vault key\n"+
+			"and the JetStream key have mode 0640, so the group of their directory,\n"+
+			"osapi-admin, reads them. The private keys of the agent have mode 0600.\n"+
+			"It refuses a key that is there, because a new key in its place is a\n"+
+			"rotation: a JetStream store and the\n"+
 			"values of a vault do not decrypt with it, and an admission does not match\n"+
 			"it. The controller and the agent make their keys at their first start, so\n"+
 			"run this to make a key before then, such as the JetStream key before NATS\n"+

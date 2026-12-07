@@ -135,6 +135,8 @@ func Create(
 		opts := []pki.Option{}
 		if s.name == agentName {
 			opts = append(opts, pki.WithEncryptionKey())
+		} else {
+			opts = append(opts, pki.WithAdminRead())
 		}
 		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
 			return Key{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
@@ -244,7 +246,7 @@ func rotateController(
 	d Deps,
 	s source,
 ) (RotateOutput, error) {
-	keys := pki.New(d.FS, s.dir, s.prefix)
+	keys := pki.New(d.FS, s.dir, s.prefix, pki.WithAdminRead())
 	if err := keys.Load(); err != nil {
 		return RotateOutput{}, fmt.Errorf("%s: osapi rotates the controller's key on the "+
 			"controller's host, or with osapi client pki key rotate: %w", s.name, err)
@@ -507,9 +509,10 @@ func state(
 	return "unreadable: " + err.Error()
 }
 
-// createJetStream writes a new random key to file, with mode 0600, and its
-// directory with mode 0700. Create refuses a file that is there before it
-// calls this, because a different key makes the store unreadable.
+// createJetStream writes a new random key to file, with mode 0640, so the
+// group of the file reads it, and its directory with mode 0700. Create
+// refuses a file that is there before it calls this, because a different
+// key makes the store unreadable.
 func createJetStream(
 	ctx context.Context,
 	d Deps,
@@ -529,7 +532,7 @@ func createJetStream(
 		d.FS,
 		file,
 		[]byte(hex.EncodeToString(raw)+"\n"),
-		0o600,
+		0o640,
 	); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}

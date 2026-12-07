@@ -130,7 +130,7 @@ func rotateNATS(
 	d Deps,
 	src pki.CertSource,
 ) (RotateOutput, error) {
-	keys := pki.New(d.FS, d.Config.Controller.PKI.KeyDir, "controller")
+	keys := pki.New(d.FS, d.Config.Controller.PKI.KeyDir, "controller", pki.WithAdminRead())
 	if err := keys.Load(); err != nil {
 		return RotateOutput{}, fmt.Errorf("the controller's key signs the rotation of the NATS "+
 			"server's certificate: run this on the controller's host: %w", err)

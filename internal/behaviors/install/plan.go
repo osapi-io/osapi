@@ -141,7 +141,7 @@ func (r *run) planCredentials(
 		}
 		if err := r.planFile(ctx, fileItem{
 			path: filepath.Join(controllerAuth, name), body: data,
-			mode: "0600", owner: u, group: u,
+			mode: "0640", owner: u, group: Admin,
 		}); err != nil {
 			return err
 		}

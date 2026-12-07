@@ -23,6 +23,7 @@ package install_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"testing"
 	"time"
@@ -74,7 +75,8 @@ type host struct {
 	// item, such as "group.create:osapi-admin".
 	fail map[string]error
 	// deployed, when set, gets the content of each file that the install
-	// deploys, by its path, and its owner and mode, by its path and #owner.
+	// deploys, by its path, and the owner and the mode of each file and
+	// directory, by its path and #owner.
 	deployed map[string]string
 	// failOnce is the error of the first of each call, by its name.
 	failOnce map[string]error
@@ -211,6 +213,10 @@ func (s *LinuxPublicTestSuite) provider(
 	dirs := dirmocks.NewMockProvider(ctrl)
 	dirs.EXPECT().Set(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, d directory.Dir) (bool, error) {
+			if h.deployed != nil {
+				h.deployed[d.Path+"#owner"] = fmt.Sprintf("%s:%s %04o", d.Owner, d.Group, d.Mode)
+			}
+
 			return h.changed["dir.set"], call("dir.set", d.Path)
 		})
 	dirs.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
@@ -426,6 +432,26 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.has(got, "file.deploy:"+install.AgentConfig)
 				s.Equal("agent: {mine: true}\n", deployed[install.AgentConfig])
 				s.Equal("osapi:osapi 0600", deployed[install.AgentConfig+"#owner"])
+			},
+		},
+		{
+			// An admin command, such as controller join token create, reads
+			// the keys of the controller and its seeds of NATS.
+			name: "when it installs the controller, the admin group reads its keys",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller},
+				Binary:     bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi-controller:osapi-admin 2711",
+					deployed["/var/lib/osapi/controller#owner"])
+				s.Equal("osapi-controller:osapi-admin 2750",
+					deployed[install.ControllerKeyDir+"#owner"])
+				s.Equal("osapi-controller:osapi-admin 2750",
+					deployed["/var/lib/osapi/controller/nats-auth#owner"])
+				s.Equal("osapi-controller:osapi-admin 0640", deployed[natsCopy+"#owner"])
 			},
 		},
 		{
@@ -1013,6 +1039,24 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			// The install copies the credentials with mode 0640: a plan
+			// after it sees no change in the copy.
+			name: "when the copy of the credentials is 0640, the plan does not change it",
+			host: host{
+				files: map[string]string{natsCreds: "cred", natsCopy: "cred"},
+				modes: map[string]fs.FileMode{natsCopy: 0o640},
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy,
+				})
+			},
+		},
+		{
 			name: "when the install of a new host would take a step, the plan has it",
 			host: newHost,
 			in:   install.GetInput{Components: all, Binary: bin},
@@ -1213,6 +1257,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c", natsCopy: "cred",
 				},
+				modes:     map[string]fs.FileMode{natsCopy: 0o640},
 				failAgain: map[string]error{"user.get:osapi-controller": errBoom},
 			},
 			in: install.GetInput{

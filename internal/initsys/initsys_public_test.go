@@ -239,6 +239,10 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 		validateFunc func(got []string)
 	}{
 		{
+			// systemd gives a StateDirectory= the owner, the group and the
+			// mode of the unit at each start, which would undo the group
+			// osapi-admin of the keys of the controller: the install makes
+			// the directory, and the unit may only write it.
 			name: "when NATS is on another host, the controller has no group and writes only its state",
 			validateFunc: func(got []string) {
 				s.Equal(
@@ -249,10 +253,9 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 					},
 					got[:3],
 				)
-				s.Contains(got, "StateDirectory=osapi/controller")
-				s.Contains(got, "StateDirectoryMode=0700")
+				s.Contains(got, "ReadWritePaths=/var/lib/osapi/controller")
+				s.NotContains(strings.Join(got, "\n"), "StateDirectory")
 				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
-				s.NotContains(strings.Join(got, "\n"), "ReadWritePaths=")
 			},
 		},
 		{
@@ -260,7 +263,8 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 			natsTLS: "/var/lib/osapi/nats/pki/tls",
 			validateFunc: func(got []string) {
 				s.Contains(got, "SupplementaryGroups=osapi-nats")
-				s.Contains(got, "ReadWritePaths=/var/lib/osapi/nats/pki/tls")
+				s.Contains(got,
+					"ReadWritePaths=/var/lib/osapi/controller /var/lib/osapi/nats/pki/tls")
 				s.Contains(got, "CapabilityBoundingSet=")
 			},
 		},

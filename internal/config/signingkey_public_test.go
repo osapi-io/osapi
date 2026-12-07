@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -69,7 +70,7 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 		validateFunc func(dir string, configs []*config.Config, errs []error)
 	}{
 		{
-			name: "when the key dir has no key, a key of 32 bytes as hex is made with mode 0600, then read",
+			name: "when the key dir has no key, a key of 32 bytes as hex is made with mode 0640, then read",
 			setup: func(dir string) *config.Config {
 				return keyDirConfig(filepath.Join(dir, "pki"))
 			},
@@ -81,7 +82,7 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 				s.Len(made.Key, 64)
 				info, err := s.fs.Stat(filepath.Join(dir, "pki", config.SigningKeyFile))
 				s.Require().NoError(err)
-				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
 
 				again := keyDirConfig(filepath.Join(dir, "pki"))
 				s.Require().NoError(config.EnsureSigningKey(again))
@@ -101,6 +102,23 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 			validateFunc: func(_ string, configs []*config.Config, errs []error) {
 				s.Require().NoError(errs[0])
 				s.Equal("main", configs[0].Controller.API.Security.SigningKeys[0].ID)
+			},
+		},
+		{
+			// The unit of the controller has UMask=0077, which a create
+			// with mode 0640 does not override.
+			name: "when the umask is 0077, the key is made with mode 0640",
+			setup: func(dir string) *config.Config {
+				old := syscall.Umask(0o077)
+				s.T().Cleanup(func() { syscall.Umask(old) })
+
+				return keyDirConfig(filepath.Join(dir, "pki"))
+			},
+			validateFunc: func(dir string, _ []*config.Config, errs []error) {
+				s.Require().NoError(errs[0])
+				info, err := s.fs.Stat(filepath.Join(dir, "pki", config.SigningKeyFile))
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
 			},
 		},
 		{
@@ -212,6 +230,20 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 					func(string, []byte, os.FileMode) error { return boom },
 					nil,
 				)
+
+				return keyDirConfig(filepath.Join(dir, "pki"))
+			},
+			validateFunc: func(dir string, _ []*config.Config, errs []error) {
+				s.ErrorContains(errs[0], "write the signing key")
+				s.noTempFile(filepath.Join(dir, "pki"))
+			},
+		},
+		{
+			name: "when the mode of the key cannot be set, it is an error",
+			setup: func(dir string) *config.Config {
+				// The write makes no file, so its mode cannot be set.
+				config.SetSigningKeyFSFn(nil,
+					func(string, []byte, os.FileMode) error { return nil }, nil)
 
 				return keyDirConfig(filepath.Join(dir, "pki"))
 			},

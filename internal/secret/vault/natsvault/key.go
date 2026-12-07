@@ -32,8 +32,10 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 )
 
-// keyMode is the mode of a key file: only its owner reads it.
-const keyMode fs.FileMode = 0o600
+// keyMode is the mode of a key file: its owner and its group read it. The
+// group of the state directory of the controller, osapi-admin, reads the
+// key, as osapi pki key get does.
+const keyMode fs.FileMode = 0o640
 
 // CreateKey writes a new vault key to file, and is its keyring. It does
 // not replace a key that is there, because each value under it would then
