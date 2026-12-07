@@ -580,8 +580,9 @@ func (r *run) act(
 }
 
 // credentials copies the credentials of NATS that the controller uses, with
-// the admin group, which reads them, and reports whether there are any. NATS with no operator, such as with
-// static users, makes none, and the admin gives the controller its auth.
+// the admin group, which reads them, and reports whether there are any.
+// NATS with no operator, such as with static users, makes none, and the
+// admin gives the controller its auth.
 func (r *run) credentials(
 	ctx context.Context,
 ) (bool, error) {

@@ -417,7 +417,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
-				s.Equal("osapi-controller:osapi-controller 0711",
+				s.Equal("osapi-controller:osapi-admin 2711",
 					deployed["/var/lib/osapi/controller#owner"])
 				s.Equal("osapi-controller:osapi-admin 2750",
 					deployed[install.ControllerKeyDir+"#owner"])
@@ -861,6 +861,24 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			// The install copies the credentials with mode 0640: a plan
+			// after it sees no change in the copy.
+			name: "when the copy of the credentials is 0640, the plan does not change it",
+			host: host{
+				files: map[string]string{natsCreds: "cred", natsCopy: "cred"},
+				modes: map[string]fs.FileMode{natsCopy: 0o640},
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy,
+				})
+			},
+		},
+		{
 			name: "when the install of a new host would take a step, the plan has it",
 			host: newHost,
 			in:   install.GetInput{Components: all, Binary: bin},
@@ -1007,6 +1025,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c", natsCopy: "cred",
 				},
+				modes:     map[string]fs.FileMode{natsCopy: 0o640},
 				failAgain: map[string]error{"user.get:osapi-controller": errBoom},
 			},
 			in: install.GetInput{
