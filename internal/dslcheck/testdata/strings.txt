@@ -244,6 +244,8 @@ endpoint.Method.Location(fields []string)	checked	json fields of the output; the
 endpoint.Method.Name string	identity	a name that the registry, the route or the command path holds
 endpoint.Method.NoCheck(why string)	free text	a reason that a person reads
 endpoint.Method.Notes(text string)	free text	prose for a page or a message
+endpoint.Method.Pages(after string)	checked	the json query field of the input that holds the cursor; the pages rule checks it
+endpoint.Method.Pages(next string)	checked	the json field of the output that holds the next cursor; the pages rule checks it
 endpoint.Method.Result(text string)	free text	prose for a page or a message
 endpoint.Method.Returns(doc string)	free text	prose for a page or a message
 endpoint.Method.Says(text string)	free text	prose for a page or a message
