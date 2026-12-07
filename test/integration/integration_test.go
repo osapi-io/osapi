@@ -27,6 +27,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -107,15 +108,16 @@ func runSuite(
 
 	storeDir = filepath.Join(tempDir, "jetstream")
 
-	apiPort, err = getFreePort()
+	ports, err := freePorts(2)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "get free api port: %v\n", err)
+		fmt.Fprintf(os.Stderr, "get free ports: %v\n", err)
 		return 1
 	}
+	apiPort, natsPort = ports[0], ports[1]
 
-	natsPort, err = getFreePort()
+	rootDir, err = findRepoRoot()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "get free nats port: %v\n", err)
+		fmt.Fprintf(os.Stderr, "find the repository: %v\n", err)
 		return 1
 	}
 
@@ -236,29 +238,45 @@ func finish(
 	return code
 }
 
-func getFreePort() (int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, fmt.Errorf("listen for free port: %w", err)
+// freePorts are n ports that no listener has. It holds each listener until
+// it has chosen all n, so no two of them are the same port.
+func freePorts(
+	n int,
+) ([]int, error) {
+	ports := make([]int, 0, n)
+	for range n {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil, fmt.Errorf("listen for a free port: %w", err)
+		}
+		defer func() { _ = l.Close() }()
+		addr, ok := l.Addr().(*net.TCPAddr)
+		if !ok {
+			return nil, fmt.Errorf("unexpected addr type: %T", l.Addr())
+		}
+		ports = append(ports, addr.Port)
 	}
-	defer l.Close()
 
-	addr, ok := l.Addr().(*net.TCPAddr)
-	if !ok {
-		return 0, fmt.Errorf("unexpected addr type: %T", l.Addr())
-	}
-
-	return addr.Port, nil
+	return ports, nil
 }
 
-func repoRoot() string {
+// rootDir is the root of the repository, which runSuite finds.
+var rootDir string
+
+// findRepoRoot is the root of the repository: test/integration, where go
+// test runs the suite, is two levels below it.
+func findRepoRoot() (string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
-		panic(fmt.Sprintf("get working directory: %v", err))
+		return "", fmt.Errorf("get the working directory: %w", err)
 	}
 
-	// test/integration/ is two levels below repo root
-	return filepath.Join(wd, "..", "..")
+	return filepath.Join(wd, "..", ".."), nil
+}
+
+// repoRoot is the root of the repository.
+func repoRoot() string {
+	return rootDir
 }
 
 func serverEnv() []string {
@@ -365,19 +383,24 @@ func waitForReady(
 ) error {
 	deadline := time.Now().Add(timeout)
 	url := controllerURL + "/api/health/ready"
+	last := errors.New("no request")
 
 	for time.Now().Before(deadline) {
 		resp, err := apiClient().Get(url)
-		if err == nil {
+		switch {
+		case err != nil:
+			last = err
+		default:
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
+			last = fmt.Errorf("status %d", resp.StatusCode)
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	return fmt.Errorf("server not ready after %s", timeout)
+	return fmt.Errorf("server not ready after %s: %w", timeout, last)
 }
 
 // waitForAgent waits until agent list has at least one agent that the
@@ -386,27 +409,41 @@ func waitForAgent(
 	timeout time.Duration,
 ) error {
 	deadline := time.Now().Add(timeout)
+	last := "no request"
 
 	for time.Now().Before(deadline) {
-		stdout, _, exitCode := runCLI("client", "agent", "list", "--json")
-		if exitCode == 0 {
-			var resp struct {
-				Items []struct {
-					State string `json:"state"`
-				} `json:"items"`
-			}
-			if parseJSON(stdout, &resp) == nil {
-				for _, a := range resp.Items {
-					if a.State != "Pending" {
-						return nil
-					}
-				}
-			}
+		last = admittedAgent()
+		if last == "" {
+			return nil
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	return fmt.Errorf("no admitted agent after %s", timeout)
+	return fmt.Errorf("no admitted agent after %s: %s", timeout, last)
+}
+
+// admittedAgent is empty when agent list has an agent that is not
+// Pending, or why it has none.
+func admittedAgent() string {
+	stdout, stderr, exitCode := runCLI("client", "agent", "list", "--json")
+	if exitCode != 0 {
+		return fmt.Sprintf("agent list: exit %d: %s", exitCode, strings.TrimSpace(stderr))
+	}
+	var resp struct {
+		Items []struct {
+			State string `json:"state"`
+		} `json:"items"`
+	}
+	if err := parseJSON(stdout, &resp); err != nil {
+		return fmt.Sprintf("agent list: %v", err)
+	}
+	for _, a := range resp.Items {
+		if a.State != "Pending" {
+			return ""
+		}
+	}
+
+	return fmt.Sprintf("agent list has %d agents, each Pending", len(resp.Items))
 }
 
 func stopServer() {
@@ -448,17 +485,26 @@ func runCLIEnv(
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
-	err := runTimed(cmd)
-	exitCode := 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
-		} else {
-			exitCode = -1
-		}
-	}
+	return exitOf(runTimed(cmd), &stdout, &stderr)
+}
 
-	return stdout.String(), stderr.String(), exitCode
+// exitOf is the output and the exit code of a command that ran with err.
+// A command that did not start, such as a binary that is not there, is
+// exit -1 with the error on its standard error.
+func exitOf(
+	err error,
+	stdout *bytes.Buffer,
+	stderr *bytes.Buffer,
+) (string, string, int) {
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return stdout.String(), stderr.String(), 0
+	case errors.As(err, &exitErr):
+		return stdout.String(), stderr.String(), exitErr.ExitCode()
+	default:
+		return stdout.String(), stderr.String() + err.Error(), -1
+	}
 }
 
 // commandTimeout is the longest time that one command of the suite runs.

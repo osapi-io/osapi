@@ -111,14 +111,11 @@ func startFixture(
 	if err != nil {
 		t.Fatalf("make the fixture's directory: %v", err)
 	}
-	apiPort, err := getFreePort()
+	ports, err := freePorts(2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	natsPort, err := getFreePort()
-	if err != nil {
-		t.Fatal(err)
-	}
+	apiPort, natsPort := ports[0], ports[1]
 	tok, err := authtoken.New(slog.New(slog.DiscardHandler)).
 		Generate(signingKey, []types.Role{types.RoleAdmin}, "integration-fixture@test", nil, nil)
 	if err != nil {
