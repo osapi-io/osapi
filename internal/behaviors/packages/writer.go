@@ -58,12 +58,14 @@ type manager struct {
 const lockTimeout = "DPkg::Lock::Timeout=300"
 
 // apt installs and removes with apt-get, which waits for the lock of dpkg
-// and never asks.
+// and never asks. --allow-downgrades installs a version below the installed
+// one, which apt-get refuses with -y otherwise: a create makes the version
+// true. With no version, apt-get installs the newest, which is never lower.
 var apt = manager{
 	program: "apt-get",
 	target:  func(name string, version string) string { return name + "=" + version },
 	install: func(target string) []string {
-		return []string{"install", "-y", "-o", lockTimeout, "--", target}
+		return []string{"install", "-y", "-o", lockTimeout, "--allow-downgrades", "--", target}
 	},
 	remove: func(name string) []string {
 		return []string{"remove", "-y", "-o", lockTimeout, "--", name}
@@ -71,12 +73,13 @@ var apt = manager{
 }
 
 // zypp installs and removes with zypper, which never asks. A version is
-// the capability name=version.
+// the capability name=version. --oldpackage installs a version below the
+// installed one, which zypper does not do otherwise.
 var zypp = manager{
 	program: "zypper",
 	target:  func(name string, version string) string { return name + "=" + version },
 	install: func(target string) []string {
-		return []string{"--non-interactive", "install", "--", target}
+		return []string{"--non-interactive", "install", "--oldpackage", "--", target}
 	},
 	remove: func(name string) []string {
 		return []string{"--non-interactive", "remove", "--", name}
@@ -85,7 +88,8 @@ var zypp = manager{
 
 // dnf installs and removes with dnf, which never asks with -y. A version is
 // the spec name-version, in the form that rpm gives the installed version:
-// [epoch:]version-release. dnf takes no -- after its command, so the
+// [epoch:]version-release. dnf install of a version installs that version,
+// also when it is below the installed one. dnf takes no -- after its command, so the
 // argument shape, whose first character is never -, keeps it from being an
 // option.
 var dnf = manager{

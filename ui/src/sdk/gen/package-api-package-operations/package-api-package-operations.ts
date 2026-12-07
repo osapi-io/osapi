@@ -156,7 +156,7 @@ export const getPostNodePackageUrl = (hostname: string,) => {
 }
 
 /**
- * Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A package that is installed, at that version when one is given, does not change and reports changed: false.
+ * Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false.
  * @summary Install a package
  */
 export const postNodePackage = async (hostname: string,

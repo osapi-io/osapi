@@ -73,24 +73,31 @@ var packageArg = behavior.Arg(
 	behavior.Class("[a-zA-Z0-9.+_:~=-]", 0, 510),
 )
 
-// aptGet is the call of apt-get with the command, install or remove, for
-// one package: apt-get waits for the lock of dpkg, and never asks. It runs
-// at most 30 minutes, for a slow mirror and the scripts of a package.
+// aptGet is the call of apt-get with the command, install or remove, and
+// its options, for one package: apt-get waits for the lock of dpkg, and
+// never asks. It runs at most 30 minutes, for a slow mirror and the scripts
+// of a package.
 func aptGet(
 	command string,
+	opts ...any,
 ) *behavior.RootCall {
-	return behavior.RootOnPlatform(behavior.PlatformDebian, "apt-get", command, "-y", "-o",
-		"DPkg::Lock::Timeout=300", "--", packageArg).
+	args := append([]any{command, "-y", "-o", "DPkg::Lock::Timeout=300"}, opts...)
+
+	return behavior.RootOnPlatform(behavior.PlatformDebian, "apt-get",
+		append(args, "--", packageArg)...).
 		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
 }
 
-// zypper is the call of zypper with the command, install or remove, for one
-// package on SUSE. It never asks.
+// zypper is the call of zypper with the command, install or remove, and its
+// options, for one package on SUSE. It never asks.
 func zypper(
 	command string,
+	opts ...any,
 ) *behavior.RootCall {
-	return behavior.RootOnPlatform(behavior.PlatformSUSE, "zypper", "--non-interactive", command,
-		"--", packageArg).
+	args := append([]any{"--non-interactive", command}, opts...)
+
+	return behavior.RootOnPlatform(behavior.PlatformSUSE, "zypper",
+		append(args, "--", packageArg)...).
 		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute).
 		// zypper runs rpm, which changes to the SELinux domain rpm_t.
 		Relaxes(behavior.NoNewPrivileges)
@@ -183,14 +190,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
-		RootCall(aptGet("install")).
-		RootCall(zypper("install")).
+		RootCall(aptGet("install", "--allow-downgrades")).
+		RootCall(zypper("install", "--oldpackage")).
 		RootCall(dnfCall("install")).
 		Describe("Install a package").
 		Explain("Installs the package, at the version when one is given: with apt-get "+
 			"install on the Debian family, zypper install on SUSE, and dnf install on "+
 			"Fedora and the RHEL family. The version is the one that list gives, such as "+
-			"2.2.1-1.fc42. A package that is installed, at that version when one is "+
+			"2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is "+
 			"given, does not change and reports changed: false.").
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
@@ -198,15 +205,16 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Install a package", CreateInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
-			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, tree),
-			behavior.Ran("apt-get", "install", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
+			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
+			behavior.Ran("apt-get", "install", "-y", "-o", "DPkg::Lock::Timeout=300",
+				"--allow-downgrades", "--", "tree"),
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Example("Install a package on SUSE", CreateInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
-			behavior.PrintsAfter("zypper --non-interactive install -- tree", rpm, treeRPM),
-			behavior.Ran("zypper", "--non-interactive", "install", "--", "tree"),
+			behavior.PrintsAfter("zypper --non-interactive install --oldpackage -- tree", rpm, treeRPM),
+			behavior.Ran("zypper", "--non-interactive", "install", "--oldpackage", "--", "tree"),
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Example("Install a package on the RHEL family", CreateInput{Name: "tree"},
@@ -238,7 +246,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.After(CreateInput{Name: "tree"}),
-			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, tree),
+			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.PrintsAfter("apt-get remove -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, ""),
 			behavior.Ran("apt-get", "remove", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
@@ -247,7 +255,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.After(CreateInput{Name: "tree"}),
-			behavior.PrintsAfter("zypper --non-interactive install -- tree", rpm, treeRPM),
+			behavior.PrintsAfter("zypper --non-interactive install --oldpackage -- tree", rpm, treeRPM),
 			behavior.PrintsAfter("zypper --non-interactive remove -- tree", rpm, ""),
 			behavior.Ran("zypper", "--non-interactive", "remove", "--", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),

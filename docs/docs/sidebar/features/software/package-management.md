@@ -33,8 +33,10 @@ has. apt-get and zypper take `name=version`, and dnf takes `name-version`. A
 package that is installed does not install again, and a package that is not
 installed does not remove: each reports `changed: false`. A package that is
 installed at a different version than the requested version installs that
-version. Install does not refresh the index first. Run the index refresh for the
-newest version.
+version, also when that version is lower. Thus apt-get gets `--allow-downgrades`
+and zypper gets `--oldpackage` on each install. dnf installs a lower version
+with no option. Install does not refresh the index first. Run the index refresh
+for the newest version.
 
 dnf takes no `--` after its command. The name and the version cannot start with
 `-`, so dnf cannot read either as an option.
