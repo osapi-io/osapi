@@ -162,24 +162,25 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 func (s *BehaviorcmdPublicTestSuite) TestArgs() {
 	s.Nil(command.Args(nil))
 	type tool string
+	// A list of a named string type is the flag once each.
 	s.Equal(
 		[]string{"--tags", "claude", "--tags", "codex"},
 		command.Args(struct {
 			Tags []tool `json:"tags"`
 		}{Tags: []tool{"claude", "codex"}}),
-		"a list of a named string type is the flag once each",
 	)
+	// Zero fields and fields that no flag holds are left out. A list is the
+	// flag once each.
 	s.Equal(
 		[]string{"--key", "k", "--count", "2", "--tags", "a", "--tags", "b"},
 		command.Args(input{Key: "k", Count: 2, Tags: []string{"a", "b"}, Ratio: 0.5, Big: 9}),
-		"zero fields and fields no flag holds are left out; a list is the flag once each",
 	)
+	// A map is one flag for each key, in order.
 	s.Equal(
 		[]string{"--vars", "a=1", "--vars", "b=2"},
 		command.Args(struct {
 			Vars map[string]string `json:"vars"`
 		}{Vars: map[string]string{"b": "2", "a": "1"}}),
-		"a map is one flag for each key, in order",
 	)
 	type secrets struct {
 		Password secret.Value            `json:"password"`
@@ -191,16 +192,19 @@ func (s *BehaviorcmdPublicTestSuite) TestArgs() {
 		Token:    "secret://default/token",
 		Env:      map[string]secret.Value{"B": "b", "A": "secret://default/a"},
 	}
+	// A secret is its reference, or - for a value, which standard input
+	// gives.
 	s.Equal(
 		[]string{
 			"--password", "-", "--token", "secret://default/token",
 			"--env", "A=secret://default/a", "--env", "B=-",
 		},
 		command.Args(in),
-		"a secret is its reference, or - for a value, which standard input gives",
 	)
-	s.Equal("hunter2", command.Stdin(in), "standard input gives the value of the first secret")
-	s.Empty(command.Stdin(secrets{Token: "secret://default/token"}), "a reference reads nothing")
+	// Standard input gives the value of the first secret. A reference reads
+	// nothing.
+	s.Equal("hunter2", command.Stdin(in))
+	s.Empty(command.Stdin(secrets{Token: "secret://default/token"}))
 	s.Empty(command.Stdin(nil))
 }
 
@@ -261,7 +265,8 @@ func (s *BehaviorcmdPublicTestSuite) TestTable() {
 					sec.Headers,
 				)
 				s.Equal([]string{"web-01", "ok", "k", "2.0 KB", "1m", "0.50", ""}, sec.Rows[0])
-				s.Equal("2.00", sec.Rows[1][5], "a float prints with two decimals")
+				// A float prints with two decimals.
+				s.Equal("2.00", sec.Rows[1][5])
 				s.Len(sec.Errors, 1)
 			},
 		},
@@ -327,22 +332,21 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 	s.True(strings.HasPrefix(
 		out,
 		"Every key, on one host:\n\n```ansi\n$ osapi client node kv list --target web-01 --key k --force --count 2\n",
-	),
-		"each example's command and output, in a block that the site shows in color")
+	))
 	s.Contains(out, "On each host, where one cannot run it:\n\n```ansi\n"+
-		"$ osapi client node kv list --target _all --key k --force --count 2\n",
-		"the fleet's output")
-	s.Contains(out, "web-02", "the fleet's second host answers")
+		"$ osapi client node kv list --target _all --key k --force --count 2\n")
+	s.Contains(out, "web-02")
 	s.Contains(out, "arch-01")
 	s.Contains(out, "skipped")
 	s.Contains(out, "operation not supported on this OS family")
-	s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"",
-		"the response as JSON")
-	s.Contains(out, "\x1b[", "the CLI's colors")
-	s.Contains(out, "web-01", "one host answers")
+	s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"")
+	// The output keeps the colors of the CLI.
+	s.Contains(out, "\x1b[")
+	s.Contains(out, "web-01")
 	s.Contains(out, "job 550e8400-e29b-41d4-a716-446655440000")
 	s.Contains(out, "trace 26e448c9dbe1c4a8d216a98c675079c9")
-	s.Contains(out, "No keys, on one host:\n\n```ansi\n", "an empty list still shows its output")
+	// An empty list still shows its output.
+	s.Contains(out, "No keys, on one host:\n\n```ansi\n")
 
 	create := command.Annotations(b, b.Method("create"))
 	s.Equal("kv:write", create[reference.Permission])
@@ -353,16 +357,16 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 	)
 	s.Contains(result, "| A key that is taken | `--key k` | already exists |")
 	s.Contains(result, "| No key |  | key must not be empty |")
-	s.Contains(result, `| A key on two lines | `+"`"+`--key $'a\nb'`+"`"+` | line breaks |`,
-		"a newline is quoted, not printed into the table row")
+	// A newline is quoted, not printed into the table row.
+	s.Contains(result, `| A key on two lines | `+"`"+`--key $'a\nb'`+"`"+` | line breaks |`)
 	s.Contains(result, "| A key with a command in it | `--key '$(id)'` | not a key |")
 	s.Contains(result, `| A key with a quote | `+"`"+`--key 'it'\''s'`+"`"+` | not a key |`)
 	s.Contains(
 		result,
 		`| A key with escapes | `+"`"+`--key $'a\tb\'\\c\r\x01'`+"`"+` | not a key |`)
 	s.Contains(result, "| A backtick | writes `/var/kv/q`: `` a`b `` |")
-	s.Contains(result, `| A \| B | writes `+"`"+`/var/kv/p`+"`"+`: `+"`"+`a\nb`+"`"+` |`,
-		"a pipe and a newline stay in their cell")
+	// A pipe and a newline stay in their cell.
+	s.Contains(result, `| A \| B | writes `+"`"+`/var/kv/p`+"`"+`: `+"`"+`a\nb`+"`"+` |`)
 
 	// A behavior that is not served by the API needs no permission, and an
 	// example with no input runs the command bare.
@@ -371,8 +375,8 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 		Describe("Apply").
 		Example("Apply all", nil, entry{Key: "k"})
 	s.NotContains(command.Annotations(b, bare), reference.Permission)
-	s.Contains(command.Annotations(b, bare)[reference.Result], "changed",
-		"a write's row has changed")
+	// The row of a write has changed.
+	s.Contains(command.Annotations(b, bare)[reference.Result], "changed")
 
 	// An output that is not an object, such as text, has no table to show.
 	text := behavior.Read("text", readText).Example("Some text", nil, "hello")
@@ -491,7 +495,8 @@ func (s *BehaviorcmdPublicTestSuite) TestScreen() {
 				s.Contains(got, c)
 			}
 			for _, m := range tc.missing {
-				s.NotContains(got, m, "a value that is the example's host is each host's own")
+				// A value that is the example's host is each host's own.
+				s.NotContains(got, m)
 			}
 		})
 	}
@@ -588,7 +593,7 @@ func (s *BehaviorcmdPublicTestSuite) TestSettingFlags() {
 	command.SettingFlags(fs, v)
 
 	for _, name := range []string{"kv-dir", "kv-level", "kv-verbose", "kv-ratio", "kv-tags"} {
-		s.NotNil(fs.Lookup(name), name)
+		s.NotNil(fs.Lookup(name))
 	}
 	s.Equal("/var/kv", fs.Lookup("kv-dir").DefValue)
 
@@ -599,7 +604,8 @@ func (s *BehaviorcmdPublicTestSuite) TestSettingFlags() {
 	s.Require().NoError(err)
 
 	got := behavior.Settings[kvSettings](b)
-	s.Equal("/srv/kv", got.Dir, "a flag wins over the default")
+	// A flag wins over the default.
+	s.Equal("/srv/kv", got.Dir)
 	s.Equal(4, got.Level)
 	s.True(got.Verbose)
 	s.Equal(0.5, got.Ratio)

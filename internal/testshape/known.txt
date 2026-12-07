@@ -34,7 +34,6 @@ message internal/behavior/behaviortest/check_public_test.go 4
 message internal/behavior/behaviortest/fakehost_public_test.go 1
 message internal/behavior/behaviortest/probe_public_test.go 1
 message internal/behavior/chain_public_test.go 9
-message internal/behavior/command/behavior_public_test.go 20
 message internal/behavior/dispatch/dispatch_public_test.go 1
 message internal/behavior/example_public_test.go 1
 message internal/behavior/host/host_public_test.go 11
