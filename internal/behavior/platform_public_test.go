@@ -276,8 +276,12 @@ func (s *PlatformPublicTestSuite) TestOn() {
 	}
 }
 
+// TestPrograms: the programs of b on a platform. A program of a platform's
+// provider holds only on the hosts that provider serves, so a Debian host
+// with its own provider does not need the dnf of the linux one.
 func (s *PlatformPublicTestSuite) TestPrograms() {
-	b := behavior.Define(
+	newP := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	hostname := behavior.Define(
 		"hostname",
 		"Hostname",
 		behavior.Node,
@@ -292,46 +296,7 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 			Root("hostnamectl", "set-hostname").
 			Root("tee", "/etc/motd"),
 	)
-	tests := []struct {
-		name     string
-		platform behavior.PlatformName
-		wantRoot []string
-		wantRuns []string
-	}{
-		{
-			name: "when the method runs on the platform", platform: "debian",
-			wantRoot: []string{"tee", "hostnamectl"},
-			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
-		},
-		{
-			name: "when the method does not run on the platform", platform: "fedora",
-			wantRoot: []string{"tee"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
-		},
-		{
-			name:     "when the platform is empty",
-			platform: "",
-			wantRoot: []string{
-				"tee",
-				"hostnamectl",
-			},
-			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			root, runs := b.Programs(tc.platform)
-			s.Equal(tc.wantRoot, root)
-			s.Equal(tc.wantRuns, runs)
-		})
-	}
-}
-
-// TestProgramsByProvider: a program of a platform's provider holds only on
-// the hosts that provider serves, so a Debian host with its own provider
-// does not need the dnf of the linux one.
-func (s *PlatformPublicTestSuite) TestProgramsByProvider() {
-	newP := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
-	b := behavior.Define(
+	updates := behavior.Define(
 		"updates",
 		"Updates",
 		behavior.Node,
@@ -341,39 +306,68 @@ func (s *PlatformPublicTestSuite) TestProgramsByProvider() {
 		behavior.RunsOnPlatform(behavior.PlatformLinux, "dnf"),
 		behavior.Read("list", get),
 	)
+	debianOnly := behavior.Define("updates", "Updates", behavior.Node,
+		behavior.Platform(behavior.PlatformDebian, newP),
+		behavior.RunsOnPlatform(behavior.PlatformDebian, "apt"),
+		behavior.Read("list", get),
+	)
 	tests := []struct {
 		name     string
+		b        *behavior.Behavior
 		platform behavior.PlatformName
+		wantRoot []string
 		wantRuns []string
 	}{
 		{
+			name: "when the method runs on the platform", b: hostname, platform: "debian",
+			wantRoot: []string{"tee", "hostnamectl"},
+			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
+		},
+		{
+			name: "when the method does not run on the platform", b: hostname, platform: "fedora",
+			wantRoot: []string{"tee"}, wantRuns: []string{"sysctl", "lsblk", "cat"},
+		},
+		{
+			name:     "when the platform is empty",
+			b:        hostname,
+			platform: "",
+			wantRoot: []string{
+				"tee",
+				"hostnamectl",
+			},
+			wantRuns: []string{"sysctl", "dpkg-query", "lsblk", "cat"},
+		},
+		{
 			name:     "when the platform has its own provider",
+			b:        updates,
 			platform: "debian",
 			wantRuns: []string{"apt"},
 		},
 		{
 			name:     "when the platform gets the linux provider",
+			b:        updates,
 			platform: "fedora",
 			wantRuns: []string{"dnf"},
 		},
-		{name: "when the platform is empty", platform: "", wantRuns: []string{"apt", "dnf"}},
+		{
+			name:     "when the platform is empty, each provider's programs hold",
+			b:        updates,
+			platform: "",
+			wantRuns: []string{"apt", "dnf"},
+		},
+		{
+			name:     "when no provider serves the platform",
+			b:        debianOnly,
+			platform: "fedora",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, runs := b.Programs(tc.platform)
+			root, runs := tc.b.Programs(tc.platform)
+			s.Equal(tc.wantRoot, root)
 			s.Equal(tc.wantRuns, runs)
 		})
 	}
-	s.Run("when no provider serves the platform", func() {
-		debian := behavior.Define("updates", "Updates", behavior.Node,
-			behavior.Platform(behavior.PlatformDebian, newP),
-			behavior.RunsOnPlatform(behavior.PlatformDebian, "apt"),
-			behavior.Read("list", get),
-		)
-		root, runs := debian.Programs("fedora")
-		s.Nil(root)
-		s.Nil(runs)
-	})
 }
 
 // TestProviderSudo: a program declared with RootOnPlatform holds on each host
