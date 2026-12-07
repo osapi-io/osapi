@@ -23,6 +23,8 @@ package pkikey_test
 import (
 	"context"
 	"errors"
+	iofs "io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -124,6 +126,24 @@ func failing(
 	return vfs
 }
 
+// denied is fs, where a read of each of paths fails as a file that this
+// user cannot read does.
+func denied(
+	fs avfs.VFS,
+	paths ...string,
+) avfs.VFS {
+	vfs := failfs.New(fs)
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, fp *failfs.FailParam) error {
+		if (got == avfs.FnReadFile || got == avfs.FnOpenFile) && slices.Contains(paths, fp.Path) {
+			return &iofs.PathError{Op: "open", Path: fp.Path, Err: iofs.ErrPermission}
+		}
+
+		return nil
+	})
+
+	return vfs
+}
+
 // byName is the keys of list by name.
 func byName(
 	keys []pkikey.Key,
@@ -193,7 +213,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Require().NoError(s.fs.WriteFile("/ctl/controller.pub", []byte("x"), 0o644))
 		s.Require().NoError(s.fs.MkdirAll("/agt", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/agt/agent.key", []byte("x"), 0o600))
-		s.Require().NoError(s.fs.WriteFile("/agt/agent.ekey", []byte("not a key"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.ekey", []byte("x"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.epub", []byte("not a key"), 0o640))
 		s.Require().NoError(s.fs.MkdirAll("/nats", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/nats/js.key", []byte("  \n"), 0o600))
 		s.Require().NoError(s.fs.MkdirAll("/v", 0o700))
@@ -206,10 +227,40 @@ func (s *MethodsPublicTestSuite) TestList() {
 			keys["controller"].State,
 		)
 		s.Equal("unreadable: half a key pair: /agt/agent.pub is not there", keys["agent"].State)
-		s.Contains(keys["agent-encryption"].State, "unreadable: /agt/agent.ekey: ")
+		s.Contains(keys["agent-encryption"].State, "unreadable: /agt/agent.epub: ")
 		s.Equal("unreadable: /nats/js.key is empty", keys["jetstream"].State)
 		s.Contains(keys["vault:default"].State, "unreadable: line 1")
 		s.Equal(pkikey.StateNotMade, keys["vault:env"].State)
+	})
+
+	s.Run("a private encryption key with no public file says that the agent writes it", func() {
+		s.Require().NoError(s.fs.MkdirAll("/agt", 0o700))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.ekey", []byte("x"), 0o600))
+		keys := byName(pkikey.Keys(s.deps()))
+		s.Equal(
+			"unreadable: /agt/agent.epub is not there: the agent writes it at its start",
+			keys["agent-encryption"].State,
+		)
+	})
+
+	s.Run("a file that this user cannot read is a row with no access, not an error", func() {
+		d := s.deps()
+		for _, n := range []string{"controller", "agent", "jetstream", "vault:default"} {
+			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
+			s.Require().NoError(err)
+		}
+		d.FS = denied(s.fs, "/nats/js.key", "/agt/agent.ekey")
+		got, err := pkikey.List(context.Background(), d, pkikey.ListInput{})
+		s.Require().NoError(err)
+		keys := byName(got.Items)
+		s.Equal(pkikey.StateNoAccess, keys["jetstream"].State)
+		// The public file has the key, so the private file needs no read.
+		s.Equal(pkikey.StateOK, keys["agent-encryption"].State)
+		agt := pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey())
+		s.Require().NoError(agt.LoadOrGenerate())
+		s.Equal(agt.EncryptionPublicKey(), keys["agent-encryption"].PublicKey)
+		// The fingerprint of the admission, from the public files alone.
+		s.Equal(agt.Fingerprint(), keys["agent"].Fingerprint)
 	})
 
 	s.Run("a private key that cannot be read", func() {

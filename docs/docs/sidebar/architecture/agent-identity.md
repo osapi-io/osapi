@@ -92,6 +92,11 @@ with no administrator. A join token also admits at once
    | `agent.key`  | 0600 | Ed25519 signing key. It signs results.                   |
    | `agent.pub`  | 0644 | The public half of the signing key.                      |
    | `agent.ekey` | 0600 | P-256 ECDH encryption key, as a PKCS #8 PEM private key. |
+   | `agent.epub` | 0640 | The public part of the encryption key, as text.          |
+
+   The agent writes `agent.epub` at each start. `osapi pki key list` reads the
+   fingerprint of the agent from `agent.pub` and `agent.epub`. Thus a person who
+   cannot read the private keys sees the fingerprint that the admission shows.
 
    One key does not do both jobs. The signing key signs. The encryption key
    opens the secrets that the controller seals for this agent
