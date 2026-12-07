@@ -22,13 +22,12 @@ package password
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 // linux sets the password in the privileged step password of the user
@@ -65,7 +64,7 @@ func (l *linux) Set(
 	if hash == "" {
 		return fmt.Errorf("no password for user %s: give the password", name)
 	}
-	if err := checkHash(hash); err != nil {
+	if err := passwordhash.Check(hash); err != nil {
 		return err
 	}
 	if _, err := behavior.Call(
@@ -77,16 +76,4 @@ func (l *linux) Set(
 		user.PasswordInput{Name: name, PasswordHash: hash})
 
 	return err
-}
-
-// checkHash refuses a hash that is not a crypt hash, or that would break
-// the line that chpasswd reads.
-func checkHash(
-	hash string,
-) error {
-	if !strings.HasPrefix(hash, "$") || strings.ContainsAny(hash, ":\r\n") {
-		return errors.New("the password hash is not a crypt hash")
-	}
-
-	return nil
 }

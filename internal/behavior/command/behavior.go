@@ -58,7 +58,8 @@ type Flag struct {
 }
 
 // Flags derives one flag per exported field of the input type, in order.
-// A field without a JSON name, or of a kind a flag cannot hold, is skipped.
+// A field with no json tag, a field whose JSON name is -, and a field of a
+// kind that a flag cannot hold are skipped.
 func Flags(
 	in reflect.Type,
 ) []Flag {
@@ -69,9 +70,9 @@ func Flags(
 	flags := make([]Flag, 0, in.NumField())
 	for i := range in.NumField() {
 		f := in.Field(i)
-		name := jsonName(f)
+		name := behavior.JSONName(f)
 		// A field that the controller step sets is not the caller's to send.
-		if !f.IsExported() || name == "" || behavior.SetByBefore(f) {
+		if !f.IsExported() || f.Tag.Get("json") == "" || name == "-" || behavior.SetByBefore(f) {
 			continue
 		}
 
@@ -89,7 +90,7 @@ func Flags(
 		}
 		// A required flag says so through MarkFlagRequired, which --help
 		// shows, as each command's flag does.
-		required := hasRule(f.Tag.Get("validate"), "required")
+		required := behavior.Required(f)
 
 		flags = append(flags, Flag{
 			Name:     strings.ReplaceAll(name, "_", "-"),
@@ -262,17 +263,6 @@ func Table(
 	return cli.Section{Headers: tr.Headers, Rows: tr.Rows, Errors: tr.Errors}
 }
 
-func jsonName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "-" {
-		return ""
-	}
-
-	return name
-}
-
 func flagKind(
 	t reflect.Type,
 ) reflect.Kind {
@@ -290,19 +280,6 @@ func flagKind(
 	default:
 		return t.Kind()
 	}
-}
-
-func hasRule(
-	tag string,
-	rule string,
-) bool {
-	for _, r := range strings.Split(tag, ",") {
-		if r == rule {
-			return true
-		}
-	}
-
-	return false
 }
 
 func init() {

@@ -23,7 +23,7 @@ package password
 import (
 	"context"
 
-	pwhash "github.com/osapi-io/osapi/internal/password"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 // Update sets the password of a user. A new hash differs each time, so it
@@ -40,7 +40,7 @@ func Update(
 	return Result{Name: in.Name, Changed: true}, nil
 }
 
-var hashFn = pwhash.Hash
+var hashFn = passwordhash.Hash
 
 // hashPassword is update's controller step: the password becomes its hash,
 // so the job has no plain password.

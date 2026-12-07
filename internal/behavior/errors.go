@@ -51,3 +51,15 @@ var (
 	// the method reads a file.
 	ErrInvalid = errors.New("invalid input")
 )
+
+// IgnoreNotFound is err, or nil when err is ErrNotFound: a delete of a thing
+// that the host does not have changes nothing.
+func IgnoreNotFound(
+	err error,
+) error {
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+
+	return err
+}

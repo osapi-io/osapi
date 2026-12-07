@@ -77,7 +77,7 @@ func (l *linux) Update(
 	if err != nil {
 		return false, err
 	}
-	if sameMembers(g.Members, members) {
+	if SameMembers(g.Members, members) {
 		return false, nil
 	}
 	if _, err := host.Escalate[struct{}](
@@ -96,7 +96,7 @@ func (l *linux) Delete(
 	name string,
 ) (bool, error) {
 	if _, err := l.Get(ctx, name); err != nil {
-		return false, ignoreNotFound(err)
+		return false, behavior.IgnoreNotFound(err)
 	}
 	if _, err := host.Escalate[struct{}](
 		ctx,
@@ -111,8 +111,9 @@ func (l *linux) Delete(
 	return true, nil
 }
 
-// sameMembers reports whether a and b have the same members, in any order.
-func sameMembers(
+// SameMembers reports whether a and b have the same names, in any order:
+// the members of a group, or the groups of a user.
+func SameMembers(
 	a []string,
 	b []string,
 ) bool {
@@ -121,16 +122,4 @@ func sameMembers(
 	slices.Sort(y)
 
 	return slices.Equal(slices.Compact(x), slices.Compact(y))
-}
-
-// ignoreNotFound is err, or nil when it says the group is not found: a
-// delete of a group the host does not have changes nothing.
-func ignoreNotFound(
-	err error,
-) error {
-	if errors.Is(err, behavior.ErrNotFound) {
-		return nil
-	}
-
-	return err
 }

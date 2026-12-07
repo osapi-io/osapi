@@ -21,35 +21,15 @@
 package group_test
 
 import (
-	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
 )
 
 type LinuxPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *LinuxPublicTestSuite) TestIgnoreNotFound() {
-	tests := []struct {
-		name string
-		err  error
-		want error
-	}{
-		{name: "when the group is not found", err: fmt.Errorf("x: %w", behavior.ErrNotFound)},
-		{name: "when the read failed", err: errors.New("boom"), want: errors.New("boom")},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, group.IgnoreNotFound(tc.err))
-		})
-	}
 }
 
 func (s *LinuxPublicTestSuite) TestSameMembers() {

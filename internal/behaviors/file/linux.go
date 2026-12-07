@@ -22,8 +22,6 @@ package file
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -126,7 +124,7 @@ func (l *linux) Deploy(
 
 	return UpdateResult{
 		Path:    in.Path,
-		SHA256:  checksum([]byte(content)),
+		SHA256:  managedfile.Checksum([]byte(content)),
 		Changed: result.Changed,
 	}, nil
 }
@@ -226,13 +224,4 @@ func (l *linux) factsNow() map[string]any {
 	}
 
 	return l.facts()
-}
-
-// checksum is the SHA-256 of data, in hex.
-func checksum(
-	data []byte,
-) string {
-	sum := sha256.Sum256(data)
-
-	return hex.EncodeToString(sum[:])
 }

@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package password_test
+package passwordhash_test
 
 import (
 	"errors"
@@ -27,7 +27,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/password"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 type HashPublicTestSuite struct {
@@ -35,7 +35,7 @@ type HashPublicTestSuite struct {
 }
 
 func (s *HashPublicTestSuite) TearDownSubTest() {
-	password.ResetGenerate()
+	passwordhash.ResetGenerate()
 }
 
 func (s *HashPublicTestSuite) TestHash() {
@@ -70,7 +70,7 @@ func (s *HashPublicTestSuite) TestHash() {
 			setup: func() {},
 			validateFunc: func(hash string, err error) {
 				s.NoError(err)
-				other, err := password.Hash("same-password")
+				other, err := passwordhash.Hash("same-password")
 				s.NoError(err)
 				s.NotEqual(hash, other, "salts must be random per call")
 			},
@@ -79,7 +79,7 @@ func (s *HashPublicTestSuite) TestHash() {
 			name:  "when the underlying generator fails",
 			plain: "correct horse battery staple",
 			setup: func() {
-				password.SetGenerate(func(_ []byte, _ []byte) (string, error) {
+				passwordhash.SetGenerate(func(_ []byte, _ []byte) (string, error) {
 					return "", errors.New("salt decode failed")
 				})
 			},
@@ -95,8 +95,34 @@ func (s *HashPublicTestSuite) TestHash() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			hash, err := password.Hash(tc.plain)
+			hash, err := passwordhash.Hash(tc.plain)
 			tc.validateFunc(hash, err)
+		})
+	}
+}
+
+func (s *HashPublicTestSuite) TestCheck() {
+	tests := []struct {
+		name    string
+		hash    string
+		wantErr bool
+	}{
+		{name: "when the hash is a crypt hash", hash: "$6$salt$hash"},
+		{name: "when the hash is plain text", hash: "plain", wantErr: true},
+		{name: "when the hash has a colon", hash: "$6$a:b", wantErr: true},
+		{name: "when the hash has a line break", hash: "$6$a\nb", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := passwordhash.Check(tc.hash)
+
+			if tc.wantErr {
+				s.ErrorContains(err, "not a crypt hash")
+
+				return
+			}
+			s.NoError(err)
 		})
 	}
 }

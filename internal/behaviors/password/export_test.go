@@ -23,9 +23,6 @@ package password
 // HashPassword is update's controller step, for its test.
 var HashPassword = hashPassword
 
-// CheckHash is checkHash, for its test.
-var CheckHash = checkHash
-
 // SetHashFn swaps the hash of the step, and returns how to put it back.
 func SetHashFn(fn func(string) (string, error)) func() {
 	old := hashFn

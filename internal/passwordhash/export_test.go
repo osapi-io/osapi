@@ -18,10 +18,18 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package group
+package passwordhash
 
-// IgnoreNotFound is ignoreNotFound, for its test.
-var IgnoreNotFound = ignoreNotFound
+// SetGenerate makes Hash call fn in place of the crypt library.
+func SetGenerate(
+	fn func([]byte, []byte) (string, error),
+) {
+	generate = fn
+}
 
-// SameMembers is sameMembers, for its test.
-var SameMembers = sameMembers
+// ResetGenerate restores the crypt library call.
+func ResetGenerate() {
+	generate = defaultGenerate
+}
+
+var defaultGenerate = generate

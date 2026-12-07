@@ -23,7 +23,6 @@ package user_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -41,49 +40,6 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *ReaderPublicTestSuite) TestIgnoreNotFound() {
-	tests := []struct {
-		name string
-		err  error
-		want error
-	}{
-		{name: "when the user is not found", err: fmt.Errorf("x: %w", behavior.ErrNotFound)},
-		{name: "when the read failed", err: errors.New("boom"), want: errors.New("boom")},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, user.IgnoreNotFound(tc.err))
-		})
-	}
-}
-
-func (s *ReaderPublicTestSuite) TestSameGroups() {
-	tests := []struct {
-		name string
-		a    []string
-		b    []string
-		want bool
-	}{
-		{
-			name: "when the groups are the same in another order",
-			a:    []string{"a", "b"},
-			b:    []string{"b", "a"},
-			want: true,
-		},
-		{name: "when one names a group twice", a: []string{"a"}, b: []string{"a", "a"}, want: true},
-		{name: "when a group differs", a: []string{"a"}, b: []string{"b"}},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, user.SameGroups(tc.a, tc.b))
-		})
-	}
-}
-
-// TestListLocked: a read of the users whose read step locked fails still
-// lists each user, with the failure as a warning, as a read in part does.
 func (s *ReaderPublicTestSuite) TestListLocked() {
 	tests := []struct {
 		name       string
