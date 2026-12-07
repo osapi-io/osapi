@@ -728,6 +728,14 @@ lab, the `host` commands and `SecurityDefaultsSuite` run against a fixture. Each
 agent of a fixture has the machine ID of the host, so a test starts one at a
 time.
 
+The agent runs only on Linux, and the lab runs the suite on its macOS hub. Thus
+the fixture of the `host` commands starts no agent. It makes the agent's keys
+with `osapi pki key create --name agent`, because the `pki` commands read only
+the keys. A scenario step that starts an agent of a fixture skips the rest of
+its scenario, with the reason, when the host is not Linux. Such a scenario
+changes the agent that it starts, so it does not use the agent of the
+deployment. The Linux runner of CI runs each of these scenarios.
+
 A write example's row that the host skips, such as docker on a host with no
 runtime, passes. So `TestWrites` logs, for its target, the rows of each behavior
 that ran and the rows that the host skipped: read the log to see what a run

@@ -70,8 +70,8 @@ func (s *CommandSmokeSuite) hostFixture() *fixtureServer {
 		// The pki commands read the keys of the host's agent, not the
 		// agent: pki key create makes them, also on a host that cannot run
 		// an agent, such as the lab's macOS hub.
-		_, stderr, code := s.host.cli("pki", "key", "create", "--name", "agent")
-		s.Require().Zero(code, "make the fixture's agent keys: %s", stderr)
+		_, _, code := s.host.cli("pki", "key", "create", "--name", "agent")
+		s.Require().Zero(code)
 	}
 
 	return s.host
