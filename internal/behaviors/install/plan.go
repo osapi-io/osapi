@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"path/filepath"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -39,7 +40,8 @@ import (
 )
 
 // Plan reads each item of the install of in, and reports each step that
-// the install would change. It changes nothing.
+// the install would change. It takes the steps of Install, in its order,
+// and changes nothing.
 func (l *linux) Plan(
 	ctx context.Context,
 	in GetInput,
@@ -49,7 +51,7 @@ func (l *linux) Plan(
 	if err != nil {
 		return r.result, err
 	}
-	r.planFile(fileItem{path: BinarySum, body: sumsBody(l.sums(), in.Components, sum)})
+	sums := l.sums()
 	for _, c := range []Component{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
@@ -57,13 +59,9 @@ func (l *linux) Plan(
 		var err error
 		switch c {
 		case NATS:
-			err = r.planComponent(ctx, []string{initsys.NATSUser}, natsDirs(), natsUnit,
-				natsConfig(in.URL), natsUnits(in.Binary))
+			err = r.planNATS(ctx, in)
 		case Controller:
-			_, statErr := l.fs.Stat(natsTLS)
-			err = r.planComponent(ctx, []string{initsys.ControllerUser, Admin},
-				controllerDirs(), controllerUnit, controllerConfig(false, in.URL),
-				controllerUnits(in.Binary, statErr == nil))
+			err = r.planController(ctx, in)
 		case Agent:
 			err = r.planAgent(ctx, in)
 		}
@@ -71,49 +69,153 @@ func (l *linux) Plan(
 			return r.result, err
 		}
 	}
+	// A service that runs starts again as Install restarts it.
+	for _, c := range []Component{NATS, Controller, Agent} {
+		name := unitOf[c]
+		if has(in.Components, c) && !r.changed["started:"+name] &&
+			(in.Restart || sums[c] != sum || r.changed[name]) {
+			r.step("service", "restart", name, true)
+		}
+	}
+	err = r.planFile(ctx, fileItem{
+		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
+		owner: "root", group: "root",
+	})
 
-	return r.result, nil
+	return r.result, err
 }
 
-// planAgent is the plan of the agent: its component, and the range of ping.
+// unitOf is the service of each component.
+var unitOf = map[Component]string{NATS: natsUnit, Controller: controllerUnit, Agent: agentUnit}
+
+// planNATS is the plan of NATS.
+func (r *run) planNATS(
+	ctx context.Context,
+	in GetInput,
+) error {
+	if err := r.planAccounts(ctx, initsys.NATSUser); err != nil {
+		return err
+	}
+	if err := r.planDirs(ctx, natsDirs()); err != nil {
+		return err
+	}
+
+	return r.planService(ctx, natsUnit, natsConfig(in.URL), natsUnits(in.Binary))
+}
+
+// planController is the plan of the controller, with the copy of the
+// credentials of NATS when NATS made them.
+func (r *run) planController(
+	ctx context.Context,
+	in GetInput,
+) error {
+	if err := r.planAccounts(ctx, initsys.ControllerUser, Admin); err != nil {
+		return err
+	}
+	if err := r.planDirs(ctx, controllerDirs()); err != nil {
+		return err
+	}
+	if err := r.planCredentials(ctx); err != nil {
+		return err
+	}
+	_, statErr := r.l.fs.Stat(natsTLS)
+
+	return r.planService(ctx, controllerUnit, controllerConfig(false, in.URL),
+		controllerUnits(in.Binary, statErr == nil))
+}
+
+// planCredentials is the plan of the copy of the credentials of NATS. A
+// NATS that did not make them yet has none to plan: Install copies them
+// after NATS starts.
+func (r *run) planCredentials(
+	ctx context.Context,
+) error {
+	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, controllerCreds)); err != nil {
+		return nil
+	}
+	u := initsys.ControllerUser
+	for _, name := range credentials {
+		data, err := readFile(ctx, natsAuth, name)
+		if err != nil {
+			return err
+		}
+		if err := r.planFile(ctx, fileItem{
+			path: filepath.Join(controllerAuth, name), body: data,
+			mode: "0600", owner: u, group: u,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// planAgent is the plan of the agent: its accounts and directories, the
+// enabled list of the broker, the range of ping, and its service.
 func (r *run) planAgent(
 	ctx context.Context,
 	in GetInput,
 ) error {
-	names := []string{}
-	if data, err := r.l.fs.ReadFile(privileged.EnabledPath); err == nil {
-		names = privileged.ParseEnabled(data)
+	if err := r.planAccounts(ctx, initsys.AgentUser, Admin); err != nil {
+		return err
 	}
-	err := r.planComponent(ctx, []string{initsys.AgentUser, Admin}, agentDirs(), agentUnit,
-		agentConfig("", nil), agentUnits(in.Binary, behavior.GroupsOf(names)))
+	if err := r.planDirs(ctx, agentDirs()); err != nil {
+		return err
+	}
+	names, err := r.planEnabled(ctx, in.Privileged)
 	if err != nil {
 		return err
 	}
+	if err := r.planPing(ctx); err != nil {
+		return err
+	}
+
+	return r.planService(ctx, agentUnit, agentConfig("", nil),
+		agentUnits(in.Binary, behavior.GroupsOf(names)))
+}
+
+// planEnabled is the plan of the enabled list of the broker, as enabled
+// writes it, and the list that the agent gets.
+func (r *run) planEnabled(
+	ctx context.Context,
+	names []string,
+) ([]string, error) {
+	if len(names) == 0 {
+		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
+		if err == nil {
+			r.step("file", "update", privileged.EnabledPath, false)
+
+			return privileged.ParseEnabled(data), nil
+		}
+	}
+
+	return names, r.planFile(ctx, enabledList(names))
+}
+
+// planPing is the plan of the range of ping.
+func (r *run) planPing(
+	ctx context.Context,
+) error {
 	value, err := r.pingRange(ctx)
 	if errors.Is(err, behavior.ErrNotFound) {
 		// With no group of the agent yet, the range is new too.
 		r.step("sysctl", "create", pingRange, true)
 
-		return r.planSELinux()
+		return r.planSELinux(ctx)
 	}
 	if err != nil {
 		return err
 	}
 	r.step("sysctl", "create", pingRange, value != "")
 
-	return r.planSELinux()
+	return r.planSELinux(ctx)
 }
 
-// planComponent is the plan of the accounts, the directories, the config
-// and the units of a component, and of its start. The first account is the
-// user of the component, with its group; the others are groups.
-func (r *run) planComponent(
+// planAccounts is the plan of the accounts of a component: the first is
+// the user of the component, with its group; the others are groups.
+func (r *run) planAccounts(
 	ctx context.Context,
-	accounts []string,
-	dirs []dir,
-	name string,
-	cfg fileItem,
-	units []unit,
+	accounts ...string,
 ) error {
 	for i, a := range accounts {
 		_, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups, group.GetInput{Name: a})
@@ -130,6 +232,15 @@ func (r *run) planComponent(
 		}
 		r.step("user", "create", a, err != nil)
 	}
+
+	return nil
+}
+
+// planDirs is the plan of each directory.
+func (r *run) planDirs(
+	ctx context.Context,
+	dirs []dir,
+) error {
 	for _, d := range dirs {
 		e, err := behavior.Call(ctx, directory.Behavior, directory.Get, r.l.dirs,
 			directory.GetInput{Path: d.path})
@@ -139,30 +250,128 @@ func (r *run) planComponent(
 		r.step("directory", "update", d.path, !e.Exists || e.Mode != d.mode ||
 			e.Owner != d.owner || e.Group != d.group)
 	}
-	r.planFile(cfg)
-	for _, u := range units {
-		r.planFile(fileItem{path: initsys.SystemdPath("osapi-" + u.name), body: u.body})
+
+	return nil
+}
+
+// planService is the plan of the config and the units of a component, and
+// of its start, as component takes them: for the agent also the rescue at
+// boot and the socket of the broker.
+func (r *run) planService(
+	ctx context.Context,
+	name string,
+	cfg fileItem,
+	units []unit,
+) error {
+	if err := r.planFile(ctx, cfg); err != nil {
+		return err
 	}
+	changed := r.last().Changed
+	for _, u := range units {
+		data, err := r.l.fs.ReadFile(initsys.SystemdPath("osapi-" + u.name))
+		if err != nil {
+			r.step("service", "create", u.name, true)
+		} else {
+			r.step("service", "update", u.name, !bytes.Equal(data, u.body))
+		}
+		changed = changed || r.last().Changed
+	}
+	r.changed[name] = changed
+	if name == agentUnit {
+		if err := r.planAct(ctx, rescueBootUnit, false); err != nil {
+			return err
+		}
+		if err := r.planAct(ctx, brokerSocket, true); err != nil {
+			return err
+		}
+	}
+
+	return r.planAct(ctx, name, true)
+}
+
+// planAct is the plan of the enable of the service name, and with start of
+// its start.
+func (r *run) planAct(
+	ctx context.Context,
+	name string,
+	start bool,
+) error {
 	s, err := behavior.Call(ctx, service.Behavior, service.Get, r.l.units,
 		service.GetInput{Name: name})
 	if err != nil && !errors.Is(err, behavior.ErrNotFound) {
 		return err
 	}
-	running := err == nil && s.State != "dead" && s.State != "failed"
 	r.step("service", "enable", name, err != nil || !s.Enabled)
-	r.step("service", "start", name, !running)
+	if start {
+		running := err == nil && s.State != "dead" && s.State != "failed"
+		r.changed["started:"+name] = !running
+		r.step("service", "start", name, !running)
+	}
 
 	return nil
 }
 
+// last is the last step of the run.
+func (r *run) last() Step {
+	return r.result.Steps[len(r.result.Steps)-1]
+}
+
 // planFile is the step of f: a config changes only when the host does not
-// have it, and another file when its content differs.
+// have it, and another file when its content differs. A file of the host
+// with another owner or mode changes too, as Install sets them.
 func (r *run) planFile(
+	ctx context.Context,
 	f fileItem,
-) {
+) error {
+	info, err := r.l.fs.Lstat(f.path)
+	if err != nil {
+		r.step("file", "update", f.path, true)
+
+		return nil
+	}
 	data, err := r.l.fs.ReadFile(f.path)
-	changed := err != nil || (!f.config && !bytes.Equal(data, f.body))
-	r.step("file", "update", f.path, changed)
+	if err != nil || (!f.config && !bytes.Equal(data, f.body)) {
+		r.step("file", "update", f.path, true)
+
+		return nil
+	}
+	same, err := r.owned(ctx, f, info)
+	if err != nil {
+		return err
+	}
+	r.step("file", "update", f.path, !same)
+
+	return nil
+}
+
+// owned is whether the file of f on the host, with info, has its owner,
+// its group and its mode.
+func (r *run) owned(
+	ctx context.Context,
+	f fileItem,
+	info fs.FileInfo,
+) (bool, error) {
+	if behavior.OctalMode(info.Mode()) != f.mode {
+		return false, nil
+	}
+	u, err := behavior.Call(ctx, user.Behavior, user.Get, r.l.users, user.GetInput{Name: f.owner})
+	if errors.Is(err, behavior.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	g, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups,
+		group.GetInput{Name: f.group})
+	if errors.Is(err, behavior.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	st := r.l.fs.ToSysStat(info)
+
+	return st.Uid() == u.UID && st.Gid() == g.GID, nil
 }
 
 // Uninstall stops and removes the units of each component of in, and the

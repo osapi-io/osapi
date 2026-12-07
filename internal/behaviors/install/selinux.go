@@ -85,9 +85,7 @@ func (r *run) selinux(
 			return err
 		}
 	}
-	if _, err := r.file(ctx, fileItem{
-		path: PolicyFile, body: []byte(text), mode: "0644", owner: "root", group: "root",
-	}); err != nil {
+	if _, err := r.file(ctx, policyItem(text)); err != nil {
 		return err
 	}
 	r.step("selinux", "update", securitypolicy.Module, load)
@@ -113,8 +111,19 @@ func (l *linux) load(
 	return l.semodule(ctx, "-i", staged)
 }
 
+// policyItem is PolicyFile with the module text, as the install writes it.
+func policyItem(
+	text string,
+) fileItem {
+	return fileItem{
+		path: PolicyFile, body: []byte(text), mode: "0644", owner: "root", group: "root",
+	}
+}
+
 // planSELinux is the plan of the SELinux module: its file, and its load.
-func (r *run) planSELinux() error {
+func (r *run) planSELinux(
+	ctx context.Context,
+) error {
 	if securitypolicy.Mode(r.l.fs) == securitypolicy.Absent {
 		return nil
 	}
@@ -122,7 +131,9 @@ func (r *run) planSELinux() error {
 	if err != nil {
 		return err
 	}
-	r.planFile(fileItem{path: PolicyFile, body: []byte(text)})
+	if err := r.planFile(ctx, policyItem(text)); err != nil {
+		return err
+	}
 	loaded, err := securitypolicy.Loaded(r.l.fs)
 	if err != nil {
 		return err
