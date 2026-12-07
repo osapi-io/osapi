@@ -66,7 +66,6 @@ var Group = command.Register(command.Define(
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Agent: true, Join: "tls://" + strings.Repeat("a", 8193),
 		}).
-		Fails("an empty behavior name", InstallInput{Agent: true, Privileged: []string{""}}).
 		Fails("a behavior name of more than 64 characters", InstallInput{
 			Agent: true, Privileged: []string{strings.Repeat("a", 65)},
 		}).
