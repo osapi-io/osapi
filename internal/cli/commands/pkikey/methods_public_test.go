@@ -364,7 +364,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Equal(pkikey.StateOK, k.State)
 				st, err := s.fs.Stat("/nats/js.key")
 				s.Require().NoError(err)
-				s.Equal("-rw-------", st.Mode().Perm().String())
+				s.Equal("-rw-r-----", st.Mode().Perm().String())
 				s.Require().Len(s.audits, 1)
 				s.Equal("key.create", s.audits[0].Action)
 				s.Equal("key_id="+k.KeyID, s.audits[0].RequestSummary)

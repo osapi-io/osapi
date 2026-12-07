@@ -509,8 +509,8 @@ func state(
 	return "unreadable: " + err.Error()
 }
 
-// createJetStream writes a new random key to file, with mode 0600, and its
-// directory with mode 0700. Create refuses a file that is there before it
+// createJetStream writes a new random key to file, with mode 0640, so the
+// group of the file reads it, and its directory with mode 0700. Create refuses a file that is there before it
 // calls this, because a different key makes the store unreadable.
 func createJetStream(
 	ctx context.Context,
@@ -531,7 +531,7 @@ func createJetStream(
 		d.FS,
 		file,
 		[]byte(hex.EncodeToString(raw)+"\n"),
-		0o600,
+		0o640,
 	); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
