@@ -23,6 +23,7 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -104,8 +105,13 @@ func (s *StreamStore) get(
 	subject := s.subject + "." + id
 
 	msg, err := s.nc.StreamLastMsg(ctx, s.stream, subject)
-	if err != nil {
+	if errors.Is(err, jetstream.ErrMsgNotFound) {
 		return nil, fmt.Errorf("get audit entry %s: %w: %w", id, ErrNotFound, err)
+	}
+	if err != nil {
+		// A failure of NATS, such as a timeout, is not an entry that is
+		// gone: the API answers 500 for it, not 404.
+		return nil, fmt.Errorf("get audit entry %s: %w", id, err)
 	}
 
 	var entry Entry

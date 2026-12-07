@@ -22,6 +22,7 @@ package traces_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -64,11 +65,44 @@ type TracesPublicTestSuite struct {
 
 func (s *TracesPublicTestSuite) TestTrace() {
 	tests := []struct {
-		name     string
-		status   int
-		body     string
+		name   string
+		status int
+		body   string
+		// size is the length of a body of spaces in place of body.
+		size     int64
 		validate func(*traces.Trace, error)
 	}{
+		{
+			name:   "when the answer is over 32 MiB, it is an error, not read whole",
+			status: http.StatusOK,
+			size:   32<<20 + 1,
+			validate: func(_ *traces.Trace, err error) {
+				s.EqualError(
+					err,
+					"read trace 0123456789abcdef0123456789abcdef: the answer of jaeger is over 32 MiB",
+				)
+			},
+		},
+		{
+			name:   "when a span has a time that is not a number, it is an error, not 1970",
+			status: http.StatusOK,
+			body: `{"result":{"resourceSpans":[{"scopeSpans":[{"spans":[` +
+				`{"spanId":"a","startTimeUnixNano":"soon","endTimeUnixNano":"1"}]}]}]}}`,
+			validate: func(_ *traces.Trace, err error) {
+				s.ErrorContains(err,
+					`read trace 0123456789abcdef0123456789abcdef: span a: the time "soon"`)
+			},
+		},
+		{
+			name:   "when a span has an end time that is not a number, it is an error",
+			status: http.StatusOK,
+			body: `{"result":{"resourceSpans":[{"scopeSpans":[{"spans":[` +
+				`{"spanId":"a","startTimeUnixNano":"1","endTimeUnixNano":"later"}]}]}]}}`,
+			validate: func(_ *traces.Trace, err error) {
+				s.ErrorContains(err,
+					`read trace 0123456789abcdef0123456789abcdef: span a: the time "later"`)
+			},
+		},
 		{
 			name:   "returns each span in start order, with its service and attributes",
 			status: http.StatusOK,
@@ -149,6 +183,11 @@ func (s *TracesPublicTestSuite) TestTrace() {
 				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					s.Equal("/api/v3/traces/0123456789abcdef0123456789abcdef", r.URL.Path)
 					w.WriteHeader(tc.status)
+					if tc.size > 0 {
+						_, _ = io.CopyN(w, spaces{}, tc.size)
+
+						return
+					}
 					_, _ = w.Write([]byte(tc.body))
 				}),
 			)
@@ -158,6 +197,17 @@ func (s *TracesPublicTestSuite) TestTrace() {
 				Trace(context.Background(), "0123456789abcdef0123456789abcdef"))
 		})
 	}
+}
+
+// spaces is an endless reader of spaces.
+type spaces struct{}
+
+func (spaces) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = ' '
+	}
+
+	return len(p), nil
 }
 
 // TestReadSpan opens traces.read for the HTTP call to Jaeger, which no
