@@ -49,26 +49,48 @@ type badSettings struct {
 }
 
 func (s *SettingsPublicTestSuite) TestSettings() {
-	b := behavior.Define(
-		"kv",
-		"Key values",
-		behavior.Node,
-		behavior.Config(goodSettings{Dir: "/var/kv"}),
-	)
-	_ = goodSettings{}.hidden
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a behavior with settings has their key, type, flags and values, and one with none has none",
+			validateFunc: func() {
+				b := behavior.Define(
+					"kv",
+					"Key values",
+					behavior.Node,
+					behavior.Config(goodSettings{Dir: "/var/kv"}),
+				)
+				_ = goodSettings{}.hidden
 
-	s.Equal("behaviors.kv", b.SettingsKey())
-	s.Equal(reflect.TypeFor[goodSettings](), b.SettingsType())
-	s.Equal("kv-limit-max", b.SettingFlag("limit.max"))
-	s.Equal("kv-dry-run", b.SettingFlag("dry_run"))
+				s.Equal("behaviors.kv", b.SettingsKey())
+				s.Equal(reflect.TypeFor[goodSettings](), b.SettingsType())
+				s.Equal("kv-limit-max", b.SettingFlag("limit.max"))
+				s.Equal("kv-dry-run", b.SettingFlag("dry_run"))
 
-	s.Equal("/var/kv", behavior.Settings[goodSettings](b).Dir, "before loading, the defaults")
-	b.SetSettings(goodSettings{Dir: "/srv/kv"})
-	s.Equal("/srv/kv", behavior.Settings[goodSettings](b).Dir, "after loading, the decoded value")
+				s.Equal(
+					"/var/kv",
+					behavior.Settings[goodSettings](b).Dir,
+					"before loading, the defaults",
+				)
+				b.SetSettings(goodSettings{Dir: "/srv/kv"})
+				s.Equal(
+					"/srv/kv",
+					behavior.Settings[goodSettings](b).Dir,
+					"after loading, the decoded value",
+				)
 
-	plain := behavior.Define("plain", "No settings", behavior.Node)
-	s.Nil(plain.SettingsType())
-	s.Equal(goodSettings{}, behavior.Settings[goodSettings](plain))
+				plain := behavior.Define("plain", "No settings", behavior.Node)
+				s.Nil(plain.SettingsType())
+				s.Equal(goodSettings{}, behavior.Settings[goodSettings](plain))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *SettingsPublicTestSuite) TestCurrentSettings() {

@@ -32,15 +32,33 @@ type EndpointPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestRegisterGroup records a behavior's endpoint group, which its spec comes
-// from, and has none for a behavior whose gen package was not imported.
 func (s *EndpointPublicTestSuite) TestRegisterGroup() {
-	b := behavior.Define("registered", "x")
-	s.Nil(behavior.GroupOf(b))
+	tests := []struct {
+		name     string
+		behavior string
+		register bool
+	}{
+		{name: "a behavior with no group has none", behavior: "unregistered"},
+		{
+			name:     "a registered group is the group of its behavior",
+			behavior: "registered",
+			register: true,
+		},
+	}
 
-	g := endpoint.Define("registered", "x")
-	behavior.RegisterGroup("registered", g)
-	s.Same(g, behavior.GroupOf(b))
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define(tc.behavior, "x")
+			g := endpoint.Define(tc.behavior, "x")
+			if !tc.register {
+				s.Nil(behavior.GroupOf(b))
+
+				return
+			}
+			behavior.RegisterGroup(tc.behavior, g)
+			s.Same(g, behavior.GroupOf(b))
+		})
+	}
 }
 
 func TestEndpointPublicTestSuite(

@@ -171,17 +171,31 @@ func (s *ChainPublicTestSuite) TestAddRootStep() {
 }
 
 func (s *ChainPublicTestSuite) TestRedact() {
-	s.Equal(map[string]any{"user": "ops", "password": "[redacted]"},
-		behavior.Redact(loginIn{User: "ops", Password: "hunter2"}))
-	s.Equal(map[string]any{"user": "ops"}, behavior.Redact(loginIn{User: "ops"}),
-		"an empty secret that the JSON leaves out stays out")
-	s.Equal(
-		getIn{Key: "k"},
-		behavior.Redact(getIn{Key: "k"}),
-		"a struct with no secret is unchanged",
-	)
-	s.Equal("text", behavior.Redact("text"))
-	s.Nil(behavior.Redact(nil))
+	tests := []struct {
+		name string
+		in   any
+		want any
+	}{
+		{
+			name: "a secret is redacted",
+			in:   loginIn{User: "ops", Password: "hunter2"},
+			want: map[string]any{"user": "ops", "password": "[redacted]"},
+		},
+		{
+			name: "an empty secret that the JSON leaves out stays out",
+			in:   loginIn{User: "ops"},
+			want: map[string]any{"user": "ops"},
+		},
+		{name: "a struct with no secret is unchanged", in: getIn{Key: "k"}, want: getIn{Key: "k"}},
+		{name: "a value that is not a struct is unchanged", in: "text", want: "text"},
+		{name: "nil is nil"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Redact(tc.in))
+		})
+	}
 }
 
 type keyIn struct {
@@ -278,22 +292,51 @@ func (s *ChainPublicTestSuite) TestTree() {
 	files := behavior.Define("files", "x")
 	netcfg := behavior.Define("netcfg", "x", behavior.Requires(files))
 	disk := behavior.Define("disk", "x")
-	s.Equal("files", behavior.Tree(files))
-	s.Equal(
-		"dns → netcfg → files",
-		behavior.Tree(behavior.Define("dns", "x", behavior.Requires(netcfg))),
-	)
-	s.Equal("status → (disk, netcfg → files)",
-		behavior.Tree(behavior.Define("status", "x", behavior.Requires(disk, netcfg))))
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+		want string
+	}{
+		{name: "a behavior that requires nothing is its name", b: files, want: "files"},
+		{
+			name: "a chain is one line",
+			b:    behavior.Define("dns", "x", behavior.Requires(netcfg)),
+			want: "dns → netcfg → files",
+		},
+		{
+			name: "two requirements are in parentheses",
+			b:    behavior.Define("status", "x", behavior.Requires(disk, netcfg)),
+			want: "status → (disk, netcfg → files)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Tree(tc.b))
+		})
+	}
 }
 
 func (s *ChainPublicTestSuite) TestRequires() {
 	files := behavior.Define("files", "x")
 	state := behavior.Define("state", "x")
+	tests := []struct {
+		name string
+		opts []behavior.Option
+		want []*behavior.Behavior
+	}{
+		{
+			name: "each Requires adds to the list, in order",
+			opts: []behavior.Option{behavior.Requires(files), behavior.Requires(state)},
+			want: []*behavior.Behavior{files, state},
+		},
+	}
 
-	b := behavior.Define("sysctl", "x", behavior.Requires(files), behavior.Requires(state))
-
-	s.Equal([]*behavior.Behavior{files, state}, b.Requires)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Define("sysctl", "x", tc.opts...).Requires)
+		})
+	}
 }
 
 func (s *ChainPublicTestSuite) TestChildSpans() {
@@ -347,24 +390,95 @@ func (s *ChainPublicTestSuite) TestChildSpans() {
 }
 
 func (s *ChainPublicTestSuite) TestWrites() {
-	b := behavior.Define("conf", "x", behavior.Writes("/etc/a"), behavior.Writes("/etc/b"))
+	tests := []struct {
+		name string
+		opts []behavior.Option
+		want []string
+	}{
+		{
+			name: "each Writes adds a path, in order",
+			opts: []behavior.Option{behavior.Writes("/etc/a"), behavior.Writes("/etc/b")},
+			want: []string{"/etc/a", "/etc/b"},
+		},
+	}
 
-	s.Equal([]string{"/etc/a", "/etc/b"}, b.Writes)
-	s.True(behavior.Define("files", "x", behavior.KeepsState).KeepsState)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Define("conf", "x", tc.opts...).Writes)
+		})
+	}
+}
+
+func (s *ChainPublicTestSuite) TestKeepsState() {
+	tests := []struct {
+		name string
+		opts []behavior.Option
+		want bool
+	}{
+		{
+			name: "a behavior with KeepsState keeps state",
+			opts: []behavior.Option{behavior.KeepsState},
+			want: true,
+		},
+		{name: "a behavior with no option keeps no state"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Define("files", "x", tc.opts...).KeepsState)
+		})
+	}
 }
 
 func (s *ChainPublicTestSuite) TestFunc() {
-	b := behavior.Define("sysctl", "x", behavior.Read("get", get))
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want string
+	}{
+		{
+			name: "a method names its function with its package",
+			m:    behavior.Read("get", get),
+			want: "github.com/osapi-io/osapi/internal/behavior_test.get",
+		},
+	}
 
-	s.Equal("github.com/osapi-io/osapi/internal/behavior_test.get", b.Methods[0].Func())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define("sysctl", "x", tc.m)
+			s.Equal(tc.want, b.Methods[0].Func())
+		})
+	}
 }
 
 func (s *ChainPublicTestSuite) TestInternal() {
-	s.True(behavior.Define("files", "x", behavior.Internal).Internal)
-	s.False(behavior.Define("sysctl", "x").Internal)
-	local := behavior.Define("setup", "x", behavior.Local)
-	s.True(local.Internal)
-	s.True(local.Local)
+	tests := []struct {
+		name         string
+		opts         []behavior.Option
+		wantInternal bool
+		wantLocal    bool
+	}{
+		{
+			name:         "an internal behavior",
+			opts:         []behavior.Option{behavior.Internal},
+			wantInternal: true,
+		},
+		{name: "a behavior with no option is served"},
+		{
+			name:         "a local behavior is internal too",
+			opts:         []behavior.Option{behavior.Local},
+			wantInternal: true,
+			wantLocal:    true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define("setup", "x", tc.opts...)
+			s.Equal(tc.wantInternal, b.Internal)
+			s.Equal(tc.wantLocal, b.Local)
+		})
+	}
 }
 
 func (s *ChainPublicTestSuite) TestRequiredBy() {

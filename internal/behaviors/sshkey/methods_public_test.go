@@ -39,7 +39,7 @@ type MethodsPublicTestSuite struct {
 	mock *mocks.MockProvider
 }
 
-func (s *MethodsPublicTestSuite) SetupTest() {
+func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.mock = mocks.NewMockProvider(s.ctrl)
 }
@@ -52,29 +52,52 @@ func (s *MethodsPublicTestSuite) TestMethods() {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	k := sshkey.Key{Type: "ssh-ed25519", Fingerprint: "SHA256:x"}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "list returns the keys",
+			validateFunc: func() {
+				s.mock.EXPECT().Keys(gomock.Any(), "alice").Return([]sshkey.Key{k}, nil)
+				keys, err := sshkey.List(ctx, s.mock, sshkey.ListInput{Name: "alice"})
+				s.NoError(err)
+				s.Equal([]sshkey.Key{k}, keys)
+			},
+		},
+		{
+			name: "create returns the fingerprint and the change",
+			validateFunc: func() {
+				s.mock.EXPECT().
+					Add(gomock.Any(), "alice", "ssh-ed25519 AAAA").
+					Return("SHA256:x", true, nil)
+				res, err := sshkey.Create(
+					ctx,
+					s.mock,
+					sshkey.CreateInput{Name: "alice", Key: "ssh-ed25519 AAAA"},
+				)
+				s.NoError(err)
+				s.Equal(sshkey.Result{Fingerprint: "SHA256:x", Changed: true}, res)
+			},
+		},
+		{
+			name: "delete returns the error and no change",
+			validateFunc: func() {
+				s.mock.EXPECT().Remove(gomock.Any(), "alice", "SHA256:x").Return(false, boom)
+				res, err := sshkey.Delete(
+					ctx,
+					s.mock,
+					sshkey.DeleteInput{Name: "alice", Fingerprint: "SHA256:x"},
+				)
+				s.ErrorIs(err, boom)
+				s.Equal(sshkey.Result{Fingerprint: "SHA256:x"}, res)
+			},
+		},
+	}
 
-	s.mock.EXPECT().Keys(gomock.Any(), "alice").Return([]sshkey.Key{k}, nil)
-	keys, err := sshkey.List(ctx, s.mock, sshkey.ListInput{Name: "alice"})
-	s.NoError(err)
-	s.Equal([]sshkey.Key{k}, keys)
-
-	s.mock.EXPECT().Add(gomock.Any(), "alice", "ssh-ed25519 AAAA").Return("SHA256:x", true, nil)
-	res, err := sshkey.Create(
-		ctx,
-		s.mock,
-		sshkey.CreateInput{Name: "alice", Key: "ssh-ed25519 AAAA"},
-	)
-	s.NoError(err)
-	s.Equal(sshkey.Result{Fingerprint: "SHA256:x", Changed: true}, res)
-
-	s.mock.EXPECT().Remove(gomock.Any(), "alice", "SHA256:x").Return(false, boom)
-	res, err = sshkey.Delete(
-		ctx,
-		s.mock,
-		sshkey.DeleteInput{Name: "alice", Fingerprint: "SHA256:x"},
-	)
-	s.ErrorIs(err, boom)
-	s.Equal(sshkey.Result{Fingerprint: "SHA256:x"}, res)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(

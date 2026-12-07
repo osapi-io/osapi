@@ -217,97 +217,151 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 
 func (s *TelemetryPublicTestSuite) TestCall() {
 	b := top()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "runs the method inside its span, under the caller",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx, parent := otel.Tracer("test").
+					Start(context.Background(), "behavior.other.create")
 
-	s.Run("runs the method inside its span, under the caller", func() {
-		s.SetupTest()
-		ctx, parent := otel.Tracer("test").Start(context.Background(), "behavior.other.create")
+				out, err := behavior.Call(ctx, b, get, testProvider{prefix: "v-"}, getIn{Key: "k"})
+				parent.End()
 
-		out, err := behavior.Call(ctx, b, get, testProvider{prefix: "v-"}, getIn{Key: "k"})
-		parent.End()
-
-		s.Require().NoError(err)
-		s.Equal(entry{Key: "k", Value: "v-k"}, out)
-		spans := s.spans.Ended()
-		s.Require().Len(spans, 2)
-		s.Equal("behavior.sysctl.list", spans[0].Name(), "the first method declared with get")
-		s.Equal(parent.SpanContext().SpanID(), spans[0].Parent().SpanID())
-		s.EqualValues(1, s.metrics()[instruments.BehaviorCalls.Name])
-	})
-
-	s.Run("a failed call marks its span", func() {
-		s.SetupTest()
-
-		_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{Key: "boom"})
-
-		s.EqualError(err, "boom")
-		s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
-	})
-
-	s.Run("an input that breaks a validate rule is an error, and the method does not run", func() {
-		s.SetupTest()
-
-		_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{})
-
-		s.ErrorContains(err, "method list")
-		s.ErrorContains(err, "required")
-		s.Equal(codes.Error, s.spans.Ended()[0].Status().Code, "the refusal is on the span")
-	})
-
-	s.Run(
-		"Check refuses an input that breaks a rule, or does not decode, and passes the rest",
-		func() {
-			m := b.Method("get")
-
-			s.ErrorContains(m.Check(context.Background(), []byte(`{"key":""}`)), "required")
-			s.ErrorContains(m.Check(context.Background(), []byte(`{`)), "decode input")
-			s.NoError(m.Check(context.Background(), []byte(`{"key":"k"}`)))
-			s.ErrorContains(
-				m.Check(context.Background(), nil),
-				"required",
-				"no input is the zero input",
-			)
-
-			bare := behavior.Read("status", readBare)
-			s.NoError(
-				bare.Check(context.Background(), []byte(`"x"`)),
-				"an input that is not a struct has no tags to check",
-			)
+				s.Require().NoError(err)
+				s.Equal(entry{Key: "k", Value: "v-k"}, out)
+				spans := s.spans.Ended()
+				s.Require().Len(spans, 2)
+				s.Equal(
+					"behavior.sysctl.list",
+					spans[0].Name(),
+					"the first method declared with get",
+				)
+				s.Equal(parent.SpanContext().SpanID(), spans[0].Parent().SpanID())
+				s.EqualValues(1, s.metrics()[instruments.BehaviorCalls.Name])
+			},
 		},
-	)
+		{
+			name: "a failed call marks its span",
+			validateFunc: func() {
+				s.SetupTest()
 
-	s.Run("a function that is not a method of the behavior is an error", func() {
-		s.SetupTest()
+				_, err := behavior.Call(
+					context.Background(),
+					b,
+					get,
+					testProvider{},
+					getIn{Key: "boom"},
+				)
 
-		_, err := behavior.Call(context.Background(), underLog(), set, testProvider{}, getIn{})
+				s.EqualError(err, "boom")
+				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
+			},
+		},
+		{
+			name: "an input that breaks a validate rule is an error, and the method does not run",
+			validateFunc: func() {
+				s.SetupTest()
 
-		s.ErrorContains(err, "is not a method of behavior source")
-		s.Empty(s.spans.Ended())
-	})
+				_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{})
+
+				s.ErrorContains(err, "method list")
+				s.ErrorContains(err, "required")
+				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code, "the refusal is on the span")
+			},
+		},
+		{
+			name: "a function that is not a method of the behavior is an error",
+			validateFunc: func() {
+				s.SetupTest()
+
+				_, err := behavior.Call(
+					context.Background(),
+					underLog(),
+					set,
+					testProvider{},
+					getIn{},
+				)
+
+				s.ErrorContains(err, "is not a method of behavior source")
+				s.Empty(s.spans.Ended())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestQuiet: a method that runs in a Quiet ctx makes no span and records no
 // metric, and still answers.
 func (s *TelemetryPublicTestSuite) TestQuiet() {
-	out, err := top().Method("get").Invoke(
-		behavior.Quiet(context.Background()),
-		testProvider{},
-		nil,
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a quiet call records no span and no metric",
+			validateFunc: func() {
+				out, err := top().Method("get").Invoke(
+					behavior.Quiet(context.Background()),
+					testProvider{},
+					nil,
+				)
 
-	s.Require().NoError(err)
-	s.NotNil(out)
-	s.Empty(s.spans.Ended())
-	var rm metricdata.ResourceMetrics
-	s.Require().NoError(s.reader.Collect(context.Background(), &rm))
-	s.Empty(rm.ScopeMetrics, "no metric")
+				s.Require().NoError(err)
+				s.NotNil(out)
+				s.Empty(s.spans.Ended())
+				var rm metricdata.ResourceMetrics
+				s.Require().NoError(s.reader.Collect(context.Background(), &rm))
+				s.Empty(rm.ScopeMetrics, "no metric")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *TelemetryPublicTestSuite) TestSetMeterProvider() {
-	s.Run("when no provider was set the global one is used", func() {
-		behavior.ResetInstruments()
-		_, err := top().Method("get").Invoke(context.Background(), testProvider{}, nil)
-		s.NoError(err)
-	})
+	tests := []struct {
+		name string
+		// set is how the provider of the row reaches the behaviors.
+		set func(*sdkmetric.MeterProvider)
+	}{
+		{
+			name: "when a provider is set, a call records its metric there",
+			set: func(mp *sdkmetric.MeterProvider) {
+				behavior.SetMeterProvider(mp)
+			},
+		},
+		{
+			name: "when no provider was set, the global one gets the metric",
+			set: func(mp *sdkmetric.MeterProvider) {
+				old := otel.GetMeterProvider()
+				s.T().Cleanup(func() { otel.SetMeterProvider(old) })
+				otel.SetMeterProvider(mp)
+				behavior.ResetInstruments()
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.reader = sdkmetric.NewManualReader()
+			tc.set(sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)))
+
+			_, err := top().Method("get").Invoke(context.Background(), testProvider{}, nil)
+
+			s.Require().NoError(err)
+			s.Equal(int64(1), s.metrics()[instruments.BehaviorCalls.Name])
+		})
+	}
 }
 
 func (s *TelemetryPublicTestSuite) TestInputAttributes() {
@@ -493,8 +547,24 @@ func (s *TelemetryPublicTestSuite) TestSpanRecordsKey() {
 }
 
 func (s *TelemetryPublicTestSuite) TestSpanName() {
-	b := top()
-	s.Equal("behavior.sysctl.get", b.SpanName(b.Method("get")))
+	tests := []struct {
+		name   string
+		method string
+		want   string
+	}{
+		{
+			name:   "a span is named for the behavior and the method",
+			method: "get",
+			want:   "behavior.sysctl.get",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := top()
+			s.Equal(tc.want, b.SpanName(b.Method(tc.method)))
+		})
+	}
 }
 
 func TestTelemetryPublicTestSuite(

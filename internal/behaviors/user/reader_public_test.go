@@ -86,22 +86,47 @@ func (s *ReaderPublicTestSuite) TestListLocked() {
 	}
 }
 
-// TestSteps: the controller step leaves the job only the hash of the
-// password, and a call with no password stays as it is.
-func (s *ReaderPublicTestSuite) TestSteps() {
-	ctx := context.Background()
+func (s *ReaderPublicTestSuite) TestHashCreate() {
+	tests := []struct {
+		name     string
+		in       user.CreateInput
+		hashFn   func(string) (string, error)
+		wantHash bool
+		wantErr  string
+	}{
+		{
+			name:     "a password becomes its hash, and the password goes",
+			in:       user.CreateInput{Name: "alice", Password: "pw"},
+			wantHash: true,
+		},
+		{name: "no password, no hash", in: user.CreateInput{Name: "alice"}},
+		{
+			name:    "when the hash fails, it fails",
+			in:      user.CreateInput{Name: "alice", Password: "pw"},
+			hashFn:  func(string) (string, error) { return "", errors.New("no salt") },
+			wantErr: "no salt",
+		},
+	}
 
-	in, err := user.HashCreate(ctx, user.CreateInput{Name: "alice", Password: "pw"})
-	s.Require().NoError(err)
-	s.Empty(in.Password)
-	s.True(strings.HasPrefix(in.PasswordHash, "$6$"))
-	in, err = user.HashCreate(ctx, user.CreateInput{Name: "alice"})
-	s.Require().NoError(err)
-	s.Empty(in.PasswordHash, "no password, no hash")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.hashFn != nil {
+				defer user.SetHashFn(tc.hashFn)()
+			}
+			got, err := user.HashCreate(context.Background(), tc.in)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
 
-	defer user.SetHashFn(func(string) (string, error) { return "", errors.New("no salt") })()
-	_, err = user.HashCreate(ctx, user.CreateInput{Name: "alice", Password: "pw"})
-	s.ErrorContains(err, "no salt")
+				return
+			}
+			s.Require().NoError(err)
+			s.Empty(got.Password)
+			s.Equal(tc.wantHash, strings.HasPrefix(got.PasswordHash, "$6$"))
+			if !tc.wantHash {
+				s.Empty(got.PasswordHash)
+			}
+		})
+	}
 }
 
 func TestReaderPublicTestSuite(

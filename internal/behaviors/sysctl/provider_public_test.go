@@ -39,9 +39,23 @@ type ProviderPublicTestSuite struct {
 // declines and the methods report skipped. The examples in
 // behavior_public_test.go build it on a host that has one.
 func (s *ProviderPublicTestSuite) TestNewLinux() {
-	_, err := sysctl.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "with no file-state store, the provider is unsupported",
+			validateFunc: func() {
+				_, err := sysctl.Behavior.Provider(behavior.PlatformLinux, host.Host{})
 
-	s.ErrorIs(err, behavior.ErrUnsupported)
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestProviderPublicTestSuite(

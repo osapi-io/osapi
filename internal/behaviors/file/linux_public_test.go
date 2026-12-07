@@ -227,10 +227,24 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 }
 
 func (s *LinuxPublicTestSuite) TestUndeploy() {
-	s.files.EXPECT().Remove(gomock.Any(), "/etc/a").Return(false, errors.New("busy"))
-	p := file.NewLinux(s.objects, s.files, memfs.New(), "web-01", nil)
-	_, err := p.Undeploy(context.Background(), "/etc/a")
-	s.ErrorContains(err, "busy")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the remove fails, it fails",
+			validateFunc: func() {
+				s.files.EXPECT().Remove(gomock.Any(), "/etc/a").Return(false, errors.New("busy"))
+				p := file.NewLinux(s.objects, s.files, memfs.New(), "web-01", nil)
+				_, err := p.Undeploy(context.Background(), "/etc/a")
+				s.ErrorContains(err, "busy")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LinuxPublicTestSuite) TestStatus() {

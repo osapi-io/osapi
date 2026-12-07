@@ -43,14 +43,31 @@ func (s *ReaderPublicTestSuite) TestWrites() {
 	p, err := certificate.NewReader(host.Host{FS: memfs.New()})
 	s.Require().NoError(err)
 	ctx := context.Background()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a get of a certificate that is not there fails",
+			validateFunc: func() {
+				_, err = p.Get(ctx, "nothing")
+				s.Error(err)
+			},
+		},
+		{
+			name: "a deploy and a remove are unsupported",
+			validateFunc: func() {
+				_, err = p.Deploy(ctx, "internal-ca", "internal-ca.pem", true)
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				_, err = p.Remove(ctx, "internal-ca")
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
 
-	_, err = p.Get(ctx, "nothing")
-	s.Error(err)
-
-	_, err = p.Deploy(ctx, "internal-ca", "internal-ca.pem", true)
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Remove(ctx, "internal-ca")
-	s.ErrorIs(err, behavior.ErrUnsupported)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestReadOnly: an agent with no file state store has no managedfile, and

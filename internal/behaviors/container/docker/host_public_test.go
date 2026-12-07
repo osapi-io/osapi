@@ -131,26 +131,38 @@ func (s *HostPublicTestSuite) provider(
 }
 
 func (s *HostPublicTestSuite) TestReads() {
-	s.Run("a host whose docker does not answer is skipped", func() {
-		_, err := s.provider("down", true, nil).List(context.Background(), "")
-		s.ErrorIs(err, behavior.ErrUnsupported)
-		_, err = s.provider("down", true, nil).Get(context.Background(), "web")
-		s.ErrorIs(err, behavior.ErrUnsupported)
-	})
-	s.Run(
-		"running leaves out a stopped container, and ports without a host port show alone",
-		func() {
-			got, err := s.provider("exited", true, nil).List(context.Background(), "running")
-			s.Require().NoError(err)
-			s.Empty(got)
-			got, err = s.provider("running", true, nil).List(context.Background(), "")
-			s.Require().NoError(err)
-			s.Equal([]string{"0.0.0.0:8443->443/tcp", "80/tcp"}, got[0].Ports)
-			got, err = s.provider("two", true, nil).List(context.Background(), "")
-			s.Require().NoError(err)
-			s.Equal([]string{"api", "web"}, []string{got[0].Name, got[1].Name}, "by name")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a host whose docker does not answer is skipped",
+			validateFunc: func() {
+				_, err := s.provider("down", true, nil).List(context.Background(), "")
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				_, err = s.provider("down", true, nil).Get(context.Background(), "web")
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
 		},
-	)
+		{
+			name: "running leaves out a stopped container, and ports without a host port show alone",
+			validateFunc: func() {
+				got, err := s.provider("exited", true, nil).List(context.Background(), "running")
+				s.Require().NoError(err)
+				s.Empty(got)
+				got, err = s.provider("running", true, nil).List(context.Background(), "")
+				s.Require().NoError(err)
+				s.Equal([]string{"0.0.0.0:8443->443/tcp", "80/tcp"}, got[0].Ports)
+				got, err = s.provider("two", true, nil).List(context.Background(), "")
+				s.Require().NoError(err)
+				s.Equal([]string{"api", "web"}, []string{got[0].Name, got[1].Name}, "by name")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestReadPaths: the agent reads through the read step, and a host with no
@@ -232,30 +244,56 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 	}
 }
 
-// TestLookup: an exact name or ID wins over the start of another
-// container's ID, a start of two IDs is refused, and create looks for its
-// name only.
 func (s *HostPublicTestSuite) TestLookup() {
 	ctx := context.Background()
-	got, err := s.provider("prefix", true, nil).Get(ctx, "abc")
-	s.Require().NoError(err)
-	s.Equal("abc", got.Name, "the name abc, not web, whose ID starts with abc")
-	got, err = s.provider("prefix", true, nil).Get(ctx, "abc1")
-	s.Require().NoError(err)
-	s.Equal("web", got.Name, "a start of one ID")
-	_, err = s.provider("ambiguous", true, nil).Get(ctx, "abc")
-	s.ErrorContains(err, "is the start of the ID of 2 containers")
-	_, err = s.provider("ambiguous", true, nil).Get(ctx, "zzz")
-	s.ErrorIs(err, behavior.ErrNotFound)
+	tests := []struct {
+		name      string
+		state     string
+		lookup    string
+		wantName  string
+		wantErrIs error
+		wantErr   string
+	}{
+		{
+			name:     "a name is the container of that name, not one whose ID starts with it",
+			state:    "prefix",
+			lookup:   "abc",
+			wantName: "abc",
+		},
+		{
+			name:     "a start of one ID is that container",
+			state:    "prefix",
+			lookup:   "abc1",
+			wantName: "web",
+		},
+		{
+			name:    "a start of two IDs is an error",
+			state:   "ambiguous",
+			lookup:  "abc",
+			wantErr: "is the start of the ID of 2 containers",
+		},
+		{
+			name:      "a start of no ID is not found",
+			state:     "ambiguous",
+			lookup:    "zzz",
+			wantErrIs: behavior.ErrNotFound,
+		},
+	}
 
-	p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
-		root.EXPECT().RunCmd(gomock.Any(), "docker",
-			[]string{"create", "--name", "abc", "nginx"}).Return("fff999\n", nil)
-	})
-	created, err := p.Create(ctx, docker.CreateInput{Name: "abc", Image: "nginx"})
-	s.Require().NoError(err)
-	s.Equal(docker.Result{Name: "abc", ID: "fff999", Changed: true}, created,
-		"web's ID starts with abc, and create still makes abc")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := s.provider(tc.state, true, nil).Get(ctx, tc.lookup)
+			switch {
+			case tc.wantErrIs != nil:
+				s.ErrorIs(err, tc.wantErrIs)
+			case tc.wantErr != "":
+				s.ErrorContains(err, tc.wantErr)
+			default:
+				s.Require().NoError(err)
+				s.Equal(tc.wantName, got.Name)
+			}
+		})
+	}
 }
 
 // TestEnvRefused: a variable that docker's env file cannot hold as one line
@@ -301,6 +339,15 @@ func (s *HostPublicTestSuite) TestCreate() {
 		got, err := p.Create(ctx, full)
 		s.Require().NoError(err)
 		s.Equal(docker.Result{Name: "web", ID: cid, Changed: true}, got)
+	})
+	s.Run("a name that the ID of another container starts with is still made", func() {
+		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+			root.EXPECT().RunCmd(gomock.Any(), "docker",
+				[]string{"create", "--name", "abc", "nginx"}).Return("fff999\n", nil)
+		})
+		created, err := p.Create(ctx, docker.CreateInput{Name: "abc", Image: "nginx"})
+		s.Require().NoError(err)
+		s.Equal(docker.Result{Name: "abc", ID: "fff999", Changed: true}, created)
 	})
 	s.Run("a create that fails names the container", func() {
 		p := s.provider("", true, func(_, root *hostmocks.MockExec) {
@@ -395,102 +442,142 @@ func (s *HostPublicTestSuite) TestCreate() {
 func (s *HostPublicTestSuite) TestChanges() {
 	ctx := context.Background()
 	boom := errors.New("boom")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "delete runs docker rm -f, and its failure is the error",
+			validateFunc: func() {
+				p := s.provider("running", true, func(m, _ *hostmocks.MockExec) {
+					m.EXPECT().
+						RunPrivilegedCmd(gomock.Any(), "docker", []string{"rm", "-f", "web"}).
+						Return("busy", boom)
+				})
+				_, err := p.Delete(ctx, "web")
+				s.ErrorIs(err, boom)
+			},
+		},
+		{
+			name: "delete on a host whose docker does not answer is skipped",
+			validateFunc: func() {
+				_, err := s.provider("down", true, nil).Delete(ctx, "web")
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name: "start and stop that fail are the error",
+			validateFunc: func() {
+				p := s.provider("exited", true, func(m, _ *hostmocks.MockExec) {
+					m.EXPECT().
+						RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
+						Return("", boom)
+				})
+				_, err := p.Start(ctx, "web")
+				s.ErrorIs(err, boom)
+				p = s.provider("running", true, func(m, _ *hostmocks.MockExec) {
+					m.EXPECT().
+						RunPrivilegedCmd(gomock.Any(), "docker", []string{"stop", "web"}).
+						Return("", boom)
+				})
+				_, err = p.Stop(ctx, "web", 0)
+				s.ErrorIs(err, boom)
+			},
+		},
+	}
 
-	s.Run("delete runs docker rm -f, and its failure is the error", func() {
-		p := s.provider("running", true, func(m, _ *hostmocks.MockExec) {
-			m.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "docker", []string{"rm", "-f", "web"}).
-				Return("busy", boom)
-		})
-		_, err := p.Delete(ctx, "web")
-		s.ErrorIs(err, boom)
-	})
-	s.Run("delete on a host whose docker does not answer is skipped", func() {
-		_, err := s.provider("down", true, nil).Delete(ctx, "web")
-		s.ErrorIs(err, behavior.ErrUnsupported)
-	})
-	s.Run("start and stop that fail are the error", func() {
-		p := s.provider("exited", true, func(m, _ *hostmocks.MockExec) {
-			m.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
-				Return("", boom)
-		})
-		_, err := p.Start(ctx, "web")
-		s.ErrorIs(err, boom)
-		p = s.provider("running", true, func(m, _ *hostmocks.MockExec) {
-			m.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "docker", []string{"stop", "web"}).
-				Return("", boom)
-		})
-		_, err = p.Stop(ctx, "web", 0)
-		s.ErrorIs(err, boom)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HostPublicTestSuite) TestExec() {
 	ctx := context.Background()
-
-	s.Run("an agent that runs no caller's command refuses it", func() {
-		_, err := s.provider("running", false, nil).
-			Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"id"}})
-		s.ErrorContains(err, "agent.command.enabled")
-	})
-	s.Run(
-		"the environment goes on standard input, never in the arguments, and a code other than 0 is an answer",
-		func() {
-			p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
-				root.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "docker", []string{
-					"exec", "--env-file", "/dev/stdin", "-w", "/tmp", "web", "false",
-				}, "A=1\nB=2\n").Return("out", "err", 1, nil)
-			})
-			got, err := p.Exec(ctx, docker.ExecInput{
-				Name: "web", Command: []string{"false"}, WorkingDir: "/tmp",
-				Env: map[string]secret.Value{"B": "2", "A": "1"},
-			})
-			s.Require().NoError(err)
-			s.Equal(
-				docker.ExecResult{Stdout: "out", Stderr: "err", ExitCode: 1, Changed: true},
-				got,
-			)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "an agent that runs no caller's command refuses it",
+			validateFunc: func() {
+				_, err := s.provider("running", false, nil).
+					Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"id"}})
+				s.ErrorContains(err, "agent.command.enabled")
+			},
 		},
-	)
-	s.Run("a command with no environment has no standard input", func() {
-		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
-			root.EXPECT().
-				RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "true"}, "", 0).
-				Return(&exec.CmdResult{Stdout: "ok"}, nil)
-		})
-		got, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"true"}})
-		s.Require().NoError(err)
-		s.Equal(docker.ExecResult{Stdout: "ok", Changed: true}, got)
-	})
-	s.Run("a command whose environment docker cannot read is the error", func() {
-		boom := errors.New("boom")
-		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
-			root.EXPECT().
-				RunPrivilegedCmdFull(gomock.Any(), "docker", gomock.Any(), "A=1\n").
-				Return("", "", -1, boom)
-		})
-		_, err := p.Exec(ctx, docker.ExecInput{
-			Name: "web", Command: []string{"x"}, Env: map[string]secret.Value{"A": "1"},
-		})
-		s.ErrorIs(err, boom)
-	})
-	s.Run("a step input that root refuses is the error", func() {
-		_, err := s.provider("running", true, nil).
-			Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}, WorkingDir: "/a/../b"})
-		s.ErrorContains(err, "..")
-	})
-	s.Run("a command that docker cannot run is the error", func() {
-		boom := errors.New("boom")
-		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
-			root.EXPECT().
-				RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "x"}, "", 0).
-				Return(nil, boom)
-		})
-		_, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}})
-		s.ErrorIs(err, boom)
-	})
+		{
+			name: "the environment goes on standard input, never in the arguments, and a code other than 0 is an answer",
+			validateFunc: func() {
+				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+					root.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "docker", []string{
+						"exec", "--env-file", "/dev/stdin", "-w", "/tmp", "web", "false",
+					}, "A=1\nB=2\n").Return("out", "err", 1, nil)
+				})
+				got, err := p.Exec(ctx, docker.ExecInput{
+					Name: "web", Command: []string{"false"}, WorkingDir: "/tmp",
+					Env: map[string]secret.Value{"B": "2", "A": "1"},
+				})
+				s.Require().NoError(err)
+				s.Equal(
+					docker.ExecResult{Stdout: "out", Stderr: "err", ExitCode: 1, Changed: true},
+					got,
+				)
+			},
+		},
+		{
+			name: "a command with no environment has no standard input",
+			validateFunc: func() {
+				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+					root.EXPECT().
+						RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "true"}, "", 0).
+						Return(&exec.CmdResult{Stdout: "ok"}, nil)
+				})
+				got, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"true"}})
+				s.Require().NoError(err)
+				s.Equal(docker.ExecResult{Stdout: "ok", Changed: true}, got)
+			},
+		},
+		{
+			name: "a command whose environment docker cannot read is the error",
+			validateFunc: func() {
+				boom := errors.New("boom")
+				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+					root.EXPECT().
+						RunPrivilegedCmdFull(gomock.Any(), "docker", gomock.Any(), "A=1\n").
+						Return("", "", -1, boom)
+				})
+				_, err := p.Exec(ctx, docker.ExecInput{
+					Name: "web", Command: []string{"x"}, Env: map[string]secret.Value{"A": "1"},
+				})
+				s.ErrorIs(err, boom)
+			},
+		},
+		{
+			name: "a step input that root refuses is the error",
+			validateFunc: func() {
+				_, err := s.provider("running", true, nil).
+					Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}, WorkingDir: "/a/../b"})
+				s.ErrorContains(err, "..")
+			},
+		},
+		{
+			name: "a command that docker cannot run is the error",
+			validateFunc: func() {
+				boom := errors.New("boom")
+				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
+					root.EXPECT().
+						RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "x"}, "", 0).
+						Return(nil, boom)
+				})
+				_, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}})
+				s.ErrorIs(err, boom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestHostPublicTestSuite(

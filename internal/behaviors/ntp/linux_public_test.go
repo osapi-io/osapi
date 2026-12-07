@@ -78,13 +78,26 @@ func (s *LinuxPublicTestSuite) TestParseSources() {
 }
 
 func (s *LinuxPublicTestSuite) TestNewLinux() {
-	// Without the managedfile provider that the agent builds first, the
-	// methods report skipped.
-	_, err := ntp.NewLinux(host.Host{})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	// A container's clock is its host's, so it has nothing to set.
-	_, err = ntp.NewLinux(host.Host{Container: true})
-	s.ErrorIs(err, behavior.ErrUnsupported)
+	tests := []struct {
+		name string
+		h    host.Host
+	}{
+		{
+			// The agent builds the managedfile provider first.
+			name: "without the managedfile provider, it is unsupported",
+		},
+		{
+			name: "a container's clock is its host's, so it has nothing to set",
+			h:    host.Host{Container: true},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := ntp.NewLinux(tc.h)
+			s.ErrorIs(err, behavior.ErrUnsupported)
+		})
+	}
 }
 
 func TestLinuxPublicTestSuite(

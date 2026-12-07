@@ -341,8 +341,20 @@ func (s *BehaviorPublicTestSuite) TestMethod() {
 }
 
 func (s *BehaviorPublicTestSuite) TestOperation() {
-	b := top()
-	assert.Equal(s.T(), "sysctl.get", b.Operation(b.Method("get")))
+	tests := []struct {
+		name   string
+		method string
+		want   string
+	}{
+		{name: "an operation is the behavior and the method", method: "get", want: "sysctl.get"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := top()
+			s.Equal(tc.want, b.Operation(b.Method(tc.method)))
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestPath() {
@@ -418,43 +430,144 @@ func (s *BehaviorPublicTestSuite) TestPath() {
 }
 
 func (s *BehaviorPublicTestSuite) TestServedAt() {
-	b := top()
-	m := b.Method("get")
-	s.Equal("/api/node/{hostname}/sysctl/{key}", b.Path(m))
-	s.Equal("osapi client node sysctl get", b.Command(m))
+	tests := []struct {
+		name        string
+		b           *behavior.Behavior
+		method      string
+		wantPath    string
+		wantCommand string
+	}{
+		{
+			name:        "a keyed read of a behavior of the host",
+			b:           top(),
+			method:      "get",
+			wantPath:    "/api/node/{hostname}/sysctl/{key}",
+			wantCommand: "osapi client node sysctl get",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := tc.b.Method(tc.method)
+			s.Equal(tc.wantPath, tc.b.Path(m))
+			s.Equal(tc.wantCommand, tc.b.Command(m))
+		})
+	}
 }
 
-// TestChildTypeName: a child's names in the spec start with its parent's.
 func (s *BehaviorPublicTestSuite) TestChildTypeName() {
-	s.Equal("SysctlPart", child(top()).TypeName())
-	s.Equal("LogSourcePart", child(underLog()).TypeName())
-	s.Empty(behavior.Define("", "x").TypeName(), "a behavior with no name has no type name")
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+		want string
+	}{
+		{name: "a child of a behavior of the host", b: child(top()), want: "SysctlPart"},
+		{
+			name: "a child of a behavior under a collection",
+			b:    child(underLog()),
+			want: "LogSourcePart",
+		},
+		{name: "a behavior with no name has no type name", b: behavior.Define("", "x")},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.b.TypeName())
+		})
+	}
 }
 
-// TestPathKeys: a child's methods put the parent's key in the path before
-// their own; a behavior with no parent has only its own.
 func (s *BehaviorPublicTestSuite) TestPathKeys() {
-	c := child(top())
-	s.Equal("key", c.ParentKey())
-	s.Equal([]string{"key"}, c.Method("list").PathKeys())
-	s.Equal([]string{"key", "part"}, c.Method("delete").PathKeys())
-	s.True(c.Method("delete").InPath("part"))
-	s.False(c.Method("list").InPath("part"))
-	s.Equal([]string{"key"}, top().Method("get").PathKeys())
-	s.Empty(top().Method("list").PathKeys())
-	s.Empty(top().ParentKey(), "a behavior of the host has no parent key")
-	s.Empty(child(underLog()).ParentKey(), "a parent with no keyed method gives no key")
-	s.Empty(underLog().ParentKey(), "a child under the collection has no parent key")
-	s.Empty(underLog().Method("get").PathKeys())
-	s.Empty(
-		behavior.Read("get", get).Key("key").PathKeys()[1:],
-		"a method of no behavior has its own key only",
-	)
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want []string
+	}{
+		{
+			name: "a list of a child has the key of its parent",
+			m:    child(top()).Method("list"),
+			want: []string{"key"},
+		},
+		{
+			name: "a keyed method of a child has the key of its parent and its own",
+			m:    child(top()).Method("delete"),
+			want: []string{"key", "part"},
+		},
+		{
+			name: "a keyed read of the host has its key",
+			m:    top().Method("get"),
+			want: []string{"key"},
+		},
+		{name: "a list of the host has no key", m: top().Method("list")},
+		{name: "a read of a child under the collection has no key", m: underLog().Method("get")},
+		{
+			name: "a method of no behavior has its own key only",
+			m:    behavior.Read("get", get).Key("key"),
+			want: []string{"key"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.want == nil {
+				s.Empty(tc.m.PathKeys())
+
+				return
+			}
+			s.Equal(tc.want, tc.m.PathKeys())
+		})
+	}
+}
+
+func (s *BehaviorPublicTestSuite) TestInPath() {
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want bool
+	}{
+		{name: "a key of the method is in its path", m: child(top()).Method("delete"), want: true},
+		{name: "a key that the method does not have is not", m: child(top()).Method("list")},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.InPath("part"))
+		})
+	}
+}
+
+func (s *BehaviorPublicTestSuite) TestParentKey() {
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+		want string
+	}{
+		{name: "a child has the key of its parent", b: child(top()), want: "key"},
+		{name: "a behavior of the host has no parent key", b: top()},
+		{name: "a parent with no keyed method gives no key", b: child(underLog())},
+		{name: "a child under the collection has no parent key", b: underLog()},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.b.ParentKey())
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestExplain() {
-	m := behavior.Read("get", get).Explain("Reads the value.")
-	s.Equal("Reads the value.", m.Long)
+	tests := []struct {
+		name string
+		long string
+	}{
+		{name: "the explanation is the long text of the method", long: "Reads the value."},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.long, behavior.Read("get", get).Explain(tc.long).Long)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestCommand() {
@@ -502,31 +615,112 @@ func (s *BehaviorPublicTestSuite) TestHTTPMethod() {
 }
 
 func (s *BehaviorPublicTestSuite) TestAction() {
-	m := behavior.Action("restart", set)
-	s.True(m.Action)
-	s.Equal(types.VerbWrite, m.Verb, "an action is a write: <group>:write and a modify job")
-	s.False(behavior.Write("update", set).Action)
-	s.True(behavior.Action("restart", set).Always().AlwaysChanges)
+	tests := []struct {
+		name       string
+		m          *behavior.Method
+		wantAction bool
+		wantVerb   types.Verb
+		wantAlways bool
+	}{
+		{
+			name:       "an action is a write: <group>:write and a modify job",
+			m:          behavior.Action("restart", set),
+			wantAction: true,
+			wantVerb:   types.VerbWrite,
+		},
+		{
+			name:     "a write is not an action",
+			m:        behavior.Write("update", set),
+			wantVerb: types.VerbWrite,
+		},
+		{
+			name:       "an action that always changes says so",
+			m:          behavior.Action("restart", set).Always(),
+			wantAction: true,
+			wantVerb:   types.VerbWrite,
+			wantAlways: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.wantAction, tc.m.Action)
+			s.Equal(tc.wantVerb, tc.m.Verb)
+			s.Equal(tc.wantAlways, tc.m.AlwaysChanges)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestNotAFact() {
-	s.Equal("not a fact", behavior.Read("list", set).NotAFact("not a fact").NonFact)
-	s.Empty(behavior.Read("list", set).NonFact, "a read goes through gohai unless it says why")
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want string
+	}{
+		{
+			name: "a read that is not a fact says why",
+			m:    behavior.Read("list", set).NotAFact("not a fact"),
+			want: "not a fact",
+		},
+		{name: "a read goes through gohai unless it says why", m: behavior.Read("list", set)},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.NonFact)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestKey() {
-	m := behavior.Read("get", get).Key("key")
-	assert.Equal(s.T(), "key", m.KeyField)
+	tests := []struct {
+		name string
+		key  string
+	}{
+		{name: "the key is the key field of the method", key: "key"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.key, behavior.Read("get", get).Key(tc.key).KeyField)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestDescribe() {
-	m := behavior.Read("get", get).Describe("Get one")
-	assert.Equal(s.T(), "Get one", m.Doc)
+	tests := []struct {
+		name string
+		doc  string
+	}{
+		{name: "the description is the doc of the method", doc: "Get one"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.doc, behavior.Read("get", get).Describe(tc.doc).Doc)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestAdminOnly() {
-	assert.False(s.T(), behavior.Write("update", set).Admin)
-	assert.True(s.T(), behavior.Write("update", set).AdminOnly().Admin)
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want bool
+	}{
+		{name: "a write is not admin only", m: behavior.Write("update", set)},
+		{
+			name: "a write marked admin only is",
+			m:    behavior.Write("update", set).AdminOnly(),
+			want: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.Admin)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestAdminRole() {
@@ -562,22 +756,59 @@ func (s *BehaviorPublicTestSuite) TestAdminRole() {
 }
 
 func (s *BehaviorPublicTestSuite) TestProviderType() {
-	assert.Equal(s.T(), "testProvider", behavior.Read("get", get).ProviderType().Name())
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want string
+	}{
+		{
+			name: "the provider type is the first argument of the function",
+			m:    behavior.Read("get", get),
+			want: "testProvider",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.ProviderType().Name())
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestRead() {
-	m := behavior.Read("get", get)
+	tests := []struct {
+		name    string
+		wantIn  string
+		wantOut string
+	}{
+		{name: "a read takes the types of its function", wantIn: "getIn", wantOut: "entry"},
+	}
 
-	assert.Equal(s.T(), types.VerbRead, m.Verb)
-	assert.Equal(s.T(), "getIn", m.In.Name())
-	assert.Equal(s.T(), "entry", m.Out.Name())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := behavior.Read("get", get)
+			s.Equal(types.VerbRead, m.Verb)
+			s.Equal(tc.wantIn, m.In.Name())
+			s.Equal(tc.wantOut, m.Out.Name())
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestWrite() {
-	m := behavior.Write("create", set)
+	tests := []struct {
+		name    string
+		wantOut string
+	}{
+		{name: "a write takes the result type of its function", wantOut: "result"},
+	}
 
-	assert.Equal(s.T(), types.VerbWrite, m.Verb)
-	assert.Equal(s.T(), "result", m.Out.Name())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := behavior.Write("create", set)
+			s.Equal(types.VerbWrite, m.Verb)
+			s.Equal(tc.wantOut, m.Out.Name())
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestInvoke() {

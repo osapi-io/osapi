@@ -107,25 +107,59 @@ func (s *RunnerPublicTestSuite) TestExec() {
 }
 
 func (s *RunnerPublicTestSuite) TestShell() {
-	s.exec.EXPECT().
-		RunCmdFull(gomock.Any(), "/bin/sh", []string{"-c", "echo a | wc -l"}, "/", 9).
-		Return(&exec.CmdResult{Stdout: "1\n"}, nil)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a shell command runs in /bin/sh with its directory and timeout",
+			validateFunc: func() {
+				s.exec.EXPECT().
+					RunCmdFull(gomock.Any(), "/bin/sh", []string{"-c", "echo a | wc -l"}, "/", 9).
+					Return(&exec.CmdResult{Stdout: "1\n"}, nil)
 
-	got, err := s.p.Shell(context.Background(),
-		command.ShellInput{Command: "echo a | wc -l", Cwd: "/", Timeout: 9})
-	s.NoError(err)
-	s.Equal(command.Result{Stdout: "1\n", Changed: true}, got)
+				got, err := s.p.Shell(context.Background(),
+					command.ShellInput{Command: "echo a | wc -l", Cwd: "/", Timeout: 9})
+				s.NoError(err)
+				s.Equal(command.Result{Stdout: "1\n", Changed: true}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestDisabled: an agent with agent.command.enabled false runs no command.
 func (s *RunnerPublicTestSuite) TestDisabled() {
-	p, err := command.Behavior.Provider("debian", host.Host{Exec: s.exec})
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "an agent with commands off refuses exec and shell",
+			validateFunc: func() {
+				p, err := command.Behavior.Provider("debian", host.Host{Exec: s.exec})
+				s.Require().NoError(err)
 
-	_, err = p.(command.Provider).Exec(context.Background(), command.ExecInput{Command: "true"})
-	s.ErrorIs(err, host.ErrCommandDisabled)
-	_, err = p.(command.Provider).Shell(context.Background(), command.ShellInput{Command: "true"})
-	s.ErrorContains(err, "agent.command.enabled")
+				_, err = p.(command.Provider).Exec(
+					context.Background(),
+					command.ExecInput{Command: "true"},
+				)
+				s.ErrorIs(err, host.ErrCommandDisabled)
+				_, err = p.(command.Provider).Shell(
+					context.Background(),
+					command.ShellInput{Command: "true"},
+				)
+				s.ErrorContains(err, "agent.command.enabled")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestRunnerPublicTestSuite(
