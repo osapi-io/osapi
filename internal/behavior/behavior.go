@@ -86,6 +86,10 @@ type Behavior struct {
 	// Internal marks a behavior only other behaviors use: it has no route,
 	// no command, no spec and no permissions.
 	Internal bool
+	// Local marks an internal behavior that a local command of the binary
+	// runs in its own process, such as install. The internal rule accepts it
+	// with no behavior that requires it.
+	Local bool
 	// Methods are the operations, in the order they were declared.
 	Methods []*Method
 	// Defaults is the behavior's settings struct as declared with Config,
