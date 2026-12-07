@@ -436,7 +436,7 @@ func (r *run) command(
 
 		return r.f.cli(args...)
 	case onFixtureHost:
-		return runFixtureHost(args...)
+		return runFixtureHost(in, args...)
 	case onSuite:
 	}
 
@@ -446,10 +446,12 @@ func (r *run) command(
 // runFixtureHost runs the binary on the fixture's host with no config file
 // and no OSAPI_ environment, as osapi install runs.
 func runFixtureHost(
+	stdin string,
 	args ...string,
 ) (string, string, int) {
 	cmd := exec.Command(binaryPath, args...)
 	cmd.Env = fixtureBaseEnv()
+	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := runTimed(cmd)

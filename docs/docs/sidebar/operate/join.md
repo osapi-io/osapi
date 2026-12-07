@@ -106,10 +106,12 @@ this directory: without it, the host has no key that the controller admitted.
 ## Run the agent as a service
 
 One command, as root, makes the agent's user, writes the config with the join
-string, installs the agent and its root broker as services, and starts them:
+string, installs the agent and its root broker as services, and starts them.
+`--join -` reads the join string from standard input, so `ps` and the shell
+history do not show it. The command refuses a join string in the flag:
 
 ```bash
-sudo osapi install --agent --join '<the join string>' --labels group=web --privileged sysctl,hostname
+sudo osapi install --agent --join - --labels group=web --privileged sysctl,hostname < join.txt
 sudo osapi install --agent --dry-run    # each step that it would change, and no change
 sudo osapi uninstall                    # stop them and remove the services
 sudo osapi uninstall --purge            # also the config and the keys
