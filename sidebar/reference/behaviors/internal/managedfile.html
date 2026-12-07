@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Managed file | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Managed file | OSAPI"><meta data-rh="true" name="description" content="Files osapi writes on a host and keeps a record of."><meta data-rh="true" property="og:description" content="Files osapi writes on a host and keeps a record of."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Managed file","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/managedfile/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.5a4771a1.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.d774aab4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.9a08c6a2.js" defer="defer"></script>
 </head>
 <body>
@@ -90,7 +90,7 @@ show the same.</p>
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>managedfile</td></tr><tr><td>Description</td><td>Files osapi writes on a host and keeps a record of</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Internal</td><td>yes</td></tr><tr><td>API</td><td>no</td></tr><tr><td>CLI</td><td>no</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux</td></tr><tr><td>Root</td><td>none</td></tr><tr><td>Privileged</td><td>write, remove</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>*</td></tr><tr><td>Keeps state</td><td>yes</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td><a class="" href="/osapi/sidebar/reference/behaviors/security/certificate">certificate</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/file">file</a>, <a class="" href="/osapi/sidebar/reference/behaviors/internal/netplan">netplan</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/ntp">ntp</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/schedule">schedule</a>, <a class="" href="/osapi/sidebar/reference/behaviors/services/service">service</a>, <a class="" href="/osapi/sidebar/reference/behaviors/config/sysctl">sysctl</a></td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-3">Methods (3)<a href="#methods-3" class="hash-link" aria-label="Direct link to Methods (3)" title="Direct link to Methods (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-4">Methods (4)<a href="#methods-4" class="hash-link" aria-label="Direct link to Methods (4)" title="Direct link to Methods (4)" translate="no">​</a></h3>
 
 
 
@@ -128,8 +128,16 @@ show the same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>-</td><td>-</td><td>no</td><td>Read the record of a file osapi wrote</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Write a file and keep a record of it</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Remove a file osapi wrote and stop managing it</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>VERB</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>read</td><td>-</td><td>-</td><td>no</td><td>Read the record of a file osapi wrote</td></tr><tr><td><a href="#method-status" class="">status</a></td><td>read</td><td>-</td><td>-</td><td>no</td><td>Read the state of a path and the record osapi keeps of it</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Write a file and keep a record of it</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>-</td><td>-</td><td>no</td><td>Remove a file osapi wrote and stop managing it</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-4">Types (4)<a href="#types-4" class="hash-link" aria-label="Direct link to Types (4)" title="Direct link to Types (4)" translate="no">​</a></h3>
 
 
 
@@ -155,7 +163,12 @@ show the same.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { path* }</td><td>Record { path, sha256, metadata, undeployed, object_sha256, pending_job, pending_sha256, pending_removal, pending_rescue_at }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { path*, content*, mode, owner, group, secret, metadata, object, content_type, object_sha256 }</td><td>Result { path, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { path* }</td><td>Result { path, changed }</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { path* }</td><td>Record { path, sha256, metadata, undeployed, object_sha256, pending_job, pending_sha256, pending_removal, pending_rescue_at }</td></tr><tr><td><a href="#method-status" class="">status</a></td><td>GetInput { path* }</td><td>StatusResult { state, deployed, record }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { path*, content*, mode, owner, group, secret, metadata, object, content_type, object_sha256 }</td><td>Result { path, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { path* }</td><td>Result { path, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -188,7 +201,7 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.managedfile.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (get, update, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.managedfile.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>path (get, status, update, delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -324,6 +337,121 @@ show the same.</p>
 
 
 <table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A file osapi wrote</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map[setting:on], undeployed=false</td></tr><tr><td>A file osapi stopped managing</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map[setting:on], undeployed=true</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-status">Method status<a href="#method-status" class="hash-link" aria-label="Direct link to Method status" title="Direct link to Method status" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>status</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>Read the state of a path and the record osapi keeps of it</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>GetInput</td></tr><tr><td>Output type</td><td>StatusResult</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1-1">Input (1)<a href="#input-1-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>path</td><td>string</td><td>yes</td><td>pattern ^/</td><td>Absolute path of the file</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>state</td><td>string</td><td>managed: osapi deployed the path, which is not looked at; unmanaged: a file is there that osapi did not deploy, or stopped managing; missing: osapi does not manage the path, and nothing is there</td></tr><tr><td>deployed</td><td>boolean</td><td>Whether osapi keeps a record of the file and still manages it, also when the file is gone</td></tr><tr><td>record</td><td>object</td><td>The record osapi keeps of the file; only its path when osapi keeps none</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A file osapi wrote</td><td>path=/etc/osapi/example.conf</td><td>state=managed, deployed=true, record=map[metadata:map[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:false]</td></tr><tr><td>A file osapi did not write</td><td>path=/etc/osapi/example.conf</td><td>state=unmanaged, deployed=false, record=map[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]</td></tr><tr><td>A path with no file and no record</td><td>path=/etc/osapi/example.conf</td><td>state=missing, deployed=false, record=map[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]</td></tr><tr><td>A file osapi stopped managing</td><td>path=/etc/osapi/example.conf</td><td>state=missing, deployed=false, record=map[metadata:map[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:true]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-update">Method update<a href="#method-update" class="hash-link" aria-label="Direct link to Method update" title="Direct link to Method update" translate="no">​</a></h2>
 
 
@@ -362,7 +490,7 @@ show the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Write a file and keep a record of it</td></tr><tr><td>Detail</td><td>Leaves a file already holding the content alone and reports changed: false when its record has the same metadata and object. A file edited by hand is put back. New metadata, or a new object or object checksum, changes only the record.</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Write a file and keep a record of it</td></tr><tr><td>Detail</td><td>Leaves a file already holding the content alone and reports changed: false when its record has the same metadata and object. A file edited by hand is put back. New metadata, or a new object or object checksum, changes only the record. A path with no record, or an undeployed one, gets its record before the file, so a write that stops between the two is finished by the next write.</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-10">Input (10)<a href="#input-10" class="hash-link" aria-label="Direct link to Input (10)" title="Direct link to Input (10)" translate="no">​</a></h3>
 
 
@@ -469,7 +597,7 @@ show the same.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>path</td><td>string</td><td>Absolute path of the file</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4-1">Examples (4)<a href="#examples-4-1" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -540,7 +668,7 @@ show the same.</p>
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove a file osapi wrote and stop managing it</td></tr><tr><td>Detail</td><td>Leaves a file osapi has no record of alone, so it never removes what it did not write.</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1-1">Input (1)<a href="#input-1-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1-2">Input (1)<a href="#input-1-2" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
 
@@ -604,6 +732,6 @@ show the same.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A file osapi wrote</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, changed=true</td></tr><tr><td>A file osapi never wrote</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/internal/install"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Install</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/internal/netplan"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Netplan</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-3" class="table-of-contents__link toc-highlight">Methods (3)</a></li><li><a href="#types-3" class="table-of-contents__link toc-highlight">Types (3)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-9" class="table-of-contents__link toc-highlight">Output (9)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-10" class="table-of-contents__link toc-highlight">Input (10)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A file osapi wrote</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, changed=true</td></tr><tr><td>A file osapi never wrote</td><td>path=/etc/osapi/example.conf</td><td>path=/etc/osapi/example.conf, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/internal/install"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Install</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/internal/netplan"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Netplan</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-9" class="table-of-contents__link toc-highlight">Output (9)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-status" class="table-of-contents__link toc-highlight">Method status</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-10" class="table-of-contents__link toc-highlight">Input (10)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4-1" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-2" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

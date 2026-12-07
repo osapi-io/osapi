@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container image | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container image | OSAPI"><meta data-rh="true" name="description" content="The Docker images of the host. osapi dsl behavior get --name image and"><meta data-rh="true" property="og:description" content="The Docker images of the host. osapi dsl behavior get --name image and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Container image","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/image/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.5a4771a1.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.d774aab4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.9a08c6a2.js" defer="defer"></script>
 </head>
 <body>
@@ -135,7 +135,7 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/image</td><td>image:read</td><td>no</td><td>List the images of the host</td></tr><tr><td><a href="#method-pull" class="">pull</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/image/pull</td><td>image:write</td><td>yes</td><td>Pull an image</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/image/{image}</td><td>image:write</td><td>yes</td><td>Remove an image</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>VERB</th><th>HTTP</th><th>ROUTE</th><th>PERMISSION</th><th>ADMIN ONLY</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>read</td><td>GET</td><td>/api/node/{hostname}/image</td><td>image:read</td><td>no</td><td>List the images of the host</td></tr><tr><td><a href="#method-pull" class="">pull</a></td><td>write</td><td>POST</td><td>/api/node/{hostname}/image/pull</td><td>image:execute</td><td>yes</td><td>Pull an image</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>write</td><td>DELETE</td><td>/api/node/{hostname}/image/{image}</td><td>image:write</td><td>yes</td><td>Remove an image</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="types-3">Types (3)<a href="#types-3" class="hash-link" aria-label="Direct link to Types (3)" title="Direct link to Types (3)" translate="no">​</a></h3>
 
 
@@ -418,7 +418,7 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Pull an image</td><td>image=alpine:3.20</td><td>image=alpine:3.20, image_id=sha256:91ef0af61f39ece4d6710e465df5ed6ca12112358344fd51ae6a3b886634148b, size=3.634816e+06, changed=true</td></tr></tbody></table>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Pull an image</td><td>image=alpine:3.20</td><td>image=alpine:3.20, image_id=sha256:91ef0af61f39ece4d6710e465df5ed6ca12112358344fd51ae6a3b886634148b, size=3634816, changed=true</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
