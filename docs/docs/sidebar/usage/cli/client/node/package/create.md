@@ -6,7 +6,10 @@ Installs the package, at the version when one is given: with apt-get install on
 the Debian family, zypper install on SUSE, and dnf install on Fedora and the
 RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a
 version below the installed one installs too. A package that is installed, at
-that version when one is given, does not change and reports changed: false.
+that version when one is given, does not change and reports changed: false. The
+package that installs has the name that the call gives: zypper takes it as a
+name with --name, and an install that leaves no package of that name, such as an
+install of a name that a package of another name provides, fails and names both.
 
 ```bash
 osapi client node package create [flags]
@@ -158,17 +161,18 @@ With the default settings, each example does this on the host:
 | Example                              | On the host                                                                     |
 | ------------------------------------ | ------------------------------------------------------------------------------- |
 | Install a package                    | runs `apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree` |
-| Install a package on SUSE            | runs `zypper --non-interactive install --oldpackage -- tree`                    |
+| Install a package on SUSE            | runs `zypper --non-interactive install --oldpackage --name -- tree`             |
 | Install a package on the RHEL family | runs `dnf -y install tree`                                                      |
 
 The command fails in these cases:
 
-| Call                                 | Flags                                                                                                                                                                                                                                                                                    | Fails with                  |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| A name that is an option             | `--name -oAPT::Get=x`                                                                                                                                                                                                                                                                    | not a valid package name    |
-| A name longer than 255 characters    | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                | not a valid package name    |
-| A version that is an option          | `--name tree --version -x`                                                                                                                                                                                                                                                               | not a valid package version |
-| A version longer than 255 characters | `--name tree --version 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111` | not a valid package version |
+| Call                                                | Flags                                                                                                                                                                                                                                                                                    | Fails with                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| A name that is an option                            | `--name -oAPT::Get=x`                                                                                                                                                                                                                                                                    | not a valid package name                      |
+| A name longer than 255 characters                   | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                | not a valid package name                      |
+| A name that only a package of another name provides | `--name awk`                                                                                                                                                                                                                                                                             | apt-get installed mawk, not the package "awk" |
+| A version that is an option                         | `--name tree --version -x`                                                                                                                                                                                                                                                               | not a valid package version                   |
+| A version longer than 255 characters                | `--name tree --version 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111` | not a valid package version                   |
 
 ## Permission
 
