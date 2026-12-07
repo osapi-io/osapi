@@ -377,7 +377,7 @@ func (w *Watcher) detectTransitions(
 		state := prev[condType]
 
 		if state == nil {
-			// New condition — fire.
+			// A new condition: fire.
 			w.notify(ctx, ConditionEvent{
 				ComponentType: componentType,
 				Hostname:      hostname,
@@ -391,7 +391,7 @@ func (w *Watcher) detectTransitions(
 			}
 		} else if state.active && w.renotifyInterval > 0 &&
 			now.Sub(state.lastNotified) >= w.renotifyInterval {
-			// Still active and renotify interval elapsed — re-fire.
+			// Still active, and the renotify interval elapsed: fire again.
 			w.notify(ctx, ConditionEvent{
 				ComponentType: componentType,
 				Hostname:      hostname,

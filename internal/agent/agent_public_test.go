@@ -492,7 +492,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 			wantErr: "resolve the agent's identity: machine-id not found",
 			stopFunc: func(a *agent.Agent) {
-				// Agent should not have started — identity failed.
+				// The agent did not start: the identity failed.
 				err := a.IsReady()
 				s.Error(err)
 
@@ -540,7 +540,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 			wantErr: "PKI enrollment:",
 			stopFunc: func(a *agent.Agent) {
-				// Agent should not have started — PKI enrollment failed.
+				// The agent did not start: the PKI enrollment failed.
 				err := a.IsReady()
 				s.Error(err)
 			},
@@ -576,7 +576,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				})
 			},
 			stopFunc: func(a *agent.Agent) {
-				// Agent should be in pending state — consumers not started.
+				// The agent is pending, and the consumers did not start.
 				state := agent.GetAgentState(a)
 				s.Equal(types.AgentPending, state)
 
@@ -1013,8 +1013,8 @@ type newTestAgentParams struct {
 }
 
 // newTestAgent builds a ProviderRegistry from the supplied providers and
-// constructs an Agent — replacing the old 19-argument agent.New() call used
-// across all test suites.
+// constructs an Agent. Each test suite uses it in place of the old
+// 19-argument agent.New() call.
 func newTestAgent(
 	p newTestAgentParams,
 ) *agent.Agent {
