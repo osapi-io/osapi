@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -237,7 +238,7 @@ func addStep(
 		return struct{}{}, err
 	}
 	if in.PasswordHash != "" {
-		if err := checkHash(in.PasswordHash); err != nil {
+		if err := passwordhash.Check(in.PasswordHash); err != nil {
 			return struct{}{}, err
 		}
 	}
@@ -377,7 +378,7 @@ func passwordStep(
 	if err := checkUser(info, in.Name); err != nil {
 		return struct{}{}, err
 	}
-	if err := checkHash(in.PasswordHash); err != nil {
+	if err := passwordhash.Check(in.PasswordHash); err != nil {
 		return struct{}{}, err
 	}
 

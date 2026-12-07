@@ -181,6 +181,14 @@ func JSONName(
 	return name
 }
 
+// Required reports whether the validate tag of the field has the rule
+// required.
+func Required(
+	f reflect.StructField,
+) bool {
+	return slices.Contains(strings.Split(f.Tag.Get("validate"), ","), "required")
+}
+
 // target is a Schema as a rule.Target, which the constraints of a validate
 // tag are set on.
 type target struct{ s *Schema }
@@ -316,7 +324,7 @@ func FieldShape(
 		if !f.IsExported() || json == "-" || json == "" {
 			continue
 		}
-		if input && slices.Contains(strings.Split(f.Tag.Get("validate"), ","), "required") {
+		if input && Required(f) {
 			json += "*"
 		}
 		parts = append(parts, json)
