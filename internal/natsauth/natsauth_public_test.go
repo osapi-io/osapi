@@ -71,10 +71,12 @@ func (s *NatsAuthPublicTestSuite) mode(
 func (s *NatsAuthPublicTestSuite) TestPassword() {
 	r, err := natsauth.Password(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)
 	s.Require().NoError(err)
-	s.Require().Len(r.Files, 2)
+	names := make([]string, 0, len(r.Files))
 	for _, f := range r.Files {
+		names = append(names, filepath.Base(f.Path))
 		s.Equal("-rw-------", s.mode(f.Path), f.Path)
 	}
+	s.ElementsMatch(natsauth.PasswordFiles, names)
 	y, _ := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
 	for _, role := range []string{"setup", "controller", "agent", "join"} {
 		s.Contains(string(y), "role: "+role)
@@ -97,12 +99,7 @@ func (s *NatsAuthPublicTestSuite) TestOperator() {
 		names = append(names, filepath.Base(f.Path))
 		s.Equal("-rw-------", s.mode(f.Path), f.Path)
 	}
-	s.ElementsMatch([]string{
-		"agent.creds", "controller.creds", "setup.creds", "resolver.conf",
-		"operator.nk", "account.nk", "agent-signing.nk", "join-signing.nk", natsauth.OsapiConfig,
-		natsauth.AccountPubFile, natsauth.AccountJWTFile, natsauth.OperatorSigningKeyFile,
-		natsauth.SystemSigningKeyFile, natsauth.SystemCredsFile,
-	}, names)
+	s.ElementsMatch(natsauth.OperatorFiles, names)
 
 	opts, err := natsserver.ProcessConfigFile(filepath.Join(s.dir, "resolver.conf"))
 	s.Require().NoError(err, "a NATS server reads the resolver file")
@@ -267,10 +264,7 @@ func (s *NatsAuthPublicTestSuite) TestNKey() {
 		names = append(names, filepath.Base(f.Path))
 		s.Equal("-rw-------", s.mode(f.Path), f.Path)
 	}
-	s.ElementsMatch(
-		[]string{"setup.nk", "controller.nk", "agent.nk", natsauth.OsapiConfig, "nats-server.conf"},
-		names,
-	)
+	s.ElementsMatch(natsauth.NKeyFiles, names)
 	seed, _ := os.ReadFile(filepath.Join(s.dir, "agent.nk"))
 	kp, err := nkeys.FromSeed(seed)
 	s.Require().NoError(err)
