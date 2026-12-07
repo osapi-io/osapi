@@ -138,8 +138,10 @@ workflow file: `run`, `target` and `with`.
   input or a target.
 - **Run** runs each step that can run, in order, and continues after a step
   fails. Each result shows its job and its trace, the rows that the method
-  returned, and the chain of calls on each host. After a run, **Run again**
-  clears the results and runs the plan again, and **Clear** removes the steps.
+  returned, and the chain of calls on each host. The bar under the plan counts
+  each host of each step by its outcome, as the summary of the CLI does, such as
+  `1 ran: 1 host: 1 failed`. After a run, **Run again** clears the results and
+  runs the plan again, and **Clear** removes the steps.
 - **Export YAML** shows the plan as a workflow file. It keeps the reference of a
   secret, and writes `<secret>` for a value. The UI does not save a plan. Copy
   the YAML to keep it.

@@ -27,6 +27,7 @@ import { permitted, type Permission } from "@/lib/permissions";
 import {
   planYAML,
   preflight,
+  runSummary,
   stepRunnable,
   stepStatus,
   type PlanStep,
@@ -43,7 +44,7 @@ import { runController } from "@/lib/run-controller";
 export function Plan() {
   const { can, role } = useAuth();
   const { agents } = useAgents(30000);
-  const { steps: defs, step: stepDef, hostFamilies } = useCatalog();
+  const { steps: defs, step: stepDef, hostFamilies, outcomes } = useCatalog();
   const {
     steps,
     addStep,
@@ -74,11 +75,7 @@ export function Plan() {
   const hasRun = steps.some(
     (s) => s.outcome === "done" || s.outcome === "error",
   );
-  const ok = steps.filter((s) => s.outcome === "done").length;
-  const failed = steps.filter((s) => s.outcome === "error").length;
-  const summary = hasRun
-    ? `${ok + failed} ran: ${ok} ok${failed ? `, ${failed} failed` : ""}`
-    : `${steps.length} ${steps.length === 1 ? "step" : "steps"}`;
+  const summary = runSummary(steps, outcomes);
 
   const check = useMemo(
     () => preflight(steps, stepDef, (p) => allowed(p), agents, hostFamilies),
