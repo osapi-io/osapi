@@ -406,6 +406,17 @@ func ExportStartInProgressKeepAlive(
 	return a.startInProgressKeepAlive(ctx, msg)
 }
 
+// ExportKeepAlive runs the loop of the keepalive in the caller's goroutine.
+func ExportKeepAlive(
+	ctx context.Context,
+	a *Agent,
+	msg jetstream.Msg,
+	interval time.Duration,
+	stop <-chan struct{},
+) {
+	a.keepAlive(ctx, msg, interval, stop)
+}
+
 // SetHeartbeatInterval overrides the heartbeatInterval for testing.
 func SetHeartbeatInterval(
 	d time.Duration,
