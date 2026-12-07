@@ -127,9 +127,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE       | INPUT             | OUTPUT                                                                                                                               |
-| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Pull an image | image=alpine:3.20 | image=alpine:3.20, image_id=sha256:91ef0af61f39ece4d6710e465df5ed6ca12112358344fd51ae6a3b886634148b, size=3.634816e+06, changed=true |
+| EXAMPLE       | INPUT             | OUTPUT                                                                                                                          |
+| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Pull an image | image=alpine:3.20 | image=alpine:3.20, image_id=sha256:91ef0af61f39ece4d6710e465df5ed6ca12112358344fd51ae6a3b886634148b, size=3634816, changed=true |
 
 ## Method delete
 

@@ -35,18 +35,91 @@ type MethodsTestSuite struct {
 func (s *MethodsTestSuite) TestConstraints() {
 	one, two := 1, 2
 	low, high := 0.5, 9.0
-	got := constraints(&behavior.Schema{
-		Pattern: "^a$", Format: "ipv4", Enum: []string{"a", "b"},
-		MinLength: &one, MaxLength: &two, Minimum: &low, Maximum: &high,
-	})
-	s.Equal("pattern ^a$, format ipv4, one of a b, min length 1, max length 2, min 0.5, max 9", got)
+	zero, big := 0.0, 4294967295.0
+	tests := []struct {
+		name         string
+		in           *behavior.Schema
+		validateFunc func(string)
+	}{
+		{
+			name: "when the schema has each rule, each is in the cell",
+			in: &behavior.Schema{
+				Pattern: "^a$", Format: "ipv4", Enum: []string{"a", "b"},
+				MinLength: &one, MaxLength: &two, Minimum: &low, Maximum: &high,
+			},
+			validateFunc: func(got string) {
+				s.Equal(
+					"pattern ^a$, format ipv4, one of a b, min length 1, max length 2, min 0.5, max 9",
+					got,
+				)
+			},
+		},
+		{
+			name: "when a bound is large, it has no exponent",
+			in:   &behavior.Schema{Minimum: &zero, Maximum: &big},
+			validateFunc: func(got string) {
+				s.Equal("min 0, max 4294967295", got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(constraints(tc.in))
+		})
+	}
 }
 
 func (s *MethodsTestSuite) TestPairs() {
-	s.Equal("key=a, value=1", pairs(map[string]any{"key": "a", "value": 1}))
-	s.Equal("[key=a] [key=b]", pairs([]map[string]string{{"key": "a"}, {"key": "b"}}))
-	s.Equal("(none)", pairs(struct{}{}))
-	s.Equal(`"text"`, pairs("text"))
+	tests := []struct {
+		name         string
+		in           any
+		validateFunc func(string)
+	}{
+		{
+			name:         "when the value is an object, it is its fields",
+			in:           map[string]any{"key": "a", "value": 1},
+			validateFunc: func(got string) { s.Equal("key=a, value=1", got) },
+		},
+		{
+			name:         "when the value is a list, each element is in brackets",
+			in:           []map[string]string{{"key": "a"}, {"key": "b"}},
+			validateFunc: func(got string) { s.Equal("[key=a] [key=b]", got) },
+		},
+		{
+			name:         "when the object has no field, it is none",
+			in:           struct{}{},
+			validateFunc: func(got string) { s.Equal("(none)", got) },
+		},
+		{
+			name:         "when the value is not an object, it is its JSON",
+			in:           "text",
+			validateFunc: func(got string) { s.Equal(`"text"`, got) },
+		},
+		{
+			name:         "when a number is large, it has no exponent",
+			in:           map[string]any{"rss": 20971520},
+			validateFunc: func(got string) { s.Equal("rss=20971520", got) },
+		},
+		{
+			name: "when a large number is in a nested object, it has no exponent",
+			in:   map[string]any{"memory": map[string]any{"free": 2147483648}},
+			validateFunc: func(got string) {
+				s.Equal("memory=map[free:2147483648]", got)
+			},
+		},
+		{
+			name:         "when a large number is in a list, it has no exponent",
+			in:           []map[string]int{{"rss": 20971520}},
+			validateFunc: func(got string) { s.Equal("[rss=20971520]", got) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(pairs(tc.in))
+		})
+	}
 }
 
 func TestMethodsTestSuite(
