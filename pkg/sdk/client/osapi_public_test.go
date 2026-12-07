@@ -21,10 +21,13 @@
 package client_test
 
 import (
+	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -73,6 +76,47 @@ func (suite *ClientPublicTestSuite) TestNew() {
 				suite.NotNil(c.File)
 				suite.NotNil(c.Job)
 				suite.NotNil(c.Health)
+			},
+		},
+		{
+			name: "when no timeout is given, a request has the default timeout",
+			opts: func() []client.Option {
+				return nil
+			},
+			validateFunc: func(c *client.Client) {
+				suite.Equal(client.DefaultTimeout, client.ExportTimeout(c))
+			},
+		},
+		{
+			name: "when a timeout is given, a request that gets no answer ends at it",
+			opts: func() []client.Option {
+				return []client.Option{client.WithTimeout(20 * time.Millisecond)}
+			},
+			validateFunc: func(c *client.Client) {
+				release := make(chan struct{})
+				silent := httptest.NewServer(
+					http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+						<-release
+					}),
+				)
+				defer silent.Close()
+				defer close(release)
+
+				_, err := client.New(silent.URL, "test-token",
+					client.WithTimeout(client.ExportTimeout(c))).
+					Request(context.Background(), http.MethodGet, "/x", nil)
+				var netErr net.Error
+				suite.Require().ErrorAs(err, &netErr)
+				suite.True(netErr.Timeout())
+			},
+		},
+		{
+			name: "when the timeout is zero, a request has none",
+			opts: func() []client.Option {
+				return []client.Option{client.WithTimeout(0)}
+			},
+			validateFunc: func(c *client.Client) {
+				suite.Zero(client.ExportTimeout(c))
 			},
 		},
 		{

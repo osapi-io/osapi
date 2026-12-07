@@ -38,9 +38,10 @@ func ExportWriteRegistration(
 
 // ExportDeregister exposes the private deregister method for testing.
 func ExportDeregister(
+	ctx context.Context,
 	h *Heartbeat,
 ) {
-	h.deregister()
+	h.deregister(ctx)
 }
 
 func SetHeartbeatThresholds(

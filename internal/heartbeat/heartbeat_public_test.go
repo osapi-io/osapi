@@ -299,7 +299,7 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.setupMock()
-			heartbeat.ExportDeregister(s.heartbeat)
+			heartbeat.ExportDeregister(context.Background(), s.heartbeat)
 		})
 	}
 }
@@ -308,11 +308,48 @@ func (s *HeartbeatPublicTestSuite) TestStart() {
 	tests := []struct {
 		name      string
 		sleep     time.Duration
+		interval  time.Duration
 		setupMock func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider)
 	}{
 		{
-			name:  "deletes key on context cancel",
+			name:     "when the context ends, the delete of the key has a deadline of its own",
+			sleep:    5 * time.Millisecond,
+			interval: 10 * time.Millisecond,
+			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
+				mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics")).AnyTimes()
+				mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
+					Return(uint64(1), nil).
+					AnyTimes()
+				mockKV.EXPECT().
+					KVDelete(gomock.Any(), "registry", "api.web_server_01").
+					DoAndReturn(func(ctx context.Context, _, _ string) error {
+						_, ok := ctx.Deadline()
+						s.True(ok)
+						s.NoError(ctx.Err())
+
+						return nil
+					})
+			},
+		},
+		{
+			name:  "when the interval is zero, it writes on the default interval, not a panic",
 			sleep: 5 * time.Millisecond,
+			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
+				mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics")).AnyTimes()
+				mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
+					Return(uint64(1), nil).
+					Times(1)
+				mockKV.EXPECT().
+					KVDelete(gomock.Any(), "registry", "api.web_server_01").
+					Return(nil)
+			},
+		},
+		{
+			name:     "deletes key on context cancel",
+			sleep:    5 * time.Millisecond,
+			interval: 10 * time.Millisecond,
 			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
 				mockProcess.EXPECT().
 					GetMetrics().
@@ -331,8 +368,9 @@ func (s *HeartbeatPublicTestSuite) TestStart() {
 			},
 		},
 		{
-			name:  "ticker fires and refreshes registration",
-			sleep: 50 * time.Millisecond,
+			name:     "ticker fires and refreshes registration",
+			sleep:    50 * time.Millisecond,
+			interval: 10 * time.Millisecond,
 			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
 				mockProcess.EXPECT().
 					GetMetrics().
@@ -369,7 +407,7 @@ func (s *HeartbeatPublicTestSuite) TestStart() {
 				Version:        "0.1.0",
 				Component:      "api",
 				Process:        mockProcess,
-				Interval:       10 * time.Millisecond,
+				Interval:       tt.interval,
 				Thresholds:     process.ConditionThresholds{},
 				SubComponents:  nil,
 			})

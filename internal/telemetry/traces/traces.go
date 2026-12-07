@@ -30,7 +30,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +85,11 @@ func NewJaeger(
 	return &Jaeger{base: strings.TrimSuffix(base, "/"), client: client}
 }
 
+// maxAnswer is the most of an answer of Jaeger that read reads. The URL is
+// the operator's, and a large trace or a wrong URL must not fill the memory
+// of the controller.
+const maxAnswer = 32 << 20
+
 // read returns the trace id from Jaeger, or ErrNotFound.
 func (j *Jaeger) read(
 	ctx context.Context,
@@ -105,9 +110,16 @@ func (j *Jaeger) read(
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
 		return nil, fmt.Errorf("read trace %s: %w", id, err)
+	}
+	if len(body) > maxAnswer {
+		return nil, fmt.Errorf(
+			"read trace %s: the answer of jaeger is over %d MiB",
+			id,
+			maxAnswer>>20,
+		)
 	}
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, ErrNotFound
@@ -126,15 +138,19 @@ func (j *Jaeger) read(
 		service := attributes(rs.Resource.Attributes)["service.name"]
 		for _, ss := range rs.ScopeSpans {
 			for _, s := range ss.Spans {
-				t.Spans = append(t.Spans, s.span(service))
+				span, err := s.span(service)
+				if err != nil {
+					return nil, fmt.Errorf("read trace %s: span %s: %w", id, s.SpanID, err)
+				}
+				t.Spans = append(t.Spans, span)
 			}
 		}
 	}
 	if len(t.Spans) == 0 {
 		return nil, ErrNotFound
 	}
-	sort.SliceStable(t.Spans, func(a, b int) bool {
-		return t.Spans[a].Start.Before(t.Spans[b].Start)
+	slices.SortStableFunc(t.Spans, func(a, b Span) int {
+		return a.Start.Compare(b.Start)
 	})
 
 	return t, nil
@@ -173,11 +189,19 @@ type otlpAttr struct {
 	Value map[string]any `json:"value"`
 }
 
-// span is s as a Span of service.
+// span is s as a Span of service, or the error of a time that is not a
+// number.
 func (s otlpSpan) span(
 	service string,
-) Span {
-	start := nanos(s.Start)
+) (Span, error) {
+	start, err := nanos(s.Start)
+	if err != nil {
+		return Span{}, err
+	}
+	end, err := nanos(s.End)
+	if err != nil {
+		return Span{}, err
+	}
 	code := strings.ToUpper(fmt.Sprint(s.Status.Code))
 
 	return Span{
@@ -187,21 +211,24 @@ func (s otlpSpan) span(
 		Service:       service,
 		Kind:          kind(s.Kind),
 		Start:         start,
-		Duration:      nanos(s.End).Sub(start),
+		Duration:      end.Sub(start),
 		Failed:        code == "STATUS_CODE_ERROR" || code == "2",
 		StatusMessage: s.Status.Message,
 		Attributes:    attributes(s.Attributes),
-	}
+	}, nil
 }
 
 // nanos is the time of a count of nanoseconds since the epoch, which OTLP
 // JSON gives as text.
 func nanos(
 	v string,
-) time.Time {
-	n, _ := strconv.ParseInt(v, 10, 64)
+) (time.Time, error) {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("the time %q is not nanoseconds since the epoch: %w", v, err)
+	}
 
-	return time.Unix(0, n).UTC()
+	return time.Unix(0, n).UTC(), nil
 }
 
 // kind is the span kind as a word, such as server, from the name or the

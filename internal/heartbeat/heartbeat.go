@@ -23,6 +23,7 @@
 package heartbeat
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -75,7 +76,8 @@ type Options struct {
 	Component string
 	// Process reads the CPU and the memory of the process.
 	Process process.Provider
-	// Interval is the time between two registrations.
+	// Interval is the time between two registrations, or DefaultInterval
+	// when it is not more than zero.
 	Interval time.Duration
 	// Thresholds tell when the process reports a condition.
 	Thresholds process.ConditionThresholds
@@ -84,6 +86,14 @@ type Options struct {
 	// Crypto is the crypto of the component's process.
 	Crypto *cryptoreport.Report
 }
+
+// DefaultInterval is the time between two registrations when Options gives
+// none.
+const DefaultInterval = 10 * time.Second
+
+// deregisterTimeout is the longest wait for the delete of the registration
+// at shutdown, when NATS may be gone.
+const deregisterTimeout = 5 * time.Second
 
 // New creates a heartbeat writer for a component that is not an agent.
 func New(
@@ -98,7 +108,7 @@ func New(
 		version:         opts.Version,
 		componentType:   opts.Component,
 		processProvider: opts.Process,
-		interval:        opts.Interval,
+		interval:        cmp.Or(max(opts.Interval, 0), DefaultInterval),
 		startedAt:       time.Now(),
 		thresholds:      opts.Thresholds,
 		subComponents:   opts.SubComponents,
@@ -129,7 +139,7 @@ func (h *Heartbeat) Start(
 	for {
 		select {
 		case <-ctx.Done():
-			h.deregister()
+			h.deregister(ctx)
 			return
 		case <-ticker.C:
 			h.writeRegistration(ctx)
@@ -197,9 +207,16 @@ func (h *Heartbeat) writeRegistration(
 }
 
 // deregister deletes the component's registration key on clean shutdown.
-func (h *Heartbeat) deregister() {
+// ctx has ended, so the delete gets its values without its cancel, and a
+// deadline of its own: a NATS that is gone does not hold the shutdown.
+func (h *Heartbeat) deregister(
+	ctx context.Context,
+) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deregisterTimeout)
+	defer cancel()
+
 	key := h.registryKey()
-	if err := h.kv.KVDelete(context.Background(), h.registryBucket, key); err != nil {
+	if err := h.kv.KVDelete(ctx, h.registryBucket, key); err != nil {
 		h.logger.Warn(
 			"failed to deregister component",
 			slog.String("hostname", h.hostname),

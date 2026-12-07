@@ -23,6 +23,7 @@ package client
 import (
 	"log/slog"
 	"net/http"
+	"time"
 )
 
 // ExportCheckError exposes the private checkError function for testing.
@@ -72,3 +73,9 @@ func ExportNewResponse[T any](
 
 // ExportSendJSON exposes the private sendJSON for testing.
 var ExportSendJSON = sendJSON
+
+func ExportTimeout(
+	c *Client,
+) time.Duration {
+	return c.hc.Timeout
+}

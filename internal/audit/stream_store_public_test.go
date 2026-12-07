@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -210,9 +211,22 @@ func (s *StreamStorePublicTestSuite) TestGet() {
 					Return(nil, jetstream.ErrMsgNotFound)
 			},
 			validateFunc: func(e *audit.Entry, err error) {
-				s.Error(err)
+				s.ErrorIs(err, audit.ErrNotFound)
 				s.Nil(e)
-				s.Contains(err.Error(), "not found")
+			},
+		},
+		{
+			name: "when NATS fails, the error is not a not found",
+			id:   "entry-1",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamLastMsg(gomock.Any(), "AUDIT", "audit.log.entry-1").
+					Return(nil, nats.ErrTimeout)
+			},
+			validateFunc: func(e *audit.Entry, err error) {
+				s.ErrorIs(err, nats.ErrTimeout)
+				s.NotErrorIs(err, audit.ErrNotFound)
+				s.Nil(e)
 			},
 		},
 		{
