@@ -1434,7 +1434,9 @@ func (s *GuardPublicTestSuite) TestIdm() {
 	}
 }
 
-// fakeInfo is a FileInfo with no count of links.
+// fakeInfo is a FileInfo with no count of links. It is the first exception
+// of CONTRIBUTING's Test doubles: a double of fs.FileInfo, a standard
+// library interface.
 type fakeInfo struct{ fs.FileInfo }
 
 func (s *GuardPublicTestSuite) TestNlinkOf() {

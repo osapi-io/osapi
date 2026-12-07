@@ -67,7 +67,7 @@ func (s *StorePublicTestSuite) tokens(
 func (s *StorePublicTestSuite) joinWithUserKey(
 	user nkeys.KeyPair,
 ) {
-	s.watcher.SetJoinTokens(fakeTokens{})
+	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	userPub, _ := user.PublicKey()
 	r := pki.JoinRequest{
@@ -259,7 +259,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 				tt.setup()
 			}
 			log := &joinLog{}
-			s.watcher.SetAudit(log)
+			s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 			defer s.watcher.SetAudit(nil)
 
 			got, err := s.watcher.Callout(tt.roles())(context.Background(), tt.req())

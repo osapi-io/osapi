@@ -27,8 +27,10 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	auditMocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -40,13 +42,21 @@ type joinLog struct {
 	err     error
 }
 
-func (l *joinLog) Write(
-	_ context.Context,
-	e audit.Entry,
-) error {
-	l.entries = append(l.entries, e)
+// writer is a generated audit Writer whose Write keeps each entry in l, and
+// returns l.err.
+func (l *joinLog) writer(
+	ctrl *gomock.Controller,
+) *auditMocks.MockWriter {
+	m := auditMocks.NewMockWriter(ctrl)
+	m.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, e audit.Entry) error {
+			l.entries = append(l.entries, e)
 
-	return l.err
+			return l.err
+		},
+	).AnyTimes()
+
+	return m
 }
 
 // serveJoin runs ServeJoin with a listener that keeps the handler, sends
@@ -99,9 +109,9 @@ func (s *StorePublicTestSuite) serveJoin(
 func (s *StorePublicTestSuite) TestServeJoin() {
 	s.Run("a token that admits gets the controller's key and the agent user", func() {
 		log := &joinLog{}
-		s.watcher.SetAudit(log)
+		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 		defer s.watcher.SetAudit(nil)
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 
 		reply := s.serveJoin(data, nil)
@@ -131,9 +141,11 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 	s.Run("a token that does not admit gets why, and no user", func() {
 		log := &joinLog{err: errors.New("audit down")}
-		s.watcher.SetAudit(log)
+		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 		defer s.watcher.SetAudit(nil)
-		s.watcher.SetJoinTokens(fakeTokens{err: jointoken.ErrExpired})
+		s.watcher.SetJoinTokens(
+			tokensOf{err: jointoken.ErrExpired}.mock(gomock.NewController(s.T())),
+		)
 		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 
 		reply := s.serveJoin(data, errors.New("no reply subject"))
@@ -146,7 +158,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 	})
 
 	s.Run("a machine that is admitted but gets no user is told why", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 		var handler nats.MsgHandler
 		ready := make(chan struct{})
@@ -182,7 +194,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 	s.Run("a request with no NATS user key admits nothing, and takes no use", func() {
 		calls := 0
-		s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+		s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
 		req := joinRequest("osapi_jt_t1.c2VjcmV0")
 		req.NATSUserKey = ""
 		data, _ := json.Marshal(req)
@@ -196,7 +208,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 	s.Run("a request that is not JSON gets why", func() {
 		log := &joinLog{}
-		s.watcher.SetAudit(log)
+		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 		defer s.watcher.SetAudit(nil)
 		reply := s.serveJoin([]byte("{"), nil)
 		s.Require().Len(log.entries, 1)
