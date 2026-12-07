@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">User &amp; group management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/security/user-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="User &amp; group management | OSAPI"><meta data-rh="true" name="description" content="osapi manages local user accounts and groups on target hosts. It can create,"><meta data-rh="true" property="og:description" content="osapi manages local user accounts and groups on target hosts. It can create,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"User & group management","item":"https://osapi-io.github.io/osapi/sidebar/features/security/user-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.866813ae.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.36c73cb4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.11b8d8f4.js" defer="defer"></script>
 </head>
 <body>
@@ -19,10 +19,9 @@ accounts.</p>
 <p>The <a class="" href="/osapi/sidebar/reference/behaviors/security/user">user behavior</a> and the
 <a class="" href="/osapi/sidebar/reference/behaviors/security/group">group behavior</a> read the
 local user database through gohai on each platform: <code>/etc/passwd</code>, <code>/etc/shadow</code>
-and <code>/etc/group</code>. They change it on the Debian family only, with <code>useradd</code>,
-<code>usermod</code>, <code>userdel</code>, <code>chpasswd</code>, <code>groupadd</code>, <code>gpasswd</code> and <code>groupdel</code>. On other
-platforms, a change reports <code>skipped</code>. All operations run on the agent and use
-the job system.</p>
+and <code>/etc/group</code>. They change it on each Linux family that osapi supports, with
+<code>useradd</code>, <code>usermod</code>, <code>userdel</code>, <code>chpasswd</code>, <code>groupadd</code>, <code>gpasswd</code> and
+<code>groupdel</code>. All operations run on the agent and use the job system.</p>
 <p>Each change runs as root, in a privileged step of the root broker. The step
 builds the command line from the typed input and checks it again as root. It
 refuses the user <code>root</code>, each user and group with the ID 0, and each group that
@@ -48,15 +47,14 @@ does not have reports <code>changed: false</code></li>
 <a class="" href="/osapi/sidebar/reference/behaviors/security/user/password">password behavior</a>
 sets the password of a user with <code>chpasswd -e</code>. It is under the user:
 <code>osapi client node user password update</code>. Each run reports <code>changed: true</code>. It
-runs on the Debian family only, and needs <code>user:write</code>, which only the admin
-role has.</p>
+needs <code>user:write</code>, which only the admin role has.</p>
 <p>The controller hashes each password before it makes the job. Thus the job, NATS
 and the agent have only the hash, never the password.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ssh-keys">SSH keys<a href="#ssh-keys" class="hash-link" aria-label="Direct link to SSH keys" title="Direct link to SSH keys" translate="no">​</a></h3>
 <p>The <a class="" href="/osapi/sidebar/reference/behaviors/security/user/sshkey">SSH key behavior</a>
 manages the <code>~/.ssh/authorized_keys</code> file of a user. Its commands are under
-<code>osapi client node user sshkey</code>. It reads the keys through gohai on each
-platform, and it changes them on the Debian family only.</p>
+<code>osapi client node user sshkey</code>. It reads the keys through gohai, and it changes
+them, on each Linux family that osapi supports.</p>
 <ul>
 <li class=""><strong>List</strong>: list each authorized key, with its type, its SHA256 fingerprint, its
 comment and its options</li>
@@ -73,9 +71,8 @@ The list reads the keys of such a user through a read step, which gets only the
 key lines.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="groups">Groups<a href="#groups" class="hash-link" aria-label="Direct link to Groups" title="Direct link to Groups" translate="no">​</a></h3>
 <p>The <a class="" href="/osapi/sidebar/reference/behaviors/security/group">group behavior</a> manages
-local groups. It reads <code>/etc/group</code> through gohai on each platform, and it
-changes groups on the Debian family only. On other platforms, a change reports
-<code>skipped</code>.</p>
+local groups. It reads <code>/etc/group</code> through gohai, and it changes groups, on
+each Linux family that osapi supports.</p>
 <ul>
 <li class=""><strong>List</strong>: list each group with its ID and its members, by name</li>
 <li class=""><strong>Get</strong>: get one group by name</li>

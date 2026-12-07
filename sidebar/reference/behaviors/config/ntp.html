@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">NTP | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="NTP | OSAPI"><meta data-rh="true" name="description" content="The NTP servers of chrony, and its sync status."><meta data-rh="true" property="og:description" content="The NTP servers of chrony, and its sync status."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"NTP","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/ntp/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.866813ae.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.36c73cb4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.11b8d8f4.js" defer="defer"></script>
 </head>
 <body>
@@ -94,7 +94,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ntp</td></tr><tr><td>Description</td><td>The NTP servers of chrony, and its sync status</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian</td></tr><tr><td>Root</td><td>chronyc</td></tr><tr><td>Privileged</td><td>write, remove</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>chronyc</td></tr><tr><td>Writes</td><td>/etc/chrony/sources.d/osapi-ntp.sources</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>ntp</td></tr><tr><td>Description</td><td>The NTP servers of chrony, and its sync status</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>config</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, suse, linux</td></tr><tr><td>Root</td><td>chronyc, systemctl</td></tr><tr><td>Privileged</td><td>confdir, write, remove</td></tr><tr><td>Root equivalent</td><td>no</td></tr><tr><td>Runs</td><td>chronyc</td></tr><tr><td>Writes</td><td>/etc/chrony/sources.d/osapi-ntp.sources, /etc/chrony.d/osapi-ntp.conf, /etc/chrony.conf</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td><a class="" href="/osapi/sidebar/reference/behaviors/internal/managedfile">managedfile</a></td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-4">Methods (4)<a href="#methods-4" class="hash-link" aria-label="Direct link to Methods (4)" title="Direct link to Methods (4)" translate="no">​</a></h3>
 
 
@@ -211,7 +211,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.ntp.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.managedfile.&lt;method&gt;, exec chronyc, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>servers (create, update)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.ntp.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.managedfile.&lt;method&gt;, exec chronyc, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>servers (create, update)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -374,7 +374,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Set the NTP servers that chrony uses</td></tr><tr><td>Detail</td><td>Writes a server line for each server to /etc/chrony/sources.d/osapi-ntp.sources, and reloads the sources with chronyc reload sources. A file that has the same servers does not change, and reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/ntp</td></tr><tr><td>Permission</td><td>ntp:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/ntp/create">osapi client node ntp create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Set the NTP servers that chrony uses</td></tr><tr><td>Detail</td><td>Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/ntp</td></tr><tr><td>Permission</td><td>ntp:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/ntp/create">osapi client node ntp create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -411,7 +411,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-5">Examples (5)<a href="#examples-5" class="hash-link" aria-label="Direct link to Examples (5)" title="Direct link to Examples (5)" translate="no">​</a></h3>
 
 
 
@@ -432,7 +432,22 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Set two servers</td><td>servers=[0.pool.ntp.org 1.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>The servers that the host has</td><td>servers=[0.pool.ntp.org]</td><td>changed=false</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Set two servers</td><td>servers=[0.pool.ntp.org 1.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>Set a server on SUSE</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>Set a server on the RHEL family, whose stock config gets the confdir line</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>Set a server on the RHEL family, whose config reads /etc/chrony.d already</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>The servers that the host has</td><td>servers=[0.pool.ntp.org]</td><td>changed=false</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-update">Method update<a href="#method-update" class="hash-link" aria-label="Direct link to Method update" title="Direct link to Method update" translate="no">​</a></h2>
 
 
@@ -520,7 +535,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-2">Examples (2)<a href="#examples-2-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -541,7 +556,17 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Replace the servers</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>The servers that the file has</td><td>servers=[0.pool.ntp.org]</td><td>changed=false</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Replace the servers</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>Replace the servers on SUSE</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>Replace the servers on the RHEL family</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>The servers that the file has</td><td>servers=[0.pool.ntp.org]</td><td>changed=false</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
@@ -592,7 +617,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove the NTP servers that osapi set</td></tr><tr><td>Detail</td><td>Removes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources, so chrony uses its other sources. When osapi set no servers, it reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/ntp</td></tr><tr><td>Permission</td><td>ntp:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/ntp/delete">osapi client node ntp delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove the NTP servers that osapi set</td></tr><tr><td>Detail</td><td>Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/ntp</td></tr><tr><td>Permission</td><td>ntp:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/ntp/delete">osapi client node ntp delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0-1">Input (0)<a href="#input-0-1" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-1-2">Output (1)<a href="#output-1-2" class="hash-link" aria-label="Direct link to Output (1)" title="Direct link to Output (1)" translate="no">​</a></h3>
@@ -612,7 +637,7 @@ examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-3">Examples (2)<a href="#examples-2-3" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4-1">Examples (4)<a href="#examples-4-1" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -633,6 +658,16 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove the servers</td><td>(none)</td><td>changed=true</td></tr><tr><td>When osapi set no servers</td><td>(none)</td><td>changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/config/hostname"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Hostname</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/schedule"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Schedule</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-1-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-0-1" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-1-2" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-2-3" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove the servers</td><td>(none)</td><td>changed=true</td></tr><tr><td>Remove the servers on SUSE</td><td>(none)</td><td>changed=true</td></tr><tr><td>Remove the servers on the RHEL family, and keep the confdir line</td><td>(none)</td><td>changed=true</td></tr><tr><td>When osapi set no servers</td><td>(none)</td><td>changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/config/hostname"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Hostname</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/schedule"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Schedule</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-5" class="table-of-contents__link toc-highlight">Examples (5)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-1-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-0-1" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-1-2" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-4-1" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

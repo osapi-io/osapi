@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">NTP | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/ntp"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="NTP | OSAPI"><meta data-rh="true" name="description" content="The behaviors that ntp calls, and each call that its examples make."><meta data-rh="true" property="og:description" content="The behaviors that ntp calls, and each call that its examples make."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/ntp"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/ntp" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/ntp" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Chains","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/"},{"@type":"ListItem","position":3,"name":"NTP","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/config/ntp"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.866813ae.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.36c73cb4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.11b8d8f4.js" defer="defer"></script>
 </head>
 <body>
@@ -63,6 +63,72 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp create</td><td>servers=[0.pool.ntp.org, 1.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>└─ managedfile update</td><td>content=&lt;2 lines&gt; path=/etc/chrony/sources.d/osapi-ntp.sources secret…</td><td>changed=true path=/etc/chrony/sources.d/osapi-ntp.sources</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="set-a-server-on-suse-create">Set a server on SUSE (create)<a href="#set-a-server-on-suse-create" class="hash-link" aria-label="Direct link to Set a server on SUSE (create)" title="Direct link to Set a server on SUSE (create)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp create</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server 0.pool.ntp.org iburst\n&quot; path=/etc/chrony.d/osapi-ntp…</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="set-a-server-on-the-rhel-family-whose-stock-config-gets-the-confdir-line-create">Set a server on the RHEL family, whose stock config gets the confdir line (create)<a href="#set-a-server-on-the-rhel-family-whose-stock-config-gets-the-confdir-line-create" class="hash-link" aria-label="Direct link to Set a server on the RHEL family, whose stock config gets the confdir line (create)" title="Direct link to Set a server on the RHEL family, whose stock config gets the confdir line (create)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp create</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server 0.pool.ntp.org iburst\n&quot; path=/etc/chrony.d/osapi-ntp…</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="set-a-server-on-the-rhel-family-whose-config-reads-etcchronyd-already-create">Set a server on the RHEL family, whose config reads /etc/chrony.d already (create)<a href="#set-a-server-on-the-rhel-family-whose-config-reads-etcchronyd-already-create" class="hash-link" aria-label="Direct link to Set a server on the RHEL family, whose config reads /etc/chrony.d already (create)" title="Direct link to Set a server on the RHEL family, whose config reads /etc/chrony.d already (create)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp create</td><td>servers=[0.pool.ntp.org]</td><td>changed=true</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server 0.pool.ntp.org iburst\n&quot; path=/etc/chrony.d/osapi-ntp…</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-servers-that-the-host-has-create">The servers that the host has (create)<a href="#the-servers-that-the-host-has-create" class="hash-link" aria-label="Direct link to The servers that the host has (create)" title="Direct link to The servers that the host has (create)" translate="no">​</a></h2>
 
 
@@ -112,6 +178,60 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp update</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/chrony/sources.d/osapi-ntp.sources</td><td>path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server time.cloudflare.com iburst\n&quot; path=/etc/chrony/source…</td><td>changed=true path=/etc/chrony/sources.d/osapi-ntp.sources</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="replace-the-servers-on-suse-update">Replace the servers on SUSE (update)<a href="#replace-the-servers-on-suse-update" class="hash-link" aria-label="Direct link to Replace the servers on SUSE (update)" title="Direct link to Replace the servers on SUSE (update)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp update</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/chrony.d/osapi-ntp.conf</td><td>path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server time.cloudflare.com iburst\n&quot; path=/etc/chrony.d/osap…</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="replace-the-servers-on-the-rhel-family-update">Replace the servers on the RHEL family (update)<a href="#replace-the-servers-on-the-rhel-family-update" class="hash-link" aria-label="Direct link to Replace the servers on the RHEL family (update)" title="Direct link to Replace the servers on the RHEL family (update)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp update</td><td>servers=[time.cloudflare.com]</td><td>changed=true</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/chrony.d/osapi-ntp.conf</td><td>path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;server time.cloudflare.com iburst\n&quot; path=/etc/chrony.d/osap…</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-servers-that-the-file-has-update">The servers that the file has (update)<a href="#the-servers-that-the-file-has-update" class="hash-link" aria-label="Direct link to The servers that the file has (update)" title="Direct link to The servers that the file has (update)" translate="no">​</a></h2>
 
 
@@ -161,6 +281,50 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp delete</td><td></td><td>changed=true</td></tr><tr><td>└─ managedfile delete</td><td>path=/etc/chrony/sources.d/osapi-ntp.sources</td><td>changed=true path=/etc/chrony/sources.d/osapi-ntp.sources</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remove-the-servers-on-suse-delete">Remove the servers on SUSE (delete)<a href="#remove-the-servers-on-suse-delete" class="hash-link" aria-label="Direct link to Remove the servers on SUSE (delete)" title="Direct link to Remove the servers on SUSE (delete)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp delete</td><td></td><td>changed=true</td></tr><tr><td>└─ managedfile delete</td><td>path=/etc/chrony.d/osapi-ntp.conf</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remove-the-servers-on-the-rhel-family-and-keep-the-confdir-line-delete">Remove the servers on the RHEL family, and keep the confdir line (delete)<a href="#remove-the-servers-on-the-rhel-family-and-keep-the-confdir-line-delete" class="hash-link" aria-label="Direct link to Remove the servers on the RHEL family, and keep the confdir line (delete)" title="Direct link to Remove the servers on the RHEL family, and keep the confdir line (delete)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp delete</td><td></td><td>changed=true</td></tr><tr><td>└─ managedfile delete</td><td>path=/etc/chrony.d/osapi-ntp.conf</td><td>changed=true path=/etc/chrony.d/osapi-ntp.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-osapi-set-no-servers-delete">When osapi set no servers (delete)<a href="#when-osapi-set-no-servers-delete" class="hash-link" aria-label="Direct link to When osapi set no servers (delete)" title="Direct link to When osapi set no servers (delete)" translate="no">​</a></h2>
 
 
@@ -182,6 +346,6 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp delete</td><td></td><td>changed=false</td></tr><tr><td>└─ managedfile delete</td><td>path=/etc/chrony/sources.d/osapi-ntp.sources</td><td>changed=false path=/etc/chrony/sources.d/osapi-ntp.sources</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/config/file"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">File</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/schedule"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Schedule</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#set-two-servers-create" class="table-of-contents__link toc-highlight">Set two servers (create)</a></li><li><a href="#the-servers-that-the-host-has-create" class="table-of-contents__link toc-highlight">The servers that the host has (create)</a></li><li><a href="#replace-the-servers-update" class="table-of-contents__link toc-highlight">Replace the servers (update)</a></li><li><a href="#the-servers-that-the-file-has-update" class="table-of-contents__link toc-highlight">The servers that the file has (update)</a></li><li><a href="#remove-the-servers-delete" class="table-of-contents__link toc-highlight">Remove the servers (delete)</a></li><li><a href="#when-osapi-set-no-servers-delete" class="table-of-contents__link toc-highlight">When osapi set no servers (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>ntp delete</td><td></td><td>changed=false</td></tr><tr><td>└─ managedfile delete</td><td>path=/etc/chrony/sources.d/osapi-ntp.sources</td><td>changed=false path=/etc/chrony/sources.d/osapi-ntp.sources</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/config/file"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">File</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/schedule"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Schedule</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#set-two-servers-create" class="table-of-contents__link toc-highlight">Set two servers (create)</a></li><li><a href="#set-a-server-on-suse-create" class="table-of-contents__link toc-highlight">Set a server on SUSE (create)</a></li><li><a href="#set-a-server-on-the-rhel-family-whose-stock-config-gets-the-confdir-line-create" class="table-of-contents__link toc-highlight">Set a server on the RHEL family, whose stock config gets the confdir line (create)</a></li><li><a href="#set-a-server-on-the-rhel-family-whose-config-reads-etcchronyd-already-create" class="table-of-contents__link toc-highlight">Set a server on the RHEL family, whose config reads /etc/chrony.d already (create)</a></li><li><a href="#the-servers-that-the-host-has-create" class="table-of-contents__link toc-highlight">The servers that the host has (create)</a></li><li><a href="#replace-the-servers-update" class="table-of-contents__link toc-highlight">Replace the servers (update)</a></li><li><a href="#replace-the-servers-on-suse-update" class="table-of-contents__link toc-highlight">Replace the servers on SUSE (update)</a></li><li><a href="#replace-the-servers-on-the-rhel-family-update" class="table-of-contents__link toc-highlight">Replace the servers on the RHEL family (update)</a></li><li><a href="#the-servers-that-the-file-has-update" class="table-of-contents__link toc-highlight">The servers that the file has (update)</a></li><li><a href="#remove-the-servers-delete" class="table-of-contents__link toc-highlight">Remove the servers (delete)</a></li><li><a href="#remove-the-servers-on-suse-delete" class="table-of-contents__link toc-highlight">Remove the servers on SUSE (delete)</a></li><li><a href="#remove-the-servers-on-the-rhel-family-and-keep-the-confdir-line-delete" class="table-of-contents__link toc-highlight">Remove the servers on the RHEL family, and keep the confdir line (delete)</a></li><li><a href="#when-osapi-set-no-servers-delete" class="table-of-contents__link toc-highlight">When osapi set no servers (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
