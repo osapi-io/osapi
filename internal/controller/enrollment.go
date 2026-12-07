@@ -93,7 +93,7 @@ func startEnrollment(
 	}
 
 	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller")
-	if err := keys.LoadOrGenerate(); err != nil {
+	if err := keys.LoadOrGenerate(ctx); err != nil {
 		return enrollment{}, fmt.Errorf("load or generate controller keypair: %w", err)
 	}
 	// The controller verifies the job records that it signed with its own

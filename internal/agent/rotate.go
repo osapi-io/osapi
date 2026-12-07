@@ -64,7 +64,7 @@ func RotateKey(
 	if err := loadAgentKeys(ctx, log, keys, keys.Load); err != nil {
 		return "", fmt.Errorf("the agent's keys: %w; the agent makes them at its first start", err)
 	}
-	next, err := keys.Next()
+	next, err := keys.Next(ctx)
 	if err != nil {
 		return "", fmt.Errorf("make the new keys: %w", err)
 	}
@@ -116,7 +116,7 @@ func RotateKey(
 
 		return "", fmt.Errorf("%w: %s", ErrRotateRefused, reply.Error)
 	}
-	if err := keys.Promote(next); err != nil {
+	if err := keys.Promote(ctx, next); err != nil {
 		return "", fmt.Errorf(
 			"%w; the controller took the new keys, so run the rotation again to move them in place",
 			err,
@@ -138,7 +138,7 @@ func loadAgentKeys(
 	keys *pki.Manager,
 	load func() error,
 ) error {
-	moved, err := keys.ResumeNext()
+	moved, err := keys.ResumeNext(ctx)
 	if err != nil {
 		return fmt.Errorf("finish the rotation of the agent's keys: %w", err)
 	}

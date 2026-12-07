@@ -243,7 +243,7 @@ func (s *HandlerPublicTestSuite) newSealedJobs() sealedJobs {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	s.Require().NoError(err)
 	m := pki.New(memfs.New(), "/tmp/pki", "agent", pki.WithEncryptionKey())
-	s.Require().NoError(m.LoadOrGenerate())
+	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 	m.SetControllerPublicKey(pub)
 
 	return sealedJobs{controllerPub: pub, controllerPriv: priv, agentPKI: m}
@@ -308,7 +308,7 @@ func (s *HandlerPublicTestSuite) enrolled(
 	controllerPub ed25519.PublicKey,
 ) {
 	m := pki.New(memfs.New(), "/tmp/pki", "agent")
-	s.Require().NoError(m.LoadOrGenerate())
+	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 	m.SetControllerPublicKey(controllerPub)
 	agent.SetAgentPKIManager(s.testAgent, m)
 }
@@ -1374,7 +1374,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.expectSealedJob(sealed, "sealed-none", types.AgentJobStatusFailed)
 				// An enrolled agent with no P-256 encryption key.
 				noXKey := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(noXKey.LoadOrGenerate())
+				s.Require().NoError(noXKey.LoadOrGenerate(context.Background()))
 				noXKey.SetControllerPublicKey(sealed.controllerPub)
 				agent.SetAgentPKIManager(s.testAgent, noXKey)
 			},
@@ -1454,7 +1454,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				// No controller public key: the agent is pending, not
 				// enrolled.
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(s.testAgent, m)
 				payload := []byte(
 					`{"id":"not-enrolled-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
@@ -1604,7 +1604,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when valid signed envelope with correct controller key",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				m.SetControllerPublicKey(controllerPub)
 				return m
 			},
@@ -1628,7 +1628,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when signed envelope with invalid signature",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				m.SetControllerPublicKey(controllerPub)
 				return m
 			},
@@ -1654,7 +1654,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when signed envelope without cached controller key is rejected distinctly",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				// No controller public key: the agent has not enrolled.
 				return m
 			},
@@ -1679,7 +1679,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when raw JSON with PKI enabled is rejected as unsigned",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				m.SetControllerPublicKey(controllerPub)
 				return m
 			},
@@ -1698,7 +1698,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when invalid JSON with PKI enabled is rejected as unsigned",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				return m
 			},
 			data: func() []byte {
@@ -1714,7 +1714,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			name: "when signed with the previous controller key during rotation grace",
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
+				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				// Simulate a rotation: controllerPub is now "previous",
 				// and a freshly generated key is current.
 				m.SetControllerPublicKey(controllerPub)
@@ -1998,9 +1998,9 @@ func (s *HandlerPublicTestSuite) TestOpenJob() {
 	rotate := func(fs avfs.VFS) string {
 		disk := pki.New(fs, keyDir, "agent", pki.WithEncryptionKey())
 		s.Require().NoError(disk.Load())
-		next, err := disk.Next()
+		next, err := disk.Next(context.Background())
 		s.Require().NoError(err)
-		s.Require().NoError(disk.Promote(next))
+		s.Require().NoError(disk.Promote(context.Background(), next))
 
 		return next.EncryptionPublicKey()
 	}
@@ -2039,7 +2039,7 @@ func (s *HandlerPublicTestSuite) TestOpenJob() {
 			arrange: func(fs avfs.VFS, _ *pki.Manager) job.Request {
 				rotate(fs)
 				other := pki.New(fs, "/other", "agent", pki.WithEncryptionKey())
-				s.Require().NoError(other.LoadOrGenerate())
+				s.Require().NoError(other.LoadOrGenerate(context.Background()))
 
 				return sealedTo(other.EncryptionPublicKey())
 			},
@@ -2076,7 +2076,7 @@ func (s *HandlerPublicTestSuite) TestOpenJob() {
 			})
 			agent.SetAgentMachineID(a, "m-1")
 			m := pki.New(fs, keyDir, "agent", pki.WithEncryptionKey())
-			s.Require().NoError(m.LoadOrGenerate())
+			s.Require().NoError(m.LoadOrGenerate(context.Background()))
 			agent.SetAgentPKIManager(a, m)
 			before := m.Fingerprint()
 

@@ -103,7 +103,7 @@ func (s *MethodsPublicTestSuite) deps() pkicert.Deps {
 func (s *MethodsPublicTestSuite) natsDeps() pkicert.Deps {
 	d := s.deps()
 	keyDir := filepath.Join(s.dir, "controller")
-	s.Require().NoError(pki.New(d.FS, keyDir, "controller").LoadOrGenerate())
+	s.Require().NoError(pki.New(d.FS, keyDir, "controller").LoadOrGenerate(context.Background()))
 	d.Config.Controller.PKI.KeyDir = keyDir
 	d.Config.NATS.State.Bucket = "agent-state"
 	d.Config.Controller.NATS.Namespace = "osapi"

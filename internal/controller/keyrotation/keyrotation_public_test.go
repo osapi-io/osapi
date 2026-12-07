@@ -70,7 +70,7 @@ func (s *KeyRotationPublicTestSuite) SetupTest() {
 	s.seen = mocks.NewMockSeen(s.ctrl)
 	s.fs = memfs.New()
 	s.keys = pki.New(s.fs, "/ctl", "controller")
-	s.Require().NoError(s.keys.LoadOrGenerate())
+	s.Require().NoError(s.keys.LoadOrGenerate(context.Background()))
 	s.keys.SetControllerPublicKey(s.keys.PublicKey())
 	// The keys' manager reads the wall clock for a retired key's lifetime,
 	// so the suite's clock is now.
@@ -125,7 +125,7 @@ func (s *KeyRotationPublicTestSuite) rawAt(
 
 // next makes the next key on the suite's file system, as a Start makes it.
 func (s *KeyRotationPublicTestSuite) next() *pki.Manager {
-	next, err := s.keys.Next()
+	next, err := s.keys.Next(context.Background())
 	s.Require().NoError(err)
 
 	return next
@@ -149,7 +149,7 @@ func (s *KeyRotationPublicTestSuite) rotating(
 func (s *KeyRotationPublicTestSuite) halfway() {
 	s.Require().NoError(s.fs.Rename("/ctl/controller.next.key", "/ctl/controller.key"))
 	s.keys = pki.New(s.fs, "/ctl", "controller")
-	s.Require().NoError(s.keys.LoadOrGenerate())
+	s.Require().NoError(s.keys.LoadOrGenerate(context.Background()))
 	s.keys.SetControllerPublicKey(s.keys.PublicKey())
 }
 
@@ -228,7 +228,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				first := rec.Current
-				s.Require().NoError(s.keys.Promote(next))
+				s.Require().NoError(s.keys.Promote(context.Background(), next))
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				var written []byte
 				gomock.InOrder(
@@ -276,7 +276,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(next))
+				s.Require().NoError(s.keys.Promote(context.Background(), next))
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
@@ -289,7 +289,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(next))
+				s.Require().NoError(s.keys.Promote(context.Background(), next))
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				gomock.InOrder(
 					s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil),
@@ -661,7 +661,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				// An earlier step moved the keys, and its write failed.
-				s.Require().NoError(s.keys.Promote(next))
+				s.Require().NoError(s.keys.Promote(context.Background(), next))
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
@@ -701,7 +701,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(next))
+				s.Require().NoError(s.keys.Promote(context.Background(), next))
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
