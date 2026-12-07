@@ -12,7 +12,7 @@ export interface DockerCreateRequest {
   /** The command, in place of the image's own */
   command?: string[];
   /**
-     * The hostname inside the container
+     * The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
      * @maxLength 253
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
      */

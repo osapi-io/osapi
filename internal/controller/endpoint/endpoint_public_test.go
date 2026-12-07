@@ -76,6 +76,7 @@ type unknownRule struct {
 type boundsInput struct {
 	Paths []string `json:"paths" validate:"required,min=1,max=3"`
 	Dir   string   `json:"dir"   validate:"omitempty,startswith=/etc"`
+	Port  string   `json:"port"  validate:"omitempty,port_mapping"    doc:"A port"`
 }
 
 type badBound struct {
@@ -856,6 +857,7 @@ func (s *EndpointPublicTestSuite) TestBodyValidateTags() {
 		"x-oapi-codegen-extra-tags": map[string]string{"validate": "required,min=1,max=3"},
 	}, paths.Extensions)
 	s.Equal("^/etc", body.Properties["dir"].Value.Pattern)
+	s.Equal("A port. Each port is from 1 to 65535.", body.Properties["port"].Value.Description)
 }
 
 func (s *EndpointPublicTestSuite) TestParameterValidateTags() {

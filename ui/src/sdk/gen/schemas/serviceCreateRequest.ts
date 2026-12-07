@@ -12,7 +12,7 @@ export interface ServiceCreateRequest {
      */
   content?: string;
   /**
-     * The service, such as app for osapi-app.service
+     * The service, such as app for osapi-app.service. It does not start with a dash.
      * @maxLength 240
      * @pattern ^[a-zA-Z0-9_@.-]+$
      */

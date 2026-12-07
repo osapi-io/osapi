@@ -214,6 +214,13 @@ func (t target) Format(
 	t.s.Format = format
 }
 
+// Describe adds a sentence to the description of the target.
+func (t target) Describe(
+	text string,
+) {
+	t.s.Description = rule.Sentence(t.s.Description, text)
+}
+
 // Items is the target of the array's items. A schema with no items has
 // nothing to constrain, so the rules go to a schema nobody reads.
 func (t target) Items() rule.Target {

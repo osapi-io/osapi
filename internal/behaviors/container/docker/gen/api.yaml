@@ -61,7 +61,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
         container_hostname:
-          description: The hostname inside the container
+          description: The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
           maxLength: 253
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
           type: string
@@ -104,6 +104,7 @@ components:
         ports:
           description: The published ports, each host:container, such as 8080:80
           items:
+            description: Each port is from 1 to 65535.
             pattern: ^[0-9]{1,5}:[0-9]{1,5}$
             type: string
           type: array
@@ -112,6 +113,7 @@ components:
         volumes:
           description: The bind mounts, each host:container, such as /srv/data:/data
           items:
+            description: Each path is absolute, with no .. segment and no control character. It takes no options, such as :ro.
             pattern: ^/[^:]*:/[^:]*$
             type: string
           type: array

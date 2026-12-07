@@ -50,6 +50,9 @@ type Target interface {
 	// Bound sets min, max or len: the length of a string, the items of an
 	// array, or the value of a number.
 	Bound(rule string, n float64)
+	// Describe adds a sentence to the description of the value, for what a
+	// rule checks that its pattern cannot say.
+	Describe(text string)
 	// Items is the target of each item of an array, which the rules after
 	// dive apply to.
 	Items() Target
@@ -90,6 +93,44 @@ func Format(
 	format string,
 ) func(t Target) {
 	return func(t Target) { t.Format(format) }
+}
+
+// Describe is a schema that adds a sentence to the description, for what a
+// rule checks in a function that a pattern cannot say, such as the range of
+// a port.
+func Describe(
+	text string,
+) func(t Target) {
+	return func(t Target) { t.Describe(text) }
+}
+
+// Sentence is desc with text added as a sentence of its own. A doc tag
+// often has no period at its end, so one goes between them.
+func Sentence(
+	desc string,
+	text string,
+) string {
+	desc = strings.TrimSpace(desc)
+	switch {
+	case desc == "":
+		return text
+	case strings.HasSuffix(desc, "."):
+		return desc + " " + text
+	default:
+		return desc + ". " + text
+	}
+}
+
+// All is a schema that applies each of applies in order, such as a pattern
+// and the description of what the pattern cannot say.
+func All(
+	applies ...func(t Target),
+) func(t Target) {
+	return func(t Target) {
+		for _, apply := range applies {
+			apply(t)
+		}
+	}
 }
 
 // None is the schema of a rule that the spec cannot show more of than the
@@ -271,6 +312,12 @@ func (*options) Format(
 func (*options) Bound(
 	string,
 	float64,
+) {
+}
+
+// Describe adds to the description of the target.
+func (*options) Describe(
+	string,
 ) {
 }
 

@@ -74,12 +74,12 @@ None. Declare them with behavior.Config.
 
 ### Input (4)
 
-| FIELD    | TYPE    | REQUIRED | CONSTRAINTS                                           | DESCRIPTION                                                                                     |
-| -------- | ------- | -------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| unit     | string  | no       | pattern ^\[a-zA-Z0-9:_.@-]+$                          | Only the entries of this systemd unit, such as nginx.service                                    |
-| lines    | integer | no       | min 1, max 10000                                      | How many of the newest entries; 100 when it is not set                                          |
-| since    | string  | no       |                                                       | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago |
-| priority | string  | no       | one of emerg alert crit err warning notice info debug | Only the entries at this priority or above                                                      |
+| FIELD    | TYPE    | REQUIRED | CONSTRAINTS                                           | DESCRIPTION                                                                                                                       |
+| -------- | ------- | -------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| unit     | string  | no       | pattern ^\[a-zA-Z0-9:_.@-]+$                          | Only the entries of this systemd unit, such as nginx.service. It does not start with a dash, except a root unit, such as -.mount. |
+| lines    | integer | no       | min 1, max 10000                                      | How many of the newest entries; 100 when it is not set                                                                            |
+| since    | string  | no       |                                                       | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago                                   |
+| priority | string  | no       | one of emerg alert crit err warning notice info debug | Only the entries at this priority or above                                                                                        |
 
 ### Output (5)
 
