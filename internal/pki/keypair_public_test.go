@@ -49,6 +49,9 @@ func (suite *KeypairPublicTestSuite) TearDownSubTest() {
 }
 
 func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
+	// written is the file system of the row that checks the modes of the
+	// files that LoadOrGenerate writes.
+	written := memfs.New()
 	tests := []struct {
 		name         string
 		setup        func(m *pki.Manager)
@@ -63,6 +66,20 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			validateFunc: func(m *pki.Manager) {
 				assert.Len(suite.T(), m.PublicKey(), ed25519.PublicKeySize)
 				assert.Len(suite.T(), m.PrivateKey(), ed25519.PrivateKeySize)
+			},
+		},
+		{
+			name: "when it generates, the private key is 0600 and the public key 0640",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(written, "/keys", "agent")
+			},
+			validateFunc: func(_ *pki.Manager) {
+				key, err := written.Stat("/keys/agent.key")
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), os.FileMode(0o600), key.Mode().Perm())
+				pub, err := written.Stat("/keys/agent.pub")
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), os.FileMode(0o640), pub.Mode().Perm())
 			},
 		},
 		{
