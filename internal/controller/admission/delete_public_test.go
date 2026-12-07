@@ -25,16 +25,20 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"strings"
 	"sync/atomic"
 	"time"
+
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 )
 
-// fakeSeen is the registry and the last reports that DeleteStale reads.
+// fakeSeen is the registry and the last reports that DeleteStale reads. It
+// is a recorder, the third exception of CONTRIBUTING's Test doubles: the
+// loop of StartDeleteStale calls ListAgents from its own goroutine, and the
+// test cannot wait for that goroutine, so it reads the count of calls.
 type fakeSeen struct {
 	online  []string
 	last    map[string]time.Time
@@ -58,20 +62,6 @@ func (f *fakeSeen) ListAgents(context.Context) ([]job.AgentInfo, error) {
 
 func (f *fakeSeen) AgentsLastSeen(context.Context) (map[string]time.Time, error) {
 	return f.last, f.seenErr
-}
-
-// deleteFailsKV is a bucket whose deletes under prefix fail.
-type deleteFailsKV struct {
-	fakeKV
-	prefix string
-}
-
-func (f *deleteFailsKV) KVDelete(ctx context.Context, b string, key string) error {
-	if strings.HasPrefix(key, f.prefix) {
-		return errors.New("delete failed")
-	}
-
-	return f.fakeKV.KVDelete(ctx, b, key)
 }
 
 // admitted stores an admitted record of machineID, admitted at at.
@@ -108,12 +98,12 @@ func (s *StorePublicTestSuite) TestDelete() {
 
 	for _, prefix := range []string{admission.AcceptedKVPrefix(), admission.RevokedKVPrefix()} {
 		s.Run("when the "+prefix+" record cannot be deleted returns the error", func() {
-			kv := &deleteFailsKV{fakeKV{ctrl: s.ctrl, data: map[string][]byte{}}, prefix}
+			kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failDelete: prefix}
 			data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
 			kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
 			w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
-			s.ErrorContains(w.Delete(context.Background(), "m-1"), "delete failed")
+			s.ErrorContains(w.Delete(context.Background(), "m-1"), "kv: down")
 		})
 	}
 }
@@ -138,7 +128,7 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 		}
 
 		log := &joinLog{}
-		s.watcher.SetAudit(log)
+		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 		deleted, err := s.watcher.DeleteStale(context.Background(), seen, after)
 
 		s.Require().NoError(err)
@@ -194,9 +184,10 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 	})
 
 	s.Run("when a delete fails logs it and goes on", func() {
-		kv := &deleteFailsKV{
-			fakeKV{ctrl: s.ctrl, data: map[string][]byte{}},
-			admission.AcceptedKVPrefix(),
+		kv := &fakeKV{
+			ctrl:       s.ctrl,
+			data:       map[string][]byte{},
+			failDelete: admission.AcceptedKVPrefix(),
 		}
 		data, _ := json.Marshal(
 			admission.AcceptedAgent{MachineID: "m-1", AcceptedAt: s.at.Add(-48 * time.Hour)},

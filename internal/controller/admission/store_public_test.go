@@ -43,7 +43,9 @@ import (
 )
 
 // fakeKV is an in-memory enrollment bucket, so a test checks what the store
-// leaves in it rather than the calls it makes.
+// leaves in it rather than the calls it makes. It is the second exception of
+// CONTRIBUTING's Test doubles: a double with a real implementation of the
+// behavior under test, a key-value store.
 type fakeKV struct {
 	ctrl    *gomock.Controller
 	data    map[string][]byte
@@ -490,59 +492,38 @@ func (s *StorePublicTestSuite) TestRevoke() {
 	})
 }
 
-// failingKV is a bucket whose writes and deletes fail.
-type failingKV struct{ fakeKV }
-
-func (f *failingKV) KVPut(context.Context, string, string, []byte) (uint64, error) {
-	return 0, errors.New("put failed")
-}
-
-func (f *failingKV) KVDelete(context.Context, string, string) error {
-	return errors.New("delete failed")
-}
-
-// putFailsKV is a bucket whose writes under prefix fail.
-type putFailsKV struct {
-	fakeKV
-	prefix string
-}
-
-func (f *putFailsKV) KVPut(ctx context.Context, b string, key string, v []byte) (uint64, error) {
-	if len(key) >= len(f.prefix) && key[:len(f.prefix)] == f.prefix {
-		return 0, errors.New("put failed")
-	}
-
-	return f.fakeKV.KVPut(ctx, b, key, v)
-}
-
 func (s *StorePublicTestSuite) TestWriteFailures() {
 	s.Run("when the key cannot be removed revoke returns the error", func() {
-		kv := &failingKV{fakeKV{ctrl: s.ctrl, data: map[string][]byte{}}}
+		kv := &fakeKV{
+			ctrl:       s.ctrl,
+			data:       map[string][]byte{},
+			failDelete: admission.AcceptedKVPrefix(),
+		}
 		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
 		kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
 		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
-		s.ErrorContains(w.Revoke(context.Background(), "m-1"), "delete failed")
+		s.ErrorContains(w.Revoke(context.Background(), "m-1"), "kv: down")
 	})
 
 	s.Run("when the revoked record cannot be stored revoke returns the error", func() {
-		kv := &putFailsKV{fakeKV{ctrl: s.ctrl, data: map[string][]byte{}}, "revoked."}
+		kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failPut: "revoked."}
 		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
 		kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
 		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
 		s.ErrorContains(
 			w.Revoke(context.Background(), "m-1"),
-			"store revoked record m-1: put failed",
+			"store revoked record m-1: kv: full",
 		)
 	})
 
 	s.Run("when the record cannot be stored reject returns the error", func() {
 		s.pending("m-1", "web-01")
-		kv := &failingKV{fakeKV{ctrl: s.ctrl, data: s.kv.data}}
+		kv := &fakeKV{ctrl: s.ctrl, data: s.kv.data, failDelete: admission.KVPrefix()}
 		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
-		s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "delete failed")
+		s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "kv: down")
 	})
 }
 

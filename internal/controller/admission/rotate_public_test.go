@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -230,7 +231,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 			s.put(admission.AcceptedKVPrefix()+"m-1", admitted)
 			s.watcher.SetRotationGracePeriod(tt.grace)
 			log := &joinLog{}
-			s.watcher.SetAudit(log)
+			s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 			if tt.setup != nil {
 				tt.setup()
 			}

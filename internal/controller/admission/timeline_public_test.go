@@ -22,6 +22,10 @@ package admission_test
 import (
 	"context"
 	"errors"
+
+	"go.uber.org/mock/gomock"
+
+	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 )
 
 // timelineLog keeps the events that the watcher writes.
@@ -30,20 +34,29 @@ type timelineLog struct {
 	err    error
 }
 
-func (l *timelineLog) WriteAgentTimelineEvent(
-	_ context.Context,
-	machineID, hostname, event, message string,
-) error {
-	l.events = append(l.events, machineID+" "+hostname+" "+event+": "+message)
+// timeline is a generated Timeline whose writes are kept in l, and return
+// l.err.
+func (l *timelineLog) timeline(
+	ctrl *gomock.Controller,
+) *admissionMocks.MockTimeline {
+	m := admissionMocks.NewMockTimeline(ctrl)
+	m.EXPECT().
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, machineID, hostname, event, message string) error {
+			l.events = append(l.events, machineID+" "+hostname+" "+event+": "+message)
 
-	return l.err
+			return l.err
+		}).
+		AnyTimes()
+
+	return m
 }
 
 // TestTimeline: each decision of admission writes one event to the
 // machine's timeline, with its hostname (osapi-io/osapi#1424).
 func (s *StorePublicTestSuite) TestTimeline() {
 	log := &timelineLog{}
-	s.watcher.SetTimeline(log)
+	s.watcher.SetTimeline(log.timeline(gomock.NewController(s.T())))
 	defer s.watcher.SetTimeline(nil)
 	ctx := context.Background()
 
@@ -54,7 +67,7 @@ func (s *StorePublicTestSuite) TestTimeline() {
 	s.Require().NoError(s.watcher.Reject(ctx, "m-2", "unknown host"))
 	s.pending("m-3", "web-03")
 	s.Require().NoError(s.watcher.Delete(ctx, "m-3"))
-	s.watcher.SetJoinTokens(fakeTokens{})
+	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 	_, err := s.watcher.Join(ctx, joinRequest("osapi_jt_t1.secret"))
 	s.Require().NoError(err)
 

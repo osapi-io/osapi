@@ -92,7 +92,7 @@ func rootStat(
 	return rootInfo{fi}, nil
 }
 
-// ran is one run of the fake Runner.
+// ran is one run of the Run func of the tests.
 type ran struct {
 	argv  []string
 	stdin string
@@ -133,8 +133,9 @@ func (s *ServerPublicTestSuite) TearDownSubTest() {
 	s.TearDownTest()
 }
 
-// fake is what the Runner and the Stop of the server of a test give.
-type fake struct {
+// answers is what the Run and the Stop funcs of the server of a test give.
+// It is no double of an interface: Run and Stop are funcs of the Server.
+type answers struct {
 	out     privileged.Output
 	err     error
 	block   bool
@@ -145,7 +146,7 @@ type fake struct {
 // ID 1000 and runs each request with f.
 func (s *ServerPublicTestSuite) server(
 	platform behavior.PlatformName,
-	f fake,
+	f answers,
 ) *privileged.Server {
 	return &privileged.Server{
 		Platform: platform,
@@ -298,7 +299,7 @@ type serveCase struct {
 	mode         os.FileMode
 	body         string
 	peer         uint32
-	fake         fake
+	answers      answers
 	conn         func(string, chan struct{}) io.Reader
 	noRecord     bool
 	readTimeout  time.Duration
@@ -443,7 +444,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 				Requester: "privuses", Owner: "privcall", Call: at(1), Args: []string{"get"},
 				Stdin: "data",
 			}),
-			fake:     fake{out: privileged.Output{Stdout: "out", Stderr: "err", Exit: 3}},
+			answers:  answers{out: privileged.Output{Stdout: "out", Stderr: "err", Exit: 3}},
 			want:     &privileged.Response{Stdout: "out", Stderr: "err", Exit: 3},
 			wantRuns: 1, wantArgvTail: []string{"--", "/usr/sbin/netplan", "get"},
 			wantArgvHas: []string{privileged.SystemdRun, "--property=CapabilityBoundingSet="},
@@ -484,15 +485,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 		{
 			name: "when the output of a call is cut", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privcall"},
-			body: body(callReq("privcall", "privcall", 0, "apply")),
-			fake: fake{out: privileged.Output{Truncated: true}},
-			want: &privileged.Response{Truncated: true}, wantRuns: 1,
+			body:    body(callReq("privcall", "privcall", 0, "apply")),
+			answers: answers{out: privileged.Output{Truncated: true}},
+			want:    &privileged.Response{Truncated: true}, wantRuns: 1,
 		},
 		{
 			name: "when the input of a step has the most bytes that a step reads",
 			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:      strings.Replace(body(noteReq("privtest", note)), note, full, 1),
-			fake:      fake{out: privileged.Output{Stdout: `"on"` + "\n"}},
+			answers:   answers{out: privileged.Output{Stdout: `"on"` + "\n"}},
 			want:      &privileged.Response{Output: json.RawMessage(`"on"`)},
 			wantRuns:  1,
 			wantStdin: full,
@@ -505,15 +506,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 		{
 			name: "when a step of a required behavior that the requester uses runs",
 			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privuses"},
-			body: body(noteReq("privuses", note)),
-			fake: fake{out: privileged.Output{Stdout: `"on"`}},
-			want: &privileged.Response{Output: json.RawMessage(`"on"`)}, wantRuns: 1,
+			body:    body(noteReq("privuses", note)),
+			answers: answers{out: privileged.Output{Stdout: `"on"`}},
+			want:    &privileged.Response{Output: json.RawMessage(`"on"`)}, wantRuns: 1,
 		},
 		{
 			name: "when a step fails, it keeps its output", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:     body(noteReq("privtest", note)),
-			fake:     fake{out: privileged.Output{Stdout: `"on"`, Stderr: "refused\n", Exit: 1}},
+			answers:  answers{out: privileged.Output{Stdout: `"on"`, Stderr: "refused\n", Exit: 1}},
 			want:     &privileged.Response{Stdout: `"on"`, Stderr: "refused\n", Exit: 1},
 			wantRuns: 1,
 		},
@@ -521,21 +522,21 @@ func (s *ServerPublicTestSuite) TestServe() {
 			name: "when a step gives output that is not JSON", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
-			fake:    fake{out: privileged.Output{Stdout: `{"cut`}},
+			answers: answers{out: privileged.Output{Stdout: `{"cut`}},
 			wantErr: "the step note gave output that is not JSON", wantRuns: 1,
 		},
 		{
 			name: "when the output of a step is cut", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
-			fake:    fake{out: privileged.Output{Stdout: `"on"`, Truncated: true}},
+			answers: answers{out: privileged.Output{Stdout: `"on"`, Truncated: true}},
 			wantErr: "the step note gave more than 1048576 bytes of output", wantRuns: 1,
 		},
 		{
 			name: "when the step does not run", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
-			fake:    fake{err: errors.New("no systemd-run")},
+			answers: answers{err: errors.New("no systemd-run")},
 			wantErr: "no systemd-run", wantRuns: 1,
 			wantEntries: []privileged.Entry{{
 				Behavior: "privtest", What: "privtest note",
@@ -546,31 +547,35 @@ func (s *ServerPublicTestSuite) TestServe() {
 		{
 			name: "when a call runs past its runtime, the broker stops its unit", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privcall"},
-			body: body(callReq("privcall", "privcall", 3, "try")),
-			fake: fake{block: true}, wantRuns: 1, wantStops: 1,
+			body:    body(callReq("privcall", "privcall", 3, "try")),
+			answers: answers{block: true}, wantRuns: 1, wantStops: 1,
 			wantErr: "stopped: it ran longer than 1ms",
 		},
 		{
 			name: "when the unit does not stop, the response says so", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privcall"},
 			body:     body(callReq("privcall", "privcall", 3, "try")),
-			fake:     fake{block: true, stopErr: errors.New("no systemctl")},
+			answers:  answers{block: true, stopErr: errors.New("no systemctl")},
 			wantRuns: 1, wantStops: 1,
 			wantErr: "and the broker could not stop osapi-privileged-privcall-",
 		},
 		{
-			name: "when the agent closes the connection, the broker stops the unit",
-			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privcall"},
-			body: body(callReq("privcall", "privcall", 0, "apply")),
-			conn: func(b string, _ chan struct{}) io.Reader { return closes{strings.NewReader(b)} },
-			fake: fake{block: true}, wantRuns: 1, wantStops: 1,
-			wantErr: "stopped: the agent closed the connection",
+			name:      "when the agent closes the connection, the broker stops the unit",
+			peer:      1000,
+			platform:  behavior.PlatformDebian,
+			enabled:   []string{"privcall"},
+			body:      body(callReq("privcall", "privcall", 0, "apply")),
+			conn:      func(b string, _ chan struct{}) io.Reader { return closes{strings.NewReader(b)} },
+			answers:   answers{block: true},
+			wantRuns:  1,
+			wantStops: 1,
+			wantErr:   "stopped: the agent closed the connection",
 		},
 	}, authorizationCases()...)
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.enable(tc.enabled, tc.mode)
-			srv := s.server(tc.platform, tc.fake)
+			srv := s.server(tc.platform, tc.answers)
 			srv.ReadTimeout = tc.readTimeout
 			if tc.noRecord {
 				srv.Record = nil
