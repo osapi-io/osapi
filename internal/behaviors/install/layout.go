@@ -49,7 +49,7 @@ const (
 	// ControllerConfig is the config file of the controller.
 	ControllerConfig = "/etc/osapi/controller.yaml"
 	// ControllerDir is the state of the controller.
-	ControllerDir = StateDir + "/controller"
+	ControllerDir = initsys.ControllerDir
 	// ControllerKeyDir is controller.pki.key_dir.
 	ControllerKeyDir = ControllerDir + "/pki"
 	// AgentConfig is the config file of the agent.

@@ -288,8 +288,13 @@ bug in one of them cannot read the keys of the others.
 makes the user and its group, and the group `osapi-admin`. It writes the config,
 which the user owns with mode 0600, only when the host does not have it. It
 makes the state directory through descriptors. It refuses a link in the place of
-a directory. The unit has each line of the agent's unit, with its own user and
-`StateDirectory=osapi/nats` or `StateDirectory=osapi/controller`.
+a directory. The unit has each line of the agent's unit, with its own user. The
+unit of NATS has `StateDirectory=osapi/nats`. The unit of the controller has
+`ReadWritePaths=/var/lib/osapi/controller` and no `StateDirectory=`: at each
+start, systemd gives a state directory the mode of the unit. When the group of
+the directory is not the group of the unit, systemd also gives each file in it
+the group of the unit. This would remove the group `osapi-admin` from the keys
+of the controller.
 
 | Path                                  | Owner              | Mode | What it holds                                                  |
 | ------------------------------------- | ------------------ | ---- | -------------------------------------------------------------- |
