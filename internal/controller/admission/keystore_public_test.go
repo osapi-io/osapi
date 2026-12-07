@@ -252,7 +252,9 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 				stored()
 				others("db-01")
 			},
-			wantErr: "the hostname is the name of a different admitted machine",
+			wantErr: "the hostname is the name of a different admitted machine: db-01 is " +
+				"the hostname of machine-002; to give the name to this machine, delete that " +
+				"one first: osapi client admission delete --machine-id machine-002",
 		},
 		{
 			name: "when the admitted machines cannot be listed, it is an error",
