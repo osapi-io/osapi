@@ -369,7 +369,7 @@ that file.
 - Do not call `panic` in code that is not a test. Return an error, also for a
   registration error or a programming error. `main` reports the error and exits
   with a code that is not zero. A `recover` that stops a panic from a dependency
-  is permitted.
+  is permitted. The `forbidigo` linter fails a `panic` outside a test.
 - Read and write files through [avfs], so that a test can use a file system in
   memory. This applies to tools that run at build time too: generators,
   scaffolders and the tools that write docs.
