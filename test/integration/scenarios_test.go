@@ -386,6 +386,17 @@ func controllerKey(
 }
 
 func keyRotationScenarios() []scenario {
+	// failedJobs lists the failed jobs of each target of the controller. A
+	// run on a different target of the same controller adds failed jobs of
+	// its own, so the run finds its job by the user that the job asked for,
+	// which has the run's stamp. The limit is the API's maximum, so that the
+	// other runs' jobs do not push the run's own job off the page.
+	failedJobs := []string{
+		"client", "job", "list", "--status", "failed", "--limit", "100", "--json",
+	}
+	nosuch := "osapi-nosuch-{stamp}"
+	ownJob := "items[operation.data.name=" + nosuch + "].id"
+
 	return []scenario{
 		{
 			name:      "rotate the agent's keys with no new admission",
@@ -547,7 +558,7 @@ func keyRotationScenarios() []scenario {
 						"--target",
 						"{target}",
 						"--name",
-						"osapi-nosuch",
+						nosuch,
 						"--json",
 					},
 				},
@@ -555,9 +566,9 @@ func keyRotationScenarios() []scenario {
 					name:    "the job list has the failed job",
 					wait:    15 * time.Second,
 					pause:   time.Second,
-					cli:     []string{"client", "job", "list", "--status", "failed", "--json"},
-					checks:  []check{{path: "items[0].id", op: "nonempty"}},
-					capture: map[string]string{"failed": "items[0].id"},
+					cli:     failedJobs,
+					checks:  []check{{path: ownJob, op: "nonempty"}},
+					capture: map[string]string{"failed": ownJob},
 				},
 				{
 					name:    "start the first rotation",
@@ -585,7 +596,7 @@ func keyRotationScenarios() []scenario {
 				},
 				{
 					name: "the failed list shows the job, and no job it cannot read",
-					cli:  []string{"client", "job", "list", "--status", "failed", "--json"},
+					cli:  failedJobs,
 					checks: []check{
 						{path: "items[*].id", op: "has", want: "{failed}"},
 						{path: "items[*].error", op: "absent", want: "cannot be read"},

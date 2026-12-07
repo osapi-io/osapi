@@ -58,6 +58,9 @@ type BehaviorSmokeSuite struct {
 	// tally counts, by behavior, the rows of the write examples that ran
 	// and that the host skipped, such as docker on a host with no runtime.
 	tally map[string]*rowTally
+	// prefix starts the name of each object that the write examples store,
+	// which is the run's own: see ownObjects.
+	prefix string
 }
 
 // rowTally is the rows of one behavior's write examples, by status.
@@ -257,6 +260,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 				continue
 			}
 			for _, ex := range m.Examples {
+				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
 					if ex.NotLive != "" {
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
@@ -581,6 +585,76 @@ func madeBy(
 	}
 
 	return m
+}
+
+// ownObjects is ex with each object that it stores renamed to a name of
+// this run, for TestWrites and TestKeyedReads: in the Given that stores it,
+// and in each object field of its input, its other Given calls and its read
+// backs. The runs on the targets of one controller share its Object Store.
+// With one name, the remove of a run deletes an object that a different run
+// deploys (osapi-io/osapi#1950).
+func (s *BehaviorSmokeSuite) ownObjects(
+	ex behavior.Example,
+) behavior.Example {
+	if s.prefix == "" {
+		// The process ID makes two runs that start at once differ.
+		s.prefix = fmt.Sprintf("int-%d-%06d-", os.Getpid(), time.Now().UnixNano()%1_000_000)
+	}
+	names := map[string]string{}
+	for _, g := range ex.Given {
+		if g.Kind == behavior.GivenObject {
+			names[g.Path] = s.prefix + g.Path
+		}
+	}
+	if len(names) == 0 {
+		return ex
+	}
+	ex.Input = renameObjects(ex.Input, names)
+	ex.Given = slices.Clone(ex.Given)
+	for i, g := range ex.Given {
+		if g.Kind == behavior.GivenObject {
+			ex.Given[i].Path = names[g.Path]
+		} else {
+			ex.Given[i].Input = renameObjects(g.Input, names)
+		}
+	}
+	ex.ReadBacks = slices.Clone(ex.ReadBacks)
+	for i, rb := range ex.ReadBacks {
+		ex.ReadBacks[i].Input = renameObjects(rb.Input, names)
+		ex.ReadBacks[i].Want = renameObjects(rb.Want, names)
+	}
+
+	return ex
+}
+
+// renameObjects is a copy of v, a struct, with each string field whose JSON
+// name is object or object_name, and whose value names has, renamed to
+// names' value. The other fields keep their values: a unit or a CA has a
+// name of its own, apart from its object. The name of an object get keeps
+// its value too: no example that runs live reads an object that it stored,
+// because TestWrites runs only writes, and TestKeyedReads stores objects
+// only for an example with a call.
+func renameObjects(
+	v any,
+	names map[string]string,
+) any {
+	if v == nil || reflect.TypeOf(v).Kind() != reflect.Struct {
+		return v
+	}
+	c := reflect.New(reflect.TypeOf(v)).Elem()
+	c.Set(reflect.ValueOf(v))
+	for i := range c.NumField() {
+		f := c.Type().Field(i)
+		name := behavior.JSONName(f)
+		if f.Type.Kind() != reflect.String || (name != "object" && name != "object_name") {
+			continue
+		}
+		if to, ok := names[c.Field(i).String()]; ok {
+			c.Field(i).SetString(to)
+		}
+	}
+
+	return c.Interface()
 }
 
 // remove deletes what m names: each item, with the behavior's delete, and
