@@ -138,10 +138,17 @@ or the binary changed. `--restart` restarts it:
 1. It writes the enabled list, `/etc/osapi/privileged/enabled`.
 1. It widens `net.ipv4.ping_group_range` with `sysctl create` when the range
    does not hold the group of `osapi` ([Ping](secure/least-privilege.md#ping)).
-1. It writes three units in `/etc/systemd/system` and starts them:
-   `osapi-agent.service`, which runs the agent as `osapi` in
-   [its sandbox](secure/least-privilege.md#the-agents-unit),
-   `osapi-privileged.socket` and `osapi-privileged@.service`, the root broker.
+   It writes the range in `/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf`.
+1. It writes six units in `/etc/systemd/system`:
+   - `osapi-agent.service`, which runs the agent as `osapi` in
+     [its sandbox](secure/least-privilege.md#the-agents-unit).
+   - `osapi-privileged.socket` and `osapi-privileged@.service`, the root broker.
+   - `osapi-rescue-boot.service`, which does the
+     [rescue](../usage/cli/agent/rescue.md) of each pending change at boot.
+   - `osapi-rescue@.service`, which does the rescue of one job.
+   - `osapi-netplan-check@.service`, which checks the netplan config of one job.
+1. It enables `osapi-rescue-boot.service`. It enables and starts
+   `osapi-privileged.socket` and `osapi-agent.service`.
 
 To see the state of the services:
 
