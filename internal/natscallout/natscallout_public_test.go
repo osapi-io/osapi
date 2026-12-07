@@ -377,140 +377,176 @@ func (s *CalloutPublicTestSuite) TestReply() {
 }
 
 func (s *CalloutPublicTestSuite) TestServe() {
-	s.Run("a subscription that fails is the error", func() {
-		svc := natscallout.Service{Issuer: s.issuer}
-		err := svc.Serve(
-			context.Background(),
-			func(string, nats.MsgHandler) (*nats.Subscription, error) {
-				return nil, errors.New("no permission")
-			},
+	// Channels of the rows whose decisions wait on each other.
+	started := make(chan struct{}, 2)
+	both := make(chan struct{})
+	decided := make(chan string, 2)
+	release := make(chan struct{})
+	calls := make(chan struct{}, 2)
+
+	tests := []struct {
+		name  string
+		setup func()
+		// service is the service that the row serves, with logs as its log.
+		service func(logs *lockedBuffer) natscallout.Service
+		// subscribeErr is the error of the subscription, when it fails.
+		subscribeErr error
+		// validateFunc gets the handler of the subscription, the cancel of
+		// the ctx of Serve, the error of Serve and the log.
+		validateFunc func(
+			handlers <-chan nats.MsgHandler,
+			cancel context.CancelFunc,
+			done <-chan error,
+			logs *lockedBuffer,
 		)
-		s.ErrorContains(err, "subscribe to $SYS.REQ.USER.AUTH: no permission")
-	})
-	s.Run("it decides a second request while the first one waits", func() {
-		// A NATS subscription calls its handler for one message at a time.
-		// Here the first decision waits until the second one has started,
-		// so a Serve that decides in its handler never gets the second.
-		started := make(chan struct{}, 2)
-		both := make(chan struct{})
-		decided := make(chan string, 2)
-		svc := natscallout.Service{
-			Issuer: s.issuer, Account: "OSAPI", Logger: slog.New(slog.DiscardHandler),
-			Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
-				started <- struct{}{}
-				select {
-				case <-both:
-					decided <- "both"
-				case <-time.After(2 * time.Second):
-					decided <- "alone"
+	}{
+		{
+			name: "when the subscription fails it is the error",
+			service: func(*lockedBuffer) natscallout.Service {
+				return natscallout.Service{Issuer: s.issuer}
+			},
+			subscribeErr: errors.New("no permission"),
+			validateFunc: func(_ <-chan nats.MsgHandler, _ context.CancelFunc, done <-chan error, _ *lockedBuffer) {
+				s.ErrorContains(<-done, "subscribe to $SYS.REQ.USER.AUTH: no permission")
+			},
+		},
+		{
+			// A NATS subscription calls its handler for one message at a
+			// time. Here the first decision waits until the second one has
+			// started, so a Serve that decides in its handler never gets
+			// the second.
+			name: "when the first request waits it decides a second request",
+			service: func(*lockedBuffer) natscallout.Service {
+				return natscallout.Service{
+					Issuer:  s.issuer,
+					Account: "OSAPI",
+					Logger:  slog.New(slog.DiscardHandler),
+					Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+						started <- struct{}{}
+						select {
+						case <-both:
+							decided <- "both"
+						case <-time.After(2 * time.Second):
+							decided <- "alone"
+						}
+
+						return natscallout.Decision{}, natscallout.ErrRefused
+					},
 				}
-
-				return natscallout.Decision{}, natscallout.ErrRefused
 			},
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		handlers := make(chan nats.MsgHandler, 1)
-		go func() {
-			_ = svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
-				handlers <- h
-
-				return &nats.Subscription{}, nil
-			})
-		}()
-		handler := <-handlers
-		handler(&nats.Msg{Data: request(s)})
-		handler(&nats.Msg{Data: request(s)})
-		<-started
-		<-started
-		close(both)
-		s.Equal("both", <-decided)
-		s.Equal("both", <-decided)
-	})
-	s.Run("a request that waits for a slot when ctx ends has no answer", func() {
-		defer natscallout.SetMaxInFlight(1)()
-		release := make(chan struct{})
-		calls := make(chan struct{}, 2)
-		svc := natscallout.Service{
-			Issuer: s.issuer, Account: "OSAPI",
-			Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
-				calls <- struct{}{}
-				<-release
-
-				return natscallout.Decision{}, errors.New("no bucket")
+			validateFunc: func(handlers <-chan nats.MsgHandler, _ context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
+				handler := <-handlers
+				handler(&nats.Msg{Data: request(s)})
+				handler(&nats.Msg{Data: request(s)})
+				<-started
+				<-started
+				close(both)
+				s.Equal("both", <-decided)
+				s.Equal("both", <-decided)
 			},
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		handlers := make(chan nats.MsgHandler, 1)
-		go func() {
-			_ = svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
-				handlers <- h
+		},
+		{
+			name:  "when ctx ends a request that waits for a slot has no answer",
+			setup: func() { s.T().Cleanup(natscallout.SetMaxInFlight(1)) },
+			service: func(*lockedBuffer) natscallout.Service {
+				return natscallout.Service{
+					Issuer:  s.issuer,
+					Account: "OSAPI",
+					Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+						calls <- struct{}{}
+						<-release
 
-				return &nats.Subscription{}, nil
-			})
-		}()
-		handler := <-handlers
-		handler(&nats.Msg{Data: request(s)})
-		<-calls
-		cancel()
-		handler(&nats.Msg{Data: request(s)})
-		close(release)
-		select {
-		case <-calls:
-			s.Fail("the second request was decided after ctx ended")
-		case <-time.After(100 * time.Millisecond):
-		}
-	})
-	s.Run("an answer that cannot be sent is logged", func() {
-		logs := &lockedBuffer{}
-		svc := natscallout.Service{
-			Issuer: s.issuer, Account: "OSAPI", Logger: slog.New(slog.NewTextHandler(logs, nil)),
-			Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
-				return natscallout.Decision{}, natscallout.ErrRefused
+						return natscallout.Decision{}, errors.New("no bucket")
+					},
+				}
 			},
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		handlers := make(chan nats.MsgHandler, 1)
-		go func() {
-			_ = svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
-				handlers <- h
+			validateFunc: func(handlers <-chan nats.MsgHandler, cancel context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
+				handler := <-handlers
+				handler(&nats.Msg{Data: request(s)})
+				<-calls
+				cancel()
+				handler(&nats.Msg{Data: request(s)})
+				close(release)
+				// The second request is not decided after ctx ended.
+				s.Never(
+					func() bool { return len(calls) > 0 },
+					100*time.Millisecond,
+					10*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when an answer cannot be sent it is logged",
+			service: func(logs *lockedBuffer) natscallout.Service {
+				return natscallout.Service{
+					Issuer:  s.issuer,
+					Account: "OSAPI",
+					Logger:  slog.New(slog.NewTextHandler(logs, nil)),
+					Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+						return natscallout.Decision{}, natscallout.ErrRefused
+					},
+				}
+			},
+			validateFunc: func(handlers <-chan nats.MsgHandler, _ context.CancelFunc, _ <-chan error, logs *lockedBuffer) {
+				handler := <-handlers
+				// A message with no subscription has nowhere to send the
+				// answer.
+				handler(&nats.Msg{Data: request(s)})
+				s.Eventually(func() bool {
+					return strings.Contains(logs.String(),
+						"could not send the answer to an authorization request")
+				}, 2*time.Second, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a request is not one it is logged and has no answer",
+			service: func(logs *lockedBuffer) natscallout.Service {
+				return natscallout.Service{
+					Issuer: s.issuer, Logger: slog.New(slog.NewTextHandler(logs, nil)),
+				}
+			},
+			validateFunc: func(handlers <-chan nats.MsgHandler, cancel context.CancelFunc, done <-chan error, logs *lockedBuffer) {
+				handler := <-handlers
+				// The answer runs in its own goroutine: wait for its log
+				// line, so that the test does not end before the answer
+				// runs.
+				handler(&nats.Msg{Data: []byte("not a request")})
+				s.Eventually(func() bool {
+					return strings.Contains(
+						logs.String(),
+						"could not answer an authorization request",
+					)
+				}, 2*time.Second, 10*time.Millisecond)
+				s.NotContains(logs.String(), "could not send the answer")
+				cancel()
+				s.NoError(<-done)
+			},
+		},
+	}
 
-				return &nats.Subscription{}, nil
-			})
-		}()
-		handler := <-handlers
-		// A message with no subscription has nowhere to send the answer.
-		handler(&nats.Msg{Data: request(s)})
-		s.Eventually(func() bool {
-			return strings.Contains(logs.String(),
-				"could not send the answer to an authorization request")
-		}, 2*time.Second, 10*time.Millisecond)
-	})
-	s.Run("a request that is not one is logged, and has no answer", func() {
-		logs := &lockedBuffer{}
-		svc := natscallout.Service{
-			Issuer: s.issuer, Logger: slog.New(slog.NewTextHandler(logs, nil)),
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		handlers := make(chan nats.MsgHandler, 1)
-		done := make(chan error, 1)
-		go func() {
-			done <- svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
-				handlers <- h
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+			logs := &lockedBuffer{}
+			svc := tt.service(logs)
+			ctx, cancel := context.WithCancel(context.Background())
+			s.T().Cleanup(cancel)
+			handlers := make(chan nats.MsgHandler, 1)
+			done := make(chan error, 1)
+			go func() {
+				done <- svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
+					if tt.subscribeErr != nil {
+						return nil, tt.subscribeErr
+					}
+					handlers <- h
 
-				return &nats.Subscription{}, nil
-			})
-		}()
-		handler := <-handlers
-		// The answer runs in its own goroutine: wait for its log line, so
-		// that the test does not end before the answer runs.
-		handler(&nats.Msg{Data: []byte("not a request")})
-		s.Eventually(func() bool {
-			return strings.Contains(logs.String(), "could not answer an authorization request")
-		}, 2*time.Second, 10*time.Millisecond)
-		s.NotContains(logs.String(), "could not send the answer")
-		cancel()
-		s.NoError(<-done)
-	})
+					return &nats.Subscription{}, nil
+				})
+			}()
+
+			tt.validateFunc(handlers, cancel, done, logs)
+		})
+	}
 }

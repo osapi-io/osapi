@@ -43,9 +43,12 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	diskProv "github.com/osapi-io/osapi/internal/provider/node/disk"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
 	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
+	loadProv "github.com/osapi-io/osapi/internal/provider/node/load"
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
+	memProv "github.com/osapi-io/osapi/internal/provider/node/memory"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -128,6 +131,24 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 		s.T().Cleanup(func() { agent.SetAgentPKIManager(s.testAgent, nil) })
 
 		return m
+	}
+	// withSources gives the agent the condition providers and CPU count
+	// for the row, with no condition holding, and puts the defaults back
+	// after it.
+	withSources := func(
+		mem *memoryMocks.MockProvider,
+		ld *loadMocks.MockProvider,
+		dk *diskMocks.MockProvider,
+	) {
+		defMem := agent.ExportGetMemProvider(s.testAgent)
+		defLoad := agent.ExportGetLoadProvider(s.testAgent)
+		defDisk := agent.ExportGetDiskProvider(s.testAgent)
+		agent.SetAgentConditionSources(s.testAgent, mem, ld, dk, 2)
+		agent.ResetAgentConditions(s.testAgent, true)
+		s.T().Cleanup(func() {
+			agent.SetAgentConditionSources(s.testAgent, defMem, defLoad, defDisk, 0)
+			agent.ResetAgentConditions(s.testAgent, false)
+		})
 	}
 	// pkiOf is the PKI manager that the row gave the agent.
 	var pkiOf *pki.Manager
@@ -268,6 +289,123 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.Require().Len(regs, 2)
 				s.Equal([]string{"chronyc"}, regs[0].MissingPrograms)
 				s.Empty(regs[1].MissingPrograms)
+			},
+		},
+		{
+			name: "when memory, load and a disk are above their limits each condition says why",
+			setup: func() {
+				mem := memoryMocks.NewMockProvider(s.mockCtrl)
+				mem.EXPECT().GetStats(gomock.Any()).
+					Return(&memProv.Result{Total: 100 << 30, Available: 5 << 30}, nil)
+				ld := loadMocks.NewMockProvider(s.mockCtrl)
+				ld.EXPECT().GetAverageStats(gomock.Any()).
+					Return(&loadProv.Result{Load1: 9}, nil)
+				dk := diskMocks.NewMockProvider(s.mockCtrl)
+				dk.EXPECT().GetLocalUsageStats(gomock.Any()).Return([]diskProv.Result{
+					{Name: "/empty"},
+					{Name: "/", Total: 100 << 30, Used: 95 << 30},
+				}, nil)
+				withSources(mem, ld, dk)
+				// A condition that turns true starts an event of the timeline.
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				cfg := agent.GetAgentAppConfig(s.testAgent)
+				s.T().Cleanup(func() { agent.SetAgentAppConfig(s.testAgent, cfg) })
+				with := cfg
+				with.Agent.Conditions = config.AgentConditions{
+					MemoryPressureThreshold: 90,
+					HighLoadMultiplier:      2,
+					DiskPressureThreshold:   90,
+				}
+				agent.SetAgentAppConfig(s.testAgent, with)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.True(byType[types.ConditionMemoryPressure].Status)
+				s.Equal(
+					"memory 95% used (95.0/100.0 GB)",
+					byType[types.ConditionMemoryPressure].Reason,
+				)
+				s.True(byType[types.ConditionHighLoad].Status)
+				s.Equal(
+					"load 9.00, threshold 4.00 for 2 CPUs",
+					byType[types.ConditionHighLoad].Reason,
+				)
+				s.True(byType[types.ConditionDiskPressure].Status)
+				s.Equal("/ 95% used (95.0/100.0 GB)", byType[types.ConditionDiskPressure].Reason)
+			},
+		},
+		{
+			// A condition holds only above its limit.
+			name: "when memory, load and a disk are at their limits no condition holds",
+			setup: func() {
+				mem := memoryMocks.NewMockProvider(s.mockCtrl)
+				mem.EXPECT().GetStats(gomock.Any()).
+					Return(&memProv.Result{Total: 100 << 30, Available: 10 << 30}, nil)
+				ld := loadMocks.NewMockProvider(s.mockCtrl)
+				ld.EXPECT().GetAverageStats(gomock.Any()).
+					Return(&loadProv.Result{Load1: 4}, nil)
+				dk := diskMocks.NewMockProvider(s.mockCtrl)
+				dk.EXPECT().GetLocalUsageStats(gomock.Any()).Return([]diskProv.Result{
+					{Name: "/", Total: 100 << 30, Used: 90 << 30},
+				}, nil)
+				withSources(mem, ld, dk)
+				cfg := agent.GetAgentAppConfig(s.testAgent)
+				s.T().Cleanup(func() { agent.SetAgentAppConfig(s.testAgent, cfg) })
+				with := cfg
+				with.Agent.Conditions = config.AgentConditions{
+					MemoryPressureThreshold: 90,
+					HighLoadMultiplier:      2,
+					DiskPressureThreshold:   90,
+				}
+				agent.SetAgentAppConfig(s.testAgent, with)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.Contains(byType, types.ConditionMemoryPressure)
+				s.Contains(byType, types.ConditionHighLoad)
+				s.Contains(byType, types.ConditionDiskPressure)
+				s.False(byType[types.ConditionMemoryPressure].Status)
+				s.False(byType[types.ConditionHighLoad].Status)
+				s.False(byType[types.ConditionDiskPressure].Status)
+			},
+		},
+		{
+			name: "when memory, load and the disks cannot be read each condition is false",
+			setup: func() {
+				mem := memoryMocks.NewMockProvider(s.mockCtrl)
+				mem.EXPECT().GetStats(gomock.Any()).Return(nil, errors.New("no memory"))
+				ld := loadMocks.NewMockProvider(s.mockCtrl)
+				ld.EXPECT().GetAverageStats(gomock.Any()).Return(nil, errors.New("no load"))
+				dk := diskMocks.NewMockProvider(s.mockCtrl)
+				dk.EXPECT().GetLocalUsageStats(gomock.Any()).Return(nil, errors.New("no disks"))
+				withSources(mem, ld, dk)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				for _, c := range regs[0].Conditions {
+					switch c.Type {
+					case types.ConditionMemoryPressure,
+						types.ConditionHighLoad,
+						types.ConditionDiskPressure:
+						s.False(c.Status)
+						s.Empty(c.Reason)
+						s.False(c.LastTransitionTime.IsZero())
+					}
+				}
 			},
 		},
 		{
