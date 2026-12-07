@@ -627,15 +627,15 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
 
 ### Test file conventions
 
-- Public tests: `*_public_test.go`, in the `_test` package of the package. They
-  test the exported API. Write this type of test first.
-- Internal tests: `*_test.go`, in the same package. Use them only for what the
+- Public tests: `*_public_test.go`, in package `<name>_test`. They test the
+  exported API. Write this type of test first.
+- Internal tests: `*_test.go`, in package `<name>`. Use them only for what the
   exported API cannot reach.
+- A test in package `<name>_test` has a name that ends in `_public_test.go`. A
+  `*_test.go` file is always an internal test.
 - Suite names: `*_public_test.go` has `{Name}PublicTestSuite`, and `*_test.go`
   has `{Name}TestSuite`.
 - Use `testify/suite` with table-driven cases.
-- Write one suite method for each function under test. Success, errors and edge
-  cases are rows in one table, not different methods.
 - Do not write a custom assertion message. Write `s.Equal(want, got)`, not
   `s.Equal(want, got, "expected equal")`. The name of the row tells what failed.
 - Each row can fail, and it tests what its name says. A row whose check passes
@@ -644,6 +644,8 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
   `192.0.2.0/24`, `2001:db8::/32`, and users such as `alice`. Do not copy a
   value from a real host, such as its hostname, its address, its users or the
   names of its applications. The repository is public.
+- Write one suite method for each function under test. Success, errors and edge
+  cases are rows in one table, not different methods.
 - `export_test.go` gives external tests access to unexported symbols, through an
   alias or a setter. Do not use an alias to test again what the test of the
   caller already reaches. Use it for a helper that has its own contract.
