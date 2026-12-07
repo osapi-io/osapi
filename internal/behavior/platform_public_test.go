@@ -40,7 +40,7 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 		declared behavior.PlatformName
 		platform behavior.PlatformName
 		host     any
-		build    func(host.Host) (fakeProvider, error)
+		build    func(host.Host) (testProvider, error)
 		want     any
 		wantErr  string
 	}{
@@ -49,34 +49,34 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			declared: "linux",
 			platform: "rocky",
 			host:     host.Host{Hostname: "web-01"},
-			build: func(h host.Host) (fakeProvider, error) {
-				return fakeProvider{prefix: h.Hostname}, nil
+			build: func(h host.Host) (testProvider, error) {
+				return testProvider{prefix: h.Hostname}, nil
 			},
-			want: fakeProvider{prefix: "web-01"},
+			want: testProvider{prefix: "web-01"},
 		},
 		{
 			name:     "when the platform is declared, its builder gets the host",
 			platform: "debian",
 			host:     host.Host{Hostname: "web-01"},
-			build: func(h host.Host) (fakeProvider, error) {
-				return fakeProvider{prefix: h.Hostname}, nil
+			build: func(h host.Host) (testProvider, error) {
+				return testProvider{prefix: h.Hostname}, nil
 			},
-			want: fakeProvider{prefix: "web-01"},
+			want: testProvider{prefix: "web-01"},
 		},
 		{
 			name:     "when the platform is not declared",
 			platform: "fedora",
 			host:     host.Host{},
-			build: func(host.Host) (fakeProvider, error) {
-				return fakeProvider{}, nil
+			build: func(host.Host) (testProvider, error) {
+				return testProvider{}, nil
 			},
 		},
 		{
 			name:     "when the builder fails",
 			platform: "debian",
 			host:     host.Host{},
-			build: func(host.Host) (fakeProvider, error) {
-				return fakeProvider{}, errors.New("no socket")
+			build: func(host.Host) (testProvider, error) {
+				return testProvider{}, errors.New("no socket")
 			},
 			wantErr: "sysctl provider on debian: no socket",
 		},
@@ -84,8 +84,8 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			name:     "when the host is not the type the builder takes",
 			platform: "debian",
 			host:     "not a host",
-			build: func(host.Host) (fakeProvider, error) {
-				return fakeProvider{}, nil
+			build: func(host.Host) (testProvider, error) {
+				return testProvider{}, nil
 			},
 			wantErr: "the builder takes a host.Host, not a string",
 		},
@@ -117,7 +117,7 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 // TestProviderPrefersOwnPlatform: a distribution with a provider of its own
 // gets it, not the linux one.
 func (s *PlatformPublicTestSuite) TestExampleRunsOn() {
-	provider := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	provider := func(host.Host) (testProvider, error) { return testProvider{}, nil }
 	both := []behavior.Option{
 		behavior.Platform(behavior.PlatformDebian, provider),
 		behavior.Platform(behavior.PlatformLinux, provider),
@@ -184,24 +184,24 @@ func (s *PlatformPublicTestSuite) TestProviderPrefersOwnPlatform() {
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
-		want     fakeProvider
+		want     testProvider
 	}{
-		{name: "when the host is debian", platform: "debian", want: fakeProvider{prefix: "debian"}},
+		{name: "when the host is debian", platform: "debian", want: testProvider{prefix: "debian"}},
 		{
 			name:     "when the host is another distribution",
 			platform: "fedora",
-			want:     fakeProvider{prefix: "linux"},
+			want:     testProvider{prefix: "linux"},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
-				behavior.Platform("linux", func(host.Host) (fakeProvider, error) {
-					return fakeProvider{prefix: "linux"}, nil
+				behavior.Platform("linux", func(host.Host) (testProvider, error) {
+					return testProvider{prefix: "linux"}, nil
 				}),
-				behavior.Platform("debian", func(host.Host) (fakeProvider, error) {
-					return fakeProvider{prefix: "debian"}, nil
+				behavior.Platform("debian", func(host.Host) (testProvider, error) {
+					return testProvider{prefix: "debian"}, nil
 				}),
 			)
 
@@ -214,7 +214,7 @@ func (s *PlatformPublicTestSuite) TestProviderPrefersOwnPlatform() {
 }
 
 func (s *PlatformPublicTestSuite) TestOn() {
-	linux := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	linux := func(host.Host) (testProvider, error) { return testProvider{}, nil }
 	tests := []struct {
 		name       string
 		on         []behavior.PlatformName
@@ -280,7 +280,7 @@ func (s *PlatformPublicTestSuite) TestOn() {
 // provider holds only on the hosts that provider serves, so a Debian host
 // with its own provider does not need the dnf of the linux one.
 func (s *PlatformPublicTestSuite) TestPrograms() {
-	newP := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	newP := func(host.Host) (testProvider, error) { return testProvider{}, nil }
 	hostname := behavior.Define(
 		"hostname",
 		"Hostname",
@@ -374,7 +374,7 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 // that its platform's provider serves, and linux does not hold on debian when
 // debian has its own provider.
 func (s *PlatformPublicTestSuite) TestProviderSudo() {
-	linux := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	linux := func(host.Host) (testProvider, error) { return testProvider{}, nil }
 	b := behavior.Define("certificate", "CAs", behavior.Node,
 		behavior.Platform(behavior.PlatformDebian, linux),
 		behavior.Platform(behavior.PlatformLinux, linux),

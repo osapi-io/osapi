@@ -94,15 +94,15 @@ type okOutput struct {
 	Key string `json:"key" doc:"The key"`
 }
 
-func readOptionalKey(context.Context, fakeProvider, optionalKeyIn) (okOutput, error) {
+func readOptionalKey(context.Context, testProvider, optionalKeyIn) (okOutput, error) {
 	return okOutput{}, nil
 }
 
-func readBadInput(context.Context, fakeProvider, badInput) (okOutput, error) {
+func readBadInput(context.Context, testProvider, badInput) (okOutput, error) {
 	return okOutput{}, nil
 }
 
-func readBadOutput(context.Context, fakeProvider, optionalKeyIn) (badOutput, error) {
+func readBadOutput(context.Context, testProvider, optionalKeyIn) (badOutput, error) {
 	return badOutput{}, nil
 }
 
@@ -187,7 +187,7 @@ func (s *RulePublicTestSuite) TestSchemaNames() {
 			"x",
 			behavior.Node,
 			onLinux,
-			behavior.Read("get", func(context.Context, fakeProvider, optionalKeyIn) (okOutput, error) {
+			behavior.Read("get", func(context.Context, testProvider, optionalKeyIn) (okOutput, error) {
 				return okOutput{}, nil
 			}).
 				Describe("Get"),

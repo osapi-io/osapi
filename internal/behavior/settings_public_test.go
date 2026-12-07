@@ -80,18 +80,18 @@ func (s *SettingsPublicTestSuite) TestCurrentSettings() {
 	}{
 		{
 			name: "when the config has not been read, the declared defaults",
-			b:    behavior.Define("sysctl", "x", behavior.Config(fakeProvider{prefix: "default"})),
-			want: fakeProvider{prefix: "default"},
+			b:    behavior.Define("sysctl", "x", behavior.Config(testProvider{prefix: "default"})),
+			want: testProvider{prefix: "default"},
 		},
 		{
 			name: "when the config has been read, the decoded settings",
 			b: behavior.Define(
 				"sysctl",
 				"x",
-				behavior.Config(fakeProvider{prefix: "default"}),
+				behavior.Config(testProvider{prefix: "default"}),
 			),
-			decoded: fakeProvider{prefix: "decoded"},
-			want:    fakeProvider{prefix: "decoded"},
+			decoded: testProvider{prefix: "decoded"},
+			want:    testProvider{prefix: "decoded"},
 		},
 		{
 			name: "when no settings are declared",

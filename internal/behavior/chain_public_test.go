@@ -46,7 +46,7 @@ func (s *ChainPublicTestSuite) TestRecord() {
 	s.Run("a call under Record adds its step, with its input and output", func() {
 		root := &behavior.Step{Behavior: "other", Method: "create"}
 		out, err := behavior.Call(behavior.Record(context.Background(), root), b, get,
-			fakeProvider{prefix: "v-"}, getIn{Key: "k"})
+			testProvider{prefix: "v-"}, getIn{Key: "k"})
 		s.Require().NoError(err)
 		s.Require().Len(root.Steps, 1)
 		s.Equal("sysctl", root.Steps[0].Behavior)
@@ -59,7 +59,7 @@ func (s *ChainPublicTestSuite) TestRecord() {
 	s.Run("a failed call records its error, and no output", func() {
 		root := &behavior.Step{}
 		_, err := behavior.Call(behavior.Record(context.Background(), root), b, get,
-			fakeProvider{}, getIn{Key: "boom"})
+			testProvider{}, getIn{Key: "boom"})
 		s.Require().Error(err)
 		s.Equal("boom", root.Steps[0].Error)
 		s.Nil(root.Steps[0].Output)
@@ -68,9 +68,9 @@ func (s *ChainPublicTestSuite) TestRecord() {
 	s.Run("Wire gives the calls as a job's response carries them", func() {
 		root := &behavior.Step{}
 		ctx := behavior.Record(context.Background(), root)
-		_, err := behavior.Call(ctx, b, get, fakeProvider{prefix: "v-"}, getIn{Key: "k"})
+		_, err := behavior.Call(ctx, b, get, testProvider{prefix: "v-"}, getIn{Key: "k"})
 		s.Require().NoError(err)
-		_, err = behavior.Call(ctx, b, get, fakeProvider{}, getIn{Key: "boom"})
+		_, err = behavior.Call(ctx, b, get, testProvider{}, getIn{Key: "boom"})
 		s.Require().Error(err)
 		root.Steps[0].Steps = []*behavior.Step{
 			{Behavior: "inner", Method: "update", Output: result{Changed: true}},
@@ -97,7 +97,7 @@ func (s *ChainPublicTestSuite) TestRecord() {
 	})
 
 	s.Run("a call without Record records nothing", func() {
-		_, err := behavior.Call(context.Background(), b, get, fakeProvider{}, getIn{Key: "k"})
+		_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{Key: "k"})
 		s.NoError(err)
 	})
 
@@ -106,7 +106,7 @@ func (s *ChainPublicTestSuite) TestRecord() {
 		ctx := behavior.Record(context.Background(), root)
 		var wg sync.WaitGroup
 		for range 20 {
-			wg.Go(func() { _, _ = behavior.Call(ctx, b, get, fakeProvider{}, getIn{Key: "k"}) })
+			wg.Go(func() { _, _ = behavior.Call(ctx, b, get, testProvider{}, getIn{Key: "k"}) })
 		}
 		wg.Wait()
 		s.Len(root.Steps, 20)
