@@ -163,28 +163,16 @@ func certNames(
 	return err == nil && c.VerifyHostname(host) == nil
 }
 
-// MakeSelfSigned makes a self-signed certificate at certFile and keyFile,
-// with the key in mode, as WithSelfSigned makes one with no URLs, such as
-// the next certificate of a rotation, beside the current one.
-func MakeSelfSigned(
-	certFile string,
-	keyFile string,
-	mode os.FileMode,
-) error {
-	return writeSelfSigned(certFile, keyFile, mode, nil)
-}
-
-// writeSelfSigned makes an ECDSA P-256 certificate for this host, localhost
-// and the hosts of urls, and writes it and its key.
-func writeSelfSigned(
-	certFile string,
-	keyFile string,
-	mode os.FileMode,
+// newSelfSigned makes an ECDSA P-256 certificate for this host, localhost
+// and the hosts of urls, and its key, in PEM. name names the certificate in
+// an error.
+func newSelfSigned(
+	name string,
 	urls []string,
-) error {
+) ([]byte, []byte, error) {
 	key, err := generateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		return fmt.Errorf("make the key of %s: %w", certFile, err)
+		return nil, nil, fmt.Errorf("make the key of %s: %w", name, err)
 	}
 	// A host with no name has the loopback names only.
 	host, _ := SelfSignedHostname()
@@ -218,27 +206,43 @@ func writeSelfSigned(
 	}
 	der, err := createCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
 	if err != nil {
-		return fmt.Errorf("make %s: %w", certFile, err)
+		return nil, nil, fmt.Errorf("make %s: %w", name, err)
 	}
 	keyDER, err := marshalPKCS8(key)
 	if err != nil {
-		return fmt.Errorf("encode the key of %s: %w", certFile, err)
+		return nil, nil, fmt.Errorf("encode the key of %s: %w", name, err)
+	}
+
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), nil
+}
+
+// NewSelfSigned is a new self-signed certificate and its key, in PEM, as
+// WithSelfSigned makes one with no URLs, such as the next certificate of a
+// rotation, which the caller writes.
+func NewSelfSigned() ([]byte, []byte, error) {
+	return newSelfSigned("the self-signed certificate", nil)
+}
+
+// writeSelfSigned makes the certificate of newSelfSigned, and writes it to
+// certFile and its key to keyFile, with mode.
+func writeSelfSigned(
+	certFile string,
+	keyFile string,
+	mode os.FileMode,
+	urls []string,
+) error {
+	cert, key, err := newSelfSigned(certFile, urls)
+	if err != nil {
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(certFile), 0o700); err != nil {
 		return fmt.Errorf("make the key directory: %w", err)
 	}
-	if err := SelfSignedWrite(
-		keyFile,
-		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
-		mode,
-	); err != nil {
+	if err := SelfSignedWrite(keyFile, key, mode); err != nil {
 		return fmt.Errorf("write the key of %s: %w", certFile, err)
 	}
-	if err := SelfSignedWrite(
-		certFile,
-		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		0o644,
-	); err != nil {
+	if err := SelfSignedWrite(certFile, cert, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", certFile, err)
 	}
 
