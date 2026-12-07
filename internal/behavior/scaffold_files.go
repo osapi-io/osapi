@@ -23,6 +23,7 @@ package behavior
 import (
 	"bytes"
 	"fmt"
+	stdpath "path"
 	"slices"
 	"strings"
 	"time"
@@ -552,12 +553,21 @@ func (sc scaffold) linuxFile() *jen.File {
 				Call(d().Dot("path")),
 			jen.Err().Op("==").Nil().Op("&&").String().Call(jen.Id("current")).Op("==").Id("value"),
 		).Block(jen.Return(jen.False(), jen.Nil())),
-		jen.Comment("A directory that cannot be made fails the write below, which reports it."),
-		jen.Id("_").Op("=").Add(d()).Dot("fs").Dot("MkdirAll").
-			Call(jen.Qual("path/filepath", "Dir").Call(d().Dot("path")), octal(0o755)),
+		jen.Id("dir").Op(":=").Qual("path/filepath", "Dir").Call(d().Dot("path")),
+		jen.If(
+			jen.Err().Op(":=").Add(d()).Dot("fs").Dot("MkdirAll").Call(jen.Id("dir"), octal(0o755)),
+			jen.Err().Op("!=").Nil(),
+		).Block(
+			jen.Return(jen.False(), jen.Qual("fmt", "Errorf").
+				Call(jen.Lit("make %s: %w"), jen.Id("dir"), jen.Err())),
+		),
+		jen.If(
+			jen.Err().Op(":=").Qual(atomicfilePath, "Write").Call(jen.Id("ctx"), d().Dot("fs"),
+				d().Dot("path"), jen.Index().Byte().Call(jen.Id("value")), octal(0o644)),
+			jen.Err().Op("!=").Nil(),
+		).Block(jen.Return(jen.False(), jen.Err())),
 		jen.Line(),
-		jen.Return(jen.True(), jen.Qual(atomicfilePath, "Write").Call(jen.Id("ctx"), d().Dot("fs"),
-			d().Dot("path"), jen.Index().Byte().Call(jen.Id("value")), octal(0o644))),
+		jen.Return(jen.True(), jen.Nil()),
 	)
 
 	return f
@@ -724,9 +734,14 @@ func (sc scaffold) methodsTestFile() *jen.File {
 
 func (sc scaffold) linuxTestFile() *jen.File {
 	f := sc.newTestFile()
+	f.ImportName(avfsPath, "avfs")
 	f.ImportName(memfsPath, "memfs")
 	f.ImportName(hostPath, "host")
 	const suite = "LinuxPublicTestSuite"
+	path := "/var/lib/osapi/agent/" + sc.name
+	fsCall := func(method string, args ...jen.Code) jen.Code {
+		return s("Require").Dot("NoError").Call(jen.Id("s").Dot("fs").Dot(method).Call(args...))
+	}
 	q := func(name string) *jen.Statement { return jen.Qual(sc.pkg(), name) }
 	bg := jen.Qual("context", "Background").Call()
 	provider := func() *jen.Statement { return jen.Id("s").Dot("provider") }
@@ -740,14 +755,15 @@ func (sc scaffold) linuxTestFile() *jen.File {
 	f.Type().Id(suite).Struct(
 		jen.Qual(suitePath, "Suite"),
 		jen.Line(),
+		jen.Id("fs").Qual(avfsPath, "VFS"),
 		jen.Id("provider").Add(q("Provider")),
 	)
 	f.Line()
 	hostFields := []jen.Code{
-		field("FS", jen.Qual(memfsPath, "New").Call()),
+		field("FS", jen.Id("s").Dot("fs")),
 		field(
 			"Settings",
-			q("Settings").Values(field("Path", jen.Lit("/var/lib/osapi/agent/"+sc.name))),
+			q("Settings").Values(field("Path", jen.Lit(path))),
 		),
 	}
 	if len(sc.requires) > 0 {
@@ -768,6 +784,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 			jen.Id("ctrl").Op(":=").Qual(gomockPath, "NewController").Call(s("T")))
 	}
 	suiteMethod(f, suite, "SetupSubTest", append(setup,
+		jen.Id("s").Dot("fs").Op("=").Qual(memfsPath, "New").Call(),
 		jen.List(jen.Id("p"), jen.Err()).Op(":=").Add(q("Behavior")).Dot("Provider").Call(
 			jen.Qual(behaviorPath, "PlatformLinux"),
 			jen.Qual(hostPath, "Host").Add(multi("{", "}", hostFields...)),
@@ -828,6 +845,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 				jen.Id("name").String(),
 				jen.Id("setup").Func().Params(),
 				jen.Id("wantChanged").Bool(),
+				jen.Id("wantErr").Bool(),
 			},
 			[]jen.Code{
 				field("name", jen.Lit("when the value is new, it is written")),
@@ -838,6 +856,31 @@ func (sc scaffold) linuxTestFile() *jen.File {
 				field("name", jen.Lit("when the file already holds the value, nothing changes")),
 				field("setup", setHello.Clone()),
 			},
+			[]jen.Code{
+				field(
+					"name",
+					jen.Lit(
+						"when the directory cannot be made, it is the error, and nothing changed",
+					),
+				),
+				field("setup", jen.Func().Params().Block(
+					fsCall("MkdirAll", jen.Lit(stdpath.Dir(stdpath.Dir(path))), octal(0o755)),
+					fsCall("WriteFile", jen.Lit(stdpath.Dir(path)), jen.Nil(), octal(0o644)),
+				)),
+				field("wantErr", jen.True()),
+			},
+			[]jen.Code{
+				field(
+					"name",
+					jen.Lit(
+						"when the file cannot be written, it is the error, and nothing changed",
+					),
+				),
+				field("setup", jen.Func().Params().Block(
+					fsCall("MkdirAll", jen.Lit(path), octal(0o755)),
+				)),
+				field("wantErr", jen.True()),
+			},
 		),
 		jen.Line(),
 		eachCase(
@@ -846,7 +889,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 			jen.List(jen.Id("changed"), jen.Err()).Op(":=").Add(provider()).Dot("Set").
 				Call(bg.Clone(), jen.Lit("hello")),
 			jen.Line(),
-			s("Require").Dot("NoError").Call(jen.Err()),
+			s("Equal", jen.Id("tc").Dot("wantErr"), jen.Err().Op("!=").Nil()),
 			s("Equal", jen.Id("tc").Dot("wantChanged"), jen.Id("changed")),
 		),
 	)
