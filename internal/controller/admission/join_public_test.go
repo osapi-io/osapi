@@ -27,68 +27,62 @@ import (
 	"errors"
 
 	"github.com/nats-io/nkeys"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
+	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// fakeTokens is a store of join tokens that admits one token. Release
-// records each ID that it gets back in released, and fails with releaseErr.
-type fakeTokens struct {
+// tokensOf is a store of join tokens for the tests. With calls nil it
+// admits one token, osapi_jt_t1.secret. With calls set it admits each token
+// whose ID is t1, and counts each use in calls. Release records each ID
+// that it gets back in released, and fails with releaseErr.
+type tokensOf struct {
 	err        error
 	released   *[]string
 	releaseErr error
+	calls      *int
 }
 
-func (f fakeTokens) Release(
-	_ context.Context,
-	id string,
-) error {
-	if f.released != nil {
-		*f.released = append(*f.released, id)
-	}
+// mock is a generated JoinTokens that answers as t says.
+func (t tokensOf) mock(
+	ctrl *gomock.Controller,
+) *admissionMocks.MockJoinTokens {
+	m := admissionMocks.NewMockJoinTokens(ctrl)
+	m.EXPECT().Release(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, id string) error {
+			if t.released != nil {
+				*t.released = append(*t.released, id)
+			}
 
-	return f.releaseErr
-}
+			return t.releaseErr
+		},
+	).AnyTimes()
+	m.EXPECT().Consume(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, token string) (jointoken.Token, error) {
+			if t.calls != nil {
+				*t.calls++
+				if id, ok := jointoken.ID(token); !ok || id != "t1" {
+					return jointoken.Token{}, jointoken.ErrInvalid
+				}
 
-func (f fakeTokens) Consume(
-	_ context.Context,
-	token string,
-) (jointoken.Token, error) {
-	if f.err != nil {
-		return jointoken.Token{}, f.err
-	}
-	if token != "osapi_jt_t1.secret" {
-		return jointoken.Token{}, jointoken.ErrInvalid
-	}
+				return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
+			}
+			if t.err != nil {
+				return jointoken.Token{}, t.err
+			}
+			if token != "osapi_jt_t1.secret" {
+				return jointoken.Token{}, jointoken.ErrInvalid
+			}
 
-	return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
-}
+			return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
+		},
+	).AnyTimes()
 
-// countingTokens admits each token whose ID is t1, and counts each use.
-type countingTokens struct {
-	calls *int
-}
-
-func (c countingTokens) Release(
-	_ context.Context,
-	_ string,
-) error {
-	return nil
-}
-
-func (c countingTokens) Consume(
-	_ context.Context,
-	token string,
-) (jointoken.Token, error) {
-	*c.calls++
-	if id, ok := jointoken.ID(token); !ok || id != "t1" {
-		return jointoken.Token{}, jointoken.ErrInvalid
-	}
-
-	return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
+	return m
 }
 
 // joinRequest is a join of m-1 with token, signed by its own key.
@@ -111,7 +105,7 @@ func joinRequest(
 
 func (s *StorePublicTestSuite) TestJoin() {
 	s.Run("when the token admits, the machine is admitted at once, with the token named", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		s.pending("m-1", "web-01")
 		s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
 		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
@@ -136,7 +130,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		"when the reply was lost, the same machine, key and token join again with no use",
 		func() {
 			calls := 0
-			s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+			s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
 			req := joinRequest("osapi_jt_t1.c2VjcmV0")
 
 			_, err := s.watcher.Join(context.Background(), req)
@@ -157,7 +151,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	)
 
 	s.Run("when the machine is admitted with a different key, the join is refused", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		first := joinRequest("osapi_jt_t1.secret")
 		_, err := s.watcher.Join(context.Background(), first)
 		s.Require().NoError(err)
@@ -177,7 +171,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		"when the machine is admitted with the same key, a join of a new token admits it",
 		func() {
 			calls := 0
-			s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+			s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
 			req := joinRequest("osapi_jt_t1.c2VjcmV0")
 			_, err := s.watcher.Join(context.Background(), req)
 			s.Require().NoError(err)
@@ -197,7 +191,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	)
 
 	s.Run("when the machine was deleted, a join with a new key admits it", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 		s.Require().NoError(err)
 		delete(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
@@ -209,7 +203,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when the request is not signed by its key, nothing is admitted", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		req := joinRequest("osapi_jt_t1.secret")
 		req.Hostname = "other"
 
@@ -220,7 +214,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when the encryption key is not a P-256 key, nothing is admitted", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 		req := pki.JoinRequest{
 			Token:         "osapi_jt_t1.secret",
@@ -238,7 +232,9 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when the token does not admit, its error comes back and nothing is admitted", func() {
-		s.watcher.SetJoinTokens(fakeTokens{err: jointoken.ErrExpired})
+		s.watcher.SetJoinTokens(
+			tokensOf{err: jointoken.ErrExpired}.mock(gomock.NewController(s.T())),
+		)
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
@@ -253,7 +249,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when a join through the API has no NATS user key, it records no NATS user", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 		req := pki.JoinRequest{
 			Token:         "osapi_jt_t1.secret",
@@ -275,7 +271,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 	s.Run("when the records cannot be read, the join fails and takes no use", func() {
 		calls := 0
-		s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+		s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
 		s.kv.failGet = "rejected."
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.c2VjcmV0"))
@@ -286,7 +282,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when the record cannot be written, it is the error", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		admission.SetMarshalFn(func(any) ([]byte, error) { return nil, errors.New("no marshal") })
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
@@ -296,7 +292,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 	s.Run("when the record cannot be stored, the token gets its use back", func() {
 		released := []string{}
-		s.watcher.SetJoinTokens(fakeTokens{released: &released})
+		s.watcher.SetJoinTokens(tokensOf{released: &released}.mock(gomock.NewController(s.T())))
 		s.kv.failPut = admission.AcceptedKVPrefix()
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
@@ -308,10 +304,10 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 	s.Run("when the use cannot be given back, the join is still the error", func() {
 		released := []string{}
-		s.watcher.SetJoinTokens(fakeTokens{
+		s.watcher.SetJoinTokens(tokensOf{
 			released:   &released,
 			releaseErr: errors.New("kv: down"),
-		})
+		}.mock(gomock.NewController(s.T())))
 		s.kv.failPut = admission.AcceptedKVPrefix()
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
@@ -321,7 +317,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	})
 
 	s.Run("when an old record cannot be cleared, the machine is still admitted", func() {
-		s.watcher.SetJoinTokens(fakeTokens{})
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
 		s.kv.failDelete = "revoked."
 

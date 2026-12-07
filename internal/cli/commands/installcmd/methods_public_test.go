@@ -48,8 +48,9 @@ func TestMethodsPublicTestSuite(
 	suite.Run(t, new(MethodsPublicTestSuite))
 }
 
-// fake is the host of a row.
-type fake struct {
+// hostOf is the host of a row: what each func of the Deps answers. It is
+// no double of an interface: Deps is a struct of funcs.
+type hostOf struct {
 	euid        int
 	binaryErr   error
 	providerErr error
@@ -60,7 +61,7 @@ type fake struct {
 // deps are the Deps of f with the provider p, and the join strings that
 // Join gave.
 func deps(
-	f fake,
+	f hostOf,
 	p install.Provider,
 ) installcmd.Deps {
 	return installcmd.Deps{
@@ -94,7 +95,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	}
 	tests := []struct {
 		name         string
-		fake         fake
+		host         hostOf
 		in           installcmd.InstallInput
 		setup        func(p *mocks.MockProvider)
 		validateFunc func(installcmd.InstallOutput, error)
@@ -131,7 +132,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "when the host has the config of the agent, it makes no join token",
-			fake: fake{agentConf: true, joinErr: errBoom},
+			host: hostOf{agentConf: true, joinErr: errBoom},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), servers).Return(install.Result{}, nil)
 				p.EXPECT().Install(gomock.Any(), gomock.Any()).
@@ -216,7 +217,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "when the join token cannot be made, it is the error",
-			fake: fake{joinErr: errBoom},
+			host: hostOf{joinErr: errBoom},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), servers).Return(install.Result{}, nil)
 			},
@@ -237,21 +238,21 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "when the user is not root, it is refused",
-			fake: fake{euid: 1000},
+			host: hostOf{euid: 1000},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
 				s.ErrorIs(err, installcmd.ErrNotRoot)
 			},
 		},
 		{
 			name: "when the platform has no install, it is refused",
-			fake: fake{providerErr: behavior.ErrUnsupported},
+			host: hostOf{providerErr: behavior.ErrUnsupported},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},
 		},
 		{
 			name: "when the binary cannot be found, it is an error",
-			fake: fake{binaryErr: errBoom},
+			host: hostOf{binaryErr: errBoom},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
 				s.ErrorIs(err, errBoom)
 				s.ErrorContains(err, "find this binary")
@@ -264,7 +265,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			if tc.setup != nil {
 				tc.setup(p)
 			}
-			out, err := installcmd.Install(context.Background(), deps(tc.fake, p), tc.in)
+			out, err := installcmd.Install(context.Background(), deps(tc.host, p), tc.in)
 			tc.validateFunc(out, err)
 		})
 	}
@@ -273,7 +274,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 func (s *MethodsPublicTestSuite) TestUninstall() {
 	tests := []struct {
 		name         string
-		fake         fake
+		host         hostOf
 		in           installcmd.UninstallInput
 		setup        func(p *mocks.MockProvider)
 		validateFunc func(installcmd.UninstallOutput, error)
@@ -306,7 +307,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		},
 		{
 			name: "when the user is not root, it is refused",
-			fake: fake{euid: 1000},
+			host: hostOf{euid: 1000},
 			validateFunc: func(_ installcmd.UninstallOutput, err error) {
 				s.ErrorIs(err, installcmd.ErrNotRoot)
 			},
@@ -318,7 +319,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			if tc.setup != nil {
 				tc.setup(p)
 			}
-			out, err := installcmd.Uninstall(context.Background(), deps(tc.fake, p), tc.in)
+			out, err := installcmd.Uninstall(context.Background(), deps(tc.host, p), tc.in)
 			tc.validateFunc(out, err)
 		})
 	}

@@ -388,7 +388,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 				)
 			}
 			log := &joinLog{}
-			w.SetAudit(log)
+			w.SetAudit(log.writer(gomock.NewController(s.T())))
 
 			admission.ExportHandleEnrollmentRequest(s.ctx, w, tc.msg)
 
@@ -430,7 +430,7 @@ func (s *WatcherPublicTestSuite) TestEnrollmentRequestRepeats() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			log := &joinLog{}
-			s.watcher.SetAudit(log)
+			s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 			defer s.watcher.SetAudit(nil)
 			// The machine is not admitted with a different key.
 			s.mockKV.EXPECT().
