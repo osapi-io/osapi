@@ -368,11 +368,30 @@ func (w *Watcher) admit(
 	if err := w.AcceptAgent(ctx, machineID); err != nil {
 		return err
 	}
-	for _, prefix := range []string{rejectedKVPrefix, revokedKVPrefix} {
-		_ = w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, prefix+machineID)
-	}
+	w.clearDecisions(ctx, machineID, rejectedKVPrefix, revokedKVPrefix)
 
 	return nil
+}
+
+// clearDecisions deletes the records of machineID under each prefix, after
+// an admit. The machine is admitted, so a delete that fails is not the error
+// of the admit. It is logged, because the old record stays in the bucket.
+func (w *Watcher) clearDecisions(
+	ctx context.Context,
+	machineID string,
+	prefixes ...string,
+) {
+	for _, prefix := range prefixes {
+		err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, prefix+machineID)
+		if err != nil {
+			w.logger.Warn(
+				"failed to clear an old admission record",
+				slog.String("machine_id", machineID),
+				slog.String("key", prefix+machineID),
+				slog.String("error", err.Error()),
+			)
+		}
+	}
 }
 
 // reject rejects the request and keeps a record of the decision.

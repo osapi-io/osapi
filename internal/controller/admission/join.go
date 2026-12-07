@@ -58,9 +58,11 @@ var ErrMachineAdmitted = errors.New("the machine is admitted with a different ke
 // take the name of a different one, also when that one is offline.
 var ErrHostnameHeld = errors.New("the hostname is the name of a different admitted machine")
 
-// JoinTokens takes a use of a join token: the store of join tokens.
+// JoinTokens takes a use of a join token, and gives it back: the store of
+// join tokens.
 type JoinTokens interface {
 	Consume(ctx context.Context, token string) (jointoken.Token, error)
+	Release(ctx context.Context, id string) error
 }
 
 // SetJoinTokens gives the watcher the store of join tokens, which Join takes
@@ -149,14 +151,23 @@ func (w *Watcher) join(
 		NATSUserKey:   req.NATSUserKey,
 	}
 	if err := w.recordAgentKey(ctx, pending, t.ID); err != nil {
+		// The machine is not admitted, so the token keeps its use, and the
+		// agent can join again with it.
+		if rerr := w.joinTokens.Release(ctx, t.ID); rerr != nil {
+			w.logger.Warn(
+				"failed to give back a use of the join token",
+				slog.String("machine_id", req.MachineID),
+				slog.String("join_token", t.ID),
+				slog.String("error", rerr.Error()),
+			)
+		}
+
 		return nil, nil, fmt.Errorf("admit %s: %w", req.MachineID, err)
 	}
 	w.indexNATSUserKey(ctx, req.NATSUserKey, req.MachineID)
 	// A join decides as admit does: an earlier request, rejection or
 	// revocation of the machine is cleared.
-	for _, prefix := range []string{kvPrefix, rejectedKVPrefix, revokedKVPrefix} {
-		_ = w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, prefix+req.MachineID)
-	}
+	w.clearDecisions(ctx, req.MachineID, kvPrefix, rejectedKVPrefix, revokedKVPrefix)
 	w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted by join token "+t.ID)
 	w.logger.Info(
 		"admitted agent by join token",
