@@ -173,9 +173,9 @@ func (d *linux) reload(
 // confdir makes chrony read confDir: it adds the confdir line to
 // chronyConf, the config of the RHEL family, when the first config of
 // chronyConfs that the host has does not read confDir, and it makes confDir
-// when the host does not have it. It reports whether it changed either. The stock config of openSUSE, in /usr/etc, reads
-// confDir already. osapi does not change a config under /usr, which a
-// package update replaces.
+// when the host does not have it. It reports whether it changed either.
+// The stock config of openSUSE, in /usr/etc, reads confDir already. osapi
+// does not change a config under /usr, which a package update replaces.
 func (d *linux) confdir(
 	ctx context.Context,
 ) (bool, error) {

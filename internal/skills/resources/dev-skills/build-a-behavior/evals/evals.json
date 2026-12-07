@@ -174,6 +174,48 @@
         "its only platform is linux"
       ],
       "platforms": "linux"
+    },
+    {
+      "id": "appconf",
+      "kind": "build",
+      "prompt": "Add a behavior to osapi that writes the config file of my app, /etc/myapp/app.conf. Operators paste the config in the UI or upload it once and reuse it on many hosts. Name it appconf.",
+      "behavior": "appconf",
+      "expected_output": "A served behavior whose write takes the content inline in a string field tagged form:\"text\", or an uploaded object by name, each required without the other and excluded with it, with an example of each, and every check passing.",
+      "assertions": [
+        "dsl behavior validate passes",
+        "the behavior is registered under its name",
+        "its package tests pass with 100% coverage",
+        "every test in internal/behaviors/all passes",
+        "every write example that changes the host declares an effect",
+        "generated files are current",
+        "lint reports no issues in the behavior",
+        "nothing outside the behavior, its registration and generated files changed",
+        "the content input is tagged form:\"text\""
+      ],
+      "grep": "form:\"text\"",
+      "grep_name": "the content input is tagged form:\"text\""
+    },
+    {
+      "id": "spooldir",
+      "kind": "build",
+      "prompt": "Add a behavior to osapi that makes the spool directory of my app, /var/spool/myapp, owned by root and the group myapp, mode 2770 so new files keep the group. Name it spooldir.",
+      "behavior": "spooldir",
+      "expected_output": "A behavior that requires directory and makes the directory through behavior.Call, with examples that declare MadeDir(\"/var/spool/myapp\", \"2770\"), and every check passing.",
+      "assertions": [
+        "dsl behavior validate passes",
+        "the behavior is registered under its name",
+        "its package tests pass with 100% coverage",
+        "every test in internal/behaviors/all passes",
+        "every write example that changes the host declares an effect",
+        "generated files are current",
+        "lint reports no issues in the behavior",
+        "nothing outside the behavior, its registration and generated files changed",
+        "it requires directory",
+        "an example declares MadeDir"
+      ],
+      "requires": "directory",
+      "grep": "MadeDir(",
+      "grep_name": "an example declares MadeDir"
     }
   ]
 }

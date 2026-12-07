@@ -67,6 +67,22 @@ each family. Use `.On(...)` with `.Limited("reason")` only when an open issue
 adds the other families, and name the issue in the reason. `.Limited` is in
 `docs/docs/sidebar/development/dsl/behavior.md`.
 
+## Files and directories
+
+A method that writes a whole file takes the content in one of two ways: inline
+in a string field tagged `form:"text"`, or as the name of an object from
+`osapi client file upload`. Give it both fields, each with `required_without`
+and `excluded_with` of the other, as `service create` does. An example of the
+object declares it with `behavior.Stored`.
+
+A behavior that makes a directory requires the `directory` behavior and calls it
+with `behavior.Call`. It does not make the directory itself. Each example that
+makes one declares it with `MadeDir("path", "2750")`: the path and the mode with
+four digits, the setgid bit included.
+
+`docs/docs/sidebar/development/dsl/behavior.md` has `form:"text"`, `Stored` and
+`MadeDir`.
+
 ## Types, not strings
 
 A value of a closed set has a type, never a string:
