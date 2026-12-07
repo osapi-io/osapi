@@ -60,25 +60,27 @@ func List(
 		return ListAuditResponse{TotalItems: total, Items: toEntries(entries)}, nil
 	}
 
-	// A filter reads the whole log, newest first, as an export does, and
-	// keeps the page of the entries that match. The store pages by
+	// A filter scans the whole log, newest first, to count the entries that
+	// match, and keeps only the ones of the page. The store pages by
 	// sequence, so it cannot skip the entries that do not match.
-	all, err := d.Store.ListAll(ctx)
+	matched := 0
+	page := make([]auditstore.Entry, 0, limit)
+	err := d.Store.Scan(ctx, func(e auditstore.Entry) bool {
+		if !in.matches(e) || !authtoken.Sees(ctx, target(e)) {
+			return true
+		}
+		if matched >= in.Offset && len(page) < limit {
+			page = append(page, e)
+		}
+		matched++
+
+		return true
+	})
 	if err != nil {
 		return ListAuditResponse{}, endpoint.Internal("failed to list audit entries", err)
 	}
-	matched := make([]auditstore.Entry, 0, len(all))
-	for _, e := range all {
-		if in.matches(e) && authtoken.Sees(ctx, target(e)) {
-			matched = append(matched, e)
-		}
-	}
-	page := []auditstore.Entry{}
-	if in.Offset < len(matched) {
-		page = matched[in.Offset:min(in.Offset+limit, len(matched))]
-	}
 
-	return ListAuditResponse{TotalItems: len(matched), Items: toEntries(page)}, nil
+	return ListAuditResponse{TotalItems: matched, Items: toEntries(page)}, nil
 }
 
 // filtered reports whether in sets a filter.
@@ -116,15 +118,16 @@ func Export(
 		return ListAuditResponse{}, notConfigured()
 	}
 
-	all, err := d.Store.ListAll(ctx)
-	if err != nil {
-		return ListAuditResponse{}, endpoint.Internal("failed to list all audit entries", err)
-	}
-	entries := make([]auditstore.Entry, 0, len(all))
-	for _, e := range all {
+	entries := []auditstore.Entry{}
+	err := d.Store.Scan(ctx, func(e auditstore.Entry) bool {
 		if authtoken.Sees(ctx, target(e)) {
 			entries = append(entries, e)
 		}
+
+		return true
+	})
+	if err != nil {
+		return ListAuditResponse{}, endpoint.Internal("failed to list all audit entries", err)
 	}
 
 	return ListAuditResponse{TotalItems: len(entries), Items: toEntries(entries)}, nil

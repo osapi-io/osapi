@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -167,31 +168,44 @@ func (s *StreamStore) list(
 	return entries, total, nil
 }
 
-// ListAll retrieves all audit entries without pagination, newest-first.
-func (s *StreamStore) listAll(
+// scan gives each entry of the stream to fn, newest first, until fn returns
+// false, and returns the number that it gave. It reads backward from the
+// last entry when it began, one page of readPage sequences at a time, so it
+// holds one page and not the log.
+func (s *StreamStore) scan(
 	ctx context.Context,
-) ([]Entry, error) {
+	fn func(Entry) bool,
+) (int, error) {
 	info, err := s.nc.StreamInfo(ctx, s.stream)
 	if err != nil {
-		return nil, fmt.Errorf("get stream info: %w", err)
+		return 0, fmt.Errorf("get stream info: %w", err)
+	}
+	if info.State.Msgs == 0 {
+		return 0, nil
 	}
 
-	total := int(info.State.Msgs)
-	if total == 0 {
-		return []Entry{}, nil
+	first, end := info.State.FirstSeq, info.State.LastSeq
+	given := 0
+	for {
+		from := first
+		if end-first >= readPage {
+			from = end - readPage + 1
+		}
+		page, err := s.read(ctx, from, end, int(end-from+1))
+		if err != nil {
+			return given, err
+		}
+		for _, e := range slices.Backward(page) {
+			given++
+			if !fn(e) {
+				return given, nil
+			}
+		}
+		if from == first {
+			return given, nil
+		}
+		end = from - 1
 	}
-
-	entries, err := s.read(ctx, info.State.FirstSeq, info.State.LastSeq, total)
-	if err != nil {
-		return nil, err
-	}
-
-	// Reverse for newest-first ordering.
-	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
-		entries[i], entries[j] = entries[j], entries[i]
-	}
-
-	return entries, nil
 }
 
 // read reads at most count entries of the stream, oldest first, from the
@@ -287,17 +301,17 @@ func (s *StreamStore) List(
 	return entries, total, opspan.End(span, err)
 }
 
-// ListAll returns every audit entry, for an export, in an audit.export span.
-func (s *StreamStore) ListAll(
+// Scan gives each audit entry to fn, newest first, until fn returns false,
+// in an audit.scan span.
+func (s *StreamStore) Scan(
 	ctx context.Context,
-) ([]Entry, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "audit.export")
-	entries, err := s.listAll(ctx)
-	if err == nil {
-		span.SetAttributes(attribute.Int("osapi.audit.count", len(entries)))
-	}
+	fn func(Entry) bool,
+) error {
+	ctx, span := opspan.Start(ctx, tracerName, "audit.scan")
+	given, err := s.scan(ctx, fn)
+	span.SetAttributes(attribute.Int("osapi.audit.count", given))
 
-	return entries, opspan.End(span, err)
+	return opspan.End(span, err)
 }
 
 // tracerName names the spans of the audit store in a trace.

@@ -175,8 +175,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				other := full
 				other.ID = "other"
-				s.store.EXPECT().ListAll(gomock.Any()).
-					Return([]auditstore.Entry{bare, full, other}, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{bare, full, other}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -197,8 +197,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 				otherPath.OperationID, otherPath.Path = "GetNodeHostname", "/api/node/web-01/hostname"
 				byPath := full
 				byPath.OperationID = ""
-				s.store.EXPECT().ListAll(gomock.Any()).
-					Return([]auditstore.Entry{full, otherUser, otherStatus, otherPath, byPath}, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{full, otherUser, otherStatus, otherPath, byPath}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -209,7 +209,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the offset is past the entries that match, the page is empty",
 			in:   audit.ListInput{Status: 500, Offset: 5},
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return([]auditstore.Entry{full}, nil)
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{full}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -220,7 +222,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when a filter is set and the store fails, the caller gets a message without the store's error",
 			in:   audit.ListInput{User: "x"},
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return(nil, errors.New("nats: timeout"))
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			validateFunc: func(_ audit.ListAuditResponse, err error) {
 				s.EqualError(err, "failed to list audit entries")
@@ -252,8 +256,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:    audit.ListInput{Limit: 1},
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).
-					Return([]auditstore.Entry{full, web, bare, all, short}, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{full, web, bare, all, short}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -267,8 +271,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:    audit.ListInput{Operation: "hostname"},
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).
-					Return([]auditstore.Entry{web, all, short}, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{web, all, short}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -297,7 +301,9 @@ func (s *MethodsPublicTestSuite) TestExport() {
 		{
 			name: "when the store has entries, it answers each and their count",
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return([]auditstore.Entry{full, bare}, nil)
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{full, bare}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -309,7 +315,7 @@ func (s *MethodsPublicTestSuite) TestExport() {
 		{
 			name: "when the store is empty, it answers an empty list",
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return(nil, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).DoAndReturn(scanOf(nil, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -327,7 +333,9 @@ func (s *MethodsPublicTestSuite) TestExport() {
 		{
 			name: "when the store fails, the caller gets a message without the store's error",
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return(nil, errors.New("nats: timeout"))
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			validateFunc: func(_ audit.ListAuditResponse, err error) {
 				s.EqualError(err, "failed to list all audit entries")
@@ -337,8 +345,8 @@ func (s *MethodsPublicTestSuite) TestExport() {
 			name:  "when the token is scoped, it answers only the entries in its scope",
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).
-					Return([]auditstore.Entry{full, web, bare, all, short}, nil)
+				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{full, web, bare, all, short}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
@@ -539,7 +547,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:  "/api/audit/export",
 			token: token("audit:read"),
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return([]auditstore.Entry{bare}, nil)
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{bare}, nil))
 			},
 			wantCode: http.StatusOK,
 		},
@@ -581,7 +591,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:  "/api/audit/export",
 			token: token("audit:read"),
 			setup: func() {
-				s.store.EXPECT().ListAll(gomock.Any()).Return(nil, errors.New("nats: timeout"))
+				s.store.EXPECT().
+					Scan(gomock.Any(), gomock.Any()).
+					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			wantCode: http.StatusInternalServerError,
 			wantBody: `{"error":"failed to list all audit entries","reason":"server_error"}`,
@@ -609,4 +621,19 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
+}
+
+// scanOf is a Scan of the store that gives each of entries, in order, then
+// returns err.
+func scanOf(
+	entries []auditstore.Entry,
+	err error,
+) func(context.Context, func(auditstore.Entry) bool) error {
+	return func(_ context.Context, fn func(auditstore.Entry) bool) error {
+		for _, e := range entries {
+			fn(e)
+		}
+
+		return err
+	}
 }

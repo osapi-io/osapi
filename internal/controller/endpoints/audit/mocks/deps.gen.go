@@ -72,17 +72,16 @@ func (mr *MockStoreMockRecorder) List(ctx, limit, offset any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockStore)(nil).List), ctx, limit, offset)
 }
 
-// ListAll mocks base method.
-func (m *MockStore) ListAll(ctx context.Context) ([]audit.Entry, error) {
+// Scan mocks base method.
+func (m *MockStore) Scan(ctx context.Context, fn func(audit.Entry) bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListAll", ctx)
-	ret0, _ := ret[0].([]audit.Entry)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "Scan", ctx, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// ListAll indicates an expected call of ListAll.
-func (mr *MockStoreMockRecorder) ListAll(ctx any) *gomock.Call {
+// Scan indicates an expected call of Scan.
+func (mr *MockStoreMockRecorder) Scan(ctx, fn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAll", reflect.TypeOf((*MockStore)(nil).ListAll), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Scan", reflect.TypeOf((*MockStore)(nil).Scan), ctx, fn)
 }
