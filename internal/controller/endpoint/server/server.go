@@ -227,9 +227,17 @@ func Serve[D, In, Out any](
 			return c.JSON(answer.Code, out)
 		}
 		if err != nil {
-			code, reason := status(s, g, m, err)
+			code, reason := status(s, g, m, c, err)
+			msg := err.Error()
+			var internal *endpoint.InternalError
+			if code == http.StatusInternalServerError && !errors.As(err, &internal) {
+				// An error that no rule maps is a failure of the controller,
+				// and its text can name a bucket or a URL of NATS. The log
+				// has it; the caller gets the request ID to find it.
+				msg = failed
+			}
 
-			return c.JSON(code, endpoint.ErrorResponse{Error: err.Error(), Reason: reason})
+			return c.JSON(code, endpoint.ErrorResponse{Error: msg, Reason: reason})
 		}
 
 		respspan.Handled(c)
@@ -249,12 +257,17 @@ func Serve[D, In, Out any](
 	}
 }
 
+// failed is the error of a 500 that is not an endpoint.Internal.
+const failed = "the controller failed: its log has the cause, under the X-Request-Id of the response"
+
 // status is the code and the reason that an error maps to, by errors.Is,
-// or 500, which is logged: it is a failure of the controller.
+// or 500, which is logged with the ID of the request: it is a failure of
+// the controller.
 func status(
 	s *Server,
 	g *endpoint.Group,
 	m *endpoint.Method,
+	c *echo.Context,
 	err error,
 ) (int, types.Reason) {
 	for _, e := range m.Mapped() {
@@ -270,6 +283,7 @@ func status(
 	s.logger.Error("endpoint failed",
 		slog.String("group", g.Name),
 		slog.String("method", m.Name),
+		slog.String("request_id", requestID(c)),
 		slog.String("error", cause))
 
 	return http.StatusInternalServerError, types.ReasonServerError
@@ -296,4 +310,12 @@ func field(
 	_ = json.Unmarshal(raw, &fields)
 
 	return fmt.Sprint(fields[name])
+}
+
+// requestID is the ID that the RequestID middleware gave the request, which
+// the response carries in X-Request-Id, or empty.
+func requestID(
+	c *echo.Context,
+) string {
+	return c.Response().Header().Get(echo.HeaderXRequestID)
 }
