@@ -1381,6 +1381,13 @@ func (s *Store) RunCheck(
 	if err := validJob(job); err != nil {
 		return err
 	}
+	// An output of an earlier check of job goes first: a check that fails
+	// before its command runs writes no output, and the agent would read
+	// the old one as the output of this check.
+	output := filepath.Join(CheckDir, job+checkOutput)
+	if err := s.fs.Remove(output); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the old check output: %w", err)
+	}
 	p := s.path(job, checkSuffix)
 	if _, err := s.fs.Lstat(p); errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("no pending check for job %s", job)
