@@ -217,11 +217,14 @@ func WriteReference(
 	return ReferenceOutput{Pages: len(pages)}, nil
 }
 
-// tableDirs are where pages that a person wrote have generated tables.
+// tableDirs are where pages that a person wrote have generated tables. The
+// generated pages of usage/cli have none, so only a page that a person wrote
+// there changes.
 var tableDirs = []string{
 	"docs/docs/sidebar/features",
 	"docs/docs/sidebar/operate",
 	"docs/docs/sidebar/architecture",
+	"docs/docs/sidebar/usage/cli",
 }
 
 // writeTables writes each generated table of the pages in tableDirs again,

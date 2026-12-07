@@ -356,6 +356,10 @@ func (s *MethodsPublicTestSuite) TestWriteReferenceTables() {
 	same := filepath.Join(features, "same.md")
 	s.Require().NoError(os.WriteFile(same, []byte("# Same\n"), 0o644))
 	s.Require().NoError(os.WriteFile(filepath.Join(features, "logo.svg"), []byte("TABLE"), 0o644))
+	usage := filepath.Join(root, "docs/docs/sidebar/usage/cli")
+	s.Require().NoError(os.MkdirAll(usage, 0o755))
+	output := filepath.Join(usage, "output.md")
+	s.Require().NoError(os.WriteFile(output, []byte("# Output\n\nTABLE\n"), 0o644))
 	none := func() ([]clidocs.Page, error) { return nil, nil }
 	var roots []string
 	tables := func(r string, page string) (string, error) {
@@ -374,7 +378,9 @@ func (s *MethodsPublicTestSuite) TestWriteReferenceTables() {
 	s.Equal("# Same\n", string(got), "a page with no table is as it was")
 	got, _ = os.ReadFile(filepath.Join(features, "logo.svg"))
 	s.Equal("TABLE", string(got), "only a markdown page is read")
-	s.Equal([]string{root, root}, roots, "the tables read from the root")
+	got, _ = os.ReadFile(output)
+	s.Equal("# Output\n\n| a | b |\n", string(got))
+	s.Equal([]string{root, root, root}, roots, "the tables read from the root")
 
 	_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 		Pages:  none,
