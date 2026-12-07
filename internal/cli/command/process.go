@@ -87,6 +87,9 @@ func Serve(
 	if m == nil {
 		return fmt.Errorf("the %s group has no method %s", g.Name, method)
 	}
+	if !m.process {
+		return fmt.Errorf("the method %s of the %s group is not a process", method, g.Name)
+	}
 	ctx := cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()
@@ -95,13 +98,20 @@ func Serve(
 	if err != nil {
 		return err
 	}
+	// osapi dsl command validate checks the Setup too; Serve does not
+	// call one of another type.
+	if p := handlerProblem(g, m); p != "" {
+		return fmt.Errorf("the process %s of the %s group: %s", method, g.Name, p)
+	}
 
 	results := reflect.ValueOf(m.handler).Call([]reflect.Value{reflect.ValueOf(ctx), d})
 	if err, _ := results[1].Interface().(error); err != nil {
 		return err
 	}
 
-	return run(ctx, results[0].Interface().(Running))
+	r, _ := results[0].Interface().(Running)
+
+	return run(ctx, r)
 }
 
 // run starts r's components, waits until ctx ends, and stops them. When a

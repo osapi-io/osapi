@@ -74,10 +74,12 @@ func (s *ProcessPublicTestSuite) component(
 
 func (s *ProcessPublicTestSuite) TestServe() {
 	tests := []struct {
-		name         string
-		setup        func(context.Context, localDeps) (command.Running, error)
-		method       string
-		uses         bool
+		name   string
+		setup  func(context.Context, localDeps) (command.Running, error)
+		method string
+		uses   bool
+		// extra is a second method of the group.
+		extra        *command.LocalMethod
 		validateFunc func(err error, setupCtx context.Context, p *seen, cleaned context.Context)
 	}{
 		{
@@ -117,6 +119,31 @@ func (s *ProcessPublicTestSuite) TestServe() {
 			},
 		},
 		{
+			name:   "when the method is not a process, it is an error, not a panic",
+			method: "get",
+			uses:   true,
+			extra: command.Method[struct{}, struct{}]("get").
+				Handle(func(context.Context, localDeps, struct{}) (struct{}, error) {
+					return struct{}{}, nil
+				}),
+			validateFunc: func(err error, _ context.Context, _ *seen, _ context.Context) {
+				s.ErrorContains(err, "method get of the zzproc group is not a process")
+			},
+		},
+		{
+			name:   "when the Setup returns another type, it is an error, not a panic",
+			method: "run",
+			uses:   true,
+			extra: command.Process("run").
+				Setup(func(context.Context, localDeps) (int, error) { return 1, nil }),
+			validateFunc: func(err error, _ context.Context, _ *seen, _ context.Context) {
+				s.ErrorContains(
+					err,
+					"the Setup is func(context.Context, command_test.localDeps) (int, error)",
+				)
+			},
+		},
+		{
 			name:   "when nothing gives the deps, it is an error",
 			method: "start",
 			validateFunc: func(err error, _ context.Context, _ *seen, _ context.Context) {
@@ -141,8 +168,14 @@ func (s *ProcessPublicTestSuite) TestServe() {
 					}, nil
 				}
 			}
-			g := command.Define("zzproc", "Process", command.Uses[localDeps](),
-				command.Process("start").Short("Start it").Setup(setup))
+			methods := []command.Option{
+				command.Uses[localDeps](),
+				command.Process("start").Short("Start it").Setup(setup),
+			}
+			if tc.extra != nil {
+				methods = append(methods, tc.extra)
+			}
+			g := command.Define("zzproc", "Process", methods...)
 			if tc.uses {
 				command.Provide(g, func() localDeps { return localDeps{} })
 			}

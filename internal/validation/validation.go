@@ -23,6 +23,7 @@ package validation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -575,12 +576,7 @@ func Struct(
 	ctx context.Context,
 	v any,
 ) (string, bool) {
-	if err := instance.StructCtx(ctx, v); err != nil {
-		validationErrors := err.(validator.ValidationErrors)
-		return formatErrors(ctx, validationErrors), false
-	}
-
-	return "", true
+	return result(ctx, instance.StructCtx(ctx, v))
 }
 
 // Var validates a single variable against a tag string and returns the error
@@ -591,12 +587,25 @@ func Var(
 	field any,
 	tag string,
 ) (string, bool) {
-	if err := instance.VarCtx(ctx, field, tag); err != nil {
-		validationErrors := err.(validator.ValidationErrors)
-		return formatErrors(ctx, validationErrors), false
+	return result(ctx, instance.VarCtx(ctx, field, tag))
+}
+
+// result is the message and the verdict of a check that returned err. An
+// error that is not the broken rules, such as the one for a nil input or
+// one that is not a struct, is a refusal with its own text.
+func result(
+	ctx context.Context,
+	err error,
+) (string, bool) {
+	if err == nil {
+		return "", true
+	}
+	var broken validator.ValidationErrors
+	if errors.As(err, &broken) {
+		return formatErrors(ctx, broken), false
 	}
 
-	return "", true
+	return err.Error(), false
 }
 
 // formatErrors builds the error string, appending a custom hint for known
