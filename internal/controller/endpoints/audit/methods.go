@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
@@ -65,7 +66,7 @@ func List(
 	// sequence, so it cannot skip the entries that do not match.
 	matched := 0
 	page := make([]auditstore.Entry, 0, limit)
-	err := d.Store.Scan(ctx, func(e auditstore.Entry) bool {
+	err := d.Store.Scan(ctx, 0, func(e auditstore.Entry) bool {
 		if !in.matches(e) || !authtoken.Sees(ctx, target(e)) {
 			return true
 		}
@@ -108,29 +109,51 @@ func (in ListInput) matches(
 	}
 }
 
-// Export is each entry of the audit log, without pages.
+// exportLimit is the size of a page of the export when the request names
+// none.
+const exportLimit = 1000
+
+// Export is one page of the audit log, newest first: the entries older
+// than in.After, at most in.Limit of them. Next is the cursor of the page
+// after it, empty on the last page. A page holds only in.Limit entries, so
+// an export of a large log does not hold all of it.
 func Export(
 	ctx context.Context,
 	d Deps,
-	_ ExportInput,
-) (ListAuditResponse, error) {
+	in ExportInput,
+) (ExportAuditResponse, error) {
 	if d.Store == nil {
-		return ListAuditResponse{}, notConfigured()
+		return ExportAuditResponse{}, notConfigured()
 	}
+	limit := in.Limit
+	if limit == 0 {
+		limit = exportLimit
+	}
+	// The input rule makes After a number of at most 20 digits.
+	after, _ := strconv.ParseUint(in.After, 10, 64)
 
-	entries := []auditstore.Entry{}
-	err := d.Store.Scan(ctx, func(e auditstore.Entry) bool {
-		if authtoken.Sees(ctx, target(e)) {
-			entries = append(entries, e)
+	entries := make([]auditstore.Entry, 0, limit)
+	next := ""
+	err := d.Store.Scan(ctx, after, func(e auditstore.Entry) bool {
+		if !authtoken.Sees(ctx, target(e)) {
+			return true
 		}
+		if len(entries) == limit {
+			// One more entry is in the log: the next page starts below
+			// the last entry of this page.
+			next = strconv.FormatUint(entries[len(entries)-1].Seq, 10)
+
+			return false
+		}
+		entries = append(entries, e)
 
 		return true
 	})
 	if err != nil {
-		return ListAuditResponse{}, endpoint.Internal("failed to list all audit entries", err)
+		return ExportAuditResponse{}, endpoint.Internal("failed to list all audit entries", err)
 	}
 
-	return ListAuditResponse{TotalItems: len(entries), Items: toEntries(entries)}, nil
+	return ExportAuditResponse{Items: toEntries(entries), Next: next}, nil
 }
 
 // Get is one entry of the audit log.

@@ -136,24 +136,31 @@ a rotation is `agent.key.rotate`.
 ## Viewing audit logs
 
 Query audit entries through the API or CLI. You can list recent entries
-(paginated), get a specific entry by ID, or export all entries. Refer to
-[CLI Reference](../../usage/cli/client/audit/audit.mdx) for usage and examples,
-or the [API Reference](/gen/api/audit-log-api-audit) for the REST endpoints.
+(paginated), get a specific entry by ID, or export all entries, a page at a
+time. Refer to [CLI Reference](../../usage/cli/client/audit/audit.mdx) for usage
+and examples, or the [API Reference](/gen/api/audit-log-api-audit) for the REST
+endpoints.
 
 ## Export
 
-Export gets all audit entries in one response, with no pages. Use it to keep
+Export gets each audit entry, newest first, one page at a time. Use it to keep
 entries for a long time. The audit entries in the NATS stream have a `max_age`
 that you can set (30 days by default). An export keeps them before they expire.
 
-Without `--json`, the command shows the entries as a table. To keep them, send
-the JSON to a file:
+The API gives a page of at most `limit` entries (1000 by default). The `next`
+field of a page is the `after` of the page that follows. On the last page,
+`next` is empty. The command reads each page until the last, and prints each
+page when it reads it. Thus an export of a large log does not keep all of the
+log in memory.
+
+Without `--json`, the command shows each page as a table. With `--json`, each
+page is one JSON document. To keep them, send the JSON to a file:
 
 ```bash
 osapi client audit export --json > audit.json
 
 # Count the entries
-jq '.items | length' audit.json
+jq -s 'map(.items | length) | add' audit.json
 
 # Find the entries of a user
 jq '.items[] | select(.user == "ops@example.com")' audit.json

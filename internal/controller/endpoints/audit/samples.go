@@ -75,5 +75,7 @@ var (
 		},
 	}
 
+	sampleExport = ExportAuditResponse{Items: sampleList.Items}
+
 	sampleGet = EntryResponse{Entry: sampleEntry}
 )

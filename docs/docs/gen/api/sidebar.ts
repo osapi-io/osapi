@@ -1364,7 +1364,7 @@ const sidebar: SidebarsConfig = {
             {
               type: "doc",
               id: "gen/api/get-audit-export",
-              label: "Export all audit log entries",
+              label: "Export the audit log, a page at a time",
               className: "api-method get",
               key: "audit-audit-log-api-audit-gen-api-get-audit-export",
             },

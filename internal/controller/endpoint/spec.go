@@ -174,6 +174,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindRefine,
+			Name: `.Pages("after", "next")`,
+			Does: "Makes the method answer a page at a time, by a cursor: after is a string query field of the input, and next is a string field of the output, empty on the last page. The command reads each page, with after set to the next of the page before, and prints each page as it reads it.",
+			When: "For a read of a whole log or list that can be too large for one answer, such as the export of the audit log. Validate checks the two fields.",
+		},
+		{
+			Kind: KindRefine,
 			Name: `.CommandSub("word")`,
 			Does: "Puts the CLI command under a word that is not a segment of the path: osapi client <group> <word> <method>. The word needs a SubDoc, as a Sub does.",
 			When: "When the command names a resource that the path does not, such as vault in osapi client secret vault list for GET /api/secret.",

@@ -39,8 +39,12 @@ type ListInput struct {
 	Status    int    `json:"status,omitempty"    in:"query" validate:"omitempty,min=100,max=599" doc:"Only the entries with this response status, such as 403."`
 }
 
-// ExportInput is the input of export, which has none.
-type ExportInput struct{}
+// ExportInput is a page of the export of the audit log: the entries older
+// than the cursor after, newest first.
+type ExportInput struct {
+	After string `json:"after,omitempty" in:"query" validate:"omitempty,max=20"         pattern:"^[0-9]*$" doc:"The next of the page before: the page has the entries after it. Empty for the first page."`
+	Limit int    `json:"limit,omitempty" in:"query" validate:"omitempty,min=1,max=1000"                    doc:"The most entries of the page."                                                             default:"1000"`
+}
 
 // GetInput names the audit entry to read.
 type GetInput struct {
@@ -52,6 +56,13 @@ type ListAuditResponse struct {
 	_          struct{} `title:"Audit entries"`
 	TotalItems int      `                      json:"total_items" doc:"Total number of audit entries."   example:"150"`
 	Items      []Entry  `                      json:"items"       doc:"The audit entries for this page."`
+}
+
+// ExportAuditResponse is a page of the export of the audit log.
+type ExportAuditResponse struct {
+	_     struct{} `title:"Audit export"`
+	Items []Entry  `                     json:"items"          doc:"The audit entries of this page, newest first."`
+	Next  string   `                     json:"next,omitempty" doc:"The after of the next page. Empty on the last page."`
 }
 
 // EntryResponse is one audit entry.

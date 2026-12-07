@@ -7,6 +7,8 @@
 import type {
   AuditEntryResponse,
   ErrorResponse,
+  ExportAuditResponse,
+  GetAuditExportParams,
   GetAuditLogsParams,
   ListAuditResponse
 } from '../schemas';
@@ -152,8 +154,13 @@ export const getAuditLogByID = async (id: string, options?: Parameters<typeof ap
 
 
 export type getAuditExportResponse200 = {
-  data: ListAuditResponse
+  data: ExportAuditResponse
   status: 200
+}
+
+export type getAuditExportResponse400 = {
+  data: ErrorResponse
+  status: 400
 }
 
 export type getAuditExportResponse401 = {
@@ -179,27 +186,34 @@ export type getAuditExportResponse503 = {
 export type getAuditExportResponseSuccess = (getAuditExportResponse200) & {
   headers: Headers;
 };
-export type getAuditExportResponseError = (getAuditExportResponse401 | getAuditExportResponse403 | getAuditExportResponse500 | getAuditExportResponse503) & {
+export type getAuditExportResponseError = (getAuditExportResponse400 | getAuditExportResponse401 | getAuditExportResponse403 | getAuditExportResponse500 | getAuditExportResponse503) & {
   headers: Headers;
 };
 
 export type getAuditExportResponse = (getAuditExportResponseSuccess | getAuditExportResponseError)
 
-export const getGetAuditExportUrl = () => {
+export const getGetAuditExportUrl = (params?: GetAuditExportParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/audit/export`
+  return stringifiedParams.length > 0 ? `/api/audit/export?${stringifiedParams}` : `/api/audit/export`
 }
 
 /**
- * Returns all audit log entries without pagination for export. A token with a target scope gets only the entries of requests to a target in its scope.
- * @summary Export all audit log entries
+ * Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope.
+ * @summary Export the audit log, a page at a time
  */
-export const getAuditExport = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getAuditExportResponse> => {
+export const getAuditExport = async (params?: GetAuditExportParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditExportResponse> => {
 
-  return apiFetch<getAuditExportResponse>(getGetAuditExportUrl(),
+  return apiFetch<getAuditExportResponse>(getGetAuditExportUrl(params),
   {
     ...options,
     method: 'GET'

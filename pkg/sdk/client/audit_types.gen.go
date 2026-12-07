@@ -91,6 +91,15 @@ type AuditEntryStepsItem struct {
 	Steps []types.Step `json:"steps"`
 }
 
+// ExportAuditResponse is the ExportAuditResponse of the spec.
+type ExportAuditResponse struct {
+	// The audit entries of this page, newest first.
+	Items []AuditEntry `json:"items"`
+
+	// The after of the next page. Empty on the last page.
+	Next string `json:"next,omitempty"`
+}
+
 // ListAuditResponse is the ListAuditResponse of the spec.
 type ListAuditResponse struct {
 	// The audit entries for this page.

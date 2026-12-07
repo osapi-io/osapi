@@ -1,12 +1,13 @@
 # Export
 
-Show all audit log entries, with no pages.
+Show each audit log entry, a page at a time.
 
-To save them, send the JSON to a file: osapi client audit export --json &gt;
-audit.json
+The command reads each page, and prints each page as it reads it. With --json,
+each page is one JSON document. To save them, send the JSON to a file: osapi
+client audit export --json &gt; audit.json
 
 ```bash
-osapi client audit export
+osapi client audit export [flags]
 ```
 
 ## Examples
@@ -14,6 +15,7 @@ osapi client audit export
 ```bash
 osapi client audit export
 osapi client audit export --json
+osapi client audit export --limit 100
 ```
 
 ## Result
@@ -22,7 +24,7 @@ The command prints:
 
 ```ansi
 $ osapi client audit export
-[1;38;2;0;213;255mAudit entries (2):[0m
+[1;38;2;0;213;255mAudit export (2):[0m
   [38;2;10;143;176mID                                    [0m[38;2;10;143;176mTIMESTAMP            [0m[38;2;10;143;176mUSER             [0m[38;2;10;143;176mMETHOD  [0m[38;2;10;143;176mPATH                                         [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDURATION  [0m[38;2;10;143;176mOPERATION     [0m[38;2;10;143;176mTRACE ID[0m
   [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  [38;2;138;138;138m2026-01-15 09:58:12[0m  ops@example.com  [1mPUT[0m     /api/node/web-01/sysctl/net.ipv4.ip_forward  200     184ms     UpdateSysctl  [38;2;138;138;138m26e448c9dbe1c4a8...[0m
   [38;2;138;138;138m6ba7b810-9dad-11d1-80b4-00c04fd430c8[0m  [38;2;138;138;138m2026-01-15 09:41:03[0m  ci@example.com   [1mGET[0m     /api/agent                                   200     12ms      GetAgents     [38;2;138;138;138m[0m
@@ -34,7 +36,6 @@ With `--json`, the API's response:
 
 ```json
 {
-  "total_items": 2,
   "items": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
@@ -84,6 +85,13 @@ With `--json`, the API's response:
 
 It needs the `audit:read` permission. `osapi controller role get --name <role>`
 shows what a role grants.
+
+## Flags
+
+| Flag      | Description                                                                              | Default |
+| --------- | ---------------------------------------------------------------------------------------- | ------- |
+| `--after` | The next of the page before: the page has the entries after it. Empty for the first page |         |
+| `--limit` | The most entries of the page                                                             | `1000`  |
 
 ## Global flags
 

@@ -76,16 +76,41 @@ func (s *AuditService) List(
 	return send[ListAuditResponse](ctx, s.client, http.MethodGet, "/api/audit", q, nil)
 }
 
-// Export is the operation GetAuditExport: export all audit log entries.
+// AuditExportParams are the parameters of AuditService.Export that a request
+// can leave out.
+type AuditExportParams struct {
+	// After is the after of the query: the next of the page before: the page has
+	// the entries after it. Empty for the first page. The zero value leaves it
+	// out.
+	After string
+
+	// Limit is the limit of the query: the most entries of the page. The zero
+	// value leaves it out.
+	Limit int
+}
+
+// Export is the operation GetAuditExport: export the audit log, a page at a
+// time.
 //
-// Returns all audit log entries without pagination for export. A token with a
-// target scope gets only the entries of requests to a target in its scope.
+// Returns a page of the audit log, newest first: at most limit entries, 1000
+// when the request names none. next is the after of the page that follows, and
+// it is empty on the last page. A page holds only its own entries, so an
+// export of a large log does not hold all of it. A token with a target scope
+// gets only the entries of requests to a target in its scope.
 //
 // It sends GET /api/audit/export, and needs the permission audit:read.
 func (s *AuditService) Export(
 	ctx context.Context,
-) (*Response[ListAuditResponse], error) {
-	return send[ListAuditResponse](ctx, s.client, http.MethodGet, "/api/audit/export", nil, nil)
+	params AuditExportParams,
+) (*Response[ExportAuditResponse], error) {
+	q := url.Values{}
+	if params.After != "" {
+		q.Set("after", params.After)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[ExportAuditResponse](ctx, s.client, http.MethodGet, "/api/audit/export", q, nil)
 }
 
 // Get is the operation GetAuditLogByID: get a single audit log entry.
