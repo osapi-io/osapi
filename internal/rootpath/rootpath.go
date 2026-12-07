@@ -28,6 +28,7 @@ var paths = map[string]string{
 	"chronyc":                "/usr/bin/chronyc",
 	"chown":                  "/usr/bin/chown",
 	"chpasswd":               "/usr/sbin/chpasswd",
+	"dnf":                    "/usr/bin/dnf",
 	"docker":                 "/usr/bin/docker",
 	"gpasswd":                "/usr/bin/gpasswd",
 	"groupadd":               "/usr/sbin/groupadd",
@@ -46,6 +47,7 @@ var paths = map[string]string{
 	"useradd":                "/usr/sbin/useradd",
 	"userdel":                "/usr/sbin/userdel",
 	"usermod":                "/usr/sbin/usermod",
+	"zypper":                 "/usr/bin/zypper",
 }
 
 // Path is the absolute path of program. It is false when osapi does not

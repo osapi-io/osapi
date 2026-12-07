@@ -95,6 +95,9 @@ type PlatformPrograms struct {
 // RunsOnPlatform declares the programs the behavior's providers run as the
 // agent on platform only. Thus the agent and the integration test of a
 // Fedora host do not look for a program that only the Debian family has.
+// It holds on each host that the provider of platform serves, as
+// RootOnPlatform does: linux holds on a Debian host only when the behavior
+// declares no provider for debian.
 func RunsOnPlatform(
 	platform PlatformName,
 	programs ...string,
@@ -314,7 +317,7 @@ func (b *Behavior) Programs(
 	}
 	runs = add(runs, b.Runs)
 	for _, pp := range b.PlatformRuns {
-		if platform == "" || covers(pp.Platform, platform) {
+		if b.holds(pp.Platform, platform) {
 			runs = add(runs, pp.Programs)
 		}
 	}

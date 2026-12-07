@@ -386,12 +386,22 @@ func (c *RootCall) on(
 	b *Behavior,
 	platform PlatformName,
 ) bool {
-	if platform == "" || c.Platform == "" {
+	return b.holds(c.Platform, platform)
+}
+
+// holds reports whether a declaration for the provider of declared holds on
+// a host of platform: the host gets that provider. An empty declared or
+// platform holds on each.
+func (b *Behavior) holds(
+	declared PlatformName,
+	platform PlatformName,
+) bool {
+	if platform == "" || declared == "" {
 		return true
 	}
 	if pp := b.resolve(platform); pp != nil {
-		return pp == b.platform(c.Platform)
+		return pp == b.platform(declared)
 	}
 
-	return covers(c.Platform, platform)
+	return covers(declared, platform)
 }

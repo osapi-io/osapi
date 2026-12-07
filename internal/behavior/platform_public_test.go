@@ -324,36 +324,56 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 			s.Equal(tc.wantRuns, runs)
 		})
 	}
+}
 
-	debianOnly := behavior.Define("updatepackages", "Updates", behavior.Node,
-		behavior.Platform(behavior.PlatformDebian, func(host.Host) (fakeProvider, error) {
-			return fakeProvider{}, nil
-		}),
-		behavior.Root("apt-get", "update").RootEquivalent(), behavior.Runs("apt"),
+// TestProgramsByProvider: a program of a platform's provider holds only on
+// the hosts that provider serves, so a Debian host with its own provider
+// does not need the dnf of the linux one.
+func (s *PlatformPublicTestSuite) TestProgramsByProvider() {
+	newP := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	b := behavior.Define(
+		"updates",
+		"Updates",
+		behavior.Node,
+		behavior.Platform(behavior.PlatformDebian, newP),
+		behavior.Platform(behavior.PlatformLinux, newP),
+		behavior.RunsOnPlatform(behavior.PlatformDebian, "apt"),
+		behavior.RunsOnPlatform(behavior.PlatformLinux, "dnf"),
 		behavior.Read("list", get),
 	)
-	onlyTests := []struct {
+	tests := []struct {
 		name     string
 		platform behavior.PlatformName
-		wantRoot []string
 		wantRuns []string
 	}{
 		{
-			name: "when the behavior has a provider for the platform", platform: "debian",
-			wantRoot: []string{"apt-get"}, wantRuns: []string{"apt"},
+			name:     "when the platform has its own provider",
+			platform: "debian",
+			wantRuns: []string{"apt"},
 		},
 		{
-			name:     "when the behavior has no provider for the platform, it needs no program",
-			platform: "rhel",
+			name:     "when the platform gets the linux provider",
+			platform: "fedora",
+			wantRuns: []string{"dnf"},
 		},
+		{name: "when the platform is empty", platform: "", wantRuns: []string{"apt", "dnf"}},
 	}
-	for _, tc := range onlyTests {
+	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			root, runs := debianOnly.Programs(tc.platform)
-			s.Equal(tc.wantRoot, root)
+			_, runs := b.Programs(tc.platform)
 			s.Equal(tc.wantRuns, runs)
 		})
 	}
+	s.Run("when no provider serves the platform", func() {
+		debian := behavior.Define("updates", "Updates", behavior.Node,
+			behavior.Platform(behavior.PlatformDebian, newP),
+			behavior.RunsOnPlatform(behavior.PlatformDebian, "apt"),
+			behavior.Read("list", get),
+		)
+		root, runs := debian.Programs("fedora")
+		s.Nil(root)
+		s.Nil(runs)
+	})
 }
 
 // TestProviderSudo: a program declared with RootOnPlatform holds on each host
