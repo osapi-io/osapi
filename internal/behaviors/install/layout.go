@@ -168,15 +168,18 @@ func natsDirs() []dir {
 	}
 }
 
-// controllerDirs are the directories of the controller.
+// controllerDirs are the directories of the controller. The state
+// directory lets the admin pass through it, and the directories of its keys
+// and of its credentials of NATS give each new file the admin group: an
+// admin command, such as controller join token create, reads them.
 func controllerDirs() []dir {
 	u := initsys.ControllerUser
 
 	return []dir{
 		root,
-		{ControllerDir, "0700", u, u},
-		{ControllerKeyDir, "0700", u, u},
-		{controllerAuth, "0700", u, u},
+		{ControllerDir, "0711", u, u},
+		{ControllerKeyDir, "2750", u, Admin},
+		{controllerAuth, "2750", u, Admin},
 	}
 }
 

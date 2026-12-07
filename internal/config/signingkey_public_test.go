@@ -69,7 +69,7 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 		validateFunc func(dir string, configs []*config.Config, errs []error)
 	}{
 		{
-			name: "when the key dir has no key, a key of 32 bytes as hex is made with mode 0600, then read",
+			name: "when the key dir has no key, a key of 32 bytes as hex is made with mode 0640, then read",
 			setup: func(dir string) *config.Config {
 				return keyDirConfig(filepath.Join(dir, "pki"))
 			},
@@ -81,7 +81,7 @@ func (s *SigningKeyPublicTestSuite) TestEnsureSigningKey() {
 				s.Len(made.Key, 64)
 				info, err := s.fs.Stat(filepath.Join(dir, "pki", config.SigningKeyFile))
 				s.Require().NoError(err)
-				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
 
 				again := keyDirConfig(filepath.Join(dir, "pki"))
 				s.Require().NoError(config.EnsureSigningKey(again))

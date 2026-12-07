@@ -96,6 +96,20 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			},
 		},
 		{
+			name: "when it generates with WithAdminRead, the private key is 0640 too",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(written, "/admin", "controller", pki.WithAdminRead())
+			},
+			validateFunc: func(_ *pki.Manager) {
+				key, err := written.Stat("/admin/controller.key")
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), os.FileMode(0o640), key.Mode().Perm())
+				pub, err := written.Stat("/admin/controller.pub")
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), os.FileMode(0o640), pub.Mode().Perm())
+			},
+		},
+		{
 			name: "when it generates, each key write is a span in the trace of the caller",
 			setup: func(m *pki.Manager) {
 				*m = *pki.New(memfs.New(), "/keys", "agent", pki.WithEncryptionKey())

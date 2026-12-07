@@ -135,6 +135,8 @@ func Create(
 		opts := []pki.Option{}
 		if s.name == agentName {
 			opts = append(opts, pki.WithEncryptionKey())
+		} else {
+			opts = append(opts, pki.WithAdminRead())
 		}
 		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
 			return Key{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
@@ -244,7 +246,7 @@ func rotateController(
 	d Deps,
 	s source,
 ) (RotateOutput, error) {
-	keys := pki.New(d.FS, s.dir, s.prefix)
+	keys := pki.New(d.FS, s.dir, s.prefix, pki.WithAdminRead())
 	if err := keys.Load(); err != nil {
 		return RotateOutput{}, fmt.Errorf("%s: osapi rotates the controller's key on the "+
 			"controller's host, or with osapi client pki key rotate: %w", s.name, err)

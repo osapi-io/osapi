@@ -2,14 +2,16 @@
 
 Make a key that is not on this host.
 
-It makes the key with the name, with mode 0600: the signing key of the
-controller, the two keys of the agent, a random key for the JetStream store, or
-a random AES-256 key for a vault. It refuses a key that is there, because a new
-key in its place is a rotation: a JetStream store and the values of a vault do
-not decrypt with it, and an admission does not match it. The controller and the
-agent make their keys at their first start, so run this to make a key before
-then, such as the JetStream key before NATS starts. Keep a copy of a JetStream
-or a vault key apart from the backup of what it encrypts.
+It makes the key with the name: the signing key of the controller, the two keys
+of the agent, a random key for the JetStream store, or a random AES-256 key for
+a vault. Each private key has mode 0600, but the signing key of the controller
+has mode 0640: the group osapi-admin of its directory reads it. It refuses a key
+that is there, because a new key in its place is a rotation: a JetStream store
+and the values of a vault do not decrypt with it, and an admission does not
+match it. The controller and the agent make their keys at their first start, so
+run this to make a key before then, such as the JetStream key before NATS
+starts. Keep a copy of a JetStream or a vault key apart from the backup of what
+it encrypts.
 
 ```bash
 osapi pki key create [flags]

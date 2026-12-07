@@ -25,6 +25,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -256,22 +257,38 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 	tests := []struct {
 		name    string
 		fs      func(fs avfs.VFS) avfs.VFS
+		opt     pki.Option
 		wantErr string
+		// wantMode is the mode of the new private key.
+		wantMode os.FileMode
+		// wantEncryption is whether a new encryption key is made.
+		wantEncryption bool
 	}{
 		{
-			name: "makes new keys, then gives the same keys again",
-			fs:   func(fs avfs.VFS) avfs.VFS { return fs },
+			name:     "makes new keys, then gives the same keys again",
+			fs:       func(fs avfs.VFS) avfs.VFS { return fs },
+			opt:      pki.WithEncryptionKey(),
+			wantMode: 0o600,
+
+			wantEncryption: true,
+		},
+		{
+			name:     "a manager made WithAdminRead makes its new private key 0640",
+			fs:       func(fs avfs.VFS) avfs.VFS { return fs },
+			opt:      pki.WithAdminRead(),
+			wantMode: 0o640,
 		},
 		{
 			name:    "the new keys cannot be read or written",
 			fs:      func(fs avfs.VFS) avfs.VFS { return failing(fs, avfs.FnOpenFile, ".next.key") },
+			opt:     pki.WithEncryptionKey(),
 			wantErr: "/keys/agent.next.key",
 		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			fs, _ := made(s, pki.WithEncryptionKey())
-			m := pki.New(tt.fs(fs), "/keys", "agent", pki.WithEncryptionKey())
+			fs, _ := made(s, tt.opt)
+			m := pki.New(tt.fs(fs), "/keys", "agent", tt.opt)
 			s.Require().NoError(m.Load())
 			next, err := m.Next(context.Background())
 			if tt.wantErr != "" {
@@ -284,8 +301,11 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 			again, err := m.Next(context.Background())
 			s.Require().NoError(err)
 			s.Equal(next.Fingerprint(), again.Fingerprint())
+			key, err := fs.Stat("/keys/agent.next.key")
+			s.Require().NoError(err)
+			s.Equal(tt.wantMode, key.Mode().Perm())
 			_, err = fs.Stat("/keys/agent.next.ekey")
-			s.NoError(err)
+			s.Equal(tt.wantEncryption, err == nil)
 		})
 	}
 }

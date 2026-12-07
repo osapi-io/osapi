@@ -116,7 +116,9 @@ func readOrMakeSigningKey(
 	}
 	tmp := path + "." + hex.EncodeToString(suffix) + ".tmp"
 	defer func() { _ = os.Remove(tmp) }()
-	if err := writeFile(tmp, []byte(hex.EncodeToString(key)+"\n"), 0o600); err != nil {
+	// 0640: the group of the key directory, osapi-admin, reads it, as
+	// controller token generate signs with it.
+	if err := writeFile(tmp, []byte(hex.EncodeToString(key)+"\n"), 0o640); err != nil {
 		return "", fmt.Errorf("write the signing key: %w", err)
 	}
 	if err := link(tmp, path); err != nil && !errors.Is(err, os.ErrExist) {

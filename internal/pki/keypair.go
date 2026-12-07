@@ -326,7 +326,7 @@ func (m *Manager) saveKeys(
 		m.fs,
 		privPath,
 		privPEM,
-		privateKeyMode,
+		m.privateMode(),
 	); err != nil {
 		return fmt.Errorf("write private key: %w", err)
 	}
@@ -347,4 +347,14 @@ func (m *Manager) saveKeys(
 	}
 
 	return nil
+}
+
+// privateMode is the mode of the private key: 0640 for a manager made
+// WithAdminRead, and 0600 for any other.
+func (m *Manager) privateMode() fs.FileMode {
+	if m.adminRead {
+		return publicKeyMode
+	}
+
+	return privateKeyMode
 }

@@ -297,19 +297,24 @@ a directory. The unit has each line of the agent's unit, with its own user and
 | `/var/lib/osapi/nats/pki`             | `osapi-nats`       | 0711 | `nats.server.key_dir`                                          |
 | `/var/lib/osapi/nats/pki/nats-auth`   | `osapi-nats`       | 0700 | the operator, the account and the credentials of each role     |
 | `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 2770 | `nats.crt` and `nats.key`, with the group `osapi-nats`         |
-| `/var/lib/osapi/controller`           | `osapi-controller` | 0700 | the vault key, `secrets.key`                                   |
-| `/var/lib/osapi/controller/pki`       | `osapi-controller` | 0700 | `controller.pki.key_dir`                                       |
-| `/var/lib/osapi/controller/nats-auth` | `osapi-controller` | 0700 | the copy of the NATS credentials and signing keys that it uses |
+| `/var/lib/osapi/controller`           | `osapi-controller` | 0711 | the vault key, `secrets.key`, with mode 0600                   |
+| `/var/lib/osapi/controller/pki`       | `osapi-controller` | 2750 | `controller.pki.key_dir`, with the group `osapi-admin`         |
+| `/var/lib/osapi/controller/nats-auth` | `osapi-controller` | 2750 | the copy of the NATS credentials and signing keys that it uses |
+
+The set-group-ID bit of `pki` and of `nats-auth` gives each new file the group
+`osapi-admin`. Each key in them has mode 0640, the private keys too, so an admin
+runs `osapi pki key get --name controller`, `osapi controller token generate`
+and `osapi controller join token create` with no root.
 
 The controller cannot read the directory of NATS. Two things cross the two
 users:
 
 - **The credentials.** In operator mode, NATS makes the credentials of each role
   at its first start. `osapi install` waits for them, then, as root, copies the
-  files that the controller uses into `/var/lib/osapi/controller/nats-auth`, and
-  the config of the controller names them. The keys of the operator and of the
-  account, and `setup.creds`, stay with NATS. Run the install again after the
-  operator changes.
+  files that the controller uses into `/var/lib/osapi/controller/nats-auth`,
+  with mode 0640 and the group `osapi-admin`, and the config of the controller
+  names them. The keys of the operator and of the account, and `setup.creds`,
+  stay with NATS. Run the install again after the operator changes.
 - **The certificate.** The controller rotates the certificate of NATS
   ([2. NATS](../nats.md#osapis-nats)). Thus its unit has
   `SupplementaryGroups=osapi-nats` and
