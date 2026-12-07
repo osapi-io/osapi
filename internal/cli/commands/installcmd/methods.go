@@ -59,7 +59,7 @@ func Install(
 	}
 	if in.DryRun {
 		r, err := behavior.Call(ctx, install.Behavior, install.Get, p,
-			install.GetInput{Components: components, Binary: bin})
+			install.GetInput{Components: components, Binary: bin, URL: in.URL})
 
 		return output(r, nil), err
 	}
@@ -76,7 +76,7 @@ func Install(
 	}
 	servers, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
 		Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
-		Restart: in.Restart,
+		Restart: in.Restart, URL: in.URL,
 	})
 	if err != nil {
 		return output(servers, nil), err

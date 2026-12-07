@@ -65,7 +65,9 @@ Gets the object from the object store, or takes the content of the input, and
 writes it as the unit file of the service, such as
 /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that
 ends in @, such as app@, is a template unit, osapi-app@.service, which systemd
-starts only as an instance. A unit file at that path that osapi did not write,
+starts only as an instance. A name that ends in .socket, such as app.socket, is
+a socket unit, osapi-app.socket, which systemd listens on and starts its service
+from when a client connects. A unit file at that path that osapi did not write,
 such as the agent's own osapi-agent.service, is refused. A unit file that
 already has the content does not change. The service does not start: start and
 enable are their own actions.
@@ -93,6 +95,15 @@ resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 })
 ```
 
+Deploy a socket unit from content, `go run service.go create-3`:
+
+```go
+resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+	Content: "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n",
+	Name:    "app.socket",
+})
+```
+
 ### Get
 
 ```go
@@ -105,10 +116,10 @@ func (s *ServiceService) Get(
 
 Get one service.
 
-Reads one service from the same list, by its name with .service or without it. A
-service that osapi deployed reads by the name it was deployed with, such as app,
-as its writes take it, or by its unit's name, osapi-app. A service that systemd
-has not loaded is not found.
+Reads one service from the same list, by its name with .service or without it,
+or a socket unit by its name with .socket. A service that osapi deployed reads
+by the name it was deployed with, such as app, as its writes take it, or by its
+unit's name, osapi-app. A service that systemd has not loaded is not found.
 
 It sends `GET /api/node/{hostname}/service/{name}`, and needs the permission
 `service:read`.
@@ -138,6 +149,12 @@ A service that osapi deployed, by its unit's name, `go run service.go get-4`:
 
 ```go
 resp, err := c.Service.Get(ctx, target, "osapi-app")
+```
+
+A socket unit, by its name with .socket, `go run service.go get-5`:
+
+```go
+resp, err := c.Service.Get(ctx, target, "ssh.socket")
 ```
 
 ### Update
@@ -376,8 +393,9 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | `Enabled`     | `bool`      | Whether it starts at boot: the state of its unit file.                                                                                                                                                                   |
 | `Error`       | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname`    | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
+| `Kind`        | `string`    | The type of the unit: service, or socket for a unit that systemd starts when a client connects.                                                                                                                          |
 | `Managed`     | `bool`      | Whether osapi deployed it, so its writes and actions act on it.                                                                                                                                                          |
-| `Name`        | `string`    | The service, without .service.                                                                                                                                                                                           |
+| `Name`        | `string`    | The service, without .service or .socket.                                                                                                                                                                                |
 | `State`       | `string`    | What systemd says it does now, such as running, exited or dead.                                                                                                                                                          |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 

@@ -1078,7 +1078,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a service",
-			Examples:   2,
+			Examples:   3,
 			HTTP:       "POST /api/node/{hostname}/service",
 			Input:      "ServiceCreateInput",
 			Name:       "Create",
@@ -1086,7 +1086,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceResult]",
 		}, {
 			Doc:        "Get one service",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "GET /api/node/{hostname}/service/{name}",
 			Name:       "Get",
 			Permission: "service:read",

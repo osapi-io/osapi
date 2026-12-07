@@ -61,20 +61,22 @@ that each agent reports at each heartbeat, each with its host.
 ## 3. Start the controller
 
 Install NATS, the controller and the agent of this host as services, as root,
-with one command:
+with one command. `--url` is where a person reaches the controller, and the
+install writes it as `controller.api.url` and `controller.ui.url`:
 
 ```bash
-sudo osapi install
+sudo osapi install --url https://ops.example.com
 ```
 
 The service of the controller runs `osapi controller start` as the user
 `osapi-controller`, with no capability, and reads `/etc/osapi/controller.yaml`.
 The install writes that file only when the host does not have it. Put the
-settings of steps 1 and 2 in that file, then run `sudo osapi install --restart`.
-The install copies the NATS credentials and the signing keys of the join that
-the controller uses from the NATS server of this host into
-`/var/lib/osapi/controller/nats-auth`, because the controller cannot read the
-directory of NATS. Run it again after the operator of NATS changes.
+settings of steps 1 and 2 in that file, then run
+`sudo osapi install --url <url> --restart`. The install copies the NATS
+credentials and the signing keys of the join that the controller uses from the
+NATS server of this host into `/var/lib/osapi/controller/nats-auth`, because the
+controller cannot read the directory of NATS. Run it again after the operator of
+NATS changes.
 [Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)
 has the files and their modes. `sudo osapi uninstall --purge` removes the
 services, the configs and the state, the vault key too.

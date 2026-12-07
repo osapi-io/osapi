@@ -61,7 +61,7 @@ func (l *linux) Plan(
 		case Controller:
 			_, statErr := l.fs.Stat(natsTLS)
 			err = r.planComponent(ctx, []string{initsys.ControllerUser, Admin},
-				controllerDirs(), controllerUnit, controllerConfig(false),
+				controllerDirs(), controllerUnit, controllerConfig(false, in.URL),
 				controllerUnits(in.Binary, statErr == nil))
 		case Agent:
 			err = r.planAgent(ctx, in)

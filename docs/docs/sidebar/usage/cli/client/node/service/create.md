@@ -6,7 +6,9 @@ Gets the object from the object store, or takes the content of the input, and
 writes it as the unit file of the service, such as
 /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that
 ends in @, such as app@, is a template unit, osapi-app@.service, which systemd
-starts only as an instance. A unit file at that path that osapi did not write,
+starts only as an instance. A name that ends in .socket, such as app.socket, is
+a socket unit, osapi-app.socket, which systemd listens on and starts its service
+from when a client connects. A unit file at that path that osapi did not write,
 such as the agent's own osapi-agent.service, is refused. A unit file that
 already has the content does not change. The service does not start: start and
 enable are their own actions.
@@ -26,6 +28,9 @@ osapi client node service create --target web-01 --name app --object app.service
 
 # Deploy a unit file from content, with no object
 osapi client node service create --target web-01 --name app --content $'[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\n'
+
+# Deploy a socket unit from content
+osapi client node service create --target web-01 --name app.socket --content $'[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n'
 ```
 
 ## Result
@@ -156,12 +161,55 @@ With `--json`, the API's response:
 }
 ```
 
+Deploy a socket unit from content, on one host:
+
+```ansi
+$ osapi client node service create --target web-01 --name app.socket --content $'[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n'
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mapp.socket[0m
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node service create --target _all --name app.socket --content $'[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n'
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mapp.socket[0m
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mapp.socket[0m
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "name": "app.socket",
+      "status": "ok"
+    }
+  ]
+}
+```
+
 With the default settings, each example does this on the host:
 
-| Example                                         | On the host                                                                                                                                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Deploy a unit file                              | writes `/etc/systemd/system/osapi-app.service`: `[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target`; runs `systemctl daemon-reload` |
-| Deploy a unit file from content, with no object | writes `/etc/systemd/system/osapi-app.service`: `[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target`; runs `systemctl daemon-reload` |
+| Example                                         | On the host                                                                                                                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy a unit file                              | writes `/etc/systemd/system/osapi-app.service`: `[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target`; runs `systemctl daemon-reload`      |
+| Deploy a unit file from content, with no object | writes `/etc/systemd/system/osapi-app.service`: `[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target`; runs `systemctl daemon-reload`      |
+| Deploy a socket unit from content               | writes `/etc/systemd/system/osapi-app.socket`: `[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target`; runs `systemctl daemon-reload` |
 
 The command fails in these cases:
 

@@ -327,7 +327,7 @@ func (r *run) controller(
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
 
-	return r.component(ctx, controllerUnit, controllerConfig(creds), units)
+	return r.component(ctx, controllerUnit, controllerConfig(creds, in.URL), units)
 }
 
 // agent makes the groups, the user, the directories, the config, the
@@ -461,6 +461,13 @@ func (r *run) component(
 	if name == agentUnit {
 		if err := r.act(ctx, "enable", rescueBootUnit); err != nil {
 			return err
+		}
+		// The socket of the broker listens before the agent starts, and
+		// after each boot.
+		for _, action := range []string{"enable", "start"} {
+			if err := r.act(ctx, action, brokerSocket); err != nil {
+				return err
+			}
 		}
 	}
 	if err := r.act(ctx, "enable", name); err != nil {

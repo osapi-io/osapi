@@ -86,6 +86,10 @@ func unitName(
 	return name[len("osapi-"):]
 }
 
+// brokerSocket is the socket unit of the root broker, as the service
+// behavior names it: privileged.socket for osapi-privileged.socket.
+var brokerSocket = unitName(initsys.BrokerSocketName)
+
 // dir is a directory of the install.
 type dir struct {
 	path  string
@@ -203,12 +207,18 @@ func natsConfig() fileItem {
 	}
 }
 
-// controllerConfig is the config of the controller: its key directory, and
-// with the credentials of NATS, the paths of each copy.
+// controllerConfig is the config of the controller: its key directory, the
+// URL where a person reaches its API and its UI, and with the credentials of
+// NATS, the paths of each copy.
 func controllerConfig(
 	creds bool,
+	url string,
 ) fileItem {
 	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
+	if url != "" {
+		controller["api"] = map[string]any{"url": url}
+		controller["ui"] = map[string]any{"url": url}
+	}
 	if creds {
 		path := func(name string) string { return filepath.Join(controllerAuth, name) }
 		controller["nats"] = map[string]any{"auth": map[string]any{
@@ -312,6 +322,7 @@ func agentUnits(
 	agent.Needs = []string{initsys.BrokerSocketName}
 
 	return []unit{
+		{brokerSocket, initsys.BrokerSocket(privileged.Socket, header)},
 		{
 			unitName(initsys.BrokerServiceName[:len(initsys.BrokerServiceName)-len(".service")]),
 			initsys.BrokerService(bin, header),

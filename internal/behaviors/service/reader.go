@@ -57,6 +57,7 @@ func (r *reader) Services(
 		for _, s := range info.Services {
 			list = append(list, Entry{
 				Name:        s.Name,
+				Kind:        s.Kind,
 				State:       s.State,
 				Enabled:     s.Enabled,
 				Description: s.Description,
@@ -72,10 +73,10 @@ func (r *reader) Service(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
-	name = strings.TrimSuffix(name, ".service")
+	base, kind := split(name)
 	list, err := r.Services(ctx)
 	for _, s := range list {
-		if s.Name == name {
+		if s.Name == base && s.Kind == kind {
 			return s, err
 		}
 	}
@@ -125,4 +126,16 @@ func (r *reader) state(
 	}
 
 	return s
+}
+
+// split is the name and the kind of a unit name: ssh and socket for
+// ssh.socket, and ssh and service for ssh and for ssh.service.
+func split(
+	name string,
+) (string, string) {
+	if base, ok := strings.CutSuffix(name, ".socket"); ok {
+		return base, "socket"
+	}
+
+	return strings.TrimSuffix(name, ".service"), "service"
 }

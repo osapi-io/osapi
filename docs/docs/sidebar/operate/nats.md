@@ -116,7 +116,7 @@ Do these steps on the host of NATS and the controller.
    host. NATS makes osapi's streams and buckets when it starts:
 
    ```bash
-   sudo osapi install
+   sudo osapi install --url https://ops.example.com
    ```
 
    The service of NATS runs `osapi nats start` as the user `osapi-nats`, with no

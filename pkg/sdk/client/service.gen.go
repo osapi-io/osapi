@@ -51,10 +51,12 @@ type ServiceCreateInput struct {
 // and writes it as the unit file of the service, such as
 // /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name
 // that ends in @, such as app@, is a template unit, osapi-app@.service, which
-// systemd starts only as an instance. A unit file at that path that osapi did
-// not write, such as the agent's own osapi-agent.service, is refused. A unit
-// file that already has the content does not change. The service does not
-// start: start and enable are their own actions.
+// systemd starts only as an instance. A name that ends in .socket, such as
+// app.socket, is a socket unit, osapi-app.socket, which systemd listens on and
+// starts its service from when a client connects. A unit file at that path
+// that osapi did not write, such as the agent's own osapi-agent.service, is
+// refused. A unit file that already has the content does not change. The
+// service does not start: start and enable are their own actions.
 //
 // It sends POST /api/node/{hostname}/service, and needs the permission
 // service:write.
@@ -69,9 +71,10 @@ func (s *ServiceService) Create(
 // Get is the operation GetNodeServiceByKey: get one service.
 //
 // Reads one service from the same list, by its name with .service or without
-// it. A service that osapi deployed reads by the name it was deployed with,
-// such as app, as its writes take it, or by its unit's name, osapi-app. A
-// service that systemd has not loaded is not found.
+// it, or a socket unit by its name with .socket. A service that osapi deployed
+// reads by the name it was deployed with, such as app, as its writes take it,
+// or by its unit's name, osapi-app. A service that systemd has not loaded is
+// not found.
 //
 // It sends GET /api/node/{hostname}/service/{name}, and needs the permission
 // service:read.

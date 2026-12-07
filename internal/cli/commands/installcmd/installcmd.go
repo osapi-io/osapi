@@ -40,19 +40,27 @@ var Group = command.Register(command.Define(
 		Long("Run this as root on a Linux host with systemd. It runs the install\n"+
 			"behavior in this process: the groups, the users, the directories, the\n"+
 			"configs and the units of each component, then it starts them. With no\n"+
-			"flag it installs NATS, the controller and the agent, and the agent\n"+
-			"joins the controller of this host with a join token of one use. With\n"+
+			"flag but --url it installs NATS, the controller and the agent, and the\n"+
+			"agent joins the controller of this host with a join token of one use.\n"+
+			"--url is where a person reaches the controller: its API and its UI. With\n"+
 			"--agent it installs only the agent, with the join string of --join. It\n"+
 			"writes a config only when the host does not have it. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
 			"and run it again. --dry-run prints each step that it would change, and\n"+
 			"changes nothing.").
-		Example("").
+		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
 		Example("--agent --join 'tls://nats.example.com:4222?creds=...&token=osapi_jt_...' --privileged sysctl,hostname").
-		Example("--dry-run").
-		Fails("a join string with no --agent", InstallInput{Join: "nats://hub:4222"}).
+		Example("--url https://ops.example.com --dry-run").
+		Fails("no --url and no --agent", InstallInput{}).
+		Fails("a --url that is not of HTTP", InstallInput{URL: "ops.example.com"}).
+		Fails("a --url with --agent", InstallInput{
+			Agent: true, Join: "nats://hub:4222", URL: "https://ops.example.com",
+		}).
+		Fails("a join string with no --agent", InstallInput{
+			Join: "nats://hub:4222", URL: "https://ops.example.com",
+		}).
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Agent: true, Join: "tls://" + strings.Repeat("a", 8193),
 		}).

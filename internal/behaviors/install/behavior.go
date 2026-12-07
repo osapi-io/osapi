@@ -44,8 +44,8 @@ var exampleHost = []behavior.HostOption{
 	behavior.Exists("/etc/group", "root:x:0:\nosapi:x:999:\n"),
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
 	behavior.Exists("/run/systemd/system/session-1.scope", "[Unit]\n"),
-	behavior.Prints("systemctl list-units --type=service --all --no-pager --plain", ""),
-	behavior.Prints("systemctl list-unit-files --type=service --no-legend --no-pager", ""),
+	behavior.Prints("systemctl list-units --type=service,socket --all --no-pager --plain", ""),
+	behavior.Prints("systemctl list-unit-files --type=service,socket --no-legend --no-pager", ""),
 }
 
 // Behavior is the install definition.
@@ -55,7 +55,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Local,
 	behavior.Requires(group.Behavior, user.Behavior, directory.Behavior, file.Behavior,
 		service.Behavior, sysctl.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newLinux),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
@@ -75,6 +75,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{"directory", "update", "/var/lib/osapi/privileged", true},
 				{"directory", "update", "/etc/osapi/privileged", true},
 				{"file", "update", AgentConfig, true},
+				{"file", "update", "/etc/systemd/system/osapi-privileged.socket", true},
 				{"file", "update", "/etc/systemd/system/osapi-privileged@.service", true},
 				{"file", "update", "/etc/systemd/system/osapi-rescue-boot.service", true},
 				{"file", "update", "/etc/systemd/system/osapi-rescue@.service", true},
@@ -93,7 +94,10 @@ var Behavior = behavior.Register(behavior.Define(
 		}, "enum").
 		Fails("A relative binary", GetInput{
 			Components: []Component{NATS}, Binary: "osapi",
-		}, "startswith"),
+		}, "startswith").
+		Fails("A URL that is not one of HTTP", GetInput{
+			Components: []Component{Controller}, Binary: "/usr/local/bin/osapi", URL: "ops.example.com",
+		}, "http_url"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Install osapi on the host").
 		Explain("Makes each component, in the order NATS, the controller and the agent, "+
@@ -119,6 +123,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A relative binary", UpdateInput{
 			Components: []Component{NATS}, Binary: "osapi",
 		}, "startswith").
+		Fails("A URL that is not one of HTTP", UpdateInput{
+			Components: []Component{Controller}, Binary: "/usr/local/bin/osapi", URL: "ops.example.com",
+		}, "http_url").
 		Fails("A join string on two lines", UpdateInput{
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi", Join: "a\nb",
 		}, "no_linebreak").
@@ -140,6 +147,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{"service", "delete", "rescue@", false},
 				{"service", "delete", "rescue-boot", false},
 				{"service", "delete", "privileged@", false},
+				{"service", "delete", "privileged.socket", false},
 				{"sysctl", "delete", pingRange, false},
 				{"file", "delete", AgentConfig, false},
 				{"file", "delete", "/etc/osapi/privileged/enabled", false},

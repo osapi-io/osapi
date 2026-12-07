@@ -4,9 +4,10 @@ Install osapi on this host as services.
 
 Run this as root on a Linux host with systemd. It runs the install behavior in
 this process: the groups, the users, the directories, the configs and the units
-of each component, then it starts them. With no flag it installs NATS, the
-controller and the agent, and the agent joins the controller of this host with a
-join token of one use. With --agent it installs only the agent, with the join
+of each component, then it starts them. With no flag but --url it installs NATS,
+the controller and the agent, and the agent joins the controller of this host
+with a join token of one use. --url is where a person reaches the controller:
+its API and its UI. With --agent it installs only the agent, with the join
 string of --join. It writes a config only when the host does not have it. A
 second run changes only what drifted, and restarts a component only when its
 unit, its config or this binary changed. To upgrade, replace the binary and run
@@ -19,9 +20,9 @@ osapi install [flags]
 ## Examples
 
 ```bash
-osapi install
+osapi install --url https://ops.example.com
 osapi install --agent --join 'tls://nats.example.com:4222?creds=...&token=osapi_jt_...' --privileged sysctl,hostname
-osapi install --dry-run
+osapi install --url https://ops.example.com --dry-run
 ```
 
 ## Result
@@ -29,7 +30,7 @@ osapi install --dry-run
 The command prints:
 
 ```ansi
-$ osapi install
+$ osapi install --url https://ops.example.com
 [1;38;2;0;213;255mInstall:[0m
   [38;2;10;143;176mChanged:[0m    yes
   [38;2;10;143;176mRestarted:[0m  none
@@ -98,6 +99,7 @@ With `--json`, the command prints:
 | `--labels`     | Labels of the host, as key=value, beside the labels of the join token                                                 |         |
 | `--privileged` | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list |         |
 | `--restart`    | Restart each component, also when nothing changed                                                                     |         |
+| `--url`        | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent  |         |
 
 ## Global flags
 

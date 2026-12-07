@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"strings"
 
 	"github.com/avfs/avfs"
@@ -53,11 +54,34 @@ func check(
 	return nil
 }
 
+// unitName is the unit of the service name, as systemctl names it:
+// osapi-app.service for app, and osapi-app.socket for app.socket.
+func unitName(
+	name string,
+) string {
+	base, kind := split(name)
+
+	return prefix + base + "." + kind
+}
+
 // unitPath is the unit file of the service name.
 func unitPath(
 	name string,
 ) string {
-	return initsys.SystemdPath(prefix + name)
+	return filepath.Join(initsys.SystemdDir, unitName(name))
+}
+
+// key is the name of a unit of the host that osapi deployed, as the writes
+// take it: app for osapi-app.service, and app.socket for osapi-app.socket.
+func key(
+	name string,
+	kind string,
+) string {
+	if kind == "socket" {
+		return name + ".socket"
+	}
+
+	return name
 }
 
 // linux reads through gohai, gets each unit file from the object store with
@@ -104,7 +128,7 @@ func (d *linux) Services(
 		if !ok {
 			continue
 		}
-		owned, oerr := d.owned(ctx, unitPath(name))
+		owned, oerr := d.owned(ctx, unitPath(key(name, s.Kind)))
 		if oerr != nil {
 			return nil, oerr
 		}
@@ -124,8 +148,8 @@ func (d *linux) Service(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
-	name = strings.TrimSuffix(name, ".service")
-	bare := strings.TrimPrefix(name, prefix)
+	base, kind := split(name)
+	bare := key(strings.TrimPrefix(base, prefix), kind)
 	owned, err := d.owned(ctx, unitPath(bare))
 	if err != nil {
 		return Entry{}, err
@@ -137,7 +161,7 @@ func (d *linux) Service(
 	if err != nil {
 		return Entry{}, err
 	}
-	s.Name, s.Managed = bare, true
+	s.Name, s.Managed = strings.TrimPrefix(base, prefix), true
 
 	return s, nil
 }
@@ -219,7 +243,7 @@ func (d *linux) Remove(
 
 		return false, err
 	}
-	unit := prefix + name + ".service"
+	unit := unitName(name)
 	disable := initsys.SystemdDisable(unit)
 	if err := d.run(ctx, disable[0]); err != nil {
 		return false, err
@@ -270,7 +294,7 @@ func (d *linux) Act(
 
 		return false, err
 	}
-	unit := prefix + name
+	unit := unitName(name)
 	if done(action, d.state(ctx, unit)) {
 		return false, nil
 	}

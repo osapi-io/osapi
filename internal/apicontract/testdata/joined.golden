@@ -1115,6 +1115,7 @@ schema ServiceEntry.description = string
 schema ServiceEntry.enabled = boolean
 schema ServiceEntry.error = string
 schema ServiceEntry.hostname! = string
+schema ServiceEntry.kind = string
 schema ServiceEntry.managed = boolean
 schema ServiceEntry.name = string
 schema ServiceEntry.state = string

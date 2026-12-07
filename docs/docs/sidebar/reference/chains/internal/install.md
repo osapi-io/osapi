@@ -52,6 +52,8 @@ The behaviors that install calls, and each call that its examples make.
 | · └─ managedfile get    | path=/etc/systemd/system/osapi-rescue-boot.service      | error: /etc/systemd/system/osapi-rescue-boot.service: not managed            |
 | └─ service delete       | name=privileged@                                        | changed=false name=privileged@                                               |
 | · └─ managedfile get    | path=/etc/systemd/system/osapi-privileged@.service      | error: /etc/systemd/system/osapi-privileged@.service: not managed            |
+| └─ service delete       | name=privileged.socket                                  | changed=false name=privileged.socket                                         |
+| · └─ managedfile get    | path=/etc/systemd/system/osapi-privileged.socket        | error: /etc/systemd/system/osapi-privileged.socket: not managed              |
 | └─ sysctl delete        | key=net.ipv4.ping_group_range                           | changed=false key=net.ipv4.ping_group_range                                  |
 | · └─ managedfile delete | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | changed=false path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf        |
 | └─ file delete          | path=/etc/osapi/osapi.yaml                              | changed=false path=/etc/osapi/osapi.yaml                                     |

@@ -77,3 +77,11 @@ func SetReadFile(
 
 	return func() { readFile = old }
 }
+
+// ControllerConfigBody is the body of the config of the controller, for a test.
+func ControllerConfigBody(
+	creds bool,
+	url string,
+) string {
+	return string(controllerConfig(creds, url).body)
+}
