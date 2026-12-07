@@ -25,15 +25,17 @@ import "github.com/osapi-io/osapi/pkg/sdk/types"
 // ListInput is list's input: it takes none.
 type ListInput struct{}
 
-// GetInput names the process to read.
+// GetInput names the process to read. 4194304 is the largest pid_max of
+// Linux, so a larger ID names no process.
 type GetInput struct {
-	PID int `json:"pid" validate:"required,min=1" doc:"The process ID, such as 1234"`
+	PID int `json:"pid" validate:"required,min=1,max=4194304" doc:"The process ID, such as 1234"`
 }
 
-// SignalInput is the signal to send, and the process to send it to.
+// SignalInput is the signal to send, and the process to send it to. The
+// PID has the limit of GetInput.
 type SignalInput struct {
-	PID    int          `json:"pid"    validate:"required,min=1" doc:"The process ID, such as 1234"                   telemetry:"attr"`
-	Signal types.Signal `json:"signal" validate:"required,enum"  doc:"The signal: TERM, KILL, HUP, INT, USR1 or USR2" telemetry:"attr"`
+	PID    int          `json:"pid"    validate:"required,min=1,max=4194304" doc:"The process ID, such as 1234"                   telemetry:"attr"`
+	Signal types.Signal `json:"signal" validate:"required,enum"              doc:"The signal: TERM, KILL, HUP, INT, USR1 or USR2" telemetry:"attr"`
 }
 
 // Entry is one process of the host.
