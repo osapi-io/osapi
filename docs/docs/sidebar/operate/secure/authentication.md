@@ -77,6 +77,10 @@ flowchart TD
     G -->|No| I[403 Forbidden]
 ```
 
+Each route that needs a token declares the permission that it requires. A route
+that declares none is an error in its definition. The controller refuses each
+token on it with 403, and does not allow each token.
+
 ### Target scope
 
 A role applies to each host. To give a team access to its own hosts only, give
