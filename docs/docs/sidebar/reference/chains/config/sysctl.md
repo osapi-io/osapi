@@ -16,7 +16,7 @@ The behaviors that sysctl calls, and each call that its examples make.
 | Behavior | [sysctl](../../behaviors/config/sysctl/sysctl.md)                  |
 | Chain    | sysctl → managedfile                                               |
 | Calls    | [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | none                                                               |
+| Used by  | [install](../../behaviors/internal/install/install.md)             |
 
 ## Every parameter, and which osapi manages (list)
 

@@ -11,25 +11,25 @@ The groups of the host. `osapi dsl behavior get --name group` and
 
 ## Behavior
 
-|                 |                        |
-| --------------- | ---------------------- |
-| Name            | group                  |
-| Description     | The groups of the host |
-| Placement       | node                   |
-| Area            | security               |
-| Internal        | no                     |
-| API             | yes                    |
-| CLI             | yes                    |
-| Next            | no                     |
-| Platforms       | debian, linux          |
-| Root            | none                   |
-| Privileged      | add, members, remove   |
-| Root equivalent | yes                    |
-| Runs            | none                   |
-| Writes          | none                   |
-| Keeps state     | no                     |
-| Uses            | none                   |
-| Used by         | none                   |
+|                 |                                              |
+| --------------- | -------------------------------------------- |
+| Name            | group                                        |
+| Description     | The groups of the host                       |
+| Placement       | node                                         |
+| Area            | security                                     |
+| Internal        | no                                           |
+| API             | yes                                          |
+| CLI             | yes                                          |
+| Next            | no                                           |
+| Platforms       | debian, linux                                |
+| Root            | none                                         |
+| Privileged      | add, members, remove                         |
+| Root equivalent | yes                                          |
+| Runs            | none                                         |
+| Writes          | none                                         |
+| Keeps state     | no                                           |
+| Uses            | none                                         |
+| Used by         | [install](../../internal/install/install.md) |
 
 ### Methods (5)
 

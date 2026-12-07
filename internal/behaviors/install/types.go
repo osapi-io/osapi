@@ -1,0 +1,90 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import "github.com/osapi-io/osapi/internal/secret"
+
+// Component is a part of osapi that the install puts on a host as a
+// service.
+type Component string
+
+// The components, in the order that the install makes them.
+const (
+	// NATS is the NATS server.
+	NATS Component = "nats"
+	// Controller is the controller.
+	Controller Component = "controller"
+	// Agent is the agent, with its root broker and its rescue.
+	Agent Component = "agent"
+)
+
+// Values are the components, in the order that the install makes them.
+func (Component) Values() []Component {
+	return []Component{NATS, Controller, Agent}
+}
+
+// Valid reports whether c is one of the values.
+func (c Component) Valid() bool {
+	for _, v := range c.Values() {
+		if c == v {
+			return true
+		}
+	}
+
+	return false
+}
+
+// UpdateInput is what osapi install puts on the host.
+type UpdateInput struct {
+	Components []Component       `json:"components"           validate:"required,min=1,dive,enum"    doc:"The components to install: nats, controller and agent"                                                      telemetry:"attr"`
+	Binary     string            `json:"binary"               validate:"required,startswith=/"       doc:"The absolute path of the osapi binary that each unit runs"`
+	Join       secret.Value      `json:"join,omitempty"       validate:"omitempty,no_linebreak"      doc:"The join string of the agent, which its new config gets; refused when the host has the config of the agent"`
+	Privileged []string          `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
+	Labels     map[string]string `json:"labels,omitempty"     validate:"omitempty"                   doc:"The labels of the host, in the new config of the agent"`
+	Restart    bool              `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
+}
+
+// GetInput names the components whose install to read.
+type GetInput struct {
+	Components []Component `json:"components" validate:"required,min=1,dive,enum" doc:"The components to read: nats, controller and agent"`
+	Binary     string      `json:"binary"     validate:"required,startswith=/"    doc:"The absolute path of the osapi binary that each unit runs"`
+}
+
+// DeleteInput names the components to remove.
+type DeleteInput struct {
+	Components []Component `json:"components"      validate:"required,min=1,dive,enum" doc:"The components to remove: nats, controller and agent"   telemetry:"attr"`
+	Purge      bool        `json:"purge,omitempty" validate:"omitempty"                doc:"Also remove the config files and the state directories"`
+}
+
+// Step is one call of a behavior that the install made, or would make.
+type Step struct {
+	Behavior string `json:"behavior" doc:"The behavior, such as service"`
+	Method   string `json:"method"   doc:"Its method, such as create"`
+	Item     string `json:"item"     doc:"What the step acts on, such as nats or /etc/osapi/nats.yaml"`
+	Changed  bool   `json:"changed"  doc:"Whether the step changed the host, or would change it in a read"`
+}
+
+// Result is what the install did, or would do.
+type Result struct {
+	Changed   bool     `json:"changed"             doc:"Whether a step changed the host, or would change it in a read"`
+	Steps     []Step   `json:"steps"               doc:"Each step, in order"`
+	Restarted []string `json:"restarted,omitempty" doc:"The services that the install started again"`
+}

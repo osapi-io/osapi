@@ -31,7 +31,7 @@ examples make.
 | Writes          | /etc/sysctl.d/osapi-\*.conf                              |
 | Keeps state     | no                                                       |
 | Uses            | [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | none                                                     |
+| Used by         | [install](../../internal/install/install.md)             |
 
 ### Methods (5)
 

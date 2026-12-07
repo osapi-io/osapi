@@ -31,7 +31,7 @@ examples make.
 | Writes          | /etc/systemd/system/osapi-\*.service                                                                |
 | Keeps state     | no                                                                                                  |
 | Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | none                                                                                                |
+| Used by         | [install](../../internal/install/install.md)                                                        |
 
 ### Methods (10)
 

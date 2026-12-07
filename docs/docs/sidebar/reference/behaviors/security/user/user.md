@@ -11,25 +11,25 @@ The users of the host. `osapi dsl behavior get --name user` and
 
 ## Behavior
 
-|                 |                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| Name            | user                                                                                                 |
-| Description     | The users of the host                                                                                |
-| Placement       | node                                                                                                 |
-| Area            | security                                                                                             |
-| Internal        | no                                                                                                   |
-| API             | yes                                                                                                  |
-| CLI             | yes                                                                                                  |
-| Next            | no                                                                                                   |
-| Platforms       | debian, linux                                                                                        |
-| Root            | none                                                                                                 |
-| Privileged      | add, change, remove, password, locked                                                                |
-| Root equivalent | yes                                                                                                  |
-| Runs            | none                                                                                                 |
-| Writes          | none                                                                                                 |
-| Keeps state     | no                                                                                                   |
-| Uses            | none                                                                                                 |
-| Used by         | [password](../../security/user/password/password.md), [sshkey](../../security/user/sshkey/sshkey.md) |
+|                 |                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | user                                                                                                                                               |
+| Description     | The users of the host                                                                                                                              |
+| Placement       | node                                                                                                                                               |
+| Area            | security                                                                                                                                           |
+| Internal        | no                                                                                                                                                 |
+| API             | yes                                                                                                                                                |
+| CLI             | yes                                                                                                                                                |
+| Next            | no                                                                                                                                                 |
+| Platforms       | debian, linux                                                                                                                                      |
+| Root            | none                                                                                                                                               |
+| Privileged      | add, change, remove, password, locked                                                                                                              |
+| Root equivalent | yes                                                                                                                                                |
+| Runs            | none                                                                                                                                               |
+| Writes          | none                                                                                                                                               |
+| Keeps state     | no                                                                                                                                                 |
+| Uses            | none                                                                                                                                               |
+| Used by         | [install](../../internal/install/install.md), [password](../../security/user/password/password.md), [sshkey](../../security/user/sshkey/sshkey.md) |
 
 ### Methods (5)
 
