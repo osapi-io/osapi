@@ -48,10 +48,11 @@ Thank you for your contribution to osapi.
 - **Examine the work that exists.** Look for a pull request or an issue about
   the change. If you find one, use what it says in your work.
 
-- **Backward compatibility.** Make sure that your change does not stop a program
-  that uses osapi. A change that keeps compatibility is more likely to merge. If
-  your change cannot keep it, open an issue first. Then the maintainers can
-  discuss the API change before you do the work.
+- **No backward compatibility.** When a change makes something old or
+  inconsistent, change it or delete it everywhere, in the same change. Do not
+  add a deprecated flag, a field for old callers, or a shim for an old setup.
+  For a change to the API, open an issue first. Then the maintainers can discuss
+  it before you do the work.
 
 ## Prerequisites
 
@@ -356,6 +357,13 @@ that file.
 
 ### Go patterns
 
+- Do not call `panic` in code that is not a test. Return an error, also for a
+  registration error or a programming error. `main` reports the error and exits
+  with a code that is not zero. A `recover` that stops a panic from a dependency
+  is permitted.
+- Read and write files through [avfs], so that a test can use a file system in
+  memory. This applies to tools that run at build time too: generators,
+  scaffolders and the tools that write docs.
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Then the chain names each
   layer. `errors.Is` and `errors.As` can examine the chain.
 - Return early. Do not put the successful path inside conditions.
@@ -394,10 +402,12 @@ that file.
 ### NATS access
 
 - Call NATS only through the methods of
-  [nats-client](https://github.com/osapi-io/nats-client). Do not call `nats.go`
-  or `jetstream` yourself, and do not keep a JetStream handle. Each method makes
-  the span and the metric of its call. Thus a direct call is not in a trace, and
-  the trace does not show that it is missing.
+  [nats-client](https://github.com/osapi-io/nats-client). A package may import
+  `nats.go` or `jetstream` for their types. A call that connects, creates a
+  stream, a KV bucket or an object store, publishes or subscribes goes through
+  nats-client, and no package keeps a JetStream handle. Each method makes the
+  span and the metric of its call. Thus a direct call is not in a trace, and the
+  trace does not show that it is missing.
 - Give each method the `ctx` of the work, and the name of the bucket or the
   stream. A bucket goes into a package as its name, not as a handle.
 - When nats-client has no method for the call, add the method to nats-client
@@ -563,6 +573,11 @@ context that ends after `shutdownTimeout`.
 Use [avfs]. Use `memfs.New()` for work in memory. Use `failfs.New()` to inject
 an error at a specified operation. Do not use `afero`.
 
+The rule covers each file that osapi reads or writes: runtime code, and the
+tools that run at build time, such as the generators, the scaffolders and the
+tools that write docs. Do not call `os.ReadFile`, `os.WriteFile` or the other
+`os` file functions.
+
 Write a file with `atomicfile.Write`, so a stop during the write leaves the old
 file or the new one, never half of it. A change of more than one file, such as a
 key and its certificate, follows the multi-file rule of
@@ -652,8 +667,11 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
 
 ### Tests in this repository
 
-In this repository, an external test is in a `_test` package next to the code
-that it tests. The tables have `validateFunc` callbacks.
+In this repository, an external test is a `*_public_test.go` in a `_test`
+package next to the code that it tests. The tables have `validateFunc`
+callbacks. The integration suite in `test/integration/` is the exception: its
+files are `*_test.go` in package `integration_test`, and `go-test-name-check`
+skips the directory.
 
 `just test-shape-check` (`internal/testshape`) finds two of these rules. It
 fails a test method whose name is `Test`, the name of a function of the package
