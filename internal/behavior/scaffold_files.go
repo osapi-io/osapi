@@ -119,7 +119,9 @@ var scaffoldSources = func(
 }
 
 // renderGo renders f as the repository writes Go: goimports groups the
-// imports as the standard library, then other modules, then this one.
+// imports as the standard library, then other modules, then this one, as gci
+// requires. golines does not run here, so a template writes a call that can
+// be long over several lines.
 func renderGo(
 	f *jen.File,
 ) ([]byte, error) {
