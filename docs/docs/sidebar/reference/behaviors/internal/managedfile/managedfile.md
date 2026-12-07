@@ -42,12 +42,12 @@ show the same.
 
 ### Types (4)
 
-| NAME                     | INPUT                                                                                                                  | OUTPUT                                                                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [get](#method-get)       | GetInput &#123; path\* &#125;                                                                                          | Record &#123; path, sha256, metadata, undeployed, object_sha256, pending_job, pending_sha256, pending_removal, pending_rescue_at &#125; |
-| [status](#method-status) | GetInput &#123; path\* &#125;                                                                                          | StatusResult &#123; state, deployed, record &#125;                                                                                      |
-| [update](#method-update) | UpdateInput &#123; path\*, content\*, mode, owner, group, secret, metadata, object, content_type, object_sha256 &#125; | Result &#123; path, changed &#125;                                                                                                      |
-| [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                       | Result &#123; path, changed &#125;                                                                                                      |
+| NAME                     | INPUT                                                                                                                  | OUTPUT                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; path\* &#125;                                                                                          | Record &#123; path, sha256, metadata, undeployed, object_sha256, mode, owner, group, pending_job, pending_sha256, pending_removal, pending_rescue_at &#125; |
+| [status](#method-status) | GetInput &#123; path\* &#125;                                                                                          | StatusResult &#123; state, deployed, record &#125;                                                                                                          |
+| [update](#method-update) | UpdateInput &#123; path\*, content\*, mode, owner, group, secret, metadata, object, content_type, object_sha256 &#125; | Result &#123; path, changed &#125;                                                                                                                          |
+| [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                       | Result &#123; path, changed &#125;                                                                                                                          |
 
 ### Settings (0)
 
@@ -80,7 +80,7 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | ----------- | ------------------------- |
 | path  | string | yes      | pattern ^/  | Absolute path of the file |
 
-### Output (9)
+### Output (12)
 
 | FIELD             | TYPE    | DESCRIPTION                                                                                           |
 | ----------------- | ------- | ----------------------------------------------------------------------------------------------------- |
@@ -89,6 +89,9 @@ None. Declare them with behavior.Config.
 | metadata          | object  | What the caller keeps in the record                                                                   |
 | undeployed        | boolean | Whether osapi has stopped managing the file                                                           |
 | object_sha256     | string  | SHA-256 of the object that the content came from, in hex; empty for a secret or a file from no object |
+| mode              | string  | Permissions that osapi gave the file, in octal, such as 0600                                          |
+| owner             | string  | User that osapi gave the file; empty when the write kept the owner                                    |
+| group             | string  | Group that osapi gave the file; empty when the write kept the group                                   |
 | pending_job       | string  | The job of a pending change of the file; empty when no change is pending                              |
 | pending_sha256    | string  | Checksum of the content of the pending change                                                         |
 | pending_removal   | boolean | Whether the pending change removes the file                                                           |
@@ -96,10 +99,10 @@ None. Declare them with behavior.Config.
 
 ### Examples (2)
 
-| EXAMPLE                       | INPUT                        | OUTPUT                                                                                                                                             |
-| ----------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A file osapi wrote            | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=false |
-| A file osapi stopped managing | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=true  |
+| EXAMPLE                       | INPUT                        | OUTPUT                                                                                                                                                        |
+| ----------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A file osapi wrote            | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=false, mode=0644 |
+| A file osapi stopped managing | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=true, mode=0644  |
 
 ## Method status
 
@@ -128,12 +131,12 @@ None. Declare them with behavior.Config.
 
 ### Examples (4)
 
-| EXAMPLE                           | INPUT                        | OUTPUT                                                                                                                                                                                     |
-| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A file osapi wrote                | path=/etc/osapi/example.conf | state=managed, deployed=true, record=map\[metadata:map\[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:false] |
-| A file osapi did not write        | path=/etc/osapi/example.conf | state=unmanaged, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                   |
-| A path with no file and no record | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                     |
-| A file osapi stopped managing     | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:map\[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:true] |
+| EXAMPLE                           | INPUT                        | OUTPUT                                                                                                                                                                                               |
+| --------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A file osapi wrote                | path=/etc/osapi/example.conf | state=managed, deployed=true, record=map\[metadata:map\[setting:on] mode:0644 path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:false] |
+| A file osapi did not write        | path=/etc/osapi/example.conf | state=unmanaged, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                             |
+| A path with no file and no record | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                               |
+| A file osapi stopped managing     | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:map\[setting:on] mode:0644 path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:true] |
 
 ## Method update
 

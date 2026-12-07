@@ -23,7 +23,7 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service list          |                                            | \[&#123;"name":"ssh","kind":"service","state":"running","enabled":true,"des…          |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A host with two services (list)
 
@@ -51,14 +51,14 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service get           | name=app                                   | description="Example app" enabled=false kind=service managed=true nam…                |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A service that osapi deployed, by its unit's name (get)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service get           | name=osapi-app                             | description="Example app" enabled=false kind=service managed=true nam…                |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A socket unit, by its name with .socket (get)
 
@@ -81,7 +81,7 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                                                                  | GETS                                                                                  |
 | --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | service create        | name=app object=app.service                                                            | changed=false name=app                                                                |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 | └─ object get         | name=app.service                                                                       | content=&lt;8 lines&gt; content_type=raw name=app.service sha256=f1f13ddd26…          |
 | └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"object":"app.service"&#125; mode=0644 object=… | changed=false path=/etc/systemd/system/osapi-app.service                              |
 
@@ -106,7 +106,7 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                                                                  | GETS                                                                                  |
 | --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | service update        | name=app object=app-v2.service                                                         | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 | └─ object get         | name=app-v2.service                                                                    | content=&lt;9 lines&gt; content_type=raw name=app-v2.service sha256=a67ff5f…          |
 | └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"object":"app-v2.service"&#125; mode=0644 obje… | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
@@ -115,7 +115,7 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                                                        | GETS                                                                                  |
 | --------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | service update        | content=&lt;9 lines&gt; name=app                                             | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                   | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                   | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 | └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
 ## Remove a service (delete)
@@ -123,7 +123,7 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service delete        | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 | └─ managedfile delete | path=/etc/systemd/system/osapi-app.service | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
 ## A service that osapi did not deploy (delete)
@@ -145,39 +145,39 @@ The behaviors that service calls, and each call that its examples make.
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service start         | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## Stop the service (stop)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service stop          | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## Restart the service (restart)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service restart       | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## Enable the service (enable)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service enable        | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A unit with no \[Install] section (enable)
 
 | CALL                  | SENDS                                         | GETS                                                                                  |
 | --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
 | service enable        | name=static                                   | changed=false name=static                                                             |
-| └─ managedfile status | path=/etc/systemd/system/osapi-static.service | deployed=true record=&#123;"metadata":&#123;"object":"static.service"&#125;,"object_… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-static.service | deployed=true record=&#123;"metadata":&#123;"object":"static.service"&#125;,"mode":"… |
 
 ## Disable the service (disable)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | service disable       | name=app                                   | changed=true name=app                                                                 |
-| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
