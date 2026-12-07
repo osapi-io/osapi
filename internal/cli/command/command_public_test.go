@@ -75,6 +75,12 @@ type CommandPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *CommandPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 func (s *CommandPublicTestSuite) TestReadFile() {
 	var reported error
 	parent := &cobra.Command{Use: "client"}

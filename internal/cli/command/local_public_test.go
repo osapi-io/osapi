@@ -115,6 +115,12 @@ type LocalPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *LocalPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 func (s *LocalPublicTestSuite) SetupSuite() {
 	rule.Declare(rule.Custom{
 		Tag:     "zzlocal",

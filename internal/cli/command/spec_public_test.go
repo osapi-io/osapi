@@ -39,6 +39,12 @@ type SpecPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *SpecPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 // notDSL are the exported names of the package that a definition does not
 // write: what reads a definition, and what the registry and the commands
 // use.

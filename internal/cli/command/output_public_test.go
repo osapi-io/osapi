@@ -218,6 +218,12 @@ type OutputPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *OutputPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 func (s *OutputPublicTestSuite) TestOutput() {
 	g := outGroup{group: group{name: "zzderive"}}
 	method := func(name string, out reflect.Type) *command.LocalMethod {
@@ -249,15 +255,35 @@ func (s *OutputPublicTestSuite) TestOutput() {
 		method("drain", reflect.TypeFor[nothing]()).Says("draining"),
 	}
 	command.AddCommands(g)
+	// Two groups that are pointers can have one name, such as the file
+	// endpoints and the file behavior: each is found by its identity.
+	first := &outGroup{group: group{name: "zzsame"}, cmds: []command.Command{
+		method("drain", reflect.TypeFor[nothing]()).Says("drained by the first"),
+	}}
+	second := &outGroup{group: group{name: "zzsame"}, cmds: []command.Command{
+		method("drain", reflect.TypeFor[nothing]()).Says("drained by the second"),
+	}}
+	command.AddCommands(first)
+	command.AddCommands(second)
 
 	tests := []struct {
-		name   string
+		name string
+		// group is the group of the method, or g.
+		group  command.Group
 		method string
 		in     any
 		answer string
 		json   bool
 		want   string
 	}{
+		{
+			name:   "when two groups that are pointers have one name, the method is of the one given",
+			group:  second,
+			method: "drain",
+			in:     struct{}{},
+			json:   true,
+			want:   `{"name":"zzsame","result":"drained by the second"}`,
+		},
 		{
 			name:   "when the output is a list with its count, it is a table under the title",
 			method: "list",
@@ -455,7 +481,11 @@ func (s *OutputPublicTestSuite) TestOutput() {
 				answer = []byte(tc.answer)
 			}
 
-			command.Output(g, tc.method, tc.in, answer)
+			var of command.Group = g
+			if tc.group != nil {
+				of = tc.group
+			}
+			command.Output(of, tc.method, tc.in, answer)
 
 			s.Equal(tc.want, r.b.String())
 		})

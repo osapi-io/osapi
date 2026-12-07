@@ -39,6 +39,12 @@ type ProcessPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *ProcessPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 type ctxKey struct{}
 
 // seen is what Serve did with the component: whether it started, and the

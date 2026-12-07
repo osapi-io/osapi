@@ -50,6 +50,12 @@ type ScaffoldPublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *ScaffoldPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 func (s *ScaffoldPublicTestSuite) TearDownSubTest() {
 	command.ResetScaffold()
 	command.ResetNowFn()
