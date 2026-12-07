@@ -272,9 +272,6 @@ method internal/behaviors/hostname/provider_public_test.go TestHostnameErrors
 method internal/behaviors/hostname/provider_public_test.go TestSetHostnameErrors
 method internal/behaviors/managedfile/debian_public_test.go TestPendingWriteStoreOutage
 method internal/behaviors/managedfile/debian_public_test.go TestReadOfAnObjectChecksum
-method internal/behaviors/managedfile/debian_public_test.go TestWriteOfANewObject
-method internal/behaviors/managedfile/debian_public_test.go TestWriteOfAnUnappliedFile
-method internal/behaviors/managedfile/debian_public_test.go TestWriteOfTheSameContent
 method internal/behaviors/managedfile/settle_public_test.go TestSettleMarshal
 method internal/behaviors/managedfile/steps_public_test.go TestWriteStepOwner
 method internal/behaviors/network/iface/behavior_public_test.go TestDeleteLinkCaps

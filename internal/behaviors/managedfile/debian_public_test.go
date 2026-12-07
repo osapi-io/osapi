@@ -102,14 +102,75 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 	}
 }
 
+// TestWrite: a file that has the content changes only when osapi deployed
+// it with other metadata, from another object or from the object as it was,
+// or when a caller marked its record because its step after the write did
+// not finish. A path with no record, an unreadable one or an undeployed one
+// stays as it is. A record keeps the object's checksum, which the stale
+// check compares, and a secret's record keeps none.
 func (s *DebianPublicTestSuite) TestWrite() {
+	record := func(st managedfile.State) []byte {
+		data, _ := json.Marshal(st)
+
+		return data
+	}
+	// stored is s.state with one record, or none when err is not nil.
+	stored := func(data []byte, err error) provider.FileState {
+		var entry *jobmocks.MockKeyValueEntry
+		if err == nil {
+			entry = jobmocks.NewMockKeyValueEntry(s.ctrl)
+			entry.EXPECT().Value().Return(data)
+		}
+		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, err)
+
+		return s.state
+	}
+	// put expects one record write and checks it with check.
+	put := func(check func(managedfile.State)) {
+		s.state.EXPECT().KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+				var st managedfile.State
+				s.Require().NoError(json.Unmarshal(data, &st))
+				check(st)
+
+				return 1, nil
+			})
+	}
+	object := managedfile.File{
+		Path:         path,
+		Content:      []byte("on\n"),
+		Object:       "a.tmpl",
+		ContentType:  "template",
+		ObjectSHA256: "new",
+	}
+	secret := object
+	secret.Secret = true
+	meta := map[string]string{"setting": "on"}
+	sameContent := managedfile.File{
+		Path:     path,
+		Content:  []byte("on\n"),
+		Metadata: map[string]string{"a": "b"},
+	}
+	objectChanged := func(wantSHA string) func() {
+		return func() {
+			put(func(st managedfile.State) {
+				s.Equal(wantSHA, st.ObjectSHA256)
+				s.Equal("a.tmpl", st.ObjectName)
+			})
+		}
+	}
 	tests := []struct {
 		name         string
+		file         managedfile.File
+		onDisk       bool
+		times        int
 		setup        func(fs avfs.VFS) provider.FileState
+		expect       func()
 		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
 	}{
 		{
 			name: "when the record cannot be encoded",
+			file: managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
 			setup: func(avfs.VFS) provider.FileState {
 				managedfile.SetMarshalJSON(failMarshal)
 
@@ -120,7 +181,9 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			},
 		},
 		{
-			name: "when the state is local and the file is written two times, the second write changes nothing",
+			name:  "when the state is local and the file is written two times, the second write changes nothing",
+			file:  managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
+			times: 2,
 			setup: func(fs avfs.VFS) provider.FileState {
 				return localstate.New(fs, "/var/lib/osapi/state")
 			},
@@ -139,23 +202,143 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				s.Contains(string(e.Value()), path)
 			},
 		},
+		{
+			name:   "when the content is the same and the path has no record, it does not change",
+			file:   sameContent,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: unchanged(s),
+		},
+		{
+			name:   "when the content is the same and the record cannot be read, it does not change",
+			file:   sameContent,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored([]byte("{"), nil)
+			},
+			validateFunc: unchanged(s),
+		},
+		{
+			name:   "when the content is the same and the record is undeployed, it does not change",
+			file:   sameContent,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, UndeployedAt: "2026-11-22T00:00:00Z",
+				}), nil)
+			},
+			validateFunc: unchanged(s),
+		},
+		{
+			name:   "when the record has the object as it is, it does not change",
+			file:   object,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "a.tmpl", ContentType: "template", ObjectSHA256: "new",
+				}), nil)
+			},
+			validateFunc: unchanged(s),
+		},
+		{
+			name:   "when the object changed, the record gets its checksum",
+			file:   object,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "a.tmpl", ContentType: "template", ObjectSHA256: "old",
+				}), nil)
+			},
+			expect:       objectChanged("new"),
+			validateFunc: changedOnce(s),
+		},
+		{
+			name:   "when the record names another object, it changes",
+			file:   object,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "b.tmpl", ContentType: "template", ObjectSHA256: "new",
+				}), nil)
+			},
+			expect:       objectChanged("new"),
+			validateFunc: changedOnce(s),
+		},
+		{
+			name:   "when the record has another content type, it changes",
+			file:   object,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "a.tmpl", ContentType: "raw", ObjectSHA256: "new",
+				}), nil)
+			},
+			expect:       objectChanged("new"),
+			validateFunc: changedOnce(s),
+		},
+		{
+			name:   "when the record was written before object checksums, it gets one",
+			file:   object,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "a.tmpl", ContentType: "template",
+				}), nil)
+			},
+			expect:       objectChanged("new"),
+			validateFunc: changedOnce(s),
+		},
+		{
+			name:   "when the content is a secret, the record keeps no object checksum",
+			file:   secret,
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path: path, ObjectName: "a.tmpl", ContentType: "template",
+				}), nil)
+			},
+			validateFunc: unchanged(s),
+		},
+		{
+			name:   "when a caller marked the record, a write of the same content changes and drops the mark",
+			file:   managedfile.File{Path: path, Content: []byte("on\n"), Metadata: meta},
+			onDisk: true,
+			setup: func(avfs.VFS) provider.FileState {
+				return stored(record(managedfile.State{
+					Path:   path,
+					SHA256: "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
+					Metadata: managedfile.MarkUnapplied(
+						managedfile.UpdateInput{Metadata: meta},
+					).Metadata,
+				}), nil)
+			},
+			expect: func() {
+				put(func(st managedfile.State) { s.Equal(meta, st.Metadata) })
+			},
+			validateFunc: changedOnce(s),
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+			if tc.onDisk {
+				s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
+			}
 			st := tc.setup(fs)
+			if tc.expect != nil {
+				tc.expect()
+			}
 			p := managedfile.NewDebian(fs, st, "file-state", nil, "web-01")
 
 			changed := make([]bool, 0, 2)
 			var err error
-			for range 2 {
+			for range max(tc.times, 1) {
 				var c bool
-				c, err = p.Write(
-					context.Background(),
-					managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
-				)
+				c, err = p.Write(context.Background(), tc.file)
 				if err != nil {
 					break
 				}
@@ -167,190 +350,24 @@ func (s *DebianPublicTestSuite) TestWrite() {
 	}
 }
 
-// TestWriteOfTheSameContent: a file that has the content changes only when
-// osapi deployed it with other metadata. A path with no record, an unreadable
-// one or an undeployed one stays as it is.
-func (s *DebianPublicTestSuite) TestWriteOfTheSameContent() {
-	undeployed, _ := json.Marshal(
-		managedfile.State{Path: path, UndeployedAt: "2026-11-22T00:00:00Z"},
-	)
-	tests := []struct {
-		name   string
-		record []byte
-		err    error
-	}{
-		{name: "when the path has no record, it does not change", err: jetstream.ErrKeyNotFound},
-		{name: "when the record cannot be read, it does not change", record: []byte("{")},
-		{name: "when the record is undeployed, it does not change", record: undeployed},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
-			s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
-			var entry *jobmocks.MockKeyValueEntry
-			if tc.err == nil {
-				entry = jobmocks.NewMockKeyValueEntry(s.ctrl)
-				entry.EXPECT().Value().Return(tc.record)
-			}
-			s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, tc.err)
-			p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
-
-			changed, err := p.Write(
-				context.Background(),
-				managedfile.File{
-					Path:     path,
-					Content:  []byte("on\n"),
-					Metadata: map[string]string{"a": "b"},
-				},
-			)
-
-			s.NoError(err)
-			s.False(changed)
-		})
+// unchanged checks one write that worked and changed nothing.
+func unchanged(
+	s *DebianPublicTestSuite,
+) func(avfs.VFS, provider.FileState, []bool, error) {
+	return func(_ avfs.VFS, _ provider.FileState, changed []bool, err error) {
+		s.Require().NoError(err)
+		s.Equal([]bool{false}, changed)
 	}
 }
 
-// TestWriteOfANewObject: a file that has the content changes when osapi
-// deployed it from another object, or from the object as it was, such as a
-// template whose object changed and renders the same file. The record then
-// keeps the object's checksum, which the stale check compares, and a
-// secret's record keeps none.
-func (s *DebianPublicTestSuite) TestWriteOfANewObject() {
-	record := func(st managedfile.State) []byte {
-		data, _ := json.Marshal(st)
-
-		return data
+// changedOnce checks one write that worked and changed.
+func changedOnce(
+	s *DebianPublicTestSuite,
+) func(avfs.VFS, provider.FileState, []bool, error) {
+	return func(_ avfs.VFS, _ provider.FileState, changed []bool, err error) {
+		s.Require().NoError(err)
+		s.Equal([]bool{true}, changed)
 	}
-	tests := []struct {
-		name        string
-		record      []byte
-		secret      bool
-		wantChanged bool
-		wantSHA     string
-	}{
-		{
-			name: "when the record has the object as it is, it does not change",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "a.tmpl", ContentType: "template", ObjectSHA256: "new",
-			}),
-		},
-		{
-			name: "when the object changed, the record gets its checksum",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "a.tmpl", ContentType: "template", ObjectSHA256: "old",
-			}),
-			wantChanged: true,
-			wantSHA:     "new",
-		},
-		{
-			name: "when the record names another object, it changes",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "b.tmpl", ContentType: "template", ObjectSHA256: "new",
-			}),
-			wantChanged: true,
-			wantSHA:     "new",
-		},
-		{
-			name: "when the record has another content type, it changes",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "a.tmpl", ContentType: "raw", ObjectSHA256: "new",
-			}),
-			wantChanged: true,
-			wantSHA:     "new",
-		},
-		{
-			name: "when the record was written before object checksums, it gets one",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "a.tmpl", ContentType: "template",
-			}),
-			wantChanged: true,
-			wantSHA:     "new",
-		},
-		{
-			name: "when the content is a secret, the record keeps no object checksum",
-			record: record(managedfile.State{
-				Path: path, ObjectName: "a.tmpl", ContentType: "template",
-			}),
-			secret: true,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
-			s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
-			entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
-			entry.EXPECT().Value().Return(tc.record)
-			s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, nil)
-			if tc.wantChanged {
-				s.state.EXPECT().KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
-						var st managedfile.State
-						s.Require().NoError(json.Unmarshal(data, &st))
-						s.Equal(tc.wantSHA, st.ObjectSHA256)
-						s.Equal("a.tmpl", st.ObjectName)
-
-						return 1, nil
-					})
-			}
-			p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
-
-			changed, err := p.Write(
-				context.Background(),
-				managedfile.File{
-					Path:         path,
-					Content:      []byte("on\n"),
-					Object:       "a.tmpl",
-					ContentType:  "template",
-					ObjectSHA256: "new",
-					Secret:       tc.secret,
-				},
-			)
-
-			s.NoError(err)
-			s.Equal(tc.wantChanged, changed)
-		})
-	}
-}
-
-// TestWriteOfAnUnappliedFile: a file whose record a caller marked, as its
-// step after the write did not finish, changes on a write of the same
-// content, so the caller runs the step again. The new record drops the mark.
-func (s *DebianPublicTestSuite) TestWriteOfAnUnappliedFile() {
-	meta := map[string]string{"setting": "on"}
-	record, _ := json.Marshal(managedfile.State{
-		Path:     path,
-		SHA256:   "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
-		Metadata: managedfile.MarkUnapplied(managedfile.UpdateInput{Metadata: meta}).Metadata,
-	})
-	fs := memfs.New()
-	s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
-	s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
-	ctrl := gomock.NewController(s.T())
-	state := providermocks.NewMockFileState(ctrl)
-	entry := jobmocks.NewMockKeyValueEntry(ctrl)
-	entry.EXPECT().Value().Return(record)
-	state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, nil)
-	state.EXPECT().KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
-			var st managedfile.State
-			s.Require().NoError(json.Unmarshal(data, &st))
-			s.Equal(meta, st.Metadata)
-
-			return 1, nil
-		})
-	p := managedfile.NewDebian(fs, state, "file-state", nil, "web-01")
-
-	changed, err := p.Write(
-		context.Background(),
-		managedfile.File{Path: path, Content: []byte("on\n"), Metadata: meta},
-	)
-
-	s.NoError(err)
-	s.True(changed)
 }
 
 // TestReadOfAnObjectChecksum: the record gives the checksum of the object
