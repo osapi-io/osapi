@@ -40,18 +40,18 @@ type CreateInput struct {
 	Interval    types.Interval    `json:"interval,omitempty"     validate:"required_without=Schedule,excluded_with=Schedule,omitempty,enum"          doc:"The interval of a script in /etc/cron.daily and the like; give it or schedule"`
 	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"                                                   doc:"The user the entry runs as"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                                           doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty"                                                                doc:"The vars of a template, as key=value"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"                                              doc:"The vars of a template, as key=value; a value has no line breaks"`
 }
 
 // UpdateInput is a new object, or new settings, for an entry that osapi
 // deployed. An empty field keeps what the entry has.
 type UpdateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The entry, such as backup"                                      telemetry:"attr"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The entry, such as backup"                                        telemetry:"attr"`
 	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255"       doc:"The object to deploy; the entry's own when empty"`
 	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,cron_schedule"       doc:"A new cron expression; the entry's own when empty"`
 	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the entry runs as; the entry's own when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                doc:"The content type, raw or template; the object's own when empty"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty"                     doc:"The vars of a template, as key=value"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"   doc:"The vars of a template, as key=value; a value has no line breaks"`
 }
 
 // DeleteInput names the entry that osapi removes.

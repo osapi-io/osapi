@@ -251,7 +251,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | `Object`      | `string`            | The object that holds the entry, from osapi client file upload.                                                                               |
 | `Schedule`    | `string`            | A cron expression, such as */5 * * * *; give it or interval.                                                                                  |
 | `User`        | `string`            | The user the entry runs as.                                                                                                                   |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value.                                                                                                         |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a value has no line breaks.                                                                             |
 
 ### ScheduleEntry
 
@@ -286,7 +286,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | `Object`      | `string`            | The object to deploy; the entry's own when empty.                                                                                             |
 | `Schedule`    | `string`            | A new cron expression; the entry's own when empty.                                                                                            |
 | `User`        | `string`            | The user the entry runs as; the entry's own when empty.                                                                                       |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value.                                                                                                         |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a value has no line breaks.                                                                             |
 
 ## Example
 

@@ -168,7 +168,7 @@ None. The method takes no input; its command needs only --target.
 | interval     | string | no       | one of hourly daily weekly monthly       | The interval of a script in /etc/cron.daily and the like; give it or schedule                                        |
 | user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$        | The user the entry runs as                                                                                           |
 | content_type | string | no       | one of raw template                      | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty |
-| vars         | object | no       |                                          | The vars of a template, as key=value                                                                                 |
+| vars         | object | no       |                                          | The vars of a template, as key=value; a value has no line breaks                                                     |
 
 ### Output (2)
 
@@ -204,14 +204,14 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (6)
 
-| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                                                    |
-| ------------ | ------ | -------- | ---------------------------------------- | -------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, such as backup                                      |
-| object       | string | no       | min length 1, max length 255             | The object to deploy; the entry's own when empty               |
-| schedule     | string | no       |                                          | A new cron expression; the entry's own when empty              |
-| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$        | The user the entry runs as; the entry's own when empty         |
-| content_type | string | no       | one of raw template                      | The content type, raw or template; the object's own when empty |
-| vars         | object | no       |                                          | The vars of a template, as key=value                           |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                                                      |
+| ------------ | ------ | -------- | ---------------------------------------- | ---------------------------------------------------------------- |
+| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, such as backup                                        |
+| object       | string | no       | min length 1, max length 255             | The object to deploy; the entry's own when empty                 |
+| schedule     | string | no       |                                          | A new cron expression; the entry's own when empty                |
+| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$        | The user the entry runs as; the entry's own when empty           |
+| content_type | string | no       | one of raw template                      | The content type, raw or template; the object's own when empty   |
+| vars         | object | no       |                                          | The vars of a template, as key=value; a value has no line breaks |
 
 ### Output (2)
 

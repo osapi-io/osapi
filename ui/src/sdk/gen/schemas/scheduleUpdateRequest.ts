@@ -22,6 +22,6 @@ export interface ScheduleUpdateRequest {
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */
   user?: string;
-  /** The vars of a template, as key=value */
+  /** The vars of a template, as key=value; a value has no line breaks */
   vars?: ScheduleUpdateRequestVars;
 }
