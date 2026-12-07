@@ -26,6 +26,7 @@ import (
 	"github.com/nats-io/nkeys"
 
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 )
 
@@ -90,4 +91,15 @@ func ExportSystemAccount(
 // call and keep the others.
 func RealNewCreds() func(*natsjwt.Signer, string, bus.Permissions, time.Time) ([]byte, error) {
 	return newCreds
+}
+
+// SetPermissionsOf swaps how a create reads the permissions of a role, and
+// returns a func that puts it back.
+func SetPermissionsOf(
+	fn func(bus.Role, string, config.NATS) (bus.Permissions, error),
+) func() {
+	old := permissionsOf
+	permissionsOf = fn
+
+	return func() { permissionsOf = old }
 }

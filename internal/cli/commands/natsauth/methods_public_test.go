@@ -22,10 +22,14 @@ package natsauth_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -152,6 +156,41 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		s.Require().NoError(err)
 		s.Len(got.Files, 5)
 		s.Contains(got.Server, "nkey:")
+	})
+
+	s.Run("a directory that is there gets the mode 0700", func() {
+		out := filepath.Join(s.T().TempDir(), "nats")
+		s.Require().NoError(os.Mkdir(out, 0o755))
+		s.Require().NoError(os.Chmod(out, 0o755))
+
+		_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: out})
+
+		s.Require().NoError(err)
+		info, err := os.Stat(out)
+		s.Require().NoError(err)
+		s.Equal("-rwx------", info.Mode().Perm().String())
+	})
+
+	s.Run("a directory whose mode cannot be set is the error", func() {
+		base := memfs.New()
+		vfs := failfs.New(base)
+		s.Require().NoError(vfs.SetFailFunc(func(
+			_ avfs.VFSBase,
+			fn avfs.FnVFS,
+			_ *failfs.FailParam,
+		) error {
+			if fn == avfs.FnChmod {
+				return errors.New("chmod: denied")
+			}
+
+			return nil
+		}))
+		d := s.deps()
+		d.FS = vfs
+
+		_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
+
+		s.ErrorContains(err, "set the mode of /nats: chmod: denied")
 	})
 
 	s.Run("a directory that cannot be made is the error", func() {

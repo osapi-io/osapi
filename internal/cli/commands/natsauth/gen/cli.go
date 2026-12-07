@@ -83,16 +83,16 @@ var authNkeyCreateCmd = &cobra.Command{
 }
 
 func init() {
-	authPasswordCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made, mode 0700, when it is not there")
+	authPasswordCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authPasswordCreateCmd.MarkFlagRequired("out")
 	authPasswordCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
-	authOperatorCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made, mode 0700, when it is not there")
+	authOperatorCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authOperatorCreateCmd.MarkFlagRequired("out")
 	authOperatorCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
 	authOperatorUpdateCmd.Flags().String("out", "", "The directory that operator create wrote: update reads its keys there, and writes the files again")
 	_ = authOperatorUpdateCmd.MarkFlagRequired("out")
 	authOperatorUpdateCmd.Flags().Bool("print", false, "Also print the server's resolver file")
-	authNkeyCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made, mode 0700, when it is not there")
+	authNkeyCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authNkeyCreateCmd.MarkFlagRequired("out")
 	authNkeyCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
 	clicommand.AddCommands(natsauth.Group, authPasswordCreateCmd, authOperatorCreateCmd, authOperatorUpdateCmd, authNkeyCreateCmd)
