@@ -1082,6 +1082,16 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name: "when an input field can hold a secret in a value of type any",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Post[anyIn, Node]("create"),
+			),
+			want: []string{
+				"input field data holds a value of type any; a secret in it is sealed but never resolved.",
+				"input field nested holds a value of type any; a secret in it is sealed but never resolved.",
+			},
+		},
+		{
 			name: "when an example names a flag that the command does not have",
 			group: endpoint.Define("node", "The nodes",
 				endpoint.SubDoc("one", "One node"),
@@ -1319,6 +1329,23 @@ type secretInURLIn struct {
 	ID    secret.Value `json:"id"              in:"path"  validate:"required"`
 	Token secret.Value `json:"token,omitempty" in:"query" validate:"omitempty" telemetry:"attr"`
 	Body  secret.Value `json:"body,omitempty"             validate:"omitempty"`
+}
+
+// anyIn has fields that can hold a secret in a value of type any, which
+// Resolve cannot write back through.
+type anyIn struct {
+	Data   any `json:"data,omitempty"   validate:"omitempty"`
+	Nested struct {
+		Inner []map[string]any `json:"inner,omitempty"`
+	} `json:"nested,omitempty" validate:"omitempty"`
+	Plain string   `json:"plain,omitempty"  validate:"omitempty"`
+	Tree  *anyTree `json:"tree,omitempty"   validate:"omitempty"`
+}
+
+// anyTree refers to its own type and holds no value of type any.
+type anyTree struct {
+	Name     string     `json:"name"`
+	Children []*anyTree `json:"children"`
 }
 
 type exampleIn struct {
