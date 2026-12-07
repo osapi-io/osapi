@@ -123,6 +123,44 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			wantContains: "decode public key PEM",
 		},
 		{
+			name: "when the private key is not a seed of 32 bytes",
+			setup: func(m *pki.Manager) {
+				fs := memfs.New()
+				_ = fs.MkdirAll("/keys", 0o700)
+				pubKey, _, _ := ed25519.GenerateKey(rand.Reader)
+				_ = fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
+					Type:  "ED25519 PRIVATE KEY",
+					Bytes: []byte("short"),
+				}), 0o600)
+				_ = fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
+					Type:  "ED25519 PUBLIC KEY",
+					Bytes: pubKey,
+				}), 0o644)
+				*m = *pki.New(fs, "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "private key /keys/agent.key is 5 bytes, expected 32",
+		},
+		{
+			name: "when the public key is not 32 bytes",
+			setup: func(m *pki.Manager) {
+				fs := memfs.New()
+				_ = fs.MkdirAll("/keys", 0o700)
+				_, privKey, _ := ed25519.GenerateKey(rand.Reader)
+				_ = fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
+					Type:  "ED25519 PRIVATE KEY",
+					Bytes: privKey.Seed(),
+				}), 0o600)
+				_ = fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
+					Type:  "ED25519 PUBLIC KEY",
+					Bytes: []byte("short"),
+				}), 0o644)
+				*m = *pki.New(fs, "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "public key /keys/agent.pub is 5 bytes, expected 32",
+		},
+		{
 			name: "when private key PEM has wrong block type",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
@@ -490,6 +528,15 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 			}(),
 			wantErr:      true,
 			wantContains: "unexpected block type",
+		},
+		{
+			name: "when the key is not 32 bytes returns error",
+			pemData: pem.EncodeToMemory(&pem.Block{
+				Type:  "ED25519 PUBLIC KEY",
+				Bytes: []byte("short"),
+			}),
+			wantErr:      true,
+			wantContains: "public key is 5 bytes, expected 32",
 		},
 	}
 
