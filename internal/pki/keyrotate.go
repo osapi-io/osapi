@@ -102,7 +102,7 @@ func (m *Manager) read() (ed25519.PublicKey, ed25519.PrivateKey, *ecdh.PrivateKe
 		data = append(data, b)
 	}
 	keys := &Manager{}
-	if err := keys.loadKeys(data[0], data[1]); err != nil {
+	if err := keys.loadKeys(privPath, data[0], pubPath, data[1]); err != nil {
 		return nil, nil, nil, err
 	}
 	if !bytes.Equal(keys.privateKey.Public().(ed25519.PublicKey), keys.publicKey) {
@@ -286,7 +286,7 @@ func (m *Manager) pairOf(
 		return false
 	}
 	keys := &Manager{}
-	if err := keys.loadKeys(priv, pub); err != nil {
+	if err := keys.loadKeys(privPath, priv, pubPath, pub); err != nil {
 		return false
 	}
 

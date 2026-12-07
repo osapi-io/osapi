@@ -108,7 +108,7 @@ func (m *Manager) loadOrGenerateSigningKey() error {
 	pubData, pubErr := m.fs.ReadFile(pubPath)
 
 	if privErr == nil && pubErr == nil {
-		return m.loadKeys(privData, pubData)
+		return m.loadKeys(privPath, privData, pubPath, pubData)
 	}
 
 	for _, f := range []struct {
@@ -235,13 +235,23 @@ func ParsePublicKeyPEM(
 		)
 	}
 
+	if len(block.Bytes) != ed25519.PublicKeySize {
+		return nil, fmt.Errorf(
+			"public key is %d bytes, expected %d",
+			len(block.Bytes), ed25519.PublicKeySize,
+		)
+	}
+
 	return ed25519.PublicKey(block.Bytes), nil
 }
 
 // loadKeys parses PEM-encoded private and public key data into the
-// manager's key fields.
+// manager's key fields. A key of the wrong size is an error that names the
+// file: ed25519 panics on a wrong size.
 func (m *Manager) loadKeys(
+	privPath string,
 	privData []byte,
+	pubPath string,
 	pubData []byte,
 ) error {
 	privBlock, _ := pem.Decode(privData)
@@ -268,6 +278,23 @@ func (m *Manager) loadKeys(
 		)
 	}
 
+	if len(privBlock.Bytes) != ed25519.SeedSize {
+		return fmt.Errorf(
+			"private key %s is %d bytes, expected %d",
+			privPath, len(privBlock.Bytes), ed25519.SeedSize,
+		)
+	}
+
+	if len(pubBlock.Bytes) != ed25519.PublicKeySize {
+		return fmt.Errorf(
+			"public key %s is %d bytes, expected %d",
+			pubPath, len(pubBlock.Bytes), ed25519.PublicKeySize,
+		)
+	}
+
+	// The two can be of different pairs: a rotation of the controller's key
+	// that stopped between its renames leaves the next private key beside
+	// the current public key, and keyrotation finishes the renames.
 	m.privateKey = ed25519.NewKeyFromSeed(privBlock.Bytes)
 	m.publicKey = ed25519.PublicKey(pubBlock.Bytes)
 

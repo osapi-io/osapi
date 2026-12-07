@@ -101,6 +101,13 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 			validateFunc: func(ok bool) { s.False(ok) },
 		},
 		{
+			name: "rejects a key that is not 32 bytes",
+			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+				return s.signed(s.base()), ed25519.PublicKey("short")
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
 			name: "accepts a registration with the controller keys, signed",
 			build: func() (job.AgentRegistration, ed25519.PublicKey) {
 				reg := s.base()

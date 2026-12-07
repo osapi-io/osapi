@@ -196,6 +196,12 @@ func (s *SigningPublicTestSuite) TestUnwrapSignedEnvelope() {
 			errText: "invalid signature",
 		},
 		{
+			name:    "when the key is not 32 bytes, it is refused",
+			data:    wrapped,
+			pubKey:  ed25519.PublicKey("short"),
+			errText: "the signer's key is 5 bytes, expected 32",
+		},
+		{
 			name:    "when the value is plain JSON, it is refused",
 			data:    []byte(`{"id":"test","operation":{"type":"node.hostname.get"}}`),
 			pubKey:  pubKey,
