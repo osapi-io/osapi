@@ -346,8 +346,9 @@ type badPattern struct {
 
 type loginInput struct {
 	Hostname string                  `json:"-"`
-	Password secret.Value            `json:"password"      validate:"required,no_linebreak"`
+	Password secret.Value            `json:"password"        validate:"required,no_linebreak"`
 	Env      map[string]secret.Value `json:"env,omitempty"`
+	Extra    any                     `json:"extra,omitempty"`
 }
 
 // fakeVault is a vault of keys, with an error for each Get when err is
@@ -443,6 +444,7 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 		token    string
 		password secret.Value
 		env      map[string]secret.Value
+		extra    any
 		wantCode int
 		wantBody string
 		wantGot  loginInput
@@ -575,6 +577,16 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 			wantBody: `{"error":"secret://down/pw: the vault could not be read","reason":"server_error"}`,
 		},
 		{
+			name:     "when a reference is in a field of type any, it is a 500 and the handler does not run",
+			vaults:   vaults,
+			host:     "web-01",
+			token:    user,
+			password: "secret://default/pw",
+			extra:    secret.Value("secret://default/pw"),
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"error":"the controller failed: its log has the cause, under the X-Request-Id of the response","reason":"server_error"}`,
+		},
+		{
 			name:     "when the value fails a validate tag of its field, it is a 400 without the value",
 			vaults:   vaults,
 			host:     "web-01",
@@ -611,6 +623,7 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 					func(c *echo.Context) (loginInput, string, bool) {
 						return loginInput{
 							Hostname: c.Param("hostname"), Password: tc.password, Env: tc.env,
+							Extra: tc.extra,
 						}, "", true
 					}),
 			}})
