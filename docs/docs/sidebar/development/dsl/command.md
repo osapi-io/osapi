@@ -405,12 +405,13 @@ Use: To change the order of the output, change the order of the fields.
 
 Changes how a field prints: - leaves it out (--json has it), bytes is a size
 such as 3.4 GB, age is the time since a time or a number of seconds, time is a
-time as text in the one time format, duration is a Go duration, duration=ms is
-an integer of milliseconds as a duration, status is a status word in its color,
-short=N is the first N characters with ... after them, in a table only: a
-key-value block shows all of the value, and body makes the field the whole
-output, as it is, such as the text of a document; the other fields are only in
---json.
+time as text in the one time format, duration is a Go duration, duration=ms is a
+number of milliseconds as a duration, with its fraction, status is a status word
+in its color, short=N is the first N columns of the value with ... after them,
+where a wide character such as 日 counts two and a cut never splits a character,
+in a table only: a key-value block shows all of the value, and body makes the
+field the whole output, as it is, such as the text of a document; the other
+fields are only in --json.
 
 Use: On an output field whose raw value a person cannot read at a glance.
 validate fails a value that is not one of these.
