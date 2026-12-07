@@ -106,7 +106,7 @@ message internal/config/keys_public_test.go 4
 message internal/config/load_public_test.go 7
 message internal/config/selfsigned_public_test.go 9
 message internal/config/spec_public_test.go 1
-message internal/config/tls_public_test.go 25
+message internal/config/tls_public_test.go 21
 message internal/config/ui_public_test.go 1
 message internal/config/vaults_public_test.go 2
 message internal/controller/admission/callout_public_test.go 2
