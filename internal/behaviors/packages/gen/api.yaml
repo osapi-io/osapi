@@ -271,7 +271,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A package that is installed, at that version when one is given, does not change and reports changed: false.'
+      description: 'Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false.'
       operationId: PostNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
