@@ -72,6 +72,9 @@ type RootCall struct {
 	// User is the user that the transient unit of the call runs the
 	// program as, set with As. Empty is root.
 	User string
+	// badArgs are the arguments that are not a string, a Segment or a
+	// RootArg. Behavior validate refuses the call for each of them.
+	badArgs []string
 }
 
 // RootArg is one argument of a declared call: a sequence of segments, the
@@ -160,7 +163,7 @@ func newRootCall(
 	if len(args) == 0 {
 		c.Args = nil
 	}
-	for _, a := range args {
+	for i, a := range args {
 		switch v := a.(type) {
 		case string:
 			c.Args = append(c.Args, Arg(Lit(v)))
@@ -169,8 +172,8 @@ func newRootCall(
 		case RootArg:
 			c.Args = append(c.Args, v)
 		default:
-			panic(fmt.Sprintf("behavior.Root %s: an argument is a string, a Segment or a "+
-				"RootArg, not %T", program, a))
+			c.badArgs = append(c.badArgs, fmt.Sprintf("argument %d is not a string, a "+
+				"Segment or a RootArg, but %T", i+1, a))
 		}
 	}
 
