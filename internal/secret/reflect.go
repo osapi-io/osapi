@@ -380,27 +380,136 @@ func plainStruct(
 }
 
 // plainFields are the fields of plainStruct, and whether one of them holds
-// a secret.
+// a secret. A field that an embedded struct promotes follows the rule of
+// encoding/json, by JSON name: the shallowest field of a name is kept; at
+// one depth, the one field with a JSON name in its tag is kept, and else
+// the name is left out. A field with the tag "-" takes no part. The copy
+// cannot have a Go name two times, so of two such fields the shallower is
+// kept.
 func plainFields(
 	t reflect.Type,
 ) ([]reflect.StructField, bool) {
-	var out []reflect.StructField
+	all, changed := depthFields(t, 0)
+	keep := make([]bool, len(all))
+	byName := map[string][]int{}
+	for i, f := range all {
+		name, ok := jsonKey(f.StructField)
+		if !ok {
+			keep[i] = true
+
+			continue
+		}
+		byName[name] = append(byName[name], i)
+	}
+	for _, idx := range byName {
+		if i, ok := dominant(all, idx); ok {
+			keep[i] = true
+		}
+	}
+	goDepth := map[string]int{}
+	for i, f := range all {
+		if d, ok := goDepth[f.Name]; keep[i] && (!ok || f.depth < d) {
+			goDepth[f.Name] = f.depth
+		}
+	}
+	out := make([]reflect.StructField, 0, len(all))
+	seen := map[string]bool{}
+	for i, f := range all {
+		if !keep[i] || f.depth != goDepth[f.Name] || seen[f.Name] {
+			continue
+		}
+		seen[f.Name] = true
+		out = append(out, f.StructField)
+	}
+
+	return out, changed
+}
+
+// jsonKey is the JSON name of f: its tag name, or its Go name. It is false
+// for a field with the tag "-", which JSON leaves out.
+func jsonKey(
+	f reflect.StructField,
+) (string, bool) {
+	tag := f.Tag.Get("json")
+	if tag == "-" {
+		return "", false
+	}
+	name, _, _ := strings.Cut(tag, ",")
+	if name == "" {
+		return f.Name, true
+	}
+
+	return name, true
+}
+
+// dominant is the field of idx, the fields of one JSON name, that JSON
+// keeps: the one shallowest field, or of the shallowest, the one with a JSON
+// name in its tag.
+func dominant(
+	all []depthField,
+	idx []int,
+) (int, bool) {
+	least := all[idx[0]].depth
+	for _, i := range idx {
+		least = min(least, all[i].depth)
+	}
+	var at, tagged []int
+	for _, i := range idx {
+		if all[i].depth != least {
+			continue
+		}
+		at = append(at, i)
+		if name, _, _ := strings.Cut(all[i].Tag.Get("json"), ","); name != "" {
+			tagged = append(tagged, i)
+		}
+	}
+	switch {
+	case len(at) == 1:
+		return at[0], true
+	case len(tagged) == 1:
+		return tagged[0], true
+	}
+
+	return 0, false
+}
+
+// depthField is a field of plainFields at the depth of embedding where it is.
+type depthField struct {
+	reflect.StructField
+	depth int
+}
+
+// depthFields are the fields of t, each embedded struct with no JSON name
+// flattened into them, and whether one of them holds a secret.
+func depthFields(
+	t reflect.Type,
+	depth int,
+) ([]depthField, bool) {
+	var out []depthField
 	changed := false
 	for f := range t.Fields() {
-		if !f.IsExported() {
-			if f.Anonymous && f.Type.Kind() == reflect.Struct {
-				inner, c := plainFields(f.Type)
-				out = append(out, inner...)
-				changed = changed || c
-			}
+		embedded := f.Anonymous && f.Type.Kind() == reflect.Struct
+		tagName, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		// JSON promotes the fields of an embedded struct with no JSON
+		// name, so the copy has them as its own fields. reflect.StructOf
+		// cannot embed a type with methods, which an exported one can have.
+		if embedded && tagName == "" {
+			inner, c := depthFields(f.Type, depth+1)
+			out = append(out, inner...)
+			changed = changed || c
 
+			continue
+		}
+		if !f.IsExported() {
 			continue
 		}
 		p := plainType(f.Type)
 		changed = changed || p != f.Type
-		out = append(out, reflect.StructField{
-			Name: f.Name, Type: p, Tag: f.Tag, Anonymous: f.Anonymous,
-		})
+		// An embedded struct with a JSON name is a field of that name to
+		// JSON, so the copy names it and does not embed it.
+		out = append(out, depthField{reflect.StructField{
+			Name: f.Name, Type: p, Tag: f.Tag, Anonymous: f.Anonymous && !embedded,
+		}, depth})
 	}
 
 	return out, changed
