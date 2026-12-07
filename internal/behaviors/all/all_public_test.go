@@ -78,10 +78,11 @@ func (s *AllPublicTestSuite) TestEveryFamilyHasAnExample() {
 				if !b.RunsOnHost(m, family) {
 					continue
 				}
-				found := slices.ContainsFunc(m.Examples, func(ex behavior.Example) bool {
-					return b.ExampleRunsOn(ex, family)
+				s.Run(b.Name+" "+m.Name+" on "+string(family), func() {
+					s.True(slices.ContainsFunc(m.Examples, func(ex behavior.Example) bool {
+						return b.ExampleRunsOn(ex, family)
+					}))
 				})
-				s.True(found, "%s %s has no example that runs on %s", b.Name, m.Name, family)
 			}
 		}
 	}
