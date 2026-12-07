@@ -27,6 +27,7 @@ import (
 	"io/fs"
 	"path"
 	"strconv"
+	"strings"
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
@@ -78,11 +79,23 @@ const modePattern = `[02][0-7]{3}`
 var writes = []string{"*"}
 
 // System are the directories that the remove step refuses: a directory of
-// the system, which no removal of osapi's own state is.
+// the system, which no removal of osapi's own state is. A directory below
+// one of them, such as /etc/app or /var/lib/app, is the state of an
+// application, which the remove step removes, unless it is under one of
+// SystemTrees.
 var System = []string{
 	"/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64", "/opt",
 	"/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/tmp", "/usr", "/var",
 	"/var/lib", "/var/log",
+}
+
+// SystemTrees are the directories that the remove step refuses, with each
+// directory below them: the programs and the libraries of the system, the
+// file systems of the kernel, and the databases of the package managers. No
+// application keeps its own state there.
+var SystemTrees = []string{
+	"/bin", "/boot", "/dev", "/lib", "/lib32", "/lib64", "/proc", "/sbin", "/sys", "/usr",
+	"/var/lib/apt", "/var/lib/dpkg", "/var/lib/rpm", "/var/lib/systemd",
 }
 
 // ErrSpecialMode is the error of a mode with a setuid or sticky bit, which
@@ -102,8 +115,13 @@ var ErrNoAccount = errors.New("the host has no such user or group")
 // no recursive.
 var ErrNotEmpty = errors.New("is not empty: recursive removes what it holds")
 
-// ErrSystem is the error of a remove of a directory of System.
+// ErrSystem is the error of a remove of a directory of System, or of a
+// directory under one of SystemTrees.
 var ErrSystem = errors.New("is a directory of the system, which directory does not remove")
+
+// ErrMount is the error of a recursive remove of a tree that has a different
+// mount in it, such as a bind mount.
+var ErrMount = errors.New("is a different mount: directory does not remove a mounted file system")
 
 // steps are the privileged steps of directory: make, remove and stat. A
 // directory at each path is root.
@@ -147,8 +165,8 @@ func checkMode(
 	return nil
 }
 
-// checkRemove refuses a path that is not absolute and clean, and a
-// directory of System.
+// checkRemove refuses a path that is not absolute and clean, a directory
+// of System, and a directory under one of SystemTrees.
 func checkRemove(
 	p string,
 ) error {
@@ -157,6 +175,11 @@ func checkRemove(
 	}
 	for _, s := range System {
 		if p == s {
+			return fmt.Errorf("%s %w", p, ErrSystem)
+		}
+	}
+	for _, s := range SystemTrees {
+		if p == s || strings.HasPrefix(p, s+"/") {
 			return fmt.Errorf("%s %w", p, ErrSystem)
 		}
 	}
@@ -273,7 +296,10 @@ func own(
 // RemoveStep removes the directory in.Path as root, and with in.Recursive
 // what it holds, and reports whether it was there. It removes each entry
 // by its own path, so it never follows a link: a link in the tree is
-// removed, not the file that it names.
+// removed, not the file that it names. It refuses a directory that is a
+// mount point, and a tree with a different mount in it, such as a bind
+// mount, before it removes anything, so it never removes the files of a
+// mounted file system.
 func RemoveStep(
 	ctx context.Context,
 	h host.Host,
@@ -292,6 +318,18 @@ func RemoveStep(
 	if !info.IsDir() {
 		return StepResult{}, fmt.Errorf("%s %w", in.Path, ErrNotDir)
 	}
+	top, err := mountOf(h.FS, in.Path)
+	if err != nil {
+		return StepResult{}, fmt.Errorf("read the mount of %s: %w", in.Path, err)
+	}
+	parent, err := mountOf(h.FS, path.Dir(in.Path))
+	if err != nil {
+		return StepResult{}, fmt.Errorf("read the mount of %s: %w", path.Dir(in.Path), err)
+	}
+	// A directory that is itself a mount point holds a mounted file system.
+	if top != parent {
+		return StepResult{}, fmt.Errorf("%s %w", in.Path, ErrMount)
+	}
 	if !in.Recursive {
 		entries, err := h.FS.ReadDir(in.Path)
 		if err != nil {
@@ -301,11 +339,60 @@ func RemoveStep(
 			return StepResult{}, fmt.Errorf("%s %w", in.Path, ErrNotEmpty)
 		}
 	}
+	if in.Recursive {
+		if err := checkMounts(h.FS, in.Path, top); err != nil {
+			return StepResult{}, err
+		}
+	}
 	if err := removeTree(ctx, h.FS, in.Path); err != nil {
 		return StepResult{}, err
 	}
 
 	return StepResult{Changed: true}, nil
+}
+
+// checkMounts refuses a directory in the tree p that is not on the mount
+// top. It does not go into a link, as removeTree does not.
+func checkMounts(
+	vfs avfs.VFS,
+	p string,
+	top uint64,
+) error {
+	entries, err := vfs.ReadDir(p)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", p, err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		child := path.Join(p, e.Name())
+		id, err := mountOf(vfs, child)
+		if err != nil {
+			return fmt.Errorf("read the mount of %s: %w", child, err)
+		}
+		if id != top {
+			return fmt.Errorf("%s %w", child, ErrMount)
+		}
+		if err := checkMounts(vfs, child, top); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// mountOf is the ID of the mount that p is on. An emulated file system has
+// one mount. A test replaces it.
+var mountOf = func(
+	vfs avfs.VFS,
+	p string,
+) (uint64, error) {
+	if !vfs.HasFeature(avfs.FeatRealFS) {
+		return 0, nil
+	}
+
+	return mountID(p)
 }
 
 // removeTree removes the directory p and each entry in it, the entries

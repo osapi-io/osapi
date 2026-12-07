@@ -23,6 +23,7 @@ package directory
 import (
 	"context"
 
+	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
@@ -35,4 +36,15 @@ func SetCollectUsers(
 	collectUsers = fn
 
 	return func() { collectUsers = old }
+}
+
+// SetMountOf sets the mount reader of the remove step, and returns a function
+// that puts it back.
+func SetMountOf(
+	fn func(avfs.VFS, string) (uint64, error),
+) func() {
+	old := mountOf
+	mountOf = fn
+
+	return func() { mountOf = old }
 }

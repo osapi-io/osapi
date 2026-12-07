@@ -24,11 +24,13 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
@@ -173,13 +175,158 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 }
 
 func (s *StepsPublicTestSuite) TestRemoveStep() {
+	onHost := s.T().TempDir()
+	// onMount is a mount reader that puts each path under
+	// /var/lib/app/srv/data on a different mount.
+	onMount := func(_ avfs.VFS, p string) (uint64, error) {
+		if strings.HasPrefix(p, dir+"/srv/data") {
+			return 2, nil
+		}
+
+		return 1, nil
+	}
 	tests := []struct {
 		name         string
 		vfs          func() avfs.VFS
 		prep         func(vfs avfs.VFS)
+		mountOf      func(avfs.VFS, string) (uint64, error)
 		in           directory.RemoveInput
 		validateFunc func(vfs avfs.VFS, changed bool, err error)
 	}{
+		{
+			name: "when the directory is on the file system of the host, recursive removes it",
+			vfs:  func() avfs.VFS { return osfs.NewWithNoIdm() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(onHost+"/a/b", 0o755))
+				s.Require().NoError(vfs.WriteFile(onHost+"/a/b/c.conf", []byte("x"), 0o644))
+			},
+			in: directory.RemoveInput{Path: onHost + "/a", Recursive: true},
+			validateFunc: func(vfs avfs.VFS, changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+				_, err = vfs.Lstat(onHost + "/a")
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the tree has a different mount in it, it is refused and nothing is removed",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir+"/a", 0o755))
+				s.Require().NoError(vfs.WriteFile(dir+"/a/b.conf", []byte("x"), 0o644))
+				s.Require().NoError(vfs.MkdirAll(dir+"/srv/data/db", 0o755))
+				s.Require().NoError(vfs.WriteFile(dir+"/srv/data/db/c.db", []byte("x"), 0o644))
+			},
+			mountOf: onMount,
+			in:      directory.RemoveInput{Path: dir, Recursive: true},
+			validateFunc: func(vfs avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrMount)
+				s.ErrorContains(err, dir+"/srv/data ")
+				_, err = vfs.Lstat(dir + "/a/b.conf")
+				s.NoError(err)
+				_, err = vfs.Lstat(dir + "/srv/data/db/c.db")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the mount of the directory cannot be read, it is an error",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
+			},
+			mountOf: func(avfs.VFS, string) (uint64, error) { return 0, errors.New("no statx") },
+			in:      directory.RemoveInput{Path: dir, Recursive: true},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorContains(err, "read the mount of /var/lib/app: no statx")
+			},
+		},
+		{
+			name: "when the mount of a directory in the tree cannot be read, it is an error",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir+"/a", 0o755))
+			},
+			mountOf: func(_ avfs.VFS, p string) (uint64, error) {
+				if p == dir || p == "/var/lib" {
+					return 1, nil
+				}
+
+				return 0, errors.New("no statx")
+			},
+			in: directory.RemoveInput{Path: dir, Recursive: true},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorContains(err, "read the mount of /var/lib/app/a: no statx")
+			},
+		},
+		{
+			name: "when the directory is a mount point, it is refused and nothing is removed",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
+				s.Require().NoError(vfs.WriteFile(dir+"/a.db", []byte("x"), 0o644))
+			},
+			mountOf: func(_ avfs.VFS, p string) (uint64, error) {
+				if p == dir {
+					return 2, nil
+				}
+
+				return 1, nil
+			},
+			in: directory.RemoveInput{Path: dir, Recursive: true},
+			validateFunc: func(vfs avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrMount)
+				s.ErrorContains(err, dir+" ")
+				_, err = vfs.Lstat(dir + "/a.db")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the mount of the parent cannot be read, it is an error",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
+			},
+			mountOf: func(_ avfs.VFS, p string) (uint64, error) {
+				if p == dir {
+					return 1, nil
+				}
+
+				return 0, errors.New("no statx")
+			},
+			in: directory.RemoveInput{Path: dir},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorContains(err, "read the mount of /var/lib: no statx")
+			},
+		},
+		{
+			name: "when the path is under a tree of the system, it is refused",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll("/usr/lib", 0o755))
+			},
+			in: directory.RemoveInput{Path: "/usr/lib", Recursive: true},
+			validateFunc: func(vfs avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrSystem)
+				_, err = vfs.Lstat("/usr/lib")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the path is the database of a package manager, it is refused",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			in:   directory.RemoveInput{Path: "/var/lib/dpkg", Recursive: true},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrSystem)
+			},
+		},
+		{
+			name: "when the path is a directory of the system, it is refused",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			in:   directory.RemoveInput{Path: "/var/lib"},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrSystem)
+			},
+		},
 		{
 			name: "when the directory holds a tree, recursive removes it",
 			vfs:  func() avfs.VFS { return memfs.New() },
@@ -259,9 +406,17 @@ func (s *StepsPublicTestSuite) TestRemoveStep() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			vfs := tc.vfs()
-			h := s.hostOf(vfs)
+			// The file system of the host gets no accounts: the remove step
+			// reads none.
+			h := host.Host{Platform: behavior.PlatformDebian, FS: vfs}
+			if !vfs.HasFeature(avfs.FeatRealFS) {
+				h = s.hostOf(vfs)
+			}
 			if tc.prep != nil {
 				tc.prep(vfs)
+			}
+			if tc.mountOf != nil {
+				defer directory.SetMountOf(tc.mountOf)()
 			}
 
 			out, err := directory.RemoveStep(context.Background(), h, tc.in)
