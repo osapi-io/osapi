@@ -46,8 +46,8 @@ import (
 //     so a registration without them has the bytes that it had before.
 //
 // The signature itself is excluded: it is carried beside these bytes, never
-// inside them. Everything else in a registration — uptime, load, memory,
-// conditions — is reporting rather than routing, and moves on every heartbeat.
+// inside them. Everything else in a registration, such as uptime, load, memory
+// and conditions, is reporting rather than routing, and moves on every heartbeat.
 //
 // The encoding is built field by field in a fixed order with the labels sorted,
 // rather than marshalled, so that both sides derive the same bytes no matter
