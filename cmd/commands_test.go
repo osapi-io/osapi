@@ -23,7 +23,9 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -42,11 +44,13 @@ type CommandsTestSuite struct {
 	oldLogger *slog.Logger
 	oldConfig config.Config
 	oldInFile func() bool
+	oldAudit  time.Duration
 }
 
 func (s *CommandsTestSuite) SetupTest() {
 	s.logs.Reset()
 	s.oldLogger, s.oldConfig, s.oldInFile = logger, appConfig, controllerInFile
+	s.oldAudit = localAuditTimeout
 	logger = slog.New(slog.NewTextHandler(&s.logs, nil))
 	// The controller's NATS settings name a CA file that does not exist, as
 	// on an agent host.
@@ -61,12 +65,15 @@ func (s *CommandsTestSuite) SetupTest() {
 
 func (s *CommandsTestSuite) TearDownTest() {
 	logger, appConfig, controllerInFile = s.oldLogger, s.oldConfig, s.oldInFile
+	localAuditTimeout = s.oldAudit
 }
 
 func (s *CommandsTestSuite) TestLocalAudit() {
 	tests := []struct {
-		name         string
-		inFile       bool
+		name   string
+		inFile bool
+		// setup changes the config of the row.
+		setup        func()
 		validateFunc func(error, string)
 	}{
 		{
@@ -86,14 +93,48 @@ func (s *CommandsTestSuite) TestLocalAudit() {
 				s.Contains(logs, "the change is not in the audit log")
 			},
 		},
+		{
+			name:   "when NATS accepts and never answers it stops at the timeout",
+			inFile: true,
+			setup: func() {
+				// A server that accepts each connection and writes
+				// nothing, as a host cut off from NATS can look.
+				l, err := net.Listen("tcp", "127.0.0.1:0")
+				s.Require().NoError(err)
+				s.T().Cleanup(func() { _ = l.Close() })
+				go func() {
+					for {
+						c, err := l.Accept()
+						if err != nil {
+							return
+						}
+						s.T().Cleanup(func() { _ = c.Close() })
+					}
+				}()
+				appConfig.Controller.NATS.TLS.Enabled = false
+				appConfig.Controller.NATS.Port = l.Addr().(*net.TCPAddr).Port
+				localAuditTimeout = 100 * time.Millisecond
+			},
+			validateFunc: func(err error, logs string) {
+				s.Error(err)
+				s.Contains(logs, "the change is not in the audit log")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.logs.Reset()
 			controllerInFile = func() bool { return tc.inFile }
+			if tc.setup != nil {
+				tc.setup()
+			}
+			start := time.Now()
 			err := localAudit(context.Background(), audit.Entry{Action: "key.rotate"})
 			tc.validateFunc(err, s.logs.String())
+			// nats.go waits 2 s for a server by default: the write stops
+			// well before.
+			s.Less(time.Since(start), time.Second)
 		})
 	}
 }

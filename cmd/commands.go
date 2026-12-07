@@ -349,6 +349,13 @@ func joinDial(
 // (osapi-io/osapi#1552). A test replaces it.
 var controllerInFile = func() bool { return viper.InConfig("controller") }
 
+// localAuditTimeout bounds the write of the audit entry of a local
+// command. The ctx of a command has no deadline, and NATS can be down when
+// the command runs, such as for osapi agent rescue: the command must not
+// wait on a log that it cannot reach (osapi-io/osapi#1940). A test
+// replaces it.
+var localAuditTimeout = 5 * time.Second
+
 // localAudit writes e to the audit log of the controller, with a connection
 // to NATS as the controller makes it. The controller keeps no audit log when
 // nats.audit.stream is empty. An agent host keeps no local audit log: the
@@ -364,6 +371,8 @@ func localAudit(
 
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, localAuditTimeout)
+	defer cancel()
 	err := writeLocalAudit(ctx, e)
 	if err != nil {
 		// The change was made. Say that the audit log does not have it,
