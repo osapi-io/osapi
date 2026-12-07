@@ -48,6 +48,11 @@ the Debian family, through the internal
   one; `delete` drops one, and the last one removes the file. osapi refuses a
   default route: set the gateway of the interface with the interface behavior.
 
+Each file name contains the interface name. Thus osapi refuses an interface name
+that starts with `dns-` or ends with `-routes`. Such a name would make the file
+of one behavior the same as the file of a different behavior. For example, the
+interface file of `eth0-routes` would be the routes file of `eth0`.
+
 osapi writes the config only under a Netplan definition that is the interface's
 own. If a match defines the interface, such as the `all` definition of
 cloud-init for `en*`, osapi refuses the write: Netplan applies that definition,

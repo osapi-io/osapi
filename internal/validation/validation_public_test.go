@@ -379,6 +379,10 @@ func (s *ValidationPublicTestSuite) TestInterfaceName() {
 		{name: "when it has a slash", field: "../shadow"},
 		{name: "when it has a semicolon", field: "eth0;reboot"},
 		{name: "when an unknown fact", field: "@fact.nonexistent"},
+		{name: "when dns- is in it but not first", field: "eth-dns-0", want: true},
+		{name: "when -routes is in it but not last", field: "a-routes0", want: true},
+		{name: "when it starts with dns-, the name of a DNS file", field: "dns-eth0"},
+		{name: "when it ends with -routes, the name of a routes file", field: "eth0-routes"},
 	}
 
 	for _, tt := range tests {
