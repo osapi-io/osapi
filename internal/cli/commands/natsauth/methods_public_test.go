@@ -59,30 +59,6 @@ func (s *MethodsPublicTestSuite) deps() natsauth.Deps {
 	return natsauth.Deps{FS: osfs.New(), Config: cfg}
 }
 
-// TestCreateAudited: making credentials is a local change in the audit
-// log, with the type and the count of files, and no secret
-// (osapi-io/osapi#1453).
-func (s *MethodsPublicTestSuite) TestCreateAudited() {
-	var entries []audit.Entry
-	d := s.deps()
-	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
-	w.EXPECT().Write(gomock.Any(), audittest.Action("natsauth.create")).
-		DoAndReturn(func(_ context.Context, e audit.Entry) error {
-			entries = append(entries, e)
-
-			return nil
-		})
-	d.Audit = w.Write
-	out := s.T().TempDir()
-	_, err := natsauth.Operator(context.Background(), d, natsauth.CreateInput{Out: out})
-	s.Require().NoError(err)
-	s.Require().Len(entries, 1)
-	s.Equal(audit.ActorLocal, entries[0].Actor)
-	s.Equal("natsauth.create", entries[0].Action)
-	s.Equal(out, entries[0].Target)
-	s.Equal("type=operator files=14", entries[0].RequestSummary)
-}
-
 // TestOperatorUpdate: an update signs the files of an operator setup again,
 // with the same keys, and is audited as an update.
 func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
@@ -128,145 +104,215 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 
 func (s *MethodsPublicTestSuite) TestCreate() {
 	ctx := context.Background()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "password: the files, and the server's block with --print",
+			validateFunc: func() {
+				out := filepath.Join(s.T().TempDir(), "nats")
+				got, err := natsauth.Password(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: out, Print: true},
+				)
+				s.Require().NoError(err)
+				s.Len(got.Files, 2)
+				s.Contains(got.Server, "authorization")
+				info, err := os.Stat(out)
+				s.Require().NoError(err)
+				s.Equal("-rwx------", info.Mode().Perm().String(), "the directory is 0700")
+			},
+		},
+		{
+			name: "operator: no server part without --print",
+			validateFunc: func() {
+				got, err := natsauth.Operator(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: s.T().TempDir()},
+				)
+				s.Require().NoError(err)
+				s.Len(got.Files, 14)
+				s.Empty(got.Server)
+			},
+		},
+		{
+			name: "nkey: a seed for each role and the server's block",
+			validateFunc: func() {
+				got, err := natsauth.NKey(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: s.T().TempDir(), Print: true},
+				)
+				s.Require().NoError(err)
+				s.Len(got.Files, 5)
+				s.Contains(got.Server, "nkey:")
+			},
+		},
+		{
+			name: "a directory that is there gets the mode 0700",
+			validateFunc: func() {
+				out := filepath.Join(s.T().TempDir(), "nats")
+				s.Require().NoError(os.Mkdir(out, 0o755))
+				s.Require().NoError(os.Chmod(out, 0o755))
 
-	s.Run("password: the files, and the server's block with --print", func() {
-		out := filepath.Join(s.T().TempDir(), "nats")
-		got, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: out, Print: true})
-		s.Require().NoError(err)
-		s.Len(got.Files, 2)
-		s.Contains(got.Server, "authorization")
-		info, err := os.Stat(out)
-		s.Require().NoError(err)
-		s.Equal("-rwx------", info.Mode().Perm().String(), "the directory is 0700")
-	})
+				_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: out})
 
-	s.Run("operator: no server part without --print", func() {
-		got, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Out: s.T().TempDir()})
-		s.Require().NoError(err)
-		s.Len(got.Files, 14)
-		s.Empty(got.Server)
-	})
+				s.Require().NoError(err)
+				info, err := os.Stat(out)
+				s.Require().NoError(err)
+				s.Equal("-rwx------", info.Mode().Perm().String())
+			},
+		},
+		{
+			name: "a directory whose mode cannot be set is the error",
+			validateFunc: func() {
+				base := memfs.New()
+				vfs := failfs.New(base)
+				s.Require().NoError(vfs.SetFailFunc(func(
+					_ avfs.VFSBase,
+					fn avfs.FnVFS,
+					_ *failfs.FailParam,
+				) error {
+					if fn == avfs.FnChmod {
+						return errors.New("chmod: denied")
+					}
 
-	s.Run("nkey: a seed for each role and the server's block", func() {
-		got, err := natsauth.NKey(
-			ctx,
-			s.deps(),
-			natsauth.CreateInput{Out: s.T().TempDir(), Print: true},
-		)
-		s.Require().NoError(err)
-		s.Len(got.Files, 5)
-		s.Contains(got.Server, "nkey:")
-	})
+					return nil
+				}))
+				d := s.deps()
+				d.FS = vfs
 
-	s.Run("a directory that is there gets the mode 0700", func() {
-		out := filepath.Join(s.T().TempDir(), "nats")
-		s.Require().NoError(os.Mkdir(out, 0o755))
-		s.Require().NoError(os.Chmod(out, 0o755))
+				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
 
-		_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: out})
+				s.ErrorContains(err, "set the mode of /nats: chmod: denied")
+			},
+		},
+		{
+			name: "a directory that cannot be made is the error",
+			validateFunc: func() {
+				file := filepath.Join(s.T().TempDir(), "file")
+				s.Require().NoError(os.WriteFile(file, nil, 0o600))
+				_, err := natsauth.Password(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: filepath.Join(file, "nats")},
+				)
+				s.ErrorContains(err, "make ")
+			},
+		},
+		{
+			name: "a directory with the files of a setup is refused, and they stay",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				s.Require().NoError(err)
+				before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
 
-		s.Require().NoError(err)
-		info, err := os.Stat(out)
-		s.Require().NoError(err)
-		s.Equal("-rwx------", info.Mode().Perm().String())
-	})
+				_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
 
-	s.Run("a directory whose mode cannot be set is the error", func() {
-		base := memfs.New()
-		vfs := failfs.New(base)
-		s.Require().NoError(vfs.SetFailFunc(func(
-			_ avfs.VFSBase,
-			fn avfs.FnVFS,
-			_ *failfs.FailParam,
-		) error {
-			if fn == avfs.FnChmod {
-				return errors.New("chmod: denied")
-			}
+				s.ErrorContains(err, dir+" has a setup (setup.nk, controller.nk, agent.nk, "+
+					"osapi-nats.yaml, nats-server.conf)")
+				s.ErrorContains(err, "Give --force to replace it")
+				after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.Equal(before, after)
+			},
+		},
+		{
+			name: "a directory with one file that a create writes is refused",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.nk"), nil, 0o600))
 
-			return nil
-		}))
-		d := s.deps()
-		d.FS = vfs
+				_, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Out: dir})
 
-		_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
+				s.ErrorContains(err, dir+" has a setup (account.nk)")
+			},
+		},
+		{
+			name: "--force replaces the files of a setup",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				s.Require().NoError(err)
+				before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
 
-		s.ErrorContains(err, "set the mode of /nats: chmod: denied")
-	})
+				got, err := natsauth.NKey(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: dir, Force: true},
+				)
 
-	s.Run("a directory that cannot be made is the error", func() {
-		file := filepath.Join(s.T().TempDir(), "file")
-		s.Require().NoError(os.WriteFile(file, nil, 0o600))
-		_, err := natsauth.Password(
-			ctx,
-			s.deps(),
-			natsauth.CreateInput{Out: filepath.Join(file, "nats")},
-		)
-		s.ErrorContains(err, "make ")
-	})
+				s.Require().NoError(err)
+				s.Len(got.Files, 5)
+				after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.NotEqual(before, after)
+			},
+		},
+		{
+			name: "a file that cannot be checked is the error",
+			validateFunc: func() {
+				vfs := failfs.New(memfs.New())
+				s.Require().NoError(vfs.SetFailFunc(func(
+					_ avfs.VFSBase,
+					fn avfs.FnVFS,
+					_ *failfs.FailParam,
+				) error {
+					if fn == avfs.FnStat {
+						return errors.New("stat: denied")
+					}
 
-	s.Run("a directory with the files of a setup is refused, and they stay", func() {
-		dir := s.T().TempDir()
-		_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
-		s.Require().NoError(err)
-		before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+					return nil
+				}))
+				d := s.deps()
+				d.FS = vfs
 
-		_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
 
-		s.ErrorContains(err, dir+" has a setup (setup.nk, controller.nk, agent.nk, "+
-			"osapi-nats.yaml, nats-server.conf)")
-		s.ErrorContains(err, "Give --force to replace it")
-		after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
-		s.Equal(before, after)
-	})
+				s.ErrorContains(err, "check /nats/osapi-nats.yaml: stat: denied")
+			},
+		},
+		{
+			name: "files that cannot be written are the error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				s.Require().NoError(os.MkdirAll(filepath.Join(dir, "osapi-nats.yaml", "x"), 0o700))
+				_, err := natsauth.Password(
+					ctx,
+					s.deps(),
+					natsauth.CreateInput{Out: dir, Force: true},
+				)
+				s.Error(err)
+			},
+		},
+		{
+			name: "making credentials is a local change in the audit log, with the type and the count of files, and no secret (osapi-io/osapi#1453)",
+			validateFunc: func() {
+				var entries []audit.Entry
+				d := s.deps()
+				w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+				w.EXPECT().Write(gomock.Any(), audittest.Action("natsauth.create")).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entries = append(entries, e)
 
-	s.Run("a directory with one file that a create writes is refused", func() {
-		dir := s.T().TempDir()
-		s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.nk"), nil, 0o600))
+						return nil
+					})
+				d.Audit = w.Write
+				out := s.T().TempDir()
+				_, err := natsauth.Operator(context.Background(), d, natsauth.CreateInput{Out: out})
+				s.Require().NoError(err)
+				s.Require().Len(entries, 1)
+				s.Equal(audit.ActorLocal, entries[0].Actor)
+				s.Equal("natsauth.create", entries[0].Action)
+				s.Equal(out, entries[0].Target)
+				s.Equal("type=operator files=14", entries[0].RequestSummary)
+			},
+		},
+	}
 
-		_, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Out: dir})
-
-		s.ErrorContains(err, dir+" has a setup (account.nk)")
-	})
-
-	s.Run("--force replaces the files of a setup", func() {
-		dir := s.T().TempDir()
-		_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
-		s.Require().NoError(err)
-		before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
-
-		got, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir, Force: true})
-
-		s.Require().NoError(err)
-		s.Len(got.Files, 5)
-		after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
-		s.NotEqual(before, after)
-	})
-
-	s.Run("a file that cannot be checked is the error", func() {
-		vfs := failfs.New(memfs.New())
-		s.Require().NoError(vfs.SetFailFunc(func(
-			_ avfs.VFSBase,
-			fn avfs.FnVFS,
-			_ *failfs.FailParam,
-		) error {
-			if fn == avfs.FnStat {
-				return errors.New("stat: denied")
-			}
-
-			return nil
-		}))
-		d := s.deps()
-		d.FS = vfs
-
-		_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
-
-		s.ErrorContains(err, "check /nats/osapi-nats.yaml: stat: denied")
-	})
-
-	s.Run("files that cannot be written are the error", func() {
-		dir := s.T().TempDir()
-		s.Require().NoError(os.MkdirAll(filepath.Join(dir, "osapi-nats.yaml", "x"), 0o700))
-		_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: dir, Force: true})
-		s.Error(err)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

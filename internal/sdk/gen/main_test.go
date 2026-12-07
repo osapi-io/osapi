@@ -41,6 +41,11 @@ type MainTestSuite struct {
 	genSuite
 }
 
+// TearDownSubTest forgets the shared types that a row read.
+func (s *MainTestSuite) TearDownSubTest() {
+	shared = map[string]bool{}
+}
+
 func (s *genSuite) SetupTest() {
 	s.root = s.T().TempDir()
 	spec, err := os.ReadFile("sdkmodel/testdata/spec.yaml")
@@ -76,9 +81,37 @@ func (s *genSuite) read(
 func (s *MainTestSuite) TestRun() {
 	s.Require().NoError(generate(s.root, false))
 
+	// runTypesDocRow is a case of writes types.gen.go beside the shared types that have Values, and fails when the package of the types does not parse.
+	type runTypesDocRow struct {
+		name         string
+		types        string
+		validateFunc func(error)
+	}
+	runTypesDoc := func(tc runTypesDocRow) {
+		s.SetupTest()
+		s.write(typesDir+"/shade.go", tc.types)
+		tc.validateFunc(generate(s.root, false))
+	}
+
+	// runSharedTypeDiffersRow is a case of run shared type differs.
+	type runSharedTypeDiffersRow struct {
+		name    string
+		source  string
+		wantErr string
+	}
+	runSharedTypeDiffers := func(tc runSharedTypeDiffersRow) {
+		s.SetupTest()
+		s.write(typesDir+"/types.go", "package types\n\n"+tc.source)
+
+		s.ErrorContains(generate(s.root, false), tc.wantErr)
+		s.FileExists(filepath.Join(s.root, dir, "gone.gen.go"))
+	}
+
 	tests := []struct {
 		name         string
 		validateFunc func()
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when a method sends its path, its query and its body",
@@ -151,27 +184,146 @@ func (s *MainTestSuite) TestRun() {
 				s.FileExists(filepath.Join(s.root, dir, "written.go"))
 			},
 		},
+		{
+			name: "when the spec is not there",
+			check: func() {
+				s.SetupTest()
+				s.Error(generate(filepath.Join(s.root, "none"), false))
+			},
+		},
+		{
+			name: "when the spec is not a model",
+			check: func() {
+				s.SetupTest()
+				s.write("internal/controller/api/gen/api.yaml",
+					"openapi: 3.0.0\ninfo: {title: t, version: '1'}\n"+
+						"x-osapi-areas: [{name: fleet, label: Fleet}]\npaths:\n"+
+						"  /api/x:\n    get:\n      operationId: X\n      tags: [Nope]\n"+
+						"      responses: {'200': {description: ok}}\n")
+				s.ErrorContains(generate(s.root, false), "no tag of the spec")
+			},
+		},
+		{
+			name: "when a shared type has Values, its Doc is written",
+			check: func() {
+				s.SetupTest()
+				runTypesDoc(runTypesDocRow{
+					name:  "when a shared type has Values, its Doc is written",
+					types: "package types\n\n// Shade is a tone.\ntype Shade string\n\nfunc (Shade) Values() []Shade { return nil }\n",
+					validateFunc: func(err error) {
+						s.Require().NoError(err)
+						data, err := os.ReadFile(filepath.Join(s.root, typesDir, typesDocName))
+						s.Require().NoError(err)
+						s.Contains(string(data), "func (Shade) Doc() string")
+					},
+				})
+			},
+		},
+		{
+			name: "when the shared types do not parse, it is an error",
+			check: func() {
+				s.SetupTest()
+				runTypesDoc(runTypesDocRow{
+					name:  "when the shared types do not parse, it is an error",
+					types: "package types\n\ntype\n",
+					validateFunc: func(err error) {
+						s.Error(err)
+					},
+				})
+			},
+		},
+		{
+			name: "when pkg/sdk/types has the type, the client uses it and does not write it again",
+			check: func() {
+				s.SetupTest()
+				s.write(typesDir+"/types.go", "package types\n\ntype FileUploadResponse struct {\n"+
+					"\tSHA256 string `json:\"sha256\"`\n\tSize int64 `json:\"size\"`\n}\n")
+
+				s.Require().NoError(generate(s.root, false))
+
+				var all strings.Builder
+				entries, err := os.ReadDir(filepath.Join(s.root, dir))
+				s.Require().NoError(err)
+				for _, e := range entries {
+					data, err := os.ReadFile(filepath.Join(s.root, dir, e.Name()))
+					s.Require().NoError(err)
+					all.Write(data)
+				}
+				s.NotContains(all.String(), "type FileUploadResponse struct")
+				s.Contains(all.String(), "types.FileUploadResponse")
+			},
+		},
+		{
+			name: "when a struct has other fields than the properties of the schema",
+			check: func() {
+				s.SetupTest()
+				runSharedTypeDiffers(runSharedTypeDiffersRow{
+					name: "when a struct has other fields than the properties of the schema",
+					source: "type FileUploadResponse struct {\n" +
+						"\tSHA256 string `json:\"sha256\"`\n\tLength int64 `json:\"length\"`\n}\n",
+					wantErr: "the schema FileUploadResponse binds to types.FileUploadResponse, " +
+						"but the properties of the schema are [sha256 size], " +
+						"and of types.FileUploadResponse are [length sha256]",
+				})
+			},
+		},
+		{
+			name: "when a type has other values than the enum of the schema",
+			check: func() {
+				s.SetupTest()
+				runSharedTypeDiffers(runSharedTypeDiffersRow{
+					name: "when a type has other values than the enum of the schema",
+					source: "type DnsKind string\n\nconst (\n\tDnsKindStatic DnsKind = \"static\"\n" +
+						"\tDnsKindAuto DnsKind = \"auto\"\n)\n",
+					wantErr: "the schema DnsKind binds to types.DnsKind, " +
+						"but the values of the schema are [dhcp static], and of types.DnsKind are [auto static]",
+				})
+			},
+		},
+		{
+			name: "when a schema is an object and the type is not a struct",
+			check: func() {
+				s.SetupTest()
+				runSharedTypeDiffers(runSharedTypeDiffersRow{
+					name:   "when a schema is an object and the type is not a struct",
+					source: "type FileUploadResponse string\n",
+					wantErr: "the schema FileUploadResponse binds to types.FileUploadResponse, " +
+						"but one is a struct and the other is not",
+				})
+			},
+		},
+		{
+			name: "when a schema is an enum and the type is a struct",
+			check: func() {
+				s.SetupTest()
+				runSharedTypeDiffers(runSharedTypeDiffersRow{
+					name:    "when a schema is an enum and the type is a struct",
+					source:  "type DnsKind struct{}\n",
+					wantErr: "one is a struct and the other is not",
+				})
+			},
+		},
+		{
+			name: "when the package of the types does not parse, the generation fails",
+			check: func() {
+				s.SetupTest()
+				s.write(typesDir+"/bad.go", "package types\n\ntype {\n")
+
+				s.Error(generate(s.root, false))
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			tc.validateFunc()
 		})
 	}
-}
-
-func (s *MainTestSuite) TestRunErrors() {
-	s.Run("when the spec is not there", func() {
-		s.Error(generate(filepath.Join(s.root, "none"), false))
-	})
-	s.Run("when the spec is not a model", func() {
-		s.write("internal/controller/api/gen/api.yaml",
-			"openapi: 3.0.0\ninfo: {title: t, version: '1'}\n"+
-				"x-osapi-areas: [{name: fleet, label: Fleet}]\npaths:\n"+
-				"  /api/x:\n    get:\n      operationId: X\n      tags: [Nope]\n"+
-				"      responses: {'200': {description: ok}}\n")
-		s.ErrorContains(generate(s.root, false), "no tag of the spec")
-	})
 }
 
 func TestMainTestSuite(
@@ -187,40 +339,4 @@ func replaceOnce(
 	repl string,
 ) string {
 	return strings.Replace(text, old, repl, 1)
-}
-
-// TestRunTypesDoc writes types.gen.go beside the shared types that have
-// Values, and fails when the package of the types does not parse.
-func (s *MainTestSuite) TestRunTypesDoc() {
-	tests := []struct {
-		name         string
-		types        string
-		validateFunc func(error)
-	}{
-		{
-			name:  "when a shared type has Values, its Doc is written",
-			types: "package types\n\n// Shade is a tone.\ntype Shade string\n\nfunc (Shade) Values() []Shade { return nil }\n",
-			validateFunc: func(err error) {
-				s.Require().NoError(err)
-				data, err := os.ReadFile(filepath.Join(s.root, typesDir, typesDocName))
-				s.Require().NoError(err)
-				s.Contains(string(data), "func (Shade) Doc() string")
-			},
-		},
-		{
-			name:  "when the shared types do not parse, it is an error",
-			types: "package types\n\ntype\n",
-			validateFunc: func(err error) {
-				s.Error(err)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.SetupTest()
-			s.write(typesDir+"/shade.go", tc.types)
-			tc.validateFunc(generate(s.root, false))
-		})
-	}
 }

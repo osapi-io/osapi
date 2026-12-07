@@ -672,9 +672,9 @@ func (s *ValidatePublicTestSuite) TestGlobalFlag() {
 	}
 }
 
-// TestRootGroups holds the root to its closed list: each word once, with a
+// TestRoot holds the root to its closed list: each word once, with a
 // purpose, and DescribeRoot gives each command of the root its purpose.
-func (s *ValidatePublicTestSuite) TestRootGroups() {
+func (s *ValidatePublicTestSuite) TestRoot() {
 	seen := map[string]bool{}
 	for _, r := range command.RootGroups {
 		s.False(seen[r.Name], "%s is in RootGroups once", r.Name)

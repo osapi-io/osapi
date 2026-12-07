@@ -35,6 +35,54 @@ type PlatformPublicTestSuite struct {
 }
 
 func (s *PlatformPublicTestSuite) TestProvider() {
+	// providerPrefersOwnPlatformRow is a case of provider prefers own platform.
+	type providerPrefersOwnPlatformRow struct {
+		name     string
+		platform behavior.PlatformName
+		want     testProvider
+	}
+	providerPrefersOwnPlatform := func(tc providerPrefersOwnPlatformRow) {
+		b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
+			behavior.Platform("linux", func(host.Host) (testProvider, error) {
+				return testProvider{prefix: "linux"}, nil
+			}),
+			behavior.Platform("debian", func(host.Host) (testProvider, error) {
+				return testProvider{prefix: "debian"}, nil
+			}),
+		)
+
+		got, err := b.Provider(tc.platform, host.Host{})
+
+		s.Require().NoError(err)
+		s.Equal(tc.want, got)
+	}
+
+	// providerSudoRow is a case of a program declared with RootOnPlatform holds on each host that its platform's provider serves, and linux does not hold on debian when debian has its own provider.
+	type providerSudoRow struct {
+		name     string
+		platform behavior.PlatformName
+		want     []string
+	}
+	providerSudo := func(tc providerSudoRow) {
+		linux := func(host.Host) (testProvider, error) { return testProvider{}, nil }
+		b := behavior.Define(
+			"certificate",
+			"CAs",
+			behavior.Node,
+			behavior.Platform(behavior.PlatformDebian, linux),
+			behavior.Platform(behavior.PlatformLinux, linux),
+			behavior.RootOnPlatform(
+				behavior.PlatformDebian,
+				"update-ca-certificates",
+				behavior.NoArgs,
+			),
+			behavior.RootOnPlatform(behavior.PlatformLinux, "update-ca-trust", behavior.NoArgs),
+			behavior.Read("list", get),
+		)
+		root, _ := b.Programs(tc.platform)
+		s.Equal(tc.want, root)
+	}
+
 	tests := []struct {
 		name     string
 		declared behavior.PlatformName
@@ -43,6 +91,8 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 		build    func(host.Host) (testProvider, error)
 		want     any
 		wantErr  string
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:     "when only linux is declared, a distribution without its own provider gets it",
@@ -89,10 +139,66 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			},
 			wantErr: "the builder takes a host.Host, not a string",
 		},
+		{
+			name:     "when the host is debian",
+			platform: "debian",
+			want:     testProvider{prefix: "debian"},
+			check: func() {
+				providerPrefersOwnPlatform(providerPrefersOwnPlatformRow{
+					name:     "when the host is debian",
+					platform: "debian",
+					want:     testProvider{prefix: "debian"},
+				})
+			},
+		},
+		{
+			name: "when the host is another distribution",
+			check: func() {
+				providerPrefersOwnPlatform(providerPrefersOwnPlatformRow{
+					name:     "when the host is another distribution",
+					platform: "fedora",
+					want:     testProvider{prefix: "linux"},
+				})
+			},
+		},
+		{
+			name: "when the platform has its own provider",
+			check: func() {
+				providerSudo(providerSudoRow{
+					name:     "when the platform has its own provider",
+					platform: "debian",
+					want:     []string{"update-ca-certificates"},
+				})
+			},
+		},
+		{
+			name: "when the linux provider serves the platform",
+			check: func() {
+				providerSudo(providerSudoRow{
+					name:     "when the linux provider serves the platform",
+					platform: "rhel",
+					want:     []string{"update-ca-trust"},
+				})
+			},
+		},
+		{
+			name: "when the platform is empty",
+			check: func() {
+				providerSudo(providerSudoRow{
+					name: "when the platform is empty",
+					want: []string{"update-ca-certificates", "update-ca-trust"},
+				})
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			declared := tc.declared
 			if declared == "" {
 				declared = "debian"
@@ -176,39 +282,6 @@ func (s *PlatformPublicTestSuite) TestExampleRunsOn() {
 			b := behavior.Define("x", "X", append([]behavior.Option{behavior.Node}, tc.opts...)...)
 			ex := behavior.Example{Platforms: tc.on}
 			s.Equal(tc.want, b.ExampleRunsOn(ex, tc.platform))
-		})
-	}
-}
-
-func (s *PlatformPublicTestSuite) TestProviderPrefersOwnPlatform() {
-	tests := []struct {
-		name     string
-		platform behavior.PlatformName
-		want     testProvider
-	}{
-		{name: "when the host is debian", platform: "debian", want: testProvider{prefix: "debian"}},
-		{
-			name:     "when the host is another distribution",
-			platform: "fedora",
-			want:     testProvider{prefix: "linux"},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
-				behavior.Platform("linux", func(host.Host) (testProvider, error) {
-					return testProvider{prefix: "linux"}, nil
-				}),
-				behavior.Platform("debian", func(host.Host) (testProvider, error) {
-					return testProvider{prefix: "debian"}, nil
-				}),
-			)
-
-			got, err := b.Provider(tc.platform, host.Host{})
-
-			s.Require().NoError(err)
-			s.Equal(tc.want, got)
 		})
 	}
 }
@@ -366,46 +439,6 @@ func (s *PlatformPublicTestSuite) TestPrograms() {
 			root, runs := tc.b.Programs(tc.platform)
 			s.Equal(tc.wantRoot, root)
 			s.Equal(tc.wantRuns, runs)
-		})
-	}
-}
-
-// TestProviderSudo: a program declared with RootOnPlatform holds on each host
-// that its platform's provider serves, and linux does not hold on debian when
-// debian has its own provider.
-func (s *PlatformPublicTestSuite) TestProviderSudo() {
-	linux := func(host.Host) (testProvider, error) { return testProvider{}, nil }
-	b := behavior.Define("certificate", "CAs", behavior.Node,
-		behavior.Platform(behavior.PlatformDebian, linux),
-		behavior.Platform(behavior.PlatformLinux, linux),
-		behavior.RootOnPlatform(behavior.PlatformDebian, "update-ca-certificates", behavior.NoArgs),
-		behavior.RootOnPlatform(behavior.PlatformLinux, "update-ca-trust", behavior.NoArgs),
-		behavior.Read("list", get),
-	)
-	tests := []struct {
-		name     string
-		platform behavior.PlatformName
-		want     []string
-	}{
-		{
-			name:     "when the platform has its own provider",
-			platform: "debian",
-			want:     []string{"update-ca-certificates"},
-		},
-		{
-			name:     "when the linux provider serves the platform",
-			platform: "rhel",
-			want:     []string{"update-ca-trust"},
-		},
-		{
-			name: "when the platform is empty",
-			want: []string{"update-ca-certificates", "update-ca-trust"},
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			root, _ := b.Programs(tc.platform)
-			s.Equal(tc.want, root)
 		})
 	}
 }

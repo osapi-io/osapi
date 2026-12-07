@@ -36,27 +36,43 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(iface.Behavior, behavior.Lookup("interface"))
-	s.Empty(behavior.ValidateBehavior(iface.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(iface.Behavior, behavior.Lookup("interface"))
+				s.Empty(behavior.ValidateBehavior(iface.Behavior))
+			},
+		},
+		{
+			// ip link delete needs CAP_NET_ADMIN in its transient unit, else
+			// the kernel refuses it.
+			name: "ip link delete runs with CAP_NET_ADMIN",
+			validateFunc: func() {
+				for _, c := range iface.Behavior.EachRootCall() {
+					if strings.HasPrefix(c.String(), "ip link delete ") {
+						s.Contains(c.Caps, "CAP_NET_ADMIN")
+
+						return
+					}
+				}
+				s.Fail("iface has no root call ip link delete")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), iface.Behavior)
-}
-
-// TestDeleteLinkCaps: ip link delete needs CAP_NET_ADMIN in its transient
-// unit, else the kernel refuses it.
-func (s *BehaviorPublicTestSuite) TestDeleteLinkCaps() {
-	for _, c := range iface.Behavior.EachRootCall() {
-		if strings.HasPrefix(c.String(), "ip link delete ") {
-			s.Contains(c.Caps, "CAP_NET_ADMIN")
-
-			return
-		}
-	}
-	s.Fail("iface has no root call ip link delete")
 }
 
 func TestBehaviorPublicTestSuite(

@@ -51,9 +51,24 @@ func (s *ExamplesTestSuite) TestRun() {
 	s.write(exampleDir+"/go.mod", "module examples\n")
 	s.Require().NoError(generate(s.root, false))
 
+	// runErrorsRow is a case of run errors.
+	type runErrorsRow struct {
+		name    string
+		setup   func()
+		wantErr string
+	}
+	runErrors := func(tc runErrorsRow) {
+		s.SetupTest()
+		tc.setup()
+
+		s.ErrorContains(generate(s.root, false), tc.wantErr)
+	}
+
 	tests := []struct {
 		name         string
 		validateFunc func()
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when a node's method takes the target and an input",
@@ -99,72 +114,92 @@ func (s *ExamplesTestSuite) TestRun() {
 				s.FileExists(filepath.Join(s.root, exampleDir, "go.mod"))
 			},
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc()
-		})
-	}
-}
-
-func (s *ExamplesTestSuite) TestRunNoExample() {
-	s.write(exampleDir+"/file.go", header+"\n\npackage main\n")
-	s.edit("      x-osapi-examples:\n        - doc: Upload a file\n"+
-		"          input: {name: a.conf, file: /tmp/a.conf}\n", "")
-
-	s.Require().NoError(generate(s.root, false))
-
-	s.NoFileExists(filepath.Join(s.root, exampleDir, "file.go"),
-		"a service with no example has no program, and the old one goes")
-}
-
-func (s *ExamplesTestSuite) TestRunErrors() {
-	tests := []struct {
-		name    string
-		setup   func()
-		wantErr string
-	}{
 		{
-			name:    "when a person wrote the program of a service",
-			setup:   func() { s.write(exampleDir+"/job.go", "package main\n") },
-			wantErr: "examples/sdk/client/job.go is a person's",
+			name: "when a service has no example, its old program is removed",
+			check: func() {
+				s.SetupTest()
+				s.write(exampleDir+"/file.go", header+"\n\npackage main\n")
+				s.edit("      x-osapi-examples:\n        - doc: Upload a file\n"+
+					"          input: {name: a.conf, file: /tmp/a.conf}\n", "")
+
+				s.Require().NoError(generate(s.root, false))
+
+				s.NoFileExists(filepath.Join(s.root, exampleDir, "file.go"),
+					"a service with no example has no program, and the old one goes")
+			},
 		},
 		{
-			name:    "when the directory of the examples is a file",
-			setup:   func() { s.write("examples/sdk/client", "") },
-			wantErr: "not a directory",
+			name: "when a person wrote the program of a service",
+			check: func() {
+				s.SetupTest()
+				runErrors(runErrorsRow{
+					name:    "when a person wrote the program of a service",
+					setup:   func() { s.write(exampleDir+"/job.go", "package main\n") },
+					wantErr: "examples/sdk/client/job.go is a person's",
+				})
+			},
 		},
 		{
-			name:    "when the SDK's package is not there",
-			setup:   func() { s.Require().NoError(os.RemoveAll(filepath.Join(s.root, dir))) },
-			wantErr: "no such file or directory",
+			name: "when the directory of the examples is a file",
+			check: func() {
+				s.SetupTest()
+				runErrors(runErrorsRow{
+					name:    "when the directory of the examples is a file",
+					setup:   func() { s.write("examples/sdk/client", "") },
+					wantErr: "not a directory",
+				})
+			},
+		},
+		{
+			name: "when the SDK's package is not there",
+			check: func() {
+				s.SetupTest()
+				runErrors(runErrorsRow{
+					name:    "when the SDK's package is not there",
+					setup:   func() { s.Require().NoError(os.RemoveAll(filepath.Join(s.root, dir))) },
+					wantErr: "no such file or directory",
+				})
+			},
 		},
 		{
 			name: "when a name of the spec is not a name of Go",
-			setup: func() {
-				path := filepath.Join(s.root, spec)
-				data, err := os.ReadFile(path)
-				s.Require().NoError(err)
-				s.write(spec, strings.ReplaceAll(string(data), "DnsEntry", "Dns-Entry"))
+			check: func() {
+				s.SetupTest()
+				runErrors(runErrorsRow{
+					name: "when a name of the spec is not a name of Go",
+					setup: func() {
+						path := filepath.Join(s.root, spec)
+						data, err := os.ReadFile(path)
+						s.Require().NoError(err)
+						s.write(spec, strings.ReplaceAll(string(data), "DnsEntry", "Dns-Entry"))
+					},
+					wantErr: "network_dns",
+				})
 			},
-			wantErr: "network_dns",
 		},
 		{
 			name: "when an example has no value for a key",
-			setup: func() {
-				s.edit("input: {id: 550e8400-e29b-41d4-a716-446655440000}", "input: {}")
+			check: func() {
+				s.SetupTest()
+				runErrors(runErrorsRow{
+					name: "when an example has no value for a key",
+					setup: func() {
+						s.edit("input: {id: 550e8400-e29b-41d4-a716-446655440000}", "input: {}")
+					},
+					wantErr: `Job.Delete: example "A job": it has no id`,
+				})
 			},
-			wantErr: `Job.Delete: example "A job": it has no id`,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.SetupTest()
-			tc.setup()
+			if tc.check != nil {
+				tc.check()
 
-			s.ErrorContains(generate(s.root, false), tc.wantErr)
+				return
+			}
+			tc.validateFunc()
 		})
 	}
 }

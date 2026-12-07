@@ -40,7 +40,7 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *ReaderPublicTestSuite) TestListLocked() {
+func (s *ReaderPublicTestSuite) TestList() {
 	tests := []struct {
 		name       string
 		escalate   error

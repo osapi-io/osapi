@@ -89,9 +89,24 @@ func (s *PagesTestSuite) page(
 func (s *PagesTestSuite) TestRunPages() {
 	s.Require().NoError(generate(s.root, true))
 
+	// runPagesErrorsRow is a case of run pages errors.
+	type runPagesErrorsRow struct {
+		name    string
+		setup   func()
+		wantErr string
+	}
+	runPagesErrors := func(tc runPagesErrorsRow) {
+		s.SetupTest()
+		tc.setup()
+
+		s.ErrorContains(generate(s.root, true), tc.wantErr)
+	}
+
 	tests := []struct {
 		name         string
 		validateFunc func()
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when a page has the methods, their permissions and their examples",
@@ -206,68 +221,80 @@ func (s *PagesTestSuite) TestRunPages() {
 					"the folder of an area that has no page now is removed")
 			},
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc()
-		})
-	}
-}
-
-func (s *PagesTestSuite) TestRunPagesErrors() {
-	tests := []struct {
-		name    string
-		setup   func()
-		wantErr string
-	}{
 		{
-			name:    "when the SDK is not there",
-			setup:   func() { s.Require().NoError(os.RemoveAll(filepath.Join(s.root, dir))) },
-			wantErr: "no such file or directory",
+			name: "when the SDK is not there",
+			check: func() {
+				runPagesErrors(runPagesErrorsRow{
+					name:    "when the SDK is not there",
+					setup:   func() { s.Require().NoError(os.RemoveAll(filepath.Join(s.root, dir))) },
+					wantErr: "no such file or directory",
+				})
+			},
 		},
 		{
-			name:    "when a file of the SDK is not Go",
-			setup:   func() { s.write(dir+"/bad.go", "package client\n\nfunc {") },
-			wantErr: "bad.go",
+			name: "when a file of the SDK is not Go",
+			check: func() {
+				runPagesErrors(runPagesErrorsRow{
+					name:    "when a file of the SDK is not Go",
+					setup:   func() { s.write(dir+"/bad.go", "package client\n\nfunc {") },
+					wantErr: "bad.go",
+				})
+			},
 		},
 		{
 			name: "when an example has no value for a key",
-			setup: func() {
-				// A root of its own: the loader of the spec keeps each file it
-				// read by its path, and the setup read this one.
-				data, err := os.ReadFile("sdkmodel/testdata/spec.yaml")
-				s.Require().NoError(err)
-				s.root = s.T().TempDir()
-				s.write(spec, replaceOnce(string(data),
-					"input: {id: 550e8400-e29b-41d4-a716-446655440000}", "input: {}"))
-				s.write(dir+"/client.go", "package client\n")
+			check: func() {
+				runPagesErrors(runPagesErrorsRow{
+					name: "when an example has no value for a key",
+					setup: func() {
+						// A root of its own: the loader of the spec keeps each file it
+						// read by its path, and the setup read this one.
+						data, err := os.ReadFile("sdkmodel/testdata/spec.yaml")
+						s.Require().NoError(err)
+						s.root = s.T().TempDir()
+						s.write(spec, replaceOnce(string(data),
+							"input: {id: 550e8400-e29b-41d4-a716-446655440000}", "input: {}"))
+						s.write(dir+"/client.go", "package client\n")
+					},
+					wantErr: "it has no id",
+				})
 			},
-			wantErr: "it has no id",
 		},
 		{
 			name: "when client.md is not there",
-			setup: func() {
-				s.Require().NoError(os.Remove(filepath.Join(s.root, pageDir, indexPage)))
+			check: func() {
+				runPagesErrors(runPagesErrorsRow{
+					name: "when client.md is not there",
+					setup: func() {
+						s.Require().NoError(os.Remove(filepath.Join(s.root, pageDir, indexPage)))
+					},
+					wantErr: "client.md",
+				})
 			},
-			wantErr: "client.md",
 		},
 		{
 			name: "when the folder of an area is a file",
-			setup: func() {
-				s.Require().NoError(os.RemoveAll(filepath.Join(s.root, pageDir, "fleet")))
-				s.write(pageDir+"/fleet", "a file that a person wrote\n")
+			check: func() {
+				runPagesErrors(runPagesErrorsRow{
+					name: "when the folder of an area is a file",
+					setup: func() {
+						s.Require().NoError(os.RemoveAll(filepath.Join(s.root, pageDir, "fleet")))
+						s.write(pageDir+"/fleet", "a file that a person wrote\n")
+					},
+					wantErr: "fleet",
+				})
 			},
-			wantErr: "fleet",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.SetupTest()
-			tc.setup()
+			if tc.check != nil {
+				tc.check()
 
-			s.ErrorContains(generate(s.root, true), tc.wantErr)
+				return
+			}
+			tc.validateFunc()
 		})
 	}
 }

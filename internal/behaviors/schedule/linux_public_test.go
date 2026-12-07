@@ -157,10 +157,10 @@ func (s *LinuxPublicTestSuite) TestList() {
 	}
 }
 
-// TestCreateRendersTheFacts: a template reads the agent's facts, as the
+// TestCreate: a template reads the agent's facts, as the
 // file deployer's did. The record keeps the object and its checksum, for the
 // stale check.
-func (s *LinuxPublicTestSuite) TestCreateRendersTheFacts() {
+func (s *LinuxPublicTestSuite) TestCreate() {
 	tests := []struct {
 		name         string
 		validateFunc func()

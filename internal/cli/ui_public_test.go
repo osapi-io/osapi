@@ -321,26 +321,26 @@ func (suite *UIPublicTestSuite) TestTraceTransport() {
 	suite.Empty(captureStdout(cli.FlushTraceID))
 }
 
-// TestHandleErrorTrace: a command that fails prints the trace of its request
-// under the error, where a person looks next.
-func (suite *UIPublicTestSuite) TestHandleErrorTrace() {
-	var buf bytes.Buffer
-	cli.SetErrOut(&buf)
-	defer cli.ResetErrOut()
-	defer cli.Reported()
-
-	cli.PrintTraceID("4bf92f3577b34da6a3ce929d0e0e4736")
-	cli.HandleError(&client.NotFoundError{
-		APIError: client.APIError{StatusCode: 404, Message: "service \"x\": not found"},
-	})
-
-	suite.Contains(buf.String(), "not found")
-	suite.Contains(buf.String(), "trace 4bf92f3577b34da6a3ce929d0e0e4736")
-	suite.Empty(captureStdout(cli.FlushTraceID), "printed once")
-}
-
 func (suite *UIPublicTestSuite) TestBuildBroadcastTable() {
 	errMsg := "connection refused"
+	skipMsg := "unsupported"
+
+	// buildBroadcastTableResultRow is a case of build broadcast table result.
+	type buildBroadcastTableResultRow struct {
+		name         string
+		results      []cli.ResultRow
+		fieldHdrs    []string
+		wantHeaders  []string
+		wantRows     [][]string
+		validateFunc func([]cli.ErrorEntry)
+	}
+	buildBroadcastTableResult := func(tc buildBroadcastTableResultRow) {
+		result := cli.BuildBroadcastTable(tc.results, tc.fieldHdrs)
+
+		assert.Equal(suite.T(), tc.wantHeaders, result.Headers)
+		assert.Equal(suite.T(), tc.wantRows, result.Rows)
+		tc.validateFunc(result.Errors)
+	}
 
 	tests := []struct {
 		name         string
@@ -348,6 +348,8 @@ func (suite *UIPublicTestSuite) TestBuildBroadcastTable() {
 		fieldHeaders []string
 		wantHeaders  []string
 		validateFunc func([][]string)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:         "when no results returns hostname and status headers",
@@ -495,10 +497,104 @@ func (suite *UIPublicTestSuite) TestBuildBroadcastTable() {
 				}, got)
 			},
 		},
+		{
+			name: "when errors exist they appear in errors field",
+			check: func() {
+				buildBroadcastTableResult(buildBroadcastTableResultRow{
+					name: "when errors exist they appear in errors field",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Fields: []string{"val1"}},
+						{Hostname: "web-02", Error: &errMsg, Fields: []string{""}},
+					},
+					fieldHdrs:   []string{"DATA"},
+					wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
+					wantRows: [][]string{
+						{"web-01", "ok", "val1"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry{
+							{Hostname: "web-02", Message: "connection refused", Status: "err"},
+						}, got)
+					},
+				})
+			},
+		},
+		{
+			name: "when no errors the errors field is nil",
+			check: func() {
+				buildBroadcastTableResult(buildBroadcastTableResultRow{
+					name: "when no errors the errors field is nil",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Fields: []string{"val1"}},
+						{Hostname: "web-02", Fields: []string{"val2"}},
+					},
+					fieldHdrs:   []string{"DATA"},
+					wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
+					wantRows: [][]string{
+						{"web-01", "ok", "val1"},
+						{"web-02", "ok", "val2"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry(nil), got)
+					},
+				})
+			},
+		},
+		{
+			name: "when skipped host without fields appears in errors",
+			check: func() {
+				buildBroadcastTableResult(buildBroadcastTableResultRow{
+					name: "when skipped host without fields appears in errors",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Fields: []string{"val1"}},
+						{Hostname: "web-02", Status: "skipped", Error: &skipMsg},
+					},
+					fieldHdrs:   []string{"DATA"},
+					wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
+					wantRows: [][]string{
+						{"web-01", "ok", "val1"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry{
+							{Hostname: "web-02", Message: "unsupported", Status: "skipped"},
+						}, got)
+					},
+				})
+			},
+		},
+		{
+			name: "when multiple errors collects all",
+			check: func() {
+				buildBroadcastTableResult(buildBroadcastTableResultRow{
+					name: "when multiple errors collects all",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Error: &errMsg},
+						{Hostname: "web-02", Error: &skipMsg},
+						{Hostname: "web-03", Fields: []string{"ok"}},
+					},
+					fieldHdrs:   []string{"DATA"},
+					wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
+					wantRows: [][]string{
+						{"web-03", "ok", "ok"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry{
+							{Hostname: "web-01", Message: "connection refused", Status: "err"},
+							{Hostname: "web-02", Message: "unsupported", Status: "err"},
+						}, got)
+					},
+				})
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			tr := cli.BuildBroadcastTable(tc.results, tc.fieldHeaders)
 
 			assert.Equal(suite.T(), tc.wantHeaders, tr.Headers)
@@ -510,12 +606,32 @@ func (suite *UIPublicTestSuite) TestBuildBroadcastTable() {
 func (suite *UIPublicTestSuite) TestBuildMutationTable() {
 	errMsg := "interface not found"
 
+	deniedMsg := "permission denied"
+	// buildMutationTableResultRow is a case of build mutation table result.
+	type buildMutationTableResultRow struct {
+		name         string
+		results      []cli.ResultRow
+		fieldHdrs    []string
+		wantHeaders  []string
+		wantRows     [][]string
+		validateFunc func([]cli.ErrorEntry)
+	}
+	buildMutationTableResult := func(tc buildMutationTableResultRow) {
+		result := cli.BuildMutationTable(tc.results, tc.fieldHdrs)
+
+		assert.Equal(suite.T(), tc.wantHeaders, result.Headers)
+		assert.Equal(suite.T(), tc.wantRows, result.Rows)
+		tc.validateFunc(result.Errors)
+	}
+
 	tests := []struct {
 		name         string
 		results      []cli.ResultRow
 		fieldHeaders []string
 		wantHeaders  []string
 		validateFunc func([][]string)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:         "when no results returns hostname and status headers",
@@ -613,165 +729,62 @@ func (suite *UIPublicTestSuite) TestBuildMutationTable() {
 				}, got)
 			},
 		},
-	}
-
-	for _, tc := range tests {
-		suite.Run(tc.name, func() {
-			tr := cli.BuildMutationTable(tc.results, tc.fieldHeaders)
-
-			assert.Equal(suite.T(), tc.wantHeaders, tr.Headers)
-			tc.validateFunc(tr.Rows)
-		})
-	}
-}
-
-func (suite *UIPublicTestSuite) TestBuildBroadcastTableResult() {
-	errMsg := "connection refused"
-	skipMsg := "unsupported"
-
-	tests := []struct {
-		name         string
-		results      []cli.ResultRow
-		fieldHdrs    []string
-		wantHeaders  []string
-		wantRows     [][]string
-		validateFunc func([]cli.ErrorEntry)
-	}{
-		{
-			name: "when errors exist they appear in errors field",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Fields: []string{"val1"}},
-				{Hostname: "web-02", Error: &errMsg, Fields: []string{""}},
-			},
-			fieldHdrs:   []string{"DATA"},
-			wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
-			wantRows: [][]string{
-				{"web-01", "ok", "val1"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry{
-					{Hostname: "web-02", Message: "connection refused", Status: "err"},
-				}, got)
-			},
-		},
-		{
-			name: "when no errors the errors field is nil",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Fields: []string{"val1"}},
-				{Hostname: "web-02", Fields: []string{"val2"}},
-			},
-			fieldHdrs:   []string{"DATA"},
-			wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
-			wantRows: [][]string{
-				{"web-01", "ok", "val1"},
-				{"web-02", "ok", "val2"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry(nil), got)
-			},
-		},
-		{
-			name: "when skipped host without fields appears in errors",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Fields: []string{"val1"}},
-				{Hostname: "web-02", Status: "skipped", Error: &skipMsg},
-			},
-			fieldHdrs:   []string{"DATA"},
-			wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
-			wantRows: [][]string{
-				{"web-01", "ok", "val1"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry{
-					{Hostname: "web-02", Message: "unsupported", Status: "skipped"},
-				}, got)
-			},
-		},
-		{
-			name: "when multiple errors collects all",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Error: &errMsg},
-				{Hostname: "web-02", Error: &skipMsg},
-				{Hostname: "web-03", Fields: []string{"ok"}},
-			},
-			fieldHdrs:   []string{"DATA"},
-			wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
-			wantRows: [][]string{
-				{"web-03", "ok", "ok"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry{
-					{Hostname: "web-01", Message: "connection refused", Status: "err"},
-					{Hostname: "web-02", Message: "unsupported", Status: "err"},
-				}, got)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		suite.Run(tc.name, func() {
-			result := cli.BuildBroadcastTable(tc.results, tc.fieldHdrs)
-
-			assert.Equal(suite.T(), tc.wantHeaders, result.Headers)
-			assert.Equal(suite.T(), tc.wantRows, result.Rows)
-			tc.validateFunc(result.Errors)
-		})
-	}
-}
-
-func (suite *UIPublicTestSuite) TestBuildMutationTableResult() {
-	errMsg := "permission denied"
-
-	tests := []struct {
-		name         string
-		results      []cli.ResultRow
-		fieldHdrs    []string
-		wantHeaders  []string
-		wantRows     [][]string
-		validateFunc func([]cli.ErrorEntry)
-	}{
 		{
 			name: "when mutation errors exist they appear in errors field",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Changed: ptr.To(true)},
-				{Hostname: "web-02", Error: &errMsg},
-			},
-			fieldHdrs:   nil,
-			wantHeaders: []string{"HOSTNAME", "STATUS"},
-			wantRows: [][]string{
-				{"web-01", "changed"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry{
-					{Hostname: "web-02", Message: "permission denied", Status: "err"},
-				}, got)
+			check: func() {
+				buildMutationTableResult(buildMutationTableResultRow{
+					name: "when mutation errors exist they appear in errors field",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Changed: ptr.To(true)},
+						{Hostname: "web-02", Error: &deniedMsg},
+					},
+					fieldHdrs:   nil,
+					wantHeaders: []string{"HOSTNAME", "STATUS"},
+					wantRows: [][]string{
+						{"web-01", "changed"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry{
+							{Hostname: "web-02", Message: "permission denied", Status: "err"},
+						}, got)
+					},
+				})
 			},
 		},
 		{
 			name: "when no mutation errors the errors field is nil",
-			results: []cli.ResultRow{
-				{Hostname: "web-01", Changed: ptr.To(true)},
-				{Hostname: "web-02", Changed: ptr.To(false)},
-			},
-			fieldHdrs:   nil,
-			wantHeaders: []string{"HOSTNAME", "STATUS"},
-			wantRows: [][]string{
-				{"web-01", "changed"},
-				{"web-02", "ok"},
-			},
-			validateFunc: func(got []cli.ErrorEntry) {
-				assert.Equal(suite.T(), []cli.ErrorEntry(nil), got)
+			check: func() {
+				buildMutationTableResult(buildMutationTableResultRow{
+					name: "when no mutation errors the errors field is nil",
+					results: []cli.ResultRow{
+						{Hostname: "web-01", Changed: ptr.To(true)},
+						{Hostname: "web-02", Changed: ptr.To(false)},
+					},
+					fieldHdrs:   nil,
+					wantHeaders: []string{"HOSTNAME", "STATUS"},
+					wantRows: [][]string{
+						{"web-01", "changed"},
+						{"web-02", "ok"},
+					},
+					validateFunc: func(got []cli.ErrorEntry) {
+						assert.Equal(suite.T(), []cli.ErrorEntry(nil), got)
+					},
+				})
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			result := cli.BuildMutationTable(tc.results, tc.fieldHdrs)
+			if tc.check != nil {
+				tc.check()
 
-			assert.Equal(suite.T(), tc.wantHeaders, result.Headers)
-			assert.Equal(suite.T(), tc.wantRows, result.Rows)
-			tc.validateFunc(result.Errors)
+				return
+			}
+			tr := cli.BuildMutationTable(tc.results, tc.fieldHeaders)
+
+			assert.Equal(suite.T(), tc.wantHeaders, tr.Headers)
+			tc.validateFunc(tr.Rows)
 		})
 	}
 }
@@ -781,6 +794,8 @@ func (suite *UIPublicTestSuite) TestHandleError() {
 		name         string
 		err          error
 		validateFunc func(string, int)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when auth error logs api error with status code",
@@ -844,10 +859,33 @@ func (suite *UIPublicTestSuite) TestHandleError() {
 				assert.Equal(suite.T(), 1, exitCode)
 			},
 		},
+		{
+			name: "a command that fails prints the trace of its request under the error, where a person looks next",
+			check: func() {
+				var buf bytes.Buffer
+				cli.SetErrOut(&buf)
+				defer cli.ResetErrOut()
+				defer cli.Reported()
+
+				cli.PrintTraceID("4bf92f3577b34da6a3ce929d0e0e4736")
+				cli.HandleError(&client.NotFoundError{
+					APIError: client.APIError{StatusCode: 404, Message: "service \"x\": not found"},
+				})
+
+				suite.Contains(buf.String(), "not found")
+				suite.Contains(buf.String(), "trace 4bf92f3577b34da6a3ce929d0e0e4736")
+				suite.Empty(captureStdout(cli.FlushTraceID), "printed once")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			defer cli.ResetErrOut()
 
 			// With --json the error is one JSON document.

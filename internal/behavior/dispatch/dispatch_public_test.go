@@ -106,6 +106,67 @@ func yes() *bool {
 func (s *DispatchPublicTestSuite) TestRun() {
 	errBoom := errors.New("boom")
 	op := job.OperationType("behavior.kv.")
+	// runRowsRow is a case of a broadcast's rows are in hostname order on each call, a host whose result the controller refused is not ok, and an answer that does not fit the method's output is the host's failed row.
+	type runRowsRow struct {
+		name     string
+		method   string
+		resp     *job.Response
+		wantBody string
+	}
+	runRows := func(tc runRowsRow) {
+		op := job.OperationType("behavior.kv.")
+		responses := func() map[string]*job.Response {
+			out := map[string]*job.Response{}
+			for _, h := range []string{"web3", "web1", "web5", "web2", "web4", "web6", "web8", "web7"} {
+				out[h] = completed(h, `{"key":"a"}`, nil)
+			}
+
+			return out
+		}
+
+		s.Run("when a read is broadcast, the rows are in hostname order", func() {
+			var want string
+			for i := range 20 {
+				s.jobs.EXPECT().
+					QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"get", kvIn{}).
+					Return("job-1", responses(), nil)
+				got, err := dispatch.Run[answer](
+					context.Background(),
+					dispatch.Deps{JobClient: s.jobs},
+					kv,
+					"get",
+					"_all",
+					kvIn{},
+				)
+				s.Require().NoError(err)
+				data, _ := json.Marshal(got)
+				if i == 0 {
+					want = sortedBody(data)
+				}
+				s.Require().JSONEq(want, string(data), "call %d", i)
+			}
+		})
+
+		s.Run("when the rows are not the generated type, it is an internal error", func() {
+			s.jobs.EXPECT().
+				Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
+				Return("job-1", completed("server1", `{"key":"a"}`, nil), nil)
+			_, err := dispatch.Run[struct {
+				Results []int `json:"results"`
+			}](context.Background(), dispatch.Deps{JobClient: s.jobs}, kv, "get", "server1", kvIn{})
+			var internal *endpoint.InternalError
+			s.ErrorAs(err, &internal)
+		})
+		s.jobs.EXPECT().
+			QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+job.OperationType(tc.method), kvIn{}).
+			Return("job-1", map[string]*job.Response{"server1": tc.resp}, nil)
+		got, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
+			kv, tc.method, "_all", kvIn{})
+		s.Require().NoError(err)
+		data, _ := json.Marshal(got)
+		s.JSONEq(tc.wantBody, string(data))
+	}
+
 	tests := []struct {
 		name     string
 		method   string
@@ -114,6 +175,8 @@ func (s *DispatchPublicTestSuite) TestRun() {
 		setup    func()
 		wantErr  func(error)
 		wantBody string
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:   "when a list on one host returns a row per element",
@@ -354,9 +417,110 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			setup:   func() {},
 			wantErr: func(err error) { s.ErrorIs(err, dispatch.ErrInvalid) },
 		},
+		{
+			name: "when the controller refused a host's result, its row is failed",
+			check: func() {
+				runRows(runRowsRow{
+					name:   "when the controller refused a host's result, its row is failed",
+					method: "get",
+					resp: &job.Response{
+						Hostname: "server1",
+						Status:   types.AgentJobStatusRefused,
+						Error:    "refused the result",
+					},
+					wantBody: `{"job_id":"job-1","results":[{"error":"refused the result","hostname":"server1","status":"failed"}]}`,
+				})
+			},
+		},
+		{
+			name: "when a host's answer is not the method's output, its row is failed",
+			check: func() {
+				runRows(runRowsRow{
+					name:     "when a host's answer is not the method's output, its row is failed",
+					method:   "get",
+					resp:     completed("server1", `["not","an","object"]`, nil),
+					wantBody: `{"job_id":"job-1","results":[{"error":"the answer of the host could not be read: json: cannot unmarshal array into Go value of type map[string]interface {}","hostname":"server1","status":"failed"}]}`,
+				})
+			},
+		},
+		{
+			name: "when a host's list answer is not a list, its row is failed",
+			check: func() {
+				runRows(runRowsRow{
+					name:     "when a host's list answer is not a list, its row is failed",
+					method:   "list",
+					resp:     completed("server1", `{"key":"a"}`, nil),
+					wantBody: `{"job_id":"job-1","results":[{"error":"the answer of the host could not be read: json: cannot unmarshal object into Go value of type []map[string]interface {}","hostname":"server1","status":"failed"}]}`,
+				})
+			},
+		},
+		{
+			name: "the controller step runs before the job is queued, so the job data has the hash and not the plain password; a step that fails queues nothing",
+			check: func() {
+				account := behavior.Define("account", "Accounts",
+					behavior.Write("update", setPassword).Before(
+						func(_ context.Context, in pwIn) (pwIn, error) {
+							if in.Password == "boom" {
+								return pwIn{}, errors.New("no salt")
+							}
+							in.PasswordHash, in.Password = "$6$hash", ""
+
+							return in, nil
+						}),
+				)
+				op := job.OperationType("behavior.account.update")
+				tests := []struct {
+					name         string
+					validateFunc func()
+				}{
+					{
+						name: "when the step runs, the job has the hash and not the password",
+						validateFunc: func() {
+							s.jobs.EXPECT().
+								Modify(gomock.Any(), "server1", job.CategoryBehavior, op,
+									pwIn{Name: "web", PasswordHash: "$6$hash"}).
+								Return("job-1", completed("server1", `{"changed":true}`, yes()), nil)
+
+							_, err := dispatch.Run[answer](
+								context.Background(),
+								dispatch.Deps{JobClient: s.jobs},
+								account,
+								"update",
+								"server1",
+								pwIn{Name: "web", Password: "hunter2"},
+							)
+							s.NoError(err)
+						},
+					},
+					{
+						name: "when the step fails, no job is queued",
+						validateFunc: func() {
+							_, err := dispatch.Run[answer](
+								context.Background(),
+								dispatch.Deps{JobClient: s.jobs},
+								account,
+								"update",
+								"server1",
+								pwIn{Name: "web", Password: "boom"},
+							)
+							s.ErrorContains(err, "the controller step failed")
+						},
+					},
+				}
+
+				for _, tc := range tests {
+					s.Run(tc.name, tc.validateFunc)
+				}
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			tc.setup()
 			got, err := dispatch.Run[answer](
 				context.Background(),
@@ -393,91 +557,6 @@ func sortedBody(
 	return string(out)
 }
 
-// TestRunRows: a broadcast's rows are in hostname order on each call, a
-// host whose result the controller refused is not ok, and an answer that
-// does not fit the method's output is the host's failed row.
-func (s *DispatchPublicTestSuite) TestRunRows() {
-	op := job.OperationType("behavior.kv.")
-	responses := func() map[string]*job.Response {
-		out := map[string]*job.Response{}
-		for _, h := range []string{"web3", "web1", "web5", "web2", "web4", "web6", "web8", "web7"} {
-			out[h] = completed(h, `{"key":"a"}`, nil)
-		}
-
-		return out
-	}
-
-	s.Run("when a read is broadcast, the rows are in hostname order", func() {
-		var want string
-		for i := range 20 {
-			s.jobs.EXPECT().
-				QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"get", kvIn{}).
-				Return("job-1", responses(), nil)
-			got, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
-				kv, "get", "_all", kvIn{})
-			s.Require().NoError(err)
-			data, _ := json.Marshal(got)
-			if i == 0 {
-				want = sortedBody(data)
-			}
-			s.Require().JSONEq(want, string(data), "call %d", i)
-		}
-	})
-
-	s.Run("when the rows are not the generated type, it is an internal error", func() {
-		s.jobs.EXPECT().
-			Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
-			Return("job-1", completed("server1", `{"key":"a"}`, nil), nil)
-		_, err := dispatch.Run[struct {
-			Results []int `json:"results"`
-		}](context.Background(), dispatch.Deps{JobClient: s.jobs}, kv, "get", "server1", kvIn{})
-		var internal *endpoint.InternalError
-		s.ErrorAs(err, &internal)
-	})
-
-	tests := []struct {
-		name     string
-		method   string
-		resp     *job.Response
-		wantBody string
-	}{
-		{
-			name:   "when the controller refused a host's result, its row is failed",
-			method: "get",
-			resp: &job.Response{
-				Hostname: "server1",
-				Status:   types.AgentJobStatusRefused,
-				Error:    "refused the result",
-			},
-			wantBody: `{"job_id":"job-1","results":[{"error":"refused the result","hostname":"server1","status":"failed"}]}`,
-		},
-		{
-			name:     "when a host's answer is not the method's output, its row is failed",
-			method:   "get",
-			resp:     completed("server1", `["not","an","object"]`, nil),
-			wantBody: `{"job_id":"job-1","results":[{"error":"the answer of the host could not be read: json: cannot unmarshal array into Go value of type map[string]interface {}","hostname":"server1","status":"failed"}]}`,
-		},
-		{
-			name:     "when a host's list answer is not a list, its row is failed",
-			method:   "list",
-			resp:     completed("server1", `{"key":"a"}`, nil),
-			wantBody: `{"job_id":"job-1","results":[{"error":"the answer of the host could not be read: json: cannot unmarshal object into Go value of type []map[string]interface {}","hostname":"server1","status":"failed"}]}`,
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.jobs.EXPECT().
-				QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+job.OperationType(tc.method), kvIn{}).
-				Return("job-1", map[string]*job.Response{"server1": tc.resp}, nil)
-			got, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
-				kv, tc.method, "_all", kvIn{})
-			s.Require().NoError(err)
-			data, _ := json.Marshal(got)
-			s.JSONEq(tc.wantBody, string(data))
-		})
-	}
-}
-
 // pwIn is the input of a write whose controller step hashes its password.
 type pwIn struct {
 	Name         string       `json:"name"`
@@ -486,66 +565,6 @@ type pwIn struct {
 }
 
 func setPassword(context.Context, provider, pwIn) (kvOut, error) { return kvOut{}, nil }
-
-// TestRunBefore: the controller step runs before the job is queued, so the
-// job data has the hash and not the plain password; a step that fails
-// queues nothing.
-func (s *DispatchPublicTestSuite) TestRunBefore() {
-	account := behavior.Define("account", "Accounts",
-		behavior.Write("update", setPassword).Before(
-			func(_ context.Context, in pwIn) (pwIn, error) {
-				if in.Password == "boom" {
-					return pwIn{}, errors.New("no salt")
-				}
-				in.PasswordHash, in.Password = "$6$hash", ""
-
-				return in, nil
-			}),
-	)
-	op := job.OperationType("behavior.account.update")
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the step runs, the job has the hash and not the password",
-			validateFunc: func() {
-				s.jobs.EXPECT().
-					Modify(gomock.Any(), "server1", job.CategoryBehavior, op,
-						pwIn{Name: "web", PasswordHash: "$6$hash"}).
-					Return("job-1", completed("server1", `{"changed":true}`, yes()), nil)
-
-				_, err := dispatch.Run[answer](
-					context.Background(),
-					dispatch.Deps{JobClient: s.jobs},
-					account,
-					"update",
-					"server1",
-					pwIn{Name: "web", Password: "hunter2"},
-				)
-				s.NoError(err)
-			},
-		},
-		{
-			name: "when the step fails, no job is queued",
-			validateFunc: func() {
-				_, err := dispatch.Run[answer](
-					context.Background(),
-					dispatch.Deps{JobClient: s.jobs},
-					account,
-					"update",
-					"server1",
-					pwIn{Name: "web", Password: "boom"},
-				)
-				s.ErrorContains(err, "the controller step failed")
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
-}
 
 func TestDispatchPublicTestSuite(
 	t *testing.T,
