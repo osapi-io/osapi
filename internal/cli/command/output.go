@@ -23,12 +23,17 @@ package command
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mattn/go-runewidth"
+
+	"github.com/osapi-io/osapi/internal/cli/reference"
 )
 
 // Printer is how the output of a method prints: the headings, blocks and
@@ -214,8 +219,8 @@ func sentence(
 		switch {
 		case initialisms[w] != "":
 			words[i] = initialisms[w]
-		case i == 0 && w != "":
-			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		case i == 0:
+			words[i] = reference.Capitalize(w)
 		}
 	}
 
@@ -287,6 +292,20 @@ func noValue(
 	return false
 }
 
+// duration is n of unit, such as 1.5 milliseconds, with its fraction. A
+// value too large for a time.Duration is the largest one.
+func duration(
+	n float64,
+	unit time.Duration,
+) time.Duration {
+	d := n * float64(unit)
+	if d >= math.MaxInt64 {
+		return math.MaxInt64
+	}
+
+	return time.Duration(d)
+}
+
 func (c Column) format(
 	p Printer,
 	v any,
@@ -297,7 +316,7 @@ func (c Column) format(
 	case c.Render == RenderBytes && isNumber:
 		return p.Bytes(int64(n))
 	case c.Render == RenderAge && isNumber:
-		return p.Age(time.Duration(n) * time.Second)
+		return p.Age(duration(n, time.Second))
 	case c.Render == RenderAge && isString:
 		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 			return p.Age(Now().Sub(t))
@@ -313,7 +332,7 @@ func (c Column) format(
 			return p.Duration(d)
 		}
 	case c.Render == RenderDurationMs && isNumber:
-		return p.Duration(time.Duration(n) * time.Millisecond)
+		return p.Duration(duration(n, time.Millisecond))
 	case c.Render == RenderStatus && isString:
 		return p.Status(s)
 	case isObject(c.Type) && isMap(v):
@@ -323,9 +342,11 @@ func (c Column) format(
 	case isNumber && isFloat(c.Type):
 		return strconv.FormatFloat(n, 'f', 2, 64)
 	case strings.HasPrefix(c.Render, RenderShort) && isString:
+		// n counts the columns of a terminal, so a cut never splits a
+		// character, and a wide one, such as 日, counts two.
 		if n, err := strconv.Atoi(strings.TrimPrefix(c.Render, RenderShort)); err == nil &&
-			len(s) > n {
-			return s[:n] + "..."
+			runewidth.StringWidth(s) > n {
+			return runewidth.Truncate(s, n, "") + "..."
 		}
 	}
 

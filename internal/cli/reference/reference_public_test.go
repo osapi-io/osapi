@@ -223,6 +223,9 @@ func (s *ReferencePublicTestSuite) TestTitle() {
 		{name: "ssh-key", want: "SSH Key"},
 		{name: "nats", want: "NATS"},
 		{name: "list-sources", want: "List Sources"},
+		{name: "", want: ""},
+		{name: "a--b", want: "A  B"},
+		{name: "été", want: "Été"},
 	}
 
 	for _, tc := range tests {

@@ -364,7 +364,7 @@ func attach(
 				}
 			}
 			if next == nil {
-				next = &cobra.Command{Use: w, Short: strings.ToUpper(w[:1]) + w[1:] + " commands"}
+				next = &cobra.Command{Use: w, Short: reference.Capitalize(w) + " commands"}
 				into.AddCommand(next)
 				// A child's group can come before its parent's, as
 				// password comes before user: the parent's group fills
@@ -419,7 +419,7 @@ func attach(
 				if parent == nil {
 					short := e.group.SubDoc(sub)
 					if short == "" {
-						short = strings.ToUpper(sub[:1]) + sub[1:] + " commands"
+						short = reference.Capitalize(sub) + " commands"
 					}
 					parent = &cobra.Command{Use: sub, Short: short}
 					annotate(parent, reference.Permission, string(permissionOf(e.group, sub)))

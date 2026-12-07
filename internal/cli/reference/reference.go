@@ -30,6 +30,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -202,10 +204,23 @@ func Title(
 			words[i] = strings.ToUpper(w)
 			continue
 		}
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
+		words[i] = Capitalize(w)
 	}
 
 	return strings.Join(words, " ")
+}
+
+// Capitalize is w with its first letter in capitals, such as Node for node
+// or Été for été. An empty w is empty.
+func Capitalize(
+	w string,
+) string {
+	r, size := utf8.DecodeRuneInString(w)
+	if size == 0 {
+		return w
+	}
+
+	return string(unicode.ToUpper(r)) + w[size:]
 }
 
 // Page returns the markdown of the page of c. subs are its documented
