@@ -156,7 +156,6 @@ func (suite *LinuxPublicTestSuite) TestWithFiles() {
 			suite.NoError(err)
 			suite.True(
 				result.Changed,
-				"the record went to the provider given, not the default store",
 			)
 		})
 	}

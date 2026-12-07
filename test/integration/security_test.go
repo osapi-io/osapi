@@ -141,7 +141,7 @@ func (s *SecurityDefaultsSuite) TestNATS() {
 	url := fmt.Sprintf("nats://127.0.0.1:%d", s.natsPort)
 	pool := x509.NewCertPool()
 	pem, err := os.ReadFile(filepath.Join(keyDirOf(s.dir, "nats"), "tls", "nats.crt"))
-	s.Require().NoError(err, "the NATS server made its self-signed certificate")
+	s.Require().NoError(err)
 	s.Require().True(pool.AppendCertsFromPEM(pem))
 	secure := nats.Secure(
 		&tls.Config{RootCAs: pool, ServerName: "localhost", MinVersion: tls.VersionTLS12},

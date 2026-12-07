@@ -116,7 +116,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.NotEmpty(got.Methods[0].Route)
 				s.NotEmpty(got.Methods[0].Command)
 				s.Equal("sysctl:read", got.Methods[0].Permission)
-				s.Contains(got.Types[2].Input, "key*", "a required input is marked")
+				s.Contains(got.Types[2].Input, "key*")
 				s.Equal("behaviors.sysctl.dir", got.Settings[0].Key)
 				s.Contains(got.Telemetry.Recorded, "key (")
 			},
@@ -398,7 +398,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	defer func() { _ = os.Chdir(wd) }()
 	got, err = behaviordsl.Create(context.Background(), s.deps(),
 		behaviordsl.CreateInput{Name: "motd", Description: "The message"})
-	s.Require().NoError(err, "with no root, it writes into the current directory")
+	s.Require().NoError(err)
 	s.Contains(got.Next[1].Step, "internal/behaviors/motd")
 
 	_, err = behaviordsl.Create(context.Background(), s.deps(),
@@ -408,7 +408,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	got, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
 		Name: "ntpconf", Description: "The NTP config", Requires: []string{"managedfile"},
 	})
-	s.Require().NoError(err, "a required behavior is wired, and its call is a step")
+	s.Require().NoError(err)
 	s.Contains(got.Next[2].Step, "call managedfile with behavior.Call in "+
 		"internal/behaviors/ntpconf/linux.go")
 

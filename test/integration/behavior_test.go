@@ -139,16 +139,19 @@ func (s *BehaviorSmokeSuite) output(
 ) ([]map[string]any, string) {
 	args := c.args
 	stdout, stderr, code := runCLIStdin(c.stdin, args...)
-	s.Require().Equal(0, code, "%s: %s", strings.Join(args, " "), stderr)
+	s.T().Logf("%s: %s", strings.Join(args, " "), stderr)
+	s.Require().Equal(0, code)
 
 	var body struct {
 		Results []map[string]any `json:"results"`
 	}
-	s.Require().NoError(parseJSON(stdout, &body), stdout)
+	s.T().Log(stdout)
+	s.Require().NoError(parseJSON(stdout, &body))
 	skipIfCommandOff(s.T(), stdout)
 	confirmed(stdout, body.Results)
 	for _, r := range body.Results {
-		s.Contains([]any{"ok", "skipped"}, r["status"], "%s: %v", strings.Join(args, " "), r)
+		s.T().Logf("%s: %v", strings.Join(args, " "), r)
+		s.Contains([]any{"ok", "skipped"}, r["status"])
 	}
 
 	return body.Results, stdout
@@ -237,9 +240,9 @@ func (s *BehaviorSmokeSuite) TestPrograms() {
 		time.Sleep(time.Second)
 	}
 	for host, programs := range missing {
-		s.Empty(programs,
-			"%s lacks programs that its behaviors run: install their packages in the "+
-				"suite's prepare in test/integration/prepare_test.go", host)
+		s.T().Logf("%s lacks programs that its behaviors run: install their packages in the "+
+			"suite's prepare in test/integration/prepare_test.go", host)
+		s.Empty(programs)
 	}
 }
 
@@ -247,7 +250,8 @@ func (s *BehaviorSmokeSuite) TestPrograms() {
 // targets that lacks one.
 func (s *BehaviorSmokeSuite) missingPrograms() map[string][]string {
 	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 	var resp struct {
 		Items []struct {
 			Hostname        string   `json:"hostname"`
@@ -267,7 +271,8 @@ func (s *BehaviorSmokeSuite) missingPrograms() map[string][]string {
 			missing[a.Hostname] = a.MissingPrograms
 		}
 	}
-	s.Require().NotZero(checked, "no agent matches the target %s", target)
+	s.T().Logf("no agent matches the target %s", target)
+	s.Require().NotZero(checked)
 
 	return missing
 }
@@ -393,7 +398,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 						s.count(b.Name, r)
 						ran = ran || r["status"] == "ok"
 						if r["status"] == "ok" {
-							s.Equal(want, r["changed"], "the example's changed")
+							s.Equal(want, r["changed"])
 							if name, ok := r["name"].(string); renames && ok && name != "" {
 								target = s.follow(machineID, name)
 							}
@@ -406,7 +411,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					s.noFailedSteps(b.Name+" "+m.Name, out)
 					for _, r := range rows {
 						if r["status"] == "ok" {
-							s.Equal(false, r["changed"], "the same call again changes nothing")
+							s.Equal(false, r["changed"])
 						}
 					}
 				})
@@ -425,7 +430,8 @@ func (s *BehaviorSmokeSuite) readBack(
 ) {
 	for _, rb := range ex.ReadBacks {
 		on, read := behavior.ReadMethod(b, rb.Input)
-		s.Require().NotNil(read, "no read takes %T", rb.Input)
+		s.T().Logf("no read takes %T", rb.Input)
+		s.Require().NotNil(read)
 		c := commandLine(on, read, rb.Input)
 		want := readBackWant(rb)
 		var problem string
@@ -437,7 +443,8 @@ func (s *BehaviorSmokeSuite) readBack(
 			}
 			time.Sleep(time.Second)
 		}
-		s.Empty(problem, "%s: the read of the example's result", strings.Join(c.args, " "))
+		s.T().Logf("%s: the read of the example's result", strings.Join(c.args, " "))
+		s.Empty(problem)
 	}
 }
 
@@ -564,7 +571,8 @@ func (s *BehaviorSmokeSuite) platform() behavior.PlatformName {
 		return s.family
 	}
 	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 	var resp struct {
 		Items []struct {
 			Hostname string `json:"hostname"`
@@ -776,8 +784,8 @@ func (s *BehaviorSmokeSuite) remove(
 	}
 	for _, name := range m.objects {
 		_, stderr, code := runCLI("client", "file", "delete", "--name", name)
-		s.True(code == 0 || strings.Contains(stderr, "not found"),
-			"delete object %s: %s", name, stderr)
+		s.T().Logf("delete object %s: %s", name, stderr)
+		s.True(code == 0 || strings.Contains(stderr, "not found"))
 	}
 }
 
@@ -791,8 +799,8 @@ func (s *BehaviorSmokeSuite) leftNothing(
 		for _, it := range m.items {
 			for _, r := range s.deleteResults(it.b, it.input) {
 				if r["status"] == "ok" {
-					s.Equal(false, r["changed"],
-						"%s %v was left on the target", it.b.Name, it.input)
+					s.T().Logf("%s %v was left on the target", it.b.Name, it.input)
+					s.Equal(false, r["changed"])
 				}
 			}
 		}
@@ -813,7 +821,8 @@ func (s *BehaviorSmokeSuite) store(
 		s.Require().NoError(os.WriteFile(path, []byte(g.Content), 0o600))
 		_, stderr, code := runCLI("client", "file", "upload", "--name", g.Path,
 			"--file", path, "--content-type", string(g.ContentType))
-		s.Require().Equal(0, code, "upload %s: %s", g.Path, stderr)
+		s.T().Logf("upload %s: %s", g.Path, stderr)
+		s.Require().Equal(0, code)
 	}
 }
 
@@ -920,7 +929,8 @@ func (s *BehaviorSmokeSuite) restore(
 			s.results(commandLine(b, update, in))
 		}
 		target = named
-		s.Equal(before, read(), "%s is back as the example found it", b.Name)
+		s.T().Logf("%s is back as the example found it", b.Name)
+		s.Equal(before, read())
 	}
 }
 
@@ -932,14 +942,16 @@ func (s *BehaviorSmokeSuite) agentHostname(
 	hostname string,
 ) string {
 	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 	var resp struct {
 		Items []struct {
 			Hostname  string `json:"hostname"`
 			MachineID string `json:"machine_id"`
 		} `json:"items"`
 	}
-	s.Require().NoError(parseJSON(out, &resp), out)
+	s.T().Log(out)
+	s.Require().NoError(parseJSON(out, &resp))
 	for _, a := range resp.Items {
 		switch {
 		case machineID != "" && a.MachineID == machineID:

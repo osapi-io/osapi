@@ -915,7 +915,7 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 			s.Require().NoError(err)
 			s.True(changed)
 			onDisk, _ := fs.ReadFile(path)
-			s.Equal("new\n", string(onDisk), "the change is on disk")
+			s.Equal("new\n", string(onDisk))
 			r, err := p.Read(context.Background(), path)
 			s.Require().NoError(err)
 			tc.validateFunc(r)

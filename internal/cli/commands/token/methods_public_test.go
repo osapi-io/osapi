@@ -204,10 +204,10 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			d.Audit = w.Write
 			got, err := token.Generate(context.Background(), d, tc.in)
 			if err == nil {
-				s.Require().Len(entries, 1, "a token that is made is audited")
+				s.Require().Len(entries, 1)
 				s.Equal("token.generate", entries[0].Action)
 				s.Equal(tc.in.Subject, entries[0].Target)
-				s.NotContains(entries[0].RequestSummary, got.Token, "never the token")
+				s.NotContains(entries[0].RequestSummary, got.Token)
 				if slices.Contains(tc.in.Permissions, "docker:exec") {
 					s.Contains(entries[0].RequestSummary, "privileged=[docker:exec]")
 				} else {

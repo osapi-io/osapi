@@ -54,20 +54,19 @@ func (s *RulePublicTestSuite) TestValidator() {
 				)
 
 				rule.OnDeclare(func(c rule.Custom) { seen = append(seen, c.Tag) })
-				s.Contains(seen, "rule_test_early", "a rule declared before OnDeclare is replayed")
+				s.Contains(seen, "rule_test_early")
 
 				behavior.Define("late", "x",
 					behavior.Validator("rule_test_code", func(v string) bool { return v == "ok" },
 						rule.Pattern("^ok$"), "is not ok"),
 				)
-				s.Contains(seen, "rule_test_code", "a rule declared after OnDeclare is passed on")
+				s.Contains(seen, "rule_test_code")
 
 				schema, err := behavior.SchemaFor(reflect.TypeFor[ruled]())
 				s.Require().NoError(err)
 				s.Equal(
 					"^ok$",
 					schema.Properties["code"].Pattern,
-					"the spec carries the rule's schema",
 				)
 			},
 		},

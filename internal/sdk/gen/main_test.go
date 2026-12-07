@@ -129,8 +129,7 @@ func (s *MainTestSuite) TestRun() {
 				)
 				s.Contains(dns, "the permission dns:read.")
 				s.Contains(s.read("network_dns_types.gen.go"),
-					"// DnsKind: The kind of a resolver.\ntype DnsKind string\n",
-					"a string schema is a string type")
+					"// DnsKind: The kind of a resolver.\ntype DnsKind string\n")
 				s.Contains(
 					s.read("network_dns_types.gen.go"),
 					"Kind DnsKind `json:\"kind,omitzero\"`",
@@ -145,18 +144,15 @@ func (s *MainTestSuite) TestRun() {
 					"if params.State != \"\" {\n\t\tq.Set(\"state\", string(params.State))",
 				)
 				s.Contains(s.read("job_types.gen.go"),
-					"type GetJobsState string",
-					"the enum of a parameter is a type of its service")
+					"type GetJobsState string")
 				s.Contains(s.read("job_types.gen.go"), `GetJobsStateQueued GetJobsState = "queued"`)
 				s.Contains(s.read("network_dns_types.gen.go"),
-					"Status DnsEntryStatus `json:\"status,omitzero\"`",
-					"the enum of a field is a type")
+					"Status DnsEntryStatus `json:\"status,omitzero\"`")
 				s.Contains(s.read("network_dns_types.gen.go"),
 					`DnsEntryStatusFailed DnsEntryStatus = "failed"`)
 				s.Contains(job, ") error {\n\treturn sendEmpty(")
 				s.Contains(s.read("node_file.gen.go"), `q.Set("path", path)`)
-				s.Contains(s.read("spec.gen.go"), "Program:    true,",
-					"a method that a program calls is marked, so it needs no example")
+				s.Contains(s.read("spec.gen.go"), "Program:    true,")
 			},
 		},
 		{

@@ -62,7 +62,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			validateFunc: func(got result) {
 				s.Require().NoError(got.err)
 				s.Equal(1, got.n)
-				s.Equal(1, got.opts, "the version is the one option")
+				s.Equal(1, got.opts)
 				got.cleanup()
 				s.True(*got.stopped)
 			},

@@ -373,7 +373,7 @@ func (suite *HelpPublicTestSuite) TestGuardGroups() {
 				suite.Contains(out.String(), "A group")
 			}
 			doc, _ := cli.HelpJSON(group, "dev")
-			suite.Contains(string(doc), `"runnable": false`, "a guarded group is still a group")
+			suite.Contains(string(doc), `"runnable": false`)
 		})
 	}
 }

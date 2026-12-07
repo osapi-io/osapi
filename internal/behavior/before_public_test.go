@@ -94,7 +94,7 @@ func (s *BeforePublicTestSuite) TestRunBefore() {
 				s.Require().NoError(err)
 				in := out.(pwIn)
 				s.Equal("web", in.Name)
-				s.Empty(in.Password, "the plain password is not in the job")
+				s.Empty(in.Password)
 				s.True(strings.HasPrefix(in.PasswordHash, "$6$"))
 			},
 		},

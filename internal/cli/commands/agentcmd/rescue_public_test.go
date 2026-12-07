@@ -268,7 +268,7 @@ func (s *RescuePublicTestSuite) TestRescue() {
 
 			tc.validateFunc(got, err)
 			if tc.wantReady {
-				s.Equal([]string{"READY=1"}, told, "the unit tells systemd that it waits")
+				s.Equal([]string{"READY=1"}, told)
 			} else {
 				s.Empty(told)
 			}

@@ -115,7 +115,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 			},
 			validateFunc: func(got *managedfile.State, err error) {
 				s.NoError(err)
-				s.Nil(got, "nothing is written")
+				s.Nil(got)
 			},
 		},
 		{

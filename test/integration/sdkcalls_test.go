@@ -293,15 +293,20 @@ func (s *SDKCallsTestSuite) TestEachOperationHasAnSDKCall() {
 			continue
 		}
 		fn, err := k.fn(c)
-		if !s.NoError(err, "%s: %s", op, k) {
+		s.T().Logf("%s: %s", op, k)
+		if !s.NoError(err) {
 			continue
 		}
-		s.NoError(k.check(fn.Type()), "%s: %s", op, k)
+		s.T().Logf("%s: %s", op, k)
+		s.NoError(k.check(fn.Type()))
 	}
 	for op, skip := range sdkSkips {
-		s.Contains(calls, op, "sdkSkips names %s, which the spec does not have", op)
-		s.GreaterOrEqual(len(skip.why), 40, "%s: say why the SDK suite cannot call it", op)
-		s.Regexp(issueRef, skip.issue, "%s: a skip names the open issue that makes it run", op)
+		s.T().Logf("sdkSkips names %s, which the spec does not have", op)
+		s.Contains(calls, op)
+		s.T().Logf("%s: say why the SDK suite cannot call it", op)
+		s.GreaterOrEqual(len(skip.why), 40)
+		s.T().Logf("%s: a skip names the open issue that makes it run", op)
+		s.Regexp(issueRef, skip.issue)
 	}
 }
 
@@ -321,8 +326,8 @@ func (s *SDKCallsTestSuite) TestEachCommandHasAnSDKCall() {
 			count++
 			op := m.HTTPMethod() + " " + g.Path(m)
 			_, skipped := sdkSkips[op]
-			s.True(skipped || calls[op].method != nil,
-				"%s %s: no typed method of the SDK sends %s", g.Name, m.CommandName(), op)
+			s.T().Logf("%s %s: no typed method of the SDK sends %s", g.Name, m.CommandName(), op)
+			s.True(skipped || calls[op].method != nil)
 		}
 	}
 	s.NotZero(count)

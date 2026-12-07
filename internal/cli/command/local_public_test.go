@@ -167,12 +167,11 @@ func (s *LocalPublicTestSuite) TestDefine() {
 	s.Equal(
 		[]command.Parent{"zzparent", "zzchild"},
 		g.Parents,
-		"CommandPath does not change Parents",
 	)
 	s.Equal(reflect.TypeFor[localDeps](), g.Deps)
 	s.Equal([]command.Command{m}, g.Commands())
 	s.Empty(g.CommandPermission(m))
-	s.Same(m, g.Method("hello get"), "a method is its Sub and its name")
+	s.Same(m, g.Method("hello get"))
 	s.Nil(g.Method("get"))
 	s.Nil(g.Method("nosuch"))
 
@@ -216,7 +215,7 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 			ib = i
 		}
 	}
-	s.Less(ia, ib, "All is by command path")
+	s.Less(ia, ib)
 	// Two flat groups under one parent have one command path: their path
 	// orders them.
 	y := command.Register(command.Define("zzflaty", "Y", command.Flat(), command.Under("zzflat")))
@@ -230,7 +229,7 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 			iy = i
 		}
 	}
-	s.Less(ix, iy, "a tie of command path is by path")
+	s.Less(ix, iy)
 	_ = wiring.Take()
 	command.Register(command.Define("zzregb", "B again"))
 	s.EqualError(wiring.Take(), `command: group "zzregb" registered twice`)

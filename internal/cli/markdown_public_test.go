@@ -63,18 +63,16 @@ func (s *MarkdownPublicTestSuite) TestPage() {
 	m.Text("plain text\n")
 
 	page := m.String()
-	s.Contains(page, "\n## Method get\n", "the first heading is the title")
-	s.Contains(page, "| Uses | [netplan](netplan.md), [managedfile](managedfile.md) |",
-		"each value of a list links")
-	s.Contains(page, "| Note | a \\| b c |", "a pipe is escaped and a newline is a space")
-	s.Contains(page, `| Writes | /etc/cron.d/\*, /etc/cron.daily/\* |`,
-		"an asterisk is escaped, so two are not emphasis")
-	s.Contains(page, "\n## [Linked](linked.md)\n", "a heading links")
+	s.Contains(page, "\n## Method get\n")
+	s.Contains(page, "| Uses | [netplan](netplan.md), [managedfile](managedfile.md) |")
+	s.Contains(page, "| Note | a \\| b c |")
+	s.Contains(page, `| Writes | /etc/cron.d/\*, /etc/cron.daily/\* |`)
+	s.Contains(page, "\n## [Linked](linked.md)\n")
 	s.Contains(page, "\n### Methods (1)\n\n| NAME | ROUTE |\n| --- | --- |\n")
 	s.Contains(page, "| [dns](dns.md) | /api/&#123;hostname&#125; |")
-	s.Contains(page, "| none |", "a value Link does not know stays text, and a short row its cells")
+	s.Contains(page, "| none |")
 	s.Contains(page, "\n### Settings (0)\n\nNone. Declare them.\n")
-	s.Contains(page, "\n| X |\n| --- |\n| y |\n", "a table with no title")
+	s.Contains(page, "\n| X |\n| --- |\n| y |\n")
 	s.Contains(page, "\ndone &lt;now&gt;\n")
 	s.Contains(page, "\n### Term\n\nAlone.\n\nUse: On &#123;get&#125;.\n")
 	s.Contains(page, "\nplain text\n")
@@ -82,17 +80,16 @@ func (s *MarkdownPublicTestSuite) TestPage() {
 
 func (s *MarkdownPublicTestSuite) TestFormats() {
 	m := &cli.Markdown{}
-	s.Equal("ok", m.Status("ok"), "a status has no color")
+	s.Equal("ok", m.Status("ok"))
 	s.Equal(cli.FormatBytes(2048), m.Bytes(2048))
 	s.Equal(cli.FormatAge(time.Minute), m.Age(time.Minute))
 	s.Equal(
 		"2026-11-21T08:00:00Z",
 		m.Time(time.Date(2026, 11, 21, 0, 0, 0, 0, time.FixedZone("PST", -8*3600))),
-		"a time is in UTC, so a page is the same wherever it is written",
 	)
 	s.Equal(cli.FormatDuration((90 * time.Second).String()), m.Duration(90*time.Second))
 	m.KV("A", "b")
-	s.Contains(m.String(), "| A | b |", "a key-value block with no Link")
+	s.Contains(m.String(), "| A | b |")
 }
 
 func TestMarkdownPublicTestSuite(

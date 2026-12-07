@@ -161,9 +161,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 		got, err := pkikey.List(context.Background(), s.deps(), pkikey.ListInput{})
 		s.Require().NoError(err)
 		keys := byName(got.Items)
-		s.Len(keys, 7, "the vault of another type has no key of osapi")
+		s.Len(keys, 7)
 		for _, n := range []string{"controller", "agent", "agent-encryption", "jetstream", "vault:default", "vault:none"} {
-			s.Equal(pkikey.StateNotMade, keys[n].State, n)
+			s.Equal(pkikey.StateNotMade, keys[n].State)
 		}
 		s.Equal(pkikey.StateOK, keys["vault:env"].State)
 		s.Equal("$VAULT_KEY", keys["vault:env"].File)
@@ -174,7 +174,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		d := s.deps()
 		for _, n := range []string{"controller", "agent", "jetstream", "vault:default"} {
 			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
-			s.Require().NoError(err, n)
+			s.Require().NoError(err)
 		}
 		got, _ := pkikey.List(context.Background(), d, pkikey.ListInput{})
 		keys := byName(got.Items)
@@ -187,13 +187,12 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Equal(
 			agt.Fingerprint(),
 			keys["agent"].Fingerprint,
-			"it covers both keys, as the admission does",
 		)
 		s.Equal(agt.EncryptionPublicKey(), keys["agent-encryption"].PublicKey)
 		s.Len(keys["jetstream"].KeyID, 16)
-		s.Equal("AES-256-GCM", keys["jetstream"].Algorithm, "the cipher that bus sets")
-		for name, k := range keys {
-			s.True(k.Approved, "%s: FIPS 140-3 approves each key's algorithm", name)
+		s.Equal("AES-256-GCM", keys["jetstream"].Algorithm)
+		for _, k := range keys {
+			s.True(k.Approved)
 		}
 		s.Equal(1, keys["vault:default"].Keys)
 		data, _ := s.fs.ReadFile("/nats/js.key")
@@ -277,7 +276,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Require().NoError(s.fs.WriteFile("/agt/agent.pub", []byte("x"), 0o644))
 		keys := byName(pkikey.Keys(s.deps()))
 		s.Contains(keys["controller"].State, "unreadable: /ctl/controller.pub: ")
-		s.NotEqual(pkikey.StateNotMade, keys["agent"].State, "a key that is a directory")
+		s.NotEqual(pkikey.StateNotMade, keys["agent"].State)
 		s.Contains(keys["agent"].State, "unreadable")
 	})
 }

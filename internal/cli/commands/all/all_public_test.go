@@ -76,9 +76,9 @@ func (s *AllPublicTestSuite) TestRefusals() {
 					err := command.Run(&cobra.Command{}, g, m.MethodName(), r.Input)
 
 					var ue *command.UsageError
-					s.Require().True(errors.As(err, &ue), "a usage error, not %v", err)
+					s.Require().True(errors.As(err, &ue))
 					s.NotEmpty(ue.Msg)
-					s.True(strings.HasPrefix(ue.Msg, "--"), "it names the flag: %s", ue.Msg)
+					s.True(strings.HasPrefix(ue.Msg, "--"))
 				})
 			}
 		}
@@ -197,12 +197,10 @@ func (s *AllPublicTestSuite) TestEachPackageRegistered() {
 		}
 		checked++
 		pkg := "github.com/osapi-io/osapi/internal/cli/commands/" + d.Name()
-		s.Contains(string(all), `"`+pkg+`"`, "all.go does not import %s", d.Name())
+		s.Contains(string(all), `"`+pkg+`"`)
 		s.Contains(
 			string(gen),
 			`"`+pkg+`/gen"`,
-			"gen/gen.go does not import %s/gen: run go generate ./internal/cli/commands/all",
-			d.Name(),
 		)
 	}
 	s.NotZero(checked)
@@ -233,42 +231,32 @@ func (s *AllPublicTestSuite) TestEveryDSLHasTheSharedParts() {
 				path := strings.Join(d.Command, " ") + " " + c
 				why, without := d.Without[c]
 				if without {
-					s.NotEmpty(why, "%s says %s does not apply, with no reason", d.Name, c)
+					s.NotEmpty(why)
 					s.False(
 						paths[path],
-						"osapi %s exists, but %s says it does not apply",
-						path,
-						d.Name,
 					)
 
 					continue
 				}
 				s.True(
 					paths[path],
-					"osapi %s does not exist: add it, or say in Without why it does not apply",
-					path,
 				)
 			}
 			for c := range d.Without {
 				s.Contains(
 					dsl.Commands(),
 					c,
-					"%s names %q in Without, which is not a shared command",
-					d.Name,
-					c,
 				)
 			}
 			_, openapi := d.Without[dsl.CommandOpenAPI]
-			s.Equal(d.ServesAPI(), !openapi,
-				"a DSL that serves the API has openapi get, and one that does not says so")
-			s.Equal(d.ServesAPI(), d.Operations != nil,
-				"a DSL that serves the API gives its permissions and its operations")
+			s.Equal(d.ServesAPI(), !openapi)
+			s.Equal(d.ServesAPI(), d.Operations != nil)
 
 			_, err := fs.Stat(skills.Dev(), d.Skill+"/SKILL.md")
-			s.NoError(err, "the skill %s is not in the binary", d.Skill)
+			s.NoError(err)
 			_, err = os.Stat(filepath.Join(
 				"..", "..", "..", "..", "docs", "docs", "sidebar", "development", "dsl", d.Page))
-			s.NoError(err, "the docs page %s does not exist", d.Page)
+			s.NoError(err)
 		})
 	}
 	s.Equal([]string{"behavior", "chain", "command", "endpoint"}, names)
@@ -293,16 +281,16 @@ func (s *AllPublicTestSuite) TestEachPackageDocNamesItsPackage() {
 			nil,
 			parser.ParseComments|parser.PackageClauseOnly,
 		)
-		s.Require().NoError(err, f)
+		s.Require().NoError(err)
 		data, err := os.ReadFile(f)
-		s.Require().NoError(err, f)
+		s.Require().NoError(err)
 		for _, line := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(line, "package ") {
 				break
 			}
 			if m := packageDoc.FindStringSubmatch(line); m != nil {
 				pkg := strings.TrimSuffix(parsed.Name.Name, "_test")
-				s.Equal(pkg, m[1], "%s: the doc names package %s", f, m[1])
+				s.Equal(pkg, m[1])
 			}
 		}
 	}

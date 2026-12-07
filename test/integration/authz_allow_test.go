@@ -63,17 +63,19 @@ func (s *AuthorizationSuite) TestEachReadAllows() {
 			continue
 		}
 		role, ok := roleWith(authtoken.Permission(r.permission))
-		s.Require().True(ok, "%s %s: no built-in role grants %s", r.method, r.path, r.permission)
+		s.T().Logf("%s %s: no built-in role grants %s", r.method, r.path, r.permission)
+		s.Require().True(ok)
 		token, err := authtoken.New().
 			Generate(signingKey, []types.Role{role}, "authz-allow@test", nil, nil)
 		s.Require().NoError(err)
 		count++
 		s.Run(r.method+" "+r.path, func() {
 			code, data := s.send(r, token)
-			s.Less(code, 300, "a %s token, which grants %s: %d %s", role, r.permission, code, data)
+			s.T().Logf("a %s token, which grants %s: %d %s", role, r.permission, code, data)
+			s.Less(code, 300)
 		})
 	}
-	s.Greater(count, 10, "the contract has the reads")
+	s.Greater(count, 10)
 }
 
 // token signs claims with secret and the kid, as Generate does: a test
@@ -128,12 +130,14 @@ func (s *AuthorizationSuite) TestBadTokens() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			code, data := s.send(read, tt.token)
-			s.Equal(http.StatusUnauthorized, code, "%s", data)
+			s.T().Logf("%s", data)
+			s.Equal(http.StatusUnauthorized, code)
 		})
 	}
 	s.Run("a good admin token, the control", func() {
 		code, data := s.send(read, s.token(signingKey.ID, signingKey.Secret, later))
-		s.Equal(http.StatusOK, code, "%s", data)
+		s.T().Logf("%s", data)
+		s.Equal(http.StatusOK, code)
 	})
 }
 
@@ -164,7 +168,8 @@ func (s *AuthorizationSuite) TestPermissionsToken() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			code, data := s.send(tt.r, token)
-			s.Equal(tt.want, code, "%s", data)
+			s.T().Logf("%s", data)
+			s.Equal(tt.want, code)
 		})
 	}
 }

@@ -91,7 +91,7 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 		s.Len(got.Files, 14)
 		s.Contains(got.Server, "resolver_preload")
 		after, _ := os.ReadFile(filepath.Join(out, "account.nk"))
-		s.Equal(seed, after, "the account keeps its key")
+		s.Equal(seed, after)
 		s.Require().Len(entries, 2)
 		s.Equal("natsauth.update", entries[1].Action)
 		s.Equal("type=operator files=14", entries[1].RequestSummary)
@@ -122,7 +122,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Contains(got.Server, "authorization")
 				info, err := os.Stat(out)
 				s.Require().NoError(err)
-				s.Equal("-rwx------", info.Mode().Perm().String(), "the directory is 0700")
+				s.Equal("-rwx------", info.Mode().Perm().String())
 			},
 		},
 		{

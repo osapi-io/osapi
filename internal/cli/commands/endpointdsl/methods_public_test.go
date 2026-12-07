@@ -215,7 +215,7 @@ func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 			validateFunc: func(got endpointdsl.OpenAPIOutput, err error) {
 				s.Require().NoError(err)
 				s.Contains(got.YAML, "/api/agent")
-				s.Contains(got.YAML, "  schemas:\n", "it is indented by two")
+				s.Contains(got.YAML, "  schemas:\n")
 			},
 		},
 		{
@@ -283,7 +283,6 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 	s.Equal(
 		sdktypes.Append(endpoint.Spec).Sections(),
 		got.Kinds,
-		"the DSL, then the types for values",
 	)
 }
 

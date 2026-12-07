@@ -169,13 +169,11 @@ func (s *ModelPublicTestSuite) TestNew() {
 				s.Len(list.OptionalQuery(), 3)
 				s.Equal("int", list.Query[0].Type.String())
 				s.Equal("bool", list.Query[1].Type.String())
-				s.Equal(sdkmodel.Named, list.Query[2].Type.Kind,
-					"an enum of a parameter is a type of its own")
+				s.Equal(sdkmodel.Named, list.Query[2].Type.Kind)
 				s.Equal("GetJobsState", list.Query[2].Type.String())
 				for _, t := range m.Types {
 					if t.Name == "GetJobsState" {
-						s.Equal("The state of the jobs", t.Doc,
-							"an enum of a parameter has the parameter's doc")
+						s.Equal("The state of the jobs", t.Doc)
 					}
 				}
 			},
@@ -236,8 +234,7 @@ func (s *ModelPublicTestSuite) TestNew() {
 				s.True(fields["DnsEntry.hostname"].Required)
 				s.False(fields["DnsEntry.servers"].Required)
 				s.Equal([]string{"ok", "failed"}, fields["DnsEntry.status"].Enum)
-				s.Equal("DnsEntryStatus", fields["DnsEntry.status"].Type.String(),
-					"an enum of a field is a type of its own")
+				s.Equal("DnsEntryStatus", fields["DnsEntry.status"].Type.String())
 				s.Equal("[]string", fields["DnsEntry.servers"].Type.String())
 				s.Equal("int64", fields["FileUploadResponse.size"].Type.String())
 				s.Equal("time.Time", fields["JobList.created"].Type.String())
@@ -245,11 +242,10 @@ func (s *ModelPublicTestSuite) TestNew() {
 				s.Equal("map[string]string", fields["JobList.labels"].Type.String())
 				s.Equal("map[string]any", fields["JobList.facts"].Type.String())
 				s.Equal("any", fields["JobList.result"].Type.String())
-				s.Equal("[]JobListTimelineItem", fields["JobList.timeline"].Type.String(),
-					"an item has the name of the list and Item")
+				s.Equal("[]JobListTimelineItem", fields["JobList.timeline"].Type.String())
 				s.Equal("Min1", fields["JobList.1min"].GoName)
 				s.Equal("DnsKind", fields["DnsEntry.kind"].Type.String())
-				s.Empty(fields["DnsEntry.kind"].Enum, "the type of a schema has the values")
+				s.Empty(fields["DnsEntry.kind"].Enum)
 			},
 		},
 		{
@@ -262,11 +258,11 @@ func (s *ModelPublicTestSuite) TestNew() {
 				}
 				for _, t := range m.Types {
 					if want, ok := enums[t.Name]; ok {
-						s.Equal("string", t.Scalar, t.Name)
-						s.Empty(t.Fields, t.Name)
-						s.Equal(want, t.Enum, t.Name)
+						s.Equal("string", t.Scalar)
+						s.Empty(t.Fields)
+						s.Equal(want, t.Enum)
 					} else {
-						s.Empty(t.Scalar, t.Name)
+						s.Empty(t.Scalar)
 					}
 					if t.Name == "DnsKind" {
 						s.Equal("The kind of a resolver", t.Doc)

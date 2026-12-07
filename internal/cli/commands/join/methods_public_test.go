@@ -254,8 +254,6 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(err)
 				s.True(
 					u.Query().Has("ns"),
-					"the string says that the namespace is empty: %s",
-					got.Join,
 				)
 				s.Empty(u.Query().Get("ns"))
 			},
@@ -278,7 +276,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				defer join.SetNATSFingerprint(func(url string, auth []nats.Option) (string, error) {
 					s.Equal("tls://hub:4222", url)
-					s.Len(auth, 1, "it connects as the join user")
+					s.Len(auth, 1)
 
 					return "SHA256:ab", nil
 				})()
@@ -305,7 +303,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					return d
 				}
 				defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
-					s.Len(auth, 1, "it connects as the callout user")
+					s.Len(auth, 1)
 
 					return "SHA256:ab", nil
 				})()
@@ -322,7 +320,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
 				u, _ := url.Parse(got.Join)
-				s.Empty(u.Query().Get("user"), "the agent connects with its token")
+				s.Empty(u.Query().Get("user"))
 				s.Empty(u.Query().Get("pass"))
 				s.Equal(got.Token, u.Query().Get("token"))
 			},
@@ -417,7 +415,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
 				u, _ := url.Parse(got.Join)
-				s.Empty(u.Query().Get("user"), "no static user")
+				s.Empty(u.Query().Get("user"))
 				creds, err := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
 				s.Require().NoError(err)
 				userJWT, err := jwt.ParseDecoratedJWT(creds)
@@ -427,7 +425,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
 				s.Equal(got.ExpiresAt.Unix(), uc.Expires)
 				_, err = jwt.ParseDecoratedNKey(creds)
-				s.NoError(err, "the bootstrap user's seed is in the string")
+				s.NoError(err)
 			},
 		},
 		{
@@ -460,11 +458,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				userJWT, _ := jwt.ParseDecoratedJWT(creds)
 				uc, err := jwt.DecodeUserClaims(userJWT)
 				s.Require().NoError(err)
-				s.True(uc.HasEmptyPermissions(), "the scoped key's template sets them")
+				s.True(uc.HasEmptyPermissions())
 				seed, _ := os.ReadFile(joinFile)
 				kp, _ := nkeys.FromSeed(seed)
 				joinPub, _ := kp.PublicKey()
-				s.Equal(joinPub, uc.Issuer, "the join's own key signs the bootstrap user")
+				s.Equal(joinPub, uc.Issuer)
 			},
 		},
 		{
@@ -581,7 +579,7 @@ func (s *MethodsPublicTestSuite) TestAudit() {
 	d.Audit = w.Write
 
 	made, err := join.Create(ctx, d, join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"})
-	s.Require().NoError(err, "a failed audit write does not fail the command")
+	s.Require().NoError(err)
 	_, err = join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
 	s.Require().NoError(err)
 
@@ -589,7 +587,7 @@ func (s *MethodsPublicTestSuite) TestAudit() {
 	s.Equal(audit.ActorLocal, entries[0].Actor)
 	s.Equal("jointoken.create", entries[0].Action)
 	s.Equal(made.ID, entries[0].Target)
-	s.NotContains(entries[0].RequestSummary, made.Token, "never the token")
+	s.NotContains(entries[0].RequestSummary, made.Token)
 	s.Equal("jointoken.revoke", entries[1].Action)
 	s.Equal(made.ID, entries[1].Target)
 }
