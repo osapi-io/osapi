@@ -29,8 +29,14 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"golang.org/x/sys/unix"
 )
+
+// hostFS is the filesystem of the host, which the package reads and
+// writes.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // The calls of the kernel, which the tests replace to reach each failure.
 var (
@@ -77,7 +83,7 @@ func sendSignal(
 func checkLinux(
 	pid int,
 ) error {
-	stat, err := os.ReadFile(fmt.Sprintf("%s/%d/stat", procDir, pid))
+	stat, err := avfs.ReadFile(hostFS, fmt.Sprintf("%s/%d/stat", procDir, pid))
 	if err != nil {
 		return fmt.Errorf("read process %d: %w", pid, err)
 	}
@@ -96,11 +102,11 @@ func checkLinux(
 	if flags&pfKthread != 0 {
 		return fmt.Errorf("process %d is a kernel thread: %w", pid, ErrRefused)
 	}
-	exe, err := os.Stat(fmt.Sprintf("%s/%d/exe", procDir, pid))
+	exe, err := hostFS.Stat(fmt.Sprintf("%s/%d/exe", procDir, pid))
 	if err != nil {
 		return nil
 	}
-	self, err := os.Stat(procDir + "/self/exe")
+	self, err := hostFS.Stat(procDir + "/self/exe")
 	if err == nil && os.SameFile(exe, self) {
 		return fmt.Errorf("process %d is osapi: %w", pid, ErrRefused)
 	}

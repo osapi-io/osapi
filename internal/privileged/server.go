@@ -36,11 +36,17 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rootpath"
 )
+
+// hostFS is the filesystem of the host, which the package reads and
+// writes.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // SystemdRun is the path of systemd-run, which starts the transient unit
 // of each call and step on Linux.
@@ -493,7 +499,7 @@ func refuse(
 func SELinuxRefuses(
 	path string,
 ) bool {
-	data, err := os.ReadFile(selinuxEnforce)
+	data, err := avfs.ReadFile(hostFS, selinuxEnforce)
 	if err != nil || strings.TrimSpace(string(data)) != "1" {
 		return false
 	}

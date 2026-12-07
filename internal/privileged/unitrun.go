@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -84,10 +83,10 @@ func UnitRun(
 		in, out, errOut := base+".in", base+".out", base+".err"
 		defer func() {
 			for _, p := range []string{in, out, errOut} {
-				_ = os.Remove(p)
+				_ = hostFS.Remove(p)
 			}
 		}()
-		if err := os.WriteFile(in, []byte(stdin), 0o600); err != nil {
+		if err := hostFS.WriteFile(in, []byte(stdin), 0o600); err != nil {
 			return Output{}, fmt.Errorf("the standard input of %s: %w", unit, err)
 		}
 		withFiles := slices.Concat(argv[:end], []string{
@@ -174,7 +173,7 @@ var afterRun = func() {}
 func fileSize(
 	path string,
 ) int64 {
-	info, err := os.Stat(path)
+	info, err := hostFS.Stat(path)
 	if err != nil {
 		return 0
 	}
@@ -187,7 +186,7 @@ func readLimited(
 	path string,
 	room *budget,
 ) (string, error) {
-	f, err := os.Open(path)
+	f, err := hostFS.Open(path)
 	if err != nil {
 		return "", err
 	}
