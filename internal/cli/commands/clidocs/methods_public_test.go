@@ -139,7 +139,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 	s.Require().NoError(os.Chdir(work))
 	defer func() { _ = os.Chdir(wd) }()
 	_, err := clidocs.Generate(context.Background(), d, clidocs.GenerateInput{})
-	s.Require().NoError(err, "with no root, it writes under the working directory")
+	s.Require().NoError(err)
 	s.FileExists(filepath.Join(work, "docs/docs/sidebar/reference/cli/x.md"))
 }
 
@@ -165,7 +165,7 @@ func (s *MethodsPublicTestSuite) TestWriteCLI() {
 	s.Require().NoError(os.Chdir(work))
 	defer func() { _ = os.Chdir(wd) }()
 	got, err = clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{})
-	s.Require().NoError(err, "with no dir, it writes to the docs site's")
+	s.Require().NoError(err)
 	s.Equal("docs/docs/sidebar/usage/cli", got.Dir)
 
 	file := filepath.Join(work, "file")
@@ -203,9 +203,9 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 	page, err := os.ReadFile(filepath.Join(dir, "behavior.md"))
 	s.Require().NoError(err)
 	s.Contains(string(page), "# Behavior DSL")
-	s.NoFileExists(stale, "a generated page that no DSL has is removed")
+	s.NoFileExists(stale)
 	s.FileExists(mine)
-	s.FileExists(kept, "a page that a person wrote stays")
+	s.FileExists(kept)
 
 	wd, _ := os.Getwd()
 	work := s.T().TempDir()
@@ -216,7 +216,6 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 	s.Equal(
 		"docs/docs/sidebar/development/dsl",
 		got.Dir,
-		"with no dir, it writes to the docs site's",
 	)
 
 	file := filepath.Join(work, "file")
@@ -233,7 +232,7 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 		d,
 		clidocs.DSLInput{Dir: filepath.Join(work, "ro")},
 	)
-	s.ErrorContains(err, "write the DSL pages", "a directory it cannot write into")
+	s.ErrorContains(err, "write the DSL pages")
 }
 
 type refOut struct {
@@ -312,31 +311,28 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				s.Contains(
 					string(page),
 					"\n## Method get\n",
-					"a part's heading takes the place of its title",
 				)
 				part, err := os.ReadFile(filepath.Join(root, pages[1].Path))
 				s.Require().NoError(err)
 				s.True(
 					strings.HasPrefix(string(part), "{/* Code generated"),
-					"a partial has no front matter",
 				)
-				s.NoFileExists(stale, "a generated page that no command writes is removed")
-				s.FileExists(landing, "a page that a person wrote stays")
+				s.NoFileExists(stale)
+				s.FileExists(landing)
 				category, err := os.ReadFile(filepath.Join(root, pages[2].Path))
 				s.Require().NoError(err)
-				s.Equal(pages[2].Text, string(category), "a page with text is the text as it is")
-				s.FileExists(topCategory, "the _category_.json of a reference directory stays")
+				s.Equal(pages[2].Text, string(category))
+				s.FileExists(topCategory)
 				s.NoDirExists(
 					goneArea,
-					"a folder that no page is in now is removed, with its category",
 				)
-				s.DirExists(kept, "a folder with a page that a person wrote stays")
+				s.DirExists(kept)
 
 				wd, _ := os.Getwd()
 				s.Require().NoError(os.Chdir(root))
 				defer func() { _ = os.Chdir(wd) }()
 				_, err = clidocs.WriteReference(context.Background(), d, clidocs.ReferenceInput{})
-				s.Require().NoError(err, "with no root, it writes under the working directory")
+				s.Require().NoError(err)
 
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return nil, errors.New("no registry") },
@@ -349,7 +345,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return bad, nil },
 				}, clidocs.ReferenceInput{Root: root})
-				s.ErrorContains(err, "x.md", "an output that does not render names its page")
+				s.ErrorContains(err, "x.md")
 
 				file := filepath.Join(root, "file")
 				s.Require().NoError(os.WriteFile(file, nil, 0o644))
@@ -357,14 +353,14 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return inFile, nil },
 				}, clidocs.ReferenceInput{Root: root})
-				s.Error(err, "a page under a file")
+				s.Error(err)
 
 				s.Require().NoError(os.MkdirAll(filepath.Join(root, "ro"), 0o555))
 				inRO := []clidocs.Page{{Path: "ro/x.md", Title: "X"}}
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return inRO, nil },
 				}, clidocs.ReferenceInput{Root: root})
-				s.Error(err, "a page in a directory it cannot write into")
+				s.Error(err)
 			},
 		},
 		{
@@ -398,24 +394,24 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				got, _ := os.ReadFile(metrics)
 				s.Equal("# Metrics\n\n| a | b |\n", string(got))
 				got, _ = os.ReadFile(same)
-				s.Equal("# Same\n", string(got), "a page with no table is as it was")
+				s.Equal("# Same\n", string(got))
 				got, _ = os.ReadFile(filepath.Join(features, "logo.svg"))
-				s.Equal("TABLE", string(got), "only a markdown page is read")
+				s.Equal("TABLE", string(got))
 				got, _ = os.ReadFile(output)
 				s.Equal("# Output\n\n| a | b |\n", string(got))
-				s.Equal([]string{root, root, root}, roots, "the tables read from the root")
+				s.Equal([]string{root, root, root}, roots)
 
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages:  none,
 					Tables: func(string, string) (string, error) { return "", errors.New("no config") },
 				}, clidocs.ReferenceInput{Root: root})
-				s.ErrorContains(err, "metrics.md: no config", "the error names the page")
+				s.ErrorContains(err, "metrics.md: no config")
 
 				s.Require().NoError(os.Chmod(metrics, 0o000))
 				defer func() { _ = os.Chmod(metrics, 0o644) }()
 				_, err = clidocs.WriteReference(context.Background(),
 					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
-				s.Error(err, "a page it cannot read")
+				s.Error(err)
 
 				s.Require().NoError(os.Chmod(metrics, 0o644))
 				s.Require().NoError(os.WriteFile(metrics, []byte("TABLE"), 0o644))
@@ -423,7 +419,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				defer clidocs.ResetHostFS()
 				_, err = clidocs.WriteReference(context.Background(),
 					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
-				s.ErrorContains(err, "injected rename error", "a page it cannot write")
+				s.ErrorContains(err, "injected rename error")
 			},
 		},
 	}

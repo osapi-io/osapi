@@ -431,7 +431,7 @@ func (s *ScenarioTestSuite) TestEachStepIsACommand() {
 	s.NotEmpty(scenarios())
 	for _, sc := range scenarios() {
 		s.Run(sc.name, func() {
-			s.NotEmpty(sc.steps, "a scenario has steps")
+			s.NotEmpty(sc.steps)
 			captured := map[string]bool{}
 			for _, st := range append(append([]step{}, sc.steps...), sc.cleanup...) {
 				s.checkStep(root, sc, st, captured)
@@ -446,7 +446,8 @@ func (s *ScenarioTestSuite) checkStep(
 	st step,
 	captured map[string]bool,
 ) {
-	s.NotEmpty(st.name, "%s: each step has a name", sc.name)
+	s.T().Logf("%s: each step has a name", sc.name)
+	s.NotEmpty(st.name)
 	kinds := 0
 	for _, set := range []bool{
 		len(st.cli) > 0, st.start != "", st.stop != "", st.kill != "", st.logs != "", len(st.exec) > 0,
@@ -455,42 +456,45 @@ func (s *ScenarioTestSuite) checkStep(
 			kinds++
 		}
 	}
+	s.T().Logf("%s: %s: a step is one of cli, start, stop, kill, logs and exec",
+		sc.name,
+		st.name)
 	s.Equal(
 		1,
 		kinds,
-		"%s: %s: a step is one of cli, start, stop, kill, logs and exec",
-		sc.name,
-		st.name,
 	)
 	if len(st.cli) > 0 {
 		c, flags, err := commandOf(root, st.cli)
-		if s.NoError(err, "%s: %s", sc.name, st.name) {
+		s.T().Logf("%s: %s", sc.name, st.name)
+		if s.NoError(err) {
 			for _, f := range flags {
-				s.NotNil(
-					c.Flag(f),
-					"%s: %s: %s has no flag --%s",
+				s.T().Logf("%s: %s: %s has no flag --%s",
 					sc.name,
 					st.name,
 					c.CommandPath(),
-					f,
+					f)
+				s.NotNil(
+					c.Flag(f),
 				)
 			}
 		}
 	}
 	if st.background {
-		s.Equal(onFixture, st.on, "%s: %s: a background step runs on the fixture", sc.name, st.name)
+		s.T().Logf("%s: %s: a background step runs on the fixture", sc.name, st.name)
+		s.Equal(onFixture, st.on)
 	}
 	if st.on == onFixture || st.on == onFixtureHost || st.start != "" || st.stop != "" ||
 		st.kill != "" || st.logs != "" {
-		s.True(sc.fixture, "%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
+		s.T().Logf("%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
+		s.True(sc.fixture)
 	}
 	if len(st.exec) > 0 {
+		s.T().Logf("%s: %s: exec runs only known programs",
+			sc.name,
+			st.name)
 		s.Contains(
 			[]string{"systemctl"},
 			st.exec[0],
-			"%s: %s: exec runs only known programs",
-			sc.name,
-			st.name,
 		)
 	}
 	all := slices.Clone(st.checks)
@@ -500,12 +504,12 @@ func (s *ScenarioTestSuite) checkStep(
 	known := func(words ...string) {
 		for _, w := range words {
 			for _, m := range placeholder.FindAllStringSubmatch(w, -1) {
-				s.True(
-					slices.Contains(builtins, m[1]) || captured[m[1]],
-					"%s: %s: %s is not a builtin, and no step captured it before",
+				s.T().Logf("%s: %s: %s is not a builtin, and no step captured it before",
 					sc.name,
 					st.name,
-					m[0],
+					m[0])
+				s.True(
+					slices.Contains(builtins, m[1]) || captured[m[1]],
 				)
 			}
 		}
@@ -525,7 +529,8 @@ func (s *ScenarioTestSuite) checkStep(
 		}
 	}
 	for _, c := range all {
-		s.Contains(checkOps, c.op, "%s: %s: an unknown check", sc.name, st.name)
+		s.T().Logf("%s: %s: an unknown check", sc.name, st.name)
+		s.Contains(checkOps, c.op)
 		known(c.path, c.want)
 	}
 }

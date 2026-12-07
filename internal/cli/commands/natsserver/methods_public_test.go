@@ -61,7 +61,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			validateFunc: func(n int, version string, err error) {
 				s.Require().NoError(err)
 				s.Equal(1, n)
-				s.Equal("v1.2.3", version, "the heartbeat has the version")
+				s.Equal("v1.2.3", version)
 			},
 		},
 		{
@@ -117,7 +117,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			r, err := natsserver.Start(context.Background(), d)
 			tc.validateFunc(len(r.Components), version, err)
 			if err == nil {
-				s.Require().NotNil(report, "the heartbeat has the crypto of the process")
+				s.Require().NotNil(report)
 				s.Equal("NATS operator, account and user JWTs", report.Algorithms[0].Name)
 			}
 		})

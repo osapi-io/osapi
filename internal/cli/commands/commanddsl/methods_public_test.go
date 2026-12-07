@@ -318,7 +318,6 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 	s.Equal(
 		sdktypes.Append(command.Spec).Sections(),
 		got.Kinds,
-		"the DSL, then the types for values",
 	)
 }
 

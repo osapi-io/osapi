@@ -310,9 +310,8 @@ func (suite *ThemePublicTestSuite) TestCapture() {
 				suite.Contains(
 					out,
 					"\x1b[",
-					"a status line printed to stdout has color in a capture",
 				)
-				suite.Contains(out, "✓\x1b[0m web-01 deleted", "a green check, then the message")
+				suite.Contains(out, "✓\x1b[0m web-01 deleted")
 				suite.NotContains(out, "[ok]")
 			},
 		},
@@ -359,8 +358,7 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 					cli.ExportRenderCell("STATUS", "ok"),
 				)
 				suite.Equal(cli.OKStyle.Render("ok"), cli.RenderStatus("ok"))
-				suite.Equal(cli.ValueStyle.Render("web-01"), cli.RenderStatus("web-01"),
-					"a word that is not a status is plain")
+				suite.Equal(cli.ValueStyle.Render("web-01"), cli.RenderStatus("web-01"))
 			},
 		},
 		{
@@ -402,7 +400,7 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 				suite.Contains(out, "…")
 				for _, line := range strings.Split(out, "\n") {
 					// The indent, NAME and its gap, then the capped column.
-					suite.LessOrEqual(lipgloss.Width(line), 2+len("NAME")+2+79, line)
+					suite.LessOrEqual(lipgloss.Width(line), 2+len("NAME")+2+79)
 				}
 			},
 		},
@@ -428,8 +426,8 @@ func (suite *ThemePublicTestSuite) TestPrintJSON() {
 func (suite *ThemePublicTestSuite) TestTreeCell() {
 	suite.Equal("job.publish", ansi(cli.ExportRenderCell("SPAN", "job.publish")))
 	suite.Equal("│  └─ job.process", ansi(cli.ExportRenderCell("SPAN", "│  └─ job.process")))
-	suite.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")), "a tree in any column")
-	suite.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")), "spaces alone are no tree")
+	suite.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")))
+	suite.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")))
 }
 
 func (suite *ThemePublicTestSuite) TestTreeSpacingIsKept() {
@@ -444,7 +442,7 @@ func (suite *ThemePublicTestSuite) TestTreeSpacingIsKept() {
 
 	plain := ansi(out)
 	suite.Contains(plain, "│     └─ file.write")
-	suite.Contains(plain, "a b", "other cells are still flattened")
+	suite.Contains(plain, "a b")
 	suite.Contains(plain, "two lines")
 }
 

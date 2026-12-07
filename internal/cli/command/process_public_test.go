@@ -96,13 +96,13 @@ func (s *ProcessPublicTestSuite) TestServe() {
 			uses:   true,
 			validateFunc: func(err error, setupCtx context.Context, p *seen, cleaned context.Context) {
 				s.Require().NoError(err)
-				s.Equal("root", setupCtx.Value(ctxKey{}), "setup gets the command's context")
+				s.Equal("root", setupCtx.Value(ctxKey{}))
 				s.True(p.started)
 				s.Require().NotNil(p.stopCtx)
-				s.NoError(p.stopErr, "the stop context is not the cancelled one")
-				s.Equal("root", p.stopCtx.Value(ctxKey{}), "the stop context keeps its values")
+				s.NoError(p.stopErr)
+				s.Equal("root", p.stopCtx.Value(ctxKey{}))
 				_, ok := p.stopCtx.Deadline()
-				s.True(ok, "the stop has ShutdownTimeout")
+				s.True(ok)
 				s.Equal(p.stopCtx, cleaned)
 			},
 		},
@@ -195,7 +195,7 @@ func (s *ProcessPublicTestSuite) TestServe() {
 				first.mu.Lock()
 				defer first.mu.Unlock()
 				s.True(first.started)
-				s.NotNil(first.stopCtx, "the component that started is stopped")
+				s.NotNil(first.stopCtx)
 				s.True(cleaned)
 			},
 		},
@@ -274,7 +274,7 @@ func (s *ProcessPublicTestSuite) TestProcess() {
 	s.True(g.Method("start").IsProcess())
 	s.Nil(g.Method("start").Output())
 	for _, p := range command.ValidateOutput() {
-		s.NotEqual("zzprocout", p.Group, p.String())
+		s.NotEqual("zzprocout", p.Group)
 	}
 }
 

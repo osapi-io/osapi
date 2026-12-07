@@ -236,18 +236,18 @@ func (s *CommandPublicTestSuite) TestGroupByArea() {
 
 	found, _, err := parent.Find([]string{"zzarea", "zzuser"})
 	s.Require().NoError(err)
-	s.Equal("The users", found.Short, "the parent's group fills in the command its child made")
+	s.Equal("The users", found.Short)
 	s.Equal(string(area.Security), found.GroupID)
 
 	found, _, err = parent.Find([]string{"zzarea", "zzplain"})
 	s.Require().NoError(err)
-	s.Empty(found.GroupID, "a group of no area stays under Additional Commands")
+	s.Empty(found.GroupID)
 
 	titles := make([]string, 0, len(node.Groups()))
 	for _, g := range node.Groups() {
 		titles = append(titles, g.Title)
 	}
-	s.Equal([]string{"Services:", "Security:"}, titles, "the areas in the order of area.All")
+	s.Equal([]string{"Services:", "Security:"}, titles)
 }
 
 func (s *CommandPublicTestSuite) TestAttach() {
@@ -270,9 +270,9 @@ func (s *CommandPublicTestSuite) TestAttach() {
 						made = c
 					}
 				}
-				s.Require().NotNil(made, "the group's command is made")
+				s.Require().NotNil(made)
 				s.Equal("Attached things", made.Short)
-				s.Nil(made.Annotations, "a group with no notes has none")
+				s.Nil(made.Annotations)
 				s.Contains(made.Commands(), get)
 
 				// A parent that has the group, and a command of the same name, is a
@@ -310,7 +310,7 @@ func (s *CommandPublicTestSuite) TestAttach() {
 						}
 					}
 				}
-				s.Require().NotNil(trace, "the sub command is made")
+				s.Require().NotNil(trace)
 				s.Equal("Trace commands", trace.Short)
 				s.Len(trace.Commands(), 2)
 
@@ -321,7 +321,7 @@ func (s *CommandPublicTestSuite) TestAttach() {
 				s.Require().NoError(command.Attach(parent, command.Deps{}, nestedGroup, namedTrace))
 				s.Len(namedTrace.Commands(), 2)
 				for _, c := range nestedGroup.Commands() {
-					s.NotEqual("trace", c.Name(), "the named trace gets them, not a second one")
+					s.NotEqual("trace", c.Name())
 				}
 
 				// A hand-written group command that is named, but not under parent yet,
@@ -333,7 +333,6 @@ func (s *CommandPublicTestSuite) TestAttach() {
 					s.NotEqual(
 						"zzattach",
 						c.Name(),
-						"the named command gets them, not a second one",
 					)
 				}
 				s.Len(named.Commands(), 1)
@@ -392,19 +391,17 @@ func (s *CommandPublicTestSuite) TestAttach() {
 				s.Equal("Read a trace", trace.Short)
 				s.Equal("trace:read", trace.Annotations[reference.Permission])
 				s.Equal("More.", trace.Parent().Long)
-				s.Equal("trace:read", trace.Parent().Annotations[reference.Permission],
-					"one permission covers each command of the group")
+				s.Equal("trace:read", trace.Parent().Annotations[reference.Permission])
 
 				found, _, err = parent.Find([]string{"zzmixed", "get"})
 				s.Require().NoError(err)
 				s.Empty(
 					found.Parent().Annotations[reference.Permission],
-					"the commands need different ones",
 				)
 
 				found, _, err = parent.Find([]string{"zzopen", "ping"})
 				s.Require().NoError(err)
-				s.Empty(found.Parent().Annotations[reference.Permission], "the command needs none")
+				s.Empty(found.Parent().Annotations[reference.Permission])
 			},
 		},
 		{
@@ -430,9 +427,8 @@ func (s *CommandPublicTestSuite) TestAttach() {
 				s.Equal(
 					"Zznode commands",
 					found.Parent().Parent().Short,
-					"a missing segment is made",
 				)
-				s.Same(node, found.Parent().Parent().Parent(), "a segment the parent has is used")
+				s.Same(node, found.Parent().Parent().Parent())
 				s.Equal("See its page.", found.Parent().Annotations[reference.Notes])
 			},
 		},
@@ -461,14 +457,14 @@ func (s *CommandPublicTestSuite) TestAttachLocal() {
 				client := &cobra.Command{Use: "client"}
 				s.Require().NoError(command.Attach(client, command.Deps{}))
 				_, ok := command.Origin(get)
-				s.False(ok, "Attach leaves a local group out")
+				s.False(ok)
 
 				// A named command for a word of Under is used, and is added by the code
 				// that wrote it.
 				root := &cobra.Command{Use: "osapi"}
 				up := &cobra.Command{Use: "zzup", Short: "Up things"}
 				s.Require().NoError(command.AttachLocal(root, command.Deps{}, up))
-				s.Empty(root.Commands(), "the named parent is not added here")
+				s.Empty(root.Commands())
 				root.AddCommand(up)
 				found, _, err := root.Find([]string{"zzup", "zzlocalattach", "get"})
 				s.Require().NoError(err)
@@ -477,7 +473,7 @@ func (s *CommandPublicTestSuite) TestAttachLocal() {
 				s.True(ok)
 				s.Same(g, origin)
 				_, ok = command.Origin(root)
-				s.False(ok, "a hand-written command has no group")
+				s.False(ok)
 
 				// A command of the same name under the root is a command written twice.
 				root = &cobra.Command{Use: "osapi"}
@@ -515,13 +511,13 @@ func (s *CommandPublicTestSuite) TestAttachLocal() {
 				s.Require().NoError(command.AttachLocal(root, command.Deps{}))
 				found, _, err := root.Find([]string{"zzrun"})
 				s.Require().NoError(err)
-				s.Same(run, found, "a flat group's command is under the root")
+				s.Same(run, found)
 				origin, ok := command.Origin(run)
 				s.True(ok)
 				s.Same(atRoot, origin)
 				found, _, err = root.Find([]string{"zzflatparent", "start"})
 				s.Require().NoError(err)
-				s.Same(start, found, "a flat group's command is under the words of Under")
+				s.Same(start, found)
 
 				// A command that is there already is a command made twice.
 				again := &cobra.Command{Use: "osapi"}

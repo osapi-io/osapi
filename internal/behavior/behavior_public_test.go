@@ -583,8 +583,7 @@ func (s *BehaviorPublicTestSuite) TestCommand() {
 			want: "osapi client node log source get",
 		},
 	}
-	s.Equal("osapi client node sysctl part list", child(top()).Command(child(top()).Method("list")),
-		"a child's command is under its parent's")
+	s.Equal("osapi client node sysctl part list", child(top()).Command(child(top()).Method("list")))
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -927,8 +926,8 @@ func (s *BehaviorPublicTestSuite) TestWrites() {
 		method string
 		want   func(peak int32)
 	}{
-		{method: "update", want: func(peak int32) { s.Equal(int32(1), peak, "one write at a time") }},
-		{method: "get", want: func(peak int32) { s.Greater(peak, int32(1), "reads run together") }},
+		{method: "update", want: func(peak int32) { s.Equal(int32(1), peak) }},
+		{method: "get", want: func(peak int32) { s.Greater(peak, int32(1)) }},
 	} {
 		s.Run(tc.method, func() {
 			c := counting{active: &atomic.Int32{}, peak: &atomic.Int32{}}

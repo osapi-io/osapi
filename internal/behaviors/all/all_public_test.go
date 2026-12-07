@@ -111,7 +111,7 @@ func (s *AllPublicTestSuite) TestOperationsAgreeWithTheSpec() {
 				s.Require().NoError(err)
 				full, err := authtoken.OperationPermissions(spec)
 				s.Require().NoError(err)
-				s.Equal(full, authtoken.Operations(), "the definitions agree with the full spec")
+				s.Equal(full, authtoken.Operations())
 			},
 		},
 	}
@@ -148,8 +148,7 @@ func (s *AllPublicTestSuite) TestSDKPermissionsAreCurrent() {
 			validateFunc: func() {
 				got, err := os.ReadFile(filepath.Join("..", "..", "..", authtoken.GoFile))
 				s.Require().NoError(err)
-				s.Equal(authtoken.Go(), string(got),
-					"%s is stale: run go generate ./internal/behaviors/all", authtoken.GoFile)
+				s.Equal(authtoken.Go(), string(got))
 			},
 		},
 	}
@@ -176,13 +175,11 @@ func (s *AllPublicTestSuite) TestEveryRouteIsMounted() {
 		for _, m := range b.Methods {
 			g := behavior.GroupOf(b)
 			s.Require().
-				NotNil(g, "%s has no endpoint group; run go generate ./internal/behaviors/all", b.Name)
+				NotNil(g)
 			route := m.HTTPMethod() + " " + server.Path(g, g.Method(m.Name))
 			s.Run(route, func() {
 				s.True(
 					mounted[route],
-					"%s is not mounted; run go generate ./internal/behaviors/all",
-					route,
 				)
 			})
 		}
@@ -213,8 +210,6 @@ func (s *AllPublicTestSuite) TestEveryCommandIsAttached() {
 				s.Equal(
 					m.Name,
 					cmd.Name(),
-					"%s is not attached; run go generate ./internal/behaviors/all",
-					line,
 				)
 			})
 		}

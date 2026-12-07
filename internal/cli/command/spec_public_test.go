@@ -180,7 +180,7 @@ func (s *SpecPublicTestSuite) TestSpecCoversTheDSL() {
 				found = true
 			}
 		}
-		s.True(found, "the spec has no term for %s", name)
+		s.True(found)
 	}
 }
 
@@ -209,9 +209,6 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryDeps() {
 				kind := depsKind(field.Type)
 				s.Contains(
 					terms,
-					kind,
-					"%s: a Deps field of type %s has no term of the kind deps; add one",
-					file,
 					kind,
 				)
 			}
@@ -249,11 +246,11 @@ func depsKind(
 
 func (s *SpecPublicTestSuite) TestSpecKinds() {
 	for _, k := range command.Spec.Kinds {
-		s.NotEmpty(command.Spec.Of(k.Kind), "kind %s has no terms", k.Kind)
+		s.NotEmpty(command.Spec.Of(k.Kind))
 	}
 	for _, t := range command.Spec.Terms {
-		s.NotEmpty(t.Does, t.Name)
-		s.NotEmpty(t.When, t.Name)
+		s.NotEmpty(t.Does)
+		s.NotEmpty(t.When)
 	}
 }
 

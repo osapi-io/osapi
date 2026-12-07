@@ -70,7 +70,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		skill.Deps{Installed: unreadable{}, Dev: fstest.MapFS{}},
 		skill.ListInput{},
 	)
-	s.Error(err, "a source that cannot be read is an error")
+	s.Error(err)
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
@@ -148,7 +148,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Equal([]skill.Tool{skill.ToolClaude}, got.Tools)
 				s.Equal("v1.2.3", got.Version)
 				s.Positive(got.Changed)
-				s.Equal(len(got.Files), got.Changed, "each file is new")
+				s.Equal(len(got.Files), got.Changed)
 			},
 		},
 		{

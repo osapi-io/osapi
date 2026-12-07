@@ -63,7 +63,7 @@ func (s *HostPublicTestSuite) TestSources() {
 	exec := mocks.NewMockExec(ctrl)
 	exec.EXPECT().RunReadCmd(gomock.Any(), "hostname", []string{"-s"}).
 		DoAndReturn(func(ctx context.Context, _ string, _ []string) ([]byte, error) {
-			s.True(host.FromGohai(ctx), "gohai's runner marks its commands")
+			s.True(host.FromGohai(ctx))
 
 			return []byte("web-01\n"), nil
 		})
@@ -87,10 +87,9 @@ func (s *HostPublicTestSuite) TestSources() {
 		{
 			name: "a host with no Exec gives gohai none, and a command of a provider is not gohai's",
 			validateFunc: func() {
-				s.Nil(host.Host{}.Sources().Exec, "a host with no Exec gives gohai none")
+				s.Nil(host.Host{}.Sources().Exec)
 				s.False(
 					host.FromGohai(context.Background()),
-					"a command of a provider is not gohai's",
 				)
 			},
 		},
@@ -307,9 +306,9 @@ func (s *HostPublicTestSuite) TestBuilder() {
 				own, err := bd.Build(store)
 				s.Require().NoError(err)
 
-				s.Equal(1, n, "the shared behavior's builder ran once")
-				s.Same(a, b, "both get the same provider")
-				s.Same(a, own, "and so does the shared behavior itself")
+				s.Equal(1, n)
+				s.Same(a, b)
+				s.Same(a, own)
 			},
 		},
 		{
@@ -324,7 +323,7 @@ func (s *HostPublicTestSuite) TestBuilder() {
 
 				s.EqualError(errA, "a requires store: store provider on debian: no socket")
 				s.EqualError(errB, "b requires store: store provider on debian: no socket")
-				s.Equal(1, n, "the failed build is not tried again")
+				s.Equal(1, n)
 			},
 		},
 		{
@@ -337,7 +336,7 @@ func (s *HostPublicTestSuite) TestBuilder() {
 				_, _ = host.Build(needs("a", store), h)
 				_, _ = host.Build(needs("b", store), h)
 
-				s.Equal(2, n, "Build is one build, with no builder kept between calls")
+				s.Equal(2, n)
 			},
 		},
 	}

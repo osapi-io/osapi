@@ -69,7 +69,7 @@ func (s *MethodsPublicTestSuite) TestSetup() {
 			tls:  config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"},
 			validateFunc: func(_ natssetup.Output, opts *natsclient.Options, err error) {
 				s.ErrorContains(err, "nats tls: ")
-				s.Nil(opts, "it does not connect")
+				s.Nil(opts)
 			},
 		},
 		{

@@ -145,7 +145,7 @@ func (s *OutputsPublicTestSuite) TestOutputs() {
 				)
 				s.Contains(got, "web-01")
 				s.Contains(got, "With `--json`, the command prints:")
-				s.NotContains(got, "trace", "a local command calls no API, so it has no trace")
+				s.NotContains(got, "trace")
 			},
 		},
 		{
@@ -174,7 +174,6 @@ func (s *OutputsPublicTestSuite) TestOutputs() {
 				s.NotContains(
 					got,
 					"--hostname web-01 --json",
-					"an example with --json shows no output of its own",
 				)
 			},
 		},

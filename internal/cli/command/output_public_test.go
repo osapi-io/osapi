@@ -583,7 +583,7 @@ func (s *OutputPublicTestSuite) TestFormat() {
 		})
 	}
 
-	s.Equal("abcdef", cols["short"].FormatKV(r, "abcdef"), "a block does not cut a value")
+	s.Equal("abcdef", cols["short"].FormatKV(r, "abcdef"))
 }
 
 func (s *OutputPublicTestSuite) TestPlural() {
@@ -600,7 +600,7 @@ func (s *OutputPublicTestSuite) TestPlural() {
 
 	command.Output(g, "list", struct{}{}, []byte(`["a"]`))
 
-	s.Equal("# Zzlogs (1)\nVALUE\na\n", r.b.String(), "a name in s is its own plural")
+	s.Equal("# Zzlogs (1)\nVALUE\na\n", r.b.String())
 }
 
 func (s *OutputPublicTestSuite) TestPrintsGroups() {
@@ -646,11 +646,10 @@ func (s *OutputPublicTestSuite) TestDerive() {
 	s.Contains(r.b.String(), "30s ago")
 	s.Error(
 		command.Derive(&recorder{}, g, m, struct{}{}, []byte(`{"name":`)),
-		"an answer that is not JSON",
 	)
 
 	command.SetNow(time.Time{})
-	s.WithinDuration(time.Now(), command.Now(), time.Minute, "the clock, with no fixed time")
+	s.WithinDuration(time.Now(), command.Now(), time.Minute)
 }
 
 func (s *OutputPublicTestSuite) TestDone() {
@@ -730,9 +729,9 @@ func (s *OutputPublicTestSuite) TestDone() {
 func (s *OutputPublicTestSuite) TestRender() {
 	r := &recorder{}
 	s.Require().NoError(command.Render(r, "zzrender", &plain{Items: []row{{Name: "web-01"}}}))
-	s.Contains(r.b.String(), "web-01", "a pointer prints as its value, as the CLI prints it")
+	s.Contains(r.b.String(), "web-01")
 
-	s.Error(command.Render(&recorder{}, "zzrender", func() {}), "a value JSON cannot hold")
+	s.Error(command.Render(&recorder{}, "zzrender", func() {}))
 }
 
 func TestOutputPublicTestSuite(t *testing.T) {

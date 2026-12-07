@@ -55,7 +55,7 @@ func (suite *ValidateDistributionPublicTestSuite) TearDownTest() {
 func (suite *ValidateDistributionPublicTestSuite) TestReadPlatform() {
 	info, err := cli.ExportReadPlatform()
 	suite.Require().NoError(err)
-	suite.NotEmpty(info.OS, "gohai reads this host's platform")
+	suite.NotEmpty(info.OS)
 }
 
 func (suite *ValidateDistributionPublicTestSuite) TestValidateDistribution() {

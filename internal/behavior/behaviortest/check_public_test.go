@@ -304,7 +304,7 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 
 			got := behaviortest.Check(b)
 
-			s.Require().Len(got, len(tc.want), strings.Join(got, "\n"))
+			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
 				s.Contains(got[i], want)
 			}
@@ -878,7 +878,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 
 			problems := behaviortest.Check(b)
 
-			s.Len(problems, len(tc.want), strings.Join(problems, "\n"))
+			s.Len(problems, len(tc.want))
 			for i, want := range tc.want {
 				if i < len(problems) {
 					s.Contains(problems[i], want)
@@ -929,6 +929,115 @@ func (s *CheckPublicTestSuite) TestRun() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// TestCheckGohai: a read that runs a command outside gohai fails, unless it
+// says why with NotAFact.
+func (s *CheckPublicTestSuite) TestCheckGohai() {
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want []string
+	}{
+		{
+			name: "when a read runs a command outside gohai",
+			m:    behavior.Read("get", rawRead),
+			want: []string{"a read runs cat outside gohai"},
+		},
+		{
+			name: "when the read says what it reads is not a fact",
+			m:    behavior.Read("get", rawRead).NotAFact("a note is not a fact"),
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define("note", "Notes", behavior.Node, onDebian(nil),
+				behavior.Runs("cat"),
+				tc.m.Describe("Get it").
+					Example("The note", getIn{}, noteOut{Text: "hi"},
+						behavior.Prints("cat "+notePath, "hi")),
+			)
+
+			got := behaviortest.Check(b)
+
+			s.Require().Len(got, len(tc.want))
+			for i, want := range tc.want {
+				s.Contains(got[i], want)
+			}
+		})
+	}
+}
+
+// TestCheckProgramState: a write whose state a program keeps passes the
+// second-run check only when the example says what the program prints once
+// the write has run.
+func (s *CheckPublicTestSuite) TestCheckProgramState() {
+	tests := []struct {
+		name   string
+		given  []behavior.HostOption
+		always bool
+		want   []string
+	}{
+		{
+			name: "when PrintsAfter says the query answers installed after the install",
+			given: []behavior.HostOption{
+				behavior.Prints("dpkg-query -W -- tree", "not-installed"),
+				behavior.PrintsAfter(
+					"apt-get install -- tree",
+					"dpkg-query -W -- tree",
+					"installed",
+				),
+			},
+		},
+		{
+			name: "when the query answers the same every time",
+			given: []behavior.HostOption{
+				behavior.Prints("dpkg-query -W -- tree", "not-installed"),
+			},
+			want: []string{"running it again reports changed: true"},
+		},
+		{
+			name: "when an action changes the host each time it runs",
+			given: []behavior.HostOption{
+				behavior.Prints("dpkg-query -W -- tree", "not-installed"),
+			},
+			always: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := behavior.Write("install", installPkg)
+			if tc.always {
+				m = behavior.Action("install", installPkg).Always()
+			}
+			opts := append(
+				[]behavior.HostOption{behavior.Ran("apt-get", "install", "--", "tree")},
+				tc.given...)
+			b := behavior.Define(
+				"pkg",
+				"Packages",
+				behavior.Node,
+				behavior.Platform(
+					"debian",
+					func(h host.Host) (pkg, error) { return pkg{h: h}, nil },
+				),
+				behavior.Runs("dpkg-query"),
+				behavior.Root("apt-get", "install", "--", behavior.Class("[a-z]", 1, 32)).
+					RootEquivalent(),
+				m.Describe("Install one").
+					Example("Install tree", pkgIn{Name: "tree"}, pkgOut{Changed: true}, opts...),
+			)
+
+			got := behaviortest.Check(b)
+
+			s.Require().Len(got, len(tc.want))
+			for i, want := range tc.want {
+				s.Contains(got[i], want)
+			}
+		})
 	}
 }
 

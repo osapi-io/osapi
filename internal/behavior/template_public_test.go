@@ -299,7 +299,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 		s.Run(tc.name, func() {
 			msg, ok := behavior.CheckTemplates(tc.in)
 			if tc.wantMsg == "" {
-				s.True(ok, msg)
+				s.True(ok)
 
 				return
 			}
@@ -354,7 +354,7 @@ func (s *TemplatePublicTestSuite) TestTemplateRule() {
 					msgs = append(msgs, p.Message)
 				}
 				if !tc.surface {
-					s.NotEqual(behavior.RuleSurface, p.Rule, "a map[string]string is a CLI flag")
+					s.NotEqual(behavior.RuleSurface, p.Rule)
 				}
 			}
 			if tc.wantMsg == "" {

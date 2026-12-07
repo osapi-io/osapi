@@ -143,8 +143,7 @@ func (s *RenderTestSuite) TestPagesKnowTheSharedTypes() {
 
 	s.Require().NoError(generate(s.root, true))
 
-	s.True(shared["ContentType"],
-		"the pages write a value of a shared type as types.X, as the examples do")
+	s.True(shared["ContentType"])
 }
 
 func (s *RenderTestSuite) TestTypeCode() {
@@ -202,7 +201,7 @@ func (s *RenderTestSuite) TestWriteEnum() {
 				s.Contains(got, w)
 			}
 			if len(tc.typ.Enum) == 0 {
-				s.False(strings.Contains(got, "const"), "no constant")
+				s.False(strings.Contains(got, "const"))
 			}
 		})
 	}
@@ -238,7 +237,6 @@ func (s *RenderTestSuite) TestPathCode() {
 	s.Equal(
 		`"/api/x/" + url.PathEscape(string(mode))`,
 		fmt.Sprintf("%#v", jen.Null().Add(pathCode(m))),
-		"an enum of the path is its text, escaped",
 	)
 }
 

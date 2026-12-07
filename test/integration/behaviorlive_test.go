@@ -83,11 +83,11 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 				s.Run(b.Name+" "+m.Name+" "+r.Doc, func() {
 					c := commandLine(b, m, r.Input)
 					code, stderr, rows := s.rawResults(c)
+					s.T().Logf("%s: it failed for its connection, not its input",
+						strings.Join(c.args, " "))
 					s.NotRegexp(
 						connectionError,
 						stderr,
-						"%s: it failed for its connection, not its input",
-						strings.Join(c.args, " "),
 					)
 					if code != 0 {
 						return
@@ -102,7 +102,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 			}
 		}
 	}
-	s.NotZero(count, "no refusal of a behavior runs live")
+	s.NotZero(count)
 }
 
 // TestKeyedReads runs each example of each read that names an item, such
@@ -180,7 +180,8 @@ func (s *BehaviorSmokeSuite) liveInput(
 	v.Set(reflect.ValueOf(ex.Input))
 	for _, l := range ex.Live {
 		f, ok := liveField(v, l.Field)
-		s.Require().True(ok, "%T has no field %s", ex.Input, l.Field)
+		s.T().Logf("%T has no field %s", ex.Input, l.Field)
+		s.Require().True(ok)
 		value := s.fact(l.Fact)
 		switch f.Kind() {
 		case reflect.String:
@@ -240,7 +241,8 @@ func (s *BehaviorSmokeSuite) fact(
 // reports it.
 func (s *BehaviorSmokeSuite) primaryInterface() string {
 	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 	var resp struct {
 		Items []struct {
 			Hostname         string `json:"hostname"`

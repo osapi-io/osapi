@@ -123,12 +123,12 @@ func (s *ReferencePublicTestSuite) TestWrite() {
 
 		n, err := reference.Write(tree(), dir)
 		s.Require().NoError(err)
-		s.Positive(n, "it counts the pages it wrote")
+		s.Positive(n)
 
 		root := s.read(dir, "cli.mdx")
 		s.Contains(root, "# CLI\n\nManage hosts.\n")
 		s.Contains(root, "<DocCardList />")
-		s.Contains(root, "| Command | Purpose |\n| --- | --- |\n", "the root lists each word")
+		s.Contains(root, "| Command | Purpose |\n| --- | --- |\n")
 		s.Contains(root, "| `osapi version` | Show the version |\n")
 		s.Contains(root, "| `-j, --json` | Enable JSON output |  |")
 
