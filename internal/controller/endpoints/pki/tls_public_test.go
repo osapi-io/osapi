@@ -190,6 +190,47 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 			},
 		},
 		{
+			name: "a certificate that cannot be read makes the expiry of its component unknown",
+			deps: s.deps,
+			setup: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Crypto: off, Certificates: []pki.Cert{
+						cert("agent-metrics", "agent", 62),
+						{
+							Name: "agent-api", Component: "agent",
+							State: "unreadable: permission denied",
+						},
+					}},
+				}, nil)
+			},
+			in: pkiEndpoint.TLSListInput{Component: pkiEndpoint.ComponentAgent},
+			validateFunc: func(got pkiEndpoint.TLSList, err error) {
+				s.Require().NoError(err)
+				s.Require().Equal(1, got.Total)
+				s.Equal(pkiEndpoint.ExpiryUnknown, got.Items[0].Expiry)
+				s.Equal("FIPS off", got.Items[0].Summary)
+				s.Equal(pkiEndpoint.ExpiryOK, got.Items[0].Certificates[0].Expiry)
+			},
+		},
+		{
+			name: "a certificate that is not made does not count in the expiry of its component",
+			deps: s.deps,
+			setup: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Crypto: off, Certificates: []pki.Cert{
+						cert("agent-metrics", "agent", 62),
+						{Name: "agent-api", Component: "agent", State: pki.CertNotMade},
+					}},
+				}, nil)
+			},
+			in: pkiEndpoint.TLSListInput{Component: pkiEndpoint.ComponentAgent},
+			validateFunc: func(got pkiEndpoint.TLSList, err error) {
+				s.Require().NoError(err)
+				s.Require().Equal(1, got.Total)
+				s.Equal(pkiEndpoint.ExpiryOK, got.Items[0].Expiry)
+			},
+		},
+		{
 			name: "a registry that cannot be read is the error",
 			deps: s.deps,
 			setup: func() {
