@@ -297,7 +297,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a service").
 		Permission("service:write").
 		Returns("Each target host's result, with whether it changed.").
-		Explain("Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.").
+		Explain("Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.").
 		Example("--target web-01 --name app --object app.service", "Deploy a unit file").
 		Example("--target web-01 --name app --object app.service", "A unit file that has the content").
 		Example("--target web-01 --name app --content $'[Unit]\\nDescription=Example app\\n\\n[Service]\\nExecStart=/bin/sleep infinity\\n\\n[Install]\\nWantedBy=multi-user.target\\n'", "Deploy a unit file from content, with no object").

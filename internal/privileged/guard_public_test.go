@@ -669,7 +669,7 @@ func (s *GuardPublicTestSuite) TestReadDir() {
 		},
 		{
 			name:    "when it is not there",
-			path:    "/etc/app/none",
+			path:    "/etc/app/none.conf",
 			wantErr: fs.ErrNotExist,
 		},
 		{
@@ -722,10 +722,28 @@ func (s *GuardPublicTestSuite) TestChmod() {
 			wantMode: 0o700,
 		},
 		{
-			name:    "when the mode has a setgid bit",
+			name:    "when the mode of a file has a setgid bit",
 			path:    "/etc/app/a.conf",
 			mode:    fs.ModeSetgid | 0o755,
+			wantErr: privileged.ErrSetgidFile,
+		},
+		{
+			name:     "when the mode of a directory has a setgid bit",
+			path:     "/etc/app/dir",
+			mode:     fs.ModeSetgid | 0o750,
+			wantMode: fs.ModeSetgid | 0o750,
+		},
+		{
+			name:    "when the mode of a directory has a setuid bit",
+			path:    "/etc/app/dir",
+			mode:    fs.ModeSetuid | 0o755,
 			wantErr: privileged.ErrRefused,
+		},
+		{
+			name:    "when the mode has a setgid bit and the path is not there",
+			path:    "/etc/app/none.conf",
+			mode:    fs.ModeSetgid | 0o755,
+			wantErr: fs.ErrNotExist,
 		},
 		{
 			name:    "when no pattern matches",
@@ -750,9 +768,9 @@ func (s *GuardPublicTestSuite) TestChmod() {
 			env: env{prep: func(base avfs.VFS, at func(string) string) {
 				s.Require().NoError(base.Chmod(at("/etc/app/dir"), fs.ModeSetgid|0o755))
 			}},
-			path:    "/etc/app/dir",
-			mode:    0o755,
-			wantErr: privileged.ErrRefused,
+			path:     "/etc/app/dir",
+			mode:     0o750,
+			wantMode: 0o750,
 		},
 		{
 			name: "when the directory has a sticky bit",
@@ -778,7 +796,7 @@ func (s *GuardPublicTestSuite) TestChmod() {
 			}
 			info, err := base.Stat(at(tc.path))
 			s.Require().NoError(err)
-			s.Equal(tc.wantMode, info.Mode().Perm())
+			s.Equal(tc.wantMode, info.Mode()&(fs.ModePerm|fs.ModeSetgid))
 		})
 	}
 }

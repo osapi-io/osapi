@@ -629,6 +629,13 @@ Says that the call leaves the file with that content.
 
 Use: For each file that the call writes.
 
+### `MadeDir("path", "2750")`
+
+Says that the call leaves a directory at path with the mode, in octal with four
+digits: its permission bits and its setgid bit.
+
+Use: For each directory that the call makes, or whose mode it changes.
+
 ### `Removed("path")`
 
 Says that the call removes the file.
@@ -704,7 +711,7 @@ uses itself comes from a gohai collector.
 
 The filesystem of the host, an avfs.VFS. The agent gives the real one. The tests
 give an in-memory one, so an example says the files before the call with Exists
-and Links, and the files after it with Wrote and Removed.
+and Links, and the files after it with Wrote, MadeDir and Removed.
 
 Use: For each file that the provider reads or writes itself, never the os
 package. A file that osapi owns goes through managedfile; atomicfile.Write
@@ -1948,16 +1955,17 @@ Permission represents a fine-grained resource:verb permission. Permissions use
 the format "resource:verb" (e.g., "status:read", "command:execute"). Values:
 health:read, trace:read, secret:use, secret:reveal, certificate:read,
 certificate:write, command:execute, command:shell, connectivity:execute,
-disk:read, dns:read, dns:write, docker:read, docker:write, docker:execute,
-docker:exec, file:read, file:write, group:read, group:write, hostname:read,
-hostname:write, image:read, image:execute, image:write, interface:read,
-interface:write, load:read, log:read, memory:read, ntp:read, ntp:write, os:read,
-package:read, package:write, pending:read, power:execute, process:read,
-process:execute, schedule:read, schedule:write, service:read, service:write,
-service:execute, status:read, sysctl:read, sysctl:write, timezone:read,
-timezone:write, uptime:read, user:read, user:write, admission:read,
-admission:write, agent:read, agent:write, audit:read, catalog:read, job:read,
-job:write, pki:read, pki:write, secret:read, secret:write.
+directory:read, directory:write, disk:read, dns:read, dns:write, docker:read,
+docker:write, docker:execute, docker:exec, file:read, file:write, group:read,
+group:write, hostname:read, hostname:write, image:read, image:execute,
+image:write, interface:read, interface:write, load:read, log:read, memory:read,
+ntp:read, ntp:write, os:read, package:read, package:write, pending:read,
+power:execute, process:read, process:execute, schedule:read, schedule:write,
+service:read, service:write, service:execute, status:read, sysctl:read,
+sysctl:write, timezone:read, timezone:write, uptime:read, user:read, user:write,
+admission:read, admission:write, agent:read, agent:write, audit:read,
+catalog:read, job:read, job:write, pki:read, pki:write, secret:read,
+secret:write.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

@@ -153,6 +153,39 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedDeploy() {
 	}
 }
 
+// TestDeploy: a name that ends in @ is a template unit, such as
+// osapi-app@.service for app@, which systemd starts only as an instance.
+func (s *DebianPublicTestSuite) TestDeploy() {
+	tests := []struct {
+		name     string
+		unit     service.Unit
+		wantPath string
+	}{
+		{
+			name:     "when the name ends in @, it deploys a template unit",
+			unit:     service.Unit{Name: "app@", Content: unitText},
+			wantPath: "/etc/systemd/system/osapi-app@.service",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.files.EXPECT().Read(gomock.Any(), tc.wantPath).
+				Return(managedfile.Record{}, managedfile.ErrNotManaged)
+			s.files.EXPECT().Write(gomock.Any(), gomock.Cond(func(f managedfile.File) bool {
+				return f.Path == tc.wantPath && string(f.Content) == unitText
+			})).Return(true, nil)
+			s.exec.EXPECT().
+				RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"}).
+				Return("", nil)
+
+			changed, err := s.provider().Deploy(context.Background(), tc.unit, true)
+
+			s.Require().NoError(err)
+			s.True(changed)
+		})
+	}
+}
+
 // TestRetryAfterAFailedRemove: when the reload fails after a remove, the
 // unit file is put back with its record marked, so a retry removes it and
 // reloads again. Without the file, nothing can be put back.

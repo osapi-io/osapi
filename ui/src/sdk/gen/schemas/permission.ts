@@ -21,6 +21,8 @@ export const Permission = {
   'command:execute': 'command:execute',
   'command:shell': 'command:shell',
   'connectivity:execute': 'connectivity:execute',
+  'directory:read': 'directory:read',
+  'directory:write': 'directory:write',
   'disk:read': 'disk:read',
   'dns:read': 'dns:read',
   'dns:write': 'dns:write',

@@ -28,6 +28,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/image"
+	_ "github.com/osapi-io/osapi/internal/behaviors/directory"
 	_ "github.com/osapi-io/osapi/internal/behaviors/disk"
 	_ "github.com/osapi-io/osapi/internal/behaviors/file"
 	_ "github.com/osapi-io/osapi/internal/behaviors/group"

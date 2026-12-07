@@ -237,7 +237,7 @@ var TestChecks = guide.Checks{
 	{
 		Rule:     TestEffects,
 		Requires: "An example of a write that changes the host declares its effects, and the host has each one after the call.",
-		Fix:      "Add Wrote, Removed or Ran to the example, or correct the effect that the provider did not make.",
+		Fix:      "Add Wrote, MadeDir, Removed or Ran to the example, or correct the effect that the provider did not make.",
 	},
 	{
 		Rule:     TestIdempotent,
