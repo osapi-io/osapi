@@ -26,6 +26,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
+
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -186,3 +188,24 @@ func ResetConfirmFn() {
 
 // ExportDefaultConfirmFn sends the confirm as pending.go does.
 var ExportDefaultConfirmFn = sendConfirm
+
+// PurgeSubject purges subject from stream through the JetStream API js,
+// as the job client of a connection does when its bucket is full.
+func PurgeSubject(
+	ctx context.Context,
+	js jetstream.JetStream,
+	stream string,
+	subject string,
+) error {
+	return jsPurger{js: js}.PurgeSubject(ctx, stream, subject)
+}
+
+// ExportPutJob calls putJob on c.
+func ExportPutJob(
+	ctx context.Context,
+	c *Client,
+	key string,
+	value []byte,
+) (uint64, error) {
+	return c.putJob(ctx, key, value)
+}
