@@ -134,39 +134,44 @@ each file itself. The broker does not pass its own streams: on Fedora and
 openSUSE, systemd refuses them. The unit gets only what the call or the step
 declares:
 
-| Property                                                             | Value                                                                                                                                                       |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                                                                   |
-| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                                                                            |
-| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                                                                                 |
-| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                                                                           |
-| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                                                                       |
-| `PrivateTmp=yes`                                                     | always                                                                                                                                                      |
-| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp`                                                    |
-| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                                                                         |
-| `ProtectControlGroups=yes`                                           | always                                                                                                                                                      |
-| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                                                                       |
-| `InaccessiblePaths=`                                                 | for a call that is not root-equivalent: each of `/etc/shadow`, `/etc/gshadow`, `/etc/ssh` and `/root` that the call does not declare in `Writes` or `Reads` |
+| Property                                                             | Value                                                                                                    |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                |
+| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                         |
+| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                              |
+| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                        |
+| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                    |
+| `PrivateTmp=yes`                                                     | always                                                                                                   |
+| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp` |
+| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                      |
+| `ProtectControlGroups=yes`                                           | always                                                                                                   |
+| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                    |
+
+For a call that is not root-equivalent, the unit also gets these properties:
+
+- `TemporaryFileSystem=/etc:ro`. `/etc` in the unit is empty and read-only.
+- `BindReadOnlyPaths=`. The unit binds into `/etc` the files that each program
+  reads, such as `/etc/passwd`, `/etc/hosts`, `/etc/ld.so.cache` and the
+  certificates of the CAs, the config files of the program of the call, such as
+  `/etc/iproute2` for `ip`, and each path under `/etc` that the call declares in
+  `Reads`.
+- `BindPaths=`. The unit binds the directory of each path under `/etc` that the
+  call declares in `Writes`, with write access.
+- `InaccessiblePaths=-/root`. The home of root is hidden, unless the call
+  declares it.
 
 The unit of a call runs as root, with no capability that it does not declare.
-Thus it can still read each file that root owns and that has the read bit of its
-owner. `InaccessiblePaths=` hides the secrets of the host from a call that is
-not root-equivalent: the password hashes, the host keys of SSH and the home of
-root. A step runs the code of osapi, not a program, so the broker does not hide
-these paths from a step. Some read steps must read them, such as the read of a
-locked user. The list does not name each secret. Other secrets that root owns,
-such as `/etc/ssl/private`, `/etc/wireguard` and the connections of
-NetworkManager, stay readable in the unit.
-[osapi#1960](https://github.com/osapi-io/osapi/issues/1960) tracks an allowlist
-of what each call may read, in place of the list.
+Thus it could read each file that root owns. The empty `/etc` holds back the
+secrets of the host from a call that is not root-equivalent. The password
+hashes, the host keys of SSH, the TLS keys in `/etc/ssl/private`, the keys of
+WireGuard and the connections of NetworkManager are not in the unit, unless the
+call declares them. A call that reads `/etc` itself, or that writes a file
+directly in `/etc`, such as `/etc/passwd`, sees each file of `/etc`. A step runs
+the code of osapi, not a program, so the broker does not limit the `/etc` of a
+step. Some read steps must read a secret, such as the read of a locked user.
 
-When SELinux enforces, it refuses a mount over a file of type `shadow_t`, and
-the unit would not start. Thus on Fedora and openSUSE the broker does not hide
-`/etc/shadow` and `/etc/gshadow`. On Fedora these files have mode 0000, so a
-call with no `CAP_DAC_OVERRIDE` or `CAP_DAC_READ_SEARCH` cannot read them. On
-openSUSE, `/etc/shadow` has mode 0640 and root owns it, so the unit of a call
-can read it. This gap stays open, and
-[osapi#1960](https://github.com/osapi-io/osapi/issues/1960) tracks it.
+On Fedora and openSUSE, the SELinux module of osapi lets systemd make the files
+of the empty `/etc`. Without the module, the unit does not start.
 
 A call can run as a user of the host, not as root. `chronyc reload sources` runs
 as `_chrony`, the user of chrony, with no capability. chronyc makes its client
@@ -174,7 +179,7 @@ socket in `/run/chrony`, which has mode 0700 and belongs to chrony, and chronyd
 takes commands on that socket from root and from its own user. Without the
 socket, chronyc uses UDP, and chronyd refuses the command with "501 Not
 authorised". `CAP_DAC_OVERRIDE` would also let root make the socket, but it lets
-the unit read each file of root that the list above does not hide.
+the unit read each file of root that is in the unit.
 
 For example, `sysctl` turns off `ProtectKernelTunables`, because it writes
 `/proc/sys`. Its `reload` step also turns off `PrivateDevices`: that setting
