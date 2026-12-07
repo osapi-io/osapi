@@ -1044,6 +1044,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service",
+				Body:   `{"name":"--now","object":"app.service"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1422,6 +1432,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/service/--now",
+				Body:   `{"name":"--now","object":"app.service"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1746,6 +1766,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/service/--now",
+				Body:   `{"name":"--now"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1981,6 +2011,16 @@ func (s *APIPublicTestSuite) TestStartValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/service/a%20b/start",
 				Body:   `{"name":"a b"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/--now/start",
+				Body:   `{"name":"--now"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -2235,6 +2275,16 @@ func (s *APIPublicTestSuite) TestStopValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/--now/stop",
+				Body:   `{"name":"--now"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name over 240 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2479,6 +2529,16 @@ func (s *APIPublicTestSuite) TestRestartValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/service/a%20b/restart",
 				Body:   `{"name":"a b"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/--now/restart",
+				Body:   `{"name":"--now"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -2769,6 +2829,16 @@ func (s *APIPublicTestSuite) TestEnableValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/--now/enable",
+				Body:   `{"name":"--now"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name over 240 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -3013,6 +3083,16 @@ func (s *APIPublicTestSuite) TestDisableValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/service/a%20b/disable",
 				Body:   `{"name":"a b"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service/--now/disable",
+				Body:   `{"name":"--now"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

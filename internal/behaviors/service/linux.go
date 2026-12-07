@@ -43,17 +43,6 @@ import (
 // its own services only.
 const prefix = "osapi-"
 
-// check refuses a name that systemctl would read as an option.
-func check(
-	name string,
-) error {
-	if strings.HasPrefix(name, "-") {
-		return fmt.Errorf("%q is not a valid service name", name)
-	}
-
-	return nil
-}
-
 // unitName is the unit of the service name, as systemctl names it:
 // osapi-app.service for app, and osapi-app.socket for app.socket.
 func unitName(
@@ -175,9 +164,6 @@ func (d *linux) Deploy(
 	u Unit,
 	create bool,
 ) (bool, error) {
-	if err := check(u.Name); err != nil {
-		return false, err
-	}
 	path := unitPath(u.Name)
 	owned, err := d.owned(ctx, path)
 	if err != nil {
@@ -226,9 +212,6 @@ func (d *linux) Remove(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if err := check(name); err != nil {
-		return false, err
-	}
 	path := unitPath(name)
 	rec, owned, err := d.record(ctx, path)
 	if err != nil || !owned {
@@ -284,9 +267,6 @@ func (d *linux) Act(
 	action string,
 	name string,
 ) (bool, error) {
-	if err := check(name); err != nil {
-		return false, err
-	}
 	if owned, err := d.owned(ctx, unitPath(name)); err != nil || !owned {
 		if err == nil {
 			err = fmt.Errorf("service %q: %w", name, behavior.ErrNotFound)

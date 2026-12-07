@@ -176,7 +176,11 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A hostname that is an option",
 			CreateInput{Name: name, Image: image, HostName: "-x"}, "dns_name").
 		Fails("A hostname longer than 253 characters",
-			CreateInput{Name: name, Image: image, HostName: strings.Repeat("a", 254)}, "max").
+			CreateInput{
+				Name: name, Image: image,
+				// Labels of 63 characters, which dns_name takes, 257 in all.
+				HostName: strings.Repeat(strings.Repeat("a", 63)+".", 4) + "a",
+			}, "max").
 		Fails("A DNS server that is not an address",
 			CreateInput{Name: name, Image: image, DNS: []string{"nameserver"}}, "ip").
 		Fails("A port that is not host:container",

@@ -26,10 +26,12 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 	cronparser "github.com/robfig/cron/v3"
@@ -122,6 +124,83 @@ var serviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_@.-]+$`)
 // unitNamePattern matches a systemd unit name: letters, digits and :_.@-,
 // with its type, such as nginx.service or user@1000.service.
 var unitNamePattern = regexp.MustCompile(`^[a-zA-Z0-9:_.@-]+$`)
+
+// dnsLabelPattern matches one label of a hostname: 1 to 63 letters, digits
+// and dashes, that does not start or end with a dash.
+var dnsLabelPattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+
+// dnsName reports whether v is a hostname as RFC 1123 has it: labels that
+// dnsLabelPattern matches, separated by dots. dnsNamePattern is what a
+// schema can say of it. The length of the whole, 253 characters, is the
+// max tag of the field, which gives its own refusal.
+func dnsName(
+	v string,
+) bool {
+	for _, label := range strings.Split(v, ".") {
+		if !dnsLabelPattern.MatchString(label) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// portMapping reports whether v is a published port, host:container, each
+// a port from 1 to 65535. portMappingPattern is what a schema can say of
+// it.
+func portMapping(
+	v string,
+) bool {
+	if !portMappingPattern.MatchString(v) {
+		return false
+	}
+	host, container, _ := strings.Cut(v, ":")
+	for _, p := range []string{host, container} {
+		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
+			return false
+		}
+	}
+
+	return true
+}
+
+// volumeMapping reports whether v is a bind mount, host:container, each an
+// absolute path with no control character and no .. segment, which would
+// climb out of the path that it names. It takes no options, such as :ro.
+// volumeMappingPattern is what a schema can say of it.
+func volumeMapping(
+	v string,
+) bool {
+	if !volumeMappingPattern.MatchString(v) {
+		return false
+	}
+	for _, r := range v {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	host, container, _ := strings.Cut(v, ":")
+	for _, p := range []string{host, container} {
+		if slices.Contains(strings.Split(p, "/"), "..") {
+			return false
+		}
+	}
+
+	return true
+}
+
+// unitName reports whether v is a systemd unit name that cannot be read as
+// an option: unitNamePattern, and no leading dash, except the root units
+// that systemd names with one, such as -.mount and -.slice.
+func unitName(
+	v string,
+) bool {
+	if !unitNamePattern.MatchString(v) {
+		return false
+	}
+
+	return !strings.HasPrefix(v, "-") || strings.HasPrefix(v, "-.")
+}
 
 // sshFingerprintPattern matches an SSH key fingerprint as the user provider
 // computes it: SHA256: and the base64 of the digest.
@@ -237,22 +316,24 @@ func init() {
 		return imageRefPattern.MatchString(fl.Field().String())
 	})
 	_ = instance.RegisterValidation("dns_name", func(fl validator.FieldLevel) bool {
-		return dnsNamePattern.MatchString(fl.Field().String())
+		return dnsName(fl.Field().String())
 	})
 	_ = instance.RegisterValidation("port_mapping", func(fl validator.FieldLevel) bool {
-		return portMappingPattern.MatchString(fl.Field().String())
+		return portMapping(fl.Field().String())
 	})
 	_ = instance.RegisterValidation("volume_mapping", func(fl validator.FieldLevel) bool {
-		return volumeMappingPattern.MatchString(fl.Field().String())
+		return volumeMapping(fl.Field().String())
 	})
 
 	// service_name, unit_name and ssh_fingerprint validate what a path
 	// names: a service, a systemd unit, an SSH key.
 	_ = instance.RegisterValidation("service_name", func(fl validator.FieldLevel) bool {
-		return serviceNamePattern.MatchString(fl.Field().String())
+		v := fl.Field().String()
+
+		return serviceNamePattern.MatchString(v) && !strings.HasPrefix(v, "-")
 	})
 	_ = instance.RegisterValidation("unit_name", func(fl validator.FieldLevel) bool {
-		return unitNamePattern.MatchString(fl.Field().String())
+		return unitName(fl.Field().String())
 	})
 	_ = instance.RegisterValidation("ssh_fingerprint", func(fl validator.FieldLevel) bool {
 		return sshFingerprintPattern.MatchString(fl.Field().String())
@@ -445,15 +526,20 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			fe.Value(), imageRefPattern.String())
 	},
 	"dns_name": func(_ context.Context, fe validator.FieldError) string {
-		return fmt.Sprintf("%q is not a valid hostname (expected: %s)",
-			fe.Value(), dnsNamePattern.String())
+		return fmt.Sprintf(
+			"%q is not a valid hostname: labels of 1 to 63 letters, digits and dashes, "+
+				"not starting or ending with a dash",
+			fe.Value())
 	},
 	"port_mapping": func(_ context.Context, fe validator.FieldError) string {
-		return fmt.Sprintf("%q is not a port mapping host:container (expected: %s)",
+		return fmt.Sprintf(
+			"%q is not a port mapping host:container, each a port from 1 to 65535 (expected: %s)",
 			fe.Value(), portMappingPattern.String())
 	},
 	"volume_mapping": func(_ context.Context, fe validator.FieldError) string {
-		return fmt.Sprintf("%q is not a bind mount host:container of absolute paths (expected: %s)",
+		return fmt.Sprintf(
+			"%q is not a bind mount host:container of absolute paths, "+
+				"with no .. and no control character (expected: %s)",
 			fe.Value(), volumeMappingPattern.String())
 	},
 	"container_id": func(_ context.Context, fe validator.FieldError) string {

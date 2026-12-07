@@ -513,7 +513,7 @@ func ScopeEntry(
 		return i > 0 && i < len(s)-1 && isValidLabelFormat(s[:i], s[i+1:])
 	}
 
-	return !strings.HasPrefix(s, "_") && dnsNamePattern.MatchString(s)
+	return !strings.HasPrefix(s, "_") && len(s) <= 253 && dnsName(s)
 }
 
 // InScope reports whether a token whose target scope is scope may send work

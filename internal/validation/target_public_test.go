@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -1223,6 +1224,13 @@ func (s *TargetPublicTestSuite) TestScopeEntry() {
 		{name: "when the label has no key", entry: ":web", want: false},
 		{name: "when the label value is not subject safe", entry: "group:w*b", want: false},
 		{name: "when the hostname starts with a dash", entry: "-web", want: false},
+		{name: "when the hostname has an empty label", entry: "web..example", want: false},
+		{name: "when the hostname ends with a dash", entry: "web-", want: false},
+		{
+			name:  "when the hostname is longer than 253 characters",
+			entry: strings.Repeat(strings.Repeat("a", 63)+".", 4) + "a",
+			want:  false,
+		},
 	}
 
 	for _, tt := range tests {
