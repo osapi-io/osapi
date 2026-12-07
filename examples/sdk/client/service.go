@@ -31,11 +31,13 @@ var examples = []struct {
 }{
 	{"list", "A service that osapi deployed reads by its name", runList},
 	{"create", "Deploy a unit file", runCreate},
+	{"create-2", "Deploy a unit file from content, with no object", runCreate2},
 	{"get", "A running service", runGet},
 	{"get-2", "A name with .service", runGet2},
 	{"get-3", "A service that osapi deployed, by the name it was deployed with", runGet3},
 	{"get-4", "A service that osapi deployed, by its unit's name", runGet4},
 	{"update", "A new unit file", runUpdate},
+	{"update-2", "A new unit file from content, with no object", runUpdate2},
 	{"delete", "Remove a service", runDelete},
 	{"delete-2", "A unit file that osapi did not deploy", runDelete2},
 	{"disable", "Disable the service", runDisable},
@@ -69,6 +71,23 @@ func runCreate(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Name:   "app",
 		Object: "app.service",
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runCreate2 runs the example create-2: deploy a unit file from content, with no object.
+func runCreate2(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+		Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\n",
+		Name:    "app",
 	})
 	if err != nil {
 		return err
@@ -142,6 +161,23 @@ func runUpdate(
 	resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
 		Name:   "app",
 		Object: "app-v2.service",
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runUpdate2 runs the example update-2: a new unit file from content, with no object.
+func runUpdate2(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
+		Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\nRestart=always\n",
+		Name:    "app",
 	})
 	if err != nil {
 		return err

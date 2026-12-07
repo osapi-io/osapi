@@ -78,6 +78,14 @@ The behaviors that service calls, and each call that its examples make.
 | └─ object get         | name=app.service                                                                       | content=&lt;8 lines&gt; content_type=raw name=app.service sha256=f1f13ddd26…     |
 | └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"object":"app.service"&#125; mode=0644 object=… | changed=false path=/etc/systemd/system/osapi-app.service                         |
 
+## Deploy a unit file from content, with no object (create)
+
+| CALL                  | SENDS                                                                        | GETS                                                      |
+| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------- |
+| service create        | content=&lt;8 lines&gt; name=app                                             | changed=true name=app                                     |
+| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                   | error: /etc/systemd/system/osapi-app.service: not managed |
+| └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service   |
+
 ## A new unit file (update)
 
 | CALL                  | SENDS                                                                                  | GETS                                                                             |
@@ -86,6 +94,14 @@ The behaviors that service calls, and each call that its examples make.
 | └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                             | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
 | └─ object get         | name=app-v2.service                                                                    | content=&lt;9 lines&gt; content_type=raw name=app-v2.service sha256=a67ff5f…     |
 | └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"object":"app-v2.service"&#125; mode=0644 obje… | changed=true path=/etc/systemd/system/osapi-app.service                          |
+
+## A new unit file from content, with no object (update)
+
+| CALL                  | SENDS                                                                        | GETS                                                                             |
+| --------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| service update        | content=&lt;9 lines&gt; name=app                                             | changed=true name=app                                                            |
+| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                   | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                          |
 
 ## Remove a service (delete)
 

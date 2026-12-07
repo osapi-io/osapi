@@ -38,7 +38,7 @@ function tags(raw: unknown): string[] {
 /**
  * The form of a step, from the input of its method: a select for a field
  * with fixed values, tags for a list, a checkbox for a flag, JSON for an
- * object, a secret field that takes a secret:// reference from a picker,
+ * object, a text area for text of several lines, a secret field that takes a secret:// reference from a picker,
  * and a text field that takes a @fact. reference for the rest. The
  * doc of each field stays under it, so it does not go when a person types.
  */
@@ -95,6 +95,17 @@ export function StepForm({ stepId, method, data, onChange }: StepFormProps) {
               placeholder="Type a value, then Enter"
             />
           );
+        } else if (f.kind === "text") {
+          control = (
+            <Textarea
+              id={id}
+              label={label}
+              rows={8}
+              className="font-mono"
+              value={(value as string) ?? ""}
+              onChange={(e) => update(f.name, e.target.value)}
+            />
+          );
         } else if (f.kind === "object") {
           control = (
             <Textarea
@@ -129,8 +140,10 @@ export function StepForm({ stepId, method, data, onChange }: StepFormProps) {
             />
           );
         }
-        // A list or a JSON object needs the width; a flag is a short line.
-        const wide = f.kind === "list" || f.kind === "object";
+        // A list, a JSON object or text of several lines needs the width; a
+        // flag is a short line.
+        const wide =
+          f.kind === "list" || f.kind === "object" || f.kind === "text";
         return (
           <div key={f.name} className={wide ? "sm:col-span-2" : undefined}>
             {control}

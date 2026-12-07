@@ -151,6 +151,12 @@ components:
       type: object
     ServiceCreateRequest:
       properties:
+        content:
+          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          maxLength: 1048576
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
         name:
           description: The service, such as app for osapi-app.service
           maxLength: 240
@@ -159,15 +165,14 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required,max=240,service_name
         object:
-          description: The object that holds the unit file, from osapi client file upload
+          description: The object that holds the unit file, from osapi client file upload; give it or content
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,max=255
+            validate: required_without=Content,excluded_with=Content,omitempty,min=1,max=255
       required:
         - name
-        - object
       type: object
     ServiceCreateResponse:
       properties:
@@ -348,15 +353,19 @@ components:
       type: object
     ServiceUpdateRequest:
       properties:
+        content:
+          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          maxLength: 1048576
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
         object:
-          description: The object that holds the unit file, from osapi client file upload
+          description: The object that holds the unit file, from osapi client file upload; give it or content
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,max=255
-      required:
-        - object
+            validate: required_without=Content,excluded_with=Content,omitempty,min=1,max=255
       type: object
     ServiceUpdateResponse:
       properties:
@@ -447,7 +456,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
+      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -513,6 +522,19 @@ paths:
             hostname: web-01
             name: app
             object: app.service
+        - doc: Deploy a unit file from content, with no object
+          input:
+            content: |
+              [Unit]
+              Description=Example app
+
+              [Service]
+              ExecStart=/bin/sleep infinity
+
+              [Install]
+              WantedBy=multi-user.target
+            hostname: web-01
+            name: app
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:
@@ -656,7 +678,7 @@ paths:
             name: osapi-app
       x-osapi-method: get
     put:
-      description: Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.
+      description: Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.
       operationId: PutNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -723,6 +745,20 @@ paths:
             hostname: web-01
             name: app
             object: app-v2.service
+        - doc: A new unit file from content, with no object
+          input:
+            content: |
+              [Unit]
+              Description=Example app
+
+              [Service]
+              ExecStart=/bin/sleep infinity
+
+              [Install]
+              WantedBy=multi-user.target
+              Restart=always
+            hostname: web-01
+            name: app
       x-osapi-method: update
   /api/node/{hostname}/service/{name}/disable:
     post:

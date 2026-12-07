@@ -78,6 +78,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Deploy content with no object\" is run",
+			args: []string{"node", "file", "update", "--target", "server1", "--content", "listen 8080\n", "--path", "/etc/osapi/file-example.conf", "--mode", "0600"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/file",
+				Body:   "{\"content\":\"listen 8080\\n\",\"path\":\"/etc/osapi/file-example.conf\",\"mode\":\"0600\"}",
+			},
+		},
+		{
 			name: "when the example \"Remove a deployed file\" is run",
 			args: []string{"node", "file", "delete", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
 			want: commandtest.Request{

@@ -60,9 +60,13 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.
 
 A deploy follows the standard [job processing flow](../platform/job-system.md).
 The agent gets the file from the Object Store and renders it if it is a
-template. Then it compares the result with **the file on disk**. If they are
-different, because the file is not there or because somebody changed it, the
-agent writes the file and records the new SHA-256.
+template. A deploy can give the whole file in `--content` in place of
+`--object-name`. Then the agent reads no object, so a host with no Object Store
+can deploy it, such as a host that `osapi install` sets up before NATS exists. A
+request has one of the two, not both. The content is 1 MiB or less. Then it
+compares the result with **the file on disk**. If they are different, because
+the file is not there or because somebody changed it, the agent writes the file
+and records the new SHA-256.
 
 The agent compares with the disk, not with the record of the last deploy. A
 configuration that somebody changed by hand still has the SHA that the record

@@ -163,7 +163,7 @@ export const getPostNodeServiceUrl = (hostname: string,) => {
 }
 
 /**
- * Gets the object from the object store and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.
+ * Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.
  * @summary Deploy a service
  */
 export const postNodeService = async (hostname: string,
@@ -373,7 +373,7 @@ export const getPutNodeServiceUrl = (hostname: string,
 }
 
 /**
- * Writes the object as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.
+ * Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.
  * @summary Deploy a new unit file for a service
  */
 export const putNodeService = async (hostname: string,

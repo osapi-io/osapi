@@ -106,8 +106,9 @@ const (
 	// names an input field of type map[string]string.
 	RuleTemplate = "template"
 	// RuleTag: each struct tag of an input field has a known key
-	// (command.KnownTags), and telemetry is "attr" on an input or an output
-	// field. A typo drops what the tag does with no error.
+	// (command.KnownTags), telemetry is "attr" on an input or an output
+	// field, and form is "text" on a string. A typo drops what the tag does
+	// with no error.
 	RuleTag = "tag"
 	// RuleBefore: a .Before step is func(context.Context, In) (In, error),
 	// on a served method with a secret field, and each field tagged before
@@ -157,6 +158,13 @@ func tagProblems(
 			out = append(
 				out,
 				fmt.Sprintf("field %s is tagged telemetry:%q; the only value is \"attr\"", name, v),
+			)
+		}
+		if v, ok := f.Tag.Lookup("form"); ok && (v != "text" || f.Type.Kind() != reflect.String) {
+			out = append(
+				out,
+				fmt.Sprintf("field %s is tagged form:%q; the only value is \"text\", on a string",
+					name, v),
 			)
 		}
 		out = append(out, tagProblems(f.Type, name+".", keys, seen)...)

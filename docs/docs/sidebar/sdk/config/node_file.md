@@ -11,11 +11,11 @@ to the host.
 
 ## Methods
 
-| Method                                    | Returns                                   | Permission   | Description                                          |
-| ----------------------------------------- | ----------------------------------------- | ------------ | ---------------------------------------------------- |
-| [`Get(ctx, hostname, path)`](#get)        | `*Response[Collection[FileStatus]]`       | `file:read`  | Show whether a deployed file holds what osapi wrote. |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[FileUpdateResult]]` | `file:write` | Deploy an object of the object store to a path.      |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[FileDeleteResult]]` | `file:write` | Remove a file that osapi deployed.                   |
+| Method                                    | Returns                                   | Permission   | Description                                                  |
+| ----------------------------------------- | ----------------------------------------- | ------------ | ------------------------------------------------------------ |
+| [`Get(ctx, hostname, path)`](#get)        | `*Response[Collection[FileStatus]]`       | `file:read`  | Show whether a deployed file holds what osapi wrote.         |
+| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[FileUpdateResult]]` | `file:write` | Deploy an object of the object store, or content, to a path. |
+| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[FileDeleteResult]]` | `file:write` | Remove a file that osapi deployed.                           |
 
 ### Get
 
@@ -54,15 +54,16 @@ func (s *NodeFileService) Update(
 ) (*Response[Collection[FileUpdateResult]], error)
 ```
 
-Deploy an object of the object store to a path.
+Deploy an object of the object store, or content, to a path.
 
-Writes the object at the path with its mode and ownership, and keeps a record of
-it. A template object, or content_type template, is rendered first with .Facts,
-.Vars and .Hostname. The record keeps the SHA-256 of the object as it was read.
-A file that holds the content, mode and owner already, from the same object,
-does not change and reports changed: false. osapi client file stale list
-compares the object now with that SHA-256, so it shows the deployments whose
-object changed since.
+Writes the object, or the content of the input, at the path with its mode and
+ownership, and keeps a record of it. Content reads no object, so a host with no
+object store deploys it. A template object, or content_type template, is
+rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of
+the object as it was read. A file that holds the content, mode and owner
+already, from the same object, does not change and reports changed: false. osapi
+client file stale list compares the object now with that SHA-256, so it shows
+the deployments whose object changed since.
 
 It sends `PUT /api/node/{hostname}/file`, and needs the permission `file:write`.
 
@@ -84,6 +85,16 @@ resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	ObjectName: "example.conf.tmpl",
 	Path:       "/etc/osapi/file-example.conf",
 	Vars:       map[string]string{"port": "8080"},
+})
+```
+
+Deploy content with no object, `go run node_file.go update-3`:
+
+```go
+resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
+	Content: "listen 8080\n",
+	Mode:    "0600",
+	Path:    "/etc/osapi/file-example.conf",
 })
 ```
 
@@ -167,10 +178,11 @@ A `string`, one of `raw`, `template`.
 
 | Field         | Type                | Description                                                                                                                                   |
 | ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content`     | `string`            | The whole content of the file, at most 1 MiB, in place of an object; give it or object_name.                                                  |
 | `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
 | `Group`       | `string`            | Group that owns the file; left as written when empty.                                                                                         |
 | `Mode`        | `string`            | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644.                                               |
-| `ObjectName`  | `string`            | The object of the object store, from osapi client file list.                                                                                  |
+| `ObjectName`  | `string`            | The object of the object store, from osapi client file list; give it or content.                                                              |
 | `Owner`       | `string`            | User that owns the file; left as written when empty.                                                                                          |
 | `Path`        | `string`            | Absolute path of the file on the host.                                                                                                        |
 | `Vars`        | `map[string]string` | Variables of a template, as .Vars, each as key=value.                                                                                         |

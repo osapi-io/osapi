@@ -802,7 +802,7 @@ Valid in the package's types.go; validate refuses oneof.
 ### `types.FieldKind`
 
 FieldKind is how a form takes the value of a field. Values: string, number,
-bool, list, object.
+bool, list, object, text.
 
 Use: A field that takes one of these values: types.FieldKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

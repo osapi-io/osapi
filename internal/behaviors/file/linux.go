@@ -62,18 +62,25 @@ func newLinux(
 	}, nil
 }
 
-// Deploy reads the object, renders it when it is a template, and writes it
-// through managedfile, which records it.
+// Deploy reads the object, or takes the content of the input, renders it
+// when it is a template, and writes it through managedfile, which records it.
 func (l *linux) Deploy(
 	ctx context.Context,
 	in UpdateInput,
 ) (UpdateResult, error) {
-	obj, err := behavior.Call(ctx, object.Behavior, object.Get, l.objects,
-		object.GetInput{Name: in.ObjectName})
-	if err != nil {
-		return UpdateResult{}, err
+	// Content in the input reads no object, so a host with no object store,
+	// such as one that osapi install sets up, deploys it.
+	obj := object.Object{Content: in.Content}
+	if in.Content == "" {
+		var err error
+		obj, err = behavior.Call(ctx, object.Behavior, object.Get, l.objects,
+			object.GetInput{Name: in.ObjectName})
+		if err != nil {
+			return UpdateResult{}, err
+		}
 	}
 
+	var err error
 	contentType := in.ContentType
 	if contentType == "" {
 		contentType = obj.ContentType

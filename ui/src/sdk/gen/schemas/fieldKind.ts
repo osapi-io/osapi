@@ -17,4 +17,5 @@ export const FieldKind = {
   bool: 'bool',
   list: 'list',
   object: 'object',
+  text: 'text',
 } as const;

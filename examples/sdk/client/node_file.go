@@ -32,6 +32,7 @@ var examples = []struct {
 	{"get", "A deployed file", runGet},
 	{"update", "Deploy a file", runUpdate},
 	{"update-2", "Render a template", runUpdate2},
+	{"update-3", "Deploy content with no object", runUpdate3},
 	{"delete", "Remove a deployed file", runDelete},
 }
 
@@ -76,6 +77,24 @@ func runUpdate2(
 		ObjectName: "example.conf.tmpl",
 		Path:       "/etc/osapi/file-example.conf",
 		Vars:       map[string]string{"port": "8080"},
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runUpdate3 runs the example update-3: deploy content with no object.
+func runUpdate3(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
+		Content: "listen 8080\n",
+		Mode:    "0600",
+		Path:    "/etc/osapi/file-example.conf",
 	})
 	if err != nil {
 		return err
