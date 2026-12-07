@@ -503,15 +503,7 @@ func runAgentCLI(
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	code := 0
-	if err := runTimed(cmd); err != nil {
-		code = -1
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			code = exitErr.ExitCode()
-		}
-	}
-
-	return stdout.String(), stderr.String(), code
+	return exitOf(runTimed(cmd), &stdout, &stderr)
 }
 
 // wrongFingerprint is a join string with a certificate fingerprint that is

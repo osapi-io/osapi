@@ -30,8 +30,11 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -261,15 +264,46 @@ func lookupUser(
 	return ids{uid, gid}, nil
 }
 
+// shutdownTimeout is how long a process of the suite's server has to stop
+// after SIGTERM, before the suite kills it.
+const shutdownTimeout = 30 * time.Second
+
+// stopProcess stops cmd with SIGTERM, so that it runs its own shutdown, and
+// kills it after shutdownTimeout. A process that did not stop, or that
+// stopped with an error, is printed: its shutdown has a bug.
+func stopProcess(
+	cmd *exec.Cmd,
+) {
+	if cmd.Process == nil {
+		return
+	}
+	var err error
+	done := make(chan struct{})
+	go func() {
+		err = cmd.Wait()
+		close(done)
+	}()
+	_ = cmd.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-done:
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s stopped with an error: %v\n",
+				strings.Join(cmd.Args[1:3], " "), err)
+		}
+	case <-time.After(shutdownTimeout):
+		fmt.Fprintf(os.Stderr, "%s did not stop %s after SIGTERM: the suite kills it\n",
+			strings.Join(cmd.Args[1:3], " "), shutdownTimeout)
+		_ = cmd.Process.Kill()
+		<-done
+	}
+}
+
 // stopServers stops what startServer started: the processes, or, as root,
 // each component with osapi uninstall --purge, the two configs that the
 // suite wrote, and the binary.
 func stopServers() {
-	for _, cmd := range serverProcesses {
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-		}
+	for _, cmd := range slices.Backward(serverProcesses) {
+		stopProcess(cmd)
 	}
 	if !installed {
 		return
