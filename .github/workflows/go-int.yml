@@ -81,3 +81,11 @@ jobs:
       - name: Integration
         # The suite with its fixture servers runs past go test's 10m default.
         run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1 just go-unit-int
+      # agent privileged disable and enable change the enabled list of the
+      # broker, which each other test needs as the install set it, so they
+      # run alone, after the suite: the suite installs its server again,
+      # and TestPrivileged checks the refusal of the broker and the groups
+      # of the agent's unit (test/integration/privileged_test.go).
+      - name: Privileged
+        if: matrix.client == 'cli'
+        run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m -run=TestBehaviorSmokeSuite/TestPrivileged" OSAPI_INTEGRATION_PRIVILEGED=1 just go-unit-int
