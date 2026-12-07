@@ -191,14 +191,17 @@ var Behavior = behavior.Register(behavior.Define(
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
 		RootCall(aptGet("install", "--allow-downgrades")).
-		RootCall(zypper("install", "--oldpackage")).
+		RootCall(zypper("install", "--oldpackage", "--name")).
 		RootCall(dnfCall("install")).
 		Describe("Install a package").
 		Explain("Installs the package, at the version when one is given: with apt-get "+
 			"install on the Debian family, zypper install on SUSE, and dnf install on "+
 			"Fedora and the RHEL family. The version is the one that list gives, such as "+
 			"2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is "+
-			"given, does not change and reports changed: false.").
+			"given, does not change and reports changed: false. The package that installs "+
+			"has the name that the call gives: zypper takes it as a name with --name, and "+
+			"an install that leaves no package of that name, such as an install of a name "+
+			"that a package of another name provides, fails and names both.").
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
 		// needs it.
@@ -213,8 +216,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Install a package on SUSE", CreateInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
-			behavior.PrintsAfter("zypper --non-interactive install --oldpackage -- tree", rpm, treeRPM),
-			behavior.Ran("zypper", "--non-interactive", "install", "--oldpackage", "--", "tree"),
+			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
+			behavior.Ran("zypper", "--non-interactive", "install", "--oldpackage", "--name", "--",
+				"tree"),
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Example("Install a package on the RHEL family", CreateInput{Name: "tree"},
@@ -227,6 +231,12 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is an option", CreateInput{Name: "-oAPT::Get=x"}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			CreateInput{Name: strings.Repeat("a", 256)}, "not a valid package name").
+		Fails("A name that only a package of another name provides", CreateInput{Name: "awk"},
+			`apt-get installed mawk, not the package "awk"`,
+			behavior.OnPlatform(behavior.PlatformDebian),
+			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- awk",
+				dpkg, "mawk\t1.3.4-2\tamd64\tinstalled\tpattern scanning and text processing language\t100\n"),
+			behavior.NotLive("it installs a package on the runner")).
 		Fails("A version that is an option", CreateInput{Name: "tree", Version: "-x"},
 			"not a valid package version").
 		Fails("A version longer than 255 characters",
@@ -245,27 +255,27 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Remove a package", DeleteInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
-			behavior.After(CreateInput{Name: "tree"}),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.PrintsAfter("apt-get remove -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, ""),
+			behavior.After(CreateInput{Name: "tree"}),
 			behavior.Ran("apt-get", "remove", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
 		Example("Remove a package on SUSE", DeleteInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
-			behavior.After(CreateInput{Name: "tree"}),
-			behavior.PrintsAfter("zypper --non-interactive install --oldpackage -- tree", rpm, treeRPM),
+			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
 			behavior.PrintsAfter("zypper --non-interactive remove -- tree", rpm, ""),
+			behavior.After(CreateInput{Name: "tree"}),
 			behavior.Ran("zypper", "--non-interactive", "remove", "--", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
 		Example("Remove a package on the RHEL family", DeleteInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformLinux),
-			behavior.After(CreateInput{Name: "tree"}),
 			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
 			behavior.PrintsAfter("dnf -y remove tree", rpm, ""),
+			behavior.After(CreateInput{Name: "tree"}),
 			behavior.Ran("dnf", "-y", "remove", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
