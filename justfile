@@ -162,7 +162,7 @@ command-scaffold-check:
     go generate ./internal/cli/commands/all
     go run . dsl command validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     # The scaffold is not a command that a user runs, so no skill teaches it.
-    go test -count=1 -skip TestSkillsTeachEachGroup \
+    go test -count=1 -skip TestRootTestSuite/TestSkillsTeachEachGroup \
         ./internal/cli/commands/scaffoldcheck/... ./internal/cli/commands/all/ ./cmd/
 
 # Fail when a behavior's own code is not fully covered
