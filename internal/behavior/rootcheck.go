@@ -148,6 +148,7 @@ func (c *RootCall) problems() []string {
 		out = append(out, "it is on the denylist; run it in a privileged step, or mark the "+
 			"call RootEquivalent()")
 	}
+	out = append(out, c.badArgs...)
 	out = append(out, c.relaxProblems()...)
 	switch {
 	case c.User == "root":

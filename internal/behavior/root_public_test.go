@@ -279,15 +279,6 @@ func (s *RootPublicTestSuite) TestRoot() {
 		validateFunc func()
 	}{
 		{
-			name: "when an argument is not a string, a Segment or a RootArg",
-			validateFunc: func() {
-				s.PanicsWithValue(
-					"behavior.Root ip: an argument is a string, a Segment or a RootArg, not int",
-					func() { behavior.Root("ip", 1) },
-				)
-			},
-		},
-		{
 			name: "when the call reads a path",
 			validateFunc: func() {
 				s.Equal([]string{"/x"}, behavior.Root("x", behavior.NoArgs).Reads("/x").ReadPaths)
@@ -388,6 +379,11 @@ func (s *RootPublicTestSuite) TestProblems() {
 			b:    rootBehavior(behavior.Root("chown", "root", "/x")),
 			want: []string{"chown: it is on the denylist; run it in a privileged step, " +
 				"or mark the call RootEquivalent()"},
+		},
+		{
+			name: "when an argument is not a string, a Segment or a RootArg",
+			b:    rootBehavior(behavior.Root("ip", "link", 1)),
+			want: []string{"ip: argument 2 is not a string, a Segment or a RootArg, but int"},
 		},
 		{
 			name: "when the call declares no shape",
