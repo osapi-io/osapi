@@ -226,7 +226,12 @@ func (d *linux) Remove(
 	}
 	unit := prefix + name + ".service"
 	disable := initsys.SystemdDisable(unit)
-	if err := d.run(ctx, disable[0]); err != nil {
+	if err := d.run(ctx, disable[0]); err != nil &&
+		(d.enabled(unit) || d.running(ctx, unit)) {
+		// systemctl disable fails on a unit that systemd cannot load, such
+		// as one with a bad line. Such a unit was never enabled and does not
+		// run, so its file is removed. A unit that is enabled, or that still
+		// runs because its stop failed, keeps its file and its links.
 		return false, err
 	}
 	previous, readErr := d.fs.ReadFile(path)
@@ -328,6 +333,51 @@ func (d *linux) record(
 	}
 
 	return rec, err == nil && !rec.Undeployed, err
+}
+
+// enabled is whether unit has a link in a .wants, .requires or .upholds
+// directory of the units of the administrator, as systemctl enable makes.
+// A directory that cannot be read counts as a link, so that a remove does
+// not take the file of an enabled unit.
+func (d *linux) enabled(
+	unit string,
+) bool {
+	entries, err := d.fs.ReadDir(initsys.SystemdDir)
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		n := e.Name()
+		if !e.IsDir() || !strings.HasSuffix(n, ".wants") &&
+			!strings.HasSuffix(n, ".requires") && !strings.HasSuffix(n, ".upholds") {
+			continue
+		}
+		_, err := d.fs.Lstat(d.fs.Join(initsys.SystemdDir, n, unit))
+		if !errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// running is whether systemd reports unit as active. A unit that systemd
+// does not list, such as one that it cannot load, does not run. A read that
+// fails counts as running, so that a remove does not take the file of a
+// unit that may still run.
+func (d *linux) running(
+	ctx context.Context,
+	unit string,
+) bool {
+	s, err := d.reader.Service(ctx, unit)
+	if errors.Is(err, behavior.ErrNotFound) {
+		return false
+	}
+	if err != nil && s.Name == "" {
+		return true
+	}
+
+	return s.State != "dead" && s.State != "failed"
 }
 
 // run runs argv, a command of initsys, as root.

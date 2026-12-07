@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -246,6 +247,142 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 
 			s.Require().NoError(err)
 			s.True(changed)
+		})
+	}
+}
+
+// TestRemove: systemctl disable fails on a unit that systemd cannot load,
+// such as one with a bad line. Such a unit was never enabled and does not
+// run, so its file is removed. A unit with a link that systemctl enable
+// made, or a unit that still runs because its stop failed, keeps its file.
+func (s *LinuxPublicTestSuite) TestRemove() {
+	tests := []struct {
+		name         string
+		disable      error
+		links        []string
+		noUnitDir    bool
+		units        string
+		unitsErr     error
+		removes      bool
+		validateFunc func(bool, error)
+	}{
+		{
+			name:    "when the disable works, the unit is removed",
+			links:   []string{"multi-user.target.wants"},
+			removes: true,
+			validateFunc: func(changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:    "when the disable fails and the unit has no link, the unit is removed",
+			disable: errors.New("exit status 1"),
+			links:   []string{"multi-user.target.wants/other.service", "osapi-app.service.d"},
+			removes: true,
+			validateFunc: func(changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:    "when the disable fails and the unit has a link, it fails",
+			disable: errors.New("exit status 1"),
+			links:   []string{"multi-user.target.wants/osapi-app.service"},
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+			},
+		},
+		{
+			name:      "when the disable fails and a link cannot be read, it fails",
+			disable:   errors.New("exit status 1"),
+			noUnitDir: true,
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+			},
+		},
+		{
+			name:    "when the stop of a unit that was never enabled fails, the unit keeps its file",
+			disable: errors.New("exit status 1"),
+			units:   "osapi-app.service loaded active running App\n",
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+				_, statErr := s.fs.Stat(unitPath)
+				s.NoError(statErr)
+			},
+		},
+		{
+			name:     "when the disable fails and the state of the unit cannot be read, it fails",
+			disable:  errors.New("exit status 1"),
+			unitsErr: errors.New("bus is down"),
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Require().NoError(s.fs.WriteFile(unitPath, []byte(unitText), 0o644))
+			for _, l := range tc.links {
+				s.Require().NoError(s.fs.MkdirAll(s.fs.Join("/etc/systemd/system", l), 0o755))
+			}
+			if tc.units != "" || tc.unitsErr != nil {
+				// systemd booted the host, so the state of the unit is read
+				// from systemctl.
+				s.Require().NoError(s.fs.MkdirAll("/run/systemd/system", 0o755))
+				s.exec.EXPECT().RunReadCmd(
+					gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+						return len(a) > 0 && a[0] == "list-units"
+					}),
+				).Return([]byte(tc.units), tc.unitsErr)
+				if tc.unitsErr == nil {
+					s.exec.EXPECT().RunReadCmd(
+						gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+							return len(a) > 0 && a[0] == "list-unit-files"
+						}),
+					).Return([]byte{}, nil)
+				}
+			}
+			fsys := s.fs
+			if tc.noUnitDir {
+				broken := failfs.New(s.fs)
+				_ = broken.SetFailFunc(
+					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
+						if f == avfs.FnReadDir {
+							return errors.New("permission denied")
+						}
+
+						return nil
+					})
+				fsys = broken
+			}
+			s.files.EXPECT().Read(gomock.Any(), unitPath).
+				Return(managedfile.Record{Path: unitPath}, nil)
+			s.exec.EXPECT().RunPrivilegedCmd(
+				gomock.Any(), "systemctl", []string{"disable", "--now", "osapi-app.service"},
+			).Return("", tc.disable)
+			if tc.removes {
+				s.files.EXPECT().Remove(gomock.Any(), unitPath).Return(true, nil)
+				s.exec.EXPECT().
+					RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"})
+			}
+			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
+				FS:   fsys,
+				Exec: s.exec,
+				Required: map[string]any{
+					managedfile.Behavior.Name: s.files,
+					object.Behavior.Name:      s.objects,
+				},
+			})
+			s.Require().NoError(err)
+
+			changed, err := p.(service.Provider).Remove(context.Background(), "app")
+
+			tc.validateFunc(changed, err)
 		})
 	}
 }
