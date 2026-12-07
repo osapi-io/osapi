@@ -12,10 +12,11 @@ osapi controller join token revoke --id <id>
 On the host, as root, one command makes the agent's user, writes the config with
 the join string, installs the agent and its root broker as services that start
 at boot under systemd, and starts them. `--privileged` names the behaviors that
-may run work as root through the broker. The agent itself never runs as root:
+may run work as root through the broker. `--join -` reads the join string from
+standard input, so `ps` does not show it. The agent itself never runs as root:
 
 ```sh
-sudo osapi install --agent --join '<join string>' --labels group=web --privileged sysctl,service --json
+sudo osapi install --agent --join - --labels group=web --privileged sysctl,service --json < join.txt
 sudo osapi install --agent --dry-run --json   # each step that it would change
 sudo osapi uninstall --json                   # stop and remove the services
 sudo osapi uninstall --purge --json           # also the config and the keys
