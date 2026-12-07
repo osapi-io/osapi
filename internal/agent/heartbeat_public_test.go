@@ -343,6 +343,46 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			},
 		},
 		{
+			// A condition holds only above its limit.
+			name: "when memory, load and a disk are at their limits no condition holds",
+			setup: func() {
+				mem := memoryMocks.NewMockProvider(s.mockCtrl)
+				mem.EXPECT().GetStats(gomock.Any()).
+					Return(&memProv.Result{Total: 100 << 30, Available: 10 << 30}, nil)
+				ld := loadMocks.NewMockProvider(s.mockCtrl)
+				ld.EXPECT().GetAverageStats(gomock.Any()).
+					Return(&loadProv.Result{Load1: 4}, nil)
+				dk := diskMocks.NewMockProvider(s.mockCtrl)
+				dk.EXPECT().GetLocalUsageStats(gomock.Any()).Return([]diskProv.Result{
+					{Name: "/", Total: 100 << 30, Used: 90 << 30},
+				}, nil)
+				withSources(mem, ld, dk)
+				cfg := agent.GetAgentAppConfig(s.testAgent)
+				s.T().Cleanup(func() { agent.SetAgentAppConfig(s.testAgent, cfg) })
+				with := cfg
+				with.Agent.Conditions = config.AgentConditions{
+					MemoryPressureThreshold: 90,
+					HighLoadMultiplier:      2,
+					DiskPressureThreshold:   90,
+				}
+				agent.SetAgentAppConfig(s.testAgent, with)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.Contains(byType, types.ConditionMemoryPressure)
+				s.Contains(byType, types.ConditionHighLoad)
+				s.Contains(byType, types.ConditionDiskPressure)
+				s.False(byType[types.ConditionMemoryPressure].Status)
+				s.False(byType[types.ConditionHighLoad].Status)
+				s.False(byType[types.ConditionDiskPressure].Status)
+			},
+		},
+		{
 			name: "when memory, load and the disks cannot be read each condition is false",
 			setup: func() {
 				mem := memoryMocks.NewMockProvider(s.mockCtrl)
