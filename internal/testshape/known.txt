@@ -96,7 +96,7 @@ message internal/config/defaultyaml_public_test.go 2
 message internal/config/doctables_public_test.go 6
 message internal/config/keys_public_test.go 4
 message internal/config/load_public_test.go 7
-message internal/config/selfsigned_public_test.go 9
+message internal/config/selfsigned_public_test.go 8
 message internal/config/spec_public_test.go 1
 message internal/config/tls_public_test.go 1
 message internal/config/ui_public_test.go 1

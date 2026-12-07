@@ -140,20 +140,15 @@ func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
 	})
 }
 
-func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
-	dir := s.T().TempDir()
-	cert, key := filepath.Join(dir, "nats.next.crt"), filepath.Join(dir, "nats.next.key")
-	s.Require().NoError(config.MakeSelfSigned(cert, key, 0o600))
-	pair, err := tls.LoadX509KeyPair(cert, key)
+func (s *SelfSignedPublicTestSuite) TestNewSelfSigned() {
+	cert, key, err := config.NewSelfSigned()
+	s.Require().NoError(err)
+	pair, err := tls.X509KeyPair(cert, key)
 	s.Require().NoError(err, "the certificate and key are a pair")
 	leaf, err := x509.ParseCertificate(pair.Certificate[0])
 	s.Require().NoError(err)
 	s.Contains(leaf.DNSNames, "localhost")
-
-	s.Error(
-		config.MakeSelfSigned(filepath.Join(cert, "x.crt"), filepath.Join(cert, "x.key"), 0o600),
-		"a directory that is a file",
-	)
+	name := "the self-signed certificate"
 
 	boom := errors.New("boom")
 	for _, tc := range []struct {
@@ -168,7 +163,7 @@ func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
 					func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error) { return nil, boom },
 					nil, nil)
 			},
-			wantErr: "make the key of " + cert + ": boom",
+			wantErr: "make the key of " + name + ": boom",
 		},
 		{
 			name: "when the certificate cannot be made, it is the error",
@@ -178,7 +173,7 @@ func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
 						return nil, boom
 					}, nil)
 			},
-			wantErr: "make " + cert + ": boom",
+			wantErr: "make " + name + ": boom",
 		},
 		{
 			name: "when the key cannot be encoded, it is the error",
@@ -186,13 +181,14 @@ func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
 				return config.SetSelfSignedFns(nil, nil,
 					func(any) ([]byte, error) { return nil, boom })
 			},
-			wantErr: "encode the key of " + cert + ": boom",
+			wantErr: "encode the key of " + name + ": boom",
 		},
 	} {
 		s.Run(tc.name, func() {
 			defer tc.set()()
 
-			s.EqualError(config.MakeSelfSigned(cert, key, 0o600), tc.wantErr)
+			_, _, err := config.NewSelfSigned()
+			s.EqualError(err, tc.wantErr)
 		})
 	}
 }
@@ -259,6 +255,14 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 			"api",
 		)
 		s.ErrorContains(err, "make the key directory")
+	})
+	s.Run("a key that cannot be made is the error", func() {
+		defer config.SetSelfSignedFns(
+			func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error) {
+				return nil, errors.New("no entropy")
+			}, nil, nil)()
+		_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
+		s.ErrorContains(err, "make the key of")
 	})
 	s.Run("a key that cannot be written is the error", func() {
 		config.SelfSignedWrite = func(string, []byte, os.FileMode) error { return errors.New("disk full") }

@@ -46,10 +46,24 @@ import (
 // certificate.
 var interval = 10 * time.Second
 
+// newSelfSigned makes the PEMs of the next certificate. Tests swap it.
+var newSelfSigned = config.NewSelfSigned
+
 // makeCert makes the next certificate, with the key in the mode that NATS
-// reads through its group. Tests swap it.
-var makeCert = func(certFile string, keyFile string) error {
-	return config.MakeSelfSigned(certFile, keyFile, config.NATSKeyMode)
+// reads through its group. The NATS user can write the directory of the
+// certificate, so it writes each file through no link. Tests swap it.
+var makeCert = func(ctx context.Context, certFile string, keyFile string) error {
+	cert, key, err := newSelfSigned()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(certFile)
+	if err := safefile.WriteFile(ctx, dir, filepath.Base(keyFile), key,
+		config.NATSKeyMode); err != nil {
+		return err
+	}
+
+	return safefile.WriteFile(ctx, dir, filepath.Base(certFile), cert, 0o644)
 }
 
 // Rotation rotates the NATS server's certificate.
@@ -205,7 +219,7 @@ func (r *Rotation) Start(
 			return Status{}, err
 		}
 		certFile, keyFile := NextFiles(r.cfg.Source)
-		if err := makeCert(certFile, keyFile); err != nil {
+		if err := makeCert(ctx, certFile, keyFile); err != nil {
 			return Status{}, fmt.Errorf("make the next certificate: %w", err)
 		}
 		next, err := readTLS(ctx, certFile)
@@ -385,12 +399,15 @@ func (r *Rotation) promote(
 			"the next certificate on the host is not the one of the record: %s, "+
 				"and the record has %s", pki.CertFingerprint(data), next)
 	}
-	if err := os.Rename(keyFile, r.cfg.Source.KeyFile); err != nil {
+	dir := filepath.Dir(r.cfg.Source.CertFile)
+	if err := safefile.Rename(ctx, dir, filepath.Base(keyFile),
+		filepath.Base(r.cfg.Source.KeyFile)); err != nil {
 		if !errors.Is(err, os.ErrNotExist) || !pairs(ctx, data, r.cfg.Source.KeyFile) {
 			return fmt.Errorf("switch to the next certificate: %w", err)
 		}
 	}
-	if err := os.Rename(certFile, r.cfg.Source.CertFile); err != nil {
+	if err := safefile.Rename(ctx, dir, filepath.Base(certFile),
+		filepath.Base(r.cfg.Source.CertFile)); err != nil {
 		return fmt.Errorf("switch to the next certificate: %w", err)
 	}
 

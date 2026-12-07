@@ -120,12 +120,33 @@ func (s *CertRotationPublicTestSuite) link(
 	s.Require().NoError(os.Symlink(secret, file))
 }
 
+// above makes the files of the source pass through a link above their
+// directory, as a different user that can write a directory of the path
+// could, and returns the source as it was.
+func (s *CertRotationPublicTestSuite) above() pki.CertSource {
+	old := s.src
+	dir, err := filepath.EvalSymlinks(s.T().TempDir())
+	s.Require().NoError(err)
+	// Each user can write it, so the link in it is not root's, also when
+	// the test runs as root.
+	s.Require().NoError(os.Chmod(dir, 0o777))
+	tls := filepath.Dir(s.src.CertFile)
+	link := filepath.Join(dir, "link")
+	s.Require().NoError(os.Symlink(filepath.Dir(tls), link))
+	through := filepath.Join(link, filepath.Base(tls))
+	s.src.CertFile = filepath.Join(through, filepath.Base(old.CertFile))
+	s.src.KeyFile = filepath.Join(through, filepath.Base(old.KeyFile))
+
+	return old
+}
+
 // makeNext makes the next certificate in its files, and returns it.
 func (s *CertRotationPublicTestSuite) makeNext() []byte {
 	cert, key := certrotation.NextFiles(s.src)
-	s.Require().NoError(config.MakeSelfSigned(cert, key, config.NATSKeyMode))
-	data, err := os.ReadFile(cert)
+	data, keyData, err := config.NewSelfSigned()
 	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(key, keyData, config.NATSKeyMode))
+	s.Require().NoError(os.WriteFile(cert, data, 0o644))
 
 	return data
 }
@@ -276,7 +297,7 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		s.NotEmpty(got.Next)
 	})
 	s.Run("when the next certificate does not read, it is an error", func() {
-		old := certrotation.SetMakeCert(func(string, string) error { return nil })
+		old := certrotation.SetMakeCert(func(context.Context, string, string) error { return nil })
 		defer func() { certrotation.SetMakeCert(old) }()
 		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
 			Return(nil, jetstream.ErrKeyNotFound)
@@ -298,7 +319,7 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		s.ErrorContains(err, "not a link")
 	})
 	s.Run("when the next certificate is a link, it does not read the file of the link", func() {
-		old := certrotation.SetMakeCert(func(cert string, _ string) error {
+		old := certrotation.SetMakeCert(func(_ context.Context, cert string, _ string) error {
 			s.link(cert)
 
 			return nil
@@ -310,8 +331,37 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		s.ErrorContains(err, "read the next certificate")
 		s.ErrorContains(err, "not a link")
 	})
+	s.Run("when a directory above the certificate is a link, it makes nothing", func() {
+		old := s.above()
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		_, err := s.rotation(true).Start(context.Background())
+		s.ErrorContains(err, "not a link")
+		next, _ := certrotation.NextFiles(old)
+		_, serr := os.Lstat(next)
+		s.ErrorIs(serr, os.ErrNotExist)
+	})
+	s.Run("when the PEMs of the next certificate are not made, it is an error", func() {
+		defer certrotation.SetNewSelfSigned(func() ([]byte, []byte, error) {
+			return nil, nil, errBoom
+		})()
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		_, err := s.rotation(true).Start(context.Background())
+		s.ErrorIs(err, errBoom)
+	})
+	s.Run("when the next key does not write, it is an error", func() {
+		_, key := certrotation.NextFiles(s.src)
+		s.Require().NoError(os.MkdirAll(filepath.Join(key, "busy"), 0o700))
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		_, err := s.rotation(true).Start(context.Background())
+		s.ErrorContains(err, "make the next certificate")
+	})
 	s.Run("when the next certificate is not made, it is an error", func() {
-		old := certrotation.SetMakeCert(func(string, string) error { return errBoom })
+		old := certrotation.SetMakeCert(
+			func(context.Context, string, string) error { return errBoom },
+		)
 		defer func() { certrotation.SetMakeCert(old) }()
 		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
 			Return(nil, jetstream.ErrKeyNotFound)
@@ -481,6 +531,16 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		s.link(cert)
 		_, err := s.rotation(false).Step(context.Background())
 		s.ErrorContains(err, "not a link")
+	})
+	s.Run("when a directory above the certificate is a link, it does not switch", func() {
+		next := s.makeNext()
+		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+		old := s.above()
+		_, err := s.rotation(false).Step(context.Background())
+		s.ErrorContains(err, "not a link")
+		cert, _ := certrotation.NextFiles(old)
+		_, serr := os.Lstat(cert)
+		s.NoError(serr)
 	})
 	s.Run("when the next key is gone and the key in place is a link, it is an error", func() {
 		next := s.makeNext()
