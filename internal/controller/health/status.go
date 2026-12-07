@@ -22,6 +22,7 @@ package health
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -114,7 +115,11 @@ func (h *Health) populateMetricsWithCache(
 		return
 	}
 
-	h.populateMetrics(ctx, resp)
+	// A registry read that failed is not cached, so the next request
+	// reads the bucket again.
+	if !h.populateMetrics(ctx, resp) {
+		return
+	}
 
 	h.metricsCacheMu.Lock()
 	h.metricsCache = &cachedMetrics{
@@ -155,10 +160,13 @@ func check(
 
 // populateMetrics enriches the response with system metrics. All calls
 // run concurrently with per-metric timeouts. If one fails, log and skip.
+// complete is false when the registry read failed, or left out an entry,
+// so the caller does not cache the response.
 func (h *Health) populateMetrics(
 	ctx context.Context,
 	resp *api.StatusResponse,
-) {
+) (complete bool) {
+	registryRead := false
 	var (
 		mu               sync.Mutex
 		wg               sync.WaitGroup
@@ -255,12 +263,20 @@ func (h *Health) populateMetrics(
 
 	collect(func(fnCtx context.Context) {
 		entries, err := h.Metrics.GetComponentRegistry(fnCtx)
-		if err != nil {
+		var skipped *SkippedEntriesError
+		switch {
+		case errors.As(err, &skipped):
+			for _, key := range slices.Sorted(maps.Keys(skipped.Keys)) {
+				h.logger.Warn("left a registry entry out of status",
+					slog.String("key", key), slog.Any("error", skipped.Keys[key]))
+			}
+		case err != nil:
 			h.logger.Warn("failed to get component registry for status", slog.Any("error", err))
 			return
 		}
 		mu.Lock()
 		componentEntries = entries
+		registryRead = skipped == nil
 		mu.Unlock()
 	})
 
@@ -363,4 +379,6 @@ func (h *Health) populateMetrics(
 			resp.Registry = append(resp.Registry, entry)
 		}
 	}
+
+	return registryRead
 }
