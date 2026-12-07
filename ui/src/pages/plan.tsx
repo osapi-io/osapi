@@ -33,6 +33,19 @@ import {
   type PlanStep,
 } from "@/lib/plan";
 import { traceIdOf } from "@/lib/trace";
+import { followPending, hasPending, withPending } from "@/lib/outcome";
+import { getJobByID } from "@/sdk/gen/job-management-api-job-operations/job-management-api-job-operations";
+import type { JobDetailResponse } from "@/sdk/gen/schemas";
+
+/** How often a pending host's job is read, and how many times: 15 minutes. */
+const pendingPollMs = 3000;
+const pendingPolls = 300;
+
+/** fetchJob is the job, or none when the controller does not answer 200. */
+async function fetchJob(id: string): Promise<JobDetailResponse | undefined> {
+  const res = await getJobByID(id);
+  return res.status === 200 ? (res.data as JobDetailResponse) : undefined;
+}
 import { runController } from "@/lib/run-controller";
 
 /**
@@ -53,6 +66,7 @@ export function Plan() {
     setWith,
     setTarget,
     setOutcome,
+    settleResult,
     resetSteps,
     clearSteps,
   } = usePlan();
@@ -75,7 +89,7 @@ export function Plan() {
   const hasRun = steps.some(
     (s) => s.outcome === "done" || s.outcome === "error",
   );
-  const summary = runSummary(steps, outcomes);
+  const summary = runSummary(steps, withPending(outcomes));
 
   const check = useMemo(
     () => preflight(steps, stepDef, (p) => allowed(p), agents, hostFamilies),
@@ -123,6 +137,17 @@ export function Plan() {
           ? await runMethod(def.method, step.target, step.with)
           : await runController(step);
         setOutcome(step.id, "done", result.data, undefined, traceIdOf(result));
+        // A pending host waits for the confirm of the controller. The row
+        // follows its job to the final state, and the run goes on.
+        if (hasPending(result.data)) {
+          void followPending(
+            result.data,
+            fetchJob,
+            (from, to) => settleResult(step.id, from, to),
+            () => new Promise((r) => setTimeout(r, pendingPollMs)),
+            pendingPolls,
+          );
+        }
       } catch (err) {
         setOutcome(
           step.id,
@@ -136,7 +161,7 @@ export function Plan() {
     }
     setFocusedId(null);
     setRunning(false);
-  }, [steps, stepDef, setOutcome, scrollTo, scrollToResult]);
+  }, [steps, stepDef, setOutcome, settleResult, scrollTo, scrollToResult]);
 
   usePlanCommands({
     canRun,

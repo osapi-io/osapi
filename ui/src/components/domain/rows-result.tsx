@@ -11,6 +11,7 @@ import { useListSearch } from "@/hooks/use-list-search";
 import { matches } from "@/lib/result-format";
 import { formatCell, countOf, rowText } from "@/lib/result-format";
 import { RowStatus } from "@/sdk/gen/schemas";
+import { Text } from "@/components/ui/text";
 
 /** The fields of an object or a list item, as label and value pairs. */
 export function Pairs({
@@ -101,9 +102,12 @@ export function GenericRowsResult({
           matches(search, ...rowText(shown, r)),
         );
         if (search && visible.length === 0 && !host.error) return null;
-        // A skipped or timed-out host carries an error, but it did not fail.
+        // A skipped, timed-out or pending host carries an error, but it did
+        // not fail. A pending host waits for the confirm of the controller.
         const status: RowStatus =
-          host.status === RowStatus.skipped || host.status === RowStatus.timeout
+          host.status === RowStatus.skipped ||
+          host.status === RowStatus.timeout ||
+          host.status === RowStatus.pending
             ? host.status
             : host.status === RowStatus.failed || host.error
               ? RowStatus.failed
@@ -127,8 +131,15 @@ export function GenericRowsResult({
                     : countOf(def, host.rows)
               }
             />
-            {host.error && status !== RowStatus.skipped && (
-              <HostError>{host.error}</HostError>
+            {host.error &&
+              status !== RowStatus.skipped &&
+              status !== RowStatus.pending && (
+                <HostError>{host.error}</HostError>
+              )}
+            {host.error && status === RowStatus.pending && (
+              <Text variant="muted" as="p" className="px-4 pb-2">
+                {host.error}
+              </Text>
             )}
             {visible.map((r) => (
               <div

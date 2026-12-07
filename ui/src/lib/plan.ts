@@ -125,6 +125,7 @@ export type PlanAction =
       error?: string;
       traceId?: string;
     }
+  | { type: "settle"; id: string; from: unknown; result: unknown }
   | { type: "reset" }
   | { type: "clear" };
 
@@ -173,6 +174,13 @@ export function planReducer(steps: PlanStep[], action: PlanAction): PlanStep[] {
               error: action.error,
               traceId: action.traceId,
             }
+          : s,
+      );
+    case "settle":
+      // A result that a later run or a reset replaced stays as it is.
+      return steps.map((s) =>
+        s.id === action.id && s.result === action.from
+          ? { ...s, result: action.result }
           : s,
       );
     case "reset":

@@ -17,6 +17,12 @@ export interface PlanState {
     error?: string,
     traceId?: string,
   ) => void;
+  /**
+   * Replaces the result of a step with a later state of its job, when the
+   * step still has the result from: a pending host that the controller
+   * confirmed or the rescue rolled back.
+   */
+  settleResult: (id: string, from: unknown, result: unknown) => void;
   /** Clears the outcome of each step, so the plan can run again. */
   resetSteps: () => void;
   clearSteps: () => void;

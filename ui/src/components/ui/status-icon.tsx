@@ -19,5 +19,8 @@ export function StatusIcon({ status, className }: StatusIconProps) {
     // the operation ran.
     case RowStatus.timeout:
       return <Clock className={`${size} text-status-error`} />;
+    // The change waits for the confirm of the controller: not a failure.
+    case RowStatus.pending:
+      return <Clock className={`${size} text-status-pending`} />;
   }
 }
