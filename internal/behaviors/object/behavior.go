@@ -67,6 +67,6 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Stored("motd.tmpl", "Welcome to {{ .Hostname }}\n", types.ContentTemplate),
 		).
 		Fails("An object the store does not have", GetInput{Name: "nosuch"}, "not found").
-		Fails("No name", GetInput{}, "Name").
-		Fails("A name over 255 characters", GetInput{Name: strings.Repeat("a", 256)}, "Name"),
+		Fails("No name", GetInput{}, "name").
+		Fails("A name over 255 characters", GetInput{Name: strings.Repeat("a", 256)}, "name"),
 ))

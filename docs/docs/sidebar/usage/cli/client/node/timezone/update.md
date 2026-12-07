@@ -117,7 +117,7 @@ The command fails in these cases:
 | -------------------------------- | ---------------------------------------------- | ------------------------- |
 | A name that is not a timezone    | `--timezone ../../etc/passwd`                  | not a valid timezone name |
 | A name that starts with a dash   | `--timezone -UTC`                              | not a valid timezone name |
-| A name longer than 32 characters | `--timezone aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | timezone                  |
+| A name longer than 32 characters | `--timezone aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | not a valid timezone name |
 
 ## Permission
 

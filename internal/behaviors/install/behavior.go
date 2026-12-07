@@ -85,7 +85,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{"service", "start", "agent", true},
 				{"sysctl", "create", pingRange, false},
 			}}, exampleHost...).
-		Fails("No component", GetInput{Binary: "/usr/local/bin/osapi"}, "Components").
+		Fails("No component", GetInput{Binary: "/usr/local/bin/osapi"}, "components").
 		Fails("An empty list of components", GetInput{
 			Components: []Component{}, Binary: "/usr/local/bin/osapi",
 		}, "min").
@@ -113,7 +113,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"refuses a join string when the host has the config of the agent. It restarts a "+
 			"service whose unit or config changed, each one when the binary changed, and "+
 			"each one with restart.").
-		Fails("No component", UpdateInput{Binary: "/usr/local/bin/osapi"}, "Components").
+		Fails("No component", UpdateInput{Binary: "/usr/local/bin/osapi"}, "components").
 		Fails("An empty list of components", UpdateInput{
 			Components: []Component{}, Binary: "/usr/local/bin/osapi",
 		}, "min").
@@ -164,7 +164,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{"directory", "delete", "/var/lib/osapi/privileged", false},
 				{"directory", "delete", "/etc/osapi/privileged", false},
 			}}, exampleHost...).
-		Fails("No component", DeleteInput{}, "Components").
+		Fails("No component", DeleteInput{}, "components").
 		Fails("An empty list of components", DeleteInput{Components: []Component{}}, "min").
 		Fails("A component that is not one", DeleteInput{Components: []Component{"web"}},
 			"enum"),
