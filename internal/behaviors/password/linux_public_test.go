@@ -42,32 +42,6 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }
 
-func (s *LinuxPublicTestSuite) TestCheckHash() {
-	tests := []struct {
-		name    string
-		hash    string
-		wantErr bool
-	}{
-		{name: "when the hash is a crypt hash", hash: "$6$salt$hash"},
-		{name: "when the hash is plain text", hash: "plain", wantErr: true},
-		{name: "when the hash has a colon", hash: "$6$a:b", wantErr: true},
-		{name: "when the hash has a line break", hash: "$6$a\nb", wantErr: true},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			err := password.CheckHash(tc.hash)
-
-			if tc.wantErr {
-				s.ErrorContains(err, "not a crypt hash")
-
-				return
-			}
-			s.NoError(err)
-		})
-	}
-}
-
 func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {

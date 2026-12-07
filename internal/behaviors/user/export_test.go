@@ -20,12 +20,6 @@
 
 package user
 
-// IgnoreNotFound is ignoreNotFound, for its test.
-var IgnoreNotFound = ignoreNotFound
-
-// SameGroups is sameGroups, for its test.
-var SameGroups = sameGroups
-
 // HashCreate is create's controller step, for its test.
 var HashCreate = hashCreate
 

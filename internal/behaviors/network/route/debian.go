@@ -201,7 +201,7 @@ func (d *debian) write(
 		return false, fmt.Errorf(
 			"interface %q is in netplan definition %q, a match that also takes %s: "+
 				"give the interface a definition of its own first",
-			name, iface.ID, others(iface.Matches, name),
+			name, iface.ID, iface.Others(name),
 		)
 	}
 	result, err := behavior.Call(
@@ -217,25 +217,6 @@ func (d *debian) write(
 	)
 
 	return result.Changed, err
-}
-
-// others is the interfaces of names but name, or what the match takes when
-// names has no other.
-func others(
-	names []string,
-	name string,
-) string {
-	out := []string{}
-	for _, n := range names {
-		if n != name {
-			out = append(out, n)
-		}
-	}
-	if len(out) == 0 {
-		return "any interface it matches later"
-	}
-
-	return strings.Join(out, ", ")
 }
 
 // render is the netplan config of an interface's routes, under id, its

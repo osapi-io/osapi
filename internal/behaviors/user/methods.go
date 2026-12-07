@@ -23,7 +23,7 @@ package user
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/password"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 // List reads the users of the host.
@@ -78,7 +78,7 @@ func Delete(
 }
 
 // hashFn hashes a password; a test swaps it to make the hash fail.
-var hashFn = password.Hash
+var hashFn = passwordhash.Hash
 
 // hashCreate is create's controller step: the password becomes its hash,
 // so the job has no plain password.

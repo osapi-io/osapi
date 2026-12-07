@@ -169,7 +169,7 @@ func (d *debian) write(
 		return false, fmt.Errorf(
 			"interface %q is in netplan definition %q, a match that also takes %s: "+
 				"give the interface a definition of its own first",
-			in.Name, iface.ID, others(iface.Matches, in.Name),
+			in.Name, iface.ID, iface.Others(in.Name),
 		)
 	}
 	section := iface.Section
@@ -194,25 +194,6 @@ func (d *debian) write(
 	}
 
 	return result.Changed, err
-}
-
-// others is the interfaces of names but name, or what the match takes
-// when names has no other.
-func others(
-	names []string,
-	name string,
-) string {
-	out := []string{}
-	for _, n := range names {
-		if n != name {
-			out = append(out, n)
-		}
-	}
-	if len(out) == 0 {
-		return "any interface it matches later"
-	}
-
-	return strings.Join(out, ", ")
 }
 
 // yaml is the netplan config of an interface, under id, its netplan

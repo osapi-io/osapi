@@ -23,12 +23,12 @@ package user
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 )
 
 // defaultHome is the directory under which useradd makes the home of a user
@@ -65,7 +65,7 @@ func (l *linux) Create(
 		return false, err
 	}
 	if in.PasswordHash != "" {
-		if err := checkHash(in.PasswordHash); err != nil {
+		if err := passwordhash.Check(in.PasswordHash); err != nil {
 			return false, err
 		}
 	}
@@ -110,7 +110,7 @@ func (l *linux) Update(
 	if in.Home != "" && in.Home != u.Home {
 		change.Home = in.Home
 	}
-	if len(in.Groups) > 0 && !sameGroups(u.Groups, in.Groups) {
+	if len(in.Groups) > 0 && !group.SameMembers(u.Groups, in.Groups) {
 		change.Groups = in.Groups
 	}
 	switch {
@@ -142,7 +142,7 @@ func (l *linux) Delete(
 	name string,
 ) (bool, error) {
 	if _, err := l.Get(ctx, name); err != nil {
-		return false, ignoreNotFound(err)
+		return false, behavior.IgnoreNotFound(err)
 	}
 	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "remove",
 		RemoveInput{Name: name}); err != nil {
@@ -150,40 +150,4 @@ func (l *linux) Delete(
 	}
 
 	return true, nil
-}
-
-// checkHash refuses a hash that is not a crypt hash, or that would break
-// the line that chpasswd reads.
-func checkHash(
-	hash string,
-) error {
-	if !strings.HasPrefix(hash, "$") || strings.ContainsAny(hash, ":\r\n") {
-		return errors.New("the password hash is not a crypt hash")
-	}
-
-	return nil
-}
-
-// sameGroups reports whether a and b have the same groups, in any order.
-func sameGroups(
-	a []string,
-	b []string,
-) bool {
-	x, y := slices.Clone(a), slices.Clone(b)
-	slices.Sort(x)
-	slices.Sort(y)
-
-	return slices.Equal(slices.Compact(x), slices.Compact(y))
-}
-
-// ignoreNotFound is err, or nil when it says the user is not found: a
-// delete of a user the host does not have changes nothing.
-func ignoreNotFound(
-	err error,
-) error {
-	if errors.Is(err, behavior.ErrNotFound) {
-		return nil
-	}
-
-	return err
 }
