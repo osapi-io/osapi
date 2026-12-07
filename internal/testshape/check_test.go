@@ -71,6 +71,9 @@ type PSuite struct{ suite.Suite }
 
 `
 
+// msg is the finding of a custom assertion message.
+const msg = "a custom assertion message: remove it, the name of the test or of its row tells what failed"
+
 const end = "\nSee Test file conventions in CONTRIBUTING.md. A file states an exception " +
 	"with //testshape:allow <rule> <reason>.\n"
 
@@ -171,6 +174,46 @@ func helper(t *PSuite) {
 				"p/p_test.go:32: a custom assertion message: remove it, the name of the test or of its row tells what failed" + end,
 		},
 		{
+			name: "a message through a var, a field or an assertion of HTTP fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `type helper struct {
+	r *req.Assertions
+	a any
+}
+
+func (s *PSuite) SetupTest() {
+	s.held = s.Require()
+}
+
+func (s *PSuite) TestGet() {
+	var r = s.Require()
+	r.True(false, "one")
+	var q *req.Assertions
+	q.True(false, "two")
+	var n, m = 1, 2
+	_, _ = n, m
+	h := helper{r: s.Require(), a: 1}
+	h.r.Nil(s, "three")
+	s.held.Nil(s, "four")
+	s.IsNotType(1, 2, "five")
+	s.HTTPSuccess(nil, "GET", "/", nil, "six")
+	h.a.Equal(1, 2, 3)
+	var t assert.Other
+	_ = t
+	helper{1: s.Require()}.r.Nil(s)
+}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:24: " + msg + "\n" +
+				"p/p_test.go:26: " + msg + "\n" +
+				"p/p_test.go:30: " + msg + "\n" +
+				"p/p_test.go:31: " + msg + "\n" +
+				"p/p_test.go:32: " + msg + "\n" +
+				"p/p_test.go:33: " + msg + end,
+		},
+		{
 			name: "an exception with a rule and a reason covers its function or its file",
 			files: map[string]string{
 				"p/p.go": prod,
@@ -232,9 +275,44 @@ func (s *PSuite) TestGetWithALabel() {}
 			},
 			list:     "message p/p_test.go 2\nmethod p/p_test.go TestGetWithALabel\n",
 			wantCode: 1,
-			wantOut: "known.txt has 2 custom messages in p/p_test.go, and the file has 1: change the count\n" +
-				"known.txt has the method p/p_test.go TestGetWithALabel, and it is not a second " +
-				"test method: remove the line" + end,
+			wantOut: "known.txt has the method p/p_test.go TestGetWithALabel, and it is not a second " +
+				"test method: remove the line\n" +
+				"p/p_test.go has 1 custom messages, and known.txt holds 2: lower the count to 1" + end,
+		},
+		{
+			name: "a file with more messages than the known list holds fails, and one with none fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+	s.Equal(1, 2, "two")
+}
+`,
+				"p/q_test.go": head + `func (s *PSuite) TestPut() {}
+`,
+			},
+			list:     "message p/p_test.go 1\nmessage p/q_test.go 3\n",
+			wantCode: 1,
+			wantOut: "p/p_test.go has 2 custom messages, and known.txt holds 1: " +
+				"remove the message that you added\n" +
+				"p/q_test.go has no custom message, and known.txt holds 3: remove its line" + end,
+		},
+		{
+			name: "an exception for the whole file after the package clause warns, and passes",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+}
+
+//testshape:allow message a blank line cut it off its function
+
+func (s *PSuite) TestPut() {}
+`,
+			},
+			wantOut: "warning: p/p_test.go:17: the exception covers the whole file: to cover one " +
+				"function, put it in the doc of the function, with no blank line; to cover the " +
+				"file, put it before the package clause\n",
 		},
 		{
 			name:     "a line of the known list with no three fields fails",
