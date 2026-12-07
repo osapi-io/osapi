@@ -79,9 +79,21 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 		name         string
 		vfs          func() avfs.VFS
 		prep         func(vfs avfs.VFS)
+		collect      func(context.Context, source.Sources) (any, error)
 		in           directory.MakeInput
 		validateFunc func(vfs avfs.VFS, changed bool, err error)
 	}{
+		{
+			name: "when the accounts cannot be read, it is an error",
+			vfs:  func() avfs.VFS { return memfs.New() },
+			collect: func(context.Context, source.Sources) (any, error) {
+				return nil, errors.New("no /etc/passwd")
+			},
+			in: directory.MakeInput{Path: dir, Mode: 0o755, Owner: "app"},
+			validateFunc: func(_ avfs.VFS, _ bool, err error) {
+				s.ErrorIs(err, directory.ErrNoAccount)
+			},
+		},
 		{
 			name: "when the owner and the group change, it sets them",
 			vfs:  func() avfs.VFS { return memfs.New() },
@@ -144,6 +156,9 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.collect != nil {
+				defer directory.SetCollectUsers(tc.collect)()
+			}
 			vfs := tc.vfs()
 			h := s.hostOf(vfs)
 			if tc.prep != nil {
@@ -153,34 +168,6 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 			out, err := directory.MakeStep(context.Background(), h, tc.in)
 
 			tc.validateFunc(vfs, out.Changed, err)
-		})
-	}
-}
-
-func (s *StepsPublicTestSuite) TestMakeStepAccounts() {
-	tests := []struct {
-		name    string
-		collect func(context.Context, source.Sources) (any, error)
-		wantErr error
-	}{
-		{
-			name: "when the accounts cannot be read, it is an error",
-			collect: func(context.Context, source.Sources) (any, error) {
-				return nil, errors.New("no /etc/passwd")
-			},
-			wantErr: directory.ErrNoAccount,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			defer directory.SetCollectUsers(tc.collect)()
-			h := s.hostOf(memfs.New())
-
-			_, err := directory.MakeStep(context.Background(), h,
-				directory.MakeInput{Path: dir, Mode: 0o755, Owner: "app"})
-
-			s.ErrorIs(err, tc.wantErr)
 		})
 	}
 }
@@ -208,7 +195,8 @@ func (s *StepsPublicTestSuite) TestRemoveStep() {
 				_, err = vfs.Lstat(dir)
 				s.ErrorIs(err, fs.ErrNotExist)
 				_, err = vfs.Lstat("/etc/passwd")
-				s.NoError(err, "the link is removed, not the file that it names")
+				// The link is removed, not the file that it names.
+				s.NoError(err)
 			},
 		},
 		{
