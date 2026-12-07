@@ -108,7 +108,8 @@ func VerifyRegistration(
 	reg *AgentRegistration,
 	pubKey ed25519.PublicKey,
 ) bool {
-	if reg == nil || len(reg.Signature) == 0 || len(pubKey) == 0 {
+	// ed25519.Verify panics on a key of the wrong size.
+	if reg == nil || len(reg.Signature) == 0 || len(pubKey) != ed25519.PublicKeySize {
 		return false
 	}
 

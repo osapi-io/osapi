@@ -83,6 +83,11 @@ func unwrapSignedEnvelope(
 	if len(pubKey) == 0 {
 		return nil, ErrNoSigner
 	}
+	// ed25519.Verify panics on a key of the wrong size.
+	if len(pubKey) != ed25519.PublicKeySize {
+		return nil, fmt.Errorf("the signer's key is %d bytes, expected %d",
+			len(pubKey), ed25519.PublicKeySize)
+	}
 	if !ed25519.Verify(pubKey, envelope.Payload, envelope.Signature) {
 		return nil, fmt.Errorf("invalid signature on signed envelope")
 	}
