@@ -138,6 +138,14 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 							calls = append(calls, g)
 						}
 					}
+					for _, g := range calls {
+						on, before := methodFor(b, g.Input)
+						s.Require().NotNil(before, "no method takes %T", g.Input)
+						if !on.RunsOnHost(before, s.platform()) {
+							s.T().Skipf("makes its item with %s %s, which does not run on %s: %s",
+								on.Name, before.Name, s.platform(), before.LimitReason)
+						}
+					}
 					if len(calls) > 0 {
 						if !writes {
 							s.T().

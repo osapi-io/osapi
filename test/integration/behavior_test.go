@@ -783,7 +783,8 @@ func (s *BehaviorSmokeSuite) deleteResults(
 		}
 		keep[name] = v
 	}
-	if len(keep) == 0 {
+	// A delete with no field, such as ntp's, removes the host's one item.
+	if len(keep) == 0 && del.In.NumField() > 0 {
 		return nil
 	}
 	key, err := json.Marshal(keep)
