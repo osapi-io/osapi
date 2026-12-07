@@ -233,63 +233,85 @@ func (s *SetupPublicTestSuite) TestSetup() {
 }
 
 func (s *SetupPublicTestSuite) TestTelemetry() {
-	s.Run("turns on telemetry with the meter provider of the component", func() {
-		mp := sdkmetric.NewMeterProvider()
+	mp := sdkmetric.NewMeterProvider()
 
-		opts := bus.Telemetry(&natsclient.Options{Name: "osapi"}, mp)
-		s.True(opts.Telemetry)
-		s.Same(mp, opts.MeterProvider)
-		s.Equal("osapi", opts.Name)
-	})
-
-	s.Run("with no meter provider leaves the global one", func() {
-		opts := bus.Telemetry(&natsclient.Options{}, nil)
-		s.True(opts.Telemetry)
-		s.Nil(opts.MeterProvider)
-	})
+	tests := []struct {
+		name         string
+		opts         *natsclient.Options
+		mp           *sdkmetric.MeterProvider
+		validateFunc func(opts *natsclient.Options)
+	}{
+		{
+			name: "when the component has a meter provider, it turns on telemetry with it",
+			opts: &natsclient.Options{Name: "osapi"},
+			mp:   mp,
+			validateFunc: func(opts *natsclient.Options) {
+				s.True(opts.Telemetry)
+				s.Same(mp, opts.MeterProvider)
+				s.Equal("osapi", opts.Name)
+			},
+		},
+		{
+			name: "when there is no meter provider, it leaves the global one",
+			opts: &natsclient.Options{},
+			validateFunc: func(opts *natsclient.Options) {
+				s.True(opts.Telemetry)
+				s.Nil(opts.MeterProvider)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(bus.Telemetry(tt.opts, tt.mp))
+		})
+	}
 }
 
 func (s *SetupPublicTestSuite) TestPrepare() {
-	s.Run("when the server runs makes the streams and buckets", func() {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		s.Require().NoError(err)
-		port := l.Addr().(*net.TCPAddr).Port
-		s.Require().NoError(l.Close())
+	tests := []struct {
+		name         string
+		serve        bool
+		validateFunc func(err error)
+	}{
+		{
+			name:  "when the server runs, it makes the streams and buckets",
+			serve: true,
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when nothing listens, it returns the error",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "connect to NATS: ")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			s.Require().NoError(err)
+			port := l.Addr().(*net.TCPAddr).Port
+			s.Require().NoError(l.Close())
+			if tt.serve {
+				ns, err := natsserver.NewServer(&natsserver.Options{
+					Host:      "127.0.0.1",
+					Port:      port,
+					JetStream: true,
+					StoreDir:  s.T().TempDir(),
+				})
+				s.Require().NoError(err)
+				ns.Start()
+				s.T().Cleanup(ns.Shutdown)
+				s.Require().True(ns.ReadyForConnections(5 * time.Second))
+			}
 
-		ns, err := natsserver.NewServer(&natsserver.Options{
-			Host:      "127.0.0.1",
-			Port:      port,
-			JetStream: true,
-			StoreDir:  s.T().TempDir(),
+			tt.validateFunc(bus.Prepare(context.Background(), slog.Default(), &natsclient.Options{
+				Host: "127.0.0.1",
+				Port: port,
+				Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+				Name: "test",
+			}, "test", fullNATS()))
 		})
-		s.Require().NoError(err)
-		ns.Start()
-		defer ns.Shutdown()
-		s.Require().True(ns.ReadyForConnections(5 * time.Second))
-
-		err = bus.Prepare(context.Background(), slog.Default(), &natsclient.Options{
-			Host: "127.0.0.1",
-			Port: port,
-			Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
-			Name: "test",
-		}, "test", fullNATS())
-
-		s.NoError(err)
-	})
-
-	s.Run("when nothing listens returns the error", func() {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		s.Require().NoError(err)
-		port := l.Addr().(*net.TCPAddr).Port
-		s.Require().NoError(l.Close())
-
-		err = bus.Prepare(context.Background(), slog.Default(), &natsclient.Options{
-			Host: "127.0.0.1",
-			Port: port,
-			Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
-			Name: "test",
-		}, "test", fullNATS())
-
-		s.ErrorContains(err, "connect to NATS: ")
-	})
+	}
 }

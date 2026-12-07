@@ -35,56 +35,124 @@ type JoinPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *JoinPublicTestSuite) TestSignVerify() {
+func (s *JoinPublicTestSuite) TestVerify() {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	r := pki.JoinRequest{
-		Token:         "osapi_jt_a.b",
-		MachineID:     "m1",
-		Hostname:      "web-01",
-		PublicKey:     pub,
-		EncryptionKey: "X1",
-	}
-	s.False(r.Verify(), "unsigned")
-
-	r.Sign(priv)
-	s.True(r.Verify())
-
-	changed := r
-	changed.Hostname = "web-02"
-	s.False(changed.Verify(), "a change to a field breaks the signature")
-
 	other, _, _ := ed25519.GenerateKey(rand.Reader)
-	swapped := r
-	swapped.PublicKey = other
-	s.False(swapped.Verify(), "another key does not verify it")
+	// signed is a request that priv signed, after change.
+	signed := func(change func(r *pki.JoinRequest)) func() pki.JoinRequest {
+		return func() pki.JoinRequest {
+			r := pki.JoinRequest{
+				Token:         "osapi_jt_a.b",
+				MachineID:     "m1",
+				Hostname:      "web-01",
+				PublicKey:     pub,
+				EncryptionKey: "X1",
+			}
+			change(&r)
+			r.Sign(priv)
 
-	short := r
-	short.PublicKey = pub[:10]
-	s.False(short.Verify(), "a key of the wrong size")
-
-	withUser := r
-	withUser.NATSUserKey = "UA1"
-	s.False(withUser.Verify(), "the user key is signed too")
-	withUser.Sign(priv)
-	s.True(withUser.Verify())
-	withUser.NATSUserKey = "UA2"
-	s.False(withUser.Verify(), "another user key breaks the signature")
-
-	// The bytes of a request with no user key end with the empty field of
-	// the user key, as each other request.
-	var noField bytes.Buffer
-	for _, f := range [][]byte{
-		[]byte("osapi-join-v1"), []byte(r.Token), []byte(r.MachineID),
-		[]byte(r.Hostname), r.PublicKey, []byte(r.EncryptionKey),
-	} {
-		noField.Write(f)
-		noField.WriteByte(0)
+			return r
+		}
 	}
-	old := r
-	old.Signature = ed25519.Sign(priv, noField.Bytes())
-	s.False(old.Verify())
-	old.Signature = ed25519.Sign(priv, append(noField.Bytes(), 0))
-	s.True(old.Verify())
+	none := func(*pki.JoinRequest) {}
+	// rawSigned is a request that priv signed over its fields and then
+	// tail, to check the bytes that a request with no user key signs.
+	rawSigned := func(tail []byte) func() pki.JoinRequest {
+		return func() pki.JoinRequest {
+			r := signed(none)()
+			var b bytes.Buffer
+			for _, f := range [][]byte{
+				[]byte("osapi-join-v1"), []byte(r.Token), []byte(r.MachineID),
+				[]byte(r.Hostname), r.PublicKey, []byte(r.EncryptionKey),
+			} {
+				b.Write(f)
+				b.WriteByte(0)
+			}
+			r.Signature = ed25519.Sign(priv, append(b.Bytes(), tail...))
+
+			return r
+		}
+	}
+
+	isTrue := func(got bool) { s.True(got) }
+	isFalse := func(got bool) { s.False(got) }
+
+	tests := []struct {
+		name    string
+		request func() pki.JoinRequest
+		// after changes the request after it is signed.
+		after        func(r *pki.JoinRequest)
+		validateFunc func(got bool)
+	}{
+		{
+			name: "when it is not signed, it does not verify",
+			request: func() pki.JoinRequest {
+				return pki.JoinRequest{Token: "osapi_jt_a.b", MachineID: "m1", PublicKey: pub}
+			},
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when it is signed, it verifies",
+			request:      signed(none),
+			validateFunc: isTrue,
+		},
+		{
+			name:         "when a field changes after the signature, it does not verify",
+			request:      signed(none),
+			after:        func(r *pki.JoinRequest) { r.Hostname = "web-02" },
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when it has another key, it does not verify",
+			request:      signed(none),
+			after:        func(r *pki.JoinRequest) { r.PublicKey = other },
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its key is of the wrong size, it does not verify",
+			request:      signed(none),
+			after:        func(r *pki.JoinRequest) { r.PublicKey = pub[:10] },
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when a user key is added after the signature, it does not verify",
+			request:      signed(none),
+			after:        func(r *pki.JoinRequest) { r.NATSUserKey = "UA1" },
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when the user key is signed, it verifies",
+			request:      signed(func(r *pki.JoinRequest) { r.NATSUserKey = "UA1" }),
+			validateFunc: isTrue,
+		},
+		{
+			name:         "when the user key changes after the signature, it does not verify",
+			request:      signed(func(r *pki.JoinRequest) { r.NATSUserKey = "UA1" }),
+			after:        func(r *pki.JoinRequest) { r.NATSUserKey = "UA2" },
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when it has no user key and its bytes end with no user key field, it does not verify",
+			request:      rawSigned(nil),
+			validateFunc: isFalse,
+		},
+		{
+			// The bytes of a request with no user key end with the empty
+			// field of the user key, as each other request.
+			name:         "when it has no user key and its bytes end with the empty user key field, it verifies",
+			request:      rawSigned([]byte{0}),
+			validateFunc: isTrue,
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			r := tt.request()
+			if tt.after != nil {
+				tt.after(&r)
+			}
+			tt.validateFunc(r.Verify())
+		})
+	}
 }
 
 func TestJoinPublicTestSuite(t *testing.T) {

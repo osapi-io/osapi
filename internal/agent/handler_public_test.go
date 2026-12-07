@@ -32,12 +32,20 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 	"k8s.io/utils/ptr"
 
@@ -307,6 +315,12 @@ func (s *HandlerPublicTestSuite) enrolled(
 
 func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	sealed := s.newSealedJobs()
+	// recorder has the spans of the row that traces, publish is the span
+	// that the controller opened when it published its job, and headers
+	// carry it to the agent.
+	recorder := tracetest.NewSpanRecorder()
+	var publish trace.Span
+	headers := nats.Header{}
 
 	tests := []struct {
 		name       string
@@ -1143,6 +1157,66 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
+			name: "when the job comes with a trace, job.process is a child of job.publish",
+			setupMocks: func() {
+				previous, previousProp := otel.GetTracerProvider(), otel.GetTextMapPropagator()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+				otel.SetTextMapPropagator(propagation.TraceContext{})
+				s.T().Cleanup(func() {
+					otel.SetTracerProvider(previous)
+					otel.SetTextMapPropagator(previousProp)
+				})
+				var pubCtx context.Context
+				pubCtx, publish = otel.Tracer("test").Start(context.Background(), "job.publish")
+				propagation.TraceContext{}.Inject(pubCtx, propagation.HeaderCarrier(headers))
+				publish.End()
+				agent.ExportIdentityAttrs(s.testAgent, "web-01", "abc123", nil)
+
+				s.expectNotAnswered("trace-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.trace-job").
+					Return(signedJob(`{
+					"id": "trace-job",
+					"operation": {"type": "network.ping.do", "data": {"address": "1.1.1.1"}}
+				}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			handle: func() error {
+				msg := newTestMsg(s.mockCtrl, "jobs.query.host.web-01", []byte("trace-job"))
+
+				return agent.ExportHandleJobMessage(
+					natsclient.MessageContext(context.Background(), headers),
+					s.testAgent,
+					msg,
+				)
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				var process sdktrace.ReadOnlySpan
+				for _, sp := range recorder.Ended() {
+					if sp.Name() == "job.process" {
+						process = sp
+					}
+				}
+				s.Require().NotNil(process)
+				s.Equal(publish.SpanContext().TraceID(), process.SpanContext().TraceID())
+				s.Equal(publish.SpanContext().SpanID(), process.Parent().SpanID())
+				got := attrs(process.Attributes())
+				s.Equal("web-01", got["osapi.agent.hostname"])
+				s.Equal("abc123", got["osapi.agent.machine_id"])
+				s.Equal("completed", got["job.status"])
+				s.Equal("ping.do", got["job.operation"])
+			},
+		},
+		{
 			name: "when a modify job runs it answers as completed",
 			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
 				return newTestMsg(ctrl, "jobs.modify.host.test-agent", []byte("modify-job-123"))
@@ -1704,9 +1778,12 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			name:         "when stopped no further InProgress calls are made",
 			inProgressFn: func() error { return nil },
 			validateFunc: func(calls *atomic.Int32) {
-				// stop() returned after the goroutine exited, so no call
-				// can come after this point.
+				// stop() waits until the keepalive goroutine exits: no call
+				// comes after it, in some intervals on the clock of the
+				// bubble.
 				afterStop := calls.Load()
+				time.Sleep(30 * time.Millisecond)
+				synctest.Wait()
 				s.Equal(afterStop, calls.Load())
 			},
 		},
@@ -1724,26 +1801,39 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			agent.SetInProgressInterval(5 * time.Millisecond)
 			defer agent.ResetInProgressInterval()
 
-			var calls atomic.Int32
-			first := make(chan struct{})
-			var once sync.Once
-			mockMsg := agentmocks.NewMockMsg(s.mockCtrl)
-			mockMsg.EXPECT().InProgress().DoAndReturn(func() error {
-				calls.Add(1)
-				once.Do(func() { close(first) })
+			// The bubble has its own clock: a wait moves it on at once,
+			// and synctest.Wait returns when the keepalive goroutine waits
+			// or has returned. Each channel that the row waits on is made
+			// in the bubble.
+			synctest.Test(s.T(), func(*testing.T) {
+				var calls atomic.Int32
+				first := make(chan struct{})
+				var once sync.Once
+				mockMsg := agentmocks.NewMockMsg(s.mockCtrl)
+				mockMsg.EXPECT().InProgress().DoAndReturn(func() error {
+					calls.Add(1)
+					once.Do(func() { close(first) })
 
-				return tt.inProgressFn()
-			}).AnyTimes()
+					return tt.inProgressFn()
+				}).AnyTimes()
 
-			stop := agent.ExportStartInProgressKeepAlive(context.Background(), s.testAgent, mockMsg)
-			select {
-			case <-first:
-			case <-time.After(5 * time.Second):
-				s.Fail("the keepalive made no InProgress call")
-			}
-			stop()
+				stop := agent.ExportStartInProgressKeepAlive(
+					context.Background(),
+					s.testAgent,
+					mockMsg,
+				)
+				select {
+				case <-first:
+				case <-time.After(5 * time.Second):
+					s.Fail("the keepalive made no InProgress call")
+				}
+				// The stop comes at a tick: the keepalive can take the tick
+				// or the stop, and stop() must wait until it returns.
+				time.Sleep(5 * time.Millisecond)
+				stop()
 
-			tt.validateFunc(&calls)
+				tt.validateFunc(&calls)
+			})
 		})
 	}
 }

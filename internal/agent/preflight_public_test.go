@@ -31,6 +31,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -46,7 +48,7 @@ type PreflightPublicTestSuite struct {
 	mockCtrl    *gomock.Controller
 	mockExecMgr *execmocks.MockManager
 	logger      *slog.Logger
-	tmpDir      string
+	appFs       avfs.VFS
 }
 
 func TestPreflightPublicTestSuite(
@@ -57,10 +59,10 @@ func TestPreflightPublicTestSuite(
 
 func (s *PreflightPublicTestSuite) SetupTest() {
 	s.logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
-	s.tmpDir = s.T().TempDir()
 }
 
 func (s *PreflightPublicTestSuite) SetupSubTest() {
+	s.appFs = memfs.New()
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockExecMgr = execmocks.NewMockManager(s.mockCtrl)
 }
@@ -69,6 +71,7 @@ func (s *PreflightPublicTestSuite) TearDownSubTest() {
 	s.mockCtrl.Finish()
 	agent.ResetPreflight()
 	agent.ResetProcessGroups()
+	agent.ResetGetgroups()
 	agent.ResetLookPath()
 	behavior.Reset()
 }
@@ -212,13 +215,12 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			if platform == "" {
 				platform = "debian"
 			}
-			statusPath := s.tmpDir + "/status"
-			if tc.noStatus {
-				statusPath = s.tmpDir + "/none"
-			} else {
-				s.Require().NoError(os.WriteFile(statusPath, []byte(tc.status), 0o600))
+			if !tc.noStatus {
+				s.Require().NoError(s.appFs.MkdirAll("/proc/self", 0o755))
+				s.Require().
+					NoError(s.appFs.WriteFile("/proc/self/status", []byte(tc.status), 0o600))
 			}
-			agent.SetPreflightHost(statusPath,
+			agent.SetPreflightHost(
 				func() (*user.User, error) {
 					if tc.userErr != nil {
 						return nil, tc.userErr
@@ -243,6 +245,7 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 
 			results, ok := agent.RunPreflight(
 				context.Background(),
+				s.appFs,
 				broker,
 				platform,
 			)
@@ -301,7 +304,6 @@ func (s *PreflightPublicTestSuite) TestDefaultProcessGroups() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			agent.SetGetgroups(tc.getgroups)
-			defer agent.ResetGetgroups()
 
 			groups, err := agent.ExportDefaultProcessGroups()
 

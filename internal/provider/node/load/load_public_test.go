@@ -41,17 +41,49 @@ func TestLoadPublicTestSuite(
 }
 
 func (s *LoadPublicTestSuite) TestGetAverageStats() {
-	g := &load.Gohai{Sources: gohaitest.Linux(s.T(), map[string]string{
-		"/proc/loadavg": "1.00 0.50 0.25 1/100 1234\n",
-	}, nil)}
-	got, err := g.GetAverageStats(context.Background())
-	s.Require().NoError(err)
-	s.Equal(&load.Result{Load1: 1, Load5: 0.5, Load15: 0.25}, got)
+	tests := []struct {
+		name         string
+		files        map[string]string
+		validateFunc func(got *load.Result, err error)
+	}{
+		{
+			name:  "when /proc/loadavg has the averages, it returns them",
+			files: map[string]string{"/proc/loadavg": "1.00 0.50 0.25 1/100 1234\n"},
+			validateFunc: func(got *load.Result, err error) {
+				s.Require().NoError(err)
+				s.Equal(&load.Result{Load1: 1, Load5: 0.5, Load15: 0.25}, got)
+			},
+		},
+		{
+			name: "when the host has no averages, it returns the error",
+			validateFunc: func(_ *load.Result, err error) {
+				s.ErrorContains(err, "get load")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			g := &load.Gohai{Sources: gohaitest.Linux(s.T(), tt.files, nil)}
+			tt.validateFunc(g.GetAverageStats(context.Background()))
+		})
+	}
+}
 
-	_, err = (&load.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetAverageStats(
-		context.Background(),
-	)
-	s.ErrorContains(err, "get load")
-
-	s.NotNil(load.New())
+func (s *LoadPublicTestSuite) TestNew() {
+	tests := []struct {
+		name         string
+		validateFunc func(got *load.Gohai)
+	}{
+		{
+			name: "when it is made, it returns a provider",
+			validateFunc: func(got *load.Gohai) {
+				s.NotNil(got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(load.New())
+		})
+	}
 }

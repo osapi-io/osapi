@@ -42,29 +42,69 @@ func TestDiskPublicTestSuite(
 
 func (s *DiskPublicTestSuite) TestGetLocalUsageStats() {
 	const dfHead = "Filesystem 1024-blocks Used Available Capacity Mounted on\n"
-	g := &disk.Gohai{Sources: gohaitest.Linux(s.T(), map[string]string{
-		"/proc/mounts": "/dev/sda1 / ext4 rw 0 0\n" +
-			"tmpfs /run tmpfs rw 0 0\n" +
-			"/dev/sdb1 /data xfs rw 0 0\n" +
-			"server:/export /mnt/nfs nfs rw 0 0\n",
-	}, map[string]string{
-		// gohai runs one df for the local mounts and one for each network
-		// mount, so a hung network mount cannot stall the local sizes.
-		"df -akP -- / /run /data": dfHead +
-			"/dev/sda1 100 40 60 40% /\n" +
-			"tmpfs 10 1 9 10% /run\n",
-		"df -akP -- /mnt/nfs": dfHead +
-			"server:/export 1000 1 999 1% /mnt/nfs\n",
-	})}
-	got, err := g.GetLocalUsageStats(context.Background())
-	s.Require().NoError(err)
-	s.Equal([]disk.Result{{Name: "/", Total: 100 * 1024, Used: 40 * 1024, Free: 60 * 1024}}, got,
-		"tmpfs and nfs are not local; /data has no sizes")
+	tests := []struct {
+		name         string
+		files        map[string]string
+		commands     map[string]string
+		validateFunc func(got []disk.Result, err error)
+	}{
+		{
+			name: "when the host has local and network mounts, it returns the local ones with sizes",
+			files: map[string]string{
+				"/proc/mounts": "/dev/sda1 / ext4 rw 0 0\n" +
+					"tmpfs /run tmpfs rw 0 0\n" +
+					"/dev/sdb1 /data xfs rw 0 0\n" +
+					"server:/export /mnt/nfs nfs rw 0 0\n",
+			},
+			commands: map[string]string{
+				// gohai runs one df for the local mounts and one for each
+				// network mount, so a hung network mount cannot stall the
+				// local sizes.
+				"df -akP -- / /run /data": dfHead +
+					"/dev/sda1 100 40 60 40% /\n" +
+					"tmpfs 10 1 9 10% /run\n",
+				"df -akP -- /mnt/nfs": dfHead +
+					"server:/export 1000 1 999 1% /mnt/nfs\n",
+			},
+			validateFunc: func(got []disk.Result, err error) {
+				// tmpfs and nfs are not local, and /data has no sizes.
+				s.Require().NoError(err)
+				s.Equal(
+					[]disk.Result{{Name: "/", Total: 100 * 1024, Used: 40 * 1024, Free: 60 * 1024}},
+					got,
+				)
+			},
+		},
+		{
+			name: "when the host has no mounts, it returns the error",
+			validateFunc: func(_ []disk.Result, err error) {
+				s.ErrorContains(err, "get disk usage")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			g := &disk.Gohai{Sources: gohaitest.Linux(s.T(), tt.files, tt.commands)}
+			tt.validateFunc(g.GetLocalUsageStats(context.Background()))
+		})
+	}
+}
 
-	_, err = (&disk.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetLocalUsageStats(
-		context.Background(),
-	)
-	s.ErrorContains(err, "get disk usage")
-
-	s.NotNil(disk.New())
+func (s *DiskPublicTestSuite) TestNew() {
+	tests := []struct {
+		name         string
+		validateFunc func(got *disk.Gohai)
+	}{
+		{
+			name: "when it is made, it returns a provider",
+			validateFunc: func(got *disk.Gohai) {
+				s.NotNil(got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(disk.New())
+		})
+	}
 }
