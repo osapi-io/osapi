@@ -124,10 +124,10 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag      | Description                                                                                | Default |
-| --------- | ------------------------------------------------------------------------------------------ | ------- |
-| `--out`   | The directory that the files go to. It is made, mode 0700, when it is not there (required) |         |
-| `--print` | Also print the server's part: its authorization block, or its resolver file                |         |
+| Flag      | Description                                                                                            | Default |
+| --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
+| `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 
 ## Global flags
 

@@ -409,6 +409,97 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 			wantErr: "boom",
 		},
 		{
+			name: "password permissions that cannot be read",
+			run: func() error {
+				defer natsauth.SetPermissionsOf(noPermissions)()
+				_, err := natsauth.Password(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the permissions of setup: no such role",
+		},
+		{
+			name: "operator permissions that cannot be read",
+			run: func() error {
+				defer natsauth.SetPermissionsOf(noPermissions)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the permissions of join: no such role",
+		},
+		{
+			name: "nkey permissions that cannot be read",
+			run: func() error {
+				defer natsauth.SetPermissionsOf(noPermissions)()
+				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the permissions of setup: no such role",
+		},
+		{
+			name: "a system account key with no public key",
+			run: func() error {
+				defer natsauth.SetFns(nil, keysWith(1, wiped), nil)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the public key of the system account",
+		},
+		{
+			name: "an operator key with no public key",
+			run: func() error {
+				defer natsauth.SetFns(nil, keysWith(0, wiped), nil)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the public key of the operator key",
+		},
+		{
+			name: "an operator key that cannot sign",
+			run: func() error {
+				defer natsauth.SetFns(nil, keysWith(0, publicOnly), nil)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "sign the JWT of the operator",
+		},
+		{
+			name: "an agent signing key with no seed",
+			run: func() error {
+				defer natsauth.SetFns(nil, keysWith(3, publicOnly), nil)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the seed of agent-signing.nk",
+		},
+		{
+			name: "an nkey with no seed",
+			run: func() error {
+				defer natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
+					kp, err := nkeys.CreateUser()
+					s.Require().NoError(err)
+
+					return publicOnly(kp), nil
+				})()
+				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the seed of setup.nk",
+		},
+		{
+			name: "an nkey with no public key",
+			run: func() error {
+				defer natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
+					kp, err := nkeys.CreateUser()
+					s.Require().NoError(err)
+
+					return wiped(kp), nil
+				})()
+				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "the public key of the setup key",
+		},
+		{
 			name: "operator files that cannot be written",
 			run: func() error {
 				_, err := natsauth.Operator(ctx, osfs.New(), file, "osapi", s.cfg)
@@ -421,6 +512,59 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		s.Run(tt.name, func() {
 			s.ErrorContains(tt.run(), tt.wantErr)
 		})
+	}
+}
+
+// noPermissions is a read of the permissions of a role that fails.
+func noPermissions(
+	bus.Role,
+	string,
+	config.NATS,
+) (bus.Permissions, error) {
+	return bus.Permissions{}, bus.ErrRole
+}
+
+// wiped is kp after a wipe: it has no public key.
+func wiped(
+	kp nkeys.KeyPair,
+) nkeys.KeyPair {
+	kp.Wipe()
+
+	return kp
+}
+
+// publicOnly is the public half of kp: it has no seed, and signs nothing.
+func publicOnly(
+	kp nkeys.KeyPair,
+) nkeys.KeyPair {
+	pub, _ := kp.PublicKey()
+	out, _ := nkeys.FromPublicKey(pub)
+
+	return out
+}
+
+// keysWith makes the keys of an operator setup, with key i changed by fn.
+func keysWith(
+	i int,
+	fn func(nkeys.KeyPair) nkeys.KeyPair,
+) func(int) ([]nkeys.KeyPair, error) {
+	return func(n int) ([]nkeys.KeyPair, error) {
+		keys := make([]nkeys.KeyPair, 0, n)
+		op, err := nkeys.CreateOperator()
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, op)
+		for len(keys) < n {
+			kp, err := nkeys.CreateAccount()
+			if err != nil {
+				return nil, err
+			}
+			keys = append(keys, kp)
+		}
+		keys[i] = fn(keys[i])
+
+		return keys, nil
 	}
 }
 

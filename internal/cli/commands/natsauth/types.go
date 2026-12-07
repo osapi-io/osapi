@@ -22,7 +22,7 @@ package natsauth
 
 // CreateInput is the input of a create.
 type CreateInput struct {
-	Out   string `json:"out"   validate:"required"  doc:"The directory that the files go to. It is made, mode 0700, when it is not there"`
+	Out   string `json:"out"   validate:"required"  doc:"The directory that the files go to. It is made when it is not there, and gets the mode 0700"`
 	Print bool   `json:"print" validate:"omitempty" doc:"Also print the server's part: its authorization block, or its resolver file"`
 }
 
