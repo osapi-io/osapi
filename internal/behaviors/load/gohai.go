@@ -46,11 +46,22 @@ func newReader(
 func (r *reader) Load(
 	ctx context.Context,
 ) (Averages, error) {
-	got, err := gohai.NewWith(r.src).Collect(ctx, nil)
+	return averages(gohai.NewWith(r.src).Collect(ctx, nil))
+}
+
+// averages is the Averages of a result of the load collector: an error for
+// a failed read, and for a result that is not a load fact.
+func averages(
+	got any,
+	err error,
+) (Averages, error) {
 	if err != nil {
 		return Averages{}, fmt.Errorf("read load: %w", err)
 	}
-	l := got.(*gohai.Info)
+	l, ok := got.(*gohai.Info)
+	if !ok || l == nil {
+		return Averages{}, fmt.Errorf("read load: the result is %T, not a load fact", got)
+	}
 
 	return Averages{One: l.One, Five: l.Five, Fifteen: l.Fifteen}, nil
 }
