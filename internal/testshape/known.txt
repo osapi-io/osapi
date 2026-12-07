@@ -60,7 +60,7 @@ message internal/behaviors/network/route/debian_public_test.go 2
 message internal/behaviors/object/methods_public_test.go 1
 message internal/behaviors/packages/reader_public_test.go 2
 message internal/behaviors/power/behavior_public_test.go 2
-message internal/behaviors/sysctl/debian_public_test.go 1
+message internal/behaviors/sysctl/linux_public_test.go 1
 message internal/behaviors/user/reader_public_test.go 1
 message internal/bus/bus_public_test.go 1
 message internal/bus/permissions_public_test.go 11
@@ -225,8 +225,8 @@ message pkg/sdk/client/spec_public_test.go 5
 message pkg/sdk/types/spec_public_test.go 3
 message test/integration/authz_allow_test.go 12
 message test/integration/authz_test.go 5
-message test/integration/behavior_test.go 18
-message test/integration/behaviorlive_test.go 5
+message test/integration/behavior_test.go 17
+message test/integration/behaviorlive_test.go 4
 message test/integration/cli_test.go 13
 message test/integration/clicases_test.go 16
 message test/integration/inflight_test.go 7
@@ -279,10 +279,10 @@ method internal/behaviors/managedfile/settle_public_test.go TestSettleMarshal
 method internal/behaviors/managedfile/steps_public_test.go TestWriteStepOwner
 method internal/behaviors/network/iface/behavior_public_test.go TestDeleteLinkCaps
 method internal/behaviors/packages/reader_public_test.go TestInstallAVersion
-method internal/behaviors/schedule/debian_public_test.go TestCreateRendersTheFacts
-method internal/behaviors/service/debian_public_test.go TestRemoveWithoutTheUnitFile
+method internal/behaviors/schedule/linux_public_test.go TestCreateRendersTheFacts
+method internal/behaviors/service/linux_public_test.go TestRemoveWithoutTheUnitFile
 method internal/behaviors/updatepackages/debian_public_test.go TestUpdatesReadInC
-method internal/behaviors/user/debian_public_test.go TestCreateWhenTheStepFails
+method internal/behaviors/user/linux_public_test.go TestCreateWhenTheStepFails
 method internal/behaviors/user/reader_public_test.go TestListLocked
 method internal/bus/bus_public_test.go TestCloseNATSClient
 method internal/bus/bus_public_test.go TestServerOptionsTLS
