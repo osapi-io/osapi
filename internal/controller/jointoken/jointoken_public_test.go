@@ -367,6 +367,123 @@ func (s *JoinTokenPublicTestSuite) TestConsumeRace() {
 	}
 }
 
+func (s *JoinTokenPublicTestSuite) TestRelease() {
+	ctx := context.Background()
+
+	tests := []struct {
+		name     string
+		id       string
+		races    int
+		setup    func(key string)
+		wantErr  error
+		errText  string
+		wantLeft int
+		// gone is a token that must stay gone after the release.
+		gone bool
+	}{
+		{
+			name:     "when the token is there, it gets its use back",
+			wantLeft: 2,
+		},
+		{
+			name:     "when a different join takes a use at the same time, both uses count",
+			races:    1,
+			wantLeft: 1,
+		},
+		{
+			name:    "when the controller does not have it, it is invalid",
+			id:      "00000000",
+			wantErr: jointoken.ErrInvalid,
+		},
+		{
+			name: "when a list runs after the join took the last use, the use still comes back",
+			setup: func(key string) {
+				// The join takes the second use too, so none is left.
+				var t jointoken.Token
+				e := s.kv.data[key]
+				s.Require().NoError(json.Unmarshal(e.value, &t))
+				t.UsesLeft = 0
+				data, _ := json.Marshal(t)
+				s.kv.data[key] = entry{value: data, rev: e.rev + 1}
+				_, err := s.store.List(ctx)
+				s.Require().NoError(err)
+			},
+			wantLeft: 1,
+		},
+		{
+			name: "when the token was revoked, it is invalid and is not made again",
+			setup: func(key string) {
+				s.Require().NoError(s.store.Revoke(ctx, strings.TrimPrefix(key, "jointoken.")))
+			},
+			wantErr: jointoken.ErrInvalid,
+			gone:    true,
+		},
+		{
+			name:    "when the bucket cannot be read, it is an error",
+			setup:   func(string) { s.kv.getErr = errors.New("kv down") },
+			errText: "read the join token",
+		},
+		{
+			name:    "when the use cannot be written, it is an error",
+			setup:   func(string) { s.kv.updateErr = errors.New("kv down") },
+			errText: "give back a use of the join token: kv down",
+		},
+		{
+			name:    "when the token changes each time, it is an error",
+			races:   100,
+			errText: "changed 5 times",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer func() { s.kv.getErr, s.kv.updateErr, s.kv.beforeUpdate = nil, nil, nil }()
+			token, made, err := s.store.Create(ctx, time.Hour, 2, nil)
+			s.Require().NoError(err)
+			key := "jointoken." + made.ID
+			// The join took one of two uses.
+			_, err = s.store.Consume(ctx, token)
+			s.Require().NoError(err)
+			races := tc.races
+			s.kv.beforeUpdate = func() {
+				if races == 0 {
+					return
+				}
+				races--
+				// A different join takes a use first.
+				var t jointoken.Token
+				s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &t))
+				t.UsesLeft--
+				data, _ := json.Marshal(t)
+				s.kv.data[key] = entry{value: data, rev: s.kv.data[key].rev + 1}
+			}
+			if tc.setup != nil {
+				tc.setup(key)
+			}
+			id := made.ID
+			if tc.id != "" {
+				id = tc.id
+			}
+
+			err = s.store.Release(ctx, id)
+
+			switch {
+			case tc.wantErr != nil:
+				s.ErrorIs(err, tc.wantErr)
+				if tc.gone {
+					s.NotContains(s.kv.data, key)
+				}
+			case tc.errText != "":
+				s.ErrorContains(err, tc.errText)
+			default:
+				s.Require().NoError(err)
+				var got jointoken.Token
+				s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &got))
+				s.Equal(tc.wantLeft, got.UsesLeft)
+			}
+		})
+	}
+}
+
 func (s *JoinTokenPublicTestSuite) TestListAndRevoke() {
 	ctx := context.Background()
 	got, err := s.store.List(ctx)
@@ -470,6 +587,7 @@ func (s *JoinTokenPublicTestSuite) TestSpans() {
 	s.Require().NoError(err)
 	_, err = s.store.List(ctx)
 	s.Require().NoError(err)
+	s.Require().NoError(s.store.Release(ctx, t.ID))
 	s.Require().NoError(s.store.Revoke(ctx, t.ID))
 
 	secret := token[strings.Index(token, ".")+1:]
@@ -485,7 +603,7 @@ func (s *JoinTokenPublicTestSuite) TestSpans() {
 			)
 		}
 	}
-	for _, name := range []string{"jointoken.create", "jointoken.consume", "jointoken.list", "jointoken.revoke"} {
+	for _, name := range []string{"jointoken.create", "jointoken.consume", "jointoken.list", "jointoken.release", "jointoken.revoke"} {
 		s.True(seen[name], name)
 	}
 }

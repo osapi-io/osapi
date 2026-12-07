@@ -48,9 +48,11 @@ type fakeKV struct {
 	ctrl    *gomock.Controller
 	data    map[string][]byte
 	keysErr error
-	// failGet and failPut fail a read or a write of a key with this prefix.
-	failGet string
-	failPut string
+	// failGet, failPut and failDelete fail a read, a write or a delete of a
+	// key with this prefix.
+	failGet    string
+	failPut    string
+	failDelete string
 	// beforeGet runs at the start of each read, with the key.
 	beforeGet func(key string)
 }
@@ -82,6 +84,9 @@ func (f *fakeKV) KVPut(_ context.Context, _ string, key string, value []byte) (u
 }
 
 func (f *fakeKV) KVDelete(_ context.Context, _ string, key string) error {
+	if f.failDelete != "" && strings.HasPrefix(key, f.failDelete) {
+		return errors.New("kv: down")
+	}
 	delete(f.data, key)
 
 	return nil
@@ -330,6 +335,17 @@ func (s *StorePublicTestSuite) TestAdmit() {
 			s.NotContains(s.kv.data, admission.KVPrefix()+"m-1")
 		},
 	)
+
+	s.Run("when an earlier decision cannot be cleared, the machine is still admitted", func() {
+		s.pending("m-1", "web-01")
+		s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
+		s.kv.failDelete = "rejected."
+
+		s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.Contains(s.kv.data, "rejected.m-1")
+	})
 
 	s.Run("when the fingerprint differs admits nothing", func() {
 		s.pending("m-1", "web-01")

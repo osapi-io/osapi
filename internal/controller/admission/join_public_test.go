@@ -32,9 +32,23 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// fakeTokens is a store of join tokens that admits one token.
+// fakeTokens is a store of join tokens that admits one token. Release
+// records each ID that it gets back in released, and fails with releaseErr.
 type fakeTokens struct {
-	err error
+	err        error
+	released   *[]string
+	releaseErr error
+}
+
+func (f fakeTokens) Release(
+	_ context.Context,
+	id string,
+) error {
+	if f.released != nil {
+		*f.released = append(*f.released, id)
+	}
+
+	return f.releaseErr
 }
 
 func (f fakeTokens) Consume(
@@ -54,6 +68,13 @@ func (f fakeTokens) Consume(
 // countingTokens admits each token whose ID is t1, and counts each use.
 type countingTokens struct {
 	calls *int
+}
+
+func (c countingTokens) Release(
+	_ context.Context,
+	_ string,
+) error {
+	return nil
 }
 
 func (c countingTokens) Consume(
@@ -247,5 +268,43 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.ErrorContains(err, "admit m-1")
+	})
+
+	s.Run("when the record cannot be stored, the token gets its use back", func() {
+		released := []string{}
+		s.watcher.SetJoinTokens(fakeTokens{released: &released})
+		s.kv.failPut = admission.AcceptedKVPrefix()
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+		s.ErrorContains(err, "admit m-1")
+		s.Equal([]string{"t1"}, released)
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+	})
+
+	s.Run("when the use cannot be given back, the join is still the error", func() {
+		released := []string{}
+		s.watcher.SetJoinTokens(fakeTokens{
+			released:   &released,
+			releaseErr: errors.New("kv: down"),
+		})
+		s.kv.failPut = admission.AcceptedKVPrefix()
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+		s.ErrorContains(err, "admit m-1")
+		s.Equal([]string{"t1"}, released)
+	})
+
+	s.Run("when an old record cannot be cleared, the machine is still admitted", func() {
+		s.watcher.SetJoinTokens(fakeTokens{})
+		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+		s.kv.failDelete = "revoked."
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+		s.Require().NoError(err)
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.Contains(s.kv.data, "revoked.m-1")
 	})
 }
