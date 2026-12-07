@@ -15,9 +15,12 @@ The rules:
   struct &#123; _ struct&#123;&#125; `schema:"AgentInfo"` &#125;. Never write
   //nolint:revive.
 - `secret`: No secret.Value input field is tagged in:"path" or in:"query", or
-  telemetry:"attr": a URL goes in logs, and a span is no place for a secret.
-  Fix: Send the secret in the body: drop its in tag, or tag it in:"body" or
-  in:"form". Remove telemetry:"attr" from it.
+  telemetry:"attr": a URL goes in logs, and a span is no place for a secret. No
+  input field holds a value of type any, at any depth: the API seals a secret in
+  it, but cannot resolve it there. Fix: Send the secret in the body: drop its in
+  tag, or tag it in:"body" or in:"form". Remove telemetry:"attr" from it. Give a
+  field of type any a declared type, and a field that holds a secret the type
+  secret.Value.
 - `example`: Each flag that an Example names is a flag of the method's command:
   a field of its input, a field of the struct that in:"body" names, or --json,
   --debug or --osapi-file. Fix: Spell each flag of the example as the command
