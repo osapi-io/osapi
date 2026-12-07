@@ -23,6 +23,7 @@ package install_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"testing"
 	"time"
 
@@ -52,6 +53,9 @@ const (
 	bin       = "/usr/local/bin/osapi"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
+	// natsCopy is the copy of the credentials of NATS that the controller
+	// reads.
+	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
 	// binSum is the content of install.BinarySum after an install of each
 	// component with the binary of the tests, whose content is "osapi".
 	binSum = "nats 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\ncontroller 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\nagent 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
@@ -73,14 +77,20 @@ type host struct {
 	deployed map[string]string
 	// failOnce is the error of the first of each call, by its name.
 	failOnce map[string]error
+	// failAgain is the error of each call after the first, by its name and
+	// its item.
+	failAgain map[string]error
 	// ping is the range of ping that the host has.
 	ping string
 	// state is the state of each service.
 	state string
 	// enabled is whether each service starts at boot.
 	enabled bool
-	// files are the files of the host.
+	// files are the files of the host, each of the owner and the group
+	// that the account reads answer, with mode 0600.
 	files map[string]string
+	// modes are the modes of the files that are not 0600.
+	modes map[string]fs.FileMode
 	// dir is what the directory read answers.
 	dir directory.Entry
 	// missing are the accounts and the services that a read does not find.
@@ -108,8 +118,10 @@ type (
 		validateFunc func(install.Result, *calls, error)
 	}
 	getRow struct {
-		name         string
-		host         host
+		name string
+		host host
+		// readFile, when set, replaces the read of the NATS files.
+		readFile     func(context.Context, string, string) ([]byte, error)
 		in           install.GetInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -135,8 +147,13 @@ func (s *LinuxPublicTestSuite) provider(
 ) (install.Provider, *calls) {
 	ctrl := gomock.NewController(s.T())
 	got := &calls{}
+	seen := map[string]bool{}
 	call := func(name string, item string) error {
 		*got = append(*got, name+":"+item)
+		if err, ok := h.failAgain[name+":"+item]; ok && seen[name+":"+item] {
+			return err
+		}
+		seen[name+":"+item] = true
 		if err, ok := h.failOnce[name]; ok {
 			delete(h.failOnce, name)
 
@@ -268,7 +285,12 @@ func (s *LinuxPublicTestSuite) provider(
 	s.Require().NoError(fs.WriteFile(bin, []byte("osapi"), 0o755))
 	for path, body := range h.files {
 		s.Require().NoError(fs.MkdirAll(dirOf(path), 0o755))
-		s.Require().NoError(fs.WriteFile(path, []byte(body), 0o600))
+		mode, ok := h.modes[path]
+		if !ok {
+			mode = 0o600
+		}
+		s.Require().NoError(fs.WriteFile(path, []byte(body), mode))
+		s.Require().NoError(fs.Lchown(path, 0, 999))
 	}
 
 	return install.NewLinux(install.Providers{
@@ -737,6 +759,33 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 
 func (s *LinuxPublicTestSuite) TestGet() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	// newHost has the files that NATS makes, and each write changes it.
+	newHost := host{
+		files: natsReady, ping: "1\t0", state: "dead",
+		changed: map[string]bool{
+			"group.create": true, "user.create": true, "dir.set": true,
+			"file.deploy": true, "unit.create": true, "unit.enable": true,
+			"unit.start": true, "sysctl.create": true,
+		},
+		missing: map[string]bool{"unit:nats": true, "unit:controller": true, "unit:agent": true},
+	}
+	// running has each component, running, of an older binary.
+	running := host{
+		files: map[string]string{
+			natsCert: "c", natsCreds: "c", install.BinarySum: "nats old\n",
+			install.AgentConfig: "agent: {}\n", privileged.EnabledPath: "sysctl\n",
+		},
+		ping: "0 10", state: "running", enabled: true,
+		changed: map[string]bool{"unit.restart": true, "file.deploy": true},
+	}
+	// Each unit of running is of the older binary.
+	for _, u := range []string{
+		"nats.service", "controller.service", "agent.service", "privileged.socket",
+		"privileged@.service", "rescue-boot.service", "rescue@.service",
+		"netplan-check@.service",
+	} {
+		running.files["/etc/systemd/system/osapi-"+u] = "[Unit]\n"
+	}
 	tests := []getRow{
 		{
 			name: "when the host is new, each step would change it",
@@ -786,6 +835,111 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the install of a new host would take a step, the plan has it",
+			host: newHost,
+			in:   install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.covers(newHost, install.UpdateInput{
+					Components: all, Binary: bin, Join: "nats://hub:4222",
+				}, r)
+			},
+		},
+		{
+			name: "when the install of a running host would take a step, the plan has it",
+			host: running,
+			in: install.GetInput{
+				Components: all, Binary: bin, Privileged: []string{"sysctl"}, Restart: true,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.covers(running, install.UpdateInput{
+					Components: all, Binary: bin, Privileged: []string{"sysctl"}, Restart: true,
+				}, r)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "restart", Item: "nats", Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when a config has another mode, the plan sets it",
+			host: host{
+				ping: "0 10", state: "running", enabled: true,
+				files: map[string]string{install.AgentConfig: "agent: {}\n"},
+				modes: map[string]fs.FileMode{install.AgentConfig: 0o644},
+			},
+			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.AgentConfig, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the owner of a file is not on the host, the plan sets it",
+			host: host{
+				ping:    "0 10",
+				files:   map[string]string{install.BinarySum: binSum},
+				modes:   map[string]fs.FileMode{install.BinarySum: 0o644},
+				missing: map[string]bool{"user:root": true},
+			},
+			in: install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.BinarySum, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the group of a file is not on the host, the plan sets it",
+			host: host{
+				ping:    "0 10",
+				files:   map[string]string{install.BinarySum: binSum},
+				modes:   map[string]fs.FileMode{install.BinarySum: 0o644},
+				missing: map[string]bool{"root": true},
+			},
+			in: install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.BinarySum, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the sum of the binary has its owner and its mode, it stays",
+			host: host{
+				ping:  "0 10",
+				files: map[string]string{install.BinarySum: binSum},
+				modes: map[string]fs.FileMode{install.BinarySum: 0o644},
+			},
+			in: install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.BinarySum,
+				})
+			},
+		},
+		{
+			name: "when the credentials of NATS cannot be read, it is an error",
+			host: host{files: natsReady},
+			readFile: func(context.Context, string, string) ([]byte, error) {
+				return nil, errBoom
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
 			name: "when the binary is not there, it is an error",
 			in: install.GetInput{
 				Components: []install.Component{install.NATS}, Binary: "/nosuch",
@@ -795,7 +949,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 	}
-	fails := make([]getRow, 0, 15)
+	fails := make([]getRow, 0, 17)
 	for _, name := range []string{
 		"group.get", "user.get", "dir.get", "unit.get", "sysctl.get",
 	} {
@@ -816,12 +970,114 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		}
 	}
 
+	for _, tc := range []struct {
+		what string
+		host host
+		in   install.GetInput
+	}{
+		{
+			what: "the owner of a copy of the credentials",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "c", natsCopy: "cred",
+				},
+				failAgain: map[string]error{"user.get:osapi-controller": errBoom},
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+		},
+		{
+			what: "the owner of the enabled list",
+			host: host{
+				ping: "0 10",
+				files: map[string]string{
+					privileged.EnabledPath: string(privileged.FormatEnabled([]string{"sysctl"})),
+				},
+				modes: map[string]fs.FileMode{privileged.EnabledPath: 0o644},
+				fail:  map[string]error{"user.get:root": errBoom},
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Agent}, Binary: bin,
+				Privileged: []string{"sysctl"},
+			},
+		},
+		{
+			what: "the owner of the config of the agent",
+			host: host{
+				ping:      "0 10",
+				files:     map[string]string{install.AgentConfig: "agent: {}\n"},
+				failAgain: map[string]error{"user.get:osapi": errBoom},
+			},
+			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		},
+		{
+			what: "the service of the rescue at boot",
+			host: host{
+				ping: "0 10", fail: map[string]error{"unit.get:rescue-boot": errBoom},
+			},
+			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		},
+		{
+			what: "the socket of the broker",
+			host: host{
+				ping: "0 10", fail: map[string]error{"unit.get:privileged.socket": errBoom},
+			},
+			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		},
+	} {
+		fails = append(fails, getRow{
+			name: "when the read of " + tc.what + " fails, it is the error",
+			host: tc.host,
+			in:   tc.in,
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		})
+	}
+	for _, name := range []string{"user.get:root", "group.get:root"} {
+		fails = append(fails, getRow{
+			name: "when " + name + " fails for the sum of the binary, it is the error",
+			host: host{
+				ping:  "0 10",
+				files: map[string]string{install.BinarySum: binSum},
+				modes: map[string]fs.FileMode{install.BinarySum: 0o644},
+				fail:  map[string]error{name: errBoom},
+			},
+			in: install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		})
+	}
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
+			if tc.readFile != nil {
+				defer install.SetReadFile(tc.readFile)()
+			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
 			tc.validateFunc(r, got, err)
 		})
+	}
+}
+
+// covers runs the install of in on h, and checks that plan has each step
+// that it took.
+func (s *LinuxPublicTestSuite) covers(
+	h host,
+	in install.UpdateInput,
+	plan install.Result,
+) {
+	p, _ := s.provider(h)
+	r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p, in)
+	s.Require().NoError(err)
+	planned := make([]string, 0, len(plan.Steps))
+	for _, st := range plan.Steps {
+		planned = append(planned, st.Behavior+" "+st.Method+" "+st.Item)
+	}
+	for _, st := range r.Steps {
+		s.Contains(planned, st.Behavior+" "+st.Method+" "+st.Item)
 	}
 }
 
