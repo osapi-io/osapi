@@ -254,7 +254,16 @@ var Behavior = behavior.Register(behavior.Define(
 				Schedule:    "0 2 * * *",
 				ContentType: notAContentType,
 			},
-			"ContentType"),
+			"ContentType").
+		Fails("A var with a line break, which would add a line to the cron file",
+			CreateInput{
+				Name:        "osapitest",
+				Object:      "osapitest.tmpl",
+				Schedule:    "0 2 * * *",
+				ContentType: types.ContentTemplate,
+				Vars:        map[string]string{"target": "/srv\n* * * * * root /tmp/x"},
+			},
+			"line breaks"),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).
@@ -312,7 +321,13 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "Object").
 		Fails("A user that is not an account name", UpdateInput{Name: "osapitest", User: "a b"}, "User").
 		Fails("A content type that is not one", UpdateInput{Name: "osapitest", ContentType: notAContentType},
-			"ContentType"),
+			"ContentType").
+		Fails("A var with a line break, which would add a line to the cron file",
+			UpdateInput{
+				Name: "osapitest",
+				Vars: map[string]string{"target": "/srv\n* * * * * root /tmp/x"},
+			},
+			"line breaks"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).

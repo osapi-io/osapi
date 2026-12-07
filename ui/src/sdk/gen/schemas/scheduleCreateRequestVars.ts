@@ -6,6 +6,6 @@
  */
 
 /**
- * The vars of a template, as key=value
+ * The vars of a template, as key=value; a value has no line breaks
  */
 export type ScheduleCreateRequestVars = {[key: string]: string};

@@ -56,8 +56,9 @@ var interfaceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$
 // part of an apt-get argument, so the provider checks it again.
 var PackageVersionPattern = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~:-]*$`)
 
-// itemIndex is the index of a list item in a field's name, such as [0].
-var itemIndex = regexp.MustCompile(`\[\d+\]`)
+// itemIndex is the index of a list item, such as [0], or the key of a map
+// item, such as [target], in a field's name.
+var itemIndex = regexp.MustCompile(`\[[^]]*\]`)
 
 // TimezonePattern is an IANA timezone name, such as UTC or
 // America/Argentina/Buenos_Aires: segments of letters, digits, _, + and -
@@ -631,8 +632,8 @@ func Breaks(
 
 	for _, fe := range errs {
 		_, field, _ := strings.Cut(fe.StructNamespace(), ".")
-		// A rule after dive breaks an item, Servers[0]: it is the rule of
-		// the field, which a refusal names.
+		// A rule after dive breaks an item, Servers[0] or Vars[target]: it
+		// is the rule of the field, which a refusal names.
 		out = append(out, itemIndex.ReplaceAllString(field, "")+":"+fe.Tag())
 	}
 
