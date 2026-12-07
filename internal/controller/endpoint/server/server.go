@@ -196,6 +196,13 @@ func Serve[D, In, Out any](
 ) echo.HandlerFunc {
 	m := g.Method(method)
 	deps := Deps[D](s)
+	// A pattern that does not compile is a mistake in the definition, which
+	// the controller reports before it serves, not a panic in a request.
+	if t := reflect.TypeFor[In](); t.Kind() == reflect.Struct {
+		if _, err := patternsOf(t); err != nil {
+			wiring.Report(fmt.Errorf("endpoint %s %s: %w", g.Name, method, err))
+		}
+	}
 
 	return func(c *echo.Context) error {
 		in, msg, ok := decode(c)

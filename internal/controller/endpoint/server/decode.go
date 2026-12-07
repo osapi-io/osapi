@@ -29,6 +29,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/labstack/echo/v5"
 
@@ -108,23 +109,72 @@ func Valid(
 	// A generated decoder calls Valid only for an input with fields, a
 	// struct, as validation.Struct needs.
 	v := reflect.ValueOf(in)
-	for i := range v.NumField() {
-		f := v.Type().Field(i)
-		p := f.Tag.Get("pattern")
-		if p == "" || v.Field(i).Kind() != reflect.String {
-			continue
-		}
-		if !regexp.MustCompile(p).MatchString(v.Field(i).String()) {
-			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-			if name == "" {
-				name = f.Name
-			}
-
-			return fmt.Sprintf("%s does not match %s", name, p), false
+	fields, err := patternsOf(v.Type())
+	if err != nil {
+		return err.Error(), false
+	}
+	for _, f := range fields {
+		if !f.re.MatchString(v.Field(f.index).String()) {
+			return fmt.Sprintf("%s does not match %s", f.name, f.re), false
 		}
 	}
 
 	return "", true
+}
+
+// pattern is a string field of an input that a pattern:"..." tag gives,
+// with its expression compiled.
+type pattern struct {
+	index int
+	name  string
+	re    *regexp.Regexp
+}
+
+// patternSet is the patterns of an input type, or why one does not compile.
+type patternSet struct {
+	fields []pattern
+	err    error
+}
+
+var (
+	patternsMu sync.Mutex
+	// patterns holds each input type's patterns, compiled one time: Serve
+	// compiles them when it makes the route, and Valid reads them.
+	patterns = map[reflect.Type]patternSet{}
+)
+
+// patternsOf is the patterns of the struct t, compiled one time for the
+// type, or the error of a pattern that does not compile.
+func patternsOf(
+	t reflect.Type,
+) ([]pattern, error) {
+	patternsMu.Lock()
+	defer patternsMu.Unlock()
+	if ps, ok := patterns[t]; ok {
+		return ps.fields, ps.err
+	}
+	var ps patternSet
+	for i := range t.NumField() {
+		f := t.Field(i)
+		p := f.Tag.Get("pattern")
+		if p == "" || f.Type.Kind() != reflect.String {
+			continue
+		}
+		re, err := regexp.Compile(p)
+		if err != nil {
+			ps = patternSet{err: fmt.Errorf("the pattern of %s.%s: %w", t, f.Name, err)}
+
+			break
+		}
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "" {
+			name = f.Name
+		}
+		ps.fields = append(ps.fields, pattern{index: i, name: name, re: re})
+	}
+	patterns[t] = ps
+
+	return ps.fields, ps.err
 }
 
 // maxForm is the most of a multipart form that the server holds in memory;
