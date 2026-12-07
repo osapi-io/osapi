@@ -578,7 +578,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			name: "when ListAgents fails falls back to full timeout and collects responses",
 			data: nil,
 			setupMocks: func() *client.Client {
-				// The registry returns an error so ListAgents fails — warn path is exercised.
+				// The registry returns an error so ListAgents fails, and the warn path runs.
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "registry").
 					Return(nil, errors.New("registry unavailable"))
@@ -782,7 +782,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1"})
 				c := s.newClientWithRegistry()
 
-				// Response has no hostname field — falls back to "unknown" key.
+				// Response has no hostname field, so it falls back to the "unknown" key.
 				noHostnameResp := `{"status":"completed"}`
 				setupPublishAndCollectMocks(
 					s.mockCtrl,

@@ -321,8 +321,9 @@ func (c *Client) publishAndWait(
 	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
 
 	// Tell the audit trail which job answered this request, so an entry can be
-	// joined to the job's own status timeline. Outside a request — an agent, a
-	// background task, a test — there is no sink and this does nothing.
+	// joined to the job's own status timeline. Outside a request, such as in
+	// an agent, a background task or a test, there is no sink and this does
+	// nothing.
 	audit.RecordJobID(ctx, jobID)
 	createdTime := req.Timestamp.Format(time.RFC3339)
 
@@ -460,8 +461,9 @@ func (c *Client) publishAndCollect(
 	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
 
 	// Tell the audit trail which job answered this request, so an entry can be
-	// joined to the job's own status timeline. Outside a request — an agent, a
-	// background task, a test — there is no sink and this does nothing.
+	// joined to the job's own status timeline. Outside a request, such as in
+	// an agent, a background task or a test, there is no sink and this does
+	// nothing.
 	audit.RecordJobID(ctx, jobID)
 	createdTime := req.Timestamp.Format(time.RFC3339)
 
