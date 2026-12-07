@@ -222,6 +222,9 @@ func (r *run) step(
 	s.Require().NoError(err)
 	switch {
 	case st.start != "":
+		if reason := noLocalAgent(); reason != "" {
+			return reason
+		}
 		join, err := r.expand(st.join)
 		s.Require().NoError(err)
 		p := r.f.startAgent(keyDir, join)
@@ -530,4 +533,19 @@ func wrongFingerprint(
 
 func TestScenarioSuite(t *testing.T) {
 	suite.Run(t, new(ScenarioSuite))
+}
+
+// noLocalAgent is why the host that runs the suite cannot start an agent
+// of a fixture, or empty when it can. The agent runs only on Linux, and the
+// lab runs the suite on its macOS hub. A step that starts such an agent
+// skips the rest of its scenario: the scenario changes the agent, its
+// keys or its admission, which only a fixture of the suite's own may do,
+// so it cannot use an agent of the deployment in place of it.
+func noLocalAgent() string {
+	if runtime.GOOS == "linux" {
+		return ""
+	}
+
+	return "starts an agent on the host that runs the suite, and the agent runs " +
+		"only on Linux: this host is " + runtime.GOOS
 }
