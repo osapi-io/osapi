@@ -23,6 +23,7 @@ package behavior_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -191,6 +192,13 @@ func (s *ExamplePublicTestSuite) TestHostOptions() {
 			},
 		},
 		{
+			name:   "when MadeDir says a directory and its mode",
+			option: behavior.MadeDir("/etc/c", "2750"),
+			want: behavior.Example{Effects: []behavior.Effect{
+				{Kind: behavior.EffectDir, Path: "/etc/c", Content: "2750"},
+			}},
+		},
+		{
 			name:   "when Ran names a command line",
 			option: behavior.Ran("sysctl", "-p", "/etc/a"),
 			want: behavior.Example{Effects: []behavior.Effect{
@@ -204,6 +212,27 @@ func (s *ExamplePublicTestSuite) TestHostOptions() {
 			m := behavior.Read("get", get).Example("", nil, nil, tc.option)
 
 			s.Equal(tc.want, m.Examples[0])
+		})
+	}
+}
+
+func (s *ExamplePublicTestSuite) TestOctalMode() {
+	tests := []struct {
+		name string
+		mode fs.FileMode
+		want string
+	}{
+		{name: "when the mode has only permission bits", mode: fs.ModeDir | 0o755, want: "0755"},
+		{
+			name: "when the mode has the setgid bit",
+			mode: fs.ModeDir | fs.ModeSetgid | 0o770,
+			want: "2770",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.OctalMode(tc.mode))
 		})
 	}
 }

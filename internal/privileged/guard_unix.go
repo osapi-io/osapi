@@ -236,12 +236,32 @@ func changeHost(
 	return nil
 }
 
-// fchmod sets the permission bits of fd.
+// fchmod sets the permission bits of fd, and the setgid bit when mode has
+// it.
 func fchmod(
 	fd int,
 	mode fs.FileMode,
 ) error {
-	return unix.Fchmod(fd, uint32(mode.Perm()))
+	bits := uint32(mode.Perm())
+	if mode&fs.ModeSetgid != 0 {
+		bits |= unix.S_ISGID
+	}
+
+	return unix.Fchmod(fd, bits)
+}
+
+// isDirFd reports whether fd is a directory. A stat that fails leaves the
+// mode zero, which is not a directory: the walk stats fd before, so it
+// does not fail here.
+func isDirFd(
+	fd int,
+) bool {
+	var st unix.Stat_t
+	_ = fstat(fd, &st)
+
+	return uint32(
+		st.Mode,
+	)&unix.S_IFMT == unix.S_IFDIR //nolint:unconvert // its type differs by platform
 }
 
 // fchown sets the owner of fd.

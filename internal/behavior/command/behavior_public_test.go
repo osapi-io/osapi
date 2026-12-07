@@ -307,6 +307,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 			Example("One key", input{Key: "k"}, result{Key: "k"},
 				behavior.Wrote("/var/kv/k", "v\n"),
 				behavior.Removed("/var/kv/old"),
+				behavior.MadeDir("/var/kv/d", "2750"),
 				behavior.Ran("kvctl", "sync")).
 			Example("A | B", input{Key: "p"}, result{Key: "p"},
 				behavior.Wrote("/var/kv/p", "a\nb\n")).
@@ -348,7 +349,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 	result := create[reference.Result]
 	s.Contains(
 		result,
-		"| One key | writes `/var/kv/k`: `v`; removes `/var/kv/old`; runs `kvctl sync` |",
+		"| One key | writes `/var/kv/k`: `v`; removes `/var/kv/old`; makes the directory `/var/kv/d` with mode `2750`; runs `kvctl sync` |",
 	)
 	s.Contains(result, "| A key that is taken | `--key k` | already exists |")
 	s.Contains(result, "| No key |  | key must not be empty |")

@@ -80,7 +80,7 @@
 // An example also describes the host it runs on and what it changes there,
 // with After (call another method first), Prints (a command's output),
 // PrintsAfter (its output once another command has run, for state a program
-// keeps), Exists (a file already there), Wrote, Removed and Ran. Those are the provider's
+// keeps), Exists (a file already there), Wrote, MadeDir, Removed and Ran. Those are the provider's
 // tests: see Testing.
 //
 // Fails declares a call the method refuses, with text its error contains:

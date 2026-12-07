@@ -33,6 +33,11 @@ tags:
     x-displayName: Package updates
     x-osapi-area: software
     x-osapi-group: updates
+  - description: Directories, with their owner, group and mode
+    name: Directory_API_directory_operations
+    x-displayName: Directory
+    x-osapi-area: config
+    x-osapi-group: directory
   - description: Files of the object store, deployed to the host
     name: File_API_file_operations
     x-displayName: File
@@ -3790,6 +3795,224 @@ paths:
             address: 192.0.2.1
             hostname: web-01
       x-osapi-method: ping
+  /api/node/{hostname}/directory:
+    delete:
+      description: 'Removes the directory at the path. Without recursive, a directory that holds something is refused. With recursive, it removes each entry first, by its own path: a link in the directory is removed, not the file that it names. A path with no directory reports changed: false. A directory of the system, such as /etc or /var/lib, is refused.'
+      operationId: DeleteNodeDirectory
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectoryDeleteRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryDeleteResponse'
+          description: Each target host's result, with whether it changed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - directory:write
+      summary: Remove a directory
+      tags:
+        - Directory_API_directory_operations
+      x-osapi-area: config
+      x-osapi-examples:
+        - doc: Remove an empty directory
+          input:
+            hostname: web-01
+            path: /var/lib/osapi-directory-example
+        - doc: Remove a directory and what it holds
+          input:
+            hostname: web-01
+            path: /var/lib/osapi-directory-example
+            recursive: true
+      x-osapi-method: delete
+    get:
+      description: 'Reads the directory at the path as root: whether it is there, its mode in octal with the setgid bit, and its owner and group by name. A path that is there and is not a directory is refused.'
+      operationId: GetNodeDirectory
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+        - description: Absolute path of the directory
+          in: query
+          name: path
+          required: true
+          schema:
+            pattern: ^/
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,startswith=/
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryGetResponse'
+          description: Each target host's result.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - directory:read
+      summary: Show a directory, with its mode, owner and group
+      tags:
+        - Directory_API_directory_operations
+      x-osapi-area: config
+      x-osapi-examples:
+        - doc: A directory
+          input:
+            hostname: web-01
+            path: /var/lib/osapi-directory-example
+      x-osapi-method: get
+    put:
+      description: 'Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused.'
+      operationId: PutNodeDirectory
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectoryUpdateRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryUpdateResponse'
+          description: Each target host's result, with whether it changed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - directory:write
+      summary: Make a directory, or give it its mode, owner and group
+      tags:
+        - Directory_API_directory_operations
+      x-osapi-area: config
+      x-osapi-examples:
+        - doc: Make a directory with the setgid bit
+          input:
+            group: root
+            hostname: web-01
+            mode: "2750"
+            owner: root
+            path: /var/lib/osapi-directory-example
+        - doc: A new mode
+          input:
+            hostname: web-01
+            mode: "0700"
+            path: /var/lib/osapi-directory-example
+      x-osapi-method: update
   /api/node/{hostname}/disk:
     get:
       description: 'Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.'
@@ -7917,7 +8140,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
+      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -11050,6 +11273,7 @@ components:
         - DeleteJobByID
         - DeleteMachine
         - DeleteNodeCertificate
+        - DeleteNodeDirectory
         - DeleteNodeDns
         - DeleteNodeDocker
         - DeleteNodeFile
@@ -11084,6 +11308,7 @@ components:
         - GetJobs
         - GetNodeCertificate
         - GetNodeCertificateByKey
+        - GetNodeDirectory
         - GetNodeDisk
         - GetNodeDnsByKey
         - GetNodeDocker
@@ -11165,6 +11390,7 @@ components:
         - PutAgentConfig
         - PutFileByName
         - PutNodeCertificate
+        - PutNodeDirectory
         - PutNodeDns
         - PutNodeFile
         - PutNodeGroup
@@ -11199,6 +11425,8 @@ components:
         - command:execute
         - command:shell
         - connectivity:execute
+        - directory:read
+        - directory:write
         - disk:read
         - dns:read
         - dns:write
@@ -12857,6 +13085,149 @@ components:
       required:
         - hostname
         - status
+      type: object
+    DirectoryDeleteRequest:
+      properties:
+        path:
+          description: Absolute path of the directory
+          pattern: ^/
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,startswith=/
+        recursive:
+          description: Also remove what the directory holds; without it, only an empty directory is removed
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+      required:
+        - path
+      type: object
+    DirectoryDeleteResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/DirectoryResult'
+          type: array
+      required:
+        - results
+      type: object
+    DirectoryEntry:
+      properties:
+        error:
+          description: Error message if the agent failed.
+          type: string
+        exists:
+          description: Whether the host has a directory at the path
+          type: boolean
+        group:
+          description: Group that owns the directory, or its ID when the host has no such group
+          type: string
+        hostname:
+          description: Hostname of the agent that produced this result.
+          type: string
+        mode:
+          description: Permissions in octal, such as 2770
+          type: string
+        owner:
+          description: User that owns the directory, or its ID when the host has no such user
+          type: string
+        path:
+          description: Absolute path of the directory
+          type: string
+        status:
+          $ref: '#/components/schemas/RowStatus'
+      required:
+        - hostname
+        - status
+      type: object
+    DirectoryGetResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/DirectoryEntry'
+          type: array
+      required:
+        - results
+      type: object
+    DirectoryResult:
+      properties:
+        changed:
+          description: Whether the host changed
+          type: boolean
+        error:
+          description: Error message if the agent failed.
+          type: string
+        hostname:
+          description: Hostname of the agent that produced this result.
+          type: string
+        path:
+          description: Absolute path of the directory
+          type: string
+        status:
+          $ref: '#/components/schemas/RowStatus'
+      required:
+        - hostname
+        - status
+      type: object
+    DirectoryUpdateRequest:
+      properties:
+        group:
+          description: Group that owns the directory; root for a new one, and left as it is when empty
+          pattern: ^[a-z_][a-z0-9_-]*\$?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,account_name
+        mode:
+          description: Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes
+          pattern: ^[0-7]{3,4}$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,file_mode
+        owner:
+          description: User that owns the directory; root for a new one, and left as it is when empty
+          pattern: ^[a-z_][a-z0-9_-]*\$?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,account_name
+        path:
+          description: Absolute path of the directory; the parents that are not there are made with 0755
+          pattern: ^/
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,startswith=/
+      required:
+        - path
+        - mode
+      type: object
+    DirectoryUpdateResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/DirectoryResult'
+          type: array
+      required:
+        - results
       type: object
     Disk:
       properties:
@@ -16838,6 +17209,7 @@ x-tagGroups:
       - Updates_API_updates_operations
   - name: Config
     tags:
+      - Directory_API_directory_operations
       - File_API_file_operations
       - Hostname_API_hostname_operations
       - Ntp_API_ntp_operations

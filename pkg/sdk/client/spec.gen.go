@@ -262,6 +262,35 @@ func Services() []ServiceSpec {
 		Name: "DNS",
 		Node: true,
 	}, {
+		Area: "config",
+		Doc:  "Directories, with their owner, group and mode",
+		Methods: []MethodSpec{{
+			Doc:        "Show a directory, with its mode, owner and group",
+			Examples:   1,
+			HTTP:       "GET /api/node/{hostname}/directory",
+			Name:       "Get",
+			Permission: "directory:read",
+			Result:     "Collection[DirectoryEntry]",
+		}, {
+			Doc:        "Make a directory, or give it its mode, owner and group",
+			Examples:   2,
+			HTTP:       "PUT /api/node/{hostname}/directory",
+			Input:      "DirectoryUpdateInput",
+			Name:       "Update",
+			Permission: "directory:write",
+			Result:     "Collection[DirectoryResult]",
+		}, {
+			Doc:        "Remove a directory",
+			Examples:   2,
+			HTTP:       "DELETE /api/node/{hostname}/directory",
+			Input:      "DirectoryDeleteInput",
+			Name:       "Delete",
+			Permission: "directory:write",
+			Result:     "Collection[DirectoryResult]",
+		}},
+		Name: "Directory",
+		Node: true,
+	}, {
 		Area: "hardware",
 		Doc:  "Get the disk usage of target hosts",
 		Methods: []MethodSpec{{

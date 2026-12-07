@@ -307,7 +307,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.FS",
-			Does: "The filesystem of the host, an avfs.VFS. The agent gives the real one. The tests give an in-memory one, so an example says the files before the call with Exists and Links, and the files after it with Wrote and Removed.",
+			Does: "The filesystem of the host, an avfs.VFS. The agent gives the real one. The tests give an in-memory one, so an example says the files before the call with Exists and Links, and the files after it with Wrote, MadeDir and Removed.",
 			When: "For each file that the provider reads or writes itself, never the os package. A file that osapi owns goes through managedfile; atomicfile.Write writes one in place.",
 		},
 		{
@@ -552,6 +552,12 @@ var Spec = guide.Spec{
 			Name: `Wrote("path", "content")`,
 			Does: "Says that the call leaves the file with that content.",
 			When: "For each file that the call writes.",
+		},
+		{
+			Kind: KindExample,
+			Name: `MadeDir("path", "2750")`,
+			Does: "Says that the call leaves a directory at path with the mode, in octal with four digits: its permission bits and its setgid bit.",
+			When: "For each directory that the call makes, or whose mode it changes.",
 		},
 		{
 			Kind: KindExample,

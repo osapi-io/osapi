@@ -36,6 +36,10 @@ type services struct {
 	// host.
 	DNS *DNSService
 
+	// Directory calls the API's Directory group: directories, with their owner,
+	// group and mode.
+	Directory *DirectoryService
+
 	// Disk calls the API's Disk group: get the disk usage of target hosts.
 	Disk *DiskService
 
@@ -164,6 +168,7 @@ func (s *services) wire(c *Client) {
 	s.Command = &CommandService{client: c}
 	s.Connectivity = &ConnectivityService{client: c}
 	s.DNS = &DNSService{client: c}
+	s.Directory = &DirectoryService{client: c}
 	s.Disk = &DiskService{client: c}
 	s.Docker = &DockerService{client: c}
 	s.File = &FileService{client: c}

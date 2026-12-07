@@ -411,6 +411,17 @@ func effects(
 					),
 				)
 			}
+		case behavior.EffectDir:
+			if got := dirMode(h, e.Path); got != e.Content {
+				problems = append(
+					problems,
+					behavior.TestFailure(
+						behavior.TestEffects,
+						fmt.Sprintf("left %s as a directory with mode %q, want %q",
+							e.Path, got, e.Content),
+					),
+				)
+			}
 		case behavior.EffectRan:
 			if !slices.Contains(h.ran, e.Command) {
 				problems = append(
@@ -425,6 +436,20 @@ func effects(
 	}
 
 	return problems
+}
+
+// dirMode is the mode of the directory path on h, in octal with four
+// digits and the setgid bit, or "" when path is not a directory.
+func dirMode(
+	h *fakeHost,
+	path string,
+) string {
+	info, err := h.FS.Lstat(path)
+	if err != nil || !info.IsDir() {
+		return ""
+	}
+
+	return behavior.OctalMode(info.Mode())
 }
 
 func jsonOf(

@@ -9,6 +9,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/command/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/image/gen"
+	_ "github.com/osapi-io/osapi/internal/behaviors/directory/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/disk/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/file/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/group/gen"

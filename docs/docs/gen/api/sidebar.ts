@@ -186,6 +186,38 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Directory",
+          key: "config-directory",
+          link: {
+            type: "doc",
+            id: "gen/api/directory-api-directory-operations",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/delete-node-directory",
+              label: "Remove a directory",
+              className: "api-method delete",
+              key: "config-directory-api-directory-operations-gen-api-delete-node-directory",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-node-directory",
+              label: "Show a directory, with its mode, owner and group",
+              className: "api-method get",
+              key: "config-directory-api-directory-operations-gen-api-get-node-directory",
+            },
+            {
+              type: "doc",
+              id: "gen/api/put-node-directory",
+              label: "Make a directory, or give it its mode, owner and group",
+              className: "api-method put",
+              key: "config-directory-api-directory-operations-gen-api-put-node-directory",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "File",
           key: "config-file",
           link: {
