@@ -35,3 +35,7 @@ func SetSend(
 
 // SendSignal is the function that sends a signal on this platform.
 var SendSignal = sendSignal
+
+// ExportEntries exposes entries, which a host cannot reach with a result
+// that is not a process fact.
+var ExportEntries = entries
