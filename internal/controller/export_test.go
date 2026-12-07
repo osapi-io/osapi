@@ -28,6 +28,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/labstack/echo/v5"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
@@ -312,4 +313,21 @@ func ExportRecordPrivilegedRoles(
 	roles map[types.Role]config.CustomRole,
 ) {
 	recordPrivilegedRoles(ctx, log, store, roles)
+}
+
+// ExportStoreWarning calls storeWarning.
+func ExportStoreWarning(
+	used uint64,
+	maxBytes int64,
+) error {
+	return storeWarning(used, maxBytes)
+}
+
+// ExportRegisterJobStoreMetrics calls registerJobStoreMetrics.
+func ExportRegisterJobStoreMetrics(
+	meter metric.Meter,
+	nc natsStatus,
+	jobsBucket string,
+) {
+	registerJobStoreMetrics(meter, nc, jobsBucket)
 }
