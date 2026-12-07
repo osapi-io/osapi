@@ -137,6 +137,14 @@ func section(
 		out.Algorithms = r.Algorithms
 	}
 	days, readable := firstExpiry(mine)
+	// A certificate that the component could not read can expire first, so
+	// the expiry of the component is unknown. One that is not made is not
+	// served, and does not count.
+	for _, cert := range mine {
+		if cert.State != pki.CertOK && cert.State != pki.CertNotMade {
+			readable = false
+		}
+	}
 	out.Expiry = expiry(days, readable)
 	out.Summary = summary(out.FIPS, out.Expiry, days)
 
