@@ -128,6 +128,15 @@ func (s *BehaviorSmokeSuite) logTally() {
 func (s *BehaviorSmokeSuite) results(
 	c call,
 ) []map[string]any {
+	rows, _ := s.output(c)
+
+	return rows
+}
+
+// output runs one command and returns its result rows and its output.
+func (s *BehaviorSmokeSuite) output(
+	c call,
+) ([]map[string]any, string) {
 	args := c.args
 	stdout, stderr, code := runCLIStdin(c.stdin, args...)
 	s.Require().Equal(0, code, "%s: %s", strings.Join(args, " "), stderr)
@@ -142,7 +151,71 @@ func (s *BehaviorSmokeSuite) results(
 		s.Contains([]any{"ok", "skipped"}, r["status"], "%s: %v", strings.Join(args, " "), r)
 	}
 
-	return body.Results
+	return body.Results, stdout
+}
+
+// stepsMayFail are the steps of the job of a write example that may fail,
+// by the behavior and the method of the example, then by the behavior and
+// the method of the step, each with why. A step that is not here and has
+// an error fails the example: a behavior that only logs the failure of a
+// step still reports ok (osapi-io/osapi#1969).
+var stepsMayFail = map[string]map[string]string{}
+
+// noFailedSteps reads the job of a write's output and fails for each step
+// of its chain, at each depth, that has an error, except the steps that
+// stepsMayFail gives for example, such as "ntp create".
+func (s *BehaviorSmokeSuite) noFailedSteps(
+	example string,
+	stdout string,
+) {
+	var body struct {
+		JobID string `json:"job_id"`
+	}
+	if parseJSON(stdout, &body) != nil || body.JobID == "" {
+		return
+	}
+	var job struct {
+		Responses []struct {
+			Hostname string       `json:"hostname"`
+			Steps    []types.Step `json:"steps"`
+		} `json:"responses"`
+	}
+	// The write answered, but the controller can write the agent's
+	// response to the job a moment after.
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		out, stderr, code := runCLI("client", "job", "get", "--id", body.JobID, "--json")
+		s.Require().NoError(exitError(code, stderr))
+		s.Require().NoError(parseJSON(out, &job))
+		if len(job.Responses) > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	var failed []string
+	for _, r := range job.Responses {
+		failed = append(failed, failedSteps(r.Hostname, r.Steps, stepsMayFail[example])...)
+	}
+	s.Empty(failed)
+}
+
+// failedSteps are the steps, at each depth, that have an error and that
+// allowed does not have, each as "web-01: netplan update: the error".
+func failedSteps(
+	host string,
+	steps []types.Step,
+	allowed map[string]string,
+) []string {
+	var out []string
+	for _, st := range steps {
+		name := st.Behavior + " " + st.Method
+		if _, ok := allowed[name]; st.Error != "" && !ok {
+			out = append(out, host+": "+name+": "+st.Error)
+		}
+		out = append(out, failedSteps(host, st.Steps, allowed)...)
+	}
+
+	return out
 }
 
 // TestPrograms: each host the suite targets has every program a behavior
@@ -314,7 +387,9 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 							s.readBack(b, ex)
 						}
 					}()
-					for _, r := range s.results(commandLine(b, m, ex.Input)) {
+					rows, out := s.output(commandLine(b, m, ex.Input))
+					s.noFailedSteps(b.Name+" "+m.Name, out)
+					for _, r := range rows {
 						s.count(b.Name, r)
 						ran = ran || r["status"] == "ok"
 						if r["status"] == "ok" {
@@ -327,7 +402,9 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					if m.AlwaysChanges {
 						return
 					}
-					for _, r := range s.results(commandLine(b, m, ex.Input)) {
+					rows, out = s.output(commandLine(b, m, ex.Input))
+					s.noFailedSteps(b.Name+" "+m.Name, out)
+					for _, r := range rows {
 						if r["status"] == "ok" {
 							s.Equal(false, r["changed"], "the same call again changes nothing")
 						}
