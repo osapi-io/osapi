@@ -22,7 +22,11 @@ package natsauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	iofs "io/fs"
+	"path/filepath"
+	"strings"
 
 	"github.com/avfs/avfs"
 
@@ -37,7 +41,7 @@ func Password(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "password", natsauth.Password)
+	return create(ctx, d, in, "password", natsauth.PasswordFiles, natsauth.Password)
 }
 
 // Operator makes an operator, an account and a credentials file for each
@@ -47,7 +51,7 @@ func Operator(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "operator", natsauth.Operator)
+	return create(ctx, d, in, "operator", natsauth.OperatorFiles, natsauth.Operator)
 }
 
 // OperatorUpdate signs the account and the credentials of each osapi role
@@ -67,7 +71,7 @@ func NKey(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "nkey", natsauth.NKey)
+	return create(ctx, d, in, "nkey", natsauth.NKeyFiles, natsauth.NKey)
 }
 
 // create makes in.Out, mode 0700, and writes the files of fn to it. The
@@ -78,16 +82,53 @@ func create(
 	d Deps,
 	in CreateInput,
 	kind string,
+	files []string,
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
 ) (CreateOutput, error) {
 	if err := d.FS.MkdirAll(in.Out, 0o700); err != nil {
 		return CreateOutput{}, fmt.Errorf("make %s: %w", in.Out, err)
+	}
+	if !in.Force {
+		if err := refuseSetup(d.FS, in.Out, files); err != nil {
+			return CreateOutput{}, err
+		}
 	}
 	if err := d.FS.Chmod(in.Out, 0o700); err != nil {
 		return CreateOutput{}, fmt.Errorf("set the mode of %s: %w", in.Out, err)
 	}
 
 	return write(ctx, d, in.Out, in.Print, "natsauth.create", kind, fn)
+}
+
+// refuseSetup is an error that names each of files that dir has: a create
+// would replace the keys of a setup that agents use, and their old keys
+// are gone. A dir that is not there has none.
+func refuseSetup(
+	fs avfs.VFS,
+	dir string,
+	files []string,
+) error {
+	var there []string
+	for _, name := range files {
+		_, err := fs.Stat(filepath.Join(dir, name))
+		if err == nil {
+			there = append(there, name)
+
+			continue
+		}
+		if !errors.Is(err, iofs.ErrNotExist) {
+			return fmt.Errorf("check %s: %w", filepath.Join(dir, name), err)
+		}
+	}
+	if len(there) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf(
+		"%s has a setup (%s): a new one replaces its keys, and each agent must join "+
+			"again. Give --force to replace it; operator update signs an operator setup "+
+			"again with its keys",
+		dir, strings.Join(there, ", "))
 }
 
 // write writes the files of fn to dir, and records action in the audit

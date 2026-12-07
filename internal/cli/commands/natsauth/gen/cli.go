@@ -17,12 +17,13 @@ var authPasswordCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi nats auth password create --out /etc/osapi/nats",
-	Long:    "It makes a user for each osapi role (setup, controller, agent and join), each\nwith a random password and the least permissions of its role. It writes\n`osapi-nats.yaml`, the part of osapi.yaml with the users of the embedded\nserver and the auth of the controller and the agent, and `nats-server.conf`,\nthe authorization block of a NATS server that osapi does not run. Each file\nis mode 0600, and no password is on the command line. `--print` also\nprints the server's block.",
+	Long:    "It makes a user for each osapi role (setup, controller, agent and join), each\nwith a random password and the least permissions of its role. It writes\n`osapi-nats.yaml`, the part of osapi.yaml with the users of the embedded\nserver and the auth of the controller and the agent, and `nats-server.conf`,\nthe authorization block of a NATS server that osapi does not run. Each file\nis mode 0600, and no password is on the command line. `--print` also\nprints the server's block.\n\nIt refuses a directory that has a file of a setup that it would write,\nbecause each agent of that setup would have to join again. `--force`\nreplaces the files.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out, _ := cmd.Flags().GetString("out")
 		print, _ := cmd.Flags().GetBool("print")
+		force, _ := cmd.Flags().GetBool("force")
 
-		return clicommand.Run(cmd, natsauth.Group, "password create", natsauth.CreateInput{Out: out, Print: print})
+		return clicommand.Run(cmd, natsauth.Group, "password create", natsauth.CreateInput{Out: out, Print: print, Force: force})
 	},
 	Short: "Make a user and a random password for each osapi role",
 	Use:   "create",
@@ -35,12 +36,13 @@ var authOperatorCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi nats auth operator create --out /etc/osapi/nats",
-	Long:    "It makes an operator, its system account, and an account for osapi with\nJetStream. It writes the server's resolver file (`resolver.conf`), a\ncredentials file for the setup, controller and agent roles, each with the\nleast permissions of its role, and `osapi-nats.yaml`, the part of osapi.yaml\nthat uses them. Each file is mode 0600.\n\nThe controller mints the users of a join with two scoped signing keys:\n`agent-signing.nk`, whose template is the agent role's permissions, and\n`join-signing.nk`, the join role's. Thus the controller cannot mint a user\nwith more than an agent or a join user has. Keep `operator.nk` and\n`account.nk` offline: they sign the accounts and the static users.\n\nThe controller cuts the NATS user of a machine that it revokes, rejects\nor deletes at once. It adds the user to the revocations of osapi's\naccount (`account.jwt`), signs the account again with an operator\nsigning key (`operator-signing.nk`), and sends it to the server as a\nuser of the system account (`system.creds`), which may send only that\nupdate. `--print` also prints the resolver file.",
+	Long:    "It makes an operator, its system account, and an account for osapi with\nJetStream. It writes the server's resolver file (`resolver.conf`), a\ncredentials file for the setup, controller and agent roles, each with the\nleast permissions of its role, and `osapi-nats.yaml`, the part of osapi.yaml\nthat uses them. Each file is mode 0600.\n\nThe controller mints the users of a join with two scoped signing keys:\n`agent-signing.nk`, whose template is the agent role's permissions, and\n`join-signing.nk`, the join role's. Thus the controller cannot mint a user\nwith more than an agent or a join user has. Keep `operator.nk` and\n`account.nk` offline: they sign the accounts and the static users.\n\nThe controller cuts the NATS user of a machine that it revokes, rejects\nor deletes at once. It adds the user to the revocations of osapi's\naccount (`account.jwt`), signs the account again with an operator\nsigning key (`operator-signing.nk`), and sends it to the server as a\nuser of the system account (`system.creds`), which may send only that\nupdate. `--print` also prints the resolver file.\n\nIt refuses a directory that has a file of a setup that it would write,\nbecause each agent of that setup would have to join again. `--force`\nreplaces the files.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out, _ := cmd.Flags().GetString("out")
 		print, _ := cmd.Flags().GetBool("print")
+		force, _ := cmd.Flags().GetBool("force")
 
-		return clicommand.Run(cmd, natsauth.Group, "operator create", natsauth.CreateInput{Out: out, Print: print})
+		return clicommand.Run(cmd, natsauth.Group, "operator create", natsauth.CreateInput{Out: out, Print: print, Force: force})
 	},
 	Short: "Make an operator, an account, and a credentials file for each osapi role",
 	Use:   "create",
@@ -71,12 +73,13 @@ var authNkeyCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi nats auth nkey create --out /etc/osapi/nats",
-	Long:    "It makes an nkey for the setup, controller and agent roles, and writes the\nseed of each (`setup.nk`, `controller.nk`, `agent.nk`), `osapi-nats.yaml`, the\npart of osapi.yaml with the nkeys of the embedded server and their roles\n(`nkey_roles`), and `nats-server.conf`, the authorization block of a NATS\nserver that osapi does not run, with the least permissions of each role.\nEach file is mode 0600. A join over NATS needs a password or a JWT for its\nbootstrap user: use `password create` or `operator create` for it.\n`--print` also prints the server's block.",
+	Long:    "It makes an nkey for the setup, controller and agent roles, and writes the\nseed of each (`setup.nk`, `controller.nk`, `agent.nk`), `osapi-nats.yaml`, the\npart of osapi.yaml with the nkeys of the embedded server and their roles\n(`nkey_roles`), and `nats-server.conf`, the authorization block of a NATS\nserver that osapi does not run, with the least permissions of each role.\nEach file is mode 0600. A join over NATS needs a password or a JWT for its\nbootstrap user: use `password create` or `operator create` for it.\n`--print` also prints the server's block.\n\nIt refuses a directory that has a file of a setup that it would write,\nbecause each agent of that setup would have to join again. `--force`\nreplaces the files.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out, _ := cmd.Flags().GetString("out")
 		print, _ := cmd.Flags().GetBool("print")
+		force, _ := cmd.Flags().GetBool("force")
 
-		return clicommand.Run(cmd, natsauth.Group, "nkey create", natsauth.CreateInput{Out: out, Print: print})
+		return clicommand.Run(cmd, natsauth.Group, "nkey create", natsauth.CreateInput{Out: out, Print: print, Force: force})
 	},
 	Short: "Make an nkey for each osapi role",
 	Use:   "create",
@@ -86,14 +89,17 @@ func init() {
 	authPasswordCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authPasswordCreateCmd.MarkFlagRequired("out")
 	authPasswordCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
+	authPasswordCreateCmd.Flags().Bool("force", false, "Replace the files of a setup that the directory has. Without it, a create refuses such a directory")
 	authOperatorCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authOperatorCreateCmd.MarkFlagRequired("out")
 	authOperatorCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
+	authOperatorCreateCmd.Flags().Bool("force", false, "Replace the files of a setup that the directory has. Without it, a create refuses such a directory")
 	authOperatorUpdateCmd.Flags().String("out", "", "The directory that operator create wrote: update reads its keys there, and writes the files again")
 	_ = authOperatorUpdateCmd.MarkFlagRequired("out")
 	authOperatorUpdateCmd.Flags().Bool("print", false, "Also print the server's resolver file")
 	authNkeyCreateCmd.Flags().String("out", "", "The directory that the files go to. It is made when it is not there, and gets the mode 0700")
 	_ = authNkeyCreateCmd.MarkFlagRequired("out")
 	authNkeyCreateCmd.Flags().Bool("print", false, "Also print the server's part: its authorization block, or its resolver file")
+	authNkeyCreateCmd.Flags().Bool("force", false, "Replace the files of a setup that the directory has. Without it, a create refuses such a directory")
 	clicommand.AddCommands(natsauth.Group, authPasswordCreateCmd, authOperatorCreateCmd, authOperatorUpdateCmd, authNkeyCreateCmd)
 }

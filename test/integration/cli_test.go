@@ -468,7 +468,15 @@ func (f *fixtures) value(
 		})
 	case v == "/etc/osapi/osapi.yaml" || v == "./osapi.yaml":
 		return configPath
-	case v == "/etc/osapi/nats" || v == "./ops-repo":
+	case v == "/etc/osapi/nats":
+		// Each kind of setup, such as operator, has a directory of its own:
+		// a create refuses a directory with a setup in it, and the update of
+		// a kind reads what its create wrote.
+		words := strings.Fields(c.path)
+		kind := words[len(words)-2]
+
+		return filepath.Join(f.dir, "nats-"+kind+"-"+f.name("out"))
+	case v == "./ops-repo":
 		return filepath.Join(f.dir, filepath.Base(v)+"-"+f.name("out"))
 	}
 
