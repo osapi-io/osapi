@@ -78,6 +78,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A socket unit, by its name with .socket\" is run",
+			args: []string{"node", "service", "get", "--target", "server1", "--name", "ssh.socket"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/service/ssh.socket",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"Deploy a unit file\" is run",
 			args: []string{"node", "service", "create", "--target", "server1", "--name", "app", "--object", "app.service"},
 			want: commandtest.Request{
@@ -102,6 +111,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 				Method: "POST",
 				Path:   "/api/node/server1/service",
 				Body:   "{\"name\":\"app\",\"content\":\"[Unit]\\nDescription=Example app\\n\\n[Service]\\nExecStart=/bin/sleep infinity\\n\\n[Install]\\nWantedBy=multi-user.target\\n\"}",
+			},
+		},
+		{
+			name: "when the example \"Deploy a socket unit from content\" is run",
+			args: []string{"node", "service", "create", "--target", "server1", "--name", "app.socket", "--content", "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/service",
+				Body:   "{\"name\":\"app.socket\",\"content\":\"[Unit]\\nDescription=Example app socket\\n\\n[Socket]\\nListenStream=/run/osapi-app.sock\\n\\n[Install]\\nWantedBy=sockets.target\\n\"}",
 			},
 		},
 		{

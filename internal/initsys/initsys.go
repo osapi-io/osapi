@@ -22,8 +22,8 @@
 // manager of a host, systemd. It makes the file
 // of the service and the commands that load, start, stop and remove it. The
 // caller writes the file and runs the commands with its own file system and
-// runner: osapi agent service install as root, or the service behavior through
-// its host, as root through the broker.
+// runner: the service behavior through its host, as root through the broker,
+// or in the process of osapi install, which runs as root.
 package initsys
 
 import (
@@ -225,11 +225,16 @@ var brokerSandbox = []string{
 	"UMask=0077",
 }
 
-// SystemdPath is the unit file of the service name, such as
-// /etc/systemd/system/osapi-agent.service.
+// SystemdPath is the unit file of the unit name: name.service, such as
+// /etc/systemd/system/osapi-agent.service for osapi-agent, or name itself
+// for a socket unit, such as osapi-privileged.socket.
 func SystemdPath(
 	name string,
 ) string {
+	if strings.HasSuffix(name, ".socket") {
+		return filepath.Join(SystemdDir, name)
+	}
+
 	return filepath.Join(SystemdDir, name+".service")
 }
 
@@ -383,12 +388,12 @@ func SystemdDisable(
 }
 
 // SystemdAct is the command of action, such as start or restart, on the
-// service name.
+// unit name, such as osapi-app.service or osapi-app.socket.
 func SystemdAct(
 	action string,
 	name string,
 ) []string {
-	return []string{"systemctl", action, name + ".service"}
+	return []string{"systemctl", action, name}
 }
 
 // Notify tells systemd the state of this process, such as READY=1, through

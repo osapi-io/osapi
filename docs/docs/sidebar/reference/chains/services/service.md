@@ -16,49 +16,56 @@ The behaviors that service calls, and each call that its examples make.
 | Behavior | [service](../../behaviors/services/service/service.md)                                                                  |
 | Chain    | service → (object, managedfile)                                                                                         |
 | Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | none                                                                                                                    |
+| Used by  | [install](../../behaviors/internal/install/install.md)                                                                  |
 
 ## A service that osapi deployed reads by its name (list)
 
 | CALL               | SENDS                                      | GETS                                                                             |
 | ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service list       |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS…     |
+| service list       |                                            | \[&#123;"name":"ssh","kind":"service","state":"running","enabled":true,"des…     |
 | └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
 
 ## A host with two services (list)
 
 | CALL               | SENDS                                      | GETS                                                                         |
 | ------------------ | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| service list       |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS… |
+| service list       |                                            | \[&#123;"name":"ssh","kind":"service","state":"running","enabled":true,"des… |
 | └─ managedfile get | path=/etc/systemd/system/osapi-app.service | error: /etc/systemd/system/osapi-app.service: not managed                    |
 
 ## A running service (get)
 
 | CALL               | SENDS                                      | GETS                                                                   |
 | ------------------ | ------------------------------------------ | ---------------------------------------------------------------------- |
-| service get        | name=ssh                                   | description="OpenBSD Secure Shell server" enabled=true managed=false … |
+| service get        | name=ssh                                   | description="OpenBSD Secure Shell server" enabled=true kind=service m… |
 | └─ managedfile get | path=/etc/systemd/system/osapi-ssh.service | error: /etc/systemd/system/osapi-ssh.service: not managed              |
 
 ## A name with .service (get)
 
 | CALL               | SENDS                                      | GETS                                                                   |
 | ------------------ | ------------------------------------------ | ---------------------------------------------------------------------- |
-| service get        | name=ssh.service                           | description="OpenBSD Secure Shell server" enabled=true managed=false … |
+| service get        | name=ssh.service                           | description="OpenBSD Secure Shell server" enabled=true kind=service m… |
 | └─ managedfile get | path=/etc/systemd/system/osapi-ssh.service | error: /etc/systemd/system/osapi-ssh.service: not managed              |
 
 ## A service that osapi deployed, by the name it was deployed with (get)
 
 | CALL               | SENDS                                      | GETS                                                                             |
 | ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service get        | name=app                                   | description="Example app" enabled=false managed=true name=app state=d…           |
+| service get        | name=app                                   | description="Example app" enabled=false kind=service managed=true nam…           |
 | └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
 
 ## A service that osapi deployed, by its unit's name (get)
 
 | CALL               | SENDS                                      | GETS                                                                             |
 | ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service get        | name=osapi-app                             | description="Example app" enabled=false managed=true name=app state=d…           |
+| service get        | name=osapi-app                             | description="Example app" enabled=false kind=service managed=true nam…           |
 | └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+
+## A socket unit, by its name with .socket (get)
+
+| CALL               | SENDS                                     | GETS                                                                   |
+| ------------------ | ----------------------------------------- | ---------------------------------------------------------------------- |
+| service get        | name=ssh.socket                           | description="OpenBSD Secure Shell server socket" enabled=false kind=s… |
+| └─ managedfile get | path=/etc/systemd/system/osapi-ssh.socket | error: /etc/systemd/system/osapi-ssh.socket: not managed               |
 
 ## Deploy a unit file (create)
 
@@ -85,6 +92,14 @@ The behaviors that service calls, and each call that its examples make.
 | service create        | content=&lt;8 lines&gt; name=app                                             | changed=true name=app                                     |
 | └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                   | error: /etc/systemd/system/osapi-app.service: not managed |
 | └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service   |
+
+## Deploy a socket unit from content (create)
+
+| CALL                  | SENDS                                                                        | GETS                                                     |
+| --------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| service create        | content=&lt;8 lines&gt; name=app.socket                                      | changed=true name=app.socket                             |
+| └─ managedfile get    | path=/etc/systemd/system/osapi-app.socket                                    | error: /etc/systemd/system/osapi-app.socket: not managed |
+| └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.socket… | changed=true path=/etc/systemd/system/osapi-app.socket   |
 
 ## A new unit file (update)
 

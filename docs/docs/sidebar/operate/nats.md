@@ -48,10 +48,10 @@ Do these steps on the host of NATS and the controller.
    default. At its first start it makes an operator, an account for osapi, a
    credentials file for each role and two scoped signing keys for the join, in
    `nats-auth` of `nats.server.key_dir`, `/var/lib/osapi/nats/pki/nats-auth`.
-   `osapi controller service install` copies the credentials of the controller
-   and the signing keys from there, and the controller mints the users of a join
-   with the signing keys. Keep a copy of `operator.nk` and `account.nk` offline:
-   they sign the accounts.
+   `osapi install` copies the credentials of the controller and the signing keys
+   from there, and the controller mints the users of a join with the signing
+   keys. Keep a copy of `operator.nk` and `account.nk` offline: they sign the
+   accounts.
 
    To make the credentials yourself, such as for a controller on another host,
    run `osapi nats auth operator create --out /etc/osapi/nats` and merge its
@@ -112,20 +112,20 @@ Do these steps on the host of NATS and the controller.
    again. The store holds the admissions, the vault, the jobs and the audit log,
    so each agent joins again and each vault value is written again.
 
-1. Install NATS as a service, as root. It makes osapi's streams and buckets when
-   it starts:
+1. Install NATS as a service, as root, with the controller and the agent of this
+   host. NATS makes osapi's streams and buckets when it starts:
 
    ```bash
-   sudo osapi nats service install
+   sudo osapi install --url https://ops.example.com
    ```
 
-   The service runs `osapi nats start` as the user `osapi-nats`, with no
+   The service of NATS runs `osapi nats start` as the user `osapi-nats`, with no
    capability, and reads `/etc/osapi/nats.yaml`. Its store and its keys are in
    `/var/lib/osapi/nats`, and its certificate is in
    `/var/lib/osapi/nats/pki/tls`, which the controller can write to rotate it.
    [Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)
-   has the files and their modes. `osapi nats service uninstall --purge` removes
-   the service, the config and the state.
+   has the files and their modes. `sudo osapi uninstall --purge` removes the
+   services, the configs and the state.
 
 ## Your NATS
 

@@ -14,9 +14,8 @@ decision about where each process runs, and which NATS server they share.
 | Controller | `osapi controller start` | 8080 for the API and the UI, 9090  | NATS           |
 | Agent      | `osapi agent start`      | 9091 for metrics only              | NATS           |
 
-On a real host, each process is a service with its own system user:
-`osapi nats service install`, `osapi controller service install` and
-`osapi agent service install` make them
+On a real host, each process is a service with its own system user.
+`osapi install` makes them
 ([Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)).
 
 Each port serves TLS by default, with a self-signed certificate that the process
@@ -38,9 +37,9 @@ jobs there. Thus a managed host needs to reach NATS, and nothing else.
 
 ## One host
 
-`osapi start` runs NATS, the controller and an agent in one process. Use it for
-one appliance, a test, or development. [Home](../intro.md#get-started) has the
-steps.
+`sudo osapi install` installs NATS, the controller and an agent on one Linux
+host, each as a service with its own user. Use it for one appliance or a test.
+[Home](../intro.md#get-started) has the steps.
 
 ## A fleet
 
@@ -58,9 +57,8 @@ graph TD
 
 Then select the NATS server ([2. NATS](nats.md)):
 
-- **osapi's NATS.** `osapi nats service install` runs it. osapi makes its users,
-  its streams and its buckets. Use it for one site and up to some hundreds of
-  hosts.
+- **osapi's NATS.** `osapi install` runs it. osapi makes its users, its streams
+  and its buckets. Use it for one site and up to some hundreds of hosts.
 - **Your NATS.** You run the server or the cluster. Use it when the state must
   stay after you lose a host, or for more hosts: JetStream with file storage and
   replicas. [State and storage](../architecture/state.md) lists each store.

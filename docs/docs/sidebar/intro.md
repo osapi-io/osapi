@@ -40,16 +40,22 @@ Or download a prebuilt binary from the [releases][] page.
 
 ### 1. Start osapi
 
-`osapi start` runs the queue, the controller and an agent in one process. The
-controller signs tokens with a key, and the CLI sends one:
+On a Linux host with systemd, `osapi install` installs the queue, the controller
+and an agent as services, and starts them. The agent joins the controller with a
+join token of one use. `--url` is where a person reaches the controller: its API
+and its UI. At the end, the install prints the URL of the UI and the command
+that makes the first admin token:
 
 ```bash
-export OSAPI_CONTROLLER_API_SECURITY_SIGNING_KEYS=main=$(openssl rand -hex 32)
-osapi start &
+sudo osapi install --url https://ops.example.com
 
-osapi controller token generate -r admin -u admin@example.com
+sudo osapi controller token generate -f /etc/osapi/controller.yaml \
+  --subject admin --roles admin
 export OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=<token from above>
 ```
+
+`sudo osapi install --url <url> --dry-run` shows each step that the install
+would change, and changes nothing. `sudo osapi uninstall` removes each service.
 
 `osapi config list` shows every setting and where its value came from, and
 [Configuration](operate/plan.md#the-config-file) is the full reference.

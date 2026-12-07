@@ -43,8 +43,8 @@ var booted = behavior.Exists(
 // The commands that gohai runs to read the services, and what they print on
 // the examples' host.
 const (
-	units = "systemctl list-units --type=service --all --no-pager --plain"
-	files = "systemctl list-unit-files --type=service --no-legend --no-pager"
+	units = "systemctl list-units --type=service,socket --all --no-pager --plain"
+	files = "systemctl list-unit-files --type=service,socket --no-legend --no-pager"
 
 	sshUnit  = "ssh.service loaded active running OpenBSD Secure Shell server\n"
 	sshFile  = "ssh.service enabled enabled\n"
@@ -57,17 +57,27 @@ const (
 	// staticText has no [Install] section, so systemd cannot enable it.
 	staticText = "[Unit]\nDescription=Example static\n\n[Service]\nExecStart=/bin/sleep infinity\n"
 	appPath    = "/etc/systemd/system/osapi-app.service"
+
+	// A socket unit, which systemd starts the service of when a client
+	// connects.
+	sshSocket  = "ssh.socket loaded active listening OpenBSD Secure Shell server socket\n"
+	sshSockOff = "ssh.socket disabled enabled\n"
+	socketText = "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n" +
+		"[Install]\nWantedBy=sockets.target\n"
+	socketPath = "/etc/systemd/system/osapi-app.socket"
 )
 
 // ssh is the service of the examples that osapi did not deploy.
 var ssh = Entry{
-	Name: "ssh", State: "running", Enabled: true,
+	Name: "ssh", Kind: "service", State: "running", Enabled: true,
 	Description: "OpenBSD Secure Shell server",
 }
 
 // appEntry is the service that the examples deploy, as a read gives it: by
 // the name it was deployed with, and managed.
-var appEntry = Entry{Name: "app", State: "dead", Description: "Example app", Managed: true}
+var appEntry = Entry{
+	Name: "app", Kind: "service", State: "dead", Description: "Example app", Managed: true,
+}
 
 // stored and deployed are the unit file of the examples: uploaded, then
 // deployed with create, so osapi keeps a record of it.
@@ -93,7 +103,10 @@ var actionReadBack = map[string]behavior.HostOption{
 }
 
 // unitPaths are the unit files that osapi writes.
-var unitPaths = []string{"/etc/systemd/system/osapi-*.service"}
+var unitPaths = []string{
+	"/etc/systemd/system/osapi-*.service",
+	"/etc/systemd/system/osapi-*.socket",
+}
 
 // serviceClass is the name of a service as validation's service_name takes
 // it, in a unit name of at most 255 characters.
@@ -104,7 +117,11 @@ var long = strings.Repeat("a", 241)
 
 // unitArg is the unit of a service that osapi deployed, as systemctl
 // names it.
-var unitArg = behavior.Arg(behavior.Lit(prefix), serviceClass, behavior.Lit(".service"))
+var unitArg = behavior.Arg(
+	behavior.Lit(prefix),
+	serviceClass,
+	behavior.OneOf(".service", ".socket"),
+)
 
 // Behavior is the systemd services of the host. gohai reads every service.
 // osapi writes and acts on the services it deploys only: each has a unit file
@@ -147,7 +164,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(files, sshFile+appOff),
 		).
 		Example("A host with two services", ListInput{},
-			[]Entry{ssh, {Name: "osapi-app", State: "dead", Description: "Example app"}},
+			[]Entry{
+				ssh,
+				{Name: "osapi-app", Kind: "service", State: "dead", Description: "Example app"},
+			},
 			booted,
 			behavior.Prints(units, sshUnit+appDead),
 			behavior.Prints(files, sshFile+appOff),
@@ -155,7 +175,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("get", Get).Key("name").
 		Describe("Get one service").
 		Explain("Reads one service from the same list, by its name with .service or "+
-			"without it. A service that osapi deployed reads by the name it was deployed "+
+			"without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed "+
 			"with, such as app, as its writes take it, or by its unit's name, osapi-app. "+
 			"A service that systemd has not loaded is not found.").
 		Example("A running service", GetInput{Name: "ssh"}, ssh,
@@ -184,6 +204,16 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 		).
+		Example("A socket unit, by its name with .socket", GetInput{Name: "ssh.socket"},
+			Entry{
+				Name: "ssh", Kind: "socket", State: "listening",
+				Description: "OpenBSD Secure Shell server socket",
+			},
+			booted,
+			behavior.Prints(units, sshUnit+sshSocket),
+			behavior.Prints(files, sshFile+sshSockOff),
+			behavior.NotLive("the lab VMs and the runner of CI have no ssh.socket unit"),
+		).
 		Fails("A service that systemd has not loaded", GetInput{Name: "nosuch"}, "not found").
 		Fails("A name with a space", GetInput{Name: "a b"}, "Name"),
 	behavior.Write("create", Create).AdminOnly().
@@ -192,7 +222,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"input, and writes it as the unit file "+
 			"of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. "+
 			"A name that ends in @, such as app@, is a template unit, osapi-app@.service, which "+
-			"systemd starts only as an instance. "+
+			"systemd starts only as an instance. A name that ends in .socket, such as "+
+			"app.socket, is a socket unit, osapi-app.socket, which systemd listens on and "+
+			"starts its service from when a client connects. "+
 			"A unit file at that path that osapi did not write, such as the agent's own "+
 			"osapi-agent.service, is refused. A unit file "+
 			"that already has the content does not change. The service does not start: "+
@@ -216,6 +248,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(appPath, unitText),
 			behavior.Ran("systemctl", "daemon-reload"),
 			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+		).
+		Example("Deploy a socket unit from content",
+			CreateInput{Name: "app.socket", Content: socketText},
+			Result{Name: "app.socket", Changed: true},
+			behavior.Wrote(socketPath, socketText),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Reads(GetInput{Name: "app.socket"},
+				Entry{Name: "app", Kind: "socket", Managed: true}),
 		).
 		Fails("An object the store does not have", CreateInput{Name: "app", Object: "nosuch"}, "not found").
 		Fails("An object and content",

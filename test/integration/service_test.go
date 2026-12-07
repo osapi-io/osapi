@@ -34,40 +34,34 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 )
 
-// As root, the suite runs each component as a real host runs it: osapi
-// nats service install and osapi controller service install make the
-// users osapi-nats and osapi-controller and their units, and osapi agent
-// service install makes the user osapi, the agent's unit and the root
-// broker's units. The agent joins the suite's controller with a join
-// string. As a user that is not root, osapi start runs each component in
-// one process, as before.
+// As root, the suite runs each component as a real host runs it: it
+// writes the configs of NATS and of the controller with its own settings,
+// then osapi install makes the users, the directories and the units of
+// each component and starts them, and keeps the two configs. The install
+// makes a join token of one use for its agent, so the agent joins the
+// suite's controller. As a user that is not root, the suite starts NATS,
+// the controller and the agent as three processes.
 const (
-	// serviceBinary is where the suite installs its binary for the
-	// agent's units: the user osapi must read and run it, and the suite's
+	// serviceBinary is where the suite installs its binary for the units:
+	// each user of a component must read and run it, and the suite's
 	// temporary directory is root's alone.
 	serviceBinary = "/usr/local/bin/osapi"
-	// serviceConfig is the config file that the install writes.
-	serviceConfig = "/etc/osapi/osapi.yaml"
+	// serviceConfig is the config file of the agent that the install
+	// writes.
+	serviceConfig = install.AgentConfig
 	// serviceKeyDir is the key directory of the installed agent.
-	serviceKeyDir = "/var/lib/osapi/agent/pki"
+	serviceKeyDir = install.AgentKeyDir
 	// serviceUser is the user that the installed agent runs as.
 	serviceUser = "osapi"
-	// natsConfig and controllerConfig are the config files that the
-	// installs of NATS and the controller write.
-	natsConfig       = "/etc/osapi/nats.yaml"
-	controllerConfig = "/etc/osapi/controller.yaml"
 )
 
-var (
-	// installed is whether the suite installed the agent's service, which
-	// it then removes.
-	installed bool
-	// serversInstalled is whether the suite installed the services of NATS
-	// and the controller, which it then removes.
-	serversInstalled bool
-)
+// installed is whether the suite installed the services, which it then
+// removes.
+var installed bool
 
 // serviceUnits are the units of the components under their real units, and
 // the user that each runs as.
@@ -106,77 +100,85 @@ func agentKeyDir() string {
 	return filepath.Join(tempDir, "pki", "agent")
 }
 
-// startServer starts the suite's server: osapi start as a user that is not
-// root, or, as root, NATS and the controller under their real units, whose
-// agent startServiceAgent installs after the controller is ready.
+// serverProcesses are the processes of the suite's server as a user that
+// is not root, in the order that the suite starts them.
+var serverProcesses []*exec.Cmd
+
+// startServer starts the suite's server: as a user that is not root, NATS,
+// the controller and the agent as three processes, or, as root, each
+// component under its real units with osapi install.
 func startServer() error {
 	if !serviceAgent() {
-		serverCmd = exec.Command(binaryPath, "start", "-f", configPath)
-		serverCmd.Env = serverEnv()
-		serverCmd.Stdout = os.Stdout
-		serverCmd.Stderr = os.Stderr
+		for _, c := range []string{"nats", "controller", "agent"} {
+			cmd := exec.Command(binaryPath, c, "start", "-f", configPath)
+			cmd.Env = serverEnv()
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if err := cmd.Start(); err != nil {
+				return fmt.Errorf("start %s: %w", c, err)
+			}
+			serverProcesses = append(serverProcesses, cmd)
+		}
 
-		return serverCmd.Start()
+		return nil
 	}
 	if err := copyFile(binaryPath, serviceBinary, 0o755); err != nil {
 		return err
 	}
-	serversInstalled = true
-	servers := []struct {
-		group, unit, config, user string
-	}{
-		{"nats", "osapi-nats", natsConfig, "osapi-nats"},
-		{"controller", "osapi-controller", controllerConfig, "osapi-controller"},
-	}
-	// Each install runs as on a real host, with the defaults: the
-	// controller connects to NATS with the credentials that its install
-	// copied. Then the suite gives each config its own settings, and
-	// restarts NATS before the controller.
-	for _, c := range servers {
-		if err := installServer(c.group); err != nil {
+	installed = true
+	for _, file := range []string{install.NATSConfig, install.ControllerConfig} {
+		if err := writeServerConfig(file); err != nil {
 			return err
 		}
 	}
-	for _, c := range servers {
-		if err := writeServerConfig(c.config, c.user); err != nil {
-			return err
-		}
-		if out, err := exec.Command("systemctl", "restart", c.unit).CombinedOutput(); err != nil {
-			return fmt.Errorf("restart %s: %v: %s", c.unit, err, out)
-		}
+	names, err := behaviorNames()
+	if err != nil {
+		return err
 	}
-
-	return nil
-}
-
-// installServer installs the service of a server, NATS or the controller,
-// with the install of osapi, and checks that it is ready. The install writes
-// the paths of the component, and the suite keeps them.
-func installServer(
-	group string,
-) error {
-	stdout, stderr, code := runService(group, "service", "install", "--force", "--json")
+	stdout, stderr, code := runService(
+		// The suite wrote the config of the controller, which the install
+		// keeps, so the URL is only the flag that the install requires.
+		"install", "--url", "http://localhost", "--privileged", strings.Join(names, ","), "--json",
+	)
 	if code != 0 {
-		return fmt.Errorf("install the service of %s: %s%s", group, stdout, redact(stderr))
-	}
-	var out struct {
-		Ready bool `json:"ready"`
-	}
-	if err := parseJSON(stdout, &out); err != nil || !out.Ready {
-		return fmt.Errorf("the service of %s is not ready: %s", group, redact(stdout))
+		return fmt.Errorf("osapi install: %s%s", redact(stdout), redact(stderr))
 	}
 
 	return nil
 }
 
-// writeServerConfig writes the config file of a server's unit: the suite's
-// settings of the controller and of NATS, with the suite's ports, and the
-// paths that the install wrote. Each component has its own config on a real
-// host; the suite gives both the same settings, as the controller reads the
-// names of the streams in nats too.
+// behaviorNames is the name of each behavior, for the enabled list of the
+// root broker.
+func behaviorNames() ([]string, error) {
+	stdout, stderr, code := runCLI("dsl", "behavior", "list", "--json")
+	if code != 0 {
+		return nil, fmt.Errorf("list the behaviors: %s", stderr)
+	}
+	var list struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	if err := parseJSON(stdout, &list); err != nil {
+		return nil, fmt.Errorf("parse the behaviors: %w", err)
+	}
+	names := make([]string, 0, len(list.Items))
+	for _, it := range list.Items {
+		names = append(names, it.Name)
+	}
+
+	return names, nil
+}
+
+// writeServerConfig writes the config file of a server's unit before the
+// install, which keeps it: the suite's settings of the controller and of
+// NATS, with the suite's ports and the directories of the install. Each
+// component has its own config on a real host; the suite gives both the
+// same settings, as the controller reads the names of the streams in nats
+// too. The users of the components are not there yet, so each can read
+// the file: it has only the suite's passwords.
 func writeServerConfig(
 	file string,
-	user string,
 ) error {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "test", "integration", "osapi.yaml"))
 	if err != nil {
@@ -185,14 +187,6 @@ func writeServerConfig(
 	var cfg map[string]any
 	if err := yaml.Unmarshal(raw, &cfg); err != nil {
 		return fmt.Errorf("parse the suite's config: %w", err)
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", file, err)
-	}
-	var installed map[string]any
-	if err := yaml.Unmarshal(data, &installed); err != nil {
-		return fmt.Errorf("parse %s: %w", file, err)
 	}
 	// The suite's config as it is, debug: false too: debug turns tracing on,
 	// and the suite's server has no tracing backend, as before.
@@ -208,32 +202,26 @@ func writeServerConfig(
 		)
 	}
 	server["port"], ctlNATS["port"], api["port"] = natsPort, natsPort, apiPort
-	// The store and the keys of the unit: the install wrote them, or the
-	// defaults are them.
-	delete(server, "store_dir")
-	if n, ok := installed["nats"].(map[string]any); ok {
-		if s, ok := n["server"].(map[string]any); ok {
-			for k, v := range s {
-				server[k] = v
-			}
-		}
-	}
-	if c, ok := installed["controller"].(map[string]any); ok {
-		controller["pki"] = mergeMap(controller["pki"], c["pki"])
-	}
+	server["store_dir"], server["key_dir"] = install.NATSStoreDir, install.NATSKeyDir
+	// The join token that the install makes carries this URL, as the suite's
+	// own commands take it from OSAPI_NATS_SERVER_URL; the install runs with
+	// no OSAPI_ environment.
+	server["url"] = fmt.Sprintf("tls://localhost:%d", natsPort)
+	controller["pki"] = mergeMap(controller["pki"],
+		map[string]any{"key_dir": install.ControllerKeyDir})
 	out, err := yaml.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
-	if err := os.WriteFile(file, out, 0o600); err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return fmt.Errorf("make the directory of %s: %w", file, err)
+	}
+	//nolint:gosec // the users of the components must read it; see above
+	if err := os.WriteFile(file, out, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
-	u, err := lookupUser(user)
-	if err != nil {
-		return err
-	}
 
-	return os.Chown(file, u.uid, u.gid)
+	return nil
 }
 
 // mergeMap is the keys of a with the keys of b over them, for two maps of
@@ -273,74 +261,33 @@ func lookupUser(
 	return ids{uid, gid}, nil
 }
 
-// stopServers removes what startServer installed as root: the services of
-// the controller and of NATS, with their configs and their state, and the
-// binary.
+// stopServers stops what startServer started: the processes, or, as root,
+// each component with osapi uninstall --purge, the two configs that the
+// suite wrote, and the binary.
 func stopServers() {
-	if !serversInstalled {
-		return
-	}
-	for _, group := range []string{"controller", "nats"} {
-		if _, stderr, code := runService(
-			group,
-			"service",
-			"uninstall",
-			"--purge",
-			"--json",
-		); code != 0 {
-			fmt.Fprintf(os.Stderr, "uninstall the service of %s: %s\n", group, stderr)
+	for _, cmd := range serverProcesses {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
 		}
 	}
-	_ = os.Remove(serviceBinary)
+	if !installed {
+		return
+	}
+	if _, stderr, code := runService("uninstall", "--purge", "--json"); code != 0 {
+		fmt.Fprintf(os.Stderr, "osapi uninstall: %s\n", stderr)
+	}
+	for _, f := range []string{install.NATSConfig, install.ControllerConfig, serviceBinary} {
+		_ = os.Remove(f)
+	}
 }
 
-// startServiceAgent installs the suite's agent as a service with each
-// behavior enabled in the root broker, with a join string of the suite's
-// controller, and gives it the agent settings of the suite's config. It
-// does nothing as a user that is not root.
+// startServiceAgent gives the installed agent the agent settings of the
+// suite's config, and restarts it. It does nothing as a user that is not
+// root.
 func startServiceAgent() error {
 	if !serviceAgent() {
 		return nil
-	}
-	stdout, stderr, code := runCLI("dsl", "behavior", "list", "--json")
-	if code != 0 {
-		return fmt.Errorf("list the behaviors: %s", stderr)
-	}
-	var list struct {
-		Items []struct {
-			Name string `json:"name"`
-		} `json:"items"`
-	}
-	if err := parseJSON(stdout, &list); err != nil {
-		return fmt.Errorf("parse the behaviors: %w", err)
-	}
-	names := make([]string, 0, len(list.Items))
-	for _, it := range list.Items {
-		names = append(names, it.Name)
-	}
-	stdout, stderr, code = runCLI("controller", "join", "token", "create", "--json")
-	if code != 0 {
-		return fmt.Errorf("create a join token: %s", stderr)
-	}
-	var tok struct {
-		Join string `json:"join"`
-	}
-	if err := parseJSON(stdout, &tok); err != nil || tok.Join == "" {
-		return fmt.Errorf("the join token has no join string: %v", err)
-	}
-	installed = true
-	stdout, stderr, code = runService(
-		"agent", "service", "install", "--join", tok.Join,
-		"--privileged", strings.Join(names, ","), "--force", "--json",
-	)
-	if code != 0 {
-		return fmt.Errorf("install the agent's service: %s%s", stdout, redact(stderr))
-	}
-	var out struct {
-		Joined bool `json:"joined"`
-	}
-	if err := parseJSON(stdout, &out); err != nil || !out.Joined {
-		return fmt.Errorf("the installed agent did not join: %s", redact(stdout))
 	}
 	if err := addAgentSettings(); err != nil {
 		return err
@@ -412,28 +359,10 @@ func addAgentSettings() error {
 	return os.Chown(serviceConfig, u.uid, u.gid)
 }
 
-// stopServiceAgent removes what startServiceAgent installed: the units, the
-// config, the key directory and the enabled list. stopServers removes the
-// binary.
-func stopServiceAgent() {
-	if !installed {
-		return
-	}
-	if _, stderr, code := runService(
-		"agent",
-		"service",
-		"uninstall",
-		"--purge",
-		"--json",
-	); code != 0 {
-		fmt.Fprintf(os.Stderr, "uninstall the agent's service: %s\n", stderr)
-	}
-}
-
 // printAgentJournal prints the journal of NATS, the controller, the agent
 // and the root broker, so a failure in CI shows what the services did.
 func printAgentJournal() {
-	if !serversInstalled {
+	if !installed {
 		return
 	}
 	out, _ := exec.Command("journalctl", "-u", "osapi-nats", "-u", "osapi-controller",
@@ -443,7 +372,7 @@ func printAgentJournal() {
 }
 
 // runService runs the installed binary as root with no config file and no
-// OSAPI_ environment, as a person runs osapi agent service on a host.
+// OSAPI_ environment, as a person runs osapi install on a host.
 func runService(
 	args ...string,
 ) (string, string, int) {

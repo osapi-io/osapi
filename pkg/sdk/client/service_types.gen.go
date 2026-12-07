@@ -18,10 +18,14 @@ type ServiceEntry struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
+	// The type of the unit: service, or socket for a unit that systemd starts when
+	// a client connects.
+	Kind string `json:"kind,omitempty"`
+
 	// Whether osapi deployed it, so its writes and actions act on it.
 	Managed bool `json:"managed,omitempty"`
 
-	// The service, without .service.
+	// The service, without .service or .socket.
 	Name string `json:"name,omitempty"`
 
 	// What systemd says it does now, such as running, exited or dead.

@@ -38,7 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
-	"github.com/osapi-io/osapi/internal/serviceinstall"
+	"github.com/osapi-io/osapi/internal/safefile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -164,7 +164,7 @@ func readTLS(
 	ctx context.Context,
 	file string,
 ) ([]byte, error) {
-	return serviceinstall.ReadFile(ctx, filepath.Dir(file), filepath.Base(file))
+	return safefile.ReadFile(ctx, filepath.Dir(file), filepath.Base(file))
 }
 
 // current is the PEM certificate that the server serves now.

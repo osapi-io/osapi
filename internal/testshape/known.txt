@@ -91,7 +91,6 @@ message internal/cli/commands/pkicert/methods_public_test.go 4
 message internal/cli/commands/pkikey/methods_public_test.go 7
 message internal/cli/commands/pkilist/methods_public_test.go 7
 message internal/cli/commands/skill/methods_public_test.go 2
-message internal/cli/commands/startcmd/methods_public_test.go 2
 message internal/cli/commands/token/methods_public_test.go 2
 message internal/cli/docs_palette_public_test.go 2
 message internal/cli/help_public_test.go 1

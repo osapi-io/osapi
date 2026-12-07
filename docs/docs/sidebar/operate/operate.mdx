@@ -11,7 +11,7 @@ worked.
 
 ```mermaid
 flowchart TD
-    A{One host or a fleet?} -->|One host| B[osapi start]
+    A{One host or a fleet?} -->|One host| B[osapi install]
     A -->|A fleet| C{osapi's NATS or yours?}
     C -->|osapi's| D[osapi nats auth operator create, osapi nats start]
     C -->|Yours| E[Load the server part, then osapi nats setup]
@@ -31,7 +31,7 @@ flowchart TD
 | 3. [Controller](controller.md) | The signing key, TLS for the API, who gets a token. | The API, the UI and an admin token        |
 | 4. [Join hosts](join.md)       | A join token, or an admin who admits each host.     | Each host as an agent that starts at boot |
 
-For one host only, `osapi start` does steps 2 to 4 in one process.
+For one host only, `sudo osapi install` does steps 2 to 4 with one command.
 [Home](../intro.md#get-started) tells how.
 
 ## Run

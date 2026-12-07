@@ -62,8 +62,8 @@ var ChainChecks = guide.Checks{
 	},
 	{
 		Rule:     RuleInternal,
-		Requires: "Another behavior requires each internal behavior. Nothing else can call it, because it has no API and no CLI.",
-		Fix:      "Add behavior.Requires(it) to the behavior that uses it, or remove behavior.Internal if an operator calls it.",
+		Requires: "Another behavior requires each internal behavior, or it is behavior.Local and a local command runs it. Nothing else can call it, because it has no API and no CLI.",
+		Fix:      "Add behavior.Requires(it) to the behavior that uses it, mark it behavior.Local if a local command runs it, or remove behavior.Internal if an operator calls it.",
 	},
 	{
 		Rule:     RuleCalled,
@@ -373,6 +373,11 @@ func Requires(
 // later by removing the option.
 var Internal Option = optionFunc(func(b *Behavior) { b.Internal = true })
 
+// Local marks an internal behavior that a local command of the binary runs
+// in its own process, such as install, which osapi install runs. It is
+// internal, and no other behavior needs to require it.
+var Local Option = optionFunc(func(b *Behavior) { b.Internal, b.Local = true, true })
+
 // RequiredBy are the registered behaviors that require b, in registry order.
 func RequiredBy(
 	b *Behavior,
@@ -418,13 +423,13 @@ func chainProblems(
 				Message:  "requires itself: " + strings.Join(cycle, " -> "),
 			})
 		}
-		if b.Internal && len(RequiredBy(b)) == 0 {
+		if b.Internal && !b.Local && len(RequiredBy(b)) == 0 {
 			problems = append(problems, Problem{
 				Behavior: b.Name,
 				Rule:     RuleInternal,
 				Message: "is internal, but no behavior requires it, so nothing can call it: " +
-					"require it from the behavior that needs it, or remove behavior.Internal " +
-					"if an operator calls it",
+					"require it from the behavior that needs it, mark it behavior.Local if a " +
+					"local command runs it, or remove behavior.Internal if an operator calls it",
 			})
 		}
 		for _, p := range b.Writes {

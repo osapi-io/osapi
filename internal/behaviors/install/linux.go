@@ -1,0 +1,736 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/avfs/avfs"
+	"gopkg.in/yaml.v3"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
+	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/safefile"
+)
+
+// pingRange is the parameter that names the groups that may open an ICMP
+// datagram socket: the agent sends its pings on one, with no capability.
+const pingRange = "net.ipv4.ping_group_range"
+
+// nologin is the shell of the user of each component.
+const nologin = "/usr/sbin/nologin"
+
+// ErrJoinHasConfig is a join string for a host that has the config of the
+// agent. The config is the file of the admin after the install wrote it.
+var ErrJoinHasConfig = errors.New("the host has the config of the agent, so the install " +
+	"does not write the join string: remove the config, or run osapi uninstall --purge first")
+
+// ErrNoJoin is an install of the agent with no join string and no config.
+var ErrNoJoin = errors.New("the agent has no config: give its join string")
+
+// ErrNATSNotReady is a NATS server that did not make its files in time.
+var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +
+	"read the log of osapi-nats")
+
+// waitFor is how long the install waits for NATS to make its files at its
+// first start.
+var waitFor = time.Minute
+
+// readFile reads the file name in dir, which a different user can write,
+// with no link-following.
+var readFile = safefile.ReadFile
+
+// linux installs osapi with the behaviors that it requires, in this
+// process or through the broker.
+type linux struct {
+	groups  group.Provider
+	users   user.Provider
+	dirs    directory.Provider
+	files   file.Provider
+	units   service.Provider
+	sysctls sysctl.Provider
+	fs      avfs.VFS
+	now     func() time.Time
+}
+
+// newLinux is the provider on a Linux host.
+func newLinux(
+	h host.Host,
+) (Provider, error) {
+	return &linux{
+		groups:  host.Require[group.Provider](h, group.Behavior),
+		users:   host.Require[user.Provider](h, user.Behavior),
+		dirs:    host.Require[directory.Provider](h, directory.Behavior),
+		files:   host.Require[file.Provider](h, file.Behavior),
+		units:   host.Require[service.Provider](h, service.Behavior),
+		sysctls: host.Require[sysctl.Provider](h, sysctl.Behavior),
+		fs:      h.FS,
+		now:     h.Time,
+	}, nil
+}
+
+// run is one install: the steps that it took, and the services that changed.
+type run struct {
+	l       *linux
+	result  Result
+	changed map[string]bool
+	// configs is the content of each config that the run wrote or kept,
+	// by its path.
+	configs map[string][]byte
+}
+
+// step records a step, and whether it changed the host.
+func (r *run) step(
+	b string,
+	method string,
+	item string,
+	changed bool,
+) bool {
+	r.result.Steps = append(r.result.Steps, Step{
+		Behavior: b, Method: method, Item: item,
+		Changed: changed,
+	})
+	if changed {
+		r.result.Changed = true
+	}
+
+	return changed
+}
+
+// Install makes each component of in, in order, and starts it.
+func (l *linux) Install(
+	ctx context.Context,
+	in UpdateInput,
+) (Result, error) {
+	r := &run{
+		l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{},
+		configs: map[string][]byte{},
+	}
+	if has(in.Components, Agent) {
+		if err := l.checkJoin(in); err != nil {
+			return r.result, err
+		}
+	}
+	sum, err := l.binarySum(in.Binary)
+	if err != nil {
+		return r.result, err
+	}
+	// The binary of a component is new when its sum from the last install
+	// differs. Each component has its own sum, as osapi install installs
+	// NATS and the controller in one call and the agent in a second. The
+	// run writes the sums only at its end, so a run that failed before it
+	// still restarts each component the next time.
+	sums := l.sums()
+	newBinary := map[Component]bool{}
+	for _, c := range in.Components {
+		newBinary[c] = sums[c] != sum
+	}
+	for _, c := range []Component{NATS, Controller, Agent} {
+		if !has(in.Components, c) {
+			continue
+		}
+		var err error
+		switch c {
+		case NATS:
+			err = r.nats(ctx, in)
+		case Controller:
+			err = r.controller(ctx, in)
+		case Agent:
+			err = r.agent(ctx, in)
+		}
+		if err != nil {
+			return r.result, err
+		}
+	}
+	for _, name := range r.restarts(in, newBinary) {
+		res, err := behavior.Call(ctx, service.Behavior, service.Restart, l.units,
+			service.RestartInput{Name: name})
+		if err != nil {
+			return r.result, err
+		}
+		r.step("service", "restart", name, res.Changed)
+		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
+	}
+	if _, err := r.file(ctx, fileItem{
+		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
+		owner: "root", group: "root",
+	}); err != nil {
+		return r.result, err
+	}
+
+	return r.result, nil
+}
+
+// restarts are the services to start again: each whose unit or config
+// changed and that was running before, or each with a new binary or with
+// Restart.
+func (r *run) restarts(
+	in UpdateInput,
+	newBinary map[Component]bool,
+) []string {
+	var out []string
+	for _, c := range []Component{NATS, Controller, Agent} {
+		name := map[Component]string{
+			NATS: natsUnit, Controller: controllerUnit,
+			Agent: agentUnit,
+		}[c]
+		if !has(in.Components, c) || r.changed["started:"+name] {
+			continue
+		}
+		if in.Restart || newBinary[c] || r.changed[name] {
+			out = append(out, name)
+		}
+	}
+
+	return out
+}
+
+// checkJoin refuses a join string for a host that has the config of the
+// agent, and an agent with neither.
+func (l *linux) checkJoin(
+	in UpdateInput,
+) error {
+	_, err := l.fs.Stat(AgentConfig)
+	switch {
+	case err == nil && !in.Join.IsZero():
+		return fmt.Errorf("%s: %w", AgentConfig, ErrJoinHasConfig)
+	case errors.Is(err, fs.ErrNotExist) && in.Join.IsZero():
+		return ErrNoJoin
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("read %s: %w", AgentConfig, err)
+	}
+
+	return nil
+}
+
+// sums are the sums of the binary of each component from the last install,
+// from the lines "<component> <sum>" of BinarySum. A host with no install
+// has none.
+func (l *linux) sums() map[Component]string {
+	out := map[Component]string{}
+	data, _ := l.fs.ReadFile(BinarySum)
+	for _, line := range strings.Split(string(data), "\n") {
+		if c, sum, ok := strings.Cut(line, " "); ok {
+			out[Component(c)] = sum
+		}
+	}
+
+	return out
+}
+
+// sumsBody is the content of BinarySum: the sums of last, with sum for each
+// component of components, in the order of the install.
+func sumsBody(
+	last map[Component]string,
+	components []Component,
+	sum string,
+) []byte {
+	var b strings.Builder
+	for _, c := range []Component{NATS, Controller, Agent} {
+		s := last[c]
+		if has(components, c) {
+			s = sum
+		}
+		if s != "" {
+			b.WriteString(string(c) + " " + s + "\n")
+		}
+	}
+
+	return []byte(b.String())
+}
+
+// binarySum is the SHA-256 of the binary at path.
+func (l *linux) binarySum(
+	path string,
+) (string, error) {
+	data, err := l.fs.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read the binary: %w", err)
+	}
+	sum := sha256.Sum256(data)
+
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// nats makes the user, the directories, the config and the unit of NATS,
+// starts it, and waits for the files that it makes at its first start.
+func (r *run) nats(
+	ctx context.Context,
+	in UpdateInput,
+) error {
+	if err := r.account(ctx, initsys.NATSUser); err != nil {
+		return err
+	}
+	if err := r.dirs(ctx, natsDirs()); err != nil {
+		return err
+	}
+	if err := r.component(ctx, natsUnit, natsConfig(in.URL), natsUnits(in.Binary)); err != nil {
+		return err
+	}
+	files, err := natsFiles(r.configs[NATSConfig])
+	if err != nil {
+		return err
+	}
+	if !r.l.wait(ctx, files...) {
+		return ErrNATSNotReady
+	}
+
+	return nil
+}
+
+// natsServer is the part of the config of NATS that tells which files NATS
+// makes at its first start.
+type natsServer struct {
+	NATS struct {
+		Server struct {
+			Auth struct {
+				Type         string `yaml:"type"`
+				ResolverFile string `yaml:"resolver_file"`
+			} `yaml:"auth"`
+			TLS struct {
+				Enabled  *bool  `yaml:"enabled"`
+				CertFile string `yaml:"cert_file"`
+			} `yaml:"tls"`
+		} `yaml:"server"`
+	} `yaml:"nats"`
+}
+
+// natsFiles are the files that NATS makes at its first start with the
+// config on the host: the certificate of its TLS, and in operator mode the
+// credentials of the controller. Each is the default. A config that an
+// admin changed to static users, or to a certificate of its own, makes
+// fewer.
+func natsFiles(
+	data []byte,
+) ([]string, error) {
+	var c natsServer
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", NATSConfig, err)
+	}
+	s := c.NATS.Server
+	var files []string
+	if (s.TLS.Enabled == nil || *s.TLS.Enabled) && s.TLS.CertFile == "" {
+		files = append(files, filepath.Join(natsTLS, "nats.crt"))
+	}
+	if (s.Auth.Type == "" || s.Auth.Type == "operator") && s.Auth.ResolverFile == "" {
+		files = append(files, filepath.Join(natsAuth, controllerCreds))
+	}
+
+	return files, nil
+}
+
+// controller makes the user, the directories, the copy of the credentials
+// of NATS, the config and the unit of the controller, and starts it.
+func (r *run) controller(
+	ctx context.Context,
+	in UpdateInput,
+) error {
+	if err := r.account(ctx, initsys.ControllerUser); err != nil {
+		return err
+	}
+	if err := r.group(ctx, Admin); err != nil {
+		return err
+	}
+	if err := r.dirs(ctx, controllerDirs()); err != nil {
+		return err
+	}
+	creds, err := r.credentials(ctx)
+	if err != nil {
+		return err
+	}
+	_, statErr := r.l.fs.Stat(natsTLS)
+	units := controllerUnits(in.Binary, statErr == nil)
+
+	return r.component(ctx, controllerUnit, controllerConfig(creds, in.URL), units)
+}
+
+// agent makes the groups, the user, the directories, the config, the
+// enabled list, the range of ping and the units of the agent, and starts
+// the socket of the broker and the agent.
+func (r *run) agent(
+	ctx context.Context,
+	in UpdateInput,
+) error {
+	if err := r.account(ctx, initsys.AgentUser); err != nil {
+		return err
+	}
+	if err := r.group(ctx, Admin); err != nil {
+		return err
+	}
+	if err := r.dirs(ctx, agentDirs()); err != nil {
+		return err
+	}
+	names, err := r.enabled(ctx, in.Privileged)
+	if err != nil {
+		return err
+	}
+	if err := r.ping(ctx); err != nil {
+		return err
+	}
+	cfg := agentConfig(in.Join.Reveal(), in.Labels)
+
+	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
+}
+
+// account makes the group and the system user of a component, with no home
+// and no login shell.
+func (r *run) account(
+	ctx context.Context,
+	name string,
+) error {
+	if err := r.group(ctx, name); err != nil {
+		return err
+	}
+	g, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups,
+		group.GetInput{Name: name})
+	if err != nil {
+		return err
+	}
+	res, err := behavior.Call(ctx, user.Behavior, user.Create, r.l.users, user.CreateInput{
+		Name: name, GID: g.GID, Shell: nologin, System: true, NoHome: true,
+	})
+	if err != nil {
+		return err
+	}
+	r.step("user", "create", name, res.Changed)
+
+	return nil
+}
+
+// group makes the system group name.
+func (r *run) group(
+	ctx context.Context,
+	name string,
+) error {
+	res, err := behavior.Call(ctx, group.Behavior, group.Create, r.l.groups,
+		group.CreateInput{Name: name, System: true})
+	if err != nil {
+		return err
+	}
+	r.step("group", "create", name, res.Changed)
+
+	return nil
+}
+
+// dirs makes each directory, or gives it its mode and owner.
+func (r *run) dirs(
+	ctx context.Context,
+	dirs []dir,
+) error {
+	for _, d := range dirs {
+		res, err := behavior.Call(ctx, directory.Behavior, directory.Update, r.l.dirs,
+			directory.UpdateInput{Path: d.path, Mode: d.mode, Owner: d.owner, Group: d.group})
+		if err != nil {
+			return err
+		}
+		r.step("directory", "update", d.path, res.Changed)
+	}
+
+	return nil
+}
+
+// file writes f, and reports whether it changed. A config that the host
+// has stays as it is.
+func (r *run) file(
+	ctx context.Context,
+	f fileItem,
+) (bool, error) {
+	// A config that the host has keeps its content: the admin may have
+	// changed it. The deploy still sets its owner and its mode, as the
+	// service cannot read it otherwise.
+	if f.config {
+		data, err := r.l.fs.ReadFile(f.path)
+		switch {
+		case err == nil:
+			f.body = data
+		case !errors.Is(err, fs.ErrNotExist):
+			return false, fmt.Errorf("read %s: %w", f.path, err)
+		}
+		r.configs[f.path] = f.body
+	}
+	res, err := behavior.Call(ctx, file.Behavior, file.Update, r.l.files, file.UpdateInput{
+		Path: f.path, Content: string(f.body), Mode: f.mode, Owner: f.owner, Group: f.group,
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return r.step("file", "update", f.path, res.Changed), nil
+}
+
+// component writes the config and the units of a component, and enables
+// and starts its service, the last unit.
+func (r *run) component(
+	ctx context.Context,
+	name string,
+	cfg fileItem,
+	units []unit,
+) error {
+	changed, err := r.file(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	for _, u := range units {
+		c, err := r.unit(ctx, u)
+		if err != nil {
+			return err
+		}
+		changed = changed || c
+	}
+	r.changed[name] = changed
+	if name == agentUnit {
+		if err := r.act(ctx, "enable", rescueBootUnit); err != nil {
+			return err
+		}
+		// The socket of the broker listens before the agent starts, and
+		// after each boot.
+		for _, action := range []string{"enable", "start"} {
+			if err := r.act(ctx, action, brokerSocket); err != nil {
+				return err
+			}
+		}
+	}
+	if err := r.act(ctx, "enable", name); err != nil {
+		return err
+	}
+
+	return r.act(ctx, "start", name)
+}
+
+// unit deploys u: create for a new unit, update for one that osapi has.
+func (r *run) unit(
+	ctx context.Context,
+	u unit,
+) (bool, error) {
+	res, err := behavior.Call(ctx, service.Behavior, service.Create, r.l.units,
+		service.CreateInput{Name: u.name, Content: string(u.body)})
+	if err != nil {
+		return false, err
+	}
+	if res.Changed {
+		return r.step("service", "create", u.name, true), nil
+	}
+	res, err = behavior.Call(ctx, service.Behavior, service.Update, r.l.units,
+		service.UpdateInput{Name: u.name, Content: string(u.body)})
+	if err != nil {
+		return false, err
+	}
+
+	return r.step("service", "update", u.name, res.Changed), nil
+}
+
+// act runs the action enable or start on the service name.
+func (r *run) act(
+	ctx context.Context,
+	action string,
+	name string,
+) error {
+	var res service.Result
+	var err error
+	switch action {
+	case "enable":
+		res, err = behavior.Call(ctx, service.Behavior, service.Enable, r.l.units,
+			service.EnableInput{Name: name})
+	default:
+		res, err = behavior.Call(ctx, service.Behavior, service.Start, r.l.units,
+			service.StartInput{Name: name})
+		r.changed["started:"+name] = res.Changed
+	}
+	if err != nil {
+		return err
+	}
+	r.step("service", action, name, res.Changed)
+
+	return nil
+}
+
+// credentials copies the credentials of NATS that the controller uses, and
+// reports whether there are any. NATS with no operator, such as with
+// static users, makes none, and the admin gives the controller its auth.
+func (r *run) credentials(
+	ctx context.Context,
+) (bool, error) {
+	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, controllerCreds)); errors.Is(err,
+		fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("read the credentials of NATS: %w", err)
+	}
+	u := initsys.ControllerUser
+	for _, name := range credentials {
+		data, err := readFile(ctx, natsAuth, name)
+		if err != nil {
+			return false, err
+		}
+		if _, err := r.file(ctx, fileItem{
+			path: filepath.Join(controllerAuth, name), body: data,
+			mode: "0600", owner: u, group: u,
+		}); err != nil {
+			return false, err
+		}
+	}
+
+	return true, nil
+}
+
+// enabled writes the enabled list of the broker when names has any, or an
+// empty list when the host has none, and returns the list.
+func (r *run) enabled(
+	ctx context.Context,
+	names []string,
+) ([]string, error) {
+	if len(names) == 0 {
+		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
+		if err == nil {
+			r.step("file", "update", privileged.EnabledPath, false)
+
+			return privileged.ParseEnabled(data), nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("read %s: %w", privileged.EnabledPath, err)
+		}
+	}
+	for _, n := range names {
+		if behavior.Lookup(n) == nil {
+			return nil, fmt.Errorf("no behavior %s: osapi dsl behavior list has the names", n)
+		}
+	}
+	if _, err := r.file(ctx, enabledList(names)); err != nil {
+		return nil, err
+	}
+
+	return names, nil
+}
+
+// ping widens the range of ping to hold the group of the agent, and never
+// makes it smaller. An empty range, such as the kernel default "1 0", is
+// the group alone.
+func (r *run) ping(
+	ctx context.Context,
+) error {
+	value, err := r.pingRange(ctx)
+	if err != nil || value == "" {
+		return err
+	}
+	res, err := behavior.Call(ctx, sysctl.Behavior, sysctl.Create, r.l.sysctls,
+		sysctl.CreateInput{Key: pingRange, Value: value})
+	if err != nil {
+		return err
+	}
+	r.step("sysctl", "create", pingRange, res.Changed)
+
+	return nil
+}
+
+// pingRange is the range of ping that holds the group of the agent, or ""
+// when the range holds it already.
+func (r *run) pingRange(
+	ctx context.Context,
+) (string, error) {
+	g, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups,
+		group.GetInput{Name: initsys.AgentUser})
+	if err != nil {
+		return "", err
+	}
+	e, err := behavior.Call(ctx, sysctl.Behavior, sysctl.Get, r.l.sysctls,
+		sysctl.GetInput{Key: pingRange})
+	if err != nil {
+		return "", err
+	}
+	lo, hi, err := parseRange(e.Value)
+	if err != nil {
+		return "", err
+	}
+	gid := g.GID
+	switch {
+	case lo > hi:
+		lo, hi = gid, gid
+	case gid >= lo && gid <= hi:
+		return "", nil
+	default:
+		lo, hi = min(lo, gid), max(hi, gid)
+	}
+
+	return strconv.Itoa(lo) + " " + strconv.Itoa(hi), nil
+}
+
+// parseRange is the low and the high end of a range of ping, such as
+// "1\t0".
+func parseRange(
+	s string,
+) (int, int, error) {
+	f := strings.Fields(s)
+	if len(f) != 2 {
+		return 0, 0, fmt.Errorf("%s is %q, not two numbers", pingRange, s)
+	}
+	lo, err1 := strconv.Atoi(f[0])
+	hi, err2 := strconv.Atoi(f[1])
+	if err := errors.Join(err1, err2); err != nil {
+		return 0, 0, fmt.Errorf("%s is %q: %w", pingRange, s, err)
+	}
+
+	return lo, hi, nil
+}
+
+// wait is whether each of paths is there within waitFor, or before ctx
+// ends.
+func (l *linux) wait(
+	ctx context.Context,
+	paths ...string,
+) bool {
+	deadline := l.now().Add(waitFor)
+	for {
+		ready := true
+		for _, p := range paths {
+			if _, err := l.fs.Stat(p); err != nil {
+				ready = false
+			}
+		}
+		if ready {
+			return true
+		}
+		if !l.now().Before(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}

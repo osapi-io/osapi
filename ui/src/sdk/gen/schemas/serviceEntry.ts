@@ -15,9 +15,11 @@ export interface ServiceEntry {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
+  /** The type of the unit: service, or socket for a unit that systemd starts when a client connects */
+  kind?: string;
   /** Whether osapi deployed it, so its writes and actions act on it */
   managed?: boolean;
-  /** The service, without .service */
+  /** The service, without .service or .socket */
   name?: string;
   /** What systemd says it does now, such as running, exited or dead */
   state?: string;

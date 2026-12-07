@@ -69,7 +69,7 @@ func Start(
 }
 
 // Components makes the agent, and its metrics server when the config turns
-// it on: the parts that osapi start runs too. The cleanup closes the
+// it on. The cleanup closes the
 // agent's NATS connection.
 func Components(
 	ctx context.Context,

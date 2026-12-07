@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package config is the config group: osapi config list, get and validate,
-// which read osapi's settings the way osapi start does.
+// which read osapi's settings the way each process does.
 package config
 
 import (
@@ -41,7 +41,7 @@ var Group = command.Register(command.Define(
 	command.Method[ListInput, ListOutput]("list").
 		Short("List every setting, its value in effect and where it came from").
 		Long("Each value shows where it came from: `env`, `file`, `default` or `unset`.\n"+
-			"The file and the environment are read the way `osapi start` reads them.\n"+
+			"The file and the environment are read the way each process reads them.\n"+
 			"Without a config file, the values are the defaults and the environment.\n"+
 			"Passwords, signing keys and tokens print as `********`. `--json` carries the\n"+
 			"type, the default, the rules and the description of each key as well.").

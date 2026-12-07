@@ -47,6 +47,7 @@ var svc = initsys.Service{
 
 func (s *InitsysPublicTestSuite) TestSystemd() {
 	s.Equal("/etc/systemd/system/osapi-app.service", initsys.SystemdPath("osapi-app"))
+	s.Equal("/etc/systemd/system/osapi-app.socket", initsys.SystemdPath("osapi-app.socket"))
 	s.Equal(
 		[][]string{{"systemctl", "daemon-reload"}, {"systemctl", "enable", "--now", "osapi-app"}},
 		initsys.SystemdEnable("osapi-app"),
@@ -58,7 +59,7 @@ func (s *InitsysPublicTestSuite) TestSystemd() {
 	s.Equal([]string{"systemctl", "daemon-reload"}, initsys.SystemdReload())
 	s.Equal(
 		[]string{"systemctl", "restart", "osapi-app.service"},
-		initsys.SystemdAct("restart", "osapi-app"),
+		initsys.SystemdAct("restart", "osapi-app.service"),
 	)
 }
 

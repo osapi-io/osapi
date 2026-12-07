@@ -68,7 +68,8 @@ type DisableInput Target
 
 // Entry is a service of the host.
 type Entry struct {
-	Name        string `json:"name"        doc:"The service, without .service"`
+	Name        string `json:"name"        doc:"The service, without .service or .socket"`
+	Kind        string `json:"kind"        doc:"The type of the unit: service, or socket for a unit that systemd starts when a client connects"`
 	State       string `json:"state"       doc:"What systemd says it does now, such as running, exited or dead"`
 	Enabled     bool   `json:"enabled"     doc:"Whether it starts at boot: the state of its unit file"`
 	Description string `json:"description" doc:"The Description= of its unit"`

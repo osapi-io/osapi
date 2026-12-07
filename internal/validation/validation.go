@@ -291,6 +291,7 @@ func init() {
 	// base64 is the validator's own rule, standard base64 with padding, which
 	// OpenAPI names the format byte.
 	rule.Register("base64", rule.Format("byte"))
+	rule.Register("http_url", rule.Format("uri"))
 	rule.Register("resource_name", rule.Pattern(resourceNamePattern.String()))
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))

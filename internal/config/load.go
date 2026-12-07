@@ -46,8 +46,8 @@ const (
 )
 
 // Load reads the config file at path into v and c, with every key's default
-// and environment variable applied, then checks it. It is what osapi start
-// runs: a missing file or a value that breaks a rule is an error, with the
+// and environment variable applied, then checks it. It is what each
+// process runs: a missing file or a value that breaks a rule is an error, with the
 // rule of the first problem and the message of each.
 func Load(
 	v *viper.Viper,

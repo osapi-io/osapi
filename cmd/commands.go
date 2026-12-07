@@ -26,7 +26,6 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
@@ -45,7 +44,6 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
-	"github.com/osapi-io/osapi/internal/cli/commands/agentservice"
 	// The generated command groups register themselves in their init.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all/gen"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
@@ -54,13 +52,12 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/commanddsl"
 	configcmd "github.com/osapi-io/osapi/internal/cli/commands/config"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
-	"github.com/osapi-io/osapi/internal/cli/commands/controllerservice"
 	"github.com/osapi-io/osapi/internal/cli/commands/endpointdsl"
+	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	natsauthcmd "github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsperms"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
-	"github.com/osapi-io/osapi/internal/cli/commands/natsservice"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
@@ -68,21 +65,18 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
-	"github.com/osapi-io/osapi/internal/cli/commands/startcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
-	osapiexec "github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
-	"github.com/osapi-io/osapi/internal/serviceinstall"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -153,17 +147,15 @@ func init() {
 			},
 		}
 	})
-	command.Provide(agentservice.Group, agentServiceDeps)
-	command.Provide(natsservice.Group, natsServiceDeps)
-	command.Provide(controllerservice.Group, controllerServiceDeps)
+	command.Provide(installcmd.Group, installDeps)
 	command.Provide(agentprivileged.Group, func() agentprivileged.Deps {
 		return agentprivileged.Deps{
 			FS:      osfs.NewWithNoIdm(),
 			GOOS:    runtime.GOOS,
 			EUID:    os.Geteuid,
 			Enabled: privileged.EnabledPath,
-			Groups: func(ctx context.Context, groups []string) (bool, error) {
-				return agentservice.ApplyGroups(ctx, agentServiceDeps(), groups)
+			Groups: func(ctx context.Context, _ []string) (bool, error) {
+				return applyGroups(ctx)
 			},
 		}
 	})
@@ -177,12 +169,6 @@ func init() {
 			DSLs:   dslPages,
 			Pages:  referencePages,
 			Tables: configTables,
-		}
-	})
-	command.Provide(startcmd.Group, func() startcmd.Deps {
-		return startcmd.Deps{
-			NATS: natsDeps(), Controller: controllerDeps(), Agent: agentDeps(),
-			EUID: os.Geteuid,
 		}
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
@@ -329,20 +315,27 @@ func joinDeps() join.Deps {
 	return join.Deps{
 		Config: appConfig,
 		Now:    time.Now,
-		Dial: func(ctx context.Context) (jointoken.KV, func(), error) {
-			n := appConfig.Controller.NATS
-			opts, err := bus.ConnectionOptions(n, "osapi-join-token")
-			if err != nil {
-				return nil, nil, err
-			}
-			nc, err := bus.Dial(ctx, logger, opts)
-			if err != nil {
-				return nil, nil, err
-			}
+		Dial:   joinDial(appConfig),
+		Audit:  localAudit,
+	}
+}
 
-			return nc, func() { bus.Close(nc) }, nil
-		},
-		Audit: localAudit,
+// joinDial connects to NATS as the controller of c does, for the store of
+// the join tokens.
+func joinDial(
+	c config.Config,
+) func(ctx context.Context) (jointoken.KV, func(), error) {
+	return func(ctx context.Context) (jointoken.KV, func(), error) {
+		opts, err := bus.ConnectionOptions(c.Controller.NATS, "osapi-join-token")
+		if err != nil {
+			return nil, nil, err
+		}
+		nc, err := bus.Dial(ctx, logger, opts)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return nc, func() { bus.Close(nc) }, nil
 	}
 }
 
@@ -436,128 +429,5 @@ func pkiKeyDeps() pkikey.Deps {
 
 			return nc, func() { bus.Close(nc) }, nil
 		},
-	}
-}
-
-// runCommand runs name with args, and returns its output in the error when
-// it fails.
-func runCommand(
-	ctx context.Context,
-	name string,
-	args ...string,
-) error {
-	out, err := osapiexec.New(logger).RunCmd(ctx, name, args)
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(out))
-	}
-
-	return nil
-}
-
-// agentServiceDeps are the Deps of osapi agent service.
-func agentServiceDeps() agentservice.Deps {
-	return agentservice.Deps{
-		FS:         osfs.NewWithNoIdm(),
-		GOOS:       runtime.GOOS,
-		EUID:       os.Geteuid,
-		Binary:     os.Executable,
-		Run:        runCommand,
-		Output:     commandOutput,
-		ConfigFile: osapiFile(),
-		KeyDir:     appConfig.Agent.PKI.KeyDir,
-		Enabled:    privileged.EnabledPath,
-		Wait:       waitForFile,
-		MakeDir:    serviceinstall.MakeDir,
-	}
-}
-
-// natsServiceDeps are the Deps of osapi nats service.
-func natsServiceDeps() natsservice.Deps {
-	return natsservice.Deps{
-		FS:         osfs.NewWithNoIdm(),
-		GOOS:       runtime.GOOS,
-		EUID:       os.Geteuid,
-		Binary:     os.Executable,
-		Run:        runCommand,
-		Output:     commandOutput,
-		ConfigFile: componentFile(natsservice.ConfigFile),
-		StoreDir:   natsserver.Defaults.Server.StoreDir,
-		KeyDir:     natsserver.Defaults.Server.KeyDir,
-		Wait:       waitForFile,
-		MakeDir:    serviceinstall.MakeDir,
-	}
-}
-
-// controllerServiceDeps are the Deps of osapi controller service.
-func controllerServiceDeps() controllerservice.Deps {
-	return controllerservice.Deps{
-		FS:         osfs.NewWithNoIdm(),
-		GOOS:       runtime.GOOS,
-		EUID:       os.Geteuid,
-		Binary:     os.Executable,
-		Run:        runCommand,
-		Output:     commandOutput,
-		ConfigFile: componentFile(controllerservice.ConfigFile),
-		KeyDir:     controllercmd.Defaults.PKI.KeyDir,
-		NATSKeyDir: natsserver.Defaults.Server.KeyDir,
-		Wait:       waitForFile,
-		MakeDir:    serviceinstall.MakeDir,
-		ReadFile:   serviceinstall.ReadFile,
-		WriteFile:  serviceinstall.WriteFile,
-	}
-}
-
-// commandOutput runs name with args and gives its output.
-func commandOutput(
-	ctx context.Context,
-	name string,
-	args ...string,
-) (string, error) {
-	out, err := osapiexec.New(logger).RunReadCmd(ctx, name, args)
-
-	return string(out), err
-}
-
-// osapiFile is the config file of this run: -f, or the default path.
-func osapiFile() string {
-	if f := viper.GetString("osapiFile"); f != "" {
-		return f
-	}
-
-	return config.DefaultFile
-}
-
-// componentFile is the config file of a component's service: -f when the
-// command gives it, else file, the component's own default. The default of
-// -f is the file of osapi start, not of the component.
-func componentFile(
-	file string,
-) string {
-	if f := rootCmd.PersistentFlags().Lookup("osapi-file"); f != nil && f.Changed {
-		return f.Value.String()
-	}
-
-	return file
-}
-
-// waitForFile is whether file exists within a minute, or before ctx ends.
-func waitForFile(
-	ctx context.Context,
-	file string,
-) bool {
-	deadline := time.After(time.Minute)
-	tick := time.NewTicker(500 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		if _, err := os.Stat(file); err == nil {
-			return true
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-deadline:
-			return false
-		case <-tick.C:
-		}
 	}
 }

@@ -34,6 +34,7 @@ var examples = []struct {
 	{"create", "Add a user", runCreate},
 	{"create-2", "Add a user with a shell, groups and a password", runCreate2},
 	{"create-3", "Add a system user with its IDs and its home", runCreate3},
+	{"create-4", "Add the user of a service, with no home and no login shell", runCreate4},
 	{"get", "A user", runGet},
 	{"update", "Set the shell", runUpdate},
 	{"update-2", "The shell it has", runUpdate2},
@@ -101,6 +102,25 @@ func runCreate3(
 		Name:   "osapitest",
 		System: true,
 		UID:    1999,
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runCreate4 runs the example create-4: add the user of a service, with no home and no login shell.
+func runCreate4(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.User.Create(ctx, target, client.UserCreateInput{
+		Name:   "osapitest",
+		NoHome: true,
+		Shell:  "/usr/sbin/nologin",
+		System: true,
 	})
 	if err != nil {
 		return err

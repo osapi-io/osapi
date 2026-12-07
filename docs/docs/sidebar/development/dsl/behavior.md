@@ -98,6 +98,14 @@ require it can call it.
 
 Use: For work that two behaviors share, such as writing a file.
 
+### `Local`
+
+Makes the behavior internal, and tells the internal rule that a local command of
+the binary runs it in its own process, so no behavior needs to require it.
+
+Use: For a chain that a command runs on a host before the agent exists, such as
+install, which osapi install runs.
+
 ### `Requires(behaviors...)`
 
 Builds the providers of those behaviors first. The builder gets them with

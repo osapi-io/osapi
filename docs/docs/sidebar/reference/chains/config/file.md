@@ -16,7 +16,7 @@ The behaviors that file calls, and each call that its examples make.
 | Behavior | [file](../../behaviors/config/file/file.md)                                                                             |
 | Chain    | file → (object, managedfile)                                                                                            |
 | Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | none                                                                                                                    |
+| Used by  | [install](../../behaviors/internal/install/install.md)                                                                  |
 
 ## A deployed file (get)
 

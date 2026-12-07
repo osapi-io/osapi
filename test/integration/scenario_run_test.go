@@ -444,7 +444,7 @@ func (r *run) command(
 }
 
 // runFixtureHost runs the binary on the fixture's host with no config file
-// and no OSAPI_ environment, as osapi agent service install runs.
+// and no OSAPI_ environment, as osapi install runs.
 func runFixtureHost(
 	args ...string,
 ) (string, string, int) {

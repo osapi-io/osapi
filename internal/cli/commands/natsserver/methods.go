@@ -63,7 +63,7 @@ func Start(
 }
 
 // Components makes the NATS server, and its metrics server when the config
-// turns it on: the parts that osapi start runs too. ctx is the command's
+// turns it on. ctx is the command's
 // context: the heartbeat runs until it ends.
 func Components(
 	ctx context.Context,

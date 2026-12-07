@@ -1,0 +1,56 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package installcmd
+
+import "github.com/osapi-io/osapi/internal/behaviors/install"
+
+// InstallInput is what osapi install puts on the host.
+type InstallInput struct {
+	Agent      bool              `json:"agent"      validate:"omitempty"                                                     doc:"Install only the agent, which joins the controller of --join."`
+	Join       string            `json:"join"       validate:"excluded_without=Agent,max=8192"                               doc:"The join string that osapi controller join token create printed, with --agent."`
+	URL        string            `json:"url"        validate:"required_without=Agent,excluded_with=Agent,omitempty,http_url" doc:"Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent."`
+	Privileged []string          `json:"privileged" validate:"omitempty,dive,max=64,resource_name"                           doc:"The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list."`
+	Labels     map[string]string `json:"labels"     validate:"omitempty"                                                     doc:"Labels of the host, as key=value, beside the labels of the join token."`
+	Restart    bool              `json:"restart"    validate:"omitempty"                                                     doc:"Restart each component, also when nothing changed."`
+	DryRun     bool              `json:"dry_run"    validate:"omitempty"                                                     doc:"Print each step that the install would change, and change nothing."`
+}
+
+// InstallOutput is each step of the install, and what to do next.
+type InstallOutput struct {
+	_         struct{}       `title:"Install"`
+	Changed   bool           `                json:"changed"`
+	Restarted []string       `                json:"restarted"      none:"none"`
+	Steps     []install.Step `                json:"steps"`
+	UI        string         `                json:"ui,omitempty"               label:"UI"`
+	Next      string         `                json:"next,omitempty"`
+}
+
+// UninstallInput is whether to remove the configs and the state too.
+type UninstallInput struct {
+	Purge bool `json:"purge" validate:"omitempty" doc:"Also remove the configs and the state of each component."`
+}
+
+// UninstallOutput is each step of the uninstall.
+type UninstallOutput struct {
+	_       struct{}       `title:"Uninstall"`
+	Changed bool           `                  json:"changed"`
+	Steps   []install.Step `                  json:"steps"`
+}

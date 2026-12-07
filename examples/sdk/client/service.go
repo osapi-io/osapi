@@ -32,10 +32,12 @@ var examples = []struct {
 	{"list", "A service that osapi deployed reads by its name", runList},
 	{"create", "Deploy a unit file", runCreate},
 	{"create-2", "Deploy a unit file from content, with no object", runCreate2},
+	{"create-3", "Deploy a socket unit from content", runCreate3},
 	{"get", "A running service", runGet},
 	{"get-2", "A name with .service", runGet2},
 	{"get-3", "A service that osapi deployed, by the name it was deployed with", runGet3},
 	{"get-4", "A service that osapi deployed, by its unit's name", runGet4},
+	{"get-5", "A socket unit, by its name with .socket", runGet5},
 	{"update", "A new unit file", runUpdate},
 	{"update-2", "A new unit file from content, with no object", runUpdate2},
 	{"delete", "Remove a service", runDelete},
@@ -96,6 +98,23 @@ func runCreate2(
 	return show(resp.Data)
 }
 
+// runCreate3 runs the example create-3: deploy a socket unit from content.
+func runCreate3(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+		Content: "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n",
+		Name:    "app.socket",
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
 // runGet runs the example get: a running service.
 func runGet(
 	ctx context.Context,
@@ -145,6 +164,20 @@ func runGet4(
 	target string,
 ) error {
 	resp, err := c.Service.Get(ctx, target, "osapi-app")
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runGet5 runs the example get-5: a socket unit, by its name with .socket.
+func runGet5(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Service.Get(ctx, target, "ssh.socket")
 	if err != nil {
 		return err
 	}

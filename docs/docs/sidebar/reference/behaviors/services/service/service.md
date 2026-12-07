@@ -28,10 +28,10 @@ examples make.
 | Privileged      | write, remove                                                                                       |
 | Root equivalent | yes                                                                                                 |
 | Runs            | systemctl                                                                                           |
-| Writes          | /etc/systemd/system/osapi-\*.service                                                                |
+| Writes          | /etc/systemd/system/osapi-\*.service, /etc/systemd/system/osapi-\*.socket                           |
 | Keeps state     | no                                                                                                  |
 | Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | none                                                                                                |
+| Used by         | [install](../../internal/install/install.md)                                                        |
 
 ### Methods (10)
 
@@ -50,18 +50,18 @@ examples make.
 
 ### Types (10)
 
-| NAME                       | INPUT                                             | OUTPUT                                                            |
-| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
-| [list](#method-list)       | ListInput                                         | \[]Entry &#123; name, state, enabled, description, managed &#125; |
-| [get](#method-get)         | GetInput &#123; name\* &#125;                     | Entry &#123; name, state, enabled, description, managed &#125;    |
-| [create](#method-create)   | CreateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                |
-| [update](#method-update)   | UpdateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                |
-| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                |
-| [start](#method-start)     | StartInput &#123; name\* &#125;                   | Result &#123; name, changed &#125;                                |
-| [stop](#method-stop)       | StopInput &#123; name\* &#125;                    | Result &#123; name, changed &#125;                                |
-| [restart](#method-restart) | RestartInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                |
-| [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                |
-| [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                |
+| NAME                       | INPUT                                             | OUTPUT                                                                  |
+| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| [list](#method-list)       | ListInput                                         | \[]Entry &#123; name, kind, state, enabled, description, managed &#125; |
+| [get](#method-get)         | GetInput &#123; name\* &#125;                     | Entry &#123; name, kind, state, enabled, description, managed &#125;    |
+| [create](#method-create)   | CreateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                      |
+| [update](#method-update)   | UpdateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                      |
+| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                      |
+| [start](#method-start)     | StartInput &#123; name\* &#125;                   | Result &#123; name, changed &#125;                                      |
+| [stop](#method-stop)       | StopInput &#123; name\* &#125;                    | Result &#123; name, changed &#125;                                      |
+| [restart](#method-restart) | RestartInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                      |
+| [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                      |
+| [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                      |
 
 ### Settings (0)
 
@@ -96,37 +96,38 @@ None. Declare them with behavior.Config.
 
 None. The method takes no input; its command needs only --target.
 
-### Output (5)
+### Output (6)
 
-| FIELD       | TYPE    | DESCRIPTION                                                    |
-| ----------- | ------- | -------------------------------------------------------------- |
-| name        | string  | The service, without .service                                  |
-| state       | string  | What systemd says it does now, such as running, exited or dead |
-| enabled     | boolean | Whether it starts at boot: the state of its unit file          |
-| description | string  | The Description= of its unit                                   |
-| managed     | boolean | Whether osapi deployed it, so its writes and actions act on it |
+| FIELD       | TYPE    | DESCRIPTION                                                                                    |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------- |
+| name        | string  | The service, without .service or .socket                                                       |
+| kind        | string  | The type of the unit: service, or socket for a unit that systemd starts when a client connects |
+| state       | string  | What systemd says it does now, such as running, exited or dead                                 |
+| enabled     | boolean | Whether it starts at boot: the state of its unit file                                          |
+| description | string  | The Description= of its unit                                                                   |
+| managed     | boolean | Whether osapi deployed it, so its writes and actions act on it                                 |
 
 ### Examples (2)
 
-| EXAMPLE                                         | INPUT  | OUTPUT                                                                                                                                                                                |
-| ----------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A service that osapi deployed reads by its name | (none) | \[description=OpenBSD Secure Shell server, enabled=true, managed=false, name=ssh, state=running] \[description=Example app, enabled=false, managed=true, name=app, state=dead]        |
-| A host with two services                        | (none) | \[description=OpenBSD Secure Shell server, enabled=true, managed=false, name=ssh, state=running] \[description=Example app, enabled=false, managed=false, name=osapi-app, state=dead] |
+| EXAMPLE                                         | INPUT  | OUTPUT                                                                                                                                                                                                            |
+| ----------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A service that osapi deployed reads by its name | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, managed=false, name=ssh, state=running] \[description=Example app, enabled=false, kind=service, managed=true, name=app, state=dead]        |
+| A host with two services                        | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, managed=false, name=ssh, state=running] \[description=Example app, enabled=false, kind=service, managed=false, name=osapi-app, state=dead] |
 
 ## Method get
 
-|             |                                                                                                                                                                                                                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | get                                                                                                                                                                                                                                                                            |
-| Verb        | read                                                                                                                                                                                                                                                                           |
-| Description | Get one service                                                                                                                                                                                                                                                                |
-| Detail      | Reads one service from the same list, by its name with .service or without it. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is not found. |
-| HTTP        | GET                                                                                                                                                                                                                                                                            |
-| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;                                                                                                                                                                                                                        |
-| Permission  | service:read                                                                                                                                                                                                                                                                   |
-| Command     | [osapi client node service get](../../../../usage/cli/client/node/service/get.md)                                                                                                                                                                                              |
-| Input type  | GetInput                                                                                                                                                                                                                                                                       |
-| Output type | Entry                                                                                                                                                                                                                                                                          |
+|             |                                                                                                                                                                                                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                                                                                       |
+| Verb        | read                                                                                                                                                                                                                                                                                                                      |
+| Description | Get one service                                                                                                                                                                                                                                                                                                           |
+| Detail      | Reads one service from the same list, by its name with .service or without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is not found. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;                                                                                                                                                                                                                                                                   |
+| Permission  | service:read                                                                                                                                                                                                                                                                                                              |
+| Command     | [osapi client node service get](../../../../usage/cli/client/node/service/get.md)                                                                                                                                                                                                                                         |
+| Input type  | GetInput                                                                                                                                                                                                                                                                                                                  |
+| Output type | Entry                                                                                                                                                                                                                                                                                                                     |
 
 ### Input (1)
 
@@ -134,39 +135,41 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | --------------------------- | ------------------------------------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as nginx, with .service or without it |
 
-### Output (5)
+### Output (6)
 
-| FIELD       | TYPE    | DESCRIPTION                                                    |
-| ----------- | ------- | -------------------------------------------------------------- |
-| name        | string  | The service, without .service                                  |
-| state       | string  | What systemd says it does now, such as running, exited or dead |
-| enabled     | boolean | Whether it starts at boot: the state of its unit file          |
-| description | string  | The Description= of its unit                                   |
-| managed     | boolean | Whether osapi deployed it, so its writes and actions act on it |
+| FIELD       | TYPE    | DESCRIPTION                                                                                    |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------- |
+| name        | string  | The service, without .service or .socket                                                       |
+| kind        | string  | The type of the unit: service, or socket for a unit that systemd starts when a client connects |
+| state       | string  | What systemd says it does now, such as running, exited or dead                                 |
+| enabled     | boolean | Whether it starts at boot: the state of its unit file                                          |
+| description | string  | The Description= of its unit                                                                   |
+| managed     | boolean | Whether osapi deployed it, so its writes and actions act on it                                 |
 
-### Examples (4)
+### Examples (5)
 
-| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                        |
-| --------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
-| A running service                                               | name=ssh         | name=ssh, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false |
-| A name with .service                                            | name=ssh.service | name=ssh, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false |
-| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, state=dead, enabled=false, description=Example app, managed=true                    |
-| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, state=dead, enabled=false, description=Example app, managed=true                    |
+| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                                               |
+| --------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A running service                                               | name=ssh         | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |
+| A name with .service                                            | name=ssh.service | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |
+| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true                             |
+| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true                             |
+| A socket unit, by its name with .socket                         | name=ssh.socket  | name=ssh, kind=socket, state=listening, enabled=false, description=OpenBSD Secure Shell server socket, managed=false |
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Description | Deploy a service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Detail      | Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Route       | /api/node/&#123;hostname&#125;/service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Permission  | service:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Command     | [osapi client node service create](../../../../usage/cli/client/node/service/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Description | Deploy a service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Detail      | Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Route       | /api/node/&#123;hostname&#125;/service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Permission  | service:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Command     | [osapi client node service create](../../../../usage/cli/client/node/service/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ### Input (3)
 
@@ -183,13 +186,14 @@ None. The method takes no input; its command needs only --target.
 | name    | string  | The service              |
 | changed | boolean | Whether the host changed |
 
-### Examples (3)
+### Examples (4)
 
-| EXAMPLE                                         | INPUT                                                                                                                            | OUTPUT                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| Deploy a unit file                              | name=app, object=app.service                                                                                                     | name=app, changed=true  |
-| A unit file that has the content                | name=app, object=app.service                                                                                                     | name=app, changed=false |
-| Deploy a unit file from content, with no object | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target | name=app, changed=true  |
+| EXAMPLE                                         | INPUT                                                                                                                                         | OUTPUT                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Deploy a unit file                              | name=app, object=app.service                                                                                                                  | name=app, changed=true        |
+| A unit file that has the content                | name=app, object=app.service                                                                                                                  | name=app, changed=false       |
+| Deploy a unit file from content, with no object | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target              | name=app, changed=true        |
+| Deploy a socket unit from content               | name=app.socket, content=\[Unit] Description=Example app socket \[Socket] ListenStream=/run/osapi-app.sock \[Install] WantedBy=sockets.target | name=app.socket, changed=true |
 
 ## Method update
 

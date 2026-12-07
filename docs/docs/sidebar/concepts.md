@@ -75,8 +75,8 @@ Each host answers for itself: `ok`, `failed` or `skipped`. A host gives
 ## Controller and agent
 
 The controller serves the API and puts jobs on the queue. An agent runs on each
-host and does the work. `osapi start` runs the queue, the controller and an
-agent in one process, for a test.
+host and does the work. `osapi install` installs the queue, the controller and
+an agent on one Linux host, each as a service with its own user.
 
 Each agent has an identity. The controller signs each job, and an agent signs
 each answer. Refer to [Agent identity](architecture/agent-identity.md).

@@ -1,0 +1,114 @@
+# Install
+
+Install osapi on this host as services.
+
+Run this as root on a Linux host with systemd. It runs the install behavior in
+this process: the groups, the users, the directories, the configs and the units
+of each component, then it starts them. With no flag but --url it installs NATS,
+the controller and the agent, and the agent joins the controller of this host
+with a join token of one use. --url is where a person reaches the controller:
+its API and its UI. An https URL turns on TLS, with a certificate that names its
+host. With --agent it installs only the agent, with the join string of --join.
+It writes the content of a config only when the host does not have it, and sets
+the owner and the mode of each config on each run. A second run changes only
+what drifted, and restarts a component only when its unit, its config or this
+binary changed. To upgrade, replace the binary and run it again. --dry-run
+prints each step that it would change, and changes nothing.
+
+```bash
+osapi install [flags]
+```
+
+## Examples
+
+```bash
+osapi install --url https://ops.example.com
+osapi install --agent --join 'tls://nats.example.com:4222?creds=...&token=osapi_jt_...' --privileged sysctl,hostname
+osapi install --url https://ops.example.com --dry-run
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi install --url https://ops.example.com
+[1;38;2;0;213;255mInstall:[0m
+  [38;2;10;143;176mChanged:[0m    yes
+  [38;2;10;143;176mRestarted:[0m  none
+  [38;2;10;143;176mUI:[0m         https://hub.example.com:8080
+  [38;2;10;143;176mNext:[0m       sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin
+
+[1;38;2;255;0;255mSteps (5):[0m
+  [38;2;176;48;176mBEHAVIOR  [0m[38;2;176;48;176mMETHOD  [0m[38;2;176;48;176mITEM        [0m[38;2;176;48;176mCHANGED[0m
+  group     [1mcreate[0m  osapi-nats  yes
+  user      [1mcreate[0m  osapi-nats  yes
+  service   [1mstart[0m   nats        yes
+  service   [1mstart[0m   controller  yes
+  service   [1mstart[0m   agent       yes
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "changed": true,
+  "restarted": [],
+  "steps": [
+    {
+      "behavior": "group",
+      "method": "create",
+      "item": "osapi-nats",
+      "changed": true
+    },
+    {
+      "behavior": "user",
+      "method": "create",
+      "item": "osapi-nats",
+      "changed": true
+    },
+    {
+      "behavior": "service",
+      "method": "start",
+      "item": "nats",
+      "changed": true
+    },
+    {
+      "behavior": "service",
+      "method": "start",
+      "item": "controller",
+      "changed": true
+    },
+    {
+      "behavior": "service",
+      "method": "start",
+      "item": "agent",
+      "changed": true
+    }
+  ],
+  "ui": "https://hub.example.com:8080",
+  "next": "sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin"
+}
+```
+
+## Flags
+
+| Flag           | Description                                                                                                           | Default |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--agent`      | Install only the agent, which joins the controller of --join                                                          |         |
+| `--dry-run`    | Print each step that the install would change, and change nothing                                                     |         |
+| `--join`       | The join string that osapi controller join token create printed, with --agent                                         |         |
+| `--labels`     | Labels of the host, as key=value, beside the labels of the join token                                                 |         |
+| `--privileged` | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list |         |
+| `--restart`    | Restart each component, also when nothing changed                                                                     |         |
+| `--url`        | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent  |         |
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](output.md) tells how the result is printed, and what `--json` gives.

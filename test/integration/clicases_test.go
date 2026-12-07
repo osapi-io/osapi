@@ -150,8 +150,9 @@ const (
 		"agent: the join suite runs it against a fixture server of its own"
 	skipScaffold = "writes the source of a definition into a checkout: the scaffold checks of the " +
 		"justfile run it in a copy"
-	skipService = "installs or removes a system service on the host: the agent service scenario " +
-		"installs one with a fixture's join string, as root on Linux"
+	skipService = "installs or removes the services of osapi on the host: as root, TestMain " +
+		"installs the suite's server with it and removes it at the end, and the agent service " +
+		"scenario installs an agent with a fixture's join string"
 	skipRescue = "rolls back a pending change of a host, and checks a request that an agent " +
 		"wrote for a netplan change: with none pending it has nothing to check, and the " +
 		"netplan scenario runs it"
@@ -167,13 +168,10 @@ const (
 	// pendingSuite changes the netplan config of the host, and each unit of
 	// the rescue and the check runs in it.
 	pendingSuite = "the pending scenarios in pending_scenarios_test.go"
-	// serviceSuite installs and removes the agent's service.
-	serviceSuite = "the agent service scenario in scenarios_test.go"
-	// skipServerService and serverSuite are the installs of NATS and the
-	// controller, which TestMain runs as root to start the suite's server.
-	skipServerService = "installs or removes a system service on the host: as root, TestMain " +
-		"installs the suite's NATS and controller with it, and removes them at the end"
-	serverSuite = "startServer and stopServers in service_test.go, and ServiceUsersSuite"
+	// serverSuite installs and removes the services of the suite's server,
+	// and the agent service scenario installs an agent.
+	serverSuite = "startServer and stopServers in service_test.go, ServiceUsersSuite, and the " +
+		"agent service scenario in scenarios_test.go"
 	// privilegedTests write the enabled list in a directory of their own.
 	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
@@ -182,29 +180,21 @@ const (
 
 // cliPolicies are the commands whose examples do not run as their kind.
 var cliPolicies = map[string]cliPolicy{
-	"start": {
-		skip:      "a process that runs until it stops: TestMain starts the suite's server with it",
-		elsewhere: "TestMain in integration_test.go",
-	},
-	"agent start":                  {skip: skipProcess, elsewhere: joinSuite},
-	"controller start":             {skip: skipProcess, elsewhere: joinSuite},
-	"nats start":                   {skip: skipProcess, elsewhere: joinSuite},
-	"client admission admit":       {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission reject":      {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission revoke":      {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission delete":      {skip: skipAdmission, elsewhere: joinSuite},
-	"agent rescue":                 {skip: skipRescue, elsewhere: pendingSuite},
-	"agent service install":        {skip: skipService, elsewhere: serviceSuite},
-	"agent service uninstall":      {skip: skipService, elsewhere: serviceSuite},
-	"nats service install":         {skip: skipServerService, elsewhere: serverSuite},
-	"nats service uninstall":       {skip: skipServerService, elsewhere: serverSuite},
-	"controller service install":   {skip: skipServerService, elsewhere: serverSuite},
-	"controller service uninstall": {skip: skipServerService, elsewhere: serverSuite},
-	"agent privileged enable":      {skip: skipPrivileged, elsewhere: privilegedTests},
-	"agent privileged disable":     {skip: skipPrivileged, elsewhere: privilegedTests},
-	"dsl behavior create":          {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl endpoint create":          {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl command create":           {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"agent start":              {skip: skipProcess, elsewhere: joinSuite},
+	"controller start":         {skip: skipProcess, elsewhere: joinSuite},
+	"nats start":               {skip: skipProcess, elsewhere: joinSuite},
+	"client admission admit":   {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission reject":  {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission revoke":  {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission delete":  {skip: skipAdmission, elsewhere: joinSuite},
+	"agent rescue":             {skip: skipRescue, elsewhere: pendingSuite},
+	"install":                  {skip: skipService, elsewhere: serverSuite},
+	"uninstall":                {skip: skipService, elsewhere: serverSuite},
+	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
+	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
+	"dsl behavior create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",

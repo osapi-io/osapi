@@ -75,6 +75,7 @@ func (l *linux) Create(
 		Shell:        in.Shell,
 		Groups:       in.Groups,
 		System:       in.System,
+		NoHome:       in.NoHome,
 		PasswordHash: in.PasswordHash,
 	}
 	if in.UID != 0 {

@@ -1,0 +1,94 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import (
+	"context"
+	"time"
+
+	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
+	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/internal/behaviors/user"
+)
+
+// Providers are the providers that the install calls, for a test.
+type Providers struct {
+	Groups  group.Provider
+	Users   user.Provider
+	Dirs    directory.Provider
+	Files   file.Provider
+	Units   service.Provider
+	Sysctls sysctl.Provider
+}
+
+// NewLinux is the provider with p, fs and the clock now.
+func NewLinux(
+	p Providers,
+	fs avfs.VFS,
+	now func() time.Time,
+) Provider {
+	return &linux{
+		groups: p.Groups, users: p.Users, dirs: p.Dirs, files: p.Files, units: p.Units,
+		sysctls: p.Sysctls, fs: fs, now: now,
+	}
+}
+
+// SetWaitFor sets how long the install waits for NATS, and returns a
+// function that puts it back.
+func SetWaitFor(
+	d time.Duration,
+) func() {
+	old := waitFor
+	waitFor = d
+
+	return func() { waitFor = old }
+}
+
+// SetReadFile sets the reader of the credentials of NATS, and returns a
+// function that puts it back.
+func SetReadFile(
+	fn func(ctx context.Context, dir string, name string) ([]byte, error),
+) func() {
+	old := readFile
+	readFile = fn
+
+	return func() { readFile = old }
+}
+
+// ControllerConfigBody is the body of the config of the controller, for a test.
+func ControllerConfigBody(
+	creds bool,
+	url string,
+) string {
+	return string(controllerConfig(creds, url).body)
+}
+
+// NATSConfigBody is the body of the config of NATS, for a test.
+func NATSConfigBody(
+	url string,
+) string {
+	return string(natsConfig(url).body)
+}

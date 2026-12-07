@@ -28,8 +28,7 @@ import (
 
 // StartLogs are the lines that the agent writes at the info level when it
 // starts on Linux with the default config, which the docs page of the
-// command shows as the log handler writes them. osapi start writes them
-// too.
+// command shows as the log handler writes them.
 var StartLogs = []command.LogLine{
 	{
 		Level: slog.LevelInfo,

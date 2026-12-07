@@ -128,8 +128,8 @@ start nothing: Serve starts them.
 Is running with fn after its Cleanup, such as the stop of a tracer, which
 flushes what the components recorded as they stopped.
 
-Use: In a Setup that wraps the components of another, such as osapi start, which
-runs the NATS server, the controller and the agent under one tracer.
+Use: In a Setup that stops a part of its own after its components, such as osapi
+controller start, which stops its tracer.
 
 ### `.Flag("key", ...)`
 
@@ -528,14 +528,6 @@ The root command of the CLI, for a group that reads the tree of commands, such
 as docs and dsl command.
 
 Use: Only to read the commands of this binary.
-
-### `another group's Deps`
-
-The Deps of a different group, for a command that runs that group's work, as
-osapi start runs the NATS server, the controller and the agent.
-
-Use: For a command that is several other commands at one time. Each part keeps
-its own Deps.
 
 ## Wiring
 
