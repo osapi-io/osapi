@@ -26,10 +26,10 @@ Make the NATS authentication of osapi, a credential for each role.
 
 ### Flags (2)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                            |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made, mode 0700, when it is not there |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file     |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
+| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |
 
 ## [osapi nats auth operator create](../../usage/cli/nats/auth/operator/create.md)
 
@@ -41,10 +41,10 @@ Make the NATS authentication of osapi, a credential for each role.
 
 ### Flags (2)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                            |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made, mode 0700, when it is not there |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file     |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
+| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |
 
 ## [osapi nats auth operator update](../../usage/cli/nats/auth/operator/update.md)
 
@@ -71,7 +71,7 @@ Make the NATS authentication of osapi, a credential for each role.
 
 ### Flags (2)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                            |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made, mode 0700, when it is not there |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file     |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
+| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |

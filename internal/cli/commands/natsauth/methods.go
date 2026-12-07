@@ -70,7 +70,9 @@ func NKey(
 	return create(ctx, d, in, "nkey", natsauth.NKey)
 }
 
-// create makes in.Out and writes the files of fn to it.
+// create makes in.Out, mode 0700, and writes the files of fn to it. The
+// directory holds the seeds of the keys, so a directory that is there
+// already gets the mode 0700 too.
 func create(
 	ctx context.Context,
 	d Deps,
@@ -80,6 +82,9 @@ func create(
 ) (CreateOutput, error) {
 	if err := d.FS.MkdirAll(in.Out, 0o700); err != nil {
 		return CreateOutput{}, fmt.Errorf("make %s: %w", in.Out, err)
+	}
+	if err := d.FS.Chmod(in.Out, 0o700); err != nil {
+		return CreateOutput{}, fmt.Errorf("set the mode of %s: %w", in.Out, err)
 	}
 
 	return write(ctx, d, in.Out, in.Print, "natsauth.create", kind, fn)

@@ -131,6 +131,10 @@ func Password(
 	cfg config.NATS,
 ) (Result, error) {
 	roles := append(append([]bus.Role{}, staticRoles...), bus.RoleJoin)
+	perms, err := rolePermissions(roles, namespace, cfg)
+	if err != nil {
+		return Result{}, err
+	}
 	passwords := map[bus.Role]string{}
 	for _, role := range roles {
 		pw, err := password()
@@ -166,10 +170,8 @@ func Password(
 	)
 	srv.WriteString("authorization {\n  users = [\n")
 	for _, role := range roles {
-		// Each role is one of osapi's, so it has permissions.
-		p, _ := bus.RolePermissions(role, namespace, cfg)
 		fmt.Fprintf(&srv, "    { user: %q, password: %q, permissions: %s }\n",
-			string(role), passwords[role], serverPermissions(p))
+			string(role), passwords[role], serverPermissions(perms[role]))
 	}
 	srv.WriteString("  ]\n}\n")
 
@@ -232,7 +234,10 @@ func Operator(
 	if err != nil {
 		return Result{}, err
 	}
-	sysPub, _ := keys[1].PublicKey()
+	sysPub, err := keys[1].PublicKey()
+	if err != nil {
+		return Result{}, fmt.Errorf("the public key of the system account: %w", err)
+	}
 
 	return writeOperator(ctx, fs, dir, namespace, cfg, operatorKeys{
 		operator: keys[0], systemPub: sysPub, account: keys[2], agent: keys[3], join: keys[4],
@@ -353,12 +358,21 @@ func writeOperator(
 	k operatorKeys,
 ) (Result, error) {
 	operator, account, agentKey, joinKey := k.operator, k.account, k.agent, k.join
-	opPub, _ := operator.PublicKey()
+	pubs, err := publicKeys(map[string]nkeys.KeyPair{
+		"operator": operator, "account": account, "agent signing": agentKey,
+		"join signing": joinKey, "operator signing": k.operatorSigning,
+		"system signing": k.systemSigning,
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	opPub, acctPub := pubs["operator"], pubs["account"]
 	sysPub := k.systemPub
-	acctPub, _ := account.PublicKey()
-
-	opSigningPub, _ := k.operatorSigning.PublicKey()
-	sysSigningPub, _ := k.systemSigning.PublicKey()
+	perms, err := rolePermissions(
+		append([]bus.Role{bus.RoleJoin}, staticRoles...), namespace, cfg)
+	if err != nil {
+		return Result{}, err
+	}
 
 	oc := jwt.NewOperatorClaims(opPub)
 	oc.Name = "osapi"
@@ -366,13 +380,11 @@ func writeOperator(
 	// The controller signs osapi's account again with this key, to add the
 	// revocation of an agent's NATS user: the operator's own key stays with
 	// the administrator.
-	oc.SigningKeys.Add(opSigningPub)
-	opJWT, _ := oc.Encode(operator)
+	oc.SigningKeys.Add(pubs["operator signing"])
 
 	sc := jwt.NewAccountClaims(sysPub)
 	sc.Name = "SYS"
-	sc.SigningKeys.Add(sysSigningPub)
-	sysJWT, _ := sc.Encode(operator)
+	sc.SigningKeys.Add(pubs["system signing"])
 
 	ac := jwt.NewAccountClaims(acctPub)
 	ac.Name = "osapi"
@@ -384,18 +396,29 @@ func writeOperator(
 	// each is the permissions of its role, so the controller cannot mint a
 	// user with more than an agent or a join user has.
 	for _, k := range []struct {
-		key  nkeys.KeyPair
+		key  string
 		role bus.Role
-	}{{agentKey, bus.RoleAgent}, {joinKey, bus.RoleJoin}} {
-		p, _ := bus.RolePermissions(k.role, namespace, cfg)
+	}{{pubs["agent signing"], bus.RoleAgent}, {pubs["join signing"], bus.RoleJoin}} {
+		p := perms[k.role]
 		scope := jwt.NewUserScope()
-		scope.Key, _ = k.key.PublicKey()
+		scope.Key = k.key
 		scope.Role = string(k.role)
 		scope.Template.Pub.Allow = p.Publish
 		scope.Template.Sub.Allow = p.Subscribe
 		ac.SigningKeys.AddScopedSigner(scope)
 	}
-	acctJWT, _ := ac.Encode(operator)
+	jwts := map[string]string{}
+	for _, c := range []struct {
+		name   string
+		claims jwt.Claims
+	}{{"operator", oc}, {"system account", sc}, {"account", ac}} {
+		token, err := c.claims.Encode(operator)
+		if err != nil {
+			return Result{}, fmt.Errorf("sign the JWT of the %s: %w", c.name, err)
+		}
+		jwts[c.name] = token
+	}
+	opJWT, sysJWT, acctJWT := jwts["operator"], jwts["system account"], jwts["account"]
 
 	resolver := fmt.Sprintf(
 		"# The operator of osapi, for a NATS server in operator mode.\n"+
@@ -408,8 +431,7 @@ func writeOperator(
 	// controller does not get.
 	signer := natsjwt.NewSigner(account, acctPub)
 	for _, role := range staticRoles {
-		p, _ := bus.RolePermissions(role, namespace, cfg)
-		creds, err := newCreds(signer, "osapi-"+string(role), p, time0)
+		creds, err := newCreds(signer, "osapi-"+string(role), perms[role], time.Time{})
 		if err != nil {
 			return Result{}, err
 		}
@@ -426,7 +448,7 @@ func writeOperator(
 			Publish:   []string{natsrevoke.ClaimsUpdateSubject(acctPub)},
 			Subscribe: []string{"_INBOX.>"},
 		},
-		time0,
+		time.Time{},
 	)
 	if err != nil {
 		return Result{}, err
@@ -434,27 +456,29 @@ func writeOperator(
 	if err := r.write(ctx, fs, dir, "controller", SystemCredsFile, sysCreds); err != nil {
 		return Result{}, err
 	}
-	opSeed, _ := operator.Seed()
-	acctSeed, _ := account.Seed()
-	agentSeed, _ := agentKey.Seed()
-	joinSeed, _ := joinKey.Seed()
-	opSigningSeed, _ := k.operatorSigning.Seed()
-	sysSigningSeed, _ := k.systemSigning.Seed()
+	seeds, err := seedsOf(map[string]nkeys.KeyPair{
+		"operator.nk": operator, "account.nk": account, "agent-signing.nk": agentKey,
+		"join-signing.nk": joinKey, OperatorSigningKeyFile: k.operatorSigning,
+		SystemSigningKeyFile: k.systemSigning,
+	})
+	if err != nil {
+		return Result{}, err
+	}
 	for _, f := range []struct {
 		role, name string
 		data       []byte
 	}{
 		{"server", "resolver.conf", []byte(resolver)},
-		{"operator", "operator.nk", opSeed},
-		{"operator", "account.nk", acctSeed},
+		{"operator", "operator.nk", seeds["operator.nk"]},
+		{"operator", "account.nk", seeds["account.nk"]},
 		// The account's public key, which the controller reads when
 		// controller.join.account is empty: it is not secret.
 		{"controller", AccountPubFile, []byte(acctPub)},
-		{"controller", "agent-signing.nk", agentSeed},
-		{"controller", "join-signing.nk", joinSeed},
+		{"controller", "agent-signing.nk", seeds["agent-signing.nk"]},
+		{"controller", "join-signing.nk", seeds["join-signing.nk"]},
 		{"controller", AccountJWTFile, []byte(acctJWT)},
-		{"controller", OperatorSigningKeyFile, opSigningSeed},
-		{"operator", SystemSigningKeyFile, sysSigningSeed},
+		{"controller", OperatorSigningKeyFile, seeds[OperatorSigningKeyFile]},
+		{"operator", SystemSigningKeyFile, seeds[SystemSigningKeyFile]},
 	} {
 		if err := r.write(ctx, fs, dir, f.role, f.name, f.data); err != nil {
 			return Result{}, err
@@ -487,9 +511,6 @@ func writeOperator(
 // newCreds mints a user's credentials. Tests swap it.
 var newCreds = (*natsjwt.Signer).NewCreds
 
-// time0 is no expiry: the users of a create are the deployment's own.
-var time0 = timeZero()
-
 // createOperator and createAccount make keys. Tests swap them.
 var (
 	createOperator = nkeys.CreateOperator
@@ -517,8 +538,58 @@ var newKeys = func(
 	return out, nil
 }
 
-// timeZero is the zero time.
-func timeZero() time.Time { return time.Time{} }
+// publicKeys is the public key of each key pair, by its name.
+func publicKeys(
+	keys map[string]nkeys.KeyPair,
+) (map[string]string, error) {
+	out := make(map[string]string, len(keys))
+	for name, kp := range keys {
+		pub, err := kp.PublicKey()
+		if err != nil {
+			return nil, fmt.Errorf("the public key of the %s key: %w", name, err)
+		}
+		out[name] = pub
+	}
+
+	return out, nil
+}
+
+// seedsOf is the seed of each key pair, by the name of its file.
+func seedsOf(
+	keys map[string]nkeys.KeyPair,
+) (map[string][]byte, error) {
+	out := make(map[string][]byte, len(keys))
+	for name, kp := range keys {
+		seed, err := kp.Seed()
+		if err != nil {
+			return nil, fmt.Errorf("the seed of %s: %w", name, err)
+		}
+		out[name] = seed
+	}
+
+	return out, nil
+}
+
+// permissionsOf is the permissions of a role. Tests swap it.
+var permissionsOf = bus.RolePermissions
+
+// rolePermissions is the permissions of each role.
+func rolePermissions(
+	roles []bus.Role,
+	namespace string,
+	cfg config.NATS,
+) (map[bus.Role]bus.Permissions, error) {
+	out := make(map[bus.Role]bus.Permissions, len(roles))
+	for _, role := range roles {
+		p, err := permissionsOf(role, namespace, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("the permissions of %s: %w", role, err)
+		}
+		out[role] = p
+	}
+
+	return out, nil
+}
 
 // createUser makes an nkey of a user. Tests swap it.
 var createUser = nkeys.CreateUser
@@ -535,6 +606,10 @@ func NKey(
 	namespace string,
 	cfg config.NATS,
 ) (Result, error) {
+	perms, err := rolePermissions(staticRoles, namespace, cfg)
+	if err != nil {
+		return Result{}, err
+	}
 	var r Result
 	pubs := map[bus.Role]string{}
 	for _, role := range staticRoles {
@@ -542,9 +617,17 @@ func NKey(
 		if err != nil {
 			return Result{}, fmt.Errorf("make the nkey of %s: %w", role, err)
 		}
-		seed, _ := kp.Seed()
-		pubs[role], _ = kp.PublicKey()
-		if err := r.write(ctx, fs, dir, string(role), string(role)+".nk", seed); err != nil {
+		name := string(role) + ".nk"
+		seeds, err := seedsOf(map[string]nkeys.KeyPair{name: kp})
+		if err != nil {
+			return Result{}, err
+		}
+		pub, err := publicKeys(map[string]nkeys.KeyPair{string(role): kp})
+		if err != nil {
+			return Result{}, err
+		}
+		pubs[role] = pub[string(role)]
+		if err := r.write(ctx, fs, dir, string(role), name, seeds[name]); err != nil {
 			return Result{}, err
 		}
 	}
@@ -574,8 +657,12 @@ func NKey(
 	)
 	srv.WriteString("authorization {\n  users = [\n")
 	for _, role := range staticRoles {
-		p, _ := bus.RolePermissions(role, namespace, cfg)
-		fmt.Fprintf(&srv, "    { nkey: %q, permissions: %s }\n", pubs[role], serverPermissions(p))
+		fmt.Fprintf(
+			&srv,
+			"    { nkey: %q, permissions: %s }\n",
+			pubs[role],
+			serverPermissions(perms[role]),
+		)
 	}
 	srv.WriteString("  ]\n}\n")
 
