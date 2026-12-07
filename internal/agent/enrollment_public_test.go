@@ -318,7 +318,7 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 
 				// Set up a PKI manager so PublicKey/Fingerprint don't panic.
 				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				return a
@@ -370,7 +370,7 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 				)
 
 				m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				return a
@@ -407,7 +407,7 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 				)
 
 				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				return a
@@ -441,7 +441,7 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 				)
 
 				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				return a
@@ -480,7 +480,7 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 				)
 
 				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				return a
@@ -899,7 +899,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 
 				// Set up PKI manager.
 				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(a, m)
 
 				agent.SetAgentMachineID(a, "test-machine")
@@ -939,7 +939,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 
 				// Pre-generate agent keys on the base fs before wrapping.
 				m := pki.New(baseFs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate())
+				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 
 				vfs := failfs.New(baseFs)
 				_ = vfs.SetFailFunc(func(
@@ -1028,7 +1028,7 @@ func (suite *EnrollmentPublicTestSuite) pendingAgent(
 	)
 
 	m := pki.New(fs, "/keys", "agent")
-	suite.Require().NoError(m.LoadOrGenerate())
+	suite.Require().NoError(m.LoadOrGenerate(context.Background()))
 	agent.SetAgentPKIManager(a, m)
 	agent.SetAgentState(a, state)
 	agent.SetAgentMachineID(a, "machine-1")

@@ -123,7 +123,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 	// withPKI gives the agent a PKI manager for the row, and returns it.
 	withPKI := func() *pki.Manager {
 		m := pki.New(memfs.New(), "/keys", "agent")
-		s.Require().NoError(m.LoadOrGenerate())
+		s.Require().NoError(m.LoadOrGenerate(context.Background()))
 		agent.SetAgentPKIManager(s.testAgent, m)
 		s.T().Cleanup(func() { agent.SetAgentPKIManager(s.testAgent, nil) })
 

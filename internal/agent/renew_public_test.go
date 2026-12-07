@@ -51,7 +51,7 @@ func (s *AgentPublicTestSuite) renewSetup(
 	s.Require().NoError(s.appFs.MkdirAll("/pki", 0o700))
 	a := s.buildAgent()
 	m := pki.New(s.appFs, "/pki", "agent", pki.WithEncryptionKey())
-	s.Require().NoError(m.LoadOrGenerate())
+	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 	agent.SetAgentPKIManager(a, m)
 
 	acct, _ := nkeys.CreateAccount()

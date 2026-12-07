@@ -87,8 +87,10 @@ func New(
 //
 // A manager made WithEncryptionKey then loads or generates its P-256 encryption key by
 // the same rules.
-func (m *Manager) LoadOrGenerate() error {
-	if err := m.loadOrGenerateSigningKey(); err != nil {
+func (m *Manager) LoadOrGenerate(
+	ctx context.Context,
+) error {
+	if err := m.loadOrGenerateSigningKey(ctx); err != nil {
 		return err
 	}
 
@@ -96,11 +98,13 @@ func (m *Manager) LoadOrGenerate() error {
 		return nil
 	}
 
-	return m.loadOrGenerateEncryptionKey()
+	return m.loadOrGenerateEncryptionKey(ctx)
 }
 
 // loadOrGenerateSigningKey loads or generates the Ed25519 keypair.
-func (m *Manager) loadOrGenerateSigningKey() error {
+func (m *Manager) loadOrGenerateSigningKey(
+	ctx context.Context,
+) error {
 	privPath := filepath.Join(m.keyDir, m.keyPrefix+".key")
 	pubPath := filepath.Join(m.keyDir, m.keyPrefix+".pub")
 
@@ -138,7 +142,7 @@ func (m *Manager) loadOrGenerateSigningKey() error {
 	m.publicKey = pub
 	m.privateKey = priv
 
-	return m.saveKeys(privPath, pubPath)
+	return m.saveKeys(ctx, privPath, pubPath)
 }
 
 // PublicKey returns the Ed25519 public key.
@@ -304,6 +308,7 @@ func (m *Manager) loadKeys(
 // saveKeys writes PEM-encoded private and public keys to disk,
 // creating the key directory if needed.
 func (m *Manager) saveKeys(
+	ctx context.Context,
 	privPath string,
 	pubPath string,
 ) error {
@@ -317,7 +322,7 @@ func (m *Manager) saveKeys(
 	})
 
 	if err := atomicfile.Write(
-		context.Background(),
+		ctx,
 		m.fs,
 		privPath,
 		privPEM,
@@ -332,7 +337,7 @@ func (m *Manager) saveKeys(
 	})
 
 	if err := atomicfile.Write(
-		context.Background(),
+		ctx,
 		m.fs,
 		pubPath,
 		pubPEM,

@@ -22,6 +22,7 @@ package pki
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"encoding/pem"
@@ -162,7 +163,9 @@ func (m *Manager) Reload() (bool, error) {
 // Next is the manager of the keys that a rotation makes, beside the
 // manager's own: the ones that an earlier rotation made and the controller
 // did not take, or new ones.
-func (m *Manager) Next() (*Manager, error) {
+func (m *Manager) Next(
+	ctx context.Context,
+) (*Manager, error) {
 	next := &Manager{
 		mu:             &sync.RWMutex{},
 		fs:             m.fs,
@@ -170,7 +173,7 @@ func (m *Manager) Next() (*Manager, error) {
 		keyPrefix:      m.keyPrefix + nextSuffix,
 		withEncryption: m.withEncryption,
 	}
-	if err := next.LoadOrGenerate(); err != nil {
+	if err := next.LoadOrGenerate(ctx); err != nil {
 		return nil, err
 	}
 
@@ -181,6 +184,7 @@ func (m *Manager) Next() (*Manager, error) {
 // and loads them. The encryption key moves first and the public key last,
 // so a Reload during the renames sees the old pair or the new one.
 func (m *Manager) Promote(
+	ctx context.Context,
 	next *Manager,
 ) error {
 	for _, mv := range m.moves(next.paths()) {
@@ -190,7 +194,7 @@ func (m *Manager) Promote(
 	}
 	m.set(next.PublicKey(), next.PrivateKey(), next.EncryptionKey())
 
-	return m.promotePublicEncryptionKey()
+	return m.promotePublicEncryptionKey(ctx)
 }
 
 // promotePublicEncryptionKey writes the public part of the manager's
@@ -199,11 +203,13 @@ func (m *Manager) Promote(
 // public signing key, and the fingerprint of the agent covers the public
 // encryption key too: a stale epub gives a fingerprint that the controller
 // does not have.
-func (m *Manager) promotePublicEncryptionKey() error {
+func (m *Manager) promotePublicEncryptionKey(
+	ctx context.Context,
+) error {
 	if !m.withEncryption {
 		return nil
 	}
-	if err := m.writeEncryptionPublicKey(); err != nil {
+	if err := m.writeEncryptionPublicKey(ctx); err != nil {
 		return err
 	}
 	next := filepath.Join(m.keyDir, m.keyPrefix+nextSuffix+EncryptionPublicKeySuffix)
@@ -223,6 +229,7 @@ func (m *Manager) promotePublicEncryptionKey() error {
 // public key of the other, and the manager signs with a key that its public
 // key does not verify, so each signature fails until the renames finish.
 func (m *Manager) Resume(
+	ctx context.Context,
 	want ed25519.PublicKey,
 ) (bool, error) {
 	fromPriv, fromPub, fromEkey := m.pathsOf(m.keyPrefix + nextSuffix)
@@ -271,14 +278,16 @@ func (m *Manager) Resume(
 		return true, err
 	}
 
-	return true, m.promotePublicEncryptionKey()
+	return true, m.promotePublicEncryptionKey(ctx)
 }
 
 // ResumeNext is Resume for a host that keeps the next public key itself, as
 // an agent does: the public key of the next keys is in its next public key
 // file until the last rename of a Promote moves it. With no next public key
 // file there is nothing to finish.
-func (m *Manager) ResumeNext() (bool, error) {
+func (m *Manager) ResumeNext(
+	ctx context.Context,
+) (bool, error) {
 	_, fromPub, _ := m.pathsOf(m.keyPrefix + nextSuffix)
 	data, err := m.fs.ReadFile(fromPub)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -292,7 +301,7 @@ func (m *Manager) ResumeNext() (bool, error) {
 		return false, fmt.Errorf("decode key %s: no public key PEM block", fromPub)
 	}
 
-	return m.Resume(ed25519.PublicKey(block.Bytes))
+	return m.Resume(ctx, ed25519.PublicKey(block.Bytes))
 }
 
 // pairOf is whether the keys in privPath and pubPath are a pair, of want.

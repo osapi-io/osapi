@@ -82,10 +82,10 @@ func (s *RotatePublicTestSuite) TestLoadAgentKeys() {
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/keys", 0o700))
 			old := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
-			s.Require().NoError(old.LoadOrGenerate())
+			s.Require().NoError(old.LoadOrGenerate(context.Background()))
 			want := old.PublicKey()
 			if tt.moved != nil || tt.garbage {
-				next, err := old.Next()
+				next, err := old.Next(context.Background())
 				s.Require().NoError(err)
 				want = next.PublicKey()
 			}
@@ -98,7 +98,8 @@ func (s *RotatePublicTestSuite) TestLoadAgentKeys() {
 
 			keys := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 			err := agent.ExportLoadAgentKeys(
-				context.Background(), slog.Default(), keys, keys.LoadOrGenerate,
+				context.Background(), slog.Default(), keys,
+				func() error { return keys.LoadOrGenerate(context.Background()) },
 			)
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
@@ -157,7 +158,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		fs := memfs.New()
 		s.Require().NoError(fs.MkdirAll("/pki", 0o700))
 		m := pki.New(fs, "/pki", "agent", pki.WithEncryptionKey())
-		s.Require().NoError(m.LoadOrGenerate())
+		s.Require().NoError(m.LoadOrGenerate(context.Background()))
 		if joined {
 			join := map[string]any{
 				"scheme": "tls", "host": "hub", "port": 4222, "namespace": "osapi",

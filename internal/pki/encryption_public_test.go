@@ -21,6 +21,7 @@
 package pki_test
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -90,7 +91,7 @@ func failOn(
 // encryption key.
 func (s *EncryptionPublicTestSuite) withSigningKey() avfs.VFS {
 	base := memfs.New()
-	s.Require().NoError(pki.New(base, "/keys", "agent").LoadOrGenerate())
+	s.Require().NoError(pki.New(base, "/keys", "agent").LoadOrGenerate(context.Background()))
 
 	return base
 }
@@ -144,7 +145,7 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 			fs: func() avfs.VFS {
 				base := s.withSigningKey()
 				s.Require().NoError(pki.New(base, "/keys", "agent", pki.WithEncryptionKey()).
-					LoadOrGenerate())
+					LoadOrGenerate(context.Background()))
 				s.Require().NoError(base.Remove("/keys/agent.epub"))
 
 				return base
@@ -167,7 +168,7 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 			fs: func() avfs.VFS {
 				base := s.withSigningKey()
 				s.Require().NoError(pki.New(base, "/keys", "agent", pki.WithEncryptionKey()).
-					LoadOrGenerate())
+					LoadOrGenerate(context.Background()))
 
 				return failOn(base, avfs.FnRename, ".epub")
 			},
@@ -178,7 +179,7 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 			fs: func() avfs.VFS {
 				base := s.withSigningKey()
 				first := pki.New(base, "/keys", "agent", pki.WithEncryptionKey())
-				s.Require().NoError(first.LoadOrGenerate())
+				s.Require().NoError(first.LoadOrGenerate(context.Background()))
 				s.Require().NoError(base.WriteFile("/keys/first.pub",
 					[]byte(first.EncryptionPublicKey()), 0o600))
 
@@ -278,7 +279,7 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 			}
 			fs := tt.fs()
 			m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
-			err := m.LoadOrGenerate()
+			err := m.LoadOrGenerate(context.Background())
 			if tt.wantContains != "" {
 				s.ErrorContains(err, tt.wantContains)
 
@@ -344,7 +345,7 @@ func (s *EncryptionPublicTestSuite) TestFingerprintOfKeys() {
 
 func (s *EncryptionPublicTestSuite) TestParseEncryptionPublicKeyFile() {
 	m := pki.New(s.withSigningKey(), "/keys", "agent", pki.WithEncryptionKey())
-	s.Require().NoError(m.LoadOrGenerate())
+	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 	tests := []struct {
 		name         string
 		data         string
@@ -444,7 +445,7 @@ func (s *EncryptionPublicTestSuite) TestFingerprint() {
 		s.Run(tt.name, func() {
 			fs := memfs.New()
 			m := pki.New(fs, "/keys", "agent", tt.opts...)
-			s.Require().NoError(m.LoadOrGenerate())
+			s.Require().NoError(m.LoadOrGenerate(context.Background()))
 			tt.validateFunc(m, fs)
 		})
 	}
