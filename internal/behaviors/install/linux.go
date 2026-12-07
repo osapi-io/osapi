@@ -584,9 +584,10 @@ func (r *run) act(
 	return nil
 }
 
-// credentials copies the credentials of NATS that the controller uses, and
-// reports whether there are any. NATS with no operator, such as with
-// static users, makes none, and the admin gives the controller its auth.
+// credentials copies the credentials of NATS that the controller uses, with
+// the admin group, which reads them, and reports whether there are any.
+// NATS with no operator, such as with static users, makes none, and the
+// admin gives the controller its auth.
 func (r *run) credentials(
 	ctx context.Context,
 ) (bool, error) {
@@ -604,7 +605,7 @@ func (r *run) credentials(
 		}
 		if _, err := r.file(ctx, fileItem{
 			path: filepath.Join(controllerAuth, name), body: data,
-			mode: "0600", owner: u, group: u,
+			mode: "0640", owner: u, group: Admin,
 		}); err != nil {
 			return false, err
 		}

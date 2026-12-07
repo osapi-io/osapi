@@ -57,12 +57,25 @@ type Manager struct {
 
 	// withEncryption makes LoadOrGenerate also load or generate the P-256
 	// ECDH key that opens values the controller seals for this agent.
-	withEncryption      bool
+	withEncryption bool
+	// adminRead writes the private key with mode 0640, so the group of the
+	// key directory, osapi-admin, reads it: an admin command signs with the
+	// key of the controller. The agent's private key stays 0600.
+	adminRead           bool
 	encryptionKey       *ecdh.PrivateKey
 	encryptionPublicKey string
 	// previousEncryptionKey is the encryption key that the last Reload
 	// replaced: a value sealed to it just before a rotation still opens.
 	previousEncryptionKey *ecdh.PrivateKey
+}
+
+// WithAdminRead makes the manager write its private key with mode 0640, as
+// its public key, so the group of its key directory reads it. The controller
+// has it, because an admin command signs with its key; the agent does not.
+func WithAdminRead() Option {
+	return func(m *Manager) {
+		m.adminRead = true
+	}
 }
 
 // Option configures a Manager.

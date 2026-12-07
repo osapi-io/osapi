@@ -72,7 +72,7 @@ func (s *KeyPublicTestSuite) TestCreateKey() {
 		wantErr string
 	}{
 		{
-			name: "when there is no key writes one that only its owner reads",
+			name: "when there is no key writes one that its owner and its group read",
 			fs:   func() avfs.VFS { return memfs.New() },
 			file: "/etc/osapi/secrets.key",
 		},
@@ -121,7 +121,7 @@ func (s *KeyPublicTestSuite) TestCreateKey() {
 			s.Require().NoError(err)
 			info, err := fs.Stat(tc.file)
 			s.Require().NoError(err)
-			s.Equal("-rw-------", info.Mode().Perm().String())
+			s.Equal("-rw-r-----", info.Mode().Perm().String())
 			loaded, err := natsvault.Keys{FS: fs, File: tc.file}.Load()
 			s.Require().NoError(err)
 			s.Equal(ring.ID(), loaded.ID())

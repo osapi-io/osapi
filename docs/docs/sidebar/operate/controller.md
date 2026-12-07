@@ -119,8 +119,8 @@ The UI shows only the controls that the roles of the token permit.
 A vault keeps secrets for the controller, such as a registry password that a job
 uses. A config with no `controller.secrets.vaults` has one vault, `default`. Its
 key is in `/var/lib/osapi/controller/secrets.key`, and the controller makes it
-at its first start, with mode 0600. Keep a copy of the key: without it, no value
-in the vault decrypts.
+at its first start, with mode 0640 and the group `osapi-admin`. Keep a copy of
+the key: without it, no value in the vault decrypts.
 
 ```bash
 osapi pki key create --name vault:default   # make the key before the first start

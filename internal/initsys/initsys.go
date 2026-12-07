@@ -72,7 +72,11 @@ type Sandbox struct {
 	// Groups are the supplementary groups of the unit.
 	Groups []string
 	// StateDirectory is the directory under /var/lib that systemd makes,
-	// such as osapi/agent, and StateMode its mode, such as 0711.
+	// such as osapi/agent, and StateMode its mode, such as 0711. At each
+	// start systemd gives it StateMode, and when its owner or its group is
+	// not the unit's, gives each file in it the unit's user and group. A
+	// unit whose state has files of another group, such as osapi-admin,
+	// has none: the install makes the directory, and ReadWritePaths has it.
 	StateDirectory string
 	StateMode      string
 	// ReadWritePaths are the directories outside StateDirectory that the
@@ -108,9 +112,13 @@ func (s Sandbox) Lines() []string {
 		// The broker and the journal on Unix sockets, the routes and the
 		// addresses of the host on netlink, and NATS and HTTP on IP.
 		"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
-		"StateDirectory="+s.StateDirectory,
-		"StateDirectoryMode="+s.StateMode,
 	)
+	if s.StateDirectory != "" {
+		lines = append(lines,
+			"StateDirectory="+s.StateDirectory,
+			"StateDirectoryMode="+s.StateMode,
+		)
+	}
 	if len(s.ReadWritePaths) > 0 {
 		lines = append(lines, "ReadWritePaths="+strings.Join(s.ReadWritePaths, " "))
 	}
@@ -140,18 +148,24 @@ func NATSSandbox() []string {
 	return Sandbox{User: NATSUser, StateDirectory: "osapi/nats", StateMode: "0711"}.Lines()
 }
 
+// ControllerDir is the state directory of the controller.
+const ControllerDir = "/var/lib/osapi/controller"
+
 // ControllerSandbox are the lines of the unit of the controller: it runs
-// as osapi-controller, and writes only /var/lib/osapi/controller. natsTLS
+// as osapi-controller, and writes only ControllerDir. The install makes
+// ControllerDir with the group osapi-admin, so the unit has no
+// StateDirectory=, which would give each file in it the group
+// osapi-controller at each start. natsTLS
 // is the directory of the certificate of the NATS server on this host, or
 // "" when there is none: the controller rotates that certificate, so the
 // unit joins the group of NATS and may write the directory.
 func ControllerSandbox(
 	natsTLS string,
 ) []string {
-	s := Sandbox{User: ControllerUser, StateDirectory: "osapi/controller", StateMode: "0700"}
+	s := Sandbox{User: ControllerUser, ReadWritePaths: []string{ControllerDir}}
 	if natsTLS != "" {
 		s.Groups = []string{NATSUser}
-		s.ReadWritePaths = []string{natsTLS}
+		s.ReadWritePaths = append(s.ReadWritePaths, natsTLS)
 	}
 
 	return s.Lines()

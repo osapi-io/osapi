@@ -96,7 +96,7 @@ func startEnrollment(
 		return enrollment{}, fmt.Errorf("create the enrollment KV bucket: %w", err)
 	}
 
-	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller")
+	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller", pki.WithAdminRead())
 	if err := keys.LoadOrGenerate(ctx); err != nil {
 		return enrollment{}, fmt.Errorf("load or generate controller keypair: %w", err)
 	}

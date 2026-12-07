@@ -172,6 +172,7 @@ func (m *Manager) Next(
 		keyDir:         m.keyDir,
 		keyPrefix:      m.keyPrefix + nextSuffix,
 		withEncryption: m.withEncryption,
+		adminRead:      m.adminRead,
 	}
 	if err := next.LoadOrGenerate(ctx); err != nil {
 		return nil, err

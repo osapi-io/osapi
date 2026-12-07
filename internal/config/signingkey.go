@@ -83,7 +83,7 @@ func EnsureSigningKey(
 	return nil
 }
 
-// readFile, writeFile and link are the file calls of readOrMakeSigningKey,
+// readFile, writeFile, chmod and link are the file calls of readOrMakeSigningKey,
 // for a test to replace.
 var (
 	readFile = func(name string) ([]byte, error) {
@@ -91,6 +91,9 @@ var (
 	}
 	writeFile = func(name string, data []byte, perm os.FileMode) error {
 		return hostFS.WriteFile(name, data, perm)
+	}
+	chmod = func(name string, mode os.FileMode) error {
+		return hostFS.Chmod(name, mode)
 	}
 	link = func(oldname string, newname string) error {
 		return hostFS.Link(oldname, newname)
@@ -124,7 +127,14 @@ func readOrMakeSigningKey(
 	}
 	tmp := path + "." + hex.EncodeToString(suffix) + ".tmp"
 	defer func() { _ = hostFS.Remove(tmp) }()
-	if err := writeFile(tmp, []byte(hex.EncodeToString(key)+"\n"), 0o600); err != nil {
+	// 0640: the group of the key directory, osapi-admin, reads it, as
+	// controller token generate signs with it.
+	if err := writeFile(tmp, []byte(hex.EncodeToString(key)+"\n"), 0o640); err != nil {
+		return "", fmt.Errorf("write the signing key: %w", err)
+	}
+	// The umask, such as UMask=0077 of the unit of the controller, takes
+	// bits off the mode of a new file: set the mode itself.
+	if err := chmod(tmp, 0o640); err != nil {
 		return "", fmt.Errorf("write the signing key: %w", err)
 	}
 	if err := link(tmp, path); err != nil && !errors.Is(err, os.ErrExist) {

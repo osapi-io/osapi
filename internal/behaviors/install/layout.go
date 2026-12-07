@@ -49,7 +49,7 @@ const (
 	// ControllerConfig is the config file of the controller.
 	ControllerConfig = "/etc/osapi/controller.yaml"
 	// ControllerDir is the state of the controller.
-	ControllerDir = StateDir + "/controller"
+	ControllerDir = initsys.ControllerDir
 	// ControllerKeyDir is controller.pki.key_dir.
 	ControllerKeyDir = ControllerDir + "/pki"
 	// AgentConfig is the config file of the agent.
@@ -168,15 +168,19 @@ func natsDirs() []dir {
 	}
 }
 
-// controllerDirs are the directories of the controller.
+// controllerDirs are the directories of the controller. The state
+// directory lets the admin pass through it. It, and the directories of its
+// keys and of its credentials of NATS, give each new file the admin group:
+// an admin command, such as controller join token create or pki key get
+// --name vault:default, reads them.
 func controllerDirs() []dir {
 	u := initsys.ControllerUser
 
 	return []dir{
 		root,
-		{ControllerDir, "0700", u, u},
-		{ControllerKeyDir, "0700", u, u},
-		{controllerAuth, "0700", u, u},
+		{ControllerDir, "2711", u, Admin},
+		{ControllerKeyDir, "2750", u, Admin},
+		{controllerAuth, "2750", u, Admin},
 	}
 }
 
