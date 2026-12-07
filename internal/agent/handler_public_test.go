@@ -484,6 +484,56 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
+			// A panic in the operation fails the job and does not end the
+			// agent.
+			name: "when the operation panics",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("test-job-panic"))
+			},
+			setupMocks: func() {
+				agent.SetAgentProcessorFn(
+					s.testAgent,
+					"node",
+					func(context.Context, job.Request) (json.RawMessage, error) {
+						var p *struct{ name string }
+
+						return json.RawMessage(p.name), nil
+					},
+				)
+				s.expectNotAnswered("test-job-panic")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.test-job-panic").
+					Return(signedJob(`{
+						"id": "test-job-panic",
+						"operation": {"type": "node.hostname.get", "data": {}}
+					}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "test-job-panic", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "test-job-panic", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						_ string,
+						_ string,
+						_ []byte,
+						_ types.AgentJobStatus,
+						errMsg string,
+						_ job.ErrorCode,
+						_ *bool,
+						_ []types.Step,
+					) error {
+						s.Contains(errMsg, "the operation panicked")
+
+						return nil
+					})
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			name: "when invalid subject format",
 			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
 				return newTestMsg(ctrl, "invalid", []byte("test-job-789"))

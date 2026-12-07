@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -253,6 +254,25 @@ func (a *Agent) runJob(
 		// Each behavior.Call under the method adds its step to root, so
 		// the response says which behaviors the job called on the host.
 		root := &behavior.Step{}
+		// A panic in the operation fails the job. Without this recover,
+		// it ends the agent, and JetStream delivers the job again after
+		// the restart.
+		defer func() {
+			if r := recover(); r != nil {
+				a.logger.ErrorContext(
+					ctx,
+					"job operation panicked",
+					slog.String("job_id", req.JobID),
+					slog.String("operation", req.Operation),
+					slog.Any("panic", r),
+					slog.String("stack", string(debug.Stack())),
+				)
+				done <- outcome{
+					steps: root.Wire(),
+					err:   fmt.Errorf("the operation panicked: %v", r),
+				}
+			}
+		}()
 		result, err := a.processJobOperation(behavior.Record(ctx, root), req)
 		done <- outcome{result: result, steps: root.Wire(), err: err}
 	}()
