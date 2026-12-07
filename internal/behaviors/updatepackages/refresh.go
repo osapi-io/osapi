@@ -28,12 +28,14 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/packages"
 )
 
 // refresh runs program with args as root to get the index again, and
 // reports whether it got new data: whether a file of the index that
 // pattern names changed. Each package manager prints the same lines when
-// nothing changed as when it did, so its output does not tell.
+// nothing changed as when it did, so its output does not tell. A package
+// manager that is busy fails at once, as packages.RunManager tells.
 func refresh(
 	ctx context.Context,
 	exec host.Exec,
@@ -43,7 +45,7 @@ func refresh(
 	args ...string,
 ) (bool, error) {
 	before := snapshot(fs, pattern)
-	if _, err := exec.RunPrivilegedCmd(ctx, program, args); err != nil {
+	if err := packages.RunManager(ctx, exec, program, args); err != nil {
 		return false, fmt.Errorf("refresh the package index: %w", err)
 	}
 
