@@ -24,7 +24,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -159,6 +161,162 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			},
 			input:  targetInput{Target: "_all"},
 			wantOK: true,
+		},
+		{
+			name: "when a pending agent is listed before a ready agent with its hostname",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{MachineID: "m1", Hostname: "web-01", State: "Pending"},
+							{MachineID: "m2", Hostname: "web-01", State: "Ready"},
+						}, nil
+					},
+				)
+			},
+			input:  targetInput{Target: "web-01"},
+			wantOK: true,
+		},
+		{
+			name: "when the registry fails, the failure is kept for a short time",
+			validateFunc: func() {
+				calls := 0
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						calls++
+
+						return nil, errors.New("nats down")
+					},
+				)
+				_, ok := validation.Struct(context.Background(), targetInput{Target: "web-01"})
+				s.False(ok)
+				_, ok = validation.Struct(context.Background(), targetInput{Target: "web-01"})
+				s.False(ok)
+				s.Equal(1, calls)
+			},
+		},
+		{
+			name: "when a read of the registry is slow, a hit in the cache does not wait for it",
+			validateFunc: func() {
+				release := make(chan struct{})
+				var calls atomic.Int32
+				validation.RegisterTargetValidator(
+					func(ctx context.Context) ([]validation.AgentTarget, error) {
+						if calls.Add(1) > 1 {
+							select {
+							case <-release:
+							case <-ctx.Done():
+							}
+						}
+
+						return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
+					},
+				)
+				_, ok := validation.Struct(context.Background(), targetInput{Target: "web-01"})
+				s.True(ok)
+
+				missed := make(chan struct{})
+				go func() {
+					// A miss reads the registry again, and that read waits.
+					_, _ = validation.Struct(context.Background(), targetInput{Target: "web-99"})
+					close(missed)
+				}()
+				for calls.Load() <= 1 {
+					time.Sleep(time.Millisecond)
+				}
+				hit := make(chan bool, 1)
+				go func() {
+					_, ok := validation.Struct(context.Background(), targetInput{Target: "web-01"})
+					hit <- ok
+				}()
+				select {
+				case ok := <-hit:
+					s.True(ok)
+				case <-time.After(time.Second):
+					s.Fail("a hit in the cache waited for the read of the registry")
+				}
+				close(release)
+				<-missed
+			},
+		},
+		{
+			name: "when the request ends during a read of the registry, it does not wait for the read",
+			validateFunc: func() {
+				release := make(chan struct{})
+				validation.RegisterTargetValidator(
+					func(ctx context.Context) ([]validation.AgentTarget, error) {
+						select {
+						case <-release:
+						case <-ctx.Done():
+						}
+
+						return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
+					},
+				)
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+				defer cancel()
+				_, ok := validation.Struct(ctx, targetInput{Target: "web-01"})
+				s.False(ok)
+				close(release)
+			},
+		},
+		{
+			name: "when the lister changes during a read, the read of the old one is not kept",
+			validateFunc: func() {
+				release := make(chan struct{})
+				var started atomic.Bool
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						started.Store(true)
+						<-release
+
+						return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-old"}}, nil
+					},
+				)
+				read := make(chan bool, 1)
+				go func() {
+					_, ok := validation.Struct(context.Background(), targetInput{Target: "web-old"})
+					read <- ok
+				}()
+				for !started.Load() {
+					time.Sleep(time.Millisecond)
+				}
+				var calls atomic.Int32
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						calls.Add(1)
+
+						return []validation.AgentTarget{{MachineID: "m2", Hostname: "web-new"}}, nil
+					},
+				)
+				close(release)
+				s.True(<-read)
+
+				_, ok := validation.Struct(context.Background(), targetInput{Target: "web-new"})
+				s.True(ok)
+				s.Equal(int32(1), calls.Load())
+			},
+		},
+		{
+			name: "when the lister and the enforcement change while a request reads them",
+			validateFunc: func() {
+				lister := func(_ context.Context) ([]validation.AgentTarget, error) {
+					return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
+				}
+				validation.RegisterTargetValidator(lister)
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					for range 50 {
+						validation.RegisterTargetValidator(lister)
+						validation.SetEnforceVerifiedRegistrations(false)
+					}
+				}()
+				for range 50 {
+					_, _ = validation.Struct(context.Background(), targetInput{Target: "web-01"})
+				}
+				<-done
+			},
 		},
 		{
 			name: "when target is a label with exact match",
@@ -928,6 +1086,16 @@ func (s *TargetPublicTestSuite) TestPendingTarget() {
 			name:         "no agents registered",
 			lister:       true,
 			agents:       []validation.AgentTarget{},
+			target:       "web-01",
+			validateFunc: func(_ string, ok bool) { s.False(ok) },
+		},
+		{
+			name:   "a pending agent listed before a ready agent with its hostname is not pending",
+			lister: true,
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01", State: "Pending"},
+				{MachineID: "m2", Hostname: "web-01", State: "Ready"},
+			},
 			target:       "web-01",
 			validateFunc: func(_ string, ok bool) { s.False(ok) },
 		},
