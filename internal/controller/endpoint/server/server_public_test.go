@@ -267,13 +267,13 @@ func (s *ServerPublicTestSuite) TestServe() {
 			wantCode: http.StatusConflict,
 		},
 		{
-			name:     "when the handler returns any other error, it is a 500",
+			name:     "when the handler returns any other error, it is a 500 that does not give the cause",
 			deps:     deps{err: errors.New("nats: timeout")},
 			method:   http.MethodGet,
 			path:     "/api/thing/web",
 			token:    token("thing:read"),
 			wantCode: http.StatusInternalServerError,
-			wantBody: `{"error":"nats: timeout","reason":"server_error"}`,
+			wantBody: `{"error":"the controller failed: its log has the cause, under the X-Request-Id of the response","reason":"server_error"}`,
 		},
 		{
 			name:     "when the handler returns an Internal error, the caller gets only its message",

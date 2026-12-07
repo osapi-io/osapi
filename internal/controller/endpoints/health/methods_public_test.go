@@ -132,13 +132,16 @@ func (s *MethodsPublicTestSuite) TestReady() {
 			},
 		},
 		{
-			name: "when a dependency fails, it answers 503 with the reason",
-			err:  errors.New("nats down"),
+			name: "when a dependency fails, it answers 503 without the cause, which a probe with no token reads",
+			err:  errors.New("nats: no servers available for connection to nats://10.0.0.9:4222"),
 			validateFunc: func(got health.ReadyResponse, err error) {
 				var answer *endpoint.AnswerError
 				s.Require().ErrorAs(err, &answer)
 				s.Equal(http.StatusServiceUnavailable, answer.Code)
-				s.Equal(health.ReadyResponse{Status: "not_ready", Error: "nats down"}, got)
+				s.Equal(health.ReadyResponse{
+					Status: "not_ready",
+					Error:  "a dependency of the controller failed its check: the controller log has the cause",
+				}, got)
 			},
 		},
 	}
@@ -211,13 +214,13 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantBody: `{"status":"ready"}`,
 		},
 		{
-			name: "when it is not ready, the probe is a 503 with the reason",
+			name: "when it is not ready, the probe is a 503 without the cause",
 			path: "/api/health/ready",
 			setup: func() {
 				s.reporter.EXPECT().Ready(gomock.Any()).Return(errors.New("nats down"))
 			},
 			wantCode: http.StatusServiceUnavailable,
-			wantBody: `{"status":"not_ready","error":"nats down"}`,
+			wantBody: `{"status":"not_ready","error":"a dependency of the controller failed its check: the controller log has the cause"}`,
 		},
 		{
 			name:     "when status has no token, it is a 401",

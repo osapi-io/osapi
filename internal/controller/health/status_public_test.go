@@ -21,6 +21,7 @@
 package health_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -609,11 +610,23 @@ func (s *HealthStatusGetPublicTestSuite) TestReady() {
 		s.Run(tc.name, func() {
 			checker := healthmocks.NewMockChecker(s.mockCtrl)
 			checker.EXPECT().CheckHealth(gomock.Any()).Return(tc.err)
-			h := health.New(slog.Default(), checker, time.Now(), "0.1.0", nil)
+			var log bytes.Buffer
+			h := health.New(
+				slog.New(slog.NewTextHandler(&log, nil)),
+				checker,
+				time.Now(),
+				"0.1.0",
+				nil,
+			)
 
 			err := h.Ready(s.ctx)
 			if tc.wantErr {
 				s.EqualError(err, "nats down")
+				// The probe does not give the cause, so the log has it.
+				s.Contains(
+					log.String(),
+					`msg="the controller is not ready" subsystem=controller.health error="nats down"`,
+				)
 
 				return
 			}

@@ -24,8 +24,10 @@ respond.
 
 Checks connectivity to NATS and KV stores. Returns `200 OK` when the controller
 can process requests, or `503 Service Unavailable` when dependencies are down.
-Use this for load balancer health checks to avoid routing traffic to an unready
-instance.
+The probe needs no token, so a 503 does not give the cause, such as the URL of
+NATS. The controller log has the cause, as the warning
+`the controller is not ready`. Use this for load balancer health checks to avoid
+routing traffic to an unready instance.
 
 ### Status (`/api/health/status`)
 

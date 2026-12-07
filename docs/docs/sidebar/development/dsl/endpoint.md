@@ -420,7 +420,10 @@ called with, such as no pending agent with hostname "web-01".
 ### `Internal("msg", cause)`
 
 Is a failure of the controller whose cause stays out of the answer: the caller
-gets msg and a 500, and the log gets the cause.
+gets msg and a 500, and the log gets the cause. An error that no rule of Errors
+maps, and that is not an Internal, is also a 500: the caller gets a fixed
+message, and the log gets the error with the ID of the request, which the
+response gives in X-Request-Id.
 
 Use: When the cause has what a caller must not see, such as the address or the
 error of a backend.

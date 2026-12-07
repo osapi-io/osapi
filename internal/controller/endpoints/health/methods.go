@@ -37,6 +37,9 @@ func Liveness(
 	return Response{Status: "ok"}, nil
 }
 
+// notReady is the error of a Ready that fails.
+const notReady = "a dependency of the controller failed its check: the controller log has the cause"
+
 // Ready says whether the controller can take traffic, and why not with a
 // 503.
 func Ready(
@@ -44,8 +47,10 @@ func Ready(
 	d Deps,
 	_ ReadyInput,
 ) (ReadyResponse, error) {
+	// The probe answers with no token, so the answer does not give the
+	// cause, which can name a URL of NATS or a bucket. Ready logs it.
 	if err := d.Health.Ready(ctx); err != nil {
-		return ReadyResponse{Status: "not_ready", Error: err.Error()},
+		return ReadyResponse{Status: "not_ready", Error: notReady},
 			endpoint.Answer(http.StatusServiceUnavailable)
 	}
 
