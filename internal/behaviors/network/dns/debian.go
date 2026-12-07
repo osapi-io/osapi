@@ -40,6 +40,8 @@ type debian struct {
 	container bool
 }
 
+// newDebian builds the provider. With no netplan provider, as on a host with
+// no store for managed files, each write is skipped.
 func newDebian(
 	h host.Host,
 ) (Provider, error) {
@@ -67,7 +69,7 @@ func (d *debian) Set(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
-	if d.container {
+	if d.container || d.netplan == nil {
 		return false, behavior.ErrUnsupported
 	}
 	if len(in.Servers) == 0 && len(in.SearchDomains) == 0 {
@@ -136,7 +138,7 @@ func (d *debian) Remove(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if d.container {
+	if d.container || d.netplan == nil {
 		return false, behavior.ErrUnsupported
 	}
 	result, err := behavior.Call(ctx, netplan.Behavior, netplan.Delete, d.netplan,

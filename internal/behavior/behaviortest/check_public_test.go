@@ -184,10 +184,16 @@ func shelf(
 		behavior.Write("add", addShelf))
 }
 
+// onDebian builds the note provider, which keeps its record in the
+// file-state store, so it declines a host with no store.
 func onDebian(
 	err error,
 ) behavior.Option {
 	return behavior.Platform("debian", func(h host.Host) (note, error) {
+		if h.FileState == nil {
+			return note{}, behavior.ErrUnsupported
+		}
+
 		return note{h: h}, err
 	})
 }
@@ -677,6 +683,34 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				`with path traversal in Key, "../../../../osapi-probe": panicked`,
 			},
 		},
+		{
+			name: "when the provider is built on a host with no stores and its method panics",
+			platform: behavior.Platform("debian", func(h host.Host) (note, error) {
+				return note{h: h}, nil
+			}),
+			methods: []behavior.Option{
+				behavior.Write("set", setNote).Describe("Set it").
+					Example("A note", noteIn{Text: "hello"}, noteOut{Text: "hello", Changed: true},
+						wrote, behavior.Ran("apply", notePath)),
+			},
+			want: []string{"it panicked on a host with no stores"},
+		},
+		{
+			name: "when the builder panics on a host with no stores",
+			platform: behavior.Platform("debian", func(h host.Host) (note, error) {
+				if h.FileState == nil {
+					panic("no file-state store")
+				}
+
+				return note{h: h}, nil
+			}),
+			methods: []behavior.Option{
+				behavior.Write("set", setNote).Describe("Set it").
+					Example("A note", noteIn{Text: "hello"}, noteOut{Text: "hello", Changed: true},
+						wrote, behavior.Ran("apply", notePath)),
+			},
+			want: []string{"the builder panicked on a host with no stores"},
+		},
 	}
 
 	for _, tc := range tests {
@@ -781,7 +815,13 @@ func (s *CheckPublicTestSuite) TestCheckObjects() {
 		"obj",
 		"Objects",
 		behavior.Node,
-		behavior.Platform("debian", func(h host.Host) (pkg, error) { return pkg{h: h}, nil }),
+		behavior.Platform("debian", func(h host.Host) (pkg, error) {
+			if h.Objects == nil {
+				return pkg{}, behavior.ErrUnsupported
+			}
+
+			return pkg{h: h}, nil
+		}),
 		behavior.Read("get", read).Describe("Get one").
 			Example("A stored object", pkgIn{Name: "a"}, pkgOut{Changed: true},
 				behavior.Stored("a", "x", "raw")).
