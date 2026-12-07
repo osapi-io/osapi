@@ -20,12 +20,15 @@
 
 package agentpolicy
 
-// GetInput is the input of get, which has none.
-type GetInput struct{}
+// GetInput names the policy that get prints.
+type GetInput struct {
+	Kind string `json:"kind" validate:"required,oneof=selinux apparmor" doc:"The policy: selinux, the module that osapi install loads on Fedora, RHEL and SUSE, or apparmor, the profile of the agent on Debian and Ubuntu" default:"selinux"`
+}
 
-// GetOutput is the SELinux module of osapi, which prints as it is.
+// GetOutput is a policy of osapi, which prints as it is.
 type GetOutput struct {
-	Module string `json:"module"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
 	Policy string `json:"policy" render:"body"`
 }
 

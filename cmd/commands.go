@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -150,7 +151,12 @@ func init() {
 	})
 	command.Provide(installcmd.Group, installDeps)
 	command.Provide(agentpolicy.Group, func() agentpolicy.Deps {
-		return agentpolicy.Deps{Behaviors: behavior.All, FS: osfs.NewWithNoIdm()}
+		return agentpolicy.Deps{
+			Behaviors:  behavior.All,
+			Collectors: collectors.List,
+			Agent:      install.AgentFiles,
+			FS:         osfs.NewWithNoIdm(),
+		}
 	})
 	command.Provide(agentprivileged.Group, func() agentprivileged.Deps {
 		return agentprivileged.Deps{

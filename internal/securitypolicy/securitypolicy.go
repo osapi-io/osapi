@@ -18,11 +18,12 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package securitypolicy writes the SELinux policy module of osapi from the
-// behaviors: the rules that let systemd make the units of the root broker,
-// and the domain transitions of the programs that osapi runs under
-// NoNewPrivileges. The default policy of the host stays on, and the agent
-// keeps its domain.
+// Package securitypolicy writes the SELinux policy module and the AppArmor
+// profile of osapi from the declarations: the rules that let systemd make
+// the units of the root broker, the domain transitions of the programs that
+// osapi runs under NoNewPrivileges, and the domain and the profile of the
+// agent. One model of what the agent does gives both, so that the two
+// policies let the agent do the same things. Both are in complain mode.
 package securitypolicy
 
 import (
@@ -32,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 )
 
 // Module is the name of the SELinux module of osapi.
@@ -130,12 +132,15 @@ const (
 	unitDomain  = "init_t"
 )
 
-// SELinux is the module of osapi for behaviors, in CIL, which semodule -i
+// SELinux is the module of osapi for behaviors, the collectors of specs and
+// the files of agent, in CIL, which semodule -i
 // loads with no compiler on the host. Each rule is in an optional block,
 // so a host whose policy has no such type, such as a host with no
 // container policy, loads the rest.
 func SELinux(
 	behaviors []*behavior.Behavior,
+	specs []collectors.Spec,
+	agent Agent,
 ) (string, error) {
 	var b strings.Builder
 	b.WriteString(";; The SELinux module of osapi, written by osapi from its behaviors.\n")
@@ -154,6 +159,41 @@ func SELinux(
 	for _, r := range transitionRules(behaviors) {
 		b.WriteString(r)
 	}
+	domain, _, err := selinuxAgent(models(behaviors, specs, agent, selinuxFamilies))
+	if err != nil {
+		return "", err
+	}
+	b.WriteString("\n;; The domain of the agent, in complain mode: the kernel records each\n")
+	b.WriteString(";; access that the domain does not allow, and does not stop it.\n")
+	for _, l := range domain {
+		b.WriteString(l + "\n")
+	}
+
+	return b.String(), nil
+}
+
+// AppArmor is the AppArmor profile of the agent for behaviors, in complain
+// mode: the kernel records each access that the profile does not allow,
+// and does not stop it.
+func AppArmor(
+	behaviors []*behavior.Behavior,
+	specs []collectors.Spec,
+	agent Agent,
+) (string, error) {
+	lines, _, err := apparmorAgent(models(behaviors, specs, agent, apparmorFamilies))
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# The AppArmor profile of the osapi agent, written by osapi from its\n")
+	b.WriteString("# behaviors. Print it with: osapi agent policy get --kind apparmor\n\n")
+	b.WriteString("abi <abi/3.0>,\n\ninclude <tunables/global>\n\n")
+	b.WriteString("profile " + Profile + " flags=(complain) {\n")
+	b.WriteString("  include <abstractions/base>\n\n")
+	for _, l := range lines {
+		b.WriteString("  " + l + "\n")
+	}
+	b.WriteString("}\n")
 
 	return b.String(), nil
 }
