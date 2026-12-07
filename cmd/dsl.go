@@ -35,5 +35,5 @@ var dslCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(dslCmd)
-	skipConfigCmds["dsl"] = true
+	skipConfigCmds["osapi dsl"] = true
 }
