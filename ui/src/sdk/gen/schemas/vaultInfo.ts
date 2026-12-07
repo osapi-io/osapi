@@ -6,7 +6,7 @@
  */
 
 export interface VaultInfo {
-  /** Whether the vault answered a list of its keys. */
+  /** Whether the vault answered a read of the metadata of a key. */
   answers: boolean;
   /** The name of the vault, as a reference gives it. */
   name: string;

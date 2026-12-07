@@ -39,7 +39,7 @@ type SecretValue struct {
 
 // VaultInfo is the VaultInfo of the spec.
 type VaultInfo struct {
-	// Whether the vault answered a list of its keys.
+	// Whether the vault answered a read of the metadata of a key.
 	Answers bool `json:"answers"`
 
 	// The name of the vault, as a reference gives it.

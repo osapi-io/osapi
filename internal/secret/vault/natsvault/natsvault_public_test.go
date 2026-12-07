@@ -408,6 +408,75 @@ func (s *NATSVaultPublicTestSuite) TestGet() {
 	})
 }
 
+func (s *NATSVaultPublicTestSuite) TestMeta() {
+	changed := time.Date(2026, 1, 15, 9, 12, 0, 0, time.UTC)
+	record := []byte(`{"version":3,"changed":"2026-01-15T09:12:00Z","by":"ops@example.com",` +
+		`"key_id":"k1","data":"bm90IGEgc2VhbGVkIHZhbHVl"}`)
+	tests := []struct {
+		name         string
+		key          string
+		setup        func(kv *mocks.MockKV)
+		validateFunc func(meta vault.Meta, err error)
+	}{
+		{
+			name: "when the key is there, it is the metadata of its record, and no value is opened",
+			key:  "token",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(record, 7), nil)
+			},
+			validateFunc: func(meta vault.Meta, err error) {
+				s.Require().NoError(err)
+				s.Equal(vault.Meta{
+					Key: "token", Version: 3, Changed: changed, By: "ops@example.com",
+				}, meta)
+			},
+		},
+		{
+			name: "when the key is not there, it is ErrNotFound",
+			key:  "token",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(_ vault.Meta, err error) {
+				s.ErrorIs(err, vault.ErrNotFound)
+			},
+		},
+		{
+			name: "when the bucket does not answer, it is the error",
+			key:  "token",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(nil, errors.New("timeout"))
+			},
+			validateFunc: func(_ vault.Meta, err error) {
+				s.EqualError(err, "get default/token: timeout")
+			},
+		},
+		{
+			name:  "when the key is not a name that a vault takes, nothing is read",
+			key:   "a.b",
+			setup: func(*mocks.MockKV) {},
+			validateFunc: func(_ vault.Meta, err error) {
+				s.ErrorContains(err, `key "a.b"`)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			kv, v, fs := s.mockVault()
+			// Meta opens no value, so it needs no vault key.
+			s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+			tc.setup(kv)
+
+			meta, err := v.Meta(s.ctx, tc.key)
+
+			tc.validateFunc(meta, err)
+		})
+	}
+}
+
 func (s *NATSVaultPublicTestSuite) TestDelete() {
 	s.Run("when the key is there deletes it, and a new Put starts again", func() {
 		v, _ := s.realVault()
@@ -734,6 +803,8 @@ func (s *NATSVaultPublicTestSuite) TestSpans() {
 	s.Require().NoError(err)
 	_, _, err = v.Get(ctx, "db-password")
 	s.Require().NoError(err)
+	_, err = v.Meta(ctx, "db-password")
+	s.Require().NoError(err)
 	ring, err := keys.Load()
 	s.Require().NoError(err)
 	_, err = v.Rotate(ctx, ring)
@@ -752,7 +823,7 @@ func (s *NATSVaultPublicTestSuite) TestSpans() {
 			)
 		}
 	}
-	for _, name := range []string{"vault.put", "vault.get", "vault.rotate", "vault.delete"} {
+	for _, name := range []string{"vault.put", "vault.get", "vault.meta", "vault.rotate", "vault.delete"} {
 		s.True(seen[name], name)
 	}
 }
