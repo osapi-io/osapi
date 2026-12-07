@@ -202,11 +202,9 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 			tt.validateFunc(audit.Summarize([]byte(tt.body), tt.contentType))
 		})
 	}
-}
 
-// TestSummarizeUnencodable covers the encoder failing, which a body that parsed
-// cannot cause on its own.
-func (s *SummaryPublicTestSuite) TestSummarizeUnencodable() {
+	// The encoder fails here, which a body that parsed cannot cause on its
+	// own.
 	defer audit.ResetMarshalJSON()
 
 	audit.SetMarshalJSON(func(any) ([]byte, error) {

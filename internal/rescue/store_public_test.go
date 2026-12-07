@@ -372,6 +372,74 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			tc.validateFunc(st, c, result, err)
 		})
 	}
+
+	errorsTests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the job ID has capitals, Confirm refuses it",
+			validateFunc: func() {
+				_, _, err := s.store().Confirm(
+					context.Background(),
+					"9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35",
+				)
+				s.ErrorContains(err, "not a job ID")
+			},
+		},
+		{
+			name: "when the job is not an ID, Confirmed and FinishConfirm refuse it",
+			validateFunc: func() {
+				_, _, err := s.store().Confirmed("a.b")
+				s.ErrorContains(err, "not a job ID")
+				s.ErrorContains(s.store().FinishConfirm("a.b"), "not a job ID")
+			},
+		},
+		{
+			name: "when no confirm began, there is none to list",
+			validateFunc: func() {
+				jobs, err := s.store().Confirming()
+				s.NoError(err)
+				s.Empty(jobs)
+			},
+		},
+		{
+			name: "when the store cannot be read, listing the confirms is an error",
+			validateFunc: func() {
+				s.fs = failing(avfs.FnReadDir)
+				_, err := s.store().Confirming()
+				s.ErrorContains(err, "read "+dir)
+			},
+		},
+		{
+			name: "when the confirm has no change, Confirmed says so and still gives the job",
+			validateFunc: func() {
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm", 0o700))
+				_, _, err := s.store().Confirmed(job)
+				s.ErrorContains(err, "read the change")
+				jobs, _ := s.store().Confirming()
+				s.Equal([]string{job}, jobs)
+			},
+		},
+		{
+			name: "when the store directory cannot be read, the rescue still keeps its outcome",
+			validateFunc: func() {
+				s.fs = failing(avfs.FnStat)
+				st := s.store()
+				s.arm().Return("", nil)
+				s.Require().NoError(st.Begin(context.Background(), change()))
+				s.disarm()
+				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+					Return("", nil)
+				_, err := st.Rescue(context.Background(), job, "")
+				s.NoError(err)
+			},
+		},
+	}
+
+	for _, tc := range errorsTests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestRescue() {
@@ -596,6 +664,651 @@ func (s *StorePublicTestSuite) TestRescue() {
 			tc.validateFunc(st, o, err)
 		})
 	}
+
+	// Holds the rescue, which runs as root, to the files
+	// that it writes and reads in a directory that the agent owns: a link that
+	// the agent plants in the snapshot is never written through and never read.
+	const (
+		secret  = "/etc/secret.conf"
+		elsewhr = "/etc/elsewhere"
+	)
+	plantedLinksTests := []struct {
+		name  string
+		plant func(p string)
+		want  string
+	}{
+		{
+			name: "when the outcome file is a link, the target keeps its content",
+			plant: func(p string) {
+				s.Require().NoError(s.fs.Symlink(secret, p+"/rolled-back.json"))
+			},
+		},
+		{
+			name: "when the state directory is a link, nothing is written under its target",
+			plant: func(p string) {
+				s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
+				s.Require().NoError(s.fs.Symlink(elsewhr, p+"/state"))
+			},
+		},
+		{
+			name: "when change.json is a link, the rescue refuses it",
+			plant: func(p string) {
+				s.Require().NoError(s.fs.Remove(p + "/change.json"))
+				s.Require().NoError(s.fs.Symlink(secret, p+"/change.json"))
+			},
+			want: "read the change: refuse",
+		},
+		{
+			name: "when change.json is a directory, the rescue refuses it",
+			plant: func(p string) {
+				s.Require().NoError(s.fs.Remove(p + "/change.json"))
+				s.Require().NoError(s.fs.MkdirAll(p+"/change.json", 0o700))
+			},
+			want: "not a regular file",
+		},
+		{
+			name: "when change.json is too large, the rescue refuses it",
+			plant: func(p string) {
+				s.Require().NoError(s.fs.WriteFile(p+"/change.json", make([]byte, 2<<20), 0o600))
+			},
+			want: "not a regular file of a size",
+		},
+		{
+			name: "when the copy from before the change is a link, the rescue refuses it",
+			plant: func(string) {
+				before := RescueDir + "/" + job + "/before"
+				s.Require().NoError(s.fs.RemoveAll(before))
+				s.Require().NoError(s.fs.Symlink(elsewhr, before))
+			},
+			want: "refuse " + RescueDir + "/" + job + "/before: not a directory",
+		},
+	}
+
+	for _, tc := range plantedLinksTests {
+		s.Run(tc.name, func() {
+			st := s.begun()
+			s.Require().NoError(s.fs.WriteFile(secret, []byte("keep"), 0o600))
+			tc.plant(dir + "/" + job)
+			s.disarm()
+			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+				Return("", nil).AnyTimes()
+
+			o, err := st.Rescue(context.Background(), job, "test")
+
+			s.Require().NoError(err)
+			s.Contains(strings.Join(o.Errors, "; "), tc.want)
+			data, readErr := s.fs.ReadFile(secret)
+			s.Require().NoError(readErr)
+			s.Equal("keep", string(data), "root wrote nothing through a link")
+			if _, statErr := s.fs.Stat(elsewhr + "/etc/netplan"); statErr == nil {
+				s.Fail("root wrote under the target of a link")
+			}
+			rolled, err := st.RolledBack()
+			s.Require().NoError(err)
+			s.Require().Len(rolled, 1)
+			s.Equal("test", rolled[0].Outcome.Reason, "the outcome is in the directory of root")
+		})
+	}
+
+	s.Run("when the snapshot directory is a link, the rescue refuses it", func() {
+		st := s.begun()
+		s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
+		s.Require().NoError(s.fs.Rename(dir+"/"+job, elsewhr+"/snap"))
+		s.Require().NoError(s.fs.Symlink(elsewhr+"/snap", dir+"/"+job))
+		s.disarm()
+		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+			Return("", nil).AnyTimes()
+
+		o, err := st.Rescue(context.Background(), job, "test")
+
+		s.Require().NoError(err)
+		s.Contains(strings.Join(o.Errors, "; "), "not a directory")
+	})
+
+	s.Run("when the directory of root is a link, the rescue refuses it", func() {
+		st := s.begun()
+		s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
+		s.Require().NoError(s.fs.RemoveAll(RescueDir))
+		s.Require().NoError(s.fs.Symlink(elsewhr, RescueDir))
+		s.disarm()
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.ErrorContains(err, "not a directory")
+	})
+
+	s.Run("when the directory of root cannot be made, it is an error", func() {
+		s.failFS()
+		st := s.store()
+		s.Require().NoError(st.Begin(context.Background(), change()))
+		s.fail = on(avfs.FnMkdirAll, "privileged/rescue")
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.ErrorContains(err, "make "+RescueDir)
+	})
+
+	s.Run("when the directory of root above the rescue cannot be made, it is an error", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.fail = on(avfs.FnMkdir, "/var/lib/osapi/privileged")
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.ErrorContains(err, "make /var/lib/osapi/privileged")
+	})
+
+	s.Run("when the old copy cannot be removed, the outcome says so", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.fail = on(avfs.FnRemoveAll, "state.partial")
+
+		o, err := st.Rescue(context.Background(), job, "test")
+
+		s.Require().NoError(err)
+		s.Contains(strings.Join(o.Errors, "; "), "keep the tried config")
+	})
+
+	s.Run("when the copy cannot be kept, the outcome says so", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.fail = on(avfs.FnRename, "state.partial")
+
+		o, err := st.Rescue(context.Background(), job, "test")
+
+		s.Require().NoError(err)
+		s.Contains(strings.Join(o.Errors, "; "), "keep the tried config")
+	})
+
+	s.Run("when the directory of the job cannot be made, it is an error", func() {
+		s.failFS()
+		st := s.store()
+		s.Require().NoError(st.Begin(context.Background(), change()))
+		s.fail = on(avfs.FnMkdirAll, job)
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.Error(err)
+	})
+
+	// Holds the directory of root: it keeps what the agent has
+	// not reported, and removes what the agent forgot.
+	s.Run("when the directory of root cannot be listed, nothing is removed", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+other, 0o755))
+		s.fail = on(avfs.FnReadDir, "privileged/rescue")
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.Require().NoError(err)
+		_, statErr := s.fs.Stat(RescueDir + "/" + other)
+		s.NoError(statErr)
+	})
+
+	s.Run("when a rescue runs, the directories of forgotten rescues are removed", func() {
+		forgotten := "7e1d4c8a-2b3f-4a9c-8d5e-6f0a1b2c3d4e"
+		kept := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+forgotten, 0o755))
+		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+kept, 0o755))
+		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/not-a-job", 0o755))
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+kept+".rolled-back", 0o700))
+		const pending = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"
+		const confirming = "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee"
+		for _, j := range []string{pending, confirming} {
+			s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+j+"/before", 0o700))
+		}
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+pending, 0o700))
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+confirming+".confirm", 0o700))
+		st := s.begun()
+		s.disarm()
+		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
+
+		_, err := st.Rescue(context.Background(), job, "test")
+
+		s.Require().NoError(err)
+		_, statErr := s.fs.Stat(RescueDir + "/" + forgotten)
+		s.Error(statErr, "the agent forgot it")
+		_, statErr = s.fs.Stat(RescueDir + "/" + kept)
+		s.NoError(statErr, "the agent has not reported it")
+		_, statErr = s.fs.Stat(RescueDir + "/" + pending + "/before")
+		s.NoError(statErr)
+		_, statErr = s.fs.Stat(RescueDir + "/" + confirming + "/before")
+		s.NoError(statErr)
+		_, statErr = s.fs.Stat(RescueDir + "/not-a-job")
+		s.NoError(statErr, "root removes only a directory of a job")
+	})
+
+	// Holds a rescue that was killed: the next run finishes it
+	// from the step that it reached, and the files are as one run leaves them.
+	resumeTests := []struct {
+		name string
+		// killed is the state that a kill after a step leaves.
+		killed func()
+		// tried is what the state directory has after the rescue.
+		tried string
+	}{
+		{
+			name:   "when the kill came after the rename, the whole rescue runs",
+			killed: func() {},
+			tried:  "new",
+		},
+		{
+			name: "when the kill came after the copy of the tried config, it is not copied again",
+			killed: func() {
+				s.Require().NoError(
+					s.fs.MkdirAll(RescueDir+"/"+job+"/state/etc/netplan", 0o700))
+				s.Require().NoError(s.fs.WriteFile(
+					RescueDir+"/"+job+"/state/etc/netplan/osapi-dns.yaml", []byte("tried"), 0o600))
+			},
+			tried: "tried",
+		},
+		{
+			name: "when the kill came while the copy was written, the half copy is made again",
+			killed: func() {
+				s.Require().NoError(s.fs.MkdirAll(
+					RescueDir+"/"+job+"/state.partial/etc/netplan", 0o700))
+				s.Require().NoError(s.fs.WriteFile(
+					RescueDir+"/"+job+"/state.partial/etc/netplan/stale.yaml", []byte("x"), 0o600))
+			},
+			tried: "new",
+		},
+		{
+			name: "when the kill came after the files were put back, they are put back again",
+			killed: func() {
+				s.Require().NoError(s.fs.MkdirAll(
+					RescueDir+"/"+job+"/state/etc/netplan", 0o700))
+				s.Require().NoError(s.fs.WriteFile(
+					RescueDir+"/"+job+"/state/etc/netplan/osapi-dns.yaml", []byte("tried"), 0o600))
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
+				s.Require().NoError(s.fs.Remove(newYML))
+			},
+			tried: "tried",
+		},
+		{
+			name: "when the kill came after the outcome was written, it is written again",
+			killed: func() {
+				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o755))
+				s.Require().NoError(s.fs.WriteFile(
+					RescueDir+"/"+job+"/rolled-back.json", []byte(`{"reason":"first"}`), 0o644))
+			},
+			tried: "new",
+		},
+	}
+
+	for _, tc := range resumeTests {
+		s.Run(tc.name, func() {
+			st := s.begun()
+			s.Require().NoError(s.fs.Rename(dir+"/"+job, dir+"/"+job+".rescue"))
+			tc.killed()
+			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
+				[]string{"apply", "--state", RescueDir + "/" + job + "/state"}).Return("", nil)
+
+			rolled, err := st.RescueWhenDue(context.Background(), job, func() {})
+
+			s.Require().NoError(err)
+			s.True(rolled)
+			data, _ := s.fs.ReadFile(dnsYML)
+			s.Equal("old", string(data))
+			_, statErr := s.fs.Stat(newYML)
+			s.Error(statErr)
+			state, _ := s.fs.ReadFile(RescueDir + "/" + job + "/state/etc/netplan/osapi-dns.yaml")
+			s.Equal(tc.tried, string(state))
+			_, statErr = s.fs.Stat(RescueDir + "/" + job + "/state/etc/netplan/stale.yaml")
+			s.Error(statErr)
+			_, statErr = s.fs.Stat(dir + "/" + job + ".rescue")
+			s.Error(statErr)
+			got, _ := st.RolledBack()
+			s.Require().Len(got, 1)
+			s.NotEqual("first", got[0].Outcome.Reason)
+		})
+	}
+
+	s.Run("when a rescue is killed, the new change on its file waits", func() {
+		st := s.begun()
+		s.Require().NoError(s.fs.Rename(dir+"/"+job, dir+"/"+job+".rescue"))
+		j := &rescue.Job{ID: follower, Store: st}
+
+		c, held, err := j.PendingFor(dnsYML)
+
+		s.Require().NoError(err)
+		s.True(held)
+		s.Equal(job, c.JobID)
+	})
+
+	s.Run("when a confirm did not finish, the new change on its file waits", func() {
+		st := s.begun()
+		s.disarm()
+		_, _, err := st.Confirm(context.Background(), job)
+		s.Require().NoError(err)
+		j := &rescue.Job{ID: follower, Store: st}
+
+		c, held, err := j.PendingFor(dnsYML)
+
+		s.Require().NoError(err)
+		s.True(held)
+		s.Equal(job, c.JobID)
+	})
+
+	stepsTests := []struct {
+		name   string
+		change func() rescue.Change
+		setup  func()
+		want   string
+	}{
+		{
+			name:   "when the config cannot be copied, the outcome says so",
+			change: change,
+			setup:  func() { s.fail = on(avfs.FnMkdirAll, "/state") },
+			want:   "keep the tried config",
+		},
+		{
+			name:   "when the config cannot be read, the outcome says so",
+			change: change,
+			setup:  func() { s.fail = on(avfs.FnReadDir, "/etc/netplan") },
+			want:   "keep the tried config",
+		},
+		{
+			name:   "when a file of the config cannot be read, the outcome says so",
+			change: change,
+			setup:  func() { s.fail = on(avfs.FnOpenFile, dnsYML) },
+			want:   "keep the tried config",
+		},
+		{
+			name:   "when the copy cannot be written, the outcome says so",
+			change: change,
+			setup:  func() { s.fail = on(avfs.FnOpenFile, "/state.partial/") },
+			want:   "keep the tried config",
+		},
+		{
+			name:   "when the copy from before the change cannot be read, the outcome says so",
+			change: change,
+			setup:  func() { s.fail = on(avfs.FnOpenFile, "/before/osapi-dns.yaml") },
+			want:   "put back " + dnsYML,
+		},
+		{
+			name: "when a new file cannot be removed, the outcome says so",
+			change: func() rescue.Change {
+				c := change()
+				c.Files = []rescue.File{{Path: newYML}}
+
+				return c
+			},
+			setup: func() { s.fail = on(avfs.FnRemove, newYML) },
+			want:  "remove " + newYML,
+		},
+		{
+			name: "when an old file cannot be put back, the outcome says so",
+			change: func() rescue.Change {
+				c := change()
+				c.Files = []rescue.File{{Path: dnsYML, Existed: true}}
+
+				return c
+			},
+			setup: func() { s.fail = on(avfs.FnOpenFile, "/etc/netplan/") },
+			want:  "put back " + dnsYML,
+		},
+	}
+
+	for _, tc := range stepsTests {
+		s.Run(tc.name, func() {
+			s.failFS()
+			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
+			st := s.begunChange(tc.change())
+			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+				Return("", nil).AnyTimes()
+			s.Require().NoError(s.fs.MkdirAll("/etc/netplan/sub", 0o700))
+			tc.setup()
+			o, err := st.Rescue(context.Background(), job, "")
+			s.Require().NoError(err)
+			s.Require().NotEmpty(o.Errors)
+			s.Contains(strings.Join(o.Errors, "; "), tc.want)
+		})
+	}
+
+	// Holds the rescue, which runs as root and reads a
+	// snapshot that the agent owns, to the files of its behavior: it writes or
+	// removes a regular file directly in the config directory, and nothing else.
+	const restoreConfinementSecret = "/etc/sudoers.d/x"
+	restoreConfinementTests := []struct {
+		name     string
+		behavior string
+		files    []rescue.File
+		setup    func()
+		want     string
+		validate func()
+	}{
+		{
+			name:     "when a file is outside the config directory, it is refused and not written",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: restoreConfinementSecret, Existed: true}},
+			want:     "refuse " + restoreConfinementSecret + ": not a file directly in /etc/netplan",
+			validate: func() {
+				_, err := s.fs.Stat(restoreConfinementSecret)
+				s.Error(err)
+			},
+		},
+		{
+			name:     "when a file is outside the config directory, it is not removed",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: restoreConfinementSecret}},
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
+				s.Require().NoError(s.fs.WriteFile(restoreConfinementSecret, []byte("keep"), 0o440))
+			},
+			want: "refuse " + restoreConfinementSecret,
+			validate: func() {
+				data, err := s.fs.ReadFile(restoreConfinementSecret)
+				s.Require().NoError(err)
+				s.Equal("keep", string(data))
+			},
+		},
+		{
+			name:     "when the file is a file of the host that osapi does not write, that existed, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: true}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a file of the host that osapi does not write, that did not exist, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: false}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a name that is not YAML, that existed, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: true}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when the file is a name that is not YAML, that did not exist, it is refused and keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: false}},
+			setup: func() {
+				s.Require().
+					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
+			},
+			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
+			validate: func() {
+				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
+				s.Require().NoError(err)
+				s.Equal("host", string(data))
+			},
+		},
+		{
+			name:     "when a path climbs out with dot dot, it is refused",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/../sudoers.d/x", Existed: true}},
+			want:     "not a file directly in /etc/netplan",
+			validate: func() {
+				_, err := s.fs.Stat(restoreConfinementSecret)
+				s.Error(err)
+			},
+		},
+		{
+			name:     "when a path is in a subdirectory, it is refused",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/sub/a.yaml", Existed: true}},
+			want:     "not a file directly in /etc/netplan",
+		},
+		{
+			name:     "when a path is the config directory, it is refused",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan"}},
+			want:     "not a file directly in /etc/netplan",
+		},
+		{
+			name:     "when a path has a double slash, it is refused",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan//a.yaml", Existed: true}},
+			want:     "not a file directly in /etc/netplan",
+		},
+		{
+			name:     "when the file is a link, it is refused and its target is not removed",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml"}},
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
+				s.Require().NoError(s.fs.WriteFile(restoreConfinementSecret, []byte("keep"), 0o440))
+				s.Require().
+					NoError(s.fs.Symlink(restoreConfinementSecret, "/etc/netplan/osapi-link.yaml"))
+			},
+			want: "not a regular file",
+			validate: func() {
+				data, err := s.fs.ReadFile(restoreConfinementSecret)
+				s.Require().NoError(err)
+				s.Equal("keep", string(data))
+			},
+		},
+		{
+			name:     "when the file is a link, its target is not written",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml", Existed: true}},
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
+				s.Require().NoError(s.fs.WriteFile(restoreConfinementSecret, []byte("keep"), 0o440))
+				s.Require().
+					NoError(s.fs.Symlink(restoreConfinementSecret, "/etc/netplan/osapi-link.yaml"))
+			},
+			want: "not a regular file",
+			validate: func() {
+				data, err := s.fs.ReadFile(restoreConfinementSecret)
+				s.Require().NoError(err)
+				s.Equal("keep", string(data))
+			},
+		},
+		{
+			name:     "when the config directory is a link, it is refused",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: dnsYML, Existed: true}},
+			setup: func() {
+				s.Require().NoError(s.fs.RemoveAll("/etc/netplan"))
+				s.Require().NoError(s.fs.MkdirAll("/etc/elsewhere", 0o755))
+				s.Require().NoError(s.fs.Symlink("/etc/elsewhere", "/etc/netplan"))
+			},
+			want: "/etc/netplan is not a directory",
+		},
+		{
+			name:     "when the copy from before the change is a link, it is refused and the file keeps its content",
+			behavior: "netplan",
+			files:    []rescue.File{{Path: dnsYML, Existed: true}},
+			setup: func() {
+				kept := RescueDir + "/" + job + "/before/osapi-dns.yaml"
+				s.Require().NoError(s.fs.Remove(kept))
+				s.Require().NoError(s.fs.Symlink("/etc/netplan/osapi-eth0.yaml", kept))
+			},
+			want: "put back " + dnsYML + ": the copy is not a regular file",
+			validate: func() {
+				data, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
+				s.Equal("new", string(data))
+			},
+		},
+		{
+			name:     "when the behavior has no rescue, no file is written",
+			behavior: "other",
+			files:    []rescue.File{{Path: dnsYML, Existed: true}},
+			want:     `behavior "other" has no rescue`,
+			validate: func() {
+				data, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
+				s.Equal("new", string(data))
+			},
+		},
+	}
+
+	for _, tc := range restoreConfinementTests {
+		s.Run(tc.name, func() {
+			c := change()
+			c.Behavior = tc.behavior
+			c.Files = tc.files
+			s.arm().Return("", nil)
+			st := s.store()
+			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
+			s.Require().
+				NoError(st.Begin(context.Background(), c))
+			if tc.behavior == "netplan" {
+				s.Require().NoError(st.KeepBefore("netplan", job))
+			}
+			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
+			if tc.setup != nil {
+				tc.setup()
+			}
+			s.disarm()
+			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+				Return("", nil).AnyTimes()
+			o, err := st.Rescue(context.Background(), job, "test")
+			s.Require().NoError(err)
+			s.Contains(strings.Join(o.Errors, "; "), tc.want)
+			if tc.validate != nil {
+				tc.validate()
+			}
+		})
+	}
+
+	s.Run("when the config directory has a link, the copy of the tried config skips it", func() {
+		s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
+		s.Require().
+			NoError(s.fs.WriteFile(restoreConfinementSecret, []byte("restoreConfinementSecret"), 0o440))
+		s.Require().NoError(s.fs.Symlink(restoreConfinementSecret, "/etc/netplan/osapi-link.yaml"))
+		s.arm().Return("", nil)
+		st := s.store()
+		s.Require().NoError(st.Begin(context.Background(), change()))
+		s.disarm()
+		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
+		_, err := st.Rescue(context.Background(), job, "test")
+		s.Require().NoError(err)
+		_, err = s.fs.Lstat(dir + "/" + job + ".rolled-back/state/etc/netplan/osapi-link.yaml")
+		s.Error(err)
+	})
 }
 
 func (s *StorePublicTestSuite) TestRescueAll() {
@@ -695,76 +1408,6 @@ func (s *StorePublicTestSuite) TestRescueAll() {
 			tc.setup(st)
 			tc.validateFunc(s.store().RescueAll(context.Background(), "boot"))
 		})
-	}
-}
-
-func (s *StorePublicTestSuite) TestConfirmErrors() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the job ID has capitals, Confirm refuses it",
-			validateFunc: func() {
-				_, _, err := s.store().Confirm(
-					context.Background(),
-					"9A5C3E2F-7B1D-4C8E-A0F6-2D4B8E1C7A35",
-				)
-				s.ErrorContains(err, "not a job ID")
-			},
-		},
-		{
-			name: "when the job is not an ID, Confirmed and FinishConfirm refuse it",
-			validateFunc: func() {
-				_, _, err := s.store().Confirmed("a.b")
-				s.ErrorContains(err, "not a job ID")
-				s.ErrorContains(s.store().FinishConfirm("a.b"), "not a job ID")
-			},
-		},
-		{
-			name: "when no confirm began, there is none to list",
-			validateFunc: func() {
-				jobs, err := s.store().Confirming()
-				s.NoError(err)
-				s.Empty(jobs)
-			},
-		},
-		{
-			name: "when the store cannot be read, listing the confirms is an error",
-			validateFunc: func() {
-				s.fs = failing(avfs.FnReadDir)
-				_, err := s.store().Confirming()
-				s.ErrorContains(err, "read "+dir)
-			},
-		},
-		{
-			name: "when the confirm has no change, Confirmed says so and still gives the job",
-			validateFunc: func() {
-				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm", 0o700))
-				_, _, err := s.store().Confirmed(job)
-				s.ErrorContains(err, "read the change")
-				jobs, _ := s.store().Confirming()
-				s.Equal([]string{job}, jobs)
-			},
-		},
-		{
-			name: "when the store directory cannot be read, the rescue still keeps its outcome",
-			validateFunc: func() {
-				s.fs = failing(avfs.FnStat)
-				st := s.store()
-				s.arm().Return("", nil)
-				s.Require().NoError(st.Begin(context.Background(), change()))
-				s.disarm()
-				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-					Return("", nil)
-				_, err := st.Rescue(context.Background(), job, "")
-				s.NoError(err)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
@@ -1119,7 +1762,7 @@ func (s *StorePublicTestSuite) TestAbort() {
 	})
 }
 
-func (s *StorePublicTestSuite) TestListAndResults() {
+func (s *StorePublicTestSuite) TestList() {
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -1164,6 +1807,20 @@ func (s *StorePublicTestSuite) TestListAndResults() {
 				s.ErrorContains(err, "read "+dir)
 			},
 		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc()
+		})
+	}
+}
+
+func (s *StorePublicTestSuite) TestSaveResult() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
 		{
 			name: "when a result is saved, it reads back, and the announce is kept",
 			validateFunc: func() {
@@ -1186,20 +1843,20 @@ func (s *StorePublicTestSuite) TestListAndResults() {
 				s.ErrorContains(s.store().SaveResult(job, nil), "save the result")
 			},
 		},
-		{
-			name: "when a rescue has no change, it is still listed, and forgotten after",
-			validateFunc: func() {
-				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rolled-back", 0o700))
-				st := s.store()
-				rolled, err := st.RolledBack()
-				s.Require().NoError(err)
-				s.Require().Len(rolled, 1)
-				s.Equal(job, rolled[0].Change.JobID)
-				s.Require().NoError(st.Forget(job))
-				rolled, _ = st.RolledBack()
-				s.Empty(rolled)
-			},
-		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc()
+		})
+	}
+}
+
+func (s *StorePublicTestSuite) TestGet() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
 		{
 			name: "when the job is not an ID, a get is an error",
 			validateFunc: func() {
@@ -1403,85 +2060,7 @@ func (s *StorePublicTestSuite) TestFailures() {
 	}
 }
 
-func (s *StorePublicTestSuite) TestRescueSteps() {
-	tests := []struct {
-		name   string
-		change func() rescue.Change
-		setup  func()
-		want   string
-	}{
-		{
-			name:   "when the config cannot be copied, the outcome says so",
-			change: change,
-			setup:  func() { s.fail = on(avfs.FnMkdirAll, "/state") },
-			want:   "keep the tried config",
-		},
-		{
-			name:   "when the config cannot be read, the outcome says so",
-			change: change,
-			setup:  func() { s.fail = on(avfs.FnReadDir, "/etc/netplan") },
-			want:   "keep the tried config",
-		},
-		{
-			name:   "when a file of the config cannot be read, the outcome says so",
-			change: change,
-			setup:  func() { s.fail = on(avfs.FnOpenFile, dnsYML) },
-			want:   "keep the tried config",
-		},
-		{
-			name:   "when the copy cannot be written, the outcome says so",
-			change: change,
-			setup:  func() { s.fail = on(avfs.FnOpenFile, "/state.partial/") },
-			want:   "keep the tried config",
-		},
-		{
-			name:   "when the copy from before the change cannot be read, the outcome says so",
-			change: change,
-			setup:  func() { s.fail = on(avfs.FnOpenFile, "/before/osapi-dns.yaml") },
-			want:   "put back " + dnsYML,
-		},
-		{
-			name: "when a new file cannot be removed, the outcome says so",
-			change: func() rescue.Change {
-				c := change()
-				c.Files = []rescue.File{{Path: newYML}}
-
-				return c
-			},
-			setup: func() { s.fail = on(avfs.FnRemove, newYML) },
-			want:  "remove " + newYML,
-		},
-		{
-			name: "when an old file cannot be put back, the outcome says so",
-			change: func() rescue.Change {
-				c := change()
-				c.Files = []rescue.File{{Path: dnsYML, Existed: true}}
-
-				return c
-			},
-			setup: func() { s.fail = on(avfs.FnOpenFile, "/etc/netplan/") },
-			want:  "put back " + dnsYML,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.failFS()
-			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
-			st := s.begunChange(tc.change())
-			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-				Return("", nil).AnyTimes()
-			s.Require().NoError(s.fs.MkdirAll("/etc/netplan/sub", 0o700))
-			tc.setup()
-			o, err := st.Rescue(context.Background(), job, "")
-			s.Require().NoError(err)
-			s.Require().NotEmpty(o.Errors)
-			s.Contains(strings.Join(o.Errors, "; "), tc.want)
-		})
-	}
-}
-
-func (s *StorePublicTestSuite) TestRolledBackSkipsOthers() {
+func (s *StorePublicTestSuite) TestRolledBack() {
 	s.Run("when the store has other states, only the rescues are listed", func() {
 		s.failFS()
 		s.begunChange(change())
@@ -1489,248 +2068,17 @@ func (s *StorePublicTestSuite) TestRolledBackSkipsOthers() {
 		s.Require().NoError(err)
 		s.Empty(rolled)
 	})
-}
 
-// TestRestoreConfinement holds the rescue, which runs as root and reads a
-// snapshot that the agent owns, to the files of its behavior: it writes or
-// removes a regular file directly in the config directory, and nothing else.
-func (s *StorePublicTestSuite) TestRestoreConfinement() {
-	const secret = "/etc/sudoers.d/x"
-	tests := []struct {
-		name     string
-		behavior string
-		files    []rescue.File
-		setup    func()
-		want     string
-		validate func()
-	}{
-		{
-			name:     "when a file is outside the config directory, it is refused and not written",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: secret, Existed: true}},
-			want:     "refuse " + secret + ": not a file directly in /etc/netplan",
-			validate: func() {
-				_, err := s.fs.Stat(secret)
-				s.Error(err)
-			},
-		},
-		{
-			name:     "when a file is outside the config directory, it is not removed",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: secret}},
-			setup: func() {
-				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
-				s.Require().NoError(s.fs.WriteFile(secret, []byte("keep"), 0o440))
-			},
-			want: "refuse " + secret,
-			validate: func() {
-				data, err := s.fs.ReadFile(secret)
-				s.Require().NoError(err)
-				s.Equal("keep", string(data))
-			},
-		},
-		{
-			name:     "when the file is a file of the host that osapi does not write, that existed, it is refused and keeps its content",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: true}},
-			setup: func() {
-				s.Require().
-					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
-			},
-			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
-			validate: func() {
-				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
-				s.Require().NoError(err)
-				s.Equal("host", string(data))
-			},
-		},
-		{
-			name:     "when the file is a file of the host that osapi does not write, that did not exist, it is refused and keeps its content",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: false}},
-			setup: func() {
-				s.Require().
-					NoError(s.fs.WriteFile("/etc/netplan/50-cloud-init.yaml", []byte("host"), 0o600))
-			},
-			want: "refuse /etc/netplan/50-cloud-init.yaml: not a file that osapi writes (osapi-*.yaml)",
-			validate: func() {
-				data, err := s.fs.ReadFile("/etc/netplan/50-cloud-init.yaml")
-				s.Require().NoError(err)
-				s.Equal("host", string(data))
-			},
-		},
-		{
-			name:     "when the file is a name that is not YAML, that existed, it is refused and keeps its content",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: true}},
-			setup: func() {
-				s.Require().
-					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
-			},
-			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
-			validate: func() {
-				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
-				s.Require().NoError(err)
-				s.Equal("host", string(data))
-			},
-		},
-		{
-			name:     "when the file is a name that is not YAML, that did not exist, it is refused and keeps its content",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: false}},
-			setup: func() {
-				s.Require().
-					NoError(s.fs.WriteFile("/etc/netplan/osapi-dns.conf", []byte("host"), 0o600))
-			},
-			want: "refuse /etc/netplan/osapi-dns.conf: not a file that osapi writes (osapi-*.yaml)",
-			validate: func() {
-				data, err := s.fs.ReadFile("/etc/netplan/osapi-dns.conf")
-				s.Require().NoError(err)
-				s.Equal("host", string(data))
-			},
-		},
-		{
-			name:     "when a path climbs out with dot dot, it is refused",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/../sudoers.d/x", Existed: true}},
-			want:     "not a file directly in /etc/netplan",
-			validate: func() {
-				_, err := s.fs.Stat(secret)
-				s.Error(err)
-			},
-		},
-		{
-			name:     "when a path is in a subdirectory, it is refused",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/sub/a.yaml", Existed: true}},
-			want:     "not a file directly in /etc/netplan",
-		},
-		{
-			name:     "when a path is the config directory, it is refused",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan"}},
-			want:     "not a file directly in /etc/netplan",
-		},
-		{
-			name:     "when a path has a double slash, it is refused",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan//a.yaml", Existed: true}},
-			want:     "not a file directly in /etc/netplan",
-		},
-		{
-			name:     "when the file is a link, it is refused and its target is not removed",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml"}},
-			setup: func() {
-				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
-				s.Require().NoError(s.fs.WriteFile(secret, []byte("keep"), 0o440))
-				s.Require().NoError(s.fs.Symlink(secret, "/etc/netplan/osapi-link.yaml"))
-			},
-			want: "not a regular file",
-			validate: func() {
-				data, err := s.fs.ReadFile(secret)
-				s.Require().NoError(err)
-				s.Equal("keep", string(data))
-			},
-		},
-		{
-			name:     "when the file is a link, its target is not written",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml", Existed: true}},
-			setup: func() {
-				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
-				s.Require().NoError(s.fs.WriteFile(secret, []byte("keep"), 0o440))
-				s.Require().NoError(s.fs.Symlink(secret, "/etc/netplan/osapi-link.yaml"))
-			},
-			want: "not a regular file",
-			validate: func() {
-				data, err := s.fs.ReadFile(secret)
-				s.Require().NoError(err)
-				s.Equal("keep", string(data))
-			},
-		},
-		{
-			name:     "when the config directory is a link, it is refused",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: dnsYML, Existed: true}},
-			setup: func() {
-				s.Require().NoError(s.fs.RemoveAll("/etc/netplan"))
-				s.Require().NoError(s.fs.MkdirAll("/etc/elsewhere", 0o755))
-				s.Require().NoError(s.fs.Symlink("/etc/elsewhere", "/etc/netplan"))
-			},
-			want: "/etc/netplan is not a directory",
-		},
-		{
-			name:     "when the copy from before the change is a link, it is refused and the file keeps its content",
-			behavior: "netplan",
-			files:    []rescue.File{{Path: dnsYML, Existed: true}},
-			setup: func() {
-				kept := RescueDir + "/" + job + "/before/osapi-dns.yaml"
-				s.Require().NoError(s.fs.Remove(kept))
-				s.Require().NoError(s.fs.Symlink("/etc/netplan/osapi-eth0.yaml", kept))
-			},
-			want: "put back " + dnsYML + ": the copy is not a regular file",
-			validate: func() {
-				data, err := s.fs.ReadFile(dnsYML)
-				s.Require().NoError(err)
-				s.Equal("new", string(data))
-			},
-		},
-		{
-			name:     "when the behavior has no rescue, no file is written",
-			behavior: "other",
-			files:    []rescue.File{{Path: dnsYML, Existed: true}},
-			want:     `behavior "other" has no rescue`,
-			validate: func() {
-				data, err := s.fs.ReadFile(dnsYML)
-				s.Require().NoError(err)
-				s.Equal("new", string(data))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			c := change()
-			c.Behavior = tc.behavior
-			c.Files = tc.files
-			s.arm().Return("", nil)
-			st := s.store()
-			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
-			s.Require().
-				NoError(st.Begin(context.Background(), c))
-			if tc.behavior == "netplan" {
-				s.Require().NoError(st.KeepBefore("netplan", job))
-			}
-			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
-			if tc.setup != nil {
-				tc.setup()
-			}
-			s.disarm()
-			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-				Return("", nil).AnyTimes()
-			o, err := st.Rescue(context.Background(), job, "test")
-			s.Require().NoError(err)
-			s.Contains(strings.Join(o.Errors, "; "), tc.want)
-			if tc.validate != nil {
-				tc.validate()
-			}
-		})
-	}
-
-	s.Run("when the config directory has a link, the copy of the tried config skips it", func() {
-		s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
-		s.Require().NoError(s.fs.WriteFile(secret, []byte("secret"), 0o440))
-		s.Require().NoError(s.fs.Symlink(secret, "/etc/netplan/osapi-link.yaml"))
-		s.arm().Return("", nil)
+	s.Run("when a rescue has no change, it is still listed, and forgotten after", func() {
+		s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rolled-back", 0o700))
 		st := s.store()
-		s.Require().NoError(st.Begin(context.Background(), change()))
-		s.disarm()
-		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
-		_, err := st.Rescue(context.Background(), job, "test")
+		rolled, err := st.RolledBack()
 		s.Require().NoError(err)
-		_, err = s.fs.Lstat(dir + "/" + job + ".rolled-back/state/etc/netplan/osapi-link.yaml")
-		s.Error(err)
+		s.Require().Len(rolled, 1)
+		s.Equal(job, rolled[0].Change.JobID)
+		s.Require().NoError(st.Forget(job))
+		rolled, _ = st.RolledBack()
+		s.Empty(rolled)
 	})
 }
 
@@ -1848,287 +2196,6 @@ func (s *StorePublicTestSuite) TestFollowers() {
 	})
 }
 
-// TestRescuePlantedLinks holds the rescue, which runs as root, to the files
-// that it writes and reads in a directory that the agent owns: a link that
-// the agent plants in the snapshot is never written through and never read.
-func (s *StorePublicTestSuite) TestRescuePlantedLinks() {
-	const (
-		secret  = "/etc/secret.conf"
-		elsewhr = "/etc/elsewhere"
-	)
-	tests := []struct {
-		name  string
-		plant func(p string)
-		want  string
-	}{
-		{
-			name: "when the outcome file is a link, the target keeps its content",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.Symlink(secret, p+"/rolled-back.json"))
-			},
-		},
-		{
-			name: "when the state directory is a link, nothing is written under its target",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
-				s.Require().NoError(s.fs.Symlink(elsewhr, p+"/state"))
-			},
-		},
-		{
-			name: "when change.json is a link, the rescue refuses it",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.Remove(p + "/change.json"))
-				s.Require().NoError(s.fs.Symlink(secret, p+"/change.json"))
-			},
-			want: "read the change: refuse",
-		},
-		{
-			name: "when change.json is a directory, the rescue refuses it",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.Remove(p + "/change.json"))
-				s.Require().NoError(s.fs.MkdirAll(p+"/change.json", 0o700))
-			},
-			want: "not a regular file",
-		},
-		{
-			name: "when change.json is too large, the rescue refuses it",
-			plant: func(p string) {
-				s.Require().NoError(s.fs.WriteFile(p+"/change.json", make([]byte, 2<<20), 0o600))
-			},
-			want: "not a regular file of a size",
-		},
-		{
-			name: "when the copy from before the change is a link, the rescue refuses it",
-			plant: func(string) {
-				before := RescueDir + "/" + job + "/before"
-				s.Require().NoError(s.fs.RemoveAll(before))
-				s.Require().NoError(s.fs.Symlink(elsewhr, before))
-			},
-			want: "refuse " + RescueDir + "/" + job + "/before: not a directory",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			st := s.begun()
-			s.Require().NoError(s.fs.WriteFile(secret, []byte("keep"), 0o600))
-			tc.plant(dir + "/" + job)
-			s.disarm()
-			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-				Return("", nil).AnyTimes()
-
-			o, err := st.Rescue(context.Background(), job, "test")
-
-			s.Require().NoError(err)
-			s.Contains(strings.Join(o.Errors, "; "), tc.want)
-			data, readErr := s.fs.ReadFile(secret)
-			s.Require().NoError(readErr)
-			s.Equal("keep", string(data), "root wrote nothing through a link")
-			if _, statErr := s.fs.Stat(elsewhr + "/etc/netplan"); statErr == nil {
-				s.Fail("root wrote under the target of a link")
-			}
-			rolled, err := st.RolledBack()
-			s.Require().NoError(err)
-			s.Require().Len(rolled, 1)
-			s.Equal("test", rolled[0].Outcome.Reason, "the outcome is in the directory of root")
-		})
-	}
-
-	s.Run("when the snapshot directory is a link, the rescue refuses it", func() {
-		st := s.begun()
-		s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
-		s.Require().NoError(s.fs.Rename(dir+"/"+job, elsewhr+"/snap"))
-		s.Require().NoError(s.fs.Symlink(elsewhr+"/snap", dir+"/"+job))
-		s.disarm()
-		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
-			Return("", nil).AnyTimes()
-
-		o, err := st.Rescue(context.Background(), job, "test")
-
-		s.Require().NoError(err)
-		s.Contains(strings.Join(o.Errors, "; "), "not a directory")
-	})
-
-	s.Run("when the directory of root is a link, the rescue refuses it", func() {
-		st := s.begun()
-		s.Require().NoError(s.fs.MkdirAll(elsewhr, 0o755))
-		s.Require().NoError(s.fs.RemoveAll(RescueDir))
-		s.Require().NoError(s.fs.Symlink(elsewhr, RescueDir))
-		s.disarm()
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.ErrorContains(err, "not a directory")
-	})
-
-	s.Run("when the directory of root cannot be made, it is an error", func() {
-		s.failFS()
-		st := s.store()
-		s.Require().NoError(st.Begin(context.Background(), change()))
-		s.fail = on(avfs.FnMkdirAll, "privileged/rescue")
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.ErrorContains(err, "make "+RescueDir)
-	})
-
-	s.Run("when the directory of root above the rescue cannot be made, it is an error", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.fail = on(avfs.FnMkdir, "/var/lib/osapi/privileged")
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.ErrorContains(err, "make /var/lib/osapi/privileged")
-	})
-
-	s.Run("when the old copy cannot be removed, the outcome says so", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.fail = on(avfs.FnRemoveAll, "state.partial")
-
-		o, err := st.Rescue(context.Background(), job, "test")
-
-		s.Require().NoError(err)
-		s.Contains(strings.Join(o.Errors, "; "), "keep the tried config")
-	})
-
-	s.Run("when the copy cannot be kept, the outcome says so", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.fail = on(avfs.FnRename, "state.partial")
-
-		o, err := st.Rescue(context.Background(), job, "test")
-
-		s.Require().NoError(err)
-		s.Contains(strings.Join(o.Errors, "; "), "keep the tried config")
-	})
-
-	s.Run("when the directory of the job cannot be made, it is an error", func() {
-		s.failFS()
-		st := s.store()
-		s.Require().NoError(st.Begin(context.Background(), change()))
-		s.fail = on(avfs.FnMkdirAll, job)
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.Error(err)
-	})
-}
-
-// TestRescueResume holds a rescue that was killed: the next run finishes it
-// from the step that it reached, and the files are as one run leaves them.
-func (s *StorePublicTestSuite) TestRescueResume() {
-	tests := []struct {
-		name string
-		// killed is the state that a kill after a step leaves.
-		killed func()
-		// tried is what the state directory has after the rescue.
-		tried string
-	}{
-		{
-			name:   "when the kill came after the rename, the whole rescue runs",
-			killed: func() {},
-			tried:  "new",
-		},
-		{
-			name: "when the kill came after the copy of the tried config, it is not copied again",
-			killed: func() {
-				s.Require().NoError(
-					s.fs.MkdirAll(RescueDir+"/"+job+"/state/etc/netplan", 0o700))
-				s.Require().NoError(s.fs.WriteFile(
-					RescueDir+"/"+job+"/state/etc/netplan/osapi-dns.yaml", []byte("tried"), 0o600))
-			},
-			tried: "tried",
-		},
-		{
-			name: "when the kill came while the copy was written, the half copy is made again",
-			killed: func() {
-				s.Require().NoError(s.fs.MkdirAll(
-					RescueDir+"/"+job+"/state.partial/etc/netplan", 0o700))
-				s.Require().NoError(s.fs.WriteFile(
-					RescueDir+"/"+job+"/state.partial/etc/netplan/stale.yaml", []byte("x"), 0o600))
-			},
-			tried: "new",
-		},
-		{
-			name: "when the kill came after the files were put back, they are put back again",
-			killed: func() {
-				s.Require().NoError(s.fs.MkdirAll(
-					RescueDir+"/"+job+"/state/etc/netplan", 0o700))
-				s.Require().NoError(s.fs.WriteFile(
-					RescueDir+"/"+job+"/state/etc/netplan/osapi-dns.yaml", []byte("tried"), 0o600))
-				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
-				s.Require().NoError(s.fs.Remove(newYML))
-			},
-			tried: "tried",
-		},
-		{
-			name: "when the kill came after the outcome was written, it is written again",
-			killed: func() {
-				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o755))
-				s.Require().NoError(s.fs.WriteFile(
-					RescueDir+"/"+job+"/rolled-back.json", []byte(`{"reason":"first"}`), 0o644))
-			},
-			tried: "new",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			st := s.begun()
-			s.Require().NoError(s.fs.Rename(dir+"/"+job, dir+"/"+job+".rescue"))
-			tc.killed()
-			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
-				[]string{"apply", "--state", RescueDir + "/" + job + "/state"}).Return("", nil)
-
-			rolled, err := st.RescueWhenDue(context.Background(), job, func() {})
-
-			s.Require().NoError(err)
-			s.True(rolled)
-			data, _ := s.fs.ReadFile(dnsYML)
-			s.Equal("old", string(data))
-			_, statErr := s.fs.Stat(newYML)
-			s.Error(statErr)
-			state, _ := s.fs.ReadFile(RescueDir + "/" + job + "/state/etc/netplan/osapi-dns.yaml")
-			s.Equal(tc.tried, string(state))
-			_, statErr = s.fs.Stat(RescueDir + "/" + job + "/state/etc/netplan/stale.yaml")
-			s.Error(statErr)
-			_, statErr = s.fs.Stat(dir + "/" + job + ".rescue")
-			s.Error(statErr)
-			got, _ := st.RolledBack()
-			s.Require().Len(got, 1)
-			s.NotEqual("first", got[0].Outcome.Reason)
-		})
-	}
-
-	s.Run("when a rescue is killed, the new change on its file waits", func() {
-		st := s.begun()
-		s.Require().NoError(s.fs.Rename(dir+"/"+job, dir+"/"+job+".rescue"))
-		j := &rescue.Job{ID: follower, Store: st}
-
-		c, held, err := j.PendingFor(dnsYML)
-
-		s.Require().NoError(err)
-		s.True(held)
-		s.Equal(job, c.JobID)
-	})
-
-	s.Run("when a confirm did not finish, the new change on its file waits", func() {
-		st := s.begun()
-		s.disarm()
-		_, _, err := st.Confirm(context.Background(), job)
-		s.Require().NoError(err)
-		j := &rescue.Job{ID: follower, Store: st}
-
-		c, held, err := j.PendingFor(dnsYML)
-
-		s.Require().NoError(err)
-		s.True(held)
-		s.Equal(job, c.JobID)
-	})
-}
-
 // TestHeld holds the changes that keep their files: a pending change, and a
 // confirm or a rescue that did not finish.
 func (s *StorePublicTestSuite) TestHeld() {
@@ -2159,56 +2226,6 @@ func (s *StorePublicTestSuite) TestHeld() {
 
 		s.NoError(err)
 		s.Empty(changes)
-	})
-}
-
-// TestRescuePrune holds the directory of root: it keeps what the agent has
-// not reported, and removes what the agent forgot.
-func (s *StorePublicTestSuite) TestRescuePrune() {
-	s.Run("when the directory of root cannot be listed, nothing is removed", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+other, 0o755))
-		s.fail = on(avfs.FnReadDir, "privileged/rescue")
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.Require().NoError(err)
-		_, statErr := s.fs.Stat(RescueDir + "/" + other)
-		s.NoError(statErr)
-	})
-
-	s.Run("when a rescue runs, the directories of forgotten rescues are removed", func() {
-		forgotten := "7e1d4c8a-2b3f-4a9c-8d5e-6f0a1b2c3d4e"
-		kept := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+forgotten, 0o755))
-		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+kept, 0o755))
-		s.Require().NoError(s.fs.MkdirAll(RescueDir+"/not-a-job", 0o755))
-		s.Require().NoError(s.fs.MkdirAll(dir+"/"+kept+".rolled-back", 0o700))
-		const pending = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"
-		const confirming = "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee"
-		for _, j := range []string{pending, confirming} {
-			s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+j+"/before", 0o700))
-		}
-		s.Require().NoError(s.fs.MkdirAll(dir+"/"+pending, 0o700))
-		s.Require().NoError(s.fs.MkdirAll(dir+"/"+confirming+".confirm", 0o700))
-		st := s.begun()
-		s.disarm()
-		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
-
-		_, err := st.Rescue(context.Background(), job, "test")
-
-		s.Require().NoError(err)
-		_, statErr := s.fs.Stat(RescueDir + "/" + forgotten)
-		s.Error(statErr, "the agent forgot it")
-		_, statErr = s.fs.Stat(RescueDir + "/" + kept)
-		s.NoError(statErr, "the agent has not reported it")
-		_, statErr = s.fs.Stat(RescueDir + "/" + pending + "/before")
-		s.NoError(statErr)
-		_, statErr = s.fs.Stat(RescueDir + "/" + confirming + "/before")
-		s.NoError(statErr)
-		_, statErr = s.fs.Stat(RescueDir + "/not-a-job")
-		s.NoError(statErr, "root removes only a directory of a job")
 	})
 }
 

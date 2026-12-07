@@ -46,25 +46,31 @@ func (s *InitTracerPublicTestSuite) SetupTest() {
 	s.ctx = context.Background()
 }
 
+func (s *InitTracerPublicTestSuite) TearDownSubTest() {
+	tracing.ResetResourceNewFn()
+	tracing.ResetStdouttraceNewFn()
+	tracing.ResetOtlptraceNewFn()
+}
+
 func (s *InitTracerPublicTestSuite) TestInitTracer() {
 	tests := []struct {
 		name         string
 		cfg          config.TracingConfig
-		expectErr    bool
-		errContains  string
-		validateFunc func()
+		setupFn      func()
+		validateFunc func(func(context.Context) error, error)
 	}{
 		{
 			name: "when disabled returns noop provider",
 			cfg: config.TracingConfig{
 				Enabled: false,
 			},
-			expectErr: false,
-			validateFunc: func() {
-				// Noop provider should be set - creating a span should not panic
+			validateFunc: func(shutdown func(context.Context) error, err error) {
+				s.Require().NoError(err)
+				// With the noop provider, a span is not valid.
 				_, span := otel.Tracer("test").Start(s.ctx, "test-span")
 				defer span.End()
 				s.False(span.SpanContext().IsValid())
+				s.NoError(shutdown(s.ctx))
 			},
 		},
 		{
@@ -73,11 +79,12 @@ func (s *InitTracerPublicTestSuite) TestInitTracer() {
 				Enabled:  true,
 				Exporter: "stdout",
 			},
-			expectErr: false,
-			validateFunc: func() {
+			validateFunc: func(shutdown func(context.Context) error, err error) {
+				s.Require().NoError(err)
 				_, span := otel.Tracer("test").Start(s.ctx, "test-span")
 				defer span.End()
 				s.True(span.SpanContext().IsValid())
+				s.NoError(shutdown(s.ctx))
 			},
 		},
 		{
@@ -86,41 +93,10 @@ func (s *InitTracerPublicTestSuite) TestInitTracer() {
 				Enabled:  true,
 				Exporter: "invalid",
 			},
-			expectErr:   true,
-			errContains: "unsupported tracing exporter",
+			validateFunc: func(_ func(context.Context) error, err error) {
+				s.ErrorContains(err, "unsupported tracing exporter")
+			},
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			shutdown, err := tracing.InitTracer(s.ctx, "test-service", tc.cfg)
-			if tc.expectErr {
-				s.Error(err)
-				s.Contains(err.Error(), tc.errContains)
-
-				return
-			}
-
-			s.NoError(err)
-			s.NotNil(shutdown)
-
-			if tc.validateFunc != nil {
-				tc.validateFunc()
-			}
-
-			s.NoError(shutdown(s.ctx))
-		})
-	}
-}
-
-func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
-	tests := []struct {
-		name         string
-		cfg          config.TracingConfig
-		setupFn      func()
-		teardownFn   func()
-		validateFunc func(func(context.Context) error, error)
-	}{
 		{
 			name: "when resource creation fails returns error",
 			cfg: config.TracingConfig{
@@ -133,9 +109,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 				) (*resource.Resource, error) {
 					return nil, errors.New("resource creation failed")
 				})
-			},
-			teardownFn: func() {
-				tracing.ResetResourceNewFn()
 			},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.Error(err)
@@ -155,9 +128,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 				) (*stdouttrace.Exporter, error) {
 					return nil, errors.New("stdout exporter failed")
 				})
-			},
-			teardownFn: func() {
-				tracing.ResetStdouttraceNewFn()
 			},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.Error(err)
@@ -179,9 +149,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 				) (*otlptrace.Exporter, error) {
 					return tracing.ExportNewNoopOTLPExporter(), nil
 				})
-			},
-			teardownFn: func() {
-				tracing.ResetOtlptraceNewFn()
 			},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.NoError(err)
@@ -207,13 +174,11 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 					_ context.Context,
 					opts ...otlptracegrpc.Option,
 				) (*otlptrace.Exporter, error) {
-					s.Len(opts, 2, "the endpoint and the TLS credentials")
+					// The endpoint and the TLS credentials.
+					s.Len(opts, 2)
 
 					return tracing.ExportNewNoopOTLPExporter(), nil
 				})
-			},
-			teardownFn: func() {
-				tracing.ResetOtlptraceNewFn()
 			},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.Require().NoError(err)
@@ -228,8 +193,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 				OTLPEndpoint: "collector:4317",
 				TLS:          config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"},
 			},
-			setupFn:    func() {},
-			teardownFn: func() {},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.ErrorContains(err, "telemetry.tracing.tls")
 				s.Nil(shutdown)
@@ -250,9 +213,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 					return nil, errors.New("otlp exporter failed")
 				})
 			},
-			teardownFn: func() {
-				tracing.ResetOtlptraceNewFn()
-			},
 			validateFunc: func(shutdown func(context.Context) error, err error) {
 				s.Error(err)
 				s.Nil(shutdown)
@@ -266,11 +226,9 @@ func (s *InitTracerPublicTestSuite) TestInitTracerWithInjection() {
 			if tc.setupFn != nil {
 				tc.setupFn()
 			}
-			if tc.teardownFn != nil {
-				defer tc.teardownFn()
-			}
 
 			shutdown, err := tracing.InitTracer(s.ctx, "test-service", tc.cfg)
+
 			tc.validateFunc(shutdown, err)
 		})
 	}

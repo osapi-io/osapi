@@ -64,6 +64,57 @@ func (s *AuthTokenPublicTestSuite) TestGenerate() {
 
 	s.NoError(err)
 	s.NotEmpty(tokenString)
+
+	tests := []struct {
+		name         string
+		roles        []types.Role
+		subject      string
+		validateFunc func(*authtoken.CustomClaims, error)
+	}{
+		{
+			name:    "admin role round trip",
+			roles:   []types.Role{types.RoleAdmin},
+			subject: "admin-user",
+			validateFunc: func(claims *authtoken.CustomClaims, err error) {
+				s.NoError(err)
+				s.NotNil(claims)
+				s.Equal([]types.Role{types.RoleAdmin}, claims.Roles)
+				s.Equal("admin-user", claims.Subject)
+			},
+		},
+		{
+			name:    "multiple roles round trip",
+			roles:   []types.Role{types.RoleRead, types.RoleAutomation},
+			subject: "rw-user",
+			validateFunc: func(claims *authtoken.CustomClaims, err error) {
+				s.NoError(err)
+				s.NotNil(claims)
+				s.Equal([]types.Role{types.RoleRead, types.RoleAutomation}, claims.Roles)
+				s.Equal("rw-user", claims.Subject)
+			},
+		},
+		{
+			name:    "read only round trip",
+			roles:   []types.Role{types.RoleRead},
+			subject: "reader",
+			validateFunc: func(claims *authtoken.CustomClaims, err error) {
+				s.NoError(err)
+				s.NotNil(claims)
+				s.Equal([]types.Role{types.RoleRead}, claims.Roles)
+				s.Equal("reader", claims.Subject)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tokenString, err := s.token.Generate(s.signingKey, tt.roles, tt.subject, nil, nil)
+			s.NoError(err)
+			s.NotEmpty(tokenString)
+
+			tt.validateFunc(s.token.Validate(tokenString, s.keys))
+		})
+	}
 }
 
 func (s *AuthTokenPublicTestSuite) TestValidate() {
@@ -268,59 +319,6 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 				s.NotNil(claims)
 				tt.validateFunc(claims)
 			}
-		})
-	}
-}
-
-func (s *AuthTokenPublicTestSuite) TestGenerateAndValidateRoundTrip() {
-	tests := []struct {
-		name         string
-		roles        []types.Role
-		subject      string
-		validateFunc func(*authtoken.CustomClaims, error)
-	}{
-		{
-			name:    "admin role round trip",
-			roles:   []types.Role{types.RoleAdmin},
-			subject: "admin-user",
-			validateFunc: func(claims *authtoken.CustomClaims, err error) {
-				s.NoError(err)
-				s.NotNil(claims)
-				s.Equal([]types.Role{types.RoleAdmin}, claims.Roles)
-				s.Equal("admin-user", claims.Subject)
-			},
-		},
-		{
-			name:    "multiple roles round trip",
-			roles:   []types.Role{types.RoleRead, types.RoleAutomation},
-			subject: "rw-user",
-			validateFunc: func(claims *authtoken.CustomClaims, err error) {
-				s.NoError(err)
-				s.NotNil(claims)
-				s.Equal([]types.Role{types.RoleRead, types.RoleAutomation}, claims.Roles)
-				s.Equal("rw-user", claims.Subject)
-			},
-		},
-		{
-			name:    "read only round trip",
-			roles:   []types.Role{types.RoleRead},
-			subject: "reader",
-			validateFunc: func(claims *authtoken.CustomClaims, err error) {
-				s.NoError(err)
-				s.NotNil(claims)
-				s.Equal([]types.Role{types.RoleRead}, claims.Roles)
-				s.Equal("reader", claims.Subject)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tokenString, err := s.token.Generate(s.signingKey, tt.roles, tt.subject, nil, nil)
-			s.NoError(err)
-			s.NotEmpty(tokenString)
-
-			tt.validateFunc(s.token.Validate(tokenString, s.keys))
 		})
 	}
 }

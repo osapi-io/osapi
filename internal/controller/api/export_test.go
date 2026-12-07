@@ -91,11 +91,13 @@ func SetListenFn(
 	listenFn = fn
 }
 
+// defaultListenFn is how Start opens its listener, which ResetListenFn
+// puts back.
+var defaultListenFn = listenFn
+
 // ResetListenFn restores how Start opens its listener.
 func ResetListenFn() {
-	listenFn = func(ctx context.Context, network string, addr string) (net.Listener, error) {
-		return (&net.ListenConfig{}).Listen(ctx, network, addr)
-	}
+	listenFn = defaultListenFn
 }
 
 // selfSignedWrite is config's write of a self-signed certificate, which

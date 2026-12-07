@@ -24,6 +24,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/assert"
@@ -38,10 +39,18 @@ type RotationPublicTestSuite struct {
 }
 
 func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
+	keyOf := func() (ed25519.PublicKey, ed25519.PrivateKey) {
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		suite.Require().NoError(err)
+
+		return pub, priv
+	}
+	data := []byte("job")
+
 	tests := []struct {
 		name         string
 		setup        func(m *pki.Manager) (data []byte, sig []byte)
-		validateFunc func(bool)
+		validateFunc func(m *pki.Manager, got bool)
 	}{
 		{
 			name: "when signed with current controller key returns true",
@@ -52,7 +61,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(priv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), true, got)
 			},
 		},
@@ -67,7 +76,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(oldPriv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), true, got)
 			},
 		},
@@ -82,7 +91,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(newPriv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), true, got)
 			},
 		},
@@ -94,7 +103,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(priv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), false, got)
 			},
 		},
@@ -110,7 +119,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(unrelatedPriv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), false, got)
 			},
 		},
@@ -124,8 +133,89 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 				sig := ed25519.Sign(wrongPriv, data)
 				return data, sig
 			},
-			validateFunc: func(got bool) {
+			validateFunc: func(_ *pki.Manager, got bool) {
 				assert.Equal(suite.T(), false, got)
+			},
+		},
+		{
+			name: "the next key verifies before the switch",
+			setup: func(m *pki.Manager) ([]byte, []byte) {
+				current, _ := keyOf()
+				next, nextPriv := keyOf()
+				m.SetControllerPublicKey(current)
+				m.SetNextControllerPublicKey(next)
+
+				return data, ed25519.Sign(nextPriv, data)
+			},
+			validateFunc: func(m *pki.Manager, got bool) {
+				suite.Equal(true, got)
+				suite.NotNil(m.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "a rotation clears the next key and keeps the old one as the previous",
+			setup: func(m *pki.Manager) ([]byte, []byte) {
+				current, currentPriv := keyOf()
+				next, _ := keyOf()
+				m.SetControllerPublicKey(current)
+				m.SetNextControllerPublicKey(next)
+				m.RotateControllerKey(next)
+
+				return data, ed25519.Sign(currentPriv, data)
+			},
+			validateFunc: func(m *pki.Manager, got bool) {
+				suite.Equal(true, got)
+				suite.Nil(m.NextControllerPublicKey())
+				suite.NotNil(m.PreviousControllerPublicKey())
+			},
+		},
+		{
+			name: "a previous key set at the start verifies",
+			setup: func(m *pki.Manager) ([]byte, []byte) {
+				current, _ := keyOf()
+				previous, previousPriv := keyOf()
+				m.SetControllerPublicKey(current)
+				m.SetPreviousControllerPublicKey(previous)
+
+				return data, ed25519.Sign(previousPriv, data)
+			},
+			validateFunc: func(m *pki.Manager, got bool) {
+				suite.Equal(true, got)
+				suite.NotNil(m.PreviousControllerPublicKey())
+			},
+		},
+		{
+			name: "a retired key verifies no message, only a stored record",
+			setup: func(m *pki.Manager) ([]byte, []byte) {
+				current, _ := keyOf()
+				retired, retiredPriv := keyOf()
+				m.SetControllerPublicKey(current)
+				m.SetRetiredControllerKeys(
+					[]pki.RetiredKey{{Key: retired, RetiredAt: time.Now()}},
+					time.Hour,
+				)
+
+				return data, ed25519.Sign(retiredPriv, data)
+			},
+			validateFunc: func(m *pki.Manager, got bool) {
+				suite.Equal(false, got)
+				suite.Len(m.StoredRecordKeys(), 2)
+			},
+		},
+		{
+			name: "a cleared next key does not verify",
+			setup: func(m *pki.Manager) ([]byte, []byte) {
+				current, _ := keyOf()
+				next, nextPriv := keyOf()
+				m.SetControllerPublicKey(current)
+				m.SetNextControllerPublicKey(next)
+				m.SetNextControllerPublicKey(nil)
+
+				return data, ed25519.Sign(nextPriv, data)
+			},
+			validateFunc: func(m *pki.Manager, got bool) {
+				suite.Equal(false, got)
+				suite.Nil(m.NextControllerPublicKey())
 			},
 		},
 	}
@@ -137,7 +227,7 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 
 			data, sig := tc.setup(m)
 			got := m.VerifyWithGrace(data, sig)
-			tc.validateFunc(got)
+			tc.validateFunc(m, got)
 		})
 	}
 }
@@ -170,10 +260,8 @@ func (suite *RotationPublicTestSuite) TestRotateControllerKey() {
 			tc.validateFunc(m, oldPub, newPub)
 		})
 	}
-}
 
-func (suite *RotationPublicTestSuite) TestRotateControllerKeyChain() {
-	tests := []struct {
+	chainTests := []struct {
 		name         string
 		validateFunc func(
 			m *pki.Manager,
@@ -196,7 +284,7 @@ func (suite *RotationPublicTestSuite) TestRotateControllerKeyChain() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range chainTests {
 		suite.Run(tc.name, func() {
 			fs := memfs.New()
 			m := pki.New(fs, "/keys", "agent")

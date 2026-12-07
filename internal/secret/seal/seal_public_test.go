@@ -59,6 +59,10 @@ func (s *SealPublicTestSuite) TearDownTest() {
 	seal.ResetCreateKey()
 }
 
+func (s *SealPublicTestSuite) TearDownSubTest() {
+	seal.ResetCreateKey()
+}
+
 // sealed is a value sealed for the job jobID, the job key sealed to
 // s.agent, and the key that sealed it.
 func (s *SealPublicTestSuite) sealed(
@@ -134,7 +138,7 @@ func (s *SealPublicTestSuite) TestWireFormat() {
 	s.Equal("hunter2", string(plain))
 }
 
-func (s *SealPublicTestSuite) TestOpenRefuses() {
+func (s *SealPublicTestSuite) TestOpen() {
 	value, key, from := s.sealed("job-1", "hunter2")
 	otherValue, _, _ := s.sealed("job-2", "hunter2")
 	tampered := []byte(key)
@@ -237,15 +241,68 @@ func (s *SealPublicTestSuite) TestOpenRefuses() {
 	}
 }
 
-func (s *SealPublicTestSuite) TestNewAndKeyForFail() {
-	sealer, err := seal.New("job-1")
-	s.Require().NoError(err)
-	_, err = sealer.KeyFor("not-a-key")
-	s.ErrorContains(err, "seal the job key")
+func (s *SealPublicTestSuite) TestNew() {
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(sealer *seal.Sealer, err error)
+	}{
+		{
+			name: "when a key is made it returns a sealer",
+			validateFunc: func(sealer *seal.Sealer, err error) {
+				s.Require().NoError(err)
+				s.NotEmpty(sealer.From())
+			},
+		},
+		{
+			name: "when the key cannot be made it is the error",
+			setup: func() {
+				seal.SetCreateKey(func() (*ecdh.PrivateKey, error) {
+					return nil, errors.New("no entropy")
+				})
+			},
+			validateFunc: func(_ *seal.Sealer, err error) {
+				s.ErrorContains(err, "no entropy")
+			},
+		},
+	}
 
-	seal.SetCreateKey(func() (*ecdh.PrivateKey, error) { return nil, errors.New("no entropy") })
-	_, err = seal.New("job-1")
-	s.ErrorContains(err, "no entropy")
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+
+			sealer, err := seal.New("job-1")
+
+			tt.validateFunc(sealer, err)
+		})
+	}
+}
+
+func (s *SealPublicTestSuite) TestKeyFor() {
+	tests := []struct {
+		name    string
+		key     string
+		wantErr string
+	}{
+		{
+			name:    "when the key of the agent is not a key it is the error",
+			key:     "not-a-key",
+			wantErr: "seal the job key",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			sealer, err := seal.New("job-1")
+			s.Require().NoError(err)
+
+			_, err = sealer.KeyFor(tt.key)
+
+			s.ErrorContains(err, tt.wantErr)
+		})
+	}
 }
 
 func (s *SealPublicTestSuite) TestOpenerContext() {

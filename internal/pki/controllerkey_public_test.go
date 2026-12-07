@@ -27,7 +27,6 @@ import (
 	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/pki"
@@ -185,112 +184,6 @@ func (s *ControllerKeyPublicTestSuite) TestRecord() {
 	}
 }
 
-func (s *ControllerKeyPublicTestSuite) TestNextAndPreviousKeys() {
-	keyOf := func() (ed25519.PublicKey, ed25519.PrivateKey) {
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
-		require.NoError(s.T(), err)
-
-		return pub, priv
-	}
-	data := []byte("job")
-
-	tests := []struct {
-		name         string
-		setup        func(m *pki.Manager) []byte
-		wantVerified bool
-		validateFunc func(m *pki.Manager)
-	}{
-		{
-			name: "the next key verifies before the switch",
-			setup: func(m *pki.Manager) []byte {
-				current, _ := keyOf()
-				next, nextPriv := keyOf()
-				m.SetControllerPublicKey(current)
-				m.SetNextControllerPublicKey(next)
-
-				return ed25519.Sign(nextPriv, data)
-			},
-			wantVerified: true,
-			validateFunc: func(m *pki.Manager) {
-				s.NotNil(m.NextControllerPublicKey())
-			},
-		},
-		{
-			name: "a rotation clears the next key and keeps the old one as the previous",
-			setup: func(m *pki.Manager) []byte {
-				current, currentPriv := keyOf()
-				next, _ := keyOf()
-				m.SetControllerPublicKey(current)
-				m.SetNextControllerPublicKey(next)
-				m.RotateControllerKey(next)
-
-				return ed25519.Sign(currentPriv, data)
-			},
-			wantVerified: true,
-			validateFunc: func(m *pki.Manager) {
-				s.Nil(m.NextControllerPublicKey())
-				s.NotNil(m.PreviousControllerPublicKey())
-			},
-		},
-		{
-			name: "a previous key set at the start verifies",
-			setup: func(m *pki.Manager) []byte {
-				current, _ := keyOf()
-				previous, previousPriv := keyOf()
-				m.SetControllerPublicKey(current)
-				m.SetPreviousControllerPublicKey(previous)
-
-				return ed25519.Sign(previousPriv, data)
-			},
-			wantVerified: true,
-			validateFunc: func(m *pki.Manager) {
-				s.NotNil(m.PreviousControllerPublicKey())
-			},
-		},
-		{
-			name: "a retired key verifies no message, only a stored record",
-			setup: func(m *pki.Manager) []byte {
-				current, _ := keyOf()
-				retired, retiredPriv := keyOf()
-				m.SetControllerPublicKey(current)
-				m.SetRetiredControllerKeys(
-					[]pki.RetiredKey{{Key: retired, RetiredAt: time.Now()}},
-					time.Hour,
-				)
-
-				return ed25519.Sign(retiredPriv, data)
-			},
-			validateFunc: func(m *pki.Manager) {
-				s.Len(m.StoredRecordKeys(), 2)
-			},
-		},
-		{
-			name: "a cleared next key does not verify",
-			setup: func(m *pki.Manager) []byte {
-				current, _ := keyOf()
-				next, nextPriv := keyOf()
-				m.SetControllerPublicKey(current)
-				m.SetNextControllerPublicKey(next)
-				m.SetNextControllerPublicKey(nil)
-
-				return ed25519.Sign(nextPriv, data)
-			},
-			validateFunc: func(m *pki.Manager) {
-				s.Nil(m.NextControllerPublicKey())
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			m := pki.New(memfs.New(), "/keys", "agent")
-			sig := tc.setup(m)
-			s.Equal(tc.wantVerified, m.VerifyWithGrace(data, sig))
-			tc.validateFunc(m)
-		})
-	}
-}
-
 // TestStoredRecordKeys reads the keys that verify a record the controller
 // stored: the current, the next, the previous and each retired key that has
 // not expired, in that order, and no key that is not set.
@@ -367,24 +260,17 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 			s.Equal(tc.wantKeys, m.StoredRecordKeys())
 		})
 	}
-}
 
-func TestControllerKeyPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(ControllerKeyPublicTestSuite))
-}
-
-// TestExpiredRetiredKeyRefusesForgedRecord signs a record with a retired key
-// past its lifetime, as a leaked old key would: no stored record key
-// verifies it.
-func (s *ControllerKeyPublicTestSuite) TestExpiredRetiredKeyRefusesForgedRecord() {
-	current, _, err := ed25519.GenerateKey(rand.Reader)
+	// A record signed with a retired key past its lifetime, as a leaked old
+	// key would sign it, is verified by no stored record key.
+	forgedCurrent, _, err := ed25519.GenerateKey(rand.Reader)
 	s.Require().NoError(err)
 	leaked, leakedPriv, err := ed25519.GenerateKey(rand.Reader)
 	s.Require().NoError(err)
 	data := []byte("a forged stored job")
 	sig := ed25519.Sign(leakedPriv, data)
 
-	tests := []struct {
+	yRefusesForgedRecordTests := []struct {
 		name      string
 		retiredAt time.Time
 		want      bool
@@ -393,10 +279,10 @@ func (s *ControllerKeyPublicTestSuite) TestExpiredRetiredKeyRefusesForgedRecord(
 		{name: "past its lifetime, it is refused", retiredAt: time.Now().Add(-169 * time.Hour)},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range yRefusesForgedRecordTests {
 		s.Run(tc.name, func() {
 			m := pki.New(memfs.New(), "/keys", "controller")
-			m.SetControllerPublicKey(current)
+			m.SetControllerPublicKey(forgedCurrent)
 			m.SetRetiredControllerKeys(
 				[]pki.RetiredKey{{Key: leaked, RetiredAt: tc.retiredAt}},
 				168*time.Hour,
@@ -408,6 +294,10 @@ func (s *ControllerKeyPublicTestSuite) TestExpiredRetiredKeyRefusesForgedRecord(
 			s.Equal(tc.want, got)
 		})
 	}
+}
+
+func TestControllerKeyPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(ControllerKeyPublicTestSuite))
 }
 
 // TestRetiredKeyExpired reads when a retired key stops verifying.

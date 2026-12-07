@@ -52,13 +52,11 @@ paths:
 	s.Require().NoError(err)
 	s.Equal(map[string]authtoken.Permission{"GetNodeStatus": "status:read"}, got,
 		"a public operation needs no permission, and parameters is not an operation")
-}
 
-func (s *OperationsPublicTestSuite) TestOperationPermissionsRefusesBadYAML() {
-	_, err := authtoken.OperationPermissions([]byte("paths: ["))
-	s.Error(err)
-	_, err = authtoken.OperationPermissions([]byte("paths:\n  /a:\n    get: [1]\n"))
-	s.Error(err)
+	_, refusesBadYAMLErr := authtoken.OperationPermissions([]byte("paths: ["))
+	s.Error(refusesBadYAMLErr)
+	_, refusesBadYAMLErr = authtoken.OperationPermissions([]byte("paths:\n  /a:\n    get: [1]\n"))
+	s.Error(refusesBadYAMLErr)
 }
 
 func (s *OperationsPublicTestSuite) TestOperations() {

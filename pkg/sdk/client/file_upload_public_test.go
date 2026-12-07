@@ -334,9 +334,7 @@ func (suite *FilePublicTestSuite) TestUpdate() {
 			))
 		})
 	}
-}
 
-func (suite *FilePublicTestSuite) TestUpdateReadError() {
 	sut := client.New("http://127.0.0.1:0", "test-token", client.WithLogger(slog.Default()))
 
 	resp, err := sut.File.Update(

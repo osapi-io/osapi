@@ -194,65 +194,6 @@ func (s *NatsRevokePublicTestSuite) connect(
 	)...)
 }
 
-func (s *NatsRevokePublicTestSuite) TestRevokeCutsTheUserAtOnce() {
-	signer, _ := s.setup()
-	srv := s.startServer()
-	kv, _ := s.memKV()
-
-	closed := make(chan struct{})
-	agent, err := s.connect(srv, "agent.creds",
-		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))
-	s.Require().NoError(err, "the agent connects before its revocation")
-	defer agent.Close()
-	system, err := s.connect(srv, natsauth.SystemCredsFile)
-	s.Require().NoError(err, "the controller's system user connects")
-	defer system.Close()
-
-	r := natsrevoke.New(natsrevoke.Config{
-		KV:             kv,
-		Bucket:         bucket,
-		Conn:           natsrevoke.Requester{NC: system},
-		Signer:         signer,
-		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
-		Logger:         slog.New(slog.DiscardHandler),
-	})
-	s.now = time.Now()
-	s.Require().NoError(r.Revoke(context.Background(), s.userKey("agent.creds")))
-
-	select {
-	case <-closed:
-	case <-time.After(5 * time.Second):
-		s.Fail("the server did not close the revoked user's connection")
-	}
-	_, err = s.connect(srv, "agent.creds")
-	s.Error(err, "the server refuses the revoked user")
-	other, err := s.connect(srv, "controller.creds")
-	s.Require().NoError(err, "a user that is not revoked still connects")
-	other.Close()
-
-	// A server that starts again has the account of its resolver file, so
-	// the revoked user connects until the revoker sends the account again.
-	srv.Shutdown()
-	srv = s.startServer()
-	again, err := s.connect(srv, "agent.creds")
-	s.Require().NoError(err, "a new server has no revocations")
-	defer again.Close()
-	system2, err := s.connect(srv, natsauth.SystemCredsFile)
-	s.Require().NoError(err)
-	defer system2.Close()
-	r2 := natsrevoke.New(natsrevoke.Config{
-		KV:             kv,
-		Bucket:         bucket,
-		Conn:           natsrevoke.Requester{NC: system2},
-		Signer:         signer,
-		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
-		Logger:         slog.New(slog.DiscardHandler),
-	})
-	s.Require().NoError(r2.Send(context.Background()))
-	_, err = s.connect(srv, "agent.creds")
-	s.Error(err, "the revocation is sent again from the store")
-}
-
 // reply is a NATS reply with data.
 func reply(
 	data string,
@@ -464,10 +405,9 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			s.NoError(err)
 		})
 	}
-}
 
-func (s *NatsRevokePublicTestSuite) TestSendAgain() {
 	s.Run("the same revocations send the same JWT, and none after some sends the account", func() {
+		s.dir = s.T().TempDir()
 		signer, _ := s.setup()
 		user, _ := nkeys.CreateUser()
 		userPub, _ := user.PublicKey()
@@ -565,6 +505,63 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 			s.NoError(err)
 		})
 	}
+
+	signer, _ := s.setup()
+	srv := s.startServer()
+	kv, _ := s.memKV()
+
+	closed := make(chan struct{})
+	agent, err := s.connect(srv, "agent.creds",
+		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))
+	s.Require().NoError(err, "the agent connects before its revocation")
+	defer agent.Close()
+	system, err := s.connect(srv, natsauth.SystemCredsFile)
+	s.Require().NoError(err, "the controller's system user connects")
+	defer system.Close()
+
+	r := natsrevoke.New(natsrevoke.Config{
+		KV:             kv,
+		Bucket:         bucket,
+		Conn:           natsrevoke.Requester{NC: system},
+		Signer:         signer,
+		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
+		Logger:         slog.New(slog.DiscardHandler),
+	})
+	s.now = time.Now()
+	s.Require().NoError(r.Revoke(context.Background(), s.userKey("agent.creds")))
+
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		s.Fail("the server did not close the revoked user's connection")
+	}
+	_, err = s.connect(srv, "agent.creds")
+	s.Error(err, "the server refuses the revoked user")
+	other, err := s.connect(srv, "controller.creds")
+	s.Require().NoError(err, "a user that is not revoked still connects")
+	other.Close()
+
+	// A server that starts again has the account of its resolver file, so
+	// the revoked user connects until the revoker sends the account again.
+	srv.Shutdown()
+	srv = s.startServer()
+	again, err := s.connect(srv, "agent.creds")
+	s.Require().NoError(err, "a new server has no revocations")
+	defer again.Close()
+	system2, err := s.connect(srv, natsauth.SystemCredsFile)
+	s.Require().NoError(err)
+	defer system2.Close()
+	r2 := natsrevoke.New(natsrevoke.Config{
+		KV:             kv,
+		Bucket:         bucket,
+		Conn:           natsrevoke.Requester{NC: system2},
+		Signer:         signer,
+		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
+		Logger:         slog.New(slog.DiscardHandler),
+	})
+	s.Require().NoError(r2.Send(context.Background()))
+	_, err = s.connect(srv, "agent.creds")
+	s.Error(err, "the revocation is sent again from the store")
 }
 
 func (s *NatsRevokePublicTestSuite) TestRun() {

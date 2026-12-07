@@ -34,7 +34,7 @@ type ErrorsPublicTestSuite struct {
 	suite.Suite
 }
 
-func (suite *ErrorsPublicTestSuite) TestErrorFormat() {
+func (suite *ErrorsPublicTestSuite) TestError() {
 	tests := []struct {
 		name         string
 		err          error

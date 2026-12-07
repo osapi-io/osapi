@@ -299,23 +299,6 @@ func (s *StorePublicTestSuite) TestGet() {
 	})
 }
 
-func (s *StorePublicTestSuite) TestAdmitWithoutEncryptionKey() {
-	s.Run("when the request has no encryption key it has no fingerprint to admit", func() {
-		s.put(admission.KVPrefix()+"m-old", admission.PendingAgent{
-			MachineID: "m-old",
-			Hostname:  "web-09",
-			PublicKey: s.key,
-		})
-
-		got, err := s.watcher.Get(context.Background(), "m-old")
-		s.Require().NoError(err)
-		s.Empty(got.Fingerprint)
-
-		err = s.watcher.Admit(context.Background(), "m-old", pki.FingerprintOf(s.key))
-		s.ErrorIs(err, admission.ErrFingerprintMismatch)
-	})
-}
-
 func (s *StorePublicTestSuite) TestAdmit() {
 	s.Run(
 		"when the fingerprint matches the key admits the machine and clears earlier decisions",
@@ -400,6 +383,21 @@ func (s *StorePublicTestSuite) TestAdmit() {
 		)
 
 		s.ErrorContains(w.Admit(context.Background(), "m-1", s.fp), "nats down")
+	})
+
+	s.Run("when the request has no encryption key it has no fingerprint to admit", func() {
+		s.put(admission.KVPrefix()+"m-old", admission.PendingAgent{
+			MachineID: "m-old",
+			Hostname:  "web-09",
+			PublicKey: s.key,
+		})
+
+		got, err := s.watcher.Get(context.Background(), "m-old")
+		s.Require().NoError(err)
+		s.Empty(got.Fingerprint)
+
+		err = s.watcher.Admit(context.Background(), "m-old", pki.FingerprintOf(s.key))
+		s.ErrorIs(err, admission.ErrFingerprintMismatch)
 	})
 }
 

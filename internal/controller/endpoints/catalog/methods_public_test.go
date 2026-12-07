@@ -45,115 +45,118 @@ type MethodsPublicTestSuite struct {
 
 // TestGet: the catalog is what the registries have when it runs.
 func (s *MethodsPublicTestSuite) TestGet() {
-	got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
+	s.Run("when it lists the behaviors each field has its doc", func() {
+		got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
 
-	var served int
-	for _, b := range behavior.All() {
-		if b.API || b.Internal {
-			served++
-		}
-	}
-	s.Len(got.Behaviors, served, "each served and each internal behavior")
-	s.Require().Len(got.Areas, len(area.All))
-	s.Equal(string(area.All[0].Name), got.Areas[0].Name, "the areas, in order")
-	s.Equal(area.All[0].Label, got.Areas[0].Label)
-	s.Equal(authtoken.AllPermissions(), got.Permissions)
-	s.Contains(got.Permissions, types.PermCatalogRead)
-
-	s.Require().Len(got.Roles, len(authtoken.Roles()))
-	for i, r := range authtoken.Roles() {
-		perms, _ := authtoken.RolePermissions(r)
-		s.Equal(r, got.Roles[i].Name, "the roles, in order")
-		s.Equal(authtoken.RoleDescription(r), got.Roles[i].Description)
-		s.Equal(perms, got.Roles[i].Permissions)
-		s.Contains(got.Roles[i].Permissions, types.PermCatalogRead,
-			"each built-in role reads the catalog, so each can use the UI")
-	}
-
-	ops := authtoken.Operations()
-	s.Len(got.Operations, len(ops))
-	for i, op := range got.Operations {
-		s.Equal(ops[string(op.ID)], op.Permission, "the permission of %s", op.ID)
-		if i > 0 {
-			s.Less(string(got.Operations[i-1].ID), string(op.ID), "in the order of the IDs")
-		}
-	}
-	s.Contains(got.Operations, catalog.Operation{
-		ID: "GetCatalog", Permission: types.PermCatalogRead,
-	})
-
-	// An input that holds a whole file takes it in a text area, which keeps
-	// its line breaks.
-	kinds := map[string]types.FieldKind{}
-	for _, b := range got.Behaviors {
-		for _, m := range b.Methods {
-			for _, f := range m.Fields {
-				kinds[b.Name+" "+m.Name+" "+f.Name] = f.Kind
+		var served int
+		for _, b := range behavior.All() {
+			if b.API || b.Internal {
+				served++
 			}
 		}
-	}
-	for _, field := range []string{
-		"file update content",
-		"netplan update content",
-		"service create content",
-		"service update content",
-	} {
-		s.Equal(types.FieldText, kinds[field])
-	}
+		s.Len(got.Behaviors, served, "each served and each internal behavior")
+		s.Require().Len(got.Areas, len(area.All))
+		s.Equal(string(area.All[0].Name), got.Areas[0].Name, "the areas, in order")
+		s.Equal(area.All[0].Label, got.Areas[0].Label)
+		s.Equal(authtoken.AllPermissions(), got.Permissions)
+		s.Contains(got.Permissions, types.PermCatalogRead)
 
-	s.Equal(cli.StatusTones, got.StatusTones)
-	s.Equal(cli.CountTones, got.CountTones)
-	s.Require().Len(got.HostFamilies, len(behavior.HostFamilies))
-	s.Equal(string(behavior.HostFamilies[0]), got.HostFamilies[0])
-}
-
-// TestGetRunsTheExamplesOnce: the examples of each behavior run on the
-// first Get only. A second Get has the same behaviors and runs none.
-func (s *MethodsPublicTestSuite) TestGetRunsTheExamplesOnce() {
-	var runs int
-	defer catalog.SetChains(func(b *behavior.Behavior) []behaviortest.ChainRun {
-		runs++
-
-		return behaviortest.Chains(b)
-	})()
-
-	first, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
-	once := runs
-	s.Positive(once, "the first Get runs the examples")
-
-	second, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
-	s.Equal(once, runs, "the second Get runs no example")
-	s.Equal(first.Behaviors, second.Behaviors)
-}
-
-// TestGetSeesALaterBehavior: a behavior registered after a Get is in the
-// next catalog.
-func (s *MethodsPublicTestSuite) TestGetSeesALaterBehavior() {
-	defer catalog.SetChains(behaviortest.Chains)()
-	before, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
-
-	saved := behavior.All()
-	defer func() {
-		behavior.Reset()
-		for _, b := range saved {
-			behavior.Register(b)
+		s.Require().Len(got.Roles, len(authtoken.Roles()))
+		for i, r := range authtoken.Roles() {
+			perms, _ := authtoken.RolePermissions(r)
+			s.Equal(r, got.Roles[i].Name, "the roles, in order")
+			s.Equal(authtoken.RoleDescription(r), got.Roles[i].Description)
+			s.Equal(perms, got.Roles[i].Permissions)
+			s.Contains(got.Roles[i].Permissions, types.PermCatalogRead,
+				"each built-in role reads the catalog, so each can use the UI")
 		}
-	}()
-	behavior.Register(behavior.Define("later", "A behavior registered later",
-		behavior.Node, behavior.Internal))
 
-	after, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
-	s.Len(after.Behaviors, len(before.Behaviors)+1)
-	names := make([]string, 0, len(after.Behaviors))
-	for _, b := range after.Behaviors {
-		names = append(names, b.Name)
-	}
-	s.Contains(names, "later")
+		ops := authtoken.Operations()
+		s.Len(got.Operations, len(ops))
+		for i, op := range got.Operations {
+			s.Equal(ops[string(op.ID)], op.Permission, "the permission of %s", op.ID)
+			if i > 0 {
+				s.Less(string(got.Operations[i-1].ID), string(op.ID), "in the order of the IDs")
+			}
+		}
+		s.Contains(got.Operations, catalog.Operation{
+			ID: "GetCatalog", Permission: types.PermCatalogRead,
+		})
+
+		// An input that holds a whole file takes it in a text area, which keeps
+		// its line breaks.
+		kinds := map[string]types.FieldKind{}
+		for _, b := range got.Behaviors {
+			for _, m := range b.Methods {
+				for _, f := range m.Fields {
+					kinds[b.Name+" "+m.Name+" "+f.Name] = f.Kind
+				}
+			}
+		}
+		for _, field := range []string{
+			"file update content",
+			"netplan update content",
+			"service create content",
+			"service update content",
+		} {
+			s.Equal(types.FieldText, kinds[field])
+		}
+
+		s.Equal(cli.StatusTones, got.StatusTones)
+		s.Equal(cli.CountTones, got.CountTones)
+		s.Require().Len(got.HostFamilies, len(behavior.HostFamilies))
+		s.Equal(string(behavior.HostFamilies[0]), got.HostFamilies[0])
+	})
+
+	// The examples of each behavior run on the
+	// first Get only. A second Get has the same behaviors and runs none.
+	s.Run("when it is called again it runs no example", func() {
+		var runs int
+		s.T().Cleanup(catalog.SetChains(func(b *behavior.Behavior) []behaviortest.ChainRun {
+			runs++
+
+			return behaviortest.Chains(b)
+		}))
+
+		first, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		once := runs
+		// The first Get runs the examples.
+		s.Positive(once)
+
+		second, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		s.Equal(once, runs)
+		s.Equal(first.Behaviors, second.Behaviors)
+	})
+
+	// A behavior registered after a Get is in the
+	// next catalog.
+	s.Run("when a behavior is registered later it lists it", func() {
+		s.T().Cleanup(catalog.SetChains(behaviortest.Chains))
+		before, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+
+		saved := behavior.All()
+		s.T().Cleanup(func() {
+			behavior.Reset()
+			for _, b := range saved {
+				behavior.Register(b)
+			}
+		})
+		behavior.Register(behavior.Define("later", "A behavior registered later",
+			behavior.Node, behavior.Internal))
+
+		after, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		s.Len(after.Behaviors, len(before.Behaviors)+1)
+		names := make([]string, 0, len(after.Behaviors))
+		for _, b := range after.Behaviors {
+			names = append(names, b.Name)
+		}
+		s.Contains(names, "later")
+	})
 }
 
 // TestSpecEnums: the spec's Permission is each permission, and its

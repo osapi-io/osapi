@@ -300,39 +300,78 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 	}
 }
 
-func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {
-	const target = "/etc/app/app.conf"
+// target is the file that the span tests change.
+const target = "/etc/app/app.conf"
 
+// withFile is a file system that has target.
+func withFile() avfs.VFS {
+	vfs := memfs.New()
+	_ = vfs.MkdirAll("/etc/app", 0o755)
+	_ = vfs.WriteFile(target, []byte("x"), 0o644)
+
+	return vfs
+}
+
+// spanOp is a row of a test of a change to one file, which writes a span.
+type spanOp struct {
+	name string
+	op   func(context.Context) error
+	// noTrace runs op outside a trace.
+	noTrace  bool
+	wantSpan string
+	want     map[string]string
+	wantErr  bool
+	wantCode codes.Code
+}
+
+// runSpanOps runs each row, and checks the error and the span of its op.
+func (s *AtomicPublicTestSuite) runSpanOps(
+	tests []spanOp,
+) {
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	previous := otel.GetTracerProvider()
 	otel.SetTracerProvider(tp)
-	defer otel.SetTracerProvider(previous)
+	s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
 
-	withFile := func() avfs.VFS {
-		vfs := memfs.New()
-		_ = vfs.MkdirAll("/etc/app", 0o755)
-		_ = vfs.WriteFile(target, []byte("x"), 0o644)
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			recorder.Reset()
+			ctx := context.Background()
+			var job trace.Span
+			if !tt.noTrace {
+				ctx, job = tp.Tracer("test").Start(ctx, "job.process")
+			}
 
-		return vfs
+			err := tt.op(ctx)
+			if job != nil {
+				job.End()
+			}
+
+			if tt.wantErr {
+				s.Require().Error(err)
+			} else {
+				s.Require().NoError(err)
+			}
+			if tt.noTrace {
+				s.Empty(recorder.Ended())
+
+				return
+			}
+			span := recorder.Ended()[0]
+			s.Equal(tt.wantSpan, span.Name())
+			got := map[string]string{}
+			for _, kv := range span.Attributes() {
+				got[string(kv.Key)] = kv.Value.String()
+			}
+			s.Equal(tt.want, got)
+			s.Equal(tt.wantCode, span.Status().Code)
+		})
 	}
-	attrs := func(span sdktrace.ReadOnlySpan) map[string]string {
-		got := map[string]string{}
-		for _, kv := range span.Attributes() {
-			got[string(kv.Key)] = kv.Value.String()
-		}
+}
 
-		return got
-	}
-
-	tests := []struct {
-		name     string
-		op       func(context.Context) error
-		wantSpan string
-		want     map[string]string
-		wantErr  bool
-		wantCode codes.Code
-	}{
+func (s *AtomicPublicTestSuite) TestRemove() {
+	s.runSpanOps([]spanOp{
 		{
 			name:     "Remove deletes the file in a file.remove span",
 			op:       func(ctx context.Context) error { return atomicfile.Remove(ctx, withFile(), target) },
@@ -347,16 +386,20 @@ func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {
 			wantErr:  true,
 		},
 		{
+			name:    "outside a trace makes no span",
+			op:      func(ctx context.Context) error { return atomicfile.Remove(ctx, withFile(), target) },
+			noTrace: true,
+		},
+	})
+}
+
+func (s *AtomicPublicTestSuite) TestChmod() {
+	s.runSpanOps([]spanOp{
+		{
 			name:     "Chmod sets the mode in a file.chmod span",
 			op:       func(ctx context.Context) error { return atomicfile.Chmod(ctx, withFile(), target, 0o600) },
 			wantSpan: "file.chmod",
 			want:     map[string]string{"file.path": target, "file.mode": "0600"},
-		},
-		{
-			name:     "Chown sets the owner in a file.chown span",
-			op:       func(ctx context.Context) error { return atomicfile.Chown(ctx, withFile(), target, 7, 8) },
-			wantSpan: "file.chown",
-			want:     map[string]string{"file.path": target, "file.uid": "7", "file.gid": "8"},
 		},
 		{
 			name:     "Chmod of a missing file fails the span",
@@ -366,33 +409,17 @@ func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {
 			wantErr:  true,
 			wantCode: codes.Error,
 		},
-	}
+	})
+}
 
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			recorder.Reset()
-			ctx, job := tp.Tracer("test").Start(context.Background(), "job.process")
-
-			err := tt.op(ctx)
-			job.End()
-
-			if tt.wantErr {
-				s.Require().Error(err)
-			} else {
-				s.Require().NoError(err)
-			}
-			span := recorder.Ended()[0]
-			s.Equal(tt.wantSpan, span.Name())
-			s.Equal(tt.want, attrs(span))
-			s.Equal(tt.wantCode, span.Status().Code)
-		})
-	}
-
-	s.Run("outside a trace makes no span", func() {
-		recorder.Reset()
-
-		s.Require().NoError(atomicfile.Remove(context.Background(), withFile(), target))
-		s.Empty(recorder.Ended())
+func (s *AtomicPublicTestSuite) TestChown() {
+	s.runSpanOps([]spanOp{
+		{
+			name:     "Chown sets the owner in a file.chown span",
+			op:       func(ctx context.Context) error { return atomicfile.Chown(ctx, withFile(), target, 7, 8) },
+			wantSpan: "file.chown",
+			want:     map[string]string{"file.path": target, "file.uid": "7", "file.gid": "8"},
+		},
 	})
 }
 

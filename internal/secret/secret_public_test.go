@@ -344,9 +344,38 @@ func (s *SecretPublicTestSuite) TestResolve() {
 		secret.Resolve(input{Password: "secret://v/a"}, nil),
 		"a value that is not a pointer does not change",
 	)
+
+	// A secret in a list in a field of type any is refused.
+	type anyIn struct {
+		X any
+	}
+	s.ErrorIs(secret.Resolve(&anyIn{X: []any{secret.Value("secret://v/x")}},
+		func(string) (string, error) { return "opened", nil }), secret.ErrInAny)
 }
 
-func (s *SecretPublicTestSuite) TestMapAndHas() {
+func (s *SecretPublicTestSuite) TestHas() {
+	tests := []struct {
+		name string
+		in   any
+		want bool
+	}{
+		{
+			name: "when a secret is not empty it finds it",
+			in:   &input{Password: "hunter2"},
+			want: true,
+		},
+		{name: "when the secret is empty it is no secret", in: &input{Plain: "x"}},
+		{name: "when there is no value it finds none", in: nil},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, secret.Has(tt.in))
+		})
+	}
+}
+
+func (s *SecretPublicTestSuite) TestMap() {
 	type anyIn struct {
 		X any
 	}
@@ -357,14 +386,7 @@ func (s *SecretPublicTestSuite) TestMapAndHas() {
 		validateFunc func()
 	}{
 		{
-			name: "when a secret is not empty, Has finds it",
-			validateFunc: func() {
-				s.True(secret.Has(&input{Password: "hunter2"}))
-				s.False(secret.Has(&input{Plain: "x"}), "an empty secret is no secret")
-				s.False(secret.Has(nil))
-			},
-		},
-		{
+			// An empty value is not mapped.
 			name: "when Map runs, each secret that is not empty is mapped",
 			validateFunc: func() {
 				in := &input{
@@ -374,11 +396,7 @@ func (s *SecretPublicTestSuite) TestMapAndHas() {
 				}
 				s.Require().NoError(secret.Map(in, angle))
 				s.Equal(secret.Value("<hunter2>"), in.Password)
-				s.Equal(
-					map[string]secret.Value{"A": "<a>", "B": ""},
-					in.Env,
-					"an empty value is not mapped",
-				)
+				s.Equal(map[string]secret.Value{"A": "<a>", "B": ""}, in.Env)
 				s.Equal(secret.Value("<secret://v/token>"), in.Inner.Token)
 			},
 		},
@@ -397,13 +415,6 @@ func (s *SecretPublicTestSuite) TestMapAndHas() {
 				held := &anyIn{X: secret.Value("secret://v/x")}
 				s.ErrorIs(secret.Map(held, angle), secret.ErrInAny)
 				s.Equal(secret.Value("secret://v/x"), held.X)
-			},
-		},
-		{
-			name: "when a secret is in a list in a field of type any, Resolve refuses it",
-			validateFunc: func() {
-				s.ErrorIs(secret.Resolve(&anyIn{X: []any{secret.Value("secret://v/x")}},
-					func(string) (string, error) { return "opened", nil }), secret.ErrInAny)
 			},
 		},
 		{
@@ -480,27 +491,79 @@ func (s *SecretPublicTestSuite) TestParse() {
 	}
 }
 
-func (s *SecretPublicTestSuite) TestIsAndFields() {
-	s.True(secret.Is(reflectTypeOf[secret.Value]()))
-	s.True(secret.Is(reflectTypeOf[map[string]secret.Value]()))
-	s.True(secret.Is(reflectTypeOf[*[]secret.Value]()))
-	s.False(secret.Is(reflectTypeOf[string]()))
-	s.False(secret.Is(reflectTypeOf[inner]()))
+func (s *SecretPublicTestSuite) TestIs() {
+	tests := []struct {
+		name string
+		typ  reflect.Type
+		want bool
+	}{
+		{
+			name: "when the type is a Value it is a secret",
+			typ:  reflectTypeOf[secret.Value](),
+			want: true,
+		},
+		{
+			name: "when the type is a map of Value it is a secret",
+			typ:  reflectTypeOf[map[string]secret.Value](),
+			want: true,
+		},
+		{
+			name: "when the type is a pointer to a list of Value it is a secret",
+			typ:  reflectTypeOf[*[]secret.Value](),
+			want: true,
+		},
+		{name: "when the type is a string it is not a secret", typ: reflectTypeOf[string]()},
+		{name: "when the type is a struct it is not a secret", typ: reflectTypeOf[inner]()},
+	}
 
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, secret.Is(tt.typ))
+		})
+	}
+}
+
+func (s *SecretPublicTestSuite) TestFields() {
 	type self struct {
 		Next *self        `json:"next"`
 		Pass secret.Value `json:"pass"`
 	}
-	s.Equal(
-		[]string{"env", "key", "list", "pair", "password", "ptr", "token"},
-		secret.Fields(reflectTypeOf[*input]()),
-	)
-	s.Equal([]string{"pass"}, secret.Fields(reflectTypeOf[self]()))
-	s.Empty(secret.Fields(reflectTypeOf[string]()))
-	s.Equal(
-		[]string{"Untagged"},
-		secret.Fields(reflectTypeOf[struct{ Untagged secret.Value }]()),
-	)
+
+	tests := []struct {
+		name string
+		typ  reflect.Type
+		want []string
+	}{
+		{
+			name: "when the struct has secrets it lists their JSON names",
+			typ:  reflectTypeOf[*input](),
+			want: []string{"env", "key", "list", "pair", "password", "ptr", "token"},
+		},
+		{
+			name: "when the struct refers to itself it lists each secret once",
+			typ:  reflectTypeOf[self](),
+			want: []string{"pass"},
+		},
+		{name: "when the type is not a struct it lists none", typ: reflectTypeOf[string]()},
+		{
+			name: "when a field has no JSON tag it lists its Go name",
+			typ:  reflectTypeOf[struct{ Untagged secret.Value }](),
+			want: []string{"Untagged"},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			got := secret.Fields(tt.typ)
+
+			if tt.want == nil {
+				s.Empty(got)
+
+				return
+			}
+			s.Equal(tt.want, got)
+		})
+	}
 }
 
 func (s *SecretPublicTestSuite) TestDescribe() {

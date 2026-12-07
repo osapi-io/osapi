@@ -239,6 +239,9 @@ func (s *EndpointPublicTestSuite) contract(
 	return apicontract.Lines(m)
 }
 
+// TestUsesAndHandle checks the deps and the handler of a group's methods.
+//
+//testshape:allow method one definition sets the deps and the handler, and each accessor reads one part of it
 func (s *EndpointPublicTestSuite) TestUsesAndHandle() {
 	m := endpoint.Get[noInput, Node]("list").Handle(handleNode)
 	g := endpoint.Define("node", "The nodes", endpoint.Uses[deps](), m)
@@ -271,6 +274,9 @@ func (s *EndpointPublicTestSuite) TestDeclared() {
 	}, g.Declared(), "a public method needs no permission")
 }
 
+// TestCommandHelp checks the help of a method's command.
+//
+//testshape:allow method one definition sets the help, and each accessor reads one part of it
 func (s *EndpointPublicTestSuite) TestCommandHelp() {
 	plain := endpoint.Get[noInput, Node]("get").Describe("Get a node").Explain("API words.")
 	s.Equal("Get a node", plain.CommandShort())
@@ -341,7 +347,9 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 	s.Len(g.Methods, 1)
 }
 
-func (s *EndpointPublicTestSuite) TestPathPermissionAndID() {
+// TestPath checks the path of each route, with the permission and the
+// operation ID that the same definition gives it.
+func (s *EndpointPublicTestSuite) TestPath() {
 	tests := []struct {
 		name   string
 		method *endpoint.Method
@@ -563,6 +571,134 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 			}
 		})
 	}
+
+	errorsTests := []struct {
+		name    string
+		method  *endpoint.Method
+		wantErr string
+	}{
+		{
+			name:    "when the response has a type JSON cannot encode",
+			method:  endpoint.Get[noInput, badOut]("get"),
+			wantErr: "kind chan has no schema",
+		},
+		{
+			name:    "when a parameter's validate rule has no schema",
+			method:  endpoint.Get[unknownRule, Node]("get"),
+			wantErr: `validate tag "nosuchrule" has no schema`,
+		},
+		{
+			name:    "when a body field's bound is not a number",
+			method:  endpoint.Post[badBound, Node]("make"),
+			wantErr: "validate min=x: not a number",
+		},
+		{
+			name:    "when a named type has a field JSON cannot encode",
+			method:  endpoint.Get[noInput, BadNamed]("get"),
+			wantErr: "BadNamed: C",
+		},
+		{
+			name:    "when a map's values cannot be encoded",
+			method:  endpoint.Get[noInput, badMap]("get"),
+			wantErr: "kind chan has no schema",
+		},
+		{
+			name:    "when a slice's items cannot be encoded",
+			method:  endpoint.Get[noInput, badSlice]("get"),
+			wantErr: "kind chan has no schema",
+		},
+		{
+			name:    "when a query parameter cannot be encoded",
+			method:  endpoint.Get[badQuery, Node]("get"),
+			wantErr: "C: type chan int",
+		},
+		{
+			name:    "when a body field cannot be encoded",
+			method:  endpoint.Post[badBody, Node]("create"),
+			wantErr: "C: type chan int",
+		},
+		{
+			name:    "when a named body cannot be encoded",
+			method:  endpoint.Post[badNamedBody, Node]("create"),
+			wantErr: "BadNamed",
+		},
+	}
+
+	for _, tc := range errorsTests {
+		s.Run(tc.name, func() {
+			_, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes", tc.method))
+
+			s.ErrorContains(err, tc.wantErr)
+		})
+	}
+
+	lines := s.contract(endpoint.Define("node", "The nodes", endpoint.Get[noInput, Node]("get")))
+
+	s.Subset(lines, []string{
+		"schema Node.NoTag! = string",
+		"schema Node.any = ",
+		"schema Node.children = [Node]",
+		"schema Node.facts = map[any]",
+		"schema Node.inline! = {value!:integer}",
+		"schema Node.labels = map[string]",
+		"schema Node.name! = string",
+		"schema Node.pair = [boolean]",
+		"schema Node.parent = Node",
+		"schema Node.seen = string/date-time",
+	})
+
+	s.Run("when a body has validate tags its schema has their limits", func() {
+		doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes",
+			endpoint.Post[boundsInput, Node]("make")))
+		s.Require().NoError(err)
+
+		body := doc.Paths.Value("/api/node").Post.RequestBody.Value.
+			Content.Get("application/json").Schema.Value
+		paths := body.Properties["paths"].Value
+		s.Equal(uint64(1), paths.MinItems)
+		s.Equal(uint64(3), *paths.MaxItems)
+		s.Equal(map[string]any{
+			"x-oapi-codegen-extra-tags": map[string]string{"validate": "required,min=1,max=3"},
+		}, paths.Extensions)
+		s.Equal("^/etc", body.Properties["dir"].Value.Pattern)
+		s.Equal("A port. Each port is from 1 to 65535.", body.Properties["port"].Value.Description)
+	})
+
+	s.Run("when a type has a doc and examples its schema has them", func() {
+		g := endpoint.Define("node", "The nodes",
+			endpoint.Doc[Sample]("A sample."),
+			endpoint.Example[Sample]("name", `{"host":"web-01"}`),
+			endpoint.Example[Sample]("nosuchfield", "x"),
+			endpoint.Get[noInput, Sample]("get"),
+		)
+		doc, err := endpoint.OpenAPI(g)
+		s.Require().NoError(err)
+
+		sample := doc.Components.Schemas["Sample"].Value
+		s.Equal("A sample.", sample.Description)
+		s.Equal(int64(4), sample.Properties["count"].Value.Example)
+		s.InEpsilon(0.32, sample.Properties["load"].Value.Example, 0.0001)
+		s.Equal(true, sample.Properties["on"].Value.Example)
+		s.Equal(`{"host":"web-01"}`, sample.Properties["name"].Value.Example)
+		s.Equal("many", sample.Properties["bad"].Value.Example)
+		s.Equal(map[string]any{"ok": float64(5)}, sample.Properties["counts"].Value.Example,
+			"an object's example is an object, not a string")
+		s.Equal([]any{"web"}, sample.Properties["tags"].Value.Example)
+		s.Equal("not json", sample.Properties["odd"].Value.Example)
+		s.Equal("x", sample.Properties["badf"].Value.Example)
+		s.Equal("maybe", sample.Properties["badb"].Value.Example)
+		s.Equal("^[0-9a-f]{32}$", sample.Properties["id"].Value.Pattern)
+		s.Equal("double", sample.Properties["load"].Value.Format)
+		s.Empty(sample.Properties["small"].Value.Format)
+		s.Equal("uuid", sample.Properties["key"].Value.Format)
+		s.Equal("int64", sample.Properties["took"].Value.Format)
+		limit := sample.Properties["limit"].Value
+		s.Empty(limit.Format)
+		s.InDelta(1.0, *limit.Min, 0)
+		s.InDelta(100.0, *limit.Max, 0)
+		s.Equal(int64(20), limit.Default)
+		s.InDelta(0.0, *sample.Properties["ratio"].Value.Min, 0)
+	})
 }
 
 type Sample struct {
@@ -609,42 +745,6 @@ func (s *EndpointPublicTestSuite) TestLocation() {
 	s.Require().NoError(err)
 	created := doc.Paths.Find("/api/node").Post.Responses.Value("201").Value
 	s.Contains(created.Headers, "Location")
-}
-
-func (s *EndpointPublicTestSuite) TestExamplesAndDocs() {
-	g := endpoint.Define("node", "The nodes",
-		endpoint.Doc[Sample]("A sample."),
-		endpoint.Example[Sample]("name", `{"host":"web-01"}`),
-		endpoint.Example[Sample]("nosuchfield", "x"),
-		endpoint.Get[noInput, Sample]("get"),
-	)
-	doc, err := endpoint.OpenAPI(g)
-	s.Require().NoError(err)
-
-	sample := doc.Components.Schemas["Sample"].Value
-	s.Equal("A sample.", sample.Description)
-	s.Equal(int64(4), sample.Properties["count"].Value.Example)
-	s.InEpsilon(0.32, sample.Properties["load"].Value.Example, 0.0001)
-	s.Equal(true, sample.Properties["on"].Value.Example)
-	s.Equal(`{"host":"web-01"}`, sample.Properties["name"].Value.Example)
-	s.Equal("many", sample.Properties["bad"].Value.Example)
-	s.Equal(map[string]any{"ok": float64(5)}, sample.Properties["counts"].Value.Example,
-		"an object's example is an object, not a string")
-	s.Equal([]any{"web"}, sample.Properties["tags"].Value.Example)
-	s.Equal("not json", sample.Properties["odd"].Value.Example)
-	s.Equal("x", sample.Properties["badf"].Value.Example)
-	s.Equal("maybe", sample.Properties["badb"].Value.Example)
-	s.Equal("^[0-9a-f]{32}$", sample.Properties["id"].Value.Pattern)
-	s.Equal("double", sample.Properties["load"].Value.Format)
-	s.Empty(sample.Properties["small"].Value.Format)
-	s.Equal("uuid", sample.Properties["key"].Value.Format)
-	s.Equal("int64", sample.Properties["took"].Value.Format)
-	limit := sample.Properties["limit"].Value
-	s.Empty(limit.Format)
-	s.InDelta(1.0, *limit.Min, 0)
-	s.InDelta(100.0, *limit.Max, 0)
-	s.Equal(int64(20), limit.Default)
-	s.InDelta(0.0, *sample.Properties["ratio"].Value.Min, 0)
 }
 
 // shade is a closed set: a named string type with Values and Valid.
@@ -695,6 +795,14 @@ func (s *EndpointPublicTestSuite) TestEnum() {
 	_, err = endpoint.OpenAPI(endpoint.Define("paint", "The paints",
 		endpoint.Post[badPaint, palette]("create")))
 	s.ErrorContains(err, "the type has Values; use validate enum")
+
+	// A closed set takes its description from its Doc when the group gives
+	// none, so two groups that use it describe it the same way.
+	docDoc, docErr := endpoint.OpenAPI(endpoint.Define("tint", "The tints",
+		endpoint.Post[tinted, tinted]("create")))
+	s.Require().NoError(docErr)
+
+	s.Equal("A tint.", docDoc.Components.Schemas["tint"].Value.Description)
 }
 
 // tint is a closed set that describes itself, as a type of pkg/sdk/types
@@ -710,16 +818,6 @@ func (tint) Doc() string { return "A tint." }
 // tinted holds a tint.
 type tinted struct {
 	Tint tint `json:"tint" validate:"required,enum"`
-}
-
-// TestEnumDoc takes a closed set's description from its Doc when the group
-// gives none, so two groups that use it describe it the same way.
-func (s *EndpointPublicTestSuite) TestEnumDoc() {
-	doc, err := endpoint.OpenAPI(endpoint.Define("tint", "The tints",
-		endpoint.Post[tinted, tinted]("create")))
-	s.Require().NoError(err)
-
-	s.Equal("A tint.", doc.Components.Schemas["tint"].Value.Description)
 }
 
 // TestBodyValidateTags holds a body field to its whole validate tag: the
@@ -794,6 +892,8 @@ func (s *EndpointPublicTestSuite) TestCommandPath() {
 
 // TestCommandLayer is the group and its methods as the command layer reads
 // them.
+//
+//testshape:allow method one definition sets the group, and each accessor reads one part of it
 func (s *EndpointPublicTestSuite) TestCommandLayer() {
 	g := endpoint.Define("sysctl", "Kernel parameters",
 		endpoint.Area(area.Config),
@@ -852,23 +952,6 @@ func (s *EndpointPublicTestSuite) TestRefusals() {
 	}, m.Refusals())
 }
 
-func (s *EndpointPublicTestSuite) TestBodyValidateTags() {
-	doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes",
-		endpoint.Post[boundsInput, Node]("make")))
-	s.Require().NoError(err)
-
-	body := doc.Paths.Value("/api/node").Post.RequestBody.Value.
-		Content.Get("application/json").Schema.Value
-	paths := body.Properties["paths"].Value
-	s.Equal(uint64(1), paths.MinItems)
-	s.Equal(uint64(3), *paths.MaxItems)
-	s.Equal(map[string]any{
-		"x-oapi-codegen-extra-tags": map[string]string{"validate": "required,min=1,max=3"},
-	}, paths.Extensions)
-	s.Equal("^/etc", body.Properties["dir"].Value.Pattern)
-	s.Equal("A port. Each port is from 1 to 65535.", body.Properties["port"].Value.Description)
-}
-
 func (s *EndpointPublicTestSuite) TestParameterValidateTags() {
 	doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes",
 		endpoint.Get[keyInput, Node]("get")))
@@ -881,85 +964,6 @@ func (s *EndpointPublicTestSuite) TestParameterValidateTags() {
 	s.Equal(map[string]any{
 		"x-oapi-codegen-extra-tags": map[string]string{"validate": "required"},
 	}, params[1].Value.Extensions)
-}
-
-func (s *EndpointPublicTestSuite) TestOpenAPISchemas() {
-	lines := s.contract(endpoint.Define("node", "The nodes", endpoint.Get[noInput, Node]("get")))
-
-	s.Subset(lines, []string{
-		"schema Node.NoTag! = string",
-		"schema Node.any = ",
-		"schema Node.children = [Node]",
-		"schema Node.facts = map[any]",
-		"schema Node.inline! = {value!:integer}",
-		"schema Node.labels = map[string]",
-		"schema Node.name! = string",
-		"schema Node.pair = [boolean]",
-		"schema Node.parent = Node",
-		"schema Node.seen = string/date-time",
-	})
-}
-
-func (s *EndpointPublicTestSuite) TestOpenAPIErrors() {
-	tests := []struct {
-		name    string
-		method  *endpoint.Method
-		wantErr string
-	}{
-		{
-			name:    "when the response has a type JSON cannot encode",
-			method:  endpoint.Get[noInput, badOut]("get"),
-			wantErr: "kind chan has no schema",
-		},
-		{
-			name:    "when a parameter's validate rule has no schema",
-			method:  endpoint.Get[unknownRule, Node]("get"),
-			wantErr: `validate tag "nosuchrule" has no schema`,
-		},
-		{
-			name:    "when a body field's bound is not a number",
-			method:  endpoint.Post[badBound, Node]("make"),
-			wantErr: "validate min=x: not a number",
-		},
-		{
-			name:    "when a named type has a field JSON cannot encode",
-			method:  endpoint.Get[noInput, BadNamed]("get"),
-			wantErr: "BadNamed: C",
-		},
-		{
-			name:    "when a map's values cannot be encoded",
-			method:  endpoint.Get[noInput, badMap]("get"),
-			wantErr: "kind chan has no schema",
-		},
-		{
-			name:    "when a slice's items cannot be encoded",
-			method:  endpoint.Get[noInput, badSlice]("get"),
-			wantErr: "kind chan has no schema",
-		},
-		{
-			name:    "when a query parameter cannot be encoded",
-			method:  endpoint.Get[badQuery, Node]("get"),
-			wantErr: "C: type chan int",
-		},
-		{
-			name:    "when a body field cannot be encoded",
-			method:  endpoint.Post[badBody, Node]("create"),
-			wantErr: "C: type chan int",
-		},
-		{
-			name:    "when a named body cannot be encoded",
-			method:  endpoint.Post[badNamedBody, Node]("create"),
-			wantErr: "BadNamed",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			_, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes", tc.method))
-
-			s.ErrorContains(err, tc.wantErr)
-		})
-	}
 }
 
 // sentEmptyIn has an optional body field with no json omitempty, a path

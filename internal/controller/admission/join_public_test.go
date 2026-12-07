@@ -26,6 +26,8 @@ import (
 	"crypto/rand"
 	"errors"
 
+	"github.com/nats-io/nkeys"
+
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -328,5 +330,16 @@ func (s *StorePublicTestSuite) TestJoin() {
 		s.Require().NoError(err)
 		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
 		s.Contains(s.kv.data, "revoked.m-1")
+	})
+
+	// A join whose NATS user key cannot be recorded still admits. The
+	// callout refuses that agent's connections until it joins again.
+	s.Run("when the index cannot be written the machine is still admitted", func() {
+		s.kv.failPut = "natsuser."
+		user, _ := nkeys.CreateUser()
+		s.joinWithUserKey(user)
+		// The machine is admitted.
+		_, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+		s.NoError(err)
 	})
 }

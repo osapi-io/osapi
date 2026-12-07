@@ -61,6 +61,10 @@ func (s *ServerPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
+func (s *ServerPublicTestSuite) TearDownSubTest() {
+	api.ResetListenFn()
+}
+
 func (s *ServerPublicTestSuite) TestNew() {
 	tests := []struct {
 		name         string
@@ -222,149 +226,211 @@ func (s *ServerPublicTestSuite) corsHeaderFor(
 	return rec.Header().Get("Access-Control-Allow-Origin")
 }
 
-func (s *ServerPublicTestSuite) TestStartAndStop() {
+func (s *ServerPublicTestSuite) TestStart() {
+	// ln is the listener of the row's server, when the row listens
+	// through listen.
+	var ln net.Listener
+	// listen makes the server listen on a free port of the loopback, and
+	// keeps the listener in ln.
+	listen := func() {
+		api.SetListenFn(func(ctx context.Context, network, _ string) (net.Listener, error) {
+			l, err := (&net.ListenConfig{}).Listen(ctx, network, "127.0.0.1:0")
+			ln = l
+
+			return l, err
+		})
+	}
+	// logged waits for each of want in the log.
+	logged := func(buf *lockedBuffer, want ...string) {
+		for _, w := range want {
+			s.Eventually(func() bool {
+				return strings.Contains(buf.String(), w)
+			}, 2*time.Second, 10*time.Millisecond)
+		}
+	}
+
 	tests := []struct {
-		name  string
-		start bool
-		opts  func() []api.Option
+		name string
+		// setup changes the config of the server, and returns its
+		// options.
+		setup        func(cfg *config.APIServer) []api.Option
+		validateFunc func(err error, buf *lockedBuffer)
 	}{
 		{
-			name:  "starts and stops gracefully",
-			start: true,
+			name: "when the port is in use it is the error",
+			setup: func(cfg *config.APIServer) []api.Option {
+				l, err := net.Listen("tcp", ":0")
+				s.Require().NoError(err)
+				s.T().Cleanup(func() { _ = l.Close() })
+				cfg.Port = l.Addr().(*net.TCPAddr).Port
+
+				return nil
+			},
+			validateFunc: func(err error, _ *lockedBuffer) {
+				s.ErrorContains(err, "listen on ")
+			},
 		},
 		{
-			// Stop is reachable without Start when startup fails earlier in
-			// the boot sequence. v5 cancels a context to shut down, so there
-			// is nothing to cancel here and Stop must not panic.
-			name:  "stops without having started",
-			start: false,
+			name: "when it starts it logs through the logger of the server",
+			setup: func(cfg *config.APIServer) []api.Option {
+				cfg.Host = "127.0.0.1"
+
+				return nil
+			},
+			validateFunc: func(err error, buf *lockedBuffer) {
+				s.Require().NoError(err)
+				logged(buf, "msg=\"http(s) server started\"", "subsystem=controller.api")
+			},
 		},
 		{
-			name:  "stops and drains its audit writer",
-			start: true,
-			opts: func() []api.Option {
-				return []api.Option{api.WithAuditStore(auditmocks.NewMockStore(s.mockCtrl))}
+			name: "when it has TLS it serves through a TLS listener",
+			setup: func(*config.APIServer) []api.Option {
+				listen()
+
+				return []api.Option{api.WithTLS(&tls.Config{MinVersion: tls.VersionTLS12})}
+			},
+			validateFunc: func(err error, buf *lockedBuffer) {
+				s.Require().NoError(err)
+				logged(buf, "starting server")
+			},
+		},
+		{
+			name: "when the listener fails while it serves it is logged",
+			setup: func(*config.APIServer) []api.Option {
+				listen()
+
+				return nil
+			},
+			validateFunc: func(err error, buf *lockedBuffer) {
+				s.Require().NoError(err)
+				_ = ln.Close()
+				logged(buf, "starting server", "server stopped with an error")
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			cfg := config.APIServer{
+				Security: config.ServerSecurity{
+					SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
+				},
+			}
+			opts := tt.setup(&cfg)
+			buf := &lockedBuffer{}
+			server := api.New(
+				config.Config{Controller: config.Controller{API: cfg}},
+				slog.New(slog.NewTextHandler(buf, nil)),
+				opts...,
+			)
+
+			err := server.Start()
+			s.T().Cleanup(func() { server.Stop(context.Background()) })
+
+			tt.validateFunc(err, buf)
+		})
+	}
+}
+
+func (s *ServerPublicTestSuite) TestStop() {
+	tests := []struct {
+		name  string
+		start bool
+		opts  func() []api.Option
+		// setup prepares the started server before it stops.
+		setup func(server *api.Server, port int)
+		// ctx is the ctx of Stop.
+		ctx          func() context.Context
+		validateFunc func(server *api.Server, ctx context.Context, buf *lockedBuffer)
+	}{
+		{
+			name:  "when it started it stops gracefully",
+			start: true,
+		},
+		{
+			// Stop is reachable without Start when startup fails earlier in
+			// the boot sequence. v5 cancels a context to shut down, so there
+			// is nothing to cancel here and Stop must not panic.
+			name:  "when it did not start it stops",
+			start: false,
+		},
+		{
+			name:  "when it has an audit store it stops and drains its audit writer",
+			start: true,
+			opts: func() []api.Option {
+				return []api.Option{api.WithAuditStore(auditmocks.NewMockStore(s.mockCtrl))}
+			},
+		},
+		{
+			name:  "when the ctx has expired with a request in flight it stops",
+			start: true,
+			setup: func(server *api.Server, port int) {
+				server.Echo.GET("/slow", func(c *echo.Context) error {
+					time.Sleep(10 * time.Second)
+
+					return c.String(http.StatusOK, "done")
+				})
+				go http.Get(fmt.Sprintf("http://localhost:%d/slow", port)) //nolint:errcheck
+				time.Sleep(50 * time.Millisecond)
+			},
+			ctx: func() context.Context {
+				ctx, cancel := context.WithDeadline(
+					context.Background(),
+					time.Now().Add(-time.Second),
+				)
+				s.T().Cleanup(cancel)
+
+				return ctx
+			},
+			validateFunc: func(_ *api.Server, _ context.Context, buf *lockedBuffer) {
+				s.Contains(buf.String(), "stopping server")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			l, err := net.Listen("tcp", ":0")
+			s.Require().NoError(err)
+			port := l.Addr().(*net.TCPAddr).Port
+			_ = l.Close()
 			appConfig := config.Config{
 				Controller: config.Controller{
 					API: config.APIServer{
-						Port: 0,
+						Port: port,
 						Security: config.ServerSecurity{
 							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
 						},
 					},
 				},
 			}
-
 			var opts []api.Option
 			if tt.opts != nil {
 				opts = tt.opts()
 			}
-			server := api.New(appConfig, slog.Default(), opts...)
-
+			buf := &lockedBuffer{}
+			server := api.New(appConfig, slog.New(slog.NewTextHandler(buf, nil)), opts...)
 			if tt.start {
 				s.Require().NoError(server.Start())
 				time.Sleep(50 * time.Millisecond)
 			}
-
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
+			if tt.setup != nil {
+				tt.setup(server, port)
+			}
+			ctx := context.Background()
+			if tt.ctx != nil {
+				ctx = tt.ctx()
+			}
 
 			s.NotPanics(func() { server.Stop(ctx) })
 
+			if tt.validateFunc != nil {
+				tt.validateFunc(server, ctx, buf)
+				return
+			}
 			// Stopping twice is idempotent: the second call takes the
 			// nil-stop path the first one left behind.
 			s.NotPanics(func() { server.Stop(ctx) })
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestStartErrorPath() {
-	tests := []struct {
-		name string
-	}{
-		{
-			name: "a port in use is the error of Start",
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			ln, err := net.Listen("tcp", ":0")
-			s.Require().NoError(err)
-			defer func() { _ = ln.Close() }()
-
-			port := ln.Addr().(*net.TCPAddr).Port
-
-			appConfig := config.Config{
-				Controller: config.Controller{
-					API: config.APIServer{
-						Port: port,
-						Security: config.ServerSecurity{
-							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
-						},
-					},
-				},
-			}
-
-			server := api.New(appConfig, slog.Default())
-			s.ErrorContains(server.Start(), "listen on ")
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestStopErrorPath() {
-	tests := []struct {
-		name string
-	}{
-		{
-			name: "logs error when shutdown context expired with active connections",
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			ln, err := net.Listen("tcp", ":0")
-			s.Require().NoError(err)
-			port := ln.Addr().(*net.TCPAddr).Port
-			_ = ln.Close()
-
-			appConfig := config.Config{
-				Controller: config.Controller{
-					API: config.APIServer{
-						Port: port,
-						Security: config.ServerSecurity{
-							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
-						},
-					},
-				},
-			}
-
-			server := api.New(appConfig, slog.Default())
-
-			server.Echo.GET("/slow", func(c *echo.Context) error {
-				time.Sleep(10 * time.Second)
-				return c.String(http.StatusOK, "done")
-			})
-
-			s.Require().NoError(server.Start())
-			time.Sleep(50 * time.Millisecond)
-
-			go http.Get(fmt.Sprintf("http://localhost:%d/slow", port)) //nolint:errcheck
-			time.Sleep(50 * time.Millisecond)
-
-			ctx, cancel := context.WithDeadline(
-				context.Background(),
-				time.Now().Add(-time.Second),
-			)
-			defer cancel()
-
-			server.Stop(ctx)
 		})
 	}
 }
@@ -475,112 +541,6 @@ func (b *lockedBuffer) String() string {
 	defer b.mu.Unlock()
 
 	return b.buf.String()
-}
-
-func (s *ServerPublicTestSuite) TestStartLogsThroughLogger() {
-	tests := []struct {
-		name string
-		want []string
-	}{
-		{
-			name: "writes the server started line through the logger of the server",
-			want: []string{
-				"msg=\"http(s) server started\"",
-				"subsystem=controller.api",
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			out := &lockedBuffer{}
-			logger := slog.New(slog.NewTextHandler(out, nil))
-
-			appConfig := config.Config{
-				Controller: config.Controller{
-					API: config.APIServer{
-						Host: "127.0.0.1",
-						Port: 0,
-						Security: config.ServerSecurity{
-							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
-						},
-					},
-				},
-			}
-
-			server := api.New(appConfig, logger)
-			s.Require().NoError(server.Start())
-
-			s.Eventually(func() bool {
-				return strings.Contains(out.String(), "http(s) server started")
-			}, 2*time.Second, 10*time.Millisecond)
-
-			for _, w := range tt.want {
-				s.Contains(out.String(), w)
-			}
-
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			server.Stop(ctx)
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestStartServes() {
-	appConfig := config.Config{
-		Controller: config.Controller{
-			API: config.APIServer{
-				Security: config.ServerSecurity{
-					SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
-				},
-			},
-		},
-	}
-	tests := []struct {
-		name    string
-		opts    []api.Option
-		closeLn bool
-		wantLog string
-	}{
-		{
-			name: "with TLS, it serves through a TLS listener",
-			opts: []api.Option{api.WithTLS(&tls.Config{MinVersion: tls.VersionTLS12})},
-		},
-		{
-			name:    "a listener that fails while it serves is logged",
-			closeLn: true,
-			wantLog: "server stopped with an error",
-		},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			var ln net.Listener
-			api.SetListenFn(func(ctx context.Context, network, _ string) (net.Listener, error) {
-				l, err := (&net.ListenConfig{}).Listen(ctx, network, "127.0.0.1:0")
-				ln = l
-
-				return l, err
-			})
-			defer api.ResetListenFn()
-
-			var buf lockedBuffer
-			log := slog.New(slog.NewTextHandler(&buf, nil))
-			server := api.New(appConfig, log, tt.opts...)
-			s.Require().NoError(server.Start())
-			if tt.closeLn {
-				_ = ln.Close()
-			}
-			s.Eventually(func() bool {
-				return strings.Contains(buf.String(), "starting server")
-			}, 2*time.Second, 10*time.Millisecond)
-			if tt.wantLog != "" {
-				s.Eventually(func() bool {
-					return strings.Contains(buf.String(), tt.wantLog)
-				}, 2*time.Second, 10*time.Millisecond)
-			}
-			server.Stop(context.Background())
-		})
-	}
 }
 
 // TestErrorBody holds each error that a route returns to the body of each

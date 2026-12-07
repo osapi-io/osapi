@@ -179,6 +179,47 @@ func (s *KeyStorePublicTestSuite) TestLookupAgentKey() {
 				s.NotErrorIs(err, admission.ErrAgentKeyNotFound)
 			},
 		},
+		{
+			// The second lookup does not read the store: the Get is
+			// expected one time.
+			name:      "when a record was read the next lookup takes it from the cache",
+			machineID: "machine-001",
+			setupMock: func() {
+				entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(entry, nil).
+					Times(1)
+			},
+			validateFunc: func(first *admission.AcceptedAgent, err error) {
+				s.Require().NoError(err)
+				second, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+				s.Equal(first, second)
+			},
+		},
+		{
+			// The cached record is shared, so a caller must not change
+			// what the next lookup returns.
+			name:      "when a caller changes the record the next lookup returns a copy",
+			machineID: "machine-001",
+			setupMock: func() {
+				entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(entry, nil).
+					Times(1)
+			},
+			validateFunc: func(first *admission.AcceptedAgent, err error) {
+				s.Require().NoError(err)
+				first.Hostname = "attacker-01"
+				second, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+				s.Equal("web-01", second.Hostname)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -319,45 +360,43 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 	}
 }
 
-// TestLookupAgentKeyCaches proves the second lookup does not read the store:
-// the Get is expected exactly once.
-func (s *KeyStorePublicTestSuite) TestLookupAgentKeyCaches() {
-	entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-	entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(entry, nil).
-		Times(1)
-
-	first, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-
-	second, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-	s.Equal(first, second)
-}
-
-// TestLookupAgentKeyReturnsCopy proves a caller cannot mutate what the next
-// lookup returns, since the cached record is shared.
-func (s *KeyStorePublicTestSuite) TestLookupAgentKeyReturnsCopy() {
-	entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-	entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(entry, nil).
-		Times(1)
-
-	first, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-
-	first.Hostname = "attacker-01"
-
-	second, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-	s.Equal("web-01", second.Hostname)
-}
-
 func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
+	const userKey = "UAUSER"
+	withUser := func(natsUser string) []byte {
+		data, err := json.Marshal(admission.AcceptedAgent{
+			MachineID:   "machine-001",
+			Hostname:    "web-01",
+			PublicKey:   s.pubKey,
+			NATSUserKey: natsUser,
+		})
+		s.Require().NoError(err)
+
+		return data
+	}
+	lookup := func(value []byte, err error) {
+		var e jetstream.KeyValueEntry
+		if value != nil {
+			m := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+			m.EXPECT().Value().Return(value)
+			e = m
+		}
+		s.mockKV.EXPECT().
+			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+			Return(e, err)
+	}
+	deleted := func() {
+		s.mockKV.EXPECT().
+			KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
+			Return(nil)
+	}
+	// revoker gives the watcher a revoker, and returns it.
+	revoker := func() *admissionMocks.MockRevoker {
+		r := admissionMocks.NewMockRevoker(s.mockCtrl)
+		s.watcher.SetRevoker(r)
+
+		return r
+	}
+
 	tests := []struct {
 		name         string
 		machineID    string
@@ -389,6 +428,88 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 				s.Contains(err.Error(), "remove accepted agent machine-001")
 			},
 		},
+		{
+			// With a revoker, a removal cuts the NATS user that the
+			// machine joined with before it deletes the record.
+			name:      "when it has a revoker it revokes the machine's NATS user, then removes the record",
+			machineID: "machine-001",
+			setupMock: func() {
+				r := revoker()
+				lookup(withUser(userKey), nil)
+				r.EXPECT().Revoke(gomock.Any(), userKey).Return(nil)
+				deleted()
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the machine has no NATS user of its own it revokes nothing",
+			machineID: "machine-001",
+			setupMock: func() {
+				revoker()
+				lookup(withUser(""), nil)
+				deleted()
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the machine is not admitted it revokes nothing",
+			machineID: "machine-001",
+			setupMock: func() {
+				revoker()
+				lookup(nil, jetstream.ErrKeyNotFound)
+				deleted()
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the lookup before a revocation fails it keeps the record",
+			machineID: "machine-001",
+			setupMock: func() {
+				revoker()
+				lookup(nil, errors.New("kv down"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "kv down")
+			},
+		},
+		{
+			// A revocation that fails leaves the record for the removal to
+			// run again.
+			name:      "when the revocation fails it keeps the record",
+			machineID: "machine-001",
+			setupMock: func() {
+				r := revoker()
+				lookup(withUser(userKey), nil)
+				r.EXPECT().Revoke(gomock.Any(), userKey).Return(errors.New("no record"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "revoke the NATS user of machine-001: no record")
+			},
+		},
+		{
+			// A removed agent stops verifying at once, and not when a cache
+			// entry would expire: the store is read again after the removal.
+			name:      "when the record was cached the next lookup reads the store again",
+			machineID: "machine-001",
+			setupMock: func() {
+				lookup(s.makeAcceptedJSON("machine-001", "web-01"), nil)
+				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+				deleted()
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				lookup(nil, jetstream.ErrKeyNotFound)
+				_, err = s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.ErrorIs(err, admission.ErrAgentKeyNotFound)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -398,165 +519,6 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 			tc.validateFunc(s.watcher.RemoveAgentKey(s.ctx, tc.machineID))
 		})
 	}
-}
-
-// TestRemoveAgentKeyRevokesNATSUser: with a revoker, a removal cuts the NATS
-// user that the machine joined with before it deletes the record, so a
-// revocation that fails leaves the record for the removal to run again.
-func (s *KeyStorePublicTestSuite) TestRemoveAgentKeyRevokesNATSUser() {
-	const userKey = "UAUSER"
-	withUser := func(natsUser string) []byte {
-		data, err := json.Marshal(admission.AcceptedAgent{
-			MachineID:   "machine-001",
-			Hostname:    "web-01",
-			PublicKey:   s.pubKey,
-			NATSUserKey: natsUser,
-		})
-		s.Require().NoError(err)
-
-		return data
-	}
-	lookup := func(value []byte, err error) {
-		var e jetstream.KeyValueEntry
-		if value != nil {
-			m := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-			m.EXPECT().Value().Return(value)
-			e = m
-		}
-		s.mockKV.EXPECT().
-			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-			Return(e, err)
-	}
-	deleted := func() {
-		s.mockKV.EXPECT().
-			KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-			Return(nil)
-	}
-
-	tests := []struct {
-		name    string
-		setup   func(r *admissionMocks.MockRevoker)
-		wantErr string
-	}{
-		{
-			name: "revokes the machine's NATS user, then removes the record",
-			setup: func(r *admissionMocks.MockRevoker) {
-				lookup(withUser(userKey), nil)
-				r.EXPECT().Revoke(gomock.Any(), userKey).Return(nil)
-				deleted()
-			},
-		},
-		{
-			name: "a machine with no NATS user of its own revokes nothing",
-			setup: func(*admissionMocks.MockRevoker) {
-				lookup(withUser(""), nil)
-				deleted()
-			},
-		},
-		{
-			name: "a machine that is not admitted revokes nothing",
-			setup: func(*admissionMocks.MockRevoker) {
-				lookup(nil, jetstream.ErrKeyNotFound)
-				deleted()
-			},
-		},
-		{
-			name: "a lookup that fails keeps the record",
-			setup: func(*admissionMocks.MockRevoker) {
-				lookup(nil, errors.New("kv down"))
-			},
-			wantErr: "kv down",
-		},
-		{
-			name: "a revocation that fails keeps the record",
-			setup: func(r *admissionMocks.MockRevoker) {
-				lookup(withUser(userKey), nil)
-				r.EXPECT().Revoke(gomock.Any(), userKey).Return(errors.New("no record"))
-			},
-			wantErr: "revoke the NATS user of machine-001: no record",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			r := admissionMocks.NewMockRevoker(s.mockCtrl)
-			s.watcher.SetRevoker(r)
-			tc.setup(r)
-
-			err := s.watcher.RemoveAgentKey(s.ctx, "machine-001")
-			if tc.wantErr != "" {
-				s.Require().Error(err)
-				s.Contains(err.Error(), tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
-		})
-	}
-}
-
-// TestRemoveAgentKeyInvalidatesCache proves a removed agent stops verifying
-// immediately rather than when a cache entry would have expired: the store is
-// read again after the removal.
-func (s *KeyStorePublicTestSuite) TestRemoveAgentKeyInvalidatesCache() {
-	first := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-	first.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(first, nil)
-
-	_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-
-	s.mockKV.EXPECT().
-		KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(nil)
-	s.Require().NoError(s.watcher.RemoveAgentKey(s.ctx, "machine-001"))
-
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(nil, jetstream.ErrKeyNotFound)
-
-	_, err = s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().ErrorIs(err, admission.ErrAgentKeyNotFound)
-}
-
-// TestRecordAgentKeyInvalidatesCache proves a re-acceptance is visible to the
-// next lookup rather than shadowed by the previously cached record.
-func (s *KeyStorePublicTestSuite) TestRecordAgentKeyInvalidatesCache() {
-	stale := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-	stale.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(stale, nil)
-
-	_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-
-	s.mockKV.EXPECT().
-		KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
-		Return(uint64(2), nil)
-	s.Require().NoError(admission.ExportRecordAgentKey(
-		s.ctx,
-		s.watcher,
-		admission.PendingAgent{
-			MachineID: "machine-001",
-			Hostname:  "web-01-renamed",
-			PublicKey: s.pubKey,
-		},
-	))
-
-	fresh := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-	fresh.EXPECT().Value().Return(
-		s.makeAcceptedJSON("machine-001", "web-01-renamed"),
-	)
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-		Return(fresh, nil)
-
-	record, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
-	s.Require().NoError(err)
-	s.Equal("web-01-renamed", record.Hostname)
 }
 
 // makeAcceptedJSON creates serialized AcceptedAgent JSON.
@@ -603,7 +565,7 @@ func (s *KeyStorePublicTestSuite) existing() []byte {
 	return data
 }
 
-func (s *KeyStorePublicTestSuite) TestRecordAgentKeyRotation() {
+func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 	tests := []struct {
 		name         string
 		grace        time.Duration
@@ -677,6 +639,31 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKeyRotation() {
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
 				s.Empty(stored.SupersededKey)
+			},
+		},
+		{
+			// A new acceptance shows in the next lookup, and the record
+			// that the lookup cached before does not hide it.
+			name:  "when the record was cached the next lookup reads the new one",
+			grace: 0,
+			setupMock: func() {
+				stale := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				stale.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(stale, nil)
+				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+			},
+			validateFunc: func(admission.AcceptedAgent) {
+				fresh := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				fresh.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01-renamed"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(fresh, nil)
+				record, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+				s.Equal("web-01-renamed", record.Hostname)
 			},
 		},
 	}

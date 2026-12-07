@@ -51,14 +51,7 @@ func (s *ValidatePublicTestSuite) TestSentEmpty() {
 	}
 	s.Equal([]string{"note"}, endpoint.SentEmpty(fs),
 		"omitempty anywhere in validate, and no json name is not a body field")
-}
 
-type pointerBodyIn struct {
-	ID   string         `json:"id" in:"path" validate:"required"`
-	Body *sentEmptyBody `          in:"body" validate:"required"`
-}
-
-func (s *ValidatePublicTestSuite) TestSentEmptyThroughAPointerBody() {
 	g := endpoint.Define("node", "The nodes",
 		endpoint.SubDoc("one", "One node"),
 		endpoint.Post[pointerBodyIn, Node]("reject").Sub("one"))
@@ -68,6 +61,11 @@ func (s *ValidatePublicTestSuite) TestSentEmptyThroughAPointerBody() {
 		msgs = append(msgs, p.Message)
 	}
 	s.Contains(msgs, "optional body field reason is sent as its zero value when it is empty.")
+}
+
+type pointerBodyIn struct {
+	ID   string         `json:"id" in:"path" validate:"required"`
+	Body *sentEmptyBody `          in:"body" validate:"required"`
 }
 
 type secretIn struct {
