@@ -23,6 +23,7 @@ package config
 import (
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -135,17 +136,48 @@ func ownedDefaults() reflect.Value {
 	return root
 }
 
-// defaultOf is key's default, from the definition that owns it.
+// keysFn is Keys. A test counts its calls.
+var keysFn = Keys
+
+// defaults is the default of each key that has one. Read sets it from the
+// keys that it walks, when the config loads, so a lookup does not walk
+// every definition again. Each behavior registers before a config loads.
+var defaults struct {
+	sync.RWMutex
+	byKey map[string]any
+}
+
+func setDefaults(
+	keys []Key,
+) {
+	byKey := make(map[string]any, len(keys))
+	for _, k := range keys {
+		if k.Default != nil {
+			byKey[k.Name] = k.Default
+		}
+	}
+	defaults.Lock()
+	defaults.byKey = byKey
+	defaults.Unlock()
+}
+
+// defaultOf is key's default, from the definition that owns it. Before a
+// config loads, it reads the keys one time.
 func defaultOf(
 	key string,
 ) (any, bool) {
-	for _, k := range Keys() {
-		if k.Name == key {
-			return k.Default, k.Default != nil
-		}
+	defaults.RLock()
+	byKey := defaults.byKey
+	defaults.RUnlock()
+	if byKey == nil {
+		setDefaults(keysFn())
+		defaults.RLock()
+		byKey = defaults.byKey
+		defaults.RUnlock()
 	}
+	d, ok := byKey[key]
 
-	return nil, false
+	return d, ok
 }
 
 // walk lists the keys of struct type t under prefix. defaults, when valid, is

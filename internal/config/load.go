@@ -156,12 +156,14 @@ func Read(
 	v.SetEnvPrefix(EnvPrefix)
 	v.AutomaticEnv()
 
-	for _, k := range Keys() {
+	keys := keysFn()
+	for _, k := range keys {
 		if k.Default != nil {
 			v.SetDefault(k.Name, k.Default)
 		}
 		_ = v.BindEnv(k.Name)
 	}
+	setDefaults(keys)
 
 	found = true
 	v.SetConfigFile(path)

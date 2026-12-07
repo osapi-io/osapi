@@ -108,3 +108,22 @@ func SetSigningKeyFSFn(
 func ResetSigningKeyFSFn() {
 	readFile, writeFile, link = os.ReadFile, os.WriteFile, os.Link
 }
+
+// CountKeys counts each call of Keys until ResetKeys.
+func CountKeys(
+	n *int,
+) {
+	keysFn = func() []Key {
+		*n++
+
+		return Keys()
+	}
+}
+
+// ResetKeys restores Keys and forgets the defaults that a load read.
+func ResetKeys() {
+	keysFn = Keys
+	defaults.Lock()
+	defaults.byKey = nil
+	defaults.Unlock()
+}
