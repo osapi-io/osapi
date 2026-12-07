@@ -21,6 +21,7 @@
 package secret
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -97,6 +98,14 @@ func jsonName(
 	return name
 }
 
+// ErrInAny is the error of Map and Resolve when x holds a Value that is not
+// empty in a field of type any. Map cannot write a value back through an
+// interface, so the agent would open a reference. A field that holds a
+// secret has the type Value.
+var ErrInAny = errors.New(
+	"a secret is in a field of type any: give the field the type secret.Value",
+)
+
 // References are the references in x, at each depth, in the order of its
 // fields, with the keys of a map in order.
 func References(
@@ -137,6 +146,9 @@ func Map(
 	x any,
 	fn func(v Value) (Value, error),
 ) error {
+	if inAny(reflect.ValueOf(x), false) {
+		return ErrInAny
+	}
 	var err error
 	set(reflect.ValueOf(x), func(v Value) Value {
 		if err != nil || v.IsZero() {
@@ -197,6 +209,20 @@ func set(
 	}
 }
 
+// inAny reports whether v holds a Value that is not empty under an
+// interface: under is true below one.
+func inAny(
+	v reflect.Value,
+	under bool,
+) bool {
+	found := false
+	visit(v, under, func(val Value, under bool) {
+		found = found || (under && !val.IsZero())
+	})
+
+	return found
+}
+
 // Has reports whether x holds a Value that is not empty, at each depth.
 func Has(
 	x any,
@@ -214,26 +240,38 @@ func walk(
 	v reflect.Value,
 	fn func(Value),
 ) {
+	visit(v, false, func(val Value, _ bool) { fn(val) })
+}
+
+// visit calls fn with each Value in v, at each depth, and whether an
+// interface is above it.
+func visit(
+	v reflect.Value,
+	under bool,
+	fn func(Value, bool),
+) {
 	if !v.IsValid() {
 		return
 	}
 	if v.Type() == valueType {
-		fn(Value(v.String()))
+		fn(Value(v.String()), under)
 
 		return
 	}
 	switch v.Kind() {
-	case reflect.Pointer, reflect.Interface:
-		walk(v.Elem(), fn)
+	case reflect.Pointer:
+		visit(v.Elem(), under, fn)
+	case reflect.Interface:
+		visit(v.Elem(), true, fn)
 	case reflect.Struct:
 		for i := range v.NumField() {
 			if f := v.Type().Field(i); f.IsExported() || f.Anonymous {
-				walk(v.Field(i), fn)
+				visit(v.Field(i), under, fn)
 			}
 		}
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			walk(v.Index(i), fn)
+			visit(v.Index(i), under, fn)
 		}
 	case reflect.Map:
 		keys := v.MapKeys()
@@ -241,7 +279,7 @@ func walk(
 			return strings.Compare(a.String(), b.String())
 		})
 		for _, k := range keys {
-			walk(v.MapIndex(k), fn)
+			visit(v.MapIndex(k), under, fn)
 		}
 	}
 }
