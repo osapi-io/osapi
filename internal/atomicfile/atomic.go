@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 
 	"github.com/avfs/avfs"
@@ -269,6 +270,14 @@ func write(
 		}
 	}
 
+	// Sync before the rename, so that the name never points at data that a
+	// power loss can still lose.
+	if err := tmp.Sync(); err != nil {
+		cleanup()
+
+		return fmt.Errorf("sync temp file %q: %w", tmpPath, err)
+	}
+
 	if err := tmp.Close(); err != nil {
 		_ = vfs.Remove(tmpPath)
 
@@ -281,5 +290,39 @@ func write(
 		return fmt.Errorf("rename %q to %q: %w", tmpPath, path, err)
 	}
 
-	return nil
+	// Sync the directory, so that the rename itself survives a power loss.
+	return syncDir(vfs, filepath.Dir(path))
+}
+
+// DirSyncer is a filesystem that syncs a directory itself, such as the guard
+// of a privileged step, which opens no directory to read.
+type DirSyncer interface {
+	SyncDir(dir string) error
+}
+
+// syncDir syncs the entries of a directory to the disk.
+func syncDir(
+	vfs avfs.VFS,
+	dir string,
+) error {
+	if s, ok := vfs.(DirSyncer); ok {
+		if err := s.SyncDir(dir); err != nil {
+			return fmt.Errorf("sync directory %q: %w", dir, err)
+		}
+
+		return nil
+	}
+
+	d, err := vfs.Open(dir)
+	if err != nil {
+		return fmt.Errorf("sync directory %q: %w", dir, err)
+	}
+
+	if err := d.Sync(); err != nil {
+		_ = d.Close()
+
+		return fmt.Errorf("sync directory %q: %w", dir, err)
+	}
+
+	return d.Close()
 }
