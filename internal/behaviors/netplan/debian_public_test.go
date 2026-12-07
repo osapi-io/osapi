@@ -68,6 +68,46 @@ type DebianPublicTestSuite struct {
 	stopUnit context.CancelFunc
 }
 
+func (s *DebianPublicTestSuite) TestNewDebian() {
+	tests := []struct {
+		name string
+		// files gives managedfile a provider.
+		files        bool
+		validateFunc func(netplan.Provider, error)
+	}{
+		{
+			name:  "when managedfile has a provider, it builds",
+			files: true,
+			validateFunc: func(p netplan.Provider, err error) {
+				s.Require().NoError(err)
+				s.NotNil(p)
+			},
+		},
+		{
+			name: "when managedfile has no provider, it is unsupported",
+			validateFunc: func(p netplan.Provider, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Nil(p)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			required := map[string]any{}
+			if tc.files {
+				required[managedfile.Behavior.Name] = s.files
+			}
+			p, err := netplan.ExportNewDebian(host.Host{
+				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+				FS:       s.fs,
+				Required: required,
+			})
+			tc.validateFunc(p, err)
+		})
+	}
+}
+
 func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
 	const path = netplan.Dir + "/osapi-eth1.yaml"
 	tests := []struct {
