@@ -291,6 +291,7 @@ func newMetricsProvider(
 			}
 
 			entries := make([]health.ComponentEntry, 0, len(keys))
+			skipped := map[string]error{}
 			for _, key := range keys {
 				parts := strings.SplitN(key, ".", 2)
 				if len(parts) != 2 {
@@ -300,6 +301,8 @@ func newMetricsProvider(
 
 				kvEntry, err := nc.KVGet(fnCtx, registryBucket, key)
 				if err != nil {
+					skipped[key] = err
+
 					continue
 				}
 
@@ -309,6 +312,8 @@ func newMetricsProvider(
 				case "agents":
 					var reg job.AgentRegistration
 					if err := json.Unmarshal(kvEntry.Value(), &reg); err != nil {
+						skipped[key] = err
+
 						continue
 					}
 					// The agent's scheduling state, by the same rule as agent
@@ -338,6 +343,8 @@ func newMetricsProvider(
 				case "controller", "nats":
 					var reg job.ComponentRegistration
 					if err := json.Unmarshal(kvEntry.Value(), &reg); err != nil {
+						skipped[key] = err
+
 						continue
 					}
 					entry = health.ComponentEntry{
@@ -371,6 +378,9 @@ func newMetricsProvider(
 				}
 				return entries[i].Hostname < entries[j].Hostname
 			})
+			if len(skipped) > 0 {
+				return entries, &health.SkippedEntriesError{Keys: skipped}
+			}
 
 			return entries, nil
 		},

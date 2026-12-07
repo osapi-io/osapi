@@ -22,6 +22,7 @@ package health_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"sync/atomic"
@@ -109,6 +110,29 @@ func (s *MetricsRefreshPublicTestSuite) TestStartMetricsRefresh() {
 				// Verify cache is populated via GetHealthStatus.
 				r := handler.Status(ctx)
 				s.NotNil(r.NATS)
+			},
+		},
+		{
+			name: "when the registry read fails does not cache it",
+			validateFunc: func() {
+				var callCount atomic.Int32
+				metrics := s.newMetricsProvider(&callCount)
+				metrics.ComponentRegistryFn = func(context.Context) ([]health.ComponentEntry, error) {
+					return nil, errors.New("list registry keys: boom")
+				}
+
+				ctx, cancel := context.WithCancel(s.ctx)
+				defer cancel()
+
+				handler := health.New(s.logger, &health.NATSChecker{}, time.Now(), "0.1.0", metrics)
+				handler.MetricsRefreshInterval = time.Hour
+				handler.StartMetricsRefresh(ctx)
+				time.Sleep(50 * time.Millisecond)
+				s.Equal(int32(1), callCount.Load())
+
+				// The status reads again, because nothing was cached.
+				handler.Status(ctx)
+				s.Equal(int32(2), callCount.Load())
 			},
 		},
 		{

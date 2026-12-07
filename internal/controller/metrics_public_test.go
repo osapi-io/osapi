@@ -24,6 +24,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -403,7 +405,16 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 
 		got, err := s.provider("registry").ComponentRegistryFn(context.Background())
 
-		s.Require().NoError(err)
+		// Each entry that could not be read or decoded is in the error,
+		// and the read keeps the others.
+		var skipped *health.SkippedEntriesError
+		s.Require().ErrorAs(err, &skipped)
+		s.ElementsMatch(
+			[]string{"agents.bad-json", "nats.bad-json", "agents.gone"},
+			slices.Collect(maps.Keys(skipped.Keys)),
+		)
+		s.Equal(errBoom, skipped.Keys["agents.gone"])
+		s.EqualError(err, "left out 3 registry entries that could not be read")
 		s.Require().Len(got, 4)
 		s.Equal("agent", got[0].Type)
 		s.Equal("app-01", got[0].Hostname)

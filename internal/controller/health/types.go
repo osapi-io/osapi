@@ -22,6 +22,7 @@ package health
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -146,6 +147,18 @@ type ClosureMetricsProvider struct {
 	JobStatsFn          func(ctx context.Context) (*JobMetrics, error)
 	AgentStatsFn        func(ctx context.Context) (*AgentMetrics, error)
 	ComponentRegistryFn func(ctx context.Context) ([]ComponentEntry, error)
+}
+
+// SkippedEntriesError is the error of a registry read that left out each entry
+// that it could not read or decode. The entries that it read come with it.
+// Keys maps the key of each entry that it left out to the error.
+type SkippedEntriesError struct {
+	Keys map[string]error
+}
+
+// Error tells how many entries the read left out.
+func (e *SkippedEntriesError) Error() string {
+	return fmt.Sprintf("left out %d registry entries that could not be read", len(e.Keys))
 }
 
 // SubComponentInfo holds the status, optional address and optional URL of a
