@@ -172,8 +172,10 @@ const (
 	// and the agent service scenario installs an agent.
 	serverSuite = "startServer and stopServers in service_test.go, ServiceUsersSuite, and the " +
 		"agent service scenario in scenarios_test.go"
-	// privilegedTests write the enabled list in a directory of their own.
-	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged"
+	// privilegedTests write the enabled list in a directory of their own,
+	// and, as root on the CI runner, the real list in a run of their own.
+	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged, and " +
+		"TestPrivileged in privileged_test.go, which the step Privileged of go-int.yml runs"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check and command-scaffold-check"
 )
