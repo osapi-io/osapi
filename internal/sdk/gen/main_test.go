@@ -104,8 +104,7 @@ func (s *MainTestSuite) TestRun() {
 		s.write(typesDir+"/types.go", "package types\n\n"+tc.source)
 
 		s.ErrorContains(generate(s.root, false), tc.wantErr)
-		s.FileExists(filepath.Join(s.root, dir, "gone.gen.go"),
-			"a run that fails writes nothing")
+		s.FileExists(filepath.Join(s.root, dir, "gone.gen.go"))
 	}
 
 	tests := []struct {
@@ -250,10 +249,8 @@ func (s *MainTestSuite) TestRun() {
 					s.Require().NoError(err)
 					all.Write(data)
 				}
-				s.NotContains(all.String(), "type FileUploadResponse struct",
-					"a type of pkg/sdk/types is not written again")
-				s.Contains(all.String(), "types.FileUploadResponse",
-					"the client refers to the type of pkg/sdk/types")
+				s.NotContains(all.String(), "type FileUploadResponse struct")
+				s.Contains(all.String(), "types.FileUploadResponse")
 			},
 		},
 		{
