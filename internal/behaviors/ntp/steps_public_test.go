@@ -112,16 +112,34 @@ func (s *StepsPublicTestSuite) TestConfdirStep() {
 	}
 }
 
-func (s *StepsPublicTestSuite) TestConfdirWithNoBroker() {
-	// A host with no root broker, such as the host of osapi install, which
-	// runs as root, adds the line in the process.
-	vfs := fsWith("pool x\n")
-	changed, err := ntp.Confdir(context.Background(), host.Host{FS: vfs})
-	s.Require().NoError(err)
-	s.True(changed)
-	data, err := vfs.ReadFile(ntp.ChronyConf)
-	s.Require().NoError(err)
-	s.Equal("pool x\n"+ntp.ConfdirLines, string(data))
+func (s *StepsPublicTestSuite) TestConfdir() {
+	tests := []struct {
+		name        string
+		fs          func() avfs.VFS
+		wantChanged bool
+		wantContent string
+	}{
+		{
+			// A host with no root broker, such as the host of osapi
+			// install, which runs as root, adds the line in the process.
+			name:        "when the host has no root broker, it adds the line in the process",
+			fs:          func() avfs.VFS { return fsWith("pool x\n") },
+			wantChanged: true,
+			wantContent: "pool x\n" + ntp.ConfdirLines,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			vfs := tt.fs()
+			changed, err := ntp.Confdir(context.Background(), host.Host{FS: vfs})
+			s.Require().NoError(err)
+			s.Equal(tt.wantChanged, changed)
+			data, err := vfs.ReadFile(ntp.ChronyConf)
+			s.Require().NoError(err)
+			s.Equal(tt.wantContent, string(data))
+		})
+	}
 }
 
 func TestStepsPublicTestSuite(

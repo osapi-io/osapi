@@ -40,46 +40,6 @@ type LabelPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *LabelPublicTestSuite) TestReplace() {
-	const attr = "user.osapi-test"
-
-	tests := []struct {
-		name  string
-		label []byte
-	}{
-		{name: "when the file has a label, the new file has it", label: []byte("etc_t")},
-		{name: "when the file has no label, the new file has none"},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			defer atomicfile.SetLabelAttr(attr)()
-			path := filepath.Join(s.T().TempDir(), "chrony.conf")
-			s.Require().NoError(os.WriteFile(path, []byte("pool x\n"), 0o644))
-			if tt.label != nil {
-				err := unix.Setxattr(path, attr, tt.label, 0)
-				if errors.Is(err, unix.ENOTSUP) {
-					s.T().Skip("the filesystem of the temporary directory has no user attributes")
-				}
-				s.Require().NoError(err)
-			}
-
-			err := atomicfile.Replace(context.Background(), osfs.New(), path, []byte("pool y\n"))
-			s.Require().NoError(err)
-
-			buf := make([]byte, 64)
-			n, err := unix.Getxattr(path, attr, buf)
-			if tt.label == nil {
-				s.ErrorIs(err, unix.ENODATA)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tt.label, buf[:n])
-		})
-	}
-}
-
 // labels is a fgetxattr that answers each label of labels in turn, two
 // calls each: the size, then the label.
 func labels(
@@ -98,7 +58,8 @@ func labels(
 	}
 }
 
-func (s *LabelPublicTestSuite) TestReplaceWithLabels() {
+func (s *LabelPublicTestSuite) TestReplace() {
+	const attr = "user.osapi-test"
 	fail := errors.New("injected")
 	failOnce := func(dest []byte) (int, error) {
 		if dest == nil {
@@ -109,11 +70,16 @@ func (s *LabelPublicTestSuite) TestReplaceWithLabels() {
 	}
 
 	tests := []struct {
-		name    string
+		name string
+		// label is the label of the file on a real filesystem, through
+		// the user attribute attr, when get and set are nil.
+		label   []byte
 		get     func(int, string, []byte) (int, error)
 		set     func(int, string, []byte, int) error
 		wantErr string
 	}{
+		{name: "when the file has a label, the new file has it", label: []byte("etc_t")},
+		{name: "when the file has no label, the new file has none"},
 		{
 			name:    "when the size of the label cannot be read",
 			get:     func(int, string, []byte) (int, error) { return 0, fail },
@@ -139,18 +105,42 @@ func (s *LabelPublicTestSuite) TestReplaceWithLabels() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer atomicfile.SetXattr(tt.get, tt.set)()
+			onDisk := tt.get == nil && tt.set == nil
+			if onDisk {
+				defer atomicfile.SetLabelAttr(attr)()
+			} else {
+				defer atomicfile.SetXattr(tt.get, tt.set)()
+			}
 			path := filepath.Join(s.T().TempDir(), "chrony.conf")
 			s.Require().NoError(os.WriteFile(path, []byte("pool x\n"), 0o644))
+			if tt.label != nil {
+				err := unix.Setxattr(path, attr, tt.label, 0)
+				if errors.Is(err, unix.ENOTSUP) {
+					s.T().Skip("the filesystem of the temporary directory has no user attributes")
+				}
+				s.Require().NoError(err)
+			}
 
 			err := atomicfile.Replace(context.Background(), osfs.New(), path, []byte("pool y\n"))
-			if tt.wantErr == "" {
-				s.NoError(err)
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+				s.ErrorIs(err, fail)
 
 				return
 			}
-			s.ErrorContains(err, tt.wantErr)
-			s.ErrorIs(err, fail)
+			s.Require().NoError(err)
+			if !onDisk {
+				return
+			}
+			buf := make([]byte, 64)
+			n, err := unix.Getxattr(path, attr, buf)
+			if tt.label == nil {
+				s.ErrorIs(err, unix.ENODATA)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tt.label, buf[:n])
 		})
 	}
 }

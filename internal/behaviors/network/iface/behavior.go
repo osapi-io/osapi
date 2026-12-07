@@ -193,8 +193,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "Name").
 		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "Name"),
 	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
-		Limited("The network writes use netplan, which only the Debian family has. "+
-			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Configure a network interface").
 		Explain("Writes a netplan file of the interface's own, such as "+
@@ -265,8 +264,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"from 15s to 10m"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
-		Limited("The network writes use netplan, which only the Debian family has. "+
-			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Change the config osapi has of a network interface").
 		Explain("Writes the interface's netplan file over the one osapi has, as create "+
@@ -290,8 +288,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"from 15s to 10m"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		Limited("The network writes use netplan, which only the Debian family has. "+
-			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop the config osapi has of a network interface").
 		Explain("Removes the interface's netplan file and applies what is left. netplan "+
