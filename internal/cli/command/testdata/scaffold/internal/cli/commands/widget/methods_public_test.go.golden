@@ -34,7 +34,11 @@ type MethodsPublicTestSuite struct {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	got, err := widget.List(context.Background(), widget.Deps{}, widget.ListInput{})
+	got, err := widget.List(
+		context.Background(),
+		widget.Deps{},
+		widget.ListInput{},
+	)
 
 	s.Require().NoError(err)
 	s.Equal(1, got.Total)
@@ -59,7 +63,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := widget.Get(context.Background(), widget.Deps{}, widget.GetInput{Name: tc.item})
+			got, err := widget.Get(
+				context.Background(),
+				widget.Deps{},
+				widget.GetInput{Name: tc.item},
+			)
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
