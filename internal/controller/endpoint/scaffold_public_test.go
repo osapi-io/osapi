@@ -21,6 +21,7 @@ package endpoint_test
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,28 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 					s.Require().NoError(err, "no golden file; run with -update")
 					s.Equal(string(want), string(got), rel)
 				}
+			},
+		},
+		{
+			name: "each Go line fits in the 100 columns of golines, a tab as 4",
+			year: 2026,
+			validateFunc: func(root string, files []string) {
+				var long []string
+				for _, rel := range files {
+					got, err := os.ReadFile(filepath.Join(root, rel))
+					s.Require().NoError(err)
+					for i, line := range strings.Split(string(got), "\n") {
+						// golines leaves a comment and a struct tag as they are.
+						code := strings.TrimSpace(line)
+						if strings.HasPrefix(code, "//") || strings.Contains(code, "`") {
+							continue
+						}
+						if len(strings.ReplaceAll(line, "\t", "    ")) > 100 {
+							long = append(long, fmt.Sprintf("%s:%d", rel, i+1))
+						}
+					}
+				}
+				s.Empty(long)
 			},
 		},
 		{

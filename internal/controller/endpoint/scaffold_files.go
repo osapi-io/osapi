@@ -117,7 +117,9 @@ var scaffoldSources = func(
 }
 
 // renderGo renders f as the repository writes Go: goimports groups the
-// imports as the standard library, then other modules, then this one.
+// imports as the standard library, then other modules, then this one, as gci
+// requires. golines does not run here, so a template writes a call that can
+// be long over several lines; the line test of the scaffold checks it.
 func renderGo(
 	f *jen.File,
 ) ([]byte, error) {
@@ -338,7 +340,7 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 	f.Line()
 	f.Func().Params(jen.Id("s").Op("*").Id(suite)).Id("TestList").Params().Block(
 		jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("List")).
-			Call(bg.Clone(), q("Deps").Values(), q("ListInput").Values()),
+			Add(multiline("(", ")", bg.Clone(), q("Deps").Values(), q("ListInput").Values())),
 		jen.Line(),
 		jen.Id("s").Dot("Require").Call().Dot("NoError").Call(jen.Err()),
 		jen.Id("s").Dot("Equal").Call(jen.Lit(1), jen.Id("got").Dot("Total")),
@@ -363,9 +365,9 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 		jen.Line(),
 		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
 			jen.Id("s").Dot("Run").Call(jen.Id("tc").Dot("name"), jen.Func().Params().Block(
-				jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Get")).Call(
+				jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Get")).Add(multiline("(", ")",
 					bg.Clone(), q("Deps").Values(), q("GetInput").Values(
-						jen.Id("Name").Op(":").Id("tc").Dot("item"))),
+						jen.Id("Name").Op(":").Id("tc").Dot("item")))),
 				jen.Line(),
 				jen.If(jen.Id("tc").Dot("wantErr").Op("!=").Nil()).Block(
 					jen.Id("s").Dot("ErrorIs").Call(jen.Err(), jen.Id("tc").Dot("wantErr")),
