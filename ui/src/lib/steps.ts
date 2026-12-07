@@ -51,3 +51,17 @@ export function stepLabel(step: Step): string {
   }
   return `${step.behavior}.${step.method}`;
 }
+
+/**
+ * jobHosts are the hosts of a job: each host that answered or that has a
+ * state, by name. A job sent to _all or a label has a row for each host, so
+ * the job page never shows one of them as the host of the job. A job with no
+ * answer yet has the host that took it, when it has one.
+ */
+export function jobHosts(job: JobDetailResponse): string[] {
+  const hosts = new Set<string>();
+  for (const r of job.responses ?? []) hosts.add(r.hostname);
+  for (const st of job.agent_states ?? []) hosts.add(st.hostname);
+  if (hosts.size === 0 && job.hostname) hosts.add(job.hostname);
+  return [...hosts].sort();
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
-import { hostSteps, stepLabel, stepRows } from "@/lib/steps";
+import { hostSteps, jobHosts, stepLabel, stepRows } from "@/lib/steps";
 
 // A dns update on two hosts: web-01 changed netplan and its file, and
 // web-02 failed in managedfile. db-01 answered with no steps.
@@ -129,5 +129,26 @@ describe("stepRows", () => {
     for (const [step, want] of cases) {
       expect(stepLabel(step)).toBe(want);
     }
+  });
+});
+
+describe("jobHosts", () => {
+  test("a job sent to _all has each host that answered, not one", () => {
+    expect(
+      jobHosts({
+        target: "_all",
+        hostname: "web-02",
+        responses: [{ hostname: "web-02" }, { hostname: "db-01" }],
+        agent_states: [{ hostname: "web-01" }, { hostname: "web-02" }],
+      } as JobDetailResponse),
+    ).toEqual(["db-01", "web-01", "web-02"]);
+  });
+
+  test("a job with no answer yet has the host that took it", () => {
+    expect(jobHosts({ hostname: "web-01" })).toEqual(["web-01"]);
+  });
+
+  test("a job that no host took has no hosts", () => {
+    expect(jobHosts({})).toEqual([]);
   });
 });

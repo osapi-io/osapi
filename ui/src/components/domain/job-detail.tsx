@@ -7,7 +7,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { formatDuration, formatTime, summarize } from "@/lib/format";
-import { hostSteps } from "@/lib/steps";
+import { hostSteps, jobHosts } from "@/lib/steps";
 import { ChainSection } from "@/components/domain/step-tree";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { useStatus } from "@/hooks/use-status";
@@ -106,8 +106,8 @@ export function JobView({ job }: { job: JobDetailResponse }) {
                 {job.status}
               </Badge>,
             ],
-            ["Hostname", job.hostname],
             ["Target", job.target],
+            ["Hosts", jobHosts(job).join(", ")],
             ["Created", job.created && formatTime(job.created)],
             ["Updated", job.updated_at && formatTime(job.updated_at)],
             [
