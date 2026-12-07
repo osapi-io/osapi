@@ -167,7 +167,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			validateFunc: func(out installcmd.InstallOutput, err error) {
 				s.Require().NoError(err)
 				s.True(out.Changed)
-				s.Empty(out.UI, "an agent host has no UI")
+				s.Empty(out.UI)
 			},
 		},
 		{

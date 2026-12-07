@@ -86,8 +86,10 @@ type calls []string
 // updateRow, getRow and deleteRow are the rows of the tests of each method.
 type (
 	updateRow struct {
-		name         string
-		host         host
+		name string
+		host host
+		// readFile, when set, replaces the read of the NATS files.
+		readFile     func(context.Context, string, string) ([]byte, error)
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -305,7 +307,7 @@ func (s *InstallPublicTestSuite) TestInstall() {
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.True(r.Changed)
-				s.Empty(r.Restarted, "a service that just started does not start again")
+				s.Empty(r.Restarted)
 				s.has(got,
 					"group.create:osapi-nats", "user.create:osapi-nats",
 					"dir.set:/var/lib/osapi/nats/pki/tls",
@@ -603,9 +605,24 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		}
 	}
 
+	fails = append(fails, updateRow{
+		name: "when the credentials of NATS cannot be copied, it is the error",
+		host: host{files: natsReady},
+		readFile: func(context.Context, string, string) ([]byte, error) {
+			return nil, errBoom
+		},
+		in: install.UpdateInput{Components: []install.Component{install.Controller}, Binary: bin},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	})
+
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
 			defer install.SetWaitFor(0)()
+			if tc.readFile != nil {
+				defer install.SetReadFile(tc.readFile)()
+			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
 				tc.in)
@@ -636,8 +653,7 @@ func (s *InstallPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "service", Method: "start", Item: "agent", Changed: true,
 				})
-				s.NotContains([]string(*got), "file.deploy:"+install.BinarySum,
-					"a read writes nothing")
+				s.NotContains([]string(*got), "file.deploy:"+install.BinarySum)
 			},
 		},
 		{
@@ -718,7 +734,7 @@ func (s *InstallPublicTestSuite) TestDelete() {
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.True(r.Changed)
-				s.Equal("unit.remove:agent", (*got)[0], "the agent goes first")
+				s.Equal("unit.remove:agent", (*got)[0])
 				s.has(got,
 					"sysctl.delete:net.ipv4.ping_group_range",
 					"file.undeploy:"+install.AgentConfig, "dir.remove:/var/lib/osapi/agent",
@@ -787,16 +803,6 @@ func (s *InstallPublicTestSuite) TestDelete() {
 			tc.validateFunc(r, got, err)
 		})
 	}
-}
-
-func (s *InstallPublicTestSuite) TestCredentialsReadFails() {
-	defer install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
-		return nil, errBoom
-	})()
-	p, _ := s.provider(host{files: natsReady})
-	_, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
-		install.UpdateInput{Components: []install.Component{install.Controller}, Binary: bin})
-	s.ErrorIs(err, errBoom)
 }
 
 func (s *InstallPublicTestSuite) TestWait() {
