@@ -42,6 +42,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A SUSE host\" is run",
+			args: []string{"node", "package", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/package",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"An installed package\" is run",
 			args: []string{"node", "package", "get", "--target", "server1", "--name", "curl"},
 			want: commandtest.Request{
@@ -60,6 +69,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"An installed RPM on SUSE\" is run",
+			args: []string{"node", "package", "get", "--target", "server1", "--name", "curl"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/package/curl",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"Install a package\" is run",
 			args: []string{"node", "package", "create", "--target", "server1", "--name", "tree"},
 			want: commandtest.Request{
@@ -69,7 +87,43 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Install a package on SUSE\" is run",
+			args: []string{"node", "package", "create", "--target", "server1", "--name", "tree"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/package",
+				Body:   "{\"name\":\"tree\"}",
+			},
+		},
+		{
+			name: "when the example \"Install a package on the RHEL family\" is run",
+			args: []string{"node", "package", "create", "--target", "server1", "--name", "tree"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/package",
+				Body:   "{\"name\":\"tree\"}",
+			},
+		},
+		{
 			name: "when the example \"Remove a package\" is run",
+			args: []string{"node", "package", "delete", "--target", "server1", "--name", "tree"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/package/tree",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"Remove a package on SUSE\" is run",
+			args: []string{"node", "package", "delete", "--target", "server1", "--name", "tree"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/package/tree",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"Remove a package on the RHEL family\" is run",
 			args: []string{"node", "package", "delete", "--target", "server1", "--name", "tree"},
 			want: commandtest.Request{
 				Method: "DELETE",

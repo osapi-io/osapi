@@ -38,18 +38,6 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestWritesAreUnsupported covers the reader's writes, which no host calls:
-// install and remove run on the Debian family only.
-func (s *ReaderPublicTestSuite) TestWritesAreUnsupported() {
-	p, err := packages.ExportNewReader(host.Host{Platform: behavior.PlatformLinux})
-	s.Require().NoError(err)
-
-	_, err = p.Install(context.Background(), "curl", "")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Remove(context.Background(), "curl")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
 func (s *ReaderPublicTestSuite) TestList() {
 	tests := []struct {
 		name         string
@@ -68,7 +56,7 @@ func (s *ReaderPublicTestSuite) TestList() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := packages.ExportNewReader(host.Host{Platform: tc.platform})
+			p, err := packages.ExportNewDNF(host.Host{Platform: tc.platform})
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.List(context.Background()))
@@ -104,6 +92,49 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 	changed, err = p.Install(context.Background(), "tree", "2.1.1-2")
 	s.NoError(err)
 	s.False(changed, "the installed version does not")
+}
+
+// TestInstallAVersionByFamily: each package manager takes a version in its
+// own form: name=version for zypper, and name-version for dnf.
+func (s *ReaderPublicTestSuite) TestInstallAVersionByFamily() {
+	tests := []struct {
+		name     string
+		platform behavior.PlatformName
+		build    func(host.Host) (packages.Provider, error)
+		program  string
+		args     []string
+	}{
+		{
+			name:     "when the family is SUSE",
+			platform: behavior.PlatformSUSE,
+			build:    packages.ExportNewZypper,
+			program:  "zypper",
+			args:     []string{"--non-interactive", "install", "--", "tree=2.2.1-2.1"},
+		},
+		{
+			name:     "when the family is the RHEL family",
+			platform: "rhel",
+			build:    packages.ExportNewDNF,
+			program:  "dnf",
+			args:     []string{"-y", "install", "tree-2.2.1-2.fc42"},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
+			behaviortest.ReadsThroughRunCmd(exec)
+			exec.EXPECT().RunCmd(gomock.Any(), "rpm", gomock.Any()).
+				Return("tree\t2.2.1-1\taarch64\ttree\t100\n", nil).AnyTimes()
+			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), tc.program, tc.args).Return("", nil)
+			p, err := tc.build(host.Host{Platform: tc.platform, Exec: exec})
+			s.Require().NoError(err)
+
+			version := tc.args[len(tc.args)-1][len("tree")+1:]
+			changed, err := p.Install(context.Background(), "tree", version)
+			s.NoError(err)
+			s.True(changed)
+		})
+	}
 }
 
 func TestReaderPublicTestSuite(

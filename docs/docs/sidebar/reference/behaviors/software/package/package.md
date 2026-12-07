@@ -21,8 +21,8 @@ The packages installed on the host. `osapi dsl behavior get --name package` and
 | API             | yes                                |
 | CLI             | yes                                |
 | Next            | no                                 |
-| Platforms       | debian, linux                      |
-| Root            | apt-get                            |
+| Platforms       | debian, suse, linux                |
+| Root            | apt-get, zypper, dnf               |
 | Privileged      | none                               |
 | Root equivalent | yes                                |
 | Runs            | none                               |
@@ -58,7 +58,7 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.package.&lt;method&gt;                                                                                 |
-| Child spans     | exec apt-get, exec dpkg-query, exec rpm                                                                         |
+| Child spans     | exec apt-get, exec zypper, exec dnf, exec dpkg-query, exec rpm                                                  |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | name (get, create, delete)                                                                                      |
@@ -94,12 +94,13 @@ None. The method takes no input; its command needs only --target.
 | size         | integer | Its installed size in bytes                                       |
 | warnings     | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (2)
+### Examples (3)
 
 | EXAMPLE       | INPUT  | OUTPUT                                                                                                                                                    |
 | ------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A Debian host | (none) | \[architecture=amd64, description=command line tool for transferring data with URL syntax, manager=dpkg, name=curl, size=512000, version=8.5.0-2ubuntu10] |
 | A Fedora host | (none) | \[architecture=x86_64, description=A utility for getting files from remote servers, manager=rpm, name=curl, size=790000, version=8.6.0-7.fc40]            |
+| A SUSE host   | (none) | \[architecture=aarch64, description=A Tool for Transferring Data from URLs, manager=rpm, name=curl, size=450000, version=8.14.1-160000.9.1]               |
 
 ## Method get
 
@@ -134,27 +135,28 @@ None. The method takes no input; its command needs only --target.
 | size         | integer | Its installed size in bytes                                       |
 | warnings     | array   | The parts of the read that failed, when the host was read in part |
 
-### Examples (2)
+### Examples (3)
 
-| EXAMPLE              | INPUT     | OUTPUT                                                                                                                                                 |
-| -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| An installed package | name=curl | name=curl, version=8.5.0-2ubuntu10, architecture=amd64, manager=dpkg, description=command line tool for transferring data with URL syntax, size=512000 |
-| An installed RPM     | name=curl | name=curl, version=8.6.0-7.fc40, architecture=x86_64, manager=rpm                                                                                      |
+| EXAMPLE                  | INPUT     | OUTPUT                                                                                                                                                 |
+| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| An installed package     | name=curl | name=curl, version=8.5.0-2ubuntu10, architecture=amd64, manager=dpkg, description=command line tool for transferring data with URL syntax, size=512000 |
+| An installed RPM         | name=curl | name=curl, version=8.6.0-7.fc40, architecture=x86_64, manager=rpm                                                                                      |
+| An installed RPM on SUSE | name=curl | name=curl, version=8.14.1-160000.9.1, architecture=aarch64, manager=rpm                                                                                |
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                     |
-| Verb        | write                                                                                                                                                                                                                                                      |
-| Description | Install a package                                                                                                                                                                                                                                          |
-| Detail      | Installs the package with apt-get install, at the version when one is given. A package that is installed, at that version when one is given, does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | POST                                                                                                                                                                                                                                                       |
-| Route       | /api/node/&#123;hostname&#125;/package                                                                                                                                                                                                                     |
-| Permission  | package:write                                                                                                                                                                                                                                              |
-| Command     | [osapi client node package create](../../../../usage/cli/client/node/package/create.md)                                                                                                                                                                    |
-| Input type  | CreateInput                                                                                                                                                                                                                                                |
-| Output type | Result                                                                                                                                                                                                                                                     |
+|             |                                                                                                                                                                                                                                                                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                              |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                               |
+| Description | Install a package                                                                                                                                                                                                                                                                                                                                   |
+| Detail      | Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A package that is installed, at that version when one is given, does not change and reports changed: false. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                |
+| Route       | /api/node/&#123;hostname&#125;/package                                                                                                                                                                                                                                                                                                              |
+| Permission  | package:write                                                                                                                                                                                                                                                                                                                                       |
+| Command     | [osapi client node package create](../../../../usage/cli/client/node/package/create.md)                                                                                                                                                                                                                                                             |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                         |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                              |
 
 ### Input (2)
 
@@ -170,26 +172,28 @@ None. The method takes no input; its command needs only --target.
 | name    | string  | The package              |
 | changed | boolean | Whether the host changed |
 
-### Examples (1)
+### Examples (3)
 
-| EXAMPLE           | INPUT     | OUTPUT                  |
-| ----------------- | --------- | ----------------------- |
-| Install a package | name=tree | name=tree, changed=true |
+| EXAMPLE                              | INPUT     | OUTPUT                  |
+| ------------------------------------ | --------- | ----------------------- |
+| Install a package                    | name=tree | name=tree, changed=true |
+| Install a package on SUSE            | name=tree | name=tree, changed=true |
+| Install a package on the RHEL family | name=tree | name=tree, changed=true |
 
 ## Method delete
 
-|             |                                                                                                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | delete                                                                                                                                                                                 |
-| Verb        | write                                                                                                                                                                                  |
-| Description | Remove a package                                                                                                                                                                       |
-| Detail      | Removes the package with apt-get remove. A package that is not installed does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. |
-| HTTP        | DELETE                                                                                                                                                                                 |
-| Route       | /api/node/&#123;hostname&#125;/package/&#123;name&#125;                                                                                                                                |
-| Permission  | package:write                                                                                                                                                                          |
-| Command     | [osapi client node package delete](../../../../usage/cli/client/node/package/delete.md)                                                                                                |
-| Input type  | DeleteInput                                                                                                                                                                            |
-| Output type | Result                                                                                                                                                                                 |
+|             |                                                                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                                                          |
+| Verb        | write                                                                                                                                                                                                           |
+| Description | Remove a package                                                                                                                                                                                                |
+| Detail      | Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. |
+| HTTP        | DELETE                                                                                                                                                                                                          |
+| Route       | /api/node/&#123;hostname&#125;/package/&#123;name&#125;                                                                                                                                                         |
+| Permission  | package:write                                                                                                                                                                                                   |
+| Command     | [osapi client node package delete](../../../../usage/cli/client/node/package/delete.md)                                                                                                                         |
+| Input type  | DeleteInput                                                                                                                                                                                                     |
+| Output type | Result                                                                                                                                                                                                          |
 
 ### Input (1)
 
@@ -204,9 +208,11 @@ None. The method takes no input; its command needs only --target.
 | name    | string  | The package              |
 | changed | boolean | Whether the host changed |
 
-### Examples (2)
+### Examples (4)
 
-| EXAMPLE                         | INPUT     | OUTPUT                   |
-| ------------------------------- | --------- | ------------------------ |
-| Remove a package                | name=tree | name=tree, changed=true  |
-| A package that is not installed | name=tree | name=tree, changed=false |
+| EXAMPLE                             | INPUT     | OUTPUT                   |
+| ----------------------------------- | --------- | ------------------------ |
+| Remove a package                    | name=tree | name=tree, changed=true  |
+| Remove a package on SUSE            | name=tree | name=tree, changed=true  |
+| Remove a package on the RHEL family | name=tree | name=tree, changed=true  |
+| A package that is not installed     | name=tree | name=tree, changed=false |

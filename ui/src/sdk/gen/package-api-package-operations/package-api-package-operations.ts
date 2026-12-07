@@ -156,7 +156,7 @@ export const getPostNodePackageUrl = (hostname: string,) => {
 }
 
 /**
- * Installs the package with apt-get install, at the version when one is given. A package that is installed, at that version when one is given, does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.
+ * Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A package that is installed, at that version when one is given, does not change and reports changed: false.
  * @summary Install a package
  */
 export const postNodePackage = async (hostname: string,
@@ -226,7 +226,7 @@ export const getDeleteNodePackageUrl = (hostname: string,
 }
 
 /**
- * Removes the package with apt-get remove. A package that is not installed does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.
+ * Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false.
  * @summary Remove a package
  */
 export const deleteNodePackage = async (hostname: string,
