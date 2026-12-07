@@ -131,6 +131,7 @@ func refuse(
 		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "metric"},
 		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "metric"},
 		{"A name that is not an interface name", func(r *Route) { r.Name = "eth0;reboot" }, "name"},
+		{"A name that is the name of a DNS file", func(r *Route) { r.Name = "dns-osapi0" }, "(rule interface_name)"},
 		{"A rescue delay that is not a duration", func(r *Route) { r.RescueAfter = "soon" }, "rescue_after"},
 	} {
 		in := Route(v4)

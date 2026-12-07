@@ -180,6 +180,7 @@ The command fails in these cases:
 | A metric below 0                                     | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric -1`         | metric                         |
 | A metric over 4294967295                             | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric 4294967296` | metric                         |
 | A name that is not an interface name                 | `--name 'eth0;reboot' --destination 198.51.100.0/24 --via 192.0.2.1`              | name                           |
+| A name that is the name of a DNS file                | `--name dns-osapi0 --destination 198.51.100.0/24 --via 192.0.2.1`                 | (rule interface_name)          |
 | A rescue delay that is not a duration                | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --rescue-after soon` | rescue_after                   |
 
 ## Permission

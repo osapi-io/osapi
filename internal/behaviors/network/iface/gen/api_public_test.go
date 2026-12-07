@@ -918,6 +918,26 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is the name of a DNS file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/dns-osapi0",
+				Body:   `{"name":"dns-osapi0"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is the name of a routes file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0-routes",
+				Body:   `{"name":"osapi0-routes"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a type osapi does not know, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1298,6 +1318,26 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/eth0%3Breboot",
 				Body:   `{"name":"eth0;reboot"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is the name of a DNS file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/dns-osapi0",
+				Body:   `{"name":"dns-osapi0"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is the name of a routes file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0-routes",
+				Body:   `{"name":"osapi0-routes"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
