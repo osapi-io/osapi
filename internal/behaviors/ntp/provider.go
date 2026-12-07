@@ -22,6 +22,7 @@ package ntp
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -62,7 +63,15 @@ func newLinux(
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}
-	p := &linux{logger: h.Logger, exec: h.Exec, files: files, fs: h.FS, h: h}
+	p := &linux{
+		logger: h.Logger.With(
+			slog.String("subsystem", "provider.ntp"),
+		),
+		exec:  h.Exec,
+		files: files,
+		fs:    h.FS,
+		h:     h,
+	}
 	switch h.Platform {
 	case behavior.PlatformDebian:
 		p.file = debSourcesFile
