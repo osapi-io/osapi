@@ -33,8 +33,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/atomicfile/mocks"
 )
 
 type AtomicPublicTestSuite struct {
@@ -149,6 +151,75 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 				// The target is untouched, which is the point of the rename.
 				_, statErr := vfs.Stat(target)
 				s.Require().Error(statErr)
+			},
+		},
+		{
+			name: "the temp file cannot be synced",
+			setupFS: func() avfs.VFS {
+				return failfsFailing(avfs.FnFileSync)
+			},
+			content: []byte("listen 80\n"),
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.Require().Error(err)
+				s.Require().Contains(err.Error(), "sync temp file")
+				s.assertNoLeftovers(vfs)
+
+				_, statErr := vfs.Stat(target)
+				s.Require().Error(statErr)
+			},
+		},
+		{
+			name: "the directory cannot be opened to sync it",
+			setupFS: func() avfs.VFS {
+				return failfsWhen(func(fn avfs.FnVFS, fp *failfs.FailParam) bool {
+					return fn == avfs.FnOpenFile && fp.Path == "/etc/app"
+				})
+			},
+			content: []byte("listen 80\n"),
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().Error(err)
+				s.Require().Contains(err.Error(), `sync directory "/etc/app"`)
+			},
+		},
+		{
+			name: "the directory cannot be synced",
+			setupFS: func() avfs.VFS {
+				syncs := 0
+
+				return failfsWhen(func(fn avfs.FnVFS, _ *failfs.FailParam) bool {
+					if fn != avfs.FnFileSync {
+						return false
+					}
+					syncs++
+
+					return syncs == 2
+				})
+			},
+			content: []byte("listen 80\n"),
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().Error(err)
+				s.Require().Contains(err.Error(), `sync directory "/etc/app"`)
+			},
+		},
+		{
+			name: "a filesystem that syncs a directory itself does it",
+			setupFS: func() avfs.VFS {
+				return s.syncingFS(nil)
+			},
+			content: []byte("listen 80\n"),
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "a filesystem that syncs a directory itself fails",
+			setupFS: func() avfs.VFS {
+				return s.syncingFS(fmt.Errorf("injected"))
+			},
+			content: []byte("listen 80\n"),
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().Error(err)
+				s.Require().Contains(err.Error(), `sync directory "/etc/app": injected`)
 			},
 		},
 	}
@@ -431,6 +502,49 @@ func failfsFailing(
 		_ *failfs.FailParam,
 	) error {
 		if fn == failing {
+			return fmt.Errorf("injected %v error", fn)
+		}
+
+		return nil
+	})
+
+	return vfs
+}
+
+// syncingFS is a filesystem with /etc/app that syncs a directory itself, as
+// the guard of a privileged step does, and expects one sync of /etc/app,
+// which returns err.
+func (s *AtomicPublicTestSuite) syncingFS(
+	err error,
+) avfs.VFS {
+	vfs := memfs.New()
+	_ = vfs.MkdirAll("/etc/app", 0o755)
+	syncer := mocks.NewMockDirSyncer(gomock.NewController(s.T()))
+	syncer.EXPECT().SyncDir("/etc/app").Return(err)
+
+	return &rowFS{VFS: vfs, MockDirSyncer: syncer}
+}
+
+// rowFS is a filesystem that syncs a directory through its MockDirSyncer.
+type rowFS struct {
+	avfs.VFS
+	*mocks.MockDirSyncer
+}
+
+// failfsWhen returns a filesystem where an operation fails when fails says
+// so, and the rest behave normally.
+func failfsWhen(
+	fails func(avfs.FnVFS, *failfs.FailParam) bool,
+) avfs.VFS {
+	vfs := failfs.New(memfs.New())
+	_ = vfs.MkdirAll("/etc/app", 0o755)
+
+	_ = vfs.SetFailFunc(func(
+		_ avfs.VFSBase,
+		fn avfs.FnVFS,
+		fp *failfs.FailParam,
+	) error {
+		if fails(fn, fp) {
 			return fmt.Errorf("injected %v error", fn)
 		}
 

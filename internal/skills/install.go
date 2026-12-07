@@ -233,7 +233,9 @@ func writeFile(
 }
 
 // writeSection puts osapi's section in an instructions file: replacing the
-// one between the markers, or appending one when there is none.
+// one between the markers, or appending one when there is none. A file with
+// one marker, or with the end before the begin, is an error: appending to it
+// would add one more section on each run.
 func writeSection(
 	vfs avfs.VFS,
 	p string,
@@ -252,7 +254,12 @@ func writeSection(
 
 	var next string
 	switch {
-	case begin >= 0 && end > begin:
+	case (begin >= 0) != (end >= 0) || end < begin:
+		return "", fmt.Errorf(
+			"the osapi markers in %s are not a pair: fix them or remove them",
+			p,
+		)
+	case begin >= 0:
 		after := content[end+len(endMarker):]
 		after = strings.TrimPrefix(after, "\n")
 		next = content[:begin] + text + after

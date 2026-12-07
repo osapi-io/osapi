@@ -546,6 +546,56 @@ func (s *GuardPublicTestSuite) TestOpen() {
 	}
 }
 
+func (s *GuardPublicTestSuite) TestSyncDir() {
+	tests := []struct {
+		name    string
+		path    string
+		env     env
+		wantErr error
+	}{
+		{
+			name: "when it syncs a declared directory",
+			path: "/etc/app",
+		},
+		{
+			name:    "when the directory is not declared",
+			path:    "/etc/app/full",
+			wantErr: privileged.ErrNotDeclared,
+		},
+		{
+			name:    "when the directory is a link",
+			path:    "/etc/lnk",
+			wantErr: privileged.ErrLink,
+		},
+		{
+			name:    "when the open of the walk fails",
+			path:    "/etc/app",
+			env:     env{on: onHost, sys: sysErrs{root: errBoom}},
+			wantErr: errBoom,
+		},
+		{
+			name:    "when the directory cannot be opened",
+			path:    "/etc/app",
+			env:     env{on: onMem, fail: avfs.FnOpenFile},
+			wantErr: errBoom,
+		},
+		{
+			name:    "when the sync fails",
+			path:    "/etc/app",
+			env:     env{on: onMem, fail: avfs.FnFileSync},
+			wantErr: errBoom,
+		},
+	}
+
+	for _, tc := range tests {
+		s.each(tc.name, tc.env, func(g avfs.VFS, _ avfs.VFS, at func(string) string) {
+			syncer, ok := g.(interface{ SyncDir(string) error })
+			s.Require().True(ok)
+			s.done(syncer.SyncDir(at(tc.path)), tc.wantErr, false)
+		})
+	}
+}
+
 func (s *GuardPublicTestSuite) TestReadFile() {
 	tests := []struct {
 		name    string
