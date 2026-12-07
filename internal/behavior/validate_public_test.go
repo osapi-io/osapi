@@ -947,7 +947,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				}).
 					Describe("Get"),
 			),
-			wantRules: []string{behavior.RuleTag},
+			wantRules: []string{behavior.RuleTag, behavior.RuleTag},
 		},
 		{
 			name: "when an input field's telemetry tag is not attr",
