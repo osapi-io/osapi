@@ -365,7 +365,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"Set a server on the RHEL family\" is sent, the host's result is returned",
+			Name: "when the example \"Set a server on the RHEL family, whose stock config gets the confdir line\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/ntp",
@@ -382,7 +382,43 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"Set a server on the RHEL family\" is broadcast, every host's result is returned",
+			Name: "when the example \"Set a server on the RHEL family, whose stock config gets the confdir line\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/ntp",
+				Body:   `{"servers":["0.pool.ntp.org"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"ntp.create",
+				ntp.CreateInput{Servers: []string{"0.pool.ntp.org"}},
+				servertest.Completed("server1", `{"changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Set a server on the RHEL family, whose config reads /etc/chrony.d already\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/ntp",
+				Body:   `{"servers":["0.pool.ntp.org"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"ntp.create",
+				ntp.CreateInput{Servers: []string{"0.pool.ntp.org"}},
+				servertest.Completed("server1", `{"changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Set a server on the RHEL family, whose config reads /etc/chrony.d already\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/ntp",
@@ -1149,7 +1185,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"Remove the servers on the RHEL family\" is sent, the host's result is returned",
+			Name: "when the example \"Remove the servers on the RHEL family, and keep the confdir line\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/ntp",
@@ -1166,7 +1202,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"Remove the servers on the RHEL family\" is broadcast, every host's result is returned",
+			Name: "when the example \"Remove the servers on the RHEL family, and keep the confdir line\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/ntp",

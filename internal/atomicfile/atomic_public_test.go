@@ -319,6 +319,92 @@ func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {
 	})
 }
 
+func (s *AtomicPublicTestSuite) TestReplace() {
+	const target = "/etc/app/app.conf"
+
+	tests := []struct {
+		name         string
+		setupFS      func() avfs.VFS
+		validateFunc func(avfs.VFS, error)
+	}{
+		{
+			name: "when the file is there, it keeps its mode, owner and group",
+			setupFS: func() avfs.VFS {
+				vfs := memfs.New()
+				_ = vfs.MkdirAll("/etc/app", 0o755)
+				_ = vfs.WriteFile(target, []byte("listen 8080\n"), 0o640)
+				_ = vfs.Chown(target, 42, 43)
+
+				return vfs
+			},
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				content, readErr := vfs.ReadFile(target)
+				s.Require().NoError(readErr)
+				s.Equal("listen 80\n", string(content))
+				info, statErr := vfs.Stat(target)
+				s.Require().NoError(statErr)
+				s.Equal("-rw-r-----", info.Mode().Perm().String())
+				sys := vfs.ToSysStat(info)
+				s.Equal(42, sys.Uid())
+				s.Equal(43, sys.Gid())
+				s.assertNoLeftovers(vfs)
+			},
+		},
+		{
+			name: "when the file is not there",
+			setupFS: func() avfs.VFS {
+				vfs := memfs.New()
+				_ = vfs.MkdirAll("/etc/app", 0o755)
+
+				return vfs
+			},
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.ErrorContains(err, "stat")
+			},
+		},
+		{
+			name: "when the path is a directory",
+			setupFS: func() avfs.VFS {
+				vfs := memfs.New()
+				_ = vfs.MkdirAll(target, 0o755)
+
+				return vfs
+			},
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.ErrorContains(err, "is not a regular file")
+			},
+		},
+		{
+			name: "when the file cannot be opened to read its label",
+			setupFS: func() avfs.VFS {
+				return failingWith(avfs.FnOpenFile, target)
+			},
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.ErrorContains(err, "open")
+			},
+		},
+		{
+			name: "when the owner cannot be set",
+			setupFS: func() avfs.VFS {
+				return failingWith(avfs.FnFileChown, target)
+			},
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.ErrorContains(err, "set owner")
+				s.assertNoLeftovers(vfs)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			vfs := tt.setupFS()
+			err := atomicfile.Replace(context.Background(), vfs, target, []byte("listen 80\n"))
+			tt.validateFunc(vfs, err)
+		})
+	}
+}
+
 // assertNoLeftovers checks that a failed write left no temporary file behind.
 func (s *AtomicPublicTestSuite) assertNoLeftovers(
 	vfs avfs.VFS,
@@ -339,6 +425,31 @@ func failfsFailing(
 	vfs := failfs.New(memfs.New())
 	_ = vfs.MkdirAll("/etc/app", 0o755)
 
+	_ = vfs.SetFailFunc(func(
+		_ avfs.VFSBase,
+		fn avfs.FnVFS,
+		_ *failfs.FailParam,
+	) error {
+		if fn == failing {
+			return fmt.Errorf("injected %v error", fn)
+		}
+
+		return nil
+	})
+
+	return vfs
+}
+
+// failingWith is failfsFailing with a file at path, written before the
+// operation starts to fail.
+func failingWith(
+	failing avfs.FnVFS,
+	path string,
+) avfs.VFS {
+	base := memfs.New()
+	_ = base.MkdirAll("/etc/app", 0o755)
+	_ = base.WriteFile(path, []byte("x\n"), 0o644)
+	vfs := failfs.New(base)
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

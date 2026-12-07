@@ -20,9 +20,30 @@
 
 package ntp
 
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/behavior/host"
+)
+
 // The parsers and the builder, for the tests of linux.go.
 var (
 	ParseTracking = parseTracking
 	ParseSources  = parseSources
 	NewLinux      = newLinux
+)
+
+// Confdir is the confdir method of the provider on h, for the tests of a
+// host with no root broker.
+func Confdir(
+	ctx context.Context,
+	h host.Host,
+) (bool, error) {
+	return (&linux{fs: h.FS, h: h}).confdir(ctx)
+}
+
+// Constants of the config that the confdir step changes.
+const (
+	ChronyConf   = chronyConf
+	ConfdirLines = confdirLines
 )

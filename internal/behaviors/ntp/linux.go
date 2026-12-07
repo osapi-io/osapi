@@ -27,7 +27,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -66,9 +65,10 @@ type linux struct {
 	file string
 	// apply is the command that makes chrony use the file.
 	apply []string
-	// check is true when a write must first find a confdir directive
-	// that reads confDir.
+	// check is true when a write must first make chrony read confDir.
 	check bool
+	// h is the host, whose root broker adds the confdir line.
+	h host.Host
 }
 
 // Get reads chronyc tracking and chronyc sources.
@@ -138,8 +138,10 @@ func (d *linux) write(
 	op string,
 	servers []string,
 ) (bool, error) {
+	edited := false
 	if d.check {
-		if err := d.readsConfDir(); err != nil {
+		var err error
+		if edited, err = d.confdir(ctx); err != nil {
 			return false, fmt.Errorf("ntp %s: %w", op, err)
 		}
 	}
@@ -148,11 +150,12 @@ func (d *linux) write(
 	if err != nil {
 		return false, fmt.Errorf("ntp %s: %w", op, err)
 	}
-	if result.Changed {
+	changed := result.Changed || edited
+	if changed {
 		d.reload(ctx)
 	}
 
-	return result.Changed, nil
+	return changed, nil
 }
 
 // reload runs the command that makes chrony use the file. A failure is a
@@ -167,35 +170,44 @@ func (d *linux) reload(
 	}
 }
 
-// readsConfDir finds the confdir directive that reads confDir, in the
-// first config of chronyConfs that the host has. A stock config of the
-// RHEL family reads no directory, and osapi does not change the config of
-// the host: a person adds the directive.
-func (d *linux) readsConfDir() error {
+// confdir makes chrony read confDir: it adds the confdir line to
+// chronyConf, the config of the RHEL family, when the first config of
+// chronyConfs that the host has does not read confDir. It reports whether
+// it added the line. The stock config of openSUSE, in /usr/etc, reads
+// confDir already. osapi does not change a config under /usr, which a
+// package update replaces.
+func (d *linux) confdir(
+	ctx context.Context,
+) (bool, error) {
 	for _, conf := range chronyConfs {
 		data, err := d.fs.ReadFile(conf)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("read %s: %w", conf, err)
+			return false, fmt.Errorf("read %s: %w", conf, err)
 		}
-		for _, line := range strings.Split(string(data), "\n") {
-			fields := strings.Fields(line)
-			if len(fields) > 1 && fields[0] == "confdir" && slices.Contains(fields[1:], confDir) {
-				return nil
-			}
+		switch {
+		case readsConfDir(data):
+			return false, nil
+		case conf != chronyConf:
+			return false, fmt.Errorf(
+				"%s does not read %s, and osapi does not change a config under /usr",
+				conf,
+				confDir,
+			)
 		}
+		if d.h.Escalator == nil {
+			out, err := ConfdirStep(ctx, d.h, struct{}{})
 
-		return fmt.Errorf(
-			"%s does not read %s: add the line \"confdir %s\" to it",
-			conf,
-			confDir,
-			confDir,
-		)
+			return out.Changed, err
+		}
+		out, err := host.Escalate[StepResult](ctx, d.h, Behavior.Name, "confdir", struct{}{})
+
+		return out.Changed, err
 	}
 
-	return fmt.Errorf("the host has no chrony config: %w", behavior.ErrNotInstalled)
+	return false, fmt.Errorf("the host has no chrony config: %w", behavior.ErrNotInstalled)
 }
 
 // content is the sources file for servers.

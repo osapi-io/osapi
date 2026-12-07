@@ -74,10 +74,15 @@ var (
 		behavior.OnPlatform(behavior.PlatformSUSE),
 		behavior.Exists("/usr/etc/chrony.conf", confdir),
 	}
-	// A person added the confdir directive to the config of a RHEL host.
+	// A RHEL host whose config reads confDir already.
 	onRHEL = []behavior.HostOption{
 		behavior.OnPlatform(behavior.PlatformLinux),
-		behavior.Exists("/etc/chrony.conf", stockRHEL+confdir),
+		behavior.Exists(chronyConf, stockRHEL+confdir),
+	}
+	// A RHEL host with the stock config, which reads no directory.
+	onStockRHEL = []behavior.HostOption{
+		behavior.OnPlatform(behavior.PlatformLinux),
+		behavior.Exists(chronyConf, stockRHEL),
 	}
 )
 
@@ -113,7 +118,9 @@ var Behavior = behavior.Register(behavior.Define(
 	// the RHEL family, chrony reads confDir at its start only.
 	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "restart", "chronyd"),
 	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "restart", "chronyd"),
-	behavior.Writes(debSourcesFile, confFile),
+	behavior.Writes(debSourcesFile, confFile, chronyConf),
+	// Root adds the confdir line to the config of the RHEL family.
+	confdirStep(),
 	// Root writes the file of the servers, through these steps.
 	behavior.Options(managedfile.Steps(false, debSourcesFile, confFile)...),
 	behavior.Validator("ntp_server", serverRE.MatchString,
@@ -148,11 +155,12 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Writes a server line for each server. On the Debian family, it writes "+
 			debSourcesFile+" and reloads the sources with chronyc reload sources. On SUSE "+
 			"and the RHEL family, it writes "+confFile+" and restarts chronyd, because "+
-			"chrony reads that directory only at its start. The config of chrony must "+
-			"have the line confdir "+confDir+": the stock config of openSUSE has it, and "+
-			"the stock config of the RHEL family does not. Without it, the write fails "+
-			"and names the line to add. A file that has the same servers does not "+
-			"change, and reports changed: false.").
+			"chrony reads that directory only at its start. The stock config of openSUSE "+
+			"reads "+confDir+". The stock config of the RHEL family does not, so the write "+
+			"adds the line confdir "+confDir+" to "+chronyConf+" one time. The config "+
+			"keeps its mode, its owner and its SELinux label, and the line stays after a "+
+			"delete. A file that has the same servers does not change, and reports "+
+			"changed: false.").
 		Example("Set two servers", CreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}},
 			Result{Changed: true},
 			onDebian,
@@ -168,10 +176,22 @@ var Behavior = behavior.Register(behavior.Define(
 				ntpReadBack,
 			)...,
 		).
-		Example("Set a server on the RHEL family", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+		Example("Set a server on the RHEL family, whose stock config gets the confdir line",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			Result{Changed: true},
+			append(onStockRHEL,
+				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
+		Example("Set a server on the RHEL family, whose config reads "+confDir+" already",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}},
 			Result{Changed: true},
 			append(onRHEL,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Wrote(chronyConf, stockRHEL+confdir),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -182,11 +202,11 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 			ntpReadBack,
 		).
-		Fails("A stock config of the RHEL family, which reads no directory",
+		Fails("A config of SUSE in /usr that reads no directory",
 			CreateInput{Servers: []string{"0.pool.ntp.org"}},
-			`/etc/chrony.conf does not read /etc/chrony.d: add the line "confdir /etc/chrony.d" to it`,
-			behavior.OnPlatform(behavior.PlatformLinux),
-			behavior.Exists("/etc/chrony.conf", stockRHEL)).
+			"/usr/etc/chrony.conf does not read /etc/chrony.d, and osapi does not change a config under /usr",
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Exists("/usr/etc/chrony.conf", "pool 2.opensuse.pool.ntp.org iburst\n")).
 		Fails("A host with no chrony config", CreateInput{Servers: []string{"0.pool.ntp.org"}},
 			"the host has no chrony config", behavior.OnPlatform(behavior.PlatformLinux)).
 		Fails("A chrony config that the agent cannot read",
@@ -264,10 +284,12 @@ var Behavior = behavior.Register(behavior.Define(
 				ntpReadBack,
 			)...,
 		).
-		Example("Remove the servers on the RHEL family", DeleteInput{}, Result{Changed: true},
-			append(onRHEL,
+		Example("Remove the servers on the RHEL family, and keep the confdir line",
+			DeleteInput{}, Result{Changed: true},
+			append(onStockRHEL,
 				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 				behavior.Removed(confFile),
+				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,

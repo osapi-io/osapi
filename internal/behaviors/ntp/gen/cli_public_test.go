@@ -60,7 +60,16 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"Set a server on the RHEL family\" is run",
+			name: "when the example \"Set a server on the RHEL family, whose stock config gets the confdir line\" is run",
+			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"0.pool.ntp.org\"]}",
+			},
+		},
+		{
+			name: "when the example \"Set a server on the RHEL family, whose config reads /etc/chrony.d already\" is run",
 			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
 			want: commandtest.Request{
 				Method: "POST",
@@ -132,7 +141,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"Remove the servers on the RHEL family\" is run",
+			name: "when the example \"Remove the servers on the RHEL family, and keep the confdir line\" is run",
 			args: []string{"node", "ntp", "delete", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "DELETE",

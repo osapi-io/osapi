@@ -32,7 +32,14 @@ The behaviors that ntp calls, and each call that its examples make.
 | ntp create            | servers=\[0.pool.ntp.org]                                              | changed=true                                   |
 | └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony.d/osapi-ntp… | changed=true path=/etc/chrony.d/osapi-ntp.conf |
 
-## Set a server on the RHEL family (create)
+## Set a server on the RHEL family, whose stock config gets the confdir line (create)
+
+| CALL                  | SENDS                                                                  | GETS                                           |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| ntp create            | servers=\[0.pool.ntp.org]                                              | changed=true                                   |
+| └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony.d/osapi-ntp… | changed=true path=/etc/chrony.d/osapi-ntp.conf |
+
+## Set a server on the RHEL family, whose config reads /etc/chrony.d already (create)
 
 | CALL                  | SENDS                                                                  | GETS                                           |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
@@ -92,7 +99,7 @@ The behaviors that ntp calls, and each call that its examples make.
 | ntp delete            |                                   | changed=true                                   |
 | └─ managedfile delete | path=/etc/chrony.d/osapi-ntp.conf | changed=true path=/etc/chrony.d/osapi-ntp.conf |
 
-## Remove the servers on the RHEL family (delete)
+## Remove the servers on the RHEL family, and keep the confdir line (delete)
 
 | CALL                  | SENDS                             | GETS                                           |
 | --------------------- | --------------------------------- | ---------------------------------------------- |

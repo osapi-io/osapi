@@ -83,9 +83,9 @@ Skipped and failed hosts appear with their error in the output.
 | RHEL      | Full    |
 | SUSE      | Full    |
 
-In a container, power operations return `status: skipped`. They do not fail. Refer to
-[Platform Detection](../../sdk/library/platform-detection.md) for how osapi
-finds the OS family.
+In a container, power operations return `status: skipped`. They do not fail.
+Refer to [Platform Detection](../../sdk/library/platform-detection.md) for how
+osapi finds the OS family.
 
 ## Permissions
 

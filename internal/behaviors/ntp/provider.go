@@ -46,7 +46,7 @@ type Provider interface {
 // newLinux is the provider of each Linux family. It writes through the
 // managedfile building block, to the file of the host's family: the
 // Debian family reads a directory of sources, and SUSE and the RHEL family
-// read a confdir when their config has the directive.
+// read a confdir, which osapi adds to the config of the RHEL family.
 func newLinux(
 	h host.Host,
 ) (Provider, error) {
@@ -62,7 +62,7 @@ func newLinux(
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}
-	p := &linux{logger: h.Logger, exec: h.Exec, files: files, fs: h.FS}
+	p := &linux{logger: h.Logger, exec: h.Exec, files: files, fs: h.FS, h: h}
 	switch h.Platform {
 	case behavior.PlatformDebian:
 		p.file = debSourcesFile

@@ -11,8 +11,7 @@ The [user behavior](../../reference/behaviors/security/user/user.md) and the
 local user database through gohai on each platform: `/etc/passwd`, `/etc/shadow`
 and `/etc/group`. They change it on each Linux family that osapi supports, with
 `useradd`, `usermod`, `userdel`, `chpasswd`, `groupadd`, `gpasswd` and
-`groupdel`. All operations run on the agent and use
-the job system.
+`groupdel`. All operations run on the agent and use the job system.
 
 Each change runs as root, in a privileged step of the root broker. The step
 builds the command line from the typed input and checks it again as root. It
@@ -50,8 +49,8 @@ and the agent have only the hash, never the password.
 
 The [SSH key behavior](../../reference/behaviors/security/user/sshkey/sshkey.md)
 manages the `~/.ssh/authorized_keys` file of a user. Its commands are under
-`osapi client node user sshkey`. It reads the keys through gohai, and it
-changes them, on each Linux family that osapi supports.
+`osapi client node user sshkey`. It reads the keys through gohai, and it changes
+them, on each Linux family that osapi supports.
 
 - **List**: list each authorized key, with its type, its SHA256 fingerprint, its
   comment and its options

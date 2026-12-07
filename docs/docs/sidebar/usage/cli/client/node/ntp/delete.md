@@ -19,7 +19,7 @@ osapi client node ntp delete --target web-01
 # Remove the servers on SUSE
 osapi client node ntp delete --target web-01
 
-# Remove the servers on the RHEL family
+# Remove the servers on the RHEL family, and keep the confdir line
 osapi client node ntp delete --target web-01
 
 # When osapi set no servers
@@ -110,7 +110,7 @@ With `--json`, the API's response:
 }
 ```
 
-Remove the servers on the RHEL family, on one host:
+Remove the servers on the RHEL family, and keep the confdir line, on one host:
 
 ```ansi
 $ osapi client node ntp delete --target web-01
@@ -194,11 +194,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                               | On the host                                                                      |
-| ------------------------------------- | -------------------------------------------------------------------------------- |
-| Remove the servers                    | removes `/etc/chrony/sources.d/osapi-ntp.sources`; runs `chronyc reload sources` |
-| Remove the servers on SUSE            | removes `/etc/chrony.d/osapi-ntp.conf`; runs `systemctl restart chronyd`         |
-| Remove the servers on the RHEL family | removes `/etc/chrony.d/osapi-ntp.conf`; runs `systemctl restart chronyd`         |
+| Example                                                          | On the host                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Remove the servers                                               | removes `/etc/chrony/sources.d/osapi-ntp.sources`; runs `chronyc reload sources`                                                                                                                                                                  |
+| Remove the servers on SUSE                                       | removes `/etc/chrony.d/osapi-ntp.conf`; runs `systemctl restart chronyd`                                                                                                                                                                          |
+| Remove the servers on the RHEL family, and keep the confdir line | removes `/etc/chrony.d/osapi-ntp.conf`; writes `/etc/chrony.conf`: `pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\n# osapi: read the servers of osapi in /etc/chrony.d.\nconfdir /etc/chrony.d`; runs `systemctl restart chronyd` |
 
 ## Permission
 

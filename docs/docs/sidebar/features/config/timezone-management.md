@@ -1,7 +1,6 @@
 # Timezone management
 
-osapi reads and sets the system timezone of each Linux host.
-It is the
+osapi reads and sets the system timezone of each Linux host. It is the
 [timezone behavior](../../reference/behaviors/config/timezone/timezone.md). The
 update is idempotent. If the host already has the timezone, the agent changes
 nothing and returns `changed: false`.
@@ -20,8 +19,8 @@ from UTC now, such as `-05:00`.
 Runs `timedatectl show -p Timezone --value` to read the current timezone. If it
 is the requested value, the update returns `changed: false`. Otherwise it runs
 `timedatectl set-timezone <timezone>` and returns `changed: true`. The update
-runs on each Linux family that osapi supports. The name must
-be an IANA name, such as `UTC` or `America/Argentina/Buenos_Aires`.
+runs on each Linux family that osapi supports. The name must be an IANA name,
+such as `UTC` or `America/Argentina/Buenos_Aires`.
 
 ## Permissions and platforms
 
