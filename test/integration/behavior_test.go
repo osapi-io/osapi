@@ -303,7 +303,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 							continue
 						}
 						on, before := methodFor(b, g.Input)
-						s.Require().NotNil(before, "no method takes %T", g.Input)
+						s.Require().NotNil(before)
 						s.results(commandLine(on, before, g.Input))
 					}
 

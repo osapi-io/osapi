@@ -140,7 +140,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 					}
 					for _, g := range calls {
 						on, before := methodFor(b, g.Input)
-						s.Require().NotNil(before, "no method takes %T", g.Input)
+						s.Require().NotNil(before)
 						if !on.RunsOnHost(before, s.platform()) {
 							s.T().Skipf("makes its item with %s %s, which does not run on %s: %s",
 								on.Name, before.Name, s.platform(), before.LimitReason)
@@ -157,7 +157,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 						s.store(ex.Given)
 						for _, g := range calls {
 							on, before := methodFor(b, g.Input)
-							s.Require().NotNil(before, "no method takes %T", g.Input)
+							s.Require().NotNil(before)
 							s.results(commandLine(on, before, g.Input))
 						}
 					}
