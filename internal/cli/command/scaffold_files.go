@@ -28,6 +28,8 @@ import (
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
+
+	"github.com/osapi-io/osapi/internal/cli/reference"
 )
 
 const (
@@ -90,7 +92,7 @@ func (sc groupScaffold) pkg() string {
 func (sc groupScaffold) typeName(
 	suffix string,
 ) string {
-	return strings.ToUpper(sc.name[:1]) + sc.name[1:] + suffix
+	return reference.Capitalize(sc.name) + suffix
 }
 
 // scaffoldSources builds the files of a new group; a test swaps it.
