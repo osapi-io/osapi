@@ -478,9 +478,9 @@ func (c *Client) applyRegistrationTrust(
 }
 
 // FollowHostnames renames the record of each machine whose registration,
-// signed by the machine's key, has a new hostname, until ctx ends. It
-// refuses a name that another admitted machine that is online holds, which
-// is the claim that the pin refuses (GHSA-j73r). The machine ID and the key
+// signed by the machine's key, has a new hostname, until ctx ends. The
+// store refuses a name that another admitted machine holds, online or
+// offline, which is the claim that the pin refuses (GHSA-j73r). The machine ID and the key
 // are the identity; the hostname follows them. The watch replays each
 // registration at its start, so a rename while the controller was down
 // follows too. A job client with no store follows nothing.
@@ -536,25 +536,27 @@ func (c *Client) followRegistration(
 }
 
 // followHostname renames the record of reg's machine to reg's hostname,
-// which its key signed. It refuses a name that another admitted machine
-// that is online holds: an agent may not take another host's target.
+// which its key signed. The store reads each admitted record, and refuses
+// a name that another admitted machine holds, also when that machine is
+// offline: an agent may not take another host's target.
 func (c *Client) followHostname(
 	ctx context.Context,
 	reg *job.AgentRegistration,
 	was string,
 ) {
-	if holder := c.hostnameHolder(ctx, reg.Hostname, reg.MachineID); holder != "" {
+	err := c.agentKeyStore.RenameAgentKey(ctx, reg.MachineID, reg.Hostname)
+	if errors.Is(err, ErrHostnameHeld) {
 		c.logger.WarnContext(
 			ctx, "registration claims the hostname of another admitted machine",
 			slog.String("machine_id", reg.MachineID),
 			slog.String("enrolled_as", was),
 			slog.String("claimed", reg.Hostname),
-			slog.String("held_by", holder),
+			slog.String("error", err.Error()),
 		)
 
 		return
 	}
-	if err := c.agentKeyStore.RenameAgentKey(ctx, reg.MachineID, reg.Hostname); err != nil {
+	if err != nil {
 		c.logger.WarnContext(ctx, "record the new hostname of an agent",
 			slog.String("machine_id", reg.MachineID),
 			slog.String("hostname", reg.Hostname),
@@ -583,38 +585,6 @@ func (c *Client) followHostname(
 			)
 		}
 	}
-}
-
-// hostnameHolder is the machine ID of another machine that is online, in the
-// registry, with hostname, and whose admitted record has it too; or "".
-func (c *Client) hostnameHolder(
-	ctx context.Context,
-	hostname string,
-	machineID string,
-) string {
-	keys, err := c.natsClient.KVKeys(ctx, c.registryBucket)
-	if err != nil {
-		// The registry cannot be read: assume the name is held, so that a
-		// claim is not taken on a guess.
-		return "unknown"
-	}
-	for _, key := range keys {
-		entry, err := c.natsClient.KVGet(ctx, c.registryBucket, key)
-		if err != nil {
-			continue
-		}
-		var other job.AgentRegistration
-		if json.Unmarshal(entry.Value(), &other) != nil ||
-			other.MachineID == machineID || other.Hostname != hostname {
-			continue
-		}
-		if rec, err := c.agentKeyStore.LookupAgentKey(ctx, other.MachineID); err == nil &&
-			rec.Hostname == hostname {
-			return other.MachineID
-		}
-	}
-
-	return ""
 }
 
 // invalidKeyChars is each character that a NATS key token cannot hold.

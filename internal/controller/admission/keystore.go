@@ -231,7 +231,11 @@ func (w *Watcher) refuseHeldHostname(
 			return fmt.Errorf("read admitted machine %s: %w", other, err)
 		}
 		if r.Hostname == hostname {
-			return fmt.Errorf("%w: %s is the hostname of %s", ErrHostnameHeld, hostname, other)
+			return fmt.Errorf(
+				"%w: %s is the hostname of %s; to give the name to this machine, "+
+					"delete that one first: osapi client admission delete --machine-id %s",
+				ErrHostnameHeld, hostname, other, other,
+			)
 		}
 	}
 
