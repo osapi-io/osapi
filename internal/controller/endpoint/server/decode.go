@@ -22,8 +22,10 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"reflect"
 	"regexp"
 	"strings"
@@ -150,13 +152,19 @@ func Form(
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		if f.Type == reflect.TypeFor[[]byte]() {
 			file, _, err := req.FormFile(name)
-			if err != nil {
+			if errors.Is(err, http.ErrMissingFile) {
 				continue
 			}
+			if err != nil {
+				return fmt.Sprintf("open the file %s: %s", name, err), false
+			}
 			// ParseMultipartForm stored the part whole, in memory or in a
-			// temporary file, so it reads to its end.
-			data, _ := io.ReadAll(file)
+			// temporary file, so it reads to its end, or the read failed.
+			data, err := io.ReadAll(file)
 			_ = file.Close()
+			if err != nil {
+				return fmt.Sprintf("read the file %s: %s", name, err), false
+			}
 			v.Field(i).SetBytes(data)
 
 			continue
