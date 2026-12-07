@@ -109,7 +109,7 @@ func SetSigningKeyFSFn(
 // ResetSigningKeyFSFn restores the os calls that read and write the signing
 // key.
 func ResetSigningKeyFSFn() {
-	readFile, writeFile, link = os.ReadFile, os.WriteFile, os.Link
+	readFile, writeFile, chmod, link = os.ReadFile, os.WriteFile, os.Chmod, os.Link
 }
 
 // SetSelfSignedFns replaces how a self-signed certificate and its key are

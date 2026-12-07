@@ -81,11 +81,12 @@ func EnsureSigningKey(
 	return nil
 }
 
-// readFile, writeFile and link are the os calls of readOrMakeSigningKey,
-// for a test to replace.
+// readFile, writeFile, chmod and link are the os calls of
+// readOrMakeSigningKey, for a test to replace.
 var (
 	readFile  = os.ReadFile
 	writeFile = os.WriteFile
+	chmod     = os.Chmod
 	link      = os.Link
 )
 
@@ -123,7 +124,7 @@ func readOrMakeSigningKey(
 	}
 	// The umask, such as UMask=0077 of the unit of the controller, takes
 	// bits off the mode of a new file: set the mode itself.
-	if err := os.Chmod(tmp, 0o640); err != nil {
+	if err := chmod(tmp, 0o640); err != nil {
 		return "", fmt.Errorf("write the signing key: %w", err)
 	}
 	if err := link(tmp, path); err != nil && !errors.Is(err, os.ErrExist) {
