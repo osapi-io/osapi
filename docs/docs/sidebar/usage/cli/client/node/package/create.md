@@ -4,9 +4,9 @@ Install a package.
 
 Installs the package, at the version when one is given: with apt-get install on
 the Debian family, zypper install on SUSE, and dnf install on Fedora and the
-RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A
-package that is installed, at that version when one is given, does not change
-and reports changed: false.
+RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a
+version below the installed one installs too. A package that is installed, at
+that version when one is given, does not change and reports changed: false.
 
 ```bash
 osapi client node package create [flags]
@@ -155,11 +155,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                              | On the host                                                  |
-| ------------------------------------ | ------------------------------------------------------------ |
-| Install a package                    | runs `apt-get install -y -o DPkg::Lock::Timeout=300 -- tree` |
-| Install a package on SUSE            | runs `zypper --non-interactive install -- tree`              |
-| Install a package on the RHEL family | runs `dnf -y install tree`                                   |
+| Example                              | On the host                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------- |
+| Install a package                    | runs `apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree` |
+| Install a package on SUSE            | runs `zypper --non-interactive install --oldpackage -- tree`                    |
+| Install a package on the RHEL family | runs `dnf -y install tree`                                                      |
 
 The command fails in these cases:
 

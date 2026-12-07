@@ -65,9 +65,10 @@ func (s *ReaderPublicTestSuite) TestList() {
 }
 
 // TestInstallAVersion: a version that is not the installed one installs,
-// and the installed one does not; the examples install the newest, which a
-// live runner can. Each package manager takes a version in its own form:
-// name=version for apt-get and zypper, and name-version for dnf.
+// also when it is lower, and the installed one does not; the examples
+// install the newest, which a live runner can. Each package manager takes a
+// version in its own form: name=version for apt-get and zypper, and
+// name-version for dnf.
 func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 	const (
 		dpkg = "tree\t2.1.1-2\tamd64\tinstalled\ttree\t100\n"
@@ -93,7 +94,22 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			version:     "2.1.1-3",
 			wantProgram: "apt-get",
 			wantArgs: []string{
-				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree=2.1.1-3",
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--allow-downgrades",
+				"--", "tree=2.1.1-3",
+			},
+			wantChanged: true,
+		},
+		{
+			name:        "when the version on the Debian family is below the installed one",
+			platform:    behavior.PlatformDebian,
+			build:       packages.ExportNewDebian,
+			query:       "dpkg-query",
+			installed:   dpkg,
+			version:     "2.1.1-1",
+			wantProgram: "apt-get",
+			wantArgs: []string{
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--allow-downgrades",
+				"--", "tree=2.1.1-1",
 			},
 			wantChanged: true,
 		},
@@ -113,7 +129,22 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			installed:   rpm,
 			version:     "2.2.1-2.1",
 			wantProgram: "zypper",
-			wantArgs:    []string{"--non-interactive", "install", "--", "tree=2.2.1-2.1"},
+			wantArgs: []string{
+				"--non-interactive", "install", "--oldpackage", "--", "tree=2.2.1-2.1",
+			},
+			wantChanged: true,
+		},
+		{
+			name:        "when the version on SUSE is below the installed one",
+			platform:    behavior.PlatformSUSE,
+			build:       packages.ExportNewZypper,
+			query:       "rpm",
+			installed:   rpm,
+			version:     "2.2.0-1.1",
+			wantProgram: "zypper",
+			wantArgs: []string{
+				"--non-interactive", "install", "--oldpackage", "--", "tree=2.2.0-1.1",
+			},
 			wantChanged: true,
 		},
 		{
