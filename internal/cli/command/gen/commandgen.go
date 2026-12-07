@@ -31,6 +31,8 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/dave/jennifer/jen"
 
@@ -110,7 +112,7 @@ func Commands(
 					jen.List(jen.Id(local), jen.Id("ok")).Op(":=").
 						Qual(commandPath, "ReadFile").Call(jen.Id(path)),
 					jen.If(jen.Op("!").Id("ok")).Block(ret(isLocal)))
-				help = "Path to the local file with " + strings.ToLower(help[:1]) + help[1:]
+				help = "Path to the local file with " + lowerRune(help)
 			}
 			// A secret is a reference, or - for standard input: Secret and
 			// Secrets refuse a literal value, which the shell history keeps.
@@ -357,7 +359,9 @@ func validates(
 func upperFirst(
 	s string,
 ) string {
-	return strings.ToUpper(s[:1]) + s[1:]
+	r, n := utf8.DecodeRuneInString(s)
+
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 func lowerFirst(
@@ -368,7 +372,17 @@ func lowerFirst(
 		return strings.ToLower(s)
 	}
 
-	return strings.ToLower(s[:1]) + s[1:]
+	return lowerRune(s)
+}
+
+// lowerRune is s with its first letter in lower case. It works on the rune,
+// not the byte, so a first letter such as É stays whole.
+func lowerRune(
+	s string,
+) string {
+	r, n := utf8.DecodeRuneInString(s)
+
+	return string(unicode.ToLower(r)) + s[n:]
 }
 
 // oneOf is the values that a field may have, as the spec's enum has them,
