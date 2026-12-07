@@ -59,7 +59,10 @@ func Install(
 	}
 	if in.DryRun {
 		r, err := behavior.Call(ctx, install.Behavior, install.Get, p,
-			install.GetInput{Components: components, Binary: bin, URL: in.URL})
+			install.GetInput{
+				Components: components, Binary: bin, Privileged: in.Privileged,
+				Restart: in.Restart, URL: in.URL,
+			})
 
 		return output(r, nil), err
 	}
