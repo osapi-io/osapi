@@ -694,11 +694,15 @@ func describe(
 }
 
 // fieldPath is the path of the field of fe by the JSON names of its fields,
-// such as body.object_name, and the struct type that holds the field. It
-// walks the StructNamespace of fe in root: each name of it is a field of the
-// type before it, because the validator made it from root. A field with no
-// JSON name keeps its Go name. Other users of the validator, such as the
-// config, keep the Go names, so the names are not the validator's.
+// such as body.object_name, and the struct type that holds the field. It walks
+// the StructNamespace of fe in root: each name of it is a field of the type
+// before it, because the validator made it from root. A field with no JSON name
+// keeps its Go name, and an embedded struct with none adds no name, as JSON
+// flattens it. An embedded type that is not a struct keeps its name, as in
+// JSON. Where the walk meets a type that is not a struct, such as an any that
+// holds one, the rest of the path keeps the names of the validator, and the
+// holder is nil. Other users of the validator, such as the config, keep the Go
+// names, so the names are not the validator's.
 func fieldPath(
 	root reflect.Type,
 	fe validator.FieldError,
@@ -706,7 +710,7 @@ func fieldPath(
 	if root == nil {
 		return "", nil
 	}
-	segments := strings.Split(fe.StructNamespace(), ".")[1:]
+	segments := splitNamespace(fe.StructNamespace())[1:]
 	parts := make([]string, 0, len(segments))
 	t := deref(root)
 	var parent reflect.Type
@@ -715,17 +719,59 @@ func fieldPath(
 		if index != "" {
 			index = "[" + index
 		}
-		f, _ := t.FieldByName(name)
+		f, ok := reflect.StructField{}, false
+		if t != nil && t.Kind() == reflect.Struct {
+			f, ok = t.FieldByName(name)
+		}
+		if !ok {
+			parts = append(parts, seg)
+			t, parent = nil, nil
+
+			continue
+		}
 		parent = t
-		parts = append(parts, siblingName(t, name)+index)
 		t = deref(f.Type)
+		if f.Anonymous && jsonName(f) == "" && t.Kind() == reflect.Struct {
+			continue
+		}
+		parts = append(parts, siblingName(parent, name)+index)
 		// Each index, such as [0] or [key], is one step into an item.
-		for range strings.Count(seg, "[") {
-			t = deref(t.Elem())
+		for range strings.Count(index, "[") {
+			switch t.Kind() {
+			case reflect.Array, reflect.Slice, reflect.Map:
+				t = deref(t.Elem())
+			default:
+				t = nil
+			}
+			if t == nil {
+				break
+			}
 		}
 	}
 
 	return strings.Join(parts, "."), parent
+}
+
+// splitNamespace splits a namespace of the validator at each dot that is
+// not in an index, so a map key such as [a.b] stays whole.
+func splitNamespace(
+	ns string,
+) []string {
+	var segments []string
+	depth, start := 0, 0
+	for i, r := range ns {
+		switch {
+		case r == '[':
+			depth++
+		case r == ']' && depth > 0:
+			depth--
+		case r == '.' && depth == 0:
+			segments = append(segments, ns[start:i])
+			start = i + 1
+		}
+	}
+
+	return append(segments, ns[start:])
 }
 
 // deref is t with each pointer taken off.

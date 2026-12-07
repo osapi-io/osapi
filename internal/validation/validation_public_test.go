@@ -125,6 +125,19 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 	type update struct {
 		Body *body `json:"body"`
 	}
+	type inner struct {
+		Port int `json:"port" validate:"min=1"`
+	}
+	type ZTags []string
+	type tagged struct {
+		ZTags `validate:"dive,min=2"`
+	}
+	type shapes struct {
+		inner
+		Labels map[string]item `json:"labels" validate:"dive"`
+		Extra  any             `json:"extra"`
+		List   any             `json:"list"   validate:"omitempty,dive"`
+	}
 
 	tests := []struct {
 		name         string
@@ -219,6 +232,49 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 						"body.Alt: give body.Alt or Plain, not both (rule excluded_with)",
 					errMsg,
 				)
+			},
+		},
+		{
+			name: "when a map key has a dot, the path keeps the key whole",
+			input: shapes{
+				inner:  inner{Port: 1},
+				Labels: map[string]item{"a.b": {Port: 0}},
+			},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("labels[a.b].port: is less than 1 (rule min)", errMsg)
+			},
+		},
+		{
+			name:  "when an any field holds a struct, the path keeps the names of the struct",
+			input: shapes{inner: inner{Port: 1}, Extra: item{Port: 0}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("extra.Port: is less than 1 (rule min)", errMsg)
+			},
+		},
+		{
+			name:  "when an any field holds a list, the path keeps the index and the names of its items",
+			input: shapes{inner: inner{Port: 1}, List: []item{{Port: 0}}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("list[0].Port: is less than 1 (rule min)", errMsg)
+			},
+		},
+		{
+			name:  "when an embedded type is not a struct, it keeps its name, as in JSON",
+			input: tagged{ZTags: ZTags{"a"}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("ZTags[0]: has fewer than 2 characters (rule min)", errMsg)
+			},
+		},
+		{
+			name:  "when a struct is embedded, its fields have no name of their own, as in JSON",
+			input: shapes{},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("port: is less than 1 (rule min)", errMsg)
 			},
 		},
 		{
