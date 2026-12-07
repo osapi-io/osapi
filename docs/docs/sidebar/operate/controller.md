@@ -62,7 +62,9 @@ that each agent reports at each heartbeat, each with its host.
 
 Install NATS, the controller and the agent of this host as services, as root,
 with one command. `--url` is where a person reaches the controller, and the
-install writes it as `controller.api.url` and `controller.ui.url`:
+install writes it as `controller.api.url` and `controller.ui.url`. An `https`
+URL also turns on `controller.api.tls.enabled`, and the controller makes a
+self-signed certificate that names the host of the URL:
 
 ```bash
 sudo osapi install --url https://ops.example.com

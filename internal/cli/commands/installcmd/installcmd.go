@@ -42,7 +42,8 @@ var Group = command.Register(command.Define(
 			"configs and the units of each component, then it starts them. With no\n"+
 			"flag but --url it installs NATS, the controller and the agent, and the\n"+
 			"agent joins the controller of this host with a join token of one use.\n"+
-			"--url is where a person reaches the controller: its API and its UI. With\n"+
+			"--url is where a person reaches the controller: its API and its UI. An\n"+
+			"https URL turns on TLS, with a certificate that names its host. With\n"+
 			"--agent it installs only the agent, with the join string of --join. It\n"+
 			"writes a config only when the host does not have it. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+

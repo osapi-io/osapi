@@ -96,7 +96,11 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Component{NATS}, Binary: "osapi",
 		}, "startswith").
 		Fails("A URL that is not one of HTTP", GetInput{
-			Components: []Component{Controller}, Binary: "/usr/local/bin/osapi", URL: "ops.example.com",
+			Components: []Component{
+				Controller,
+			},
+			Binary: "/usr/local/bin/osapi",
+			URL:    "ops.example.com",
 		}, "http_url"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Install osapi on the host").
@@ -124,7 +128,11 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Component{NATS}, Binary: "osapi",
 		}, "startswith").
 		Fails("A URL that is not one of HTTP", UpdateInput{
-			Components: []Component{Controller}, Binary: "/usr/local/bin/osapi", URL: "ops.example.com",
+			Components: []Component{
+				Controller,
+			},
+			Binary: "/usr/local/bin/osapi",
+			URL:    "ops.example.com",
 		}, "http_url").
 		Fails("A join string on two lines", UpdateInput{
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi", Join: "a\nb",

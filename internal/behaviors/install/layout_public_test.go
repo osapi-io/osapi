@@ -42,8 +42,17 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 			name: "when a URL is given, it is the URL of the API and of the UI",
 			url:  "https://ops.example.com",
 			validateFunc: func(got string) {
-				s.Contains(got, "api:\n        url: https://ops.example.com\n")
+				s.Contains(got, "url: https://ops.example.com\n")
+				s.Contains(got, "tls:\n            enabled: true\n")
 				s.Contains(got, "ui:\n        url: https://ops.example.com\n")
+			},
+		},
+		{
+			name: "when the URL is of http, TLS stays off",
+			url:  "http://ops.example.com",
+			validateFunc: func(got string) {
+				s.Contains(got, "ui:\n        url: http://ops.example.com\n")
+				s.NotContains(got, "tls:")
 			},
 		},
 		{

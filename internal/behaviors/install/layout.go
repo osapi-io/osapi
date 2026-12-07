@@ -22,6 +22,7 @@ package install
 
 import (
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -208,15 +209,21 @@ func natsConfig() fileItem {
 }
 
 // controllerConfig is the config of the controller: its key directory, the
-// URL where a person reaches its API and its UI, and with the credentials of
-// NATS, the paths of each copy.
+// URL where a person reaches its API and its UI, TLS for an https URL, and
+// with the credentials of NATS, the paths of each copy.
 func controllerConfig(
 	creds bool,
 	url string,
 ) fileItem {
 	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
 	if url != "" {
-		controller["api"] = map[string]any{"url": url}
+		// An https URL turns on TLS: the controller makes its self-signed
+		// certificate with the host of the URL as a name.
+		api := map[string]any{"url": url}
+		if strings.HasPrefix(url, "https://") {
+			api["tls"] = map[string]any{"enabled": true}
+		}
+		controller["api"] = api
 		controller["ui"] = map[string]any{"url": url}
 	}
 	if creds {
