@@ -55,10 +55,10 @@ func (s *DebianPublicTestSuite) TestRefresh() {
 				s.Require().NoError(fs.WriteFile(release, []byte(tc.before), 0o644))
 			}
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "apt-get", []string{"update"}).
-				DoAndReturn(func(context.Context, string, []string) (string, error) {
+			exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "apt-get", []string{"update"}, "").
+				DoAndReturn(func(context.Context, string, []string, string) (string, string, int, error) {
 					// apt-get prints Get: on each run; only the file tells.
-					return "Get:1 http://archive.ubuntu.com/ubuntu noble InRelease\n",
+					return "Get:1 http://archive.ubuntu.com/ubuntu noble InRelease\n", "", 0,
 						fs.WriteFile(release, []byte(tc.after), 0o644)
 				})
 			p, err := updatepackages.ExportNewDebian(host.Host{Exec: exec, FS: fs})

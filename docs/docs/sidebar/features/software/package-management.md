@@ -48,6 +48,19 @@ names the package that the package manager installed and the requested name.
 dnf takes no `--` after its command. The name and the version cannot start with
 `-`, so dnf cannot read either as an option.
 
+### The lock of the package manager
+
+One package manager runs at a time on a host. apt-get waits up to 300 seconds
+for the lock of dpkg (`-o DPkg::Lock::Timeout=300`). zypper and dnf have no
+option that waits, so a write on SUSE, Fedora or RHEL fails at once when another
+process holds the lock, such as a timer that refreshes the index. The error
+names the package manager and says that it is busy: zypper exits 7, and dnf
+prints `Failed to obtain rpm transaction lock`. osapi does not retry, because
+the call of the API is synchronous: a wait longer than
+`controller.api.job_timeout` gives the caller a timeout while the install
+continues. Run the call again when the other process is done. This applies to
+install, remove and the refresh of the index.
+
 ### The package index
 
 The index is not a fact about the host. It is what the repositories have, so the
