@@ -7,7 +7,7 @@ import type { CatalogRole, Permission } from "@/sdk/gen/schemas";
 export type { Permission };
 
 // ---------------------------------------------------------------------------
-// Roles — named sets of permissions
+// Roles: named sets of permissions
 // ---------------------------------------------------------------------------
 
 export interface RoleDefinition {

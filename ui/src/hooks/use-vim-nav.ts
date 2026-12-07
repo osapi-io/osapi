@@ -42,14 +42,14 @@ export function useVimNav<T extends VimNavItem>({
       const tag = (e.target as HTMLElement).tagName;
       const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 
-      // Ctrl/Cmd+Enter to execute — works even in inputs
+      // Ctrl/Cmd+Enter executes, also in an input
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
         if (canExecute && !executing && onExecute) onExecute();
         return;
       }
 
-      // Escape in an input — blur and set focus to the containing item
+      // Escape in an input: blur, and set focus to the item that contains it
       if (inInput && e.key === "Escape") {
         const target = e.target as HTMLElement;
         target.blur();
@@ -74,14 +74,14 @@ export function useVimNav<T extends VimNavItem>({
         return;
       }
 
-      // Escape — clear focus
+      // Escape: clear the focus
       if (e.key === "Escape") {
         setFocusedId(null);
         lastKeyRef.current = null;
         return;
       }
 
-      // j/k — navigate items
+      // j/k: move between the items
       if ((e.key === "j" || e.key === "k") && items.length > 0) {
         e.preventDefault();
         const currentIdx = focusedId
@@ -104,7 +104,7 @@ export function useVimNav<T extends VimNavItem>({
         return;
       }
 
-      // dd — delete focused item
+      // dd: delete the focused item
       if (e.key === "d" && onDelete) {
         if (lastKeyRef.current === "d" && focusedId) {
           e.preventDefault();

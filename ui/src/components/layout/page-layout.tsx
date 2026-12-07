@@ -13,7 +13,7 @@ export function PageLayout({ children }: PageLayoutProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  // Global navigation commands — hide the one for the current page
+  // Global navigation commands. Hide the one for the current page.
   useCommands(
     [
       ...(pathname !== "/"

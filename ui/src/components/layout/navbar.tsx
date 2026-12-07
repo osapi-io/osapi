@@ -116,7 +116,7 @@ export function Navbar() {
           );
         })}
 
-        {/* Admin dropdown — visible based on effective role */}
+        {/* Admin dropdown: visible based on the effective role */}
         {showAdmin && (
           <div className="relative" ref={adminRef}>
             <button
