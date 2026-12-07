@@ -91,7 +91,12 @@ func (h *Health) refreshMetricsCache(
 ) {
 	resp := api.StatusResponse{}
 
-	h.populateMetrics(ctx, &resp)
+	// A registry read that failed is not cached: the request that comes
+	// next reads the bucket again, and the cache keeps the last full read
+	// until then.
+	if !h.populateMetrics(ctx, &resp) {
+		return
+	}
 
 	h.metricsCacheMu.Lock()
 	h.metricsCache = &cachedMetrics{

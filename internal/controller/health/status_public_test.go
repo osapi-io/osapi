@@ -652,13 +652,25 @@ func (s *HealthStatusGetPublicTestSuite) TestReady() {
 }
 
 func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
+	webEntry := health.ComponentEntry{
+		Type:     "agent",
+		Hostname: "web-01",
+		Status:   "Ready",
+		SubComponents: map[string]health.SubComponentInfo{
+			"agent.heartbeat": {Status: "ok"},
+		},
+	}
 	tests := []struct {
 		name         string
-		validateFunc func(handler *health.Health)
+		registry     func() ([]health.ComponentEntry, error)
+		validateFunc func(handler *health.Health, reads *int, log *bytes.Buffer)
 	}{
 		{
 			name: "when cache is fresh serves cached metrics",
-			validateFunc: func(handler *health.Health) {
+			registry: func() ([]health.ComponentEntry, error) {
+				return []health.ComponentEntry{webEntry}, nil
+			},
+			validateFunc: func(handler *health.Health, reads *int, _ *bytes.Buffer) {
 				// First call populates cache.
 				resp1 := handler.Status(s.ctx)
 
@@ -666,6 +678,39 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 				resp2 := handler.Status(s.ctx)
 				s.Equal(resp1.NATS, resp2.NATS)
 				s.Equal(resp1.KVBuckets, resp2.KVBuckets)
+				s.Equal(1, *reads)
+			},
+		},
+		{
+			name: "when the registry read left out an entry, it logs the key and is not cached",
+			registry: func() ([]health.ComponentEntry, error) {
+				return []health.ComponentEntry{webEntry}, &health.SkippedEntriesError{
+					Keys: map[string]error{"controller.ctl-01": errors.New("kv: timeout")},
+				}
+			},
+			validateFunc: func(handler *health.Health, reads *int, log *bytes.Buffer) {
+				resp := handler.Status(s.ctx)
+				s.Require().Len(resp.Registry, 1)
+				s.Equal("web-01", resp.Registry[0].Hostname)
+				s.Contains(log.String(), "left a registry entry out of status")
+				s.Contains(log.String(), "key=controller.ctl-01")
+				s.Contains(log.String(), "kv: timeout")
+
+				handler.Status(s.ctx)
+				s.Equal(2, *reads)
+			},
+		},
+		{
+			name: "when the registry read failed, it is not cached",
+			registry: func() ([]health.ComponentEntry, error) {
+				return nil, errors.New("list registry keys: boom")
+			},
+			validateFunc: func(handler *health.Health, reads *int, _ *bytes.Buffer) {
+				resp := handler.Status(s.ctx)
+				s.Nil(resp.Registry)
+
+				handler.Status(s.ctx)
+				s.Equal(2, *reads)
 			},
 		},
 	}
@@ -676,6 +721,7 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 				NATSCheck: func(context.Context) error { return nil },
 				KVCheck:   func(context.Context) error { return nil },
 			}
+			var reads int
 			metrics := &health.ClosureMetricsProvider{
 				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
 					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
@@ -696,21 +742,16 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 					return nil, nil
 				},
 				ComponentRegistryFn: func(_ context.Context) ([]health.ComponentEntry, error) {
-					return []health.ComponentEntry{
-						{
-							Type:     "agent",
-							Hostname: "web-01",
-							Status:   "Ready",
-							SubComponents: map[string]health.SubComponentInfo{
-								"agent.heartbeat": {Status: "ok"},
-							},
-						},
-					}, nil
+					reads++
+
+					return tc.registry()
 				},
 			}
-			handler := health.New(s.logger, checker, time.Now(), "0.1.0", metrics)
+			var log bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&log, nil))
+			handler := health.New(logger, checker, time.Now(), "0.1.0", metrics)
 
-			tc.validateFunc(handler)
+			tc.validateFunc(handler, &reads, &log)
 		})
 	}
 }
