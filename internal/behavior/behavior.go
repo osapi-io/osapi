@@ -367,6 +367,9 @@ type Method struct {
 	// means every platform the behavior declares. On any other platform the
 	// method reports skipped, and its examples do not run there.
 	Platforms []PlatformName
+	// LimitReason is why the method does not run on each Linux family, as
+	// Limited gives it. Empty for a method that runs on each.
+	LimitReason string
 	// RootCalls and RunsPrograms are the programs only this method runs,
 	// as root and as the agent. A host needs them only where the method
 	// runs.
@@ -425,13 +428,26 @@ func (m *Method) InPath(
 	return slices.Contains(m.PathKeys(), name)
 }
 
-// On limits the method to platforms, as Platform names them: a hostname
-// read can run on every platform its behavior declares while the update runs
-// only on debian. Elsewhere the method reports skipped.
+// On limits the method to platforms, as Platform names them. Elsewhere the
+// method reports skipped. osapi runs each method on each Linux family, so a
+// method limited to some families also gives the reason with Limited.
 func (m *Method) On(
 	platforms ...PlatformName,
 ) *Method {
 	m.Platforms = append(m.Platforms, platforms...)
+
+	return m
+}
+
+// Limited gives the reason that the method does not run on each Linux
+// family, such as a design of another issue that it waits on. osapi runs
+// each behavior on each Linux family that LinuxFamilies names. dsl behavior
+// validate refuses a method that does not, with no reason, and the
+// integration run on a Linux target fails on it.
+func (m *Method) Limited(
+	reason string,
+) *Method {
+	m.LimitReason = reason
 
 	return m
 }

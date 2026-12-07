@@ -51,6 +51,33 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Set a server on SUSE\" is run",
+			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"0.pool.ntp.org\"]}",
+			},
+		},
+		{
+			name: "when the example \"Set a server on the RHEL family, whose stock config gets the confdir line\" is run",
+			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"0.pool.ntp.org\"]}",
+			},
+		},
+		{
+			name: "when the example \"Set a server on the RHEL family, whose config reads /etc/chrony.d already\" is run",
+			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"0.pool.ntp.org\"]}",
+			},
+		},
+		{
 			name: "when the example \"The servers that the host has\" is run",
 			args: []string{"node", "ntp", "create", "--target", "server1", "--servers", "0.pool.ntp.org"},
 			want: commandtest.Request{
@@ -69,6 +96,24 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Replace the servers on SUSE\" is run",
+			args: []string{"node", "ntp", "update", "--target", "server1", "--servers", "time.cloudflare.com"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"time.cloudflare.com\"]}",
+			},
+		},
+		{
+			name: "when the example \"Replace the servers on the RHEL family\" is run",
+			args: []string{"node", "ntp", "update", "--target", "server1", "--servers", "time.cloudflare.com"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/ntp",
+				Body:   "{\"servers\":[\"time.cloudflare.com\"]}",
+			},
+		},
+		{
 			name: "when the example \"The servers that the file has\" is run",
 			args: []string{"node", "ntp", "update", "--target", "server1", "--servers", "0.pool.ntp.org"},
 			want: commandtest.Request{
@@ -79,6 +124,24 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"Remove the servers\" is run",
+			args: []string{"node", "ntp", "delete", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/ntp",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"Remove the servers on SUSE\" is run",
+			args: []string{"node", "ntp", "delete", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/ntp",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"Remove the servers on the RHEL family, and keep the confdir line\" is run",
 			args: []string{"node", "ntp", "delete", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "DELETE",

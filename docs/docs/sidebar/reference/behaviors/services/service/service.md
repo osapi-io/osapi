@@ -23,7 +23,7 @@ examples make.
 | API             | yes                                                                                                 |
 | CLI             | yes                                                                                                 |
 | Next            | no                                                                                                  |
-| Platforms       | debian, linux                                                                                       |
+| Platforms       | linux                                                                                               |
 | Root            | systemctl                                                                                           |
 | Privileged      | write, remove                                                                                       |
 | Root equivalent | yes                                                                                                 |

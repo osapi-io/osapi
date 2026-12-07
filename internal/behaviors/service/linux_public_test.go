@@ -46,9 +46,9 @@ const (
 	unitText = "[Service]\nExecStart=/usr/local/bin/app\n"
 )
 
-// DebianPublicTestSuite covers what no example can: systemctl
+// LinuxPublicTestSuite covers what no example can: systemctl
 // daemon-reload failing, which a fake host's commands do not do.
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 
 	files   *managedfilemocks.MockProvider
@@ -57,7 +57,7 @@ type DebianPublicTestSuite struct {
 	fs      avfs.VFS
 }
 
-func (s *DebianPublicTestSuite) SetupSubTest() {
+func (s *LinuxPublicTestSuite) SetupSubTest() {
 	ctrl := gomock.NewController(s.T())
 	s.files = managedfilemocks.NewMockProvider(ctrl)
 	s.objects = objectmocks.NewMockProvider(ctrl)
@@ -66,8 +66,8 @@ func (s *DebianPublicTestSuite) SetupSubTest() {
 	s.Require().NoError(s.fs.MkdirAll("/etc/systemd/system", 0o755))
 }
 
-func (s *DebianPublicTestSuite) provider() service.Provider {
-	p, err := service.Behavior.Provider(behavior.PlatformDebian, host.Host{
+func (s *LinuxPublicTestSuite) provider() service.Provider {
+	p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
 		FS:   s.fs,
 		Exec: s.exec,
 		Required: map[string]any{
@@ -97,7 +97,7 @@ func marked() gomock.Matcher {
 // the file is marked, so the retry's write changes; managedfile's own test
 // shows that a marked record makes a write of the same content change. A
 // call after a reload that worked changes nothing.
-func (s *DebianPublicTestSuite) TestRetryAfterAFailedDeploy() {
+func (s *LinuxPublicTestSuite) TestRetryAfterAFailedDeploy() {
 	tests := []struct {
 		name        string
 		written     bool
@@ -155,7 +155,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedDeploy() {
 
 // TestDeploy: a name that ends in @ is a template unit, such as
 // osapi-app@.service for app@, which systemd starts only as an instance.
-func (s *DebianPublicTestSuite) TestDeploy() {
+func (s *LinuxPublicTestSuite) TestDeploy() {
 	tests := []struct {
 		name     string
 		unit     service.Unit
@@ -189,7 +189,7 @@ func (s *DebianPublicTestSuite) TestDeploy() {
 // TestRetryAfterAFailedRemove: when the reload fails after a remove, the
 // unit file is put back with its record marked, so a retry removes it and
 // reloads again. Without the file, nothing can be put back.
-func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
+func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRemove() {
 	tests := []struct {
 		name      string
 		onDisk    bool
@@ -240,7 +240,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
 // host, such as the record that a VM built again with the same name keeps,
 // is dropped, and the remove changes nothing. systemctl is not run, because
 // it fails on a unit file that is not there.
-func (s *DebianPublicTestSuite) TestRemoveWithoutTheUnitFile() {
+func (s *LinuxPublicTestSuite) TestRemoveWithoutTheUnitFile() {
 	tests := []struct {
 		name      string
 		remove    error
@@ -275,8 +275,8 @@ func (s *DebianPublicTestSuite) TestRemoveWithoutTheUnitFile() {
 	}
 }
 
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

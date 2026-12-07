@@ -70,7 +70,7 @@ internal/behaviors/motd/
   behavior.go    behavior_public_test.go   the definition; validates it and runs the examples
   methods.go     methods_public_test.go    get and update, on a mocked provider
   provider.go                              the Provider interface
-  debian.go      debian_public_test.go     the provider on Debian: keeps a value in a file
+  linux.go       linux_public_test.go      the provider on Linux: keeps a value in a file
   settings.go                              behaviors.motd.path and its default
   types.go                                 the input and output types
   mocks/                                   the provider's double, generated
@@ -134,17 +134,17 @@ the host, which is what makes running it twice safe to reason about.
 
 ## The provider
 
-The provider does the work. The scaffold's Debian provider already reads and
+The provider does the work. The scaffold's Linux provider already reads and
 writes the file in the setting. You change nothing in it:
 
-```go title="internal/behaviors/motd/debian.go"
-func newDebian(
+```go title="internal/behaviors/motd/linux.go"
+func newLinux(
     h host.Host,
 ) (Provider, error) {
-    return &debian{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
+    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
 }
 
-func (d *debian) Set(
+func (d *linux) Set(
     ctx context.Context,
     value string,
 ) (bool, error) {
@@ -173,7 +173,7 @@ providers write. On any other platform, the methods report `skipped` rather than
 fail. The examples fail on a write to a path that `Writes` does not declare:
 
 ```go
-behavior.Platform(behavior.PlatformDebian, newDebian),
+behavior.Platform(behavior.PlatformLinux, newLinux),
 behavior.Writes(defaultPath),
 ```
 
@@ -237,18 +237,18 @@ just test
 
 You wrote no test. The tests of the scaffold cover its own code.
 `methods_public_test.go` calls each method on a mock provider.
-`debian_public_test.go` runs the provider on an in-memory filesystem.
+`linux_public_test.go` runs the provider on an in-memory filesystem.
 `behavior_public_test.go` validates the definition. It has one line,
 `behaviortest.Run(s.T(), motd.Behavior)`, that runs the examples and refusals
 through the methods and the provider. osapi generates the rest from the
 definition:
 
-| What                    | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The provider, on Debian | Each example on a fake host gives its output and its effects; `update` run twice reports `changed: false`; a failing call never panics                                                                                                                                                                                                                                                                                                               |
-| The API                 | `gen/api_public_test.go`, one suite for every method: each example through the real handler, the response matching the spec, broadcast, 401, 403, 500, and a missing `value` is a 400                                                                                                                                                                                                                                                                |
-| The CLI                 | `gen/cli_public_test.go`: each example's flags, given to the generated command, send the example's input                                                                                                                                                                                                                                                                                                                                             |
-| The live server         | `go test -tags integration` runs `get` against a real agent, and the writes too with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`; CI's `Integration` step runs them as root, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`, on its throwaway Linux runner, each from its item deleted; a behavior with no `delete` gets its item back afterwards, through `get` and `update`. A write example sets its starting state with `After`, which a live host can run |
+| What                   | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The provider, on Linux | Each example on a fake host gives its output and its effects; `update` run twice reports `changed: false`; a failing call never panics                                                                                                                                                                                                                                                                                                               |
+| The API                | `gen/api_public_test.go`, one suite for every method: each example through the real handler, the response matching the spec, broadcast, 401, 403, 500, and a missing `value` is a 400                                                                                                                                                                                                                                                                |
+| The CLI                | `gen/cli_public_test.go`: each example's flags, given to the generated command, send the example's input                                                                                                                                                                                                                                                                                                                                             |
+| The live server        | `go test -tags integration` runs `get` against a real agent, and the writes too with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`; CI's `Integration` step runs them as root, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`, on its throwaway Linux runner, each from its item deleted; a behavior with no `delete` gets its item back afterwards, through `get` and `update`. A write example sets its starting state with `After`, which a live host can run |
 
 To see them for `motd` alone:
 
@@ -281,7 +281,7 @@ One directory, one import line, and a behavior with:
 - an OpenAPI spec, under API
 - a docs page under Behaviors, with each example rendered as the CLI prints it
   and what it changes on the host
-- a provider the agent builds on Debian, skipped elsewhere
+- a provider the agent builds on each Linux family
 - a span and three metrics on every call
 - a setting with a default, an environment variable, a flag and validation
 - provider, API, CLI and integration tests, from the examples.

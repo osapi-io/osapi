@@ -70,6 +70,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail spool\" is run",
+			args: []string{"node", "user", "create", "--target", "server1", "--name", "osapitest"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/user",
+				Body:   "{\"name\":\"osapitest\"}",
+			},
+		},
+		{
 			name:  "when the example \"Add a user with a shell, groups and a password\" is run",
 			args:  []string{"node", "user", "create", "--target", "server1", "--name", "osapitest", "--shell", "/bin/sh", "--groups", "users", "--password", "-"},
 			stdin: "osapi-test-password",
@@ -99,11 +108,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"Set the shell\" is run",
-			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--shell", "/bin/bash"},
+			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--shell", "/usr/sbin/nologin"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   "{\"shell\":\"/bin/bash\"}",
+				Body:   "{\"shell\":\"/usr/sbin/nologin\"}",
 			},
 		},
 		{

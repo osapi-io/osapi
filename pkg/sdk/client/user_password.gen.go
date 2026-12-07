@@ -32,8 +32,7 @@ type UserPasswordUpdateInput struct {
 // refuses the user root and each user whose ID is 0. The controller hashes the
 // password, so the job and NATS have only the hash. Each call makes a new
 // hash, so it always reports changed: true. A user that the host does not have
-// is not found. It runs on the Debian family only, and elsewhere reports
-// skipped.
+// is not found.
 //
 // It sends PUT /api/node/{hostname}/user/{name}/password, and needs the
 // permission user:write.

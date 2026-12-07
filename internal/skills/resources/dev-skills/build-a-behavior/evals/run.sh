@@ -91,6 +91,8 @@ for id in "${ids[@]}"; do
 		parent=$(field "$id" parent)
 		[ -n "$parent" ] && check "$id" "it is under $parent" \
 			"go run . dsl behavior get --name $b --json | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if \"$parent\" in (d.get(\"of\"), d.get(\"under\")) else 1)'"
+		pattern=$(field "$id" grep)
+		[ -n "$pattern" ] && check "$id" "$(field "$id" grep_name)" "grep -rqF '$pattern' internal/behaviors/$dir/"
 		platforms=$(field "$id" platforms)
 		[ -n "$platforms" ] && check "$id" "its only platform is $platforms" \
 			"go run . dsl behavior get --name $b --json | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)[\"platforms\"] == [\"$platforms\"] else 1)'"

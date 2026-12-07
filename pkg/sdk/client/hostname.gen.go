@@ -39,9 +39,8 @@ type HostnameUpdateInput struct {
 //
 // Sets the static hostname with hostnamectl set-hostname, as root in the
 // privileged step set, which keeps it after a reboot. A host that already has
-// the name does not change and reports changed: false. It runs on the Debian
-// family only, and elsewhere reports skipped. In a container the runtime owns
-// the hostname, so there it also reports skipped.
+// the name does not change and reports changed: false. In a container the
+// runtime owns the hostname, so there it reports skipped.
 //
 // It sends PUT /api/node/{hostname}/hostname, and needs the permission
 // hostname:write.

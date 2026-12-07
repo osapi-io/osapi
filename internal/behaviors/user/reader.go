@@ -41,13 +41,6 @@ type reader struct {
 	h host.Host
 }
 
-// newReader is the provider on each platform but the Debian family.
-func newReader(
-	h host.Host,
-) (Provider, error) {
-	return &reader{h: h}, nil
-}
-
 // List reads every user of the host, by name.
 func (r *reader) List(
 	ctx context.Context,
@@ -150,28 +143,4 @@ func (r *reader) Get(
 	}
 
 	return Account{}, err
-}
-
-// Create is not supported off the Debian family.
-func (r *reader) Create(
-	context.Context,
-	CreateInput,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Update is not supported off the Debian family.
-func (r *reader) Update(
-	context.Context,
-	UpdateInput,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Delete is not supported off the Debian family.
-func (r *reader) Delete(
-	context.Context,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }

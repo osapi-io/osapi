@@ -13,25 +13,25 @@ examples make.
 
 ## Behavior
 
-|                 |                                                          |
-| --------------- | -------------------------------------------------------- |
-| Name            | ntp                                                      |
-| Description     | The NTP servers of chrony, and its sync status           |
-| Placement       | node                                                     |
-| Area            | config                                                   |
-| Internal        | no                                                       |
-| API             | yes                                                      |
-| CLI             | yes                                                      |
-| Next            | no                                                       |
-| Platforms       | debian                                                   |
-| Root            | chronyc                                                  |
-| Privileged      | write, remove                                            |
-| Root equivalent | no                                                       |
-| Runs            | chronyc                                                  |
-| Writes          | /etc/chrony/sources.d/osapi-ntp.sources                  |
-| Keeps state     | no                                                       |
-| Uses            | [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | none                                                     |
+|                 |                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Name            | ntp                                                                                     |
+| Description     | The NTP servers of chrony, and its sync status                                          |
+| Placement       | node                                                                                    |
+| Area            | config                                                                                  |
+| Internal        | no                                                                                      |
+| API             | yes                                                                                     |
+| CLI             | yes                                                                                     |
+| Next            | no                                                                                      |
+| Platforms       | debian, suse, linux                                                                     |
+| Root            | chronyc, systemctl                                                                      |
+| Privileged      | confdir, write, remove                                                                  |
+| Root equivalent | no                                                                                      |
+| Runs            | chronyc                                                                                 |
+| Writes          | /etc/chrony/sources.d/osapi-ntp.sources, /etc/chrony.d/osapi-ntp.conf, /etc/chrony.conf |
+| Keeps state     | no                                                                                      |
+| Uses            | [managedfile](../../internal/managedfile/managedfile.md)                                |
+| Used by         | none                                                                                    |
 
 ### Methods (4)
 
@@ -57,13 +57,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.ntp.&lt;method&gt;                                                                                     |
-| Child spans     | behavior.managedfile.&lt;method&gt;, exec chronyc, file.write, file.remove, file.chmod, kv.get, kv.put          |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
-| Recorded inputs | servers (create, update)                                                                                        |
+|                 |                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.ntp.&lt;method&gt;                                                                                            |
+| Child spans     | behavior.managedfile.&lt;method&gt;, exec chronyc, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                              |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed        |
+| Recorded inputs | servers (create, update)                                                                                               |
 
 ## Method get
 
@@ -103,18 +103,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method create
 
-|             |                                                                                                                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                              |
-| Verb        | write                                                                                                                                                                                                               |
-| Description | Set the NTP servers that chrony uses                                                                                                                                                                                |
-| Detail      | Writes a server line for each server to /etc/chrony/sources.d/osapi-ntp.sources, and reloads the sources with chronyc reload sources. A file that has the same servers does not change, and reports changed: false. |
-| HTTP        | POST                                                                                                                                                                                                                |
-| Route       | /api/node/&#123;hostname&#125;/ntp                                                                                                                                                                                  |
-| Permission  | ntp:write                                                                                                                                                                                                           |
-| Command     | [osapi client node ntp create](../../../../usage/cli/client/node/ntp/create.md)                                                                                                                                     |
-| Input type  | CreateInput                                                                                                                                                                                                         |
-| Output type | Result                                                                                                                                                                                                              |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Description | Set the NTP servers that chrony uses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Detail      | Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Route       | /api/node/&#123;hostname&#125;/ntp                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Permission  | ntp:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Command     | [osapi client node ntp create](../../../../usage/cli/client/node/ntp/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### Input (1)
 
@@ -128,12 +128,15 @@ None. The method takes no input; its command needs only --target.
 | ------- | ------- | ------------------------ |
 | changed | boolean | Whether the host changed |
 
-### Examples (2)
+### Examples (5)
 
-| EXAMPLE                       | INPUT                                    | OUTPUT        |
-| ----------------------------- | ---------------------------------------- | ------------- |
-| Set two servers               | servers=\[0.pool.ntp.org 1.pool.ntp.org] | changed=true  |
-| The servers that the host has | servers=\[0.pool.ntp.org]                | changed=false |
+| EXAMPLE                                                                   | INPUT                                    | OUTPUT        |
+| ------------------------------------------------------------------------- | ---------------------------------------- | ------------- |
+| Set two servers                                                           | servers=\[0.pool.ntp.org 1.pool.ntp.org] | changed=true  |
+| Set a server on SUSE                                                      | servers=\[0.pool.ntp.org]                | changed=true  |
+| Set a server on the RHEL family, whose stock config gets the confdir line | servers=\[0.pool.ntp.org]                | changed=true  |
+| Set a server on the RHEL family, whose config reads /etc/chrony.d already | servers=\[0.pool.ntp.org]                | changed=true  |
+| The servers that the host has                                             | servers=\[0.pool.ntp.org]                | changed=false |
 
 ## Method update
 
@@ -162,27 +165,29 @@ None. The method takes no input; its command needs only --target.
 | ------- | ------- | ------------------------ |
 | changed | boolean | Whether the host changed |
 
-### Examples (2)
+### Examples (4)
 
-| EXAMPLE                       | INPUT                          | OUTPUT        |
-| ----------------------------- | ------------------------------ | ------------- |
-| Replace the servers           | servers=\[time.cloudflare.com] | changed=true  |
-| The servers that the file has | servers=\[0.pool.ntp.org]      | changed=false |
+| EXAMPLE                                | INPUT                          | OUTPUT        |
+| -------------------------------------- | ------------------------------ | ------------- |
+| Replace the servers                    | servers=\[time.cloudflare.com] | changed=true  |
+| Replace the servers on SUSE            | servers=\[time.cloudflare.com] | changed=true  |
+| Replace the servers on the RHEL family | servers=\[time.cloudflare.com] | changed=true  |
+| The servers that the file has          | servers=\[0.pool.ntp.org]      | changed=false |
 
 ## Method delete
 
-|             |                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | delete                                                                                                                                                           |
-| Verb        | write                                                                                                                                                            |
-| Description | Remove the NTP servers that osapi set                                                                                                                            |
-| Detail      | Removes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources, so chrony uses its other sources. When osapi set no servers, it reports changed: false. |
-| HTTP        | DELETE                                                                                                                                                           |
-| Route       | /api/node/&#123;hostname&#125;/ntp                                                                                                                               |
-| Permission  | ntp:write                                                                                                                                                        |
-| Command     | [osapi client node ntp delete](../../../../usage/cli/client/node/ntp/delete.md)                                                                                  |
-| Input type  | DeleteInput                                                                                                                                                      |
-| Output type | Result                                                                                                                                                           |
+|             |                                                                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                                                                 |
+| Verb        | write                                                                                                                                                                                                                  |
+| Description | Remove the NTP servers that osapi set                                                                                                                                                                                  |
+| Detail      | Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false. |
+| HTTP        | DELETE                                                                                                                                                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/ntp                                                                                                                                                                                     |
+| Permission  | ntp:write                                                                                                                                                                                                              |
+| Command     | [osapi client node ntp delete](../../../../usage/cli/client/node/ntp/delete.md)                                                                                                                                        |
+| Input type  | DeleteInput                                                                                                                                                                                                            |
+| Output type | Result                                                                                                                                                                                                                 |
 
 ### Input (0)
 
@@ -194,9 +199,11 @@ None. The method takes no input; its command needs only --target.
 | ------- | ------- | ------------------------ |
 | changed | boolean | Whether the host changed |
 
-### Examples (2)
+### Examples (4)
 
-| EXAMPLE                   | INPUT  | OUTPUT        |
-| ------------------------- | ------ | ------------- |
-| Remove the servers        | (none) | changed=true  |
-| When osapi set no servers | (none) | changed=false |
+| EXAMPLE                                                          | INPUT  | OUTPUT        |
+| ---------------------------------------------------------------- | ------ | ------------- |
+| Remove the servers                                               | (none) | changed=true  |
+| Remove the servers on SUSE                                       | (none) | changed=true  |
+| Remove the servers on the RHEL family, and keep the confdir line | (none) | changed=true  |
+| When osapi set no servers                                        | (none) | changed=false |

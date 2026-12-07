@@ -37,7 +37,7 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 
 	ctrl    *gomock.Controller
@@ -45,18 +45,18 @@ type DebianPublicTestSuite struct {
 	objects *objectmocks.MockProvider
 }
 
-func (s *DebianPublicTestSuite) SetupTest() {
+func (s *LinuxPublicTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.files = filemocks.NewMockProvider(s.ctrl)
 	s.objects = objectmocks.NewMockProvider(s.ctrl)
 }
 
-// provider is the Debian provider on fs, with facts.
-func (s *DebianPublicTestSuite) provider(
+// provider is the Linux provider on fs, with facts.
+func (s *LinuxPublicTestSuite) provider(
 	fs *memfs.MemFS,
 	facts func() map[string]any,
 ) schedule.Provider {
-	p, err := schedule.NewDebian(host.Host{
+	p, err := schedule.NewLinux(host.Host{
 		FS:       fs,
 		Hostname: "web-01",
 		Facts:    facts,
@@ -70,7 +70,7 @@ func (s *DebianPublicTestSuite) provider(
 	return p
 }
 
-func (s *DebianPublicTestSuite) TestList() {
+func (s *LinuxPublicTestSuite) TestList() {
 	tests := []struct {
 		name  string
 		setup func(fs *memfs.MemFS)
@@ -106,7 +106,7 @@ func (s *DebianPublicTestSuite) TestList() {
 // TestCreateRendersTheFacts: a template reads the agent's facts, as the
 // file deployer's did. The record keeps the object and its checksum, for the
 // stale check.
-func (s *DebianPublicTestSuite) TestCreateRendersTheFacts() {
+func (s *LinuxPublicTestSuite) TestCreateRendersTheFacts() {
 	s.files.EXPECT().Read(gomock.Any(), gomock.Any()).
 		Return(managedfile.Record{}, managedfile.ErrNotManaged).AnyTimes()
 	s.objects.EXPECT().Object(gomock.Any(), "arch.tmpl").
@@ -129,8 +129,8 @@ func (s *DebianPublicTestSuite) TestCreateRendersTheFacts() {
 	s.True(changed)
 }
 
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

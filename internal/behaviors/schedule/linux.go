@@ -62,12 +62,12 @@ func intervalDir(
 	return "/etc/cron." + string(interval)
 }
 
-// debian deploys each entry as a file that managedfile keeps a record of:
+// linux deploys each entry as a file that managedfile keeps a record of:
 // the entry with a cron expression in /etc/cron.d, mode 0644, and a script
 // of an interval in /etc/cron.<interval>, mode 0755. Only a file with a
 // record is osapi's: a list, a get, an update or a delete leaves every
 // other file alone.
-type debian struct {
+type linux struct {
 	objects  object.Provider
 	files    managedfile.Provider
 	fs       avfs.VFS
@@ -75,11 +75,13 @@ type debian struct {
 	facts    func() map[string]any
 }
 
-// newDebian builds the provider of the Debian family.
-func newDebian(
+// newLinux builds the provider of each Linux family: cron on the Debian
+// family and cronie on the RHEL and SUSE families read the same
+// directories.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{
+	return &linux{
 		objects: host.Require[object.Provider](h, object.Behavior),
 		files: managedfile.Through(
 			host.Require[managedfile.Provider](h, managedfile.Behavior),
@@ -94,7 +96,7 @@ func newDebian(
 
 // List reads each file in /etc/cron.d and the interval directories that
 // osapi deployed.
-func (d *debian) List(
+func (d *linux) List(
 	ctx context.Context,
 ) ([]Entry, error) {
 	out := []Entry{}
@@ -122,7 +124,7 @@ func (d *debian) List(
 
 // Get reads one entry that osapi deployed. An entry that osapi did not
 // deploy is not found.
-func (d *debian) Get(
+func (d *linux) Get(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
@@ -138,7 +140,7 @@ func (d *debian) Get(
 // Create deploys the object of in as the entry's file. An entry of the name
 // in a different directory is left as it is, unchanged: moving it is not a
 // create. A file at the path that osapi did not deploy is refused.
-func (d *debian) Create(
+func (d *linux) Create(
 	ctx context.Context,
 	in CreateInput,
 ) (bool, error) {
@@ -176,7 +178,7 @@ func (d *debian) Create(
 // Update deploys an entry that osapi deployed again, with the fields that
 // in gives and the entry's own for the rest. An entry that osapi did not
 // deploy is not found.
-func (d *debian) Update(
+func (d *linux) Update(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
@@ -211,7 +213,7 @@ func (d *debian) Update(
 
 // Delete removes an entry that osapi deployed. An entry with no file that
 // osapi deployed is unchanged.
-func (d *debian) Delete(
+func (d *linux) Delete(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
@@ -233,7 +235,7 @@ func (d *debian) Delete(
 
 // deploy writes the object, rendered when it is a template, at path, with
 // meta and the object in the record.
-func (d *debian) deploy(
+func (d *linux) deploy(
 	ctx context.Context,
 	path string,
 	mode string,
@@ -281,7 +283,7 @@ func (d *debian) deploy(
 // find is the path of the entry that osapi deployed under name: in
 // /etc/cron.d, then in each interval directory. An entry that osapi did not
 // deploy is not found.
-func (d *debian) find(
+func (d *linux) find(
 	ctx context.Context,
 	name string,
 ) (string, error) {
@@ -303,7 +305,7 @@ func (d *debian) find(
 }
 
 // entry is the entry of the file at path, and whether osapi deployed it.
-func (d *debian) entry(
+func (d *linux) entry(
 	ctx context.Context,
 	name string,
 	path string,
@@ -336,7 +338,7 @@ func (d *debian) entry(
 
 // owned reports whether osapi deployed path: managedfile has a record of
 // it, and has not dropped it.
-func (d *debian) owned(
+func (d *linux) owned(
 	ctx context.Context,
 	path string,
 ) (bool, error) {

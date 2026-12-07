@@ -21,7 +21,7 @@ Reboot or shut down the host. `osapi dsl behavior get --name power` and
 | API             | yes                          |
 | CLI             | yes                          |
 | Next            | no                           |
-| Platforms       | debian                       |
+| Platforms       | linux                        |
 | Root            | none                         |
 | Privileged      | shutdown                     |
 | Root equivalent | no                           |

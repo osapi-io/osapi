@@ -62,6 +62,11 @@ var (
 	theirs = behavior.Exists(backupPath, backupText)
 )
 
+// limited is the reason that the writes run on the Debian family only.
+const limited = "The writes put cron files in /etc/cron.d and /etc/cron.<interval>, " +
+	"which only a host with a cron daemon has, and the Debian family has them. " +
+	"osapi-io/osapi#2004 adds systemd timers for the other families."
+
 // entry is the entry that the examples deploy, as a read gives it.
 var entry = Entry{
 	Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *", User: "root",
@@ -89,7 +94,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(cronPaths...),
 	// Root writes the cron files, through these steps. An entry runs as
 	// each user that it names, root too.
@@ -119,6 +124,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "Name"),
 	behavior.Write("create", Create).
 		AdminOnly().
+		On(behavior.PlatformDebian).
+		Limited(limited).
 		Describe("Deploy a cron entry").
 		Explain("Gets the object from the object store and writes it as /etc/cron.d/backup for "+
 			"backup, mode 0644, for a cron expression, or as /etc/cron.daily/backup, mode 0755, "+
@@ -250,6 +257,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"ContentType"),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
+		On(behavior.PlatformDebian).
+		Limited(limited).
 		Describe("Deploy a cron entry that osapi deployed again").
 		Explain("Writes a new object, or the entry's own, at the entry's path, with the "+
 			"fields that the request gives and the entry's own for the rest. A file that has "+
@@ -306,6 +315,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"ContentType"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
+		On(behavior.PlatformDebian).
+		Limited(limited).
 		Describe("Remove a cron entry that osapi deployed").
 		Explain("Removes the entry's file and its record. An entry that osapi did not "+
 			"deploy does not change, and a cron file that osapi did not deploy stays.").

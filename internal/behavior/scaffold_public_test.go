@@ -166,8 +166,8 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				s.Equal([]string{
 					"internal/behaviors/motd/behavior.go",
 					"internal/behaviors/motd/behavior_public_test.go",
-					"internal/behaviors/motd/debian.go",
-					"internal/behaviors/motd/debian_public_test.go",
+					"internal/behaviors/motd/linux.go",
+					"internal/behaviors/motd/linux_public_test.go",
 					"internal/behaviors/motd/methods.go",
 					"internal/behaviors/motd/methods_public_test.go",
 					"internal/behaviors/motd/mocks/generate.go",
@@ -211,10 +211,10 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				s.Require().NoError(err)
 				s.Contains(string(def),
 					"behavior.Requires(managedfile.Behavior, behavior_test.Behavior),")
-				debian, err := s.fs.ReadFile(
-					filepath.Join(root, "internal/behaviors/motd/debian.go"))
+				linux, err := s.fs.ReadFile(
+					filepath.Join(root, "internal/behaviors/motd/linux.go"))
 				s.Require().NoError(err)
-				s.Contains(string(debian),
+				s.Contains(string(linux),
 					"if managedfileProvider == nil ||\n\t\tbehavior_testProvider == nil {")
 			},
 		},

@@ -39,17 +39,17 @@ import (
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestDebianPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(DebianPublicTestSuite))
+func TestLinuxPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(LinuxPublicTestSuite))
 }
 
-// TestKeys: the Debian provider reads a user in /home through the
+// TestKeys: the provider reads a user in /home through the
 // step keys, and each other user through gohai as the agent.
-func (s *DebianPublicTestSuite) TestKeys() {
+func (s *LinuxPublicTestSuite) TestKeys() {
 	key := sshkey.Key{Type: "ssh-ed25519", Fingerprint: fp1}
 	// A key that the agent reads through gohai says what it cannot see.
 	seen := key
@@ -121,8 +121,8 @@ func (s *DebianPublicTestSuite) TestKeys() {
 					"osapitest": {{Type: "ssh-ed25519", FingerprintSHA256: fp1}},
 				}}, nil
 			})()
-			p, err := sshkey.NewDebian(host.Host{
-				Platform:  behavior.PlatformDebian,
+			p, err := sshkey.NewLinux(host.Host{
+				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
 				Escalator: escalator,
 				Required:  map[string]any{user.Behavior.Name: users},
@@ -144,7 +144,7 @@ func (s *DebianPublicTestSuite) TestKeys() {
 // a key that is not there. A user outside /home, whose file the steps do not
 // write, has nothing to remove when it has no such key, and an error when it
 // has one.
-func (s *DebianPublicTestSuite) TestRemove() {
+func (s *LinuxPublicTestSuite) TestRemove() {
 	tests := []struct {
 		name       string
 		account    user.Account
@@ -186,8 +186,8 @@ func (s *DebianPublicTestSuite) TestRemove() {
 					"osapitest": tc.keys,
 				}}, nil
 			})()
-			p, err := sshkey.NewDebian(host.Host{
-				Platform:  behavior.PlatformDebian,
+			p, err := sshkey.NewLinux(host.Host{
+				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
 				Escalator: hostmocks.NewMockEscalator(ctrl),
 				Required:  map[string]any{user.Behavior.Name: users},

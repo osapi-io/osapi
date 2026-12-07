@@ -28,26 +28,11 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/sshkey"
 )
 
 type ReaderPublicTestSuite struct {
 	suite.Suite
-}
-
-// TestWrites: off the Debian family the reader changes nothing. The
-// definition limits the writes with On, so this is the reader's own answer.
-func (s *ReaderPublicTestSuite) TestWrites() {
-	p, err := sshkey.NewReader(host.Host{})
-	s.Require().NoError(err)
-	ctx := context.Background()
-
-	_, _, err = p.Add(ctx, "alice", "ssh-ed25519 AAAA")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Remove(ctx, "alice", "SHA256:x")
-	s.ErrorIs(err, behavior.ErrUnsupported)
 }
 
 func (s *ReaderPublicTestSuite) TestKeysOf() {

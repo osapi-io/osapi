@@ -54,14 +54,46 @@ const (
 		"^,+,0.pool.ntp.org,2,6,377,13,0.000004,0.000005,0.002\n"
 )
 
-// chronyUser is the user of chrony on Debian and Ubuntu. Fedora and
-// openSUSE name it chrony, but ntp runs only on Debian.
+// chronyUser is the user of chrony on Debian and Ubuntu. Only the Debian
+// family runs chronyc as root: SUSE and the RHEL family restart chronyd.
 const chronyUser = "_chrony"
+
+// confdir is a chrony config that reads confDir, as the stock config of
+// openSUSE does. A stock config of the RHEL family does not have it.
+const confdir = "confdir /etc/chrony.d /usr/etc/chrony.d\n"
+
+// stockRHEL is a stock chrony config of the RHEL family: it reads no
+// directory under /etc.
+const stockRHEL = "pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\n"
+
+// Host options of the examples of each family.
+var (
+	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
+	// SUSE keeps its stock config in /usr/etc.
+	onSUSE = []behavior.HostOption{
+		behavior.OnPlatform(behavior.PlatformSUSE),
+		behavior.Exists("/usr/etc/chrony.conf", confdir),
+	}
+	// A RHEL host whose config reads confDir already.
+	onRHEL = []behavior.HostOption{
+		behavior.OnPlatform(behavior.PlatformLinux),
+		behavior.Exists(chronyConf, stockRHEL+confdir),
+	}
+	// A RHEL host with the stock config, which reads no directory.
+	onStockRHEL = []behavior.HostOption{
+		behavior.OnPlatform(behavior.PlatformLinux),
+		behavior.Exists(chronyConf, stockRHEL),
+	}
+)
+
+// restart is the command that makes chrony read confFile.
+var restart = []string{"systemctl", "restart", "chronyd"}
 
 // Behavior is the ntp definition. chronyc reads the sync status, which is
 // the live state of chrony and not a fact of the host; the servers that
-// osapi sets go to one file under /etc/chrony/sources.d through
-// managedfile.
+// osapi sets go to one file through managedfile: under
+// /etc/chrony/sources.d on the Debian family, and under /etc/chrony.d on
+// SUSE and the RHEL family.
 var Behavior = behavior.Register(behavior.Define(
 	"ntp", "The NTP servers of chrony, and its sync status",
 	behavior.Title("NTP"),
@@ -70,19 +102,27 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Config),
 	behavior.CLI,
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformDebian, newLinux),
+	behavior.Platform(behavior.PlatformSUSE, newLinux),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Runs("chronyc"),
 	// chronyc makes its client socket in /run/chrony, which is chrony's
 	// and 0700, to send a command to chronyd. Without the socket, it falls
 	// back to UDP, and chronyd refuses the command: "501 Not authorised".
 	// chronyd takes commands on its socket from root and from its own
 	// user, so the call runs as that user, with no capability.
-	behavior.Root("chronyc", "reload", "sources").
+	behavior.RootOnPlatform(behavior.PlatformDebian, "chronyc", "reload", "sources").
 		As(chronyUser).
 		Writes("/run/chrony/*"),
-	behavior.Writes(sourcesFile),
-	// Root writes the sources file, through these steps.
-	behavior.Options(managedfile.Steps(false, sourcesFile)...),
+	// chronyc reload sources reads a directory of sources only. On SUSE and
+	// the RHEL family, chrony reads confDir at its start only.
+	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "restart", "chronyd"),
+	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "restart", "chronyd"),
+	behavior.Writes(debSourcesFile, confFile, chronyConf),
+	// Root adds the confdir line to the config of the RHEL family.
+	confdirStep(),
+	// Root writes the file of the servers, through these steps.
+	behavior.Options(managedfile.Steps(false, debSourcesFile, confFile)...),
 	behavior.Validator("ntp_server", serverRE.MatchString,
 		func(t rule.Target) { t.Pattern(serverPattern) },
 		"is not a hostname or an IP address"),
@@ -112,20 +152,67 @@ var Behavior = behavior.Register(behavior.Define(
 		),
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Set the NTP servers that chrony uses").
-		Explain("Writes a server line for each server to "+sourcesFile+", and reloads "+
-			"the sources with chronyc reload sources. A file that has the same servers "+
-			"does not change, and reports changed: false.").
+		Explain("Writes a server line for each server. On the Debian family, it writes "+
+			debSourcesFile+" and reloads the sources with chronyc reload sources. On SUSE "+
+			"and the RHEL family, it writes "+confFile+" and restarts chronyd, because "+
+			"chrony reads that directory only at its start. The stock config of openSUSE "+
+			"reads "+confDir+". The stock config of the RHEL family does not, so the write "+
+			"adds the line confdir "+confDir+" to "+chronyConf+" one time. The config "+
+			"keeps its mode, its owner and its SELinux label, and the line stays after a "+
+			"delete. A file that has the same servers does not change, and reports "+
+			"changed: false.").
 		Example("Set two servers", CreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}},
 			Result{Changed: true},
-			behavior.Wrote(sourcesFile, "server 0.pool.ntp.org iburst\nserver 1.pool.ntp.org iburst\n"),
+			onDebian,
+			behavior.Wrote(debSourcesFile, "server 0.pool.ntp.org iburst\nserver 1.pool.ntp.org iburst\n"),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
 		).
+		Example("Set a server on SUSE", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			Result{Changed: true},
+			append(onSUSE,
+				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
+		Example("Set a server on the RHEL family, whose stock config gets the confdir line",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			Result{Changed: true},
+			append(onStockRHEL,
+				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
+		Example("Set a server on the RHEL family, whose config reads "+confDir+" already",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			Result{Changed: true},
+			append(onRHEL,
+				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Wrote(chronyConf, stockRHEL+confdir),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
 		Example("The servers that the host has", CreateInput{Servers: []string{"0.pool.ntp.org"}},
 			Result{},
+			onDebian,
 			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 			ntpReadBack,
 		).
+		Fails("A config of SUSE in /usr that reads no directory",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			"/usr/etc/chrony.conf does not read /etc/chrony.d, and osapi does not change a config under /usr",
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Exists("/usr/etc/chrony.conf", "pool 2.opensuse.pool.ntp.org iburst\n")).
+		Fails("A host with no chrony config", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			"the host has no chrony config", behavior.OnPlatform(behavior.PlatformLinux)).
+		Fails("A chrony config that the agent cannot read",
+			CreateInput{Servers: []string{"0.pool.ntp.org"}}, "read /etc/chrony.conf",
+			behavior.OnPlatform(behavior.PlatformLinux),
+			behavior.Exists("/etc/chrony.conf/x", "")).
 		Fails("No servers", CreateInput{}, "required").
 		Fails("An empty list of servers", CreateInput{Servers: []string{}}, "min").
 		Fails("A server with a directive after it",
@@ -139,13 +226,33 @@ var Behavior = behavior.Register(behavior.Define(
 			"report changed: false.").
 		Example("Replace the servers", UpdateInput{Servers: []string{"time.cloudflare.com"}},
 			Result{Changed: true},
+			onDebian,
 			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
-			behavior.Wrote(sourcesFile, "server time.cloudflare.com iburst\n"),
+			behavior.Wrote(debSourcesFile, "server time.cloudflare.com iburst\n"),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
 		).
+		Example("Replace the servers on SUSE", UpdateInput{Servers: []string{"time.cloudflare.com"}},
+			Result{Changed: true},
+			append(onSUSE,
+				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
+		Example("Replace the servers on the RHEL family", UpdateInput{Servers: []string{"time.cloudflare.com"}},
+			Result{Changed: true},
+			append(onRHEL,
+				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
 		Example("The servers that the file has", UpdateInput{Servers: []string{"0.pool.ntp.org"}},
 			Result{},
+			onDebian,
 			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 			ntpReadBack,
 		).
@@ -159,13 +266,33 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("More than 16 servers", UpdateInput{Servers: make17()}, "max"),
 	behavior.Write("delete", Delete).AdminOnly().
 		Describe("Remove the NTP servers that osapi set").
-		Explain("Removes "+sourcesFile+" and reloads the sources, so chrony uses its "+
+		Explain("Removes the file of the servers, and reloads the sources on the Debian "+
+			"family or restarts chronyd on SUSE and the RHEL family, so chrony uses its "+
 			"other sources. When osapi set no servers, it reports changed: false.").
 		Example("Remove the servers", DeleteInput{}, Result{Changed: true},
+			onDebian,
 			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
-			behavior.Removed(sourcesFile),
+			behavior.Removed(debSourcesFile),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
+		).
+		Example("Remove the servers on SUSE", DeleteInput{}, Result{Changed: true},
+			append(onSUSE,
+				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.Removed(confFile),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
+		).
+		Example("Remove the servers on the RHEL family, and keep the confdir line",
+			DeleteInput{}, Result{Changed: true},
+			append(onStockRHEL,
+				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.Removed(confFile),
+				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
+				behavior.Ran(restart[0], restart[1:]...),
+				ntpReadBack,
+			)...,
 		).
 		Example("When osapi set no servers", DeleteInput{}, Result{},
 			ntpReadBack,

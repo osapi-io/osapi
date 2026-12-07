@@ -27,7 +27,7 @@ OSAPI separates agent fleet discovery from node system queries:
 
 | Resource                                                          | Description                                                     |
 | ----------------------------------------------------------------- | --------------------------------------------------------------- |
-| [Hostname](../../reference/behaviors/config/hostname/hostname.md) | Get the hostname, or set it on Debian                           |
+| [Hostname](../../reference/behaviors/config/hostname/hostname.md) | Get or set the hostname                                         |
 | Status                                                            | Uptime, OS name and version, kernel, platform info              |
 | [Uptime](../../reference/behaviors/node/uptime/uptime.md)         | The time since the host started                                 |
 | [OS](../../reference/behaviors/node/os/os.md)                     | The distribution and its version                                |

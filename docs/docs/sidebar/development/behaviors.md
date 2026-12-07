@@ -36,7 +36,7 @@ internal/behaviors/<name>/
   behavior.go        behavior_public_test.go   the definition; validates it and runs the examples
   methods.go         methods_public_test.go    one function per method, on a mocked provider
   provider.go                                  the Provider interface each platform implements
-  debian.go          debian_public_test.go     a platform's provider, one file per platform
+  linux.go           linux_public_test.go      a platform's provider, one file per platform
   settings.go                                  optional: the behavior's own settings, see below
   types.go                                     input and output types, with their tags
   mocks/                                       the provider's generated double
@@ -136,9 +136,9 @@ as plain Go calls on the same host, inside the same job:
 
 ```go
 behavior.Requires(managedfile.Behavior),
-behavior.Platform("debian", newDebian),
+behavior.Platform(behavior.PlatformLinux, newLinux),
 
-func newDebian(h host.Host) (Provider, error) {
+func newLinux(h host.Host) (Provider, error) {
     files := host.Require[managedfile.Provider](h, managedfile.Behavior)
     if files == nil {
         return nil, provider.ErrUnsupported // managedfile cannot run here
@@ -267,10 +267,10 @@ Methods change the input for the provider, and the provider does the work.
 the provider of each platform:
 
 ```go
-behavior.Platform("debian", newDebian),
+behavior.Platform(behavior.PlatformLinux, newLinux),
 
-func newDebian(h host.Host) (Provider, error) {
-    return &debian{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
+func newLinux(h host.Host) (Provider, error) {
+    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
 }
 ```
 

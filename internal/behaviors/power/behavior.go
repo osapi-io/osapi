@@ -39,7 +39,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Node),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// Root runs shutdown, through this step.
 	step(),
 	action("reboot", Reboot, "Reboot the host", "-r"),

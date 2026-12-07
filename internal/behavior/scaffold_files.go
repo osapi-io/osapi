@@ -106,8 +106,8 @@ var scaffoldSources = func(
 	return []scaffoldSource{
 		{"behavior.go", sc.behaviorFile()},
 		{"behavior_public_test.go", sc.behaviorTestFile()},
-		{"debian.go", sc.debianFile()},
-		{"debian_public_test.go", sc.debianTestFile()},
+		{"linux.go", sc.linuxFile()},
+		{"linux_public_test.go", sc.linuxTestFile()},
 		{"methods.go", sc.methodsFile()},
 		{"methods_public_test.go", sc.methodsTestFile()},
 		{"mocks/generate.go", sc.mocksFile()},
@@ -313,7 +313,7 @@ func (sc scaffold) behaviorFile() *jen.File {
 		update.Add(next("AdminOnly"))
 	}
 	opts = append(opts,
-		b("Platform").Call(b("PlatformDebian"), jen.Id("newDebian")),
+		b("Platform").Call(b("PlatformLinux"), jen.Id("newLinux")),
 		b("Writes").Call(jen.Id("defaultPath")),
 		b("Read").Call(jen.Lit("get"), jen.Id("Get")).
 			Add(next("Describe", jen.Lit("Get the "+sc.name+" value"))).
@@ -389,7 +389,7 @@ func (sc scaffold) providerFile() *jen.File {
 	ctx := jen.Id("ctx").Qual("context", "Context")
 	comments(f,
 		"Provider is what each platform implements. A platform's implementation is",
-		"<platform>.go, such as debian.go, declared in the definition with",
+		"<platform>.go, such as linux.go, declared in the definition with",
 		"behavior.Platform; on a platform without one, the methods report skipped.",
 		"mocks/ generates its double for the methods' tests.",
 	)
@@ -462,18 +462,18 @@ func (sc scaffold) methodsFile() *jen.File {
 	return f
 }
 
-func (sc scaffold) debianFile() *jen.File {
+func (sc scaffold) linuxFile() *jen.File {
 	f := sc.newFile()
 	f.ImportName(avfsPath, "avfs")
 	f.ImportName(hostPath, "host")
 	f.ImportName(atomicfilePath, "atomicfile")
 	d := func() *jen.Statement { return jen.Id("d") }
-	recv := jen.Params(jen.Id("d").Op("*").Id("debian"))
+	recv := jen.Params(jen.Id("d").Op("*").Id("linux"))
 	ctx := jen.Id("_").Qual("context", "Context")
 	setCtx := jen.Id("ctx").Qual("context", "Context")
 
 	comments(f,
-		"debian keeps the value in a file. debian_public_test.go tests it on an",
+		"linux keeps the value in a file. linux_public_test.go tests it on an",
 		"in-memory filesystem, and the examples in behavior.go run it on a fake",
 		"host.",
 	)
@@ -513,15 +513,15 @@ func (sc scaffold) debianFile() *jen.File {
 			missing = jen.Add(missing).Op("||").Line().Add(isNil)
 		}
 	}
-	f.Type().Id("debian").Struct(fields...)
+	f.Type().Id("linux").Struct(fields...)
 	f.Line()
-	doc := "newDebian is the provider on Debian and its family, built by the agent at " +
+	doc := "newLinux is the provider on each Linux family, built by the agent at " +
 		"startup with the host and the behavior's settings."
-	literal := jen.Op("&").Id("debian").Values(values...)
+	literal := jen.Op("&").Id("linux").Values(values...)
 	if missing != nil {
 		doc += " It declines a host where a behavior it requires has no provider, and " +
 			"the methods report skipped there."
-		literal = jen.Op("&").Id("debian").Add(multi("{", "}", values...))
+		literal = jen.Op("&").Id("linux").Add(multi("{", "}", values...))
 		body = append(body,
 			jen.If(missing).Block(jen.Return(jen.Nil(), jen.Qual(behaviorPath, "ErrUnsupported"))),
 			jen.Line(),
@@ -529,7 +529,7 @@ func (sc scaffold) debianFile() *jen.File {
 	}
 	comments(f, wrap(doc, 77)...)
 	body = append(body, jen.Return(literal, jen.Nil()))
-	f.Func().Id("newDebian").Add(params(jen.Id("h").Qual(hostPath, "Host"))).
+	f.Func().Id("newLinux").Add(params(jen.Id("h").Qual(hostPath, "Host"))).
 		Params(jen.Id("Provider"), jen.Error()).Block(body...)
 	f.Line()
 	comments(f, "Get reads the value; a value never set reads as empty.")
@@ -722,11 +722,11 @@ func (sc scaffold) methodsTestFile() *jen.File {
 	return f
 }
 
-func (sc scaffold) debianTestFile() *jen.File {
+func (sc scaffold) linuxTestFile() *jen.File {
 	f := sc.newTestFile()
 	f.ImportName(memfsPath, "memfs")
 	f.ImportName(hostPath, "host")
-	const suite = "DebianPublicTestSuite"
+	const suite = "LinuxPublicTestSuite"
 	q := func(name string) *jen.Statement { return jen.Qual(sc.pkg(), name) }
 	bg := jen.Qual("context", "Background").Call()
 	provider := func() *jen.Statement { return jen.Id("s").Dot("provider") }
@@ -769,7 +769,7 @@ func (sc scaffold) debianTestFile() *jen.File {
 	}
 	suiteMethod(f, suite, "SetupSubTest", append(setup,
 		jen.List(jen.Id("p"), jen.Err()).Op(":=").Add(q("Behavior")).Dot("Provider").Call(
-			jen.Lit("debian"),
+			jen.Qual(behaviorPath, "PlatformLinux"),
 			jen.Qual(hostPath, "Host").Add(multi("{", "}", hostFields...)),
 		),
 		s("Require").Dot("NoError").Call(jen.Err()),
@@ -782,13 +782,13 @@ func (sc scaffold) debianTestFile() *jen.File {
 			names = append(names, r.name)
 		}
 		comments(f,
-			"TestNewDebian: the provider requires "+strings.Join(names, " and ")+
+			"TestNewLinux: the provider requires "+strings.Join(names, " and ")+
 				", so on a host where",
 			"one has no provider it declines, and the methods report skipped.",
 		)
-		suiteMethod(f, suite, "TestNewDebian",
+		suiteMethod(f, suite, "TestNewLinux",
 			jen.List(jen.Id("_"), jen.Err()).Op(":=").Add(q("Behavior")).Dot("Provider").
-				Call(jen.Lit("debian"), jen.Qual(hostPath, "Host").Values()),
+				Call(jen.Qual(behaviorPath, "PlatformLinux"), jen.Qual(hostPath, "Host").Values()),
 			jen.Line(),
 			s("ErrorIs", jen.Err(), jen.Qual(behaviorPath, "ErrUnsupported")),
 		)

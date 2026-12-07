@@ -22,8 +22,8 @@ package password
 
 import "context"
 
-// Provider sets the password of a user. debian.go sets it on the Debian
-// family; on each other platform the method reports skipped.
+// Provider sets the password of a user. linux.go sets it on each
+// Linux family.
 type Provider interface {
 	// Set sets the password of the user from its sha512-crypt hash.
 	Set(ctx context.Context, name string, hash string) error

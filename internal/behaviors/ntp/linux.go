@@ -24,33 +24,55 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 )
 
-// The file that osapi writes the servers to: chrony reads each file of
-// sourcesDir, and chronyc reload sources makes it read them again.
+// The files that osapi writes the servers to. On the Debian family,
+// chrony reads each file of debSourcesDir, and chronyc reload sources
+// makes it read them again. On SUSE and the RHEL family, no stock config
+// reads a directory of sources: osapi writes a file to confDir, which
+// chrony reads only at its start, so a change restarts chronyd.
 const (
-	sourcesDir  = "/etc/chrony/sources.d"
-	sourcesFile = sourcesDir + "/osapi-ntp.sources"
+	debSourcesDir  = "/etc/chrony/sources.d"
+	debSourcesFile = debSourcesDir + "/osapi-ntp.sources"
+	confDir        = "/etc/chrony.d"
+	confFile       = confDir + "/osapi-ntp.conf"
 )
 
-// debian reads chrony's state with chronyc and writes the servers through
-// managedfile.
-type debian struct {
+// chronyConfs are the configs of chrony on SUSE and the RHEL family, in
+// the order that chronyd reads them: openSUSE keeps its stock config in
+// /usr/etc, and chronyd reads it when /etc/chrony.conf is not there.
+var chronyConfs = []string{"/etc/chrony.conf", "/usr/etc/chrony.conf"}
+
+// linux reads chrony's state with chronyc and writes the servers through
+// managedfile, to the file of the host's family.
+type linux struct {
 	logger *slog.Logger
 	exec   host.Exec
 	files  managedfile.Provider
+	fs     avfs.VFS
+	// file is the file that osapi writes the servers to.
+	file string
+	// apply is the command that makes chrony use the file.
+	apply []string
+	// check is true when a write must first make chrony read confDir.
+	check bool
+	// h is the host, whose root broker adds the confdir line.
+	h host.Host
 }
 
 // Get reads chronyc tracking and chronyc sources.
-func (d *debian) Get(
+func (d *linux) Get(
 	ctx context.Context,
 ) (Status, error) {
 	tracking, err := d.exec.RunCmd(ctx, "chronyc", []string{"tracking"})
@@ -70,7 +92,7 @@ func (d *debian) Get(
 
 // Create writes the servers, and reloads chrony's sources when the file
 // changed.
-func (d *debian) Create(
+func (d *linux) Create(
 	ctx context.Context,
 	servers []string,
 ) (bool, error) {
@@ -78,12 +100,12 @@ func (d *debian) Create(
 }
 
 // Update writes the servers when osapi manages them already.
-func (d *debian) Update(
+func (d *linux) Update(
 	ctx context.Context,
 	servers []string,
 ) (bool, error) {
 	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
-		managedfile.GetInput{Path: sourcesFile})
+		managedfile.GetInput{Path: d.file})
 	switch {
 	case errors.Is(err, managedfile.ErrNotManaged), err == nil && record.Undeployed:
 		return false, fmt.Errorf("ntp update: osapi manages no servers: %w", behavior.ErrNotFound)
@@ -95,11 +117,11 @@ func (d *debian) Update(
 }
 
 // Delete removes the file, and reloads chrony's sources when it was there.
-func (d *debian) Delete(
+func (d *linux) Delete(
 	ctx context.Context,
 ) (bool, error) {
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
-		managedfile.DeleteInput{Path: sourcesFile})
+		managedfile.DeleteInput{Path: d.file})
 	if err != nil {
 		return false, fmt.Errorf("ntp delete: %w", err)
 	}
@@ -110,36 +132,90 @@ func (d *debian) Delete(
 	return result.Changed, nil
 }
 
-// write makes sourcesFile hold the servers.
-func (d *debian) write(
+// write makes the file hold the servers.
+func (d *linux) write(
 	ctx context.Context,
 	op string,
 	servers []string,
 ) (bool, error) {
+	edited := false
+	if d.check {
+		var err error
+		if edited, err = d.confdir(ctx); err != nil {
+			return false, fmt.Errorf("ntp %s: %w", op, err)
+		}
+	}
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
-		managedfile.UpdateInput{Path: sourcesFile, Content: content(servers)})
+		managedfile.UpdateInput{Path: d.file, Content: content(servers)})
 	if err != nil {
 		return false, fmt.Errorf("ntp %s: %w", op, err)
 	}
-	if result.Changed {
+	changed := result.Changed || edited
+	if changed {
 		d.reload(ctx)
 	}
 
-	return result.Changed, nil
+	return changed, nil
 }
 
-// reload runs chronyc reload sources. A failure is a warning: the file is
-// written, and chrony reads it at its next start.
-func (d *debian) reload(
+// reload runs the command that makes chrony use the file. A failure is a
+// warning: the file is written, and chrony reads it at its next start.
+func (d *linux) reload(
 	ctx context.Context,
 ) {
-	if _, err := d.exec.RunPrivilegedCmd(
-		ctx,
-		"chronyc",
-		[]string{"reload", "sources"},
-	); err != nil {
-		d.logger.Warn("chronyc reload sources failed", slog.String("error", err.Error()))
+	if _, err := d.exec.RunPrivilegedCmd(ctx, d.apply[0], d.apply[1:]); err != nil {
+		d.logger.Warn("chrony reload failed",
+			slog.String("command", strings.Join(d.apply, " ")),
+			slog.String("error", err.Error()))
 	}
+}
+
+// confdir makes chrony read confDir: it adds the confdir line to
+// chronyConf, the config of the RHEL family, when the first config of
+// chronyConfs that the host has does not read confDir, and it makes confDir
+// when the host does not have it. It reports whether it changed either.
+// The stock config of openSUSE, in /usr/etc, reads confDir already. osapi
+// does not change a config under /usr, which a package update replaces.
+func (d *linux) confdir(
+	ctx context.Context,
+) (bool, error) {
+	for _, conf := range chronyConfs {
+		data, err := d.fs.ReadFile(conf)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, fmt.Errorf("read %s: %w", conf, err)
+		}
+		reads := readsConfDir(data)
+		switch {
+		case reads && d.hasConfDir():
+			return false, nil
+		case !reads && conf != chronyConf:
+			return false, fmt.Errorf(
+				"%s does not read %s, and osapi does not change a config under /usr",
+				conf,
+				confDir,
+			)
+		}
+		if d.h.Escalator == nil {
+			out, err := ConfdirStep(ctx, d.h, struct{}{})
+
+			return out.Changed, err
+		}
+		out, err := host.Escalate[StepResult](ctx, d.h, Behavior.Name, "confdir", struct{}{})
+
+		return out.Changed, err
+	}
+
+	return false, fmt.Errorf("the host has no chrony config: %w", behavior.ErrNotInstalled)
+}
+
+// hasConfDir reports whether the host has confDir.
+func (d *linux) hasConfDir() bool {
+	_, err := d.fs.Stat(confDir)
+
+	return err == nil
 }
 
 // content is the sources file for servers.

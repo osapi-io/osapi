@@ -70,12 +70,75 @@ func Write(
 	mode fs.FileMode,
 ) error {
 	return traced(ctx, "file.write", false, func() error {
-		return write(vfs, path, content, mode)
+		return write(vfs, path, content, mode, nil)
 	},
 		attribute.String("file.path", path),
 		attribute.String("file.mode", fmt.Sprintf("%04o", mode.Perm())),
 		attribute.Int("file.size", len(content)),
 	)
+}
+
+// Replace writes content over path, a regular file that is there, as Write
+// does. The new file keeps the mode, the owner, the group and the SELinux
+// label of the file that it replaces. A rename puts a new inode at path, and
+// the kernel gives a new inode the default label of its directory, which can
+// differ from the label that the old file had. Thus Replace copies the label
+// to the temporary file before the rename. A file with no label, or a host
+// with no SELinux, gives no label to copy.
+//
+// The owner change needs CAP_CHOWN when the owner is not the user that runs
+// it. A change of the label needs no capability: SELinux decides it.
+func Replace(
+	ctx context.Context,
+	vfs avfs.VFS,
+	path string,
+	content []byte,
+) error {
+	info, err := vfs.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("stat %q: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%q is not a regular file", path)
+	}
+	label, err := readLabel(vfs, path)
+	if err != nil {
+		return err
+	}
+	sys := vfs.ToSysStat(info)
+	mode := info.Mode().Perm()
+
+	return traced(ctx, "file.write", false, func() error {
+		return write(vfs, path, content, mode, func(tmp avfs.File) error {
+			if err := tmp.Chown(sys.Uid(), sys.Gid()); err != nil {
+				return fmt.Errorf("set owner: %w", err)
+			}
+
+			return setLabel(tmp, label)
+		})
+	},
+		attribute.String("file.path", path),
+		attribute.String("file.mode", fmt.Sprintf("%04o", mode)),
+		attribute.Int("file.size", len(content)),
+	)
+}
+
+// readLabel is the SELinux label of path, or nil when it has none.
+func readLabel(
+	vfs avfs.VFS,
+	path string,
+) ([]byte, error) {
+	f, err := vfs.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open %q: %w", path, err)
+	}
+	defer func() { _ = f.Close() }()
+	label, err := labelOf(f)
+	if err != nil {
+		return nil, fmt.Errorf("read the label of %q: %w", path, err)
+	}
+
+	return label, nil
 }
 
 // Remove removes path. Inside a trace, it is a span, file.remove, with the
@@ -156,6 +219,7 @@ func write(
 	path string,
 	content []byte,
 	mode fs.FileMode,
+	prepare func(tmp avfs.File) error,
 ) error {
 	var suffix [8]byte
 	_, _ = rand.Read(suffix[:])
@@ -193,6 +257,16 @@ func write(
 		cleanup()
 
 		return fmt.Errorf("set mode on %q: %w", tmpPath, err)
+	}
+
+	// The owner and the label go on the open file too, before the rename,
+	// so the file at path never has others.
+	if prepare != nil {
+		if err := prepare(tmp); err != nil {
+			cleanup()
+
+			return fmt.Errorf("prepare %q: %w", tmpPath, err)
+		}
 	}
 
 	if err := tmp.Close(); err != nil {

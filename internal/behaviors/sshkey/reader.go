@@ -37,8 +37,8 @@ import (
 )
 
 // reader reads the keys through gohai's ssh collector, which reads the
-// authorized_keys of each user that /etc/passwd lists. It asks the user behavior whether the user exists. It
-// changes nothing.
+// authorized_keys of each user that /etc/passwd lists. It asks the user
+// behavior whether the user exists. It changes nothing.
 type reader struct {
 	src   source.Sources
 	users user.Provider
@@ -47,28 +47,16 @@ type reader struct {
 	warnings []string
 }
 
-// newReader is the provider on each platform but the Debian family.
+// newReader is the reader of the host, which linux embeds.
 func newReader(
 	h host.Host,
-) (Provider, error) {
+) *reader {
 	r := &reader{src: h.Sources(), users: host.Require[user.Provider](h, user.Behavior)}
 	if h.Escalator != nil {
 		r.warnings = behavior.PrivilegeWarning(ssh.NewWith(r.src).Privilege())
 	}
 
-	return r, nil
-}
-
-// Keys is the keys of the user, in the order of its file.
-func (r *reader) Keys(
-	ctx context.Context,
-	name string,
-) ([]Key, error) {
-	if _, err := r.user(ctx, name); err != nil {
-		return nil, err
-	}
-
-	return keysOf(ctx, r.src, name, r.warnings)
+	return r
 }
 
 // collectSSH runs gohai's ssh collector. A test replaces it to fail.
@@ -116,24 +104,6 @@ func (r *reader) user(
 	name string,
 ) (user.Account, error) {
 	return behavior.Call(ctx, user.Behavior, user.Get, r.users, user.GetInput{Name: name})
-}
-
-// Add changes nothing off the Debian family.
-func (r *reader) Add(
-	context.Context,
-	string,
-	string,
-) (string, bool, error) {
-	return "", false, behavior.ErrUnsupported
-}
-
-// Remove changes nothing off the Debian family.
-func (r *reader) Remove(
-	context.Context,
-	string,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }
 
 // errNotKey is a line that has no public key.

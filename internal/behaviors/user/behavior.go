@@ -19,8 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package user is the user behavior: the accounts of the host. It reads them
-// through gohai on every platform, and adds, changes and removes them on the
-// Debian family. A password is hashed on the controller, so the job data and
+// through gohai, and adds, changes and removes them, on each Linux family. A
+// password is hashed on the controller, so the job data and
 // NATS have only its hash. The password behavior, under the user, sets the
 // password of a user that exists.
 package user
@@ -77,8 +77,8 @@ var alice = Account{
 // so it has the hash; its password is what the caller sends on a live host.
 const testHash = "$6$osapitest$ixskR1vdsZl2JBlRPn/2rqKZK4DltHGVEnTxDn.wN68cQnKpsMNWzH5Hxu6jZgEHWjcnzvFneyk/KHl6bEYtj1"
 
-// newUser is /etc/passwd once useradd has added osapitest, and /etc/shadow
-// with its password locked, as useradd leaves a user with none.
+// newUser is /etc/passwd once useradd has added osapitest, with the shell
+// /bin/sh that useradd of the Debian family gives.
 var newUser = behavior.ExistsAfter(
 	"useradd --create-home -- osapitest",
 	"/etc/passwd",
@@ -138,8 +138,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Security),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// useradd --create-home makes a home, which the sandbox of the agent
 	// hides.
 	behavior.Relaxes(behavior.ProtectHome),
@@ -206,19 +205,17 @@ var Behavior = behavior.Register(behavior.Define(
 			GetInput{Name: strings.Repeat("a", 33)}, "max"),
 	behavior.Write("create", Create).
 		AdminOnly().
-		On(behavior.PlatformDebian).
 		Before(hashCreate).
 		Describe("Add a user").
 		Explain("Adds the user with useradd, with its home directory, and sets its "+
 			"password with chpasswd when one is given, in a privileged step that runs as "+
 			"root. The step refuses the user root, a group that gives root to its members, "+
-			"such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the "+
+			"such as sudo, wheel or docker, the ID 0 and a home outside /home. The controller hashes the "+
 			"password, so the job and NATS have only the hash. A user that the host "+
 			"has already does not change and reports changed: false. When chpasswd "+
 			"fails, the user is removed again with userdel, so a second run adds it "+
 			"with its password. Its home directory goes with it only when useradd "+
-			"made it, so a home that was there before stays. It runs on the Debian "+
-			"family only, and elsewhere reports skipped.").
+			"made it, so a home that was there before stays.").
 		Example("Add a user", CreateInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
 			withHost(
@@ -226,6 +223,25 @@ var Behavior = behavior.Register(behavior.Define(
 				ran("add"),
 				behavior.Ran("useradd", "--create-home", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}),
+			)...,
+		).
+		Example("Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail spool",
+			CreateInput{Name: "osapitest"},
+			Result{Name: "osapitest", Changed: true},
+			withHost(
+				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
+				// One provider serves each family, so the live run cannot
+				// tell the families apart: it runs "Add a user" on each.
+				behavior.NotLive("the default shell of useradd differs by family, "+
+					"and one provider serves each family"),
+				behavior.ExistsAfter("useradd --create-home -- osapitest", "/etc/passwd",
+					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/bash\n"),
+				behavior.ExistsAfter("useradd --create-home -- osapitest",
+					"/var/spool/mail/osapitest", ""),
+				ran("add"),
+				behavior.Ran("useradd", "--create-home", "--", "osapitest"),
+				behavior.Reads(GetInput{Name: "osapitest"},
+					Account{Name: "osapitest", Shell: "/bin/bash"}),
 			)...,
 		).
 		Example("Add a user with a shell, groups and a password",
@@ -300,25 +316,23 @@ var Behavior = behavior.Register(behavior.Define(
 			rootHost()...),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Change a user").
 		Explain("Changes what the input gives and the user does not have already, with "+
 			"usermod: its shell, its home, which usermod moves the files to, its groups, "+
 			"which replace the groups it has, and whether it is locked. A privileged step "+
 			"runs usermod as root, and refuses the user root, each user whose ID is 0, a "+
 			"group that gives root to its members and a home outside /home. The same values "+
-			"report changed: false. A user that the host does not have is not found. It "+
-			"runs on the Debian family only, and elsewhere reports skipped.").
-		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/bin/bash"},
+			"report changed: false. A user that the host does not have is not found.").
+		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/usr/sbin/nologin"},
 			Result{Name: "osapitest", Changed: true},
 			withHost(
 				newUser,
-				behavior.ExistsAfter("usermod -s /bin/bash -- osapitest", "/etc/passwd",
-					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/bash\n"),
+				behavior.ExistsAfter("usermod -s /usr/sbin/nologin -- osapitest", "/etc/passwd",
+					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/usr/sbin/nologin\n"),
 				behavior.After(CreateInput{Name: "osapitest"}),
 				ran("change"),
-				behavior.Ran("usermod", "-s", "/bin/bash", "--", "osapitest"),
-				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/bin/bash"}),
+				behavior.Ran("usermod", "-s", "/usr/sbin/nologin", "--", "osapitest"),
+				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/usr/sbin/nologin"}),
 			)...,
 		).
 		Example("The shell it has", UpdateInput{Name: "osapitest", Shell: "/bin/bash"},
@@ -390,13 +404,11 @@ var Behavior = behavior.Register(behavior.Define(
 			"does not match", rootHost()...),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Remove a user").
 		Explain("Removes the user and its home directory with userdel -r, in a privileged "+
 			"step that runs as root. The step refuses the user root and each user whose ID "+
 			"is 0. A user that "+
-			"the host does not have does not change and reports changed: false. It runs "+
-			"on the Debian family only, and elsewhere reports skipped.").
+			"the host does not have does not change and reports changed: false.").
 		Example("Remove a user", DeleteInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
 			withHost(newUser,

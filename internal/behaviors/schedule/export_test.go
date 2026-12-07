@@ -20,6 +20,6 @@
 
 package schedule
 
-// NewDebian builds the Debian provider, for the tests of its branches that
+// NewLinux builds the Linux provider, for the tests of its branches that
 // no example reaches.
-var NewDebian = newDebian
+var NewLinux = newLinux

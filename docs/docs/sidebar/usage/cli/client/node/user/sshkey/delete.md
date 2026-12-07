@@ -8,8 +8,7 @@ they are. A key that the file does not have, a user with no file, or a user that
 the host does not have, changes nothing. The step writes only the file of a user
 in /home: a user outside it, such as a system user, with no such key changes
 nothing, and one with the key is an error. The file that it writes is owned by
-the user again, so that sshd reads it. It runs on the Debian family only, and
-elsewhere reports skipped.
+the user again, so that sshd reads it.
 
 ```bash
 osapi client node user sshkey delete [flags]

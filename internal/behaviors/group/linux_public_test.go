@@ -21,7 +21,6 @@
 package group_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -29,30 +28,14 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
 )
 
-type ReaderPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestWrites: off the Debian family the reader changes nothing. The
-// definition limits the writes with On, so this is the reader's own answer.
-func (s *ReaderPublicTestSuite) TestWrites() {
-	p, err := group.NewReader(host.Host{})
-	s.Require().NoError(err)
-	ctx := context.Background()
-
-	_, err = p.Create(ctx, group.CreateInput{Name: "dev"})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Update(ctx, "dev", nil)
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Delete(ctx, "dev")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
-func (s *ReaderPublicTestSuite) TestIgnoreNotFound() {
+func (s *LinuxPublicTestSuite) TestIgnoreNotFound() {
 	tests := []struct {
 		name string
 		err  error
@@ -69,7 +52,7 @@ func (s *ReaderPublicTestSuite) TestIgnoreNotFound() {
 	}
 }
 
-func (s *ReaderPublicTestSuite) TestSameMembers() {
+func (s *LinuxPublicTestSuite) TestSameMembers() {
 	tests := []struct {
 		name string
 		a    []string
@@ -99,8 +82,8 @@ func (s *ReaderPublicTestSuite) TestSameMembers() {
 	}
 }
 
-func TestReaderPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(ReaderPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

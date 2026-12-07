@@ -23,8 +23,7 @@ package user
 import "context"
 
 // Provider reads the users of the host and changes them. reader.go reads
-// them through gohai on every platform, and debian.go changes them on the
-// Debian family.
+// them through gohai, and linux.go changes them, on each Linux family.
 type Provider interface {
 	List(ctx context.Context) ([]Account, error)
 	Get(ctx context.Context, name string) (Account, error)

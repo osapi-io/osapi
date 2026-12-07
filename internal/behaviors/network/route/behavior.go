@@ -187,6 +187,7 @@ var Behavior = behavior.Register(behavior.Define(
 			linuxHost...).
 		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "Name"),
 	refuse(behavior.Write("create", Create).AdminOnly().
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Add a static route to an interface").
 		Explain("Adds the route to the interface's netplan file, such as "+
@@ -250,6 +251,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "from 15s to 10m"),
 		func(r Route) any { return CreateInput(r) }),
 	refuse(behavior.Write("update", Update).AdminOnly().
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Change the gateway or the metric of a route").
 		Explain("Writes the route over the one osapi has to the same destination, and "+
@@ -276,6 +278,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "from 15s to 10m"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).AdminOnly().
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop a route that osapi wrote").
 		Explain("Drops the route from the interface's netplan file and applies what is "+

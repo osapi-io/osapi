@@ -4,13 +4,13 @@ Add a user.
 
 Adds the user with useradd, with its home directory, and sets its password with
 chpasswd when one is given, in a privileged step that runs as root. The step
-refuses the user root, a group that gives root to its members, such as sudo or
-docker, the ID 0 and a home outside /home. The controller hashes the password,
-so the job and NATS have only the hash. A user that the host has already does
-not change and reports changed: false. When chpasswd fails, the user is removed
-again with userdel, so a second run adds it with its password. Its home
-directory goes with it only when useradd made it, so a home that was there
-before stays. It runs on the Debian family only, and elsewhere reports skipped.
+refuses the user root, a group that gives root to its members, such as sudo,
+wheel or docker, the ID 0 and a home outside /home. The controller hashes the
+password, so the job and NATS have only the hash. A user that the host has
+already does not change and reports changed: false. When chpasswd fails, the
+user is removed again with userdel, so a second run adds it with its password.
+Its home directory goes with it only when useradd made it, so a home that was
+there before stays.
 
 ```bash
 osapi client node user create [flags]
@@ -20,6 +20,9 @@ osapi client node user create [flags]
 
 ```bash
 # Add a user
+osapi client node user create --target web-01 --name osapitest
+
+# Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail spool
 osapi client node user create --target web-01 --name osapitest
 
 # Add a user with a shell, groups and a password
@@ -35,6 +38,49 @@ osapi client node user create --target web-01 --name osapitest
 ## Result
 
 Add a user, on one host:
+
+```ansi
+$ osapi client node user create --target web-01 --name osapitest
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node user create --target _all --name osapitest
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "name": "osapitest",
+      "status": "ok"
+    }
+  ]
+}
+```
+
+Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail
+spool, on one host:
 
 ```ansi
 $ osapi client node user create --target web-01 --name osapitest
@@ -204,11 +250,12 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                        | On the host                                                                                                                   |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Add a user                                     | runs `osapi agent privileged run user add`; runs `useradd --create-home -- osapitest`                                         |
-| Add a user with a shell, groups and a password | runs `osapi agent privileged run user add`; runs `useradd --create-home -s /bin/sh -G users -- osapitest`; runs `chpasswd -e` |
-| Add a system user with its IDs and its home    | runs `osapi agent privileged run user add`; runs `useradd --create-home -u 1999 -g 100 -d /home/osapitest -r -- osapitest`    |
+| Example                                                                          | On the host                                                                                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Add a user                                                                       | runs `osapi agent privileged run user add`; runs `useradd --create-home -- osapitest`                                         |
+| Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail spool | runs `osapi agent privileged run user add`; runs `useradd --create-home -- osapitest`                                         |
+| Add a user with a shell, groups and a password                                   | runs `osapi agent privileged run user add`; runs `useradd --create-home -s /bin/sh -G users -- osapitest`; runs `chpasswd -e` |
+| Add a system user with its IDs and its home                                      | runs `osapi agent privileged run user add`; runs `useradd --create-home -u 1999 -g 100 -d /home/osapitest -r -- osapitest`    |
 
 The command fails in these cases:
 

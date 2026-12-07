@@ -31,17 +31,19 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 )
 
-// debian sets the password in the privileged step password of the user
+// linux sets the password in the privileged step password of the user
 // behavior, which runs chpasswd as root. It asks the user behavior whether
 // the user exists.
-type debian struct {
+type linux struct {
 	h     host.Host
 	users user.Provider
 }
 
-// newDebian is the provider on the Debian family. It declines a host where
-// the user behavior has no provider, and the method reports skipped there.
-func newDebian(
+// newLinux is the provider on each Linux family. chpasswd -e reads the same
+// lines on the Debian family, SUSE and the RHEL family. It declines a host
+// where the user behavior has no provider, and the method reports skipped
+// there.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	users := host.Require[user.Provider](h, user.Behavior)
@@ -49,13 +51,13 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &debian{h: h, users: users}, nil
+	return &linux{h: h, users: users}, nil
 }
 
 // Set sets the password of the user from hash. The step gives the hash to
 // chpasswd on its standard input, so the hash is in no argument list, and
 // the record of the step has only its length.
-func (d *debian) Set(
+func (l *linux) Set(
 	ctx context.Context,
 	name string,
 	hash string,
@@ -67,11 +69,11 @@ func (d *debian) Set(
 		return err
 	}
 	if _, err := behavior.Call(
-		ctx, user.Behavior, user.Get, d.users, user.GetInput{Name: name},
+		ctx, user.Behavior, user.Get, l.users, user.GetInput{Name: name},
 	); err != nil {
 		return err
 	}
-	_, err := host.Escalate[struct{}](ctx, d.h, user.Name, "password",
+	_, err := host.Escalate[struct{}](ctx, l.h, user.Name, "password",
 		user.PasswordInput{Name: name, PasswordHash: hash})
 
 	return err

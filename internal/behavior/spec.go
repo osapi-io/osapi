@@ -417,8 +417,19 @@ var Spec = guide.Spec{
 			Does: "Limits the method to some of the platforms the behavior declares, such as " +
 				"behavior.PlatformDebian. Elsewhere it reports skipped, and its examples run only " +
 				"with the providers that serve it.",
-			When: "When one method cannot run where the others do: a hostname read works on " +
-				"each Linux host, but its update runs only on debian.",
+			When: "When one method cannot run where the others do, and only with Limited: " +
+				"osapi runs each method on each Linux family.",
+		},
+		{
+			Kind: KindRefine,
+			Name: `.Limited("reason")`,
+			Does: "Gives the reason that the method does not run on each Linux family, such as " +
+				"the issue that adds the provider for the others. dsl behavior validate refuses a " +
+				"method that does not run on each family with no reason, and a reason on a method " +
+				"that runs on each. The integration run on a Linux target skips the method with " +
+				"the reason, and fails a method with no reason.",
+			When: "Only while a provider for a family waits on other work, such as netplan, " +
+				"which waits on NetworkManager.",
 		},
 		{
 			Kind: KindRefine,

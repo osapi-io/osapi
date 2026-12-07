@@ -4,8 +4,7 @@ Remove a user.
 
 Removes the user and its home directory with userdel -r, in a privileged step
 that runs as root. The step refuses the user root and each user whose ID is 0. A
-user that the host does not have does not change and reports changed: false. It
-runs on the Debian family only, and elsewhere reports skipped.
+user that the host does not have does not change and reports changed: false.
 
 ```bash
 osapi client node user delete [flags]

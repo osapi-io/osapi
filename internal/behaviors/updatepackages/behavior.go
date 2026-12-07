@@ -44,6 +44,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Read("list", List).
+		Limited("It uses apt, which only the Debian family has. "+
+			"osapi-io/osapi#2001 adds dnf and zypper.").
 		NotAFact("the updates are what the repositories of the package index have, not a fact of the host").
 		Runs("apt").
 		Describe("List the packages the index has newer versions of").
@@ -59,6 +61,8 @@ var Behavior = behavior.Register(behavior.Define(
 				"openssl/noble-updates 3.0.13-0ubuntu3.1 amd64 [upgradable from: 3.0.13-0ubuntu3]\n"),
 		),
 	behavior.Write("update", Update).AdminOnly().
+		Limited("It uses apt, which only the Debian family has. "+
+			"osapi-io/osapi#2001 adds dnf and zypper.").
 		ReadsNothing("it refreshes the package index, whose updates are what the repositories have: no value of the example is in the read").
 		RootCall(behavior.Root("apt-get", "update").RootEquivalent().
 			Writes("/var/lib/apt/*", "/var/cache/apt/*", "/var/log/apt/*").

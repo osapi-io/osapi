@@ -118,14 +118,14 @@ func (s *RulePublicTestSuite) problems(
 }
 
 func (s *RulePublicTestSuite) TestKeyIsRequired() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onDebian,
+	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
 		behavior.Read("get", readOptionalKey).Key("name").Describe("One")))
 	s.Equal([]string{`key "name" is optional, but a key is a path segment, which is never empty`},
 		got[behavior.RuleKey])
 }
 
 func (s *RulePublicTestSuite) TestInput() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onDebian,
+	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
 		behavior.API, behavior.Area("config"), behavior.CLI,
 		behavior.Read("list", readBadInput).Describe("List")))
 	s.Equal([]string{
@@ -139,7 +139,7 @@ func (s *RulePublicTestSuite) TestInput() {
 }
 
 func (s *RulePublicTestSuite) TestOutput() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onDebian,
+	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
 		behavior.Read("get", readBadOutput).Describe("Get")))
 	s.Contains(got[behavior.RuleOutputShape], "output field NoJSON has no json name")
 	s.Contains(got[behavior.RuleOutputShape], "output field Arr is an array; use a slice")
@@ -147,7 +147,7 @@ func (s *RulePublicTestSuite) TestOutput() {
 }
 
 func (s *RulePublicTestSuite) TestNames() {
-	got := s.problems(behavior.Define("ip-forward", "x", behavior.Node, onDebian,
+	got := s.problems(behavior.Define("ip-forward", "x", behavior.Node, onLinux,
 		behavior.Read("list", readList).Describe("List")))
 	s.Equal([]string{
 		`name "ip-forward" must be lowercase letters and digits, starting with a letter`,
@@ -186,7 +186,7 @@ func (s *RulePublicTestSuite) TestSchemaNames() {
 			name,
 			"x",
 			behavior.Node,
-			onDebian,
+			onLinux,
 			behavior.Read("get", func(context.Context, fakeProvider, optionalKeyIn) (okOutput, error) {
 				return okOutput{}, nil
 			}).

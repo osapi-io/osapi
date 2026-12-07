@@ -38,7 +38,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Config(defaults),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(defaultPath),
 	behavior.Read("get", Get).
 		Describe("Get the ntpconf value").

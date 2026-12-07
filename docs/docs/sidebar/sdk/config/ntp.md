@@ -55,9 +55,15 @@ func (s *NTPService) Create(
 
 Set the NTP servers that chrony uses.
 
-Writes a server line for each server to /etc/chrony/sources.d/osapi-ntp.sources,
-and reloads the sources with chronyc reload sources. A file that has the same
-servers does not change, and reports changed: false.
+Writes a server line for each server. On the Debian family, it writes
+/etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc
+reload sources. On SUSE and the RHEL family, it writes
+/etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that
+directory only at its start. The stock config of openSUSE reads /etc/chrony.d.
+The stock config of the RHEL family does not, so the write adds the line confdir
+/etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner
+and its SELinux label, and the line stays after a delete. A file that has the
+same servers does not change, and reports changed: false.
 
 It sends `POST /api/node/{hostname}/ntp`, and needs the permission `ntp:write`.
 
@@ -69,7 +75,7 @@ Set two servers, `go run ntp.go create`:
 resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}})
 ```
 
-The servers that the host has, `go run ntp.go create-2`:
+Set a server on SUSE, `go run ntp.go create-2`:
 
 ```go
 resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org"}})
@@ -118,9 +124,9 @@ func (s *NTPService) Delete(
 
 Remove the NTP servers that osapi set.
 
-Removes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources, so
-chrony uses its other sources. When osapi set no servers, it reports changed:
-false.
+Removes the file of the servers, and reloads the sources on the Debian family or
+restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources.
+When osapi set no servers, it reports changed: false.
 
 It sends `DELETE /api/node/{hostname}/ntp`, and needs the permission
 `ntp:write`.

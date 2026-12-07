@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,6 +57,31 @@ func (s *AllPublicTestSuite) TestEveryBehaviorIsValid() {
 		s.Run(b.Name, func() {
 			s.Empty(behavior.ValidateBehavior(b))
 		})
+	}
+}
+
+// TestEveryFamilyHasAnExample checks that each method of a served behavior
+// has an example that runs on each Linux family where the method runs, by
+// the rule of the agent: the integration run on that family runs it, and a
+// method with no example there fails the run (osapi-io/osapi#2000). Fedora
+// stands for the families with no platform of their own, such as RHEL.
+func (s *AllPublicTestSuite) TestEveryFamilyHasAnExample() {
+	for _, b := range behavior.All() {
+		if !b.CLI {
+			continue
+		}
+		for _, m := range b.Methods {
+			for _, family := range behavior.LinuxFamilies() {
+				if !b.RunsOnHost(m, family) {
+					continue
+				}
+				s.Run(b.Name+" "+m.Name+" on "+string(family), func() {
+					s.True(slices.ContainsFunc(m.Examples, func(ex behavior.Example) bool {
+						return b.ExampleRunsOn(ex, family)
+					}))
+				})
+			}
+		}
 	}
 }
 

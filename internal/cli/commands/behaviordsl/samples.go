@@ -82,7 +82,7 @@ var (
 		Placement:  behavior.NodePlacement,
 		API:        true,
 		CLI:        true,
-		Platforms:  []string{"debian"},
+		Platforms:  []string{"linux"},
 		Privileged: []string{"write", "remove", "apply", "reload"},
 		RootEq:     true,
 		Writes:     []string{"/etc/sysctl.d/osapi-*.conf"},
@@ -186,7 +186,7 @@ var (
 		Files: []File{
 			{Path: "internal/behaviors/motd/behavior.go"},
 			{Path: "internal/behaviors/motd/behavior_public_test.go"},
-			{Path: "internal/behaviors/motd/debian.go"},
+			{Path: "internal/behaviors/motd/linux.go"},
 			{Path: "internal/behaviors/motd/methods.go"},
 			{Path: "internal/behaviors/motd/provider.go"},
 			{Path: "internal/behaviors/all/all.go"},

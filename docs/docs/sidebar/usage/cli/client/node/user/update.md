@@ -7,8 +7,7 @@ its shell, its home, which usermod moves the files to, its groups, which replace
 the groups it has, and whether it is locked. A privileged step runs usermod as
 root, and refuses the user root, each user whose ID is 0, a group that gives
 root to its members and a home outside /home. The same values report changed:
-false. A user that the host does not have is not found. It runs on the Debian
-family only, and elsewhere reports skipped.
+false. A user that the host does not have is not found.
 
 ```bash
 osapi client node user update [flags]
@@ -18,7 +17,7 @@ osapi client node user update [flags]
 
 ```bash
 # Set the shell
-osapi client node user update --target web-01 --name osapitest --shell /bin/bash
+osapi client node user update --target web-01 --name osapitest --shell /usr/sbin/nologin
 
 # The shell it has
 osapi client node user update --target web-01 --name osapitest --shell /bin/bash
@@ -35,7 +34,7 @@ osapi client node user update --target web-01 --name osapitest --lock unlocked
 Set the shell, on one host:
 
 ```ansi
-$ osapi client node user update --target web-01 --name osapitest --shell /bin/bash
+$ osapi client node user update --target web-01 --name osapitest --shell /usr/sbin/nologin
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -46,7 +45,7 @@ $ osapi client node user update --target web-01 --name osapitest --shell /bin/ba
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node user update --target _all --name osapitest --shell /bin/bash
+$ osapi client node user update --target _all --name osapitest --shell /usr/sbin/nologin
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -204,7 +203,7 @@ With the default settings, each example does this on the host:
 
 | Example                                   | On the host                                                                                                   |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Set the shell                             | runs `osapi agent privileged run user change`; runs `usermod -s /bin/bash -- osapitest`                       |
+| Set the shell                             | runs `osapi agent privileged run user change`; runs `usermod -s /usr/sbin/nologin -- osapitest`               |
 | Move the home, set the groups and lock it | runs `osapi agent privileged run user change`; runs `usermod -d /home/osapitest2 -m -G users -L -- osapitest` |
 | Unlock it                                 | runs `osapi agent privileged run user change`; runs `usermod -U -- osapitest`                                 |
 

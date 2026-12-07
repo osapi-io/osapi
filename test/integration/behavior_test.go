@@ -259,6 +259,9 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 			if m.Verb != types.VerbWrite || m.Disruptive {
 				continue
 			}
+			if !s.served(b, m) {
+				continue
+			}
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
@@ -267,7 +270,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					}
 					// An example of another platform sets up a host that
 					// this one is not (osapi-io/osapi#1545).
-					if platform := s.platform(); !runsOn(ex, platform) {
+					if platform := s.platform(); !b.ExampleRunsOn(ex, platform) {
 						s.T().
 							Skipf("an example of %v, and the target is %s", ex.Platforms, platform)
 					}
@@ -300,7 +303,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 							continue
 						}
 						on, before := methodFor(b, g.Input)
-						s.Require().NotNil(before, "no method takes %T", g.Input)
+						s.Require().NotNil(before)
 						s.results(commandLine(on, before, g.Input))
 					}
 
@@ -506,13 +509,41 @@ func (s *BehaviorSmokeSuite) platform() behavior.PlatformName {
 	return ""
 }
 
-// runsOn reports whether ex runs on a host of platform: an example of no
-// platform runs on each, and one of PlatformLinux on each.
-func runsOn(
-	ex behavior.Example,
-	platform behavior.PlatformName,
+// served reports whether m of b runs on the target. osapi runs each
+// behavior on each Linux family (osapi-io/osapi#2000), so a method that does
+// not run there fails the run, unless it gives the reason with Limited. A
+// method that runs there fails when none of its examples runs there,
+// because then nothing tests it on the target.
+func (s *BehaviorSmokeSuite) served(
+	b *behavior.Behavior,
+	m *behavior.Method,
 ) bool {
-	return ex.RunsOn(platform) || ex.RunsOn(behavior.PlatformLinux)
+	platform := s.platform()
+	if !b.RunsOnHost(m, platform) {
+		s.Run(b.Name+" "+m.Name+" on "+string(platform), func() {
+			if m.LimitReason == "" {
+				s.Failf("it does not run on the target", "%s %s gives no reason: "+
+					"give it a provider for %s, or a reason with Limited", b.Name, m.Name, platform)
+
+				return
+			}
+			s.T().Skip("limited: " + m.LimitReason)
+		})
+
+		return false
+	}
+	for _, ex := range m.Examples {
+		if b.ExampleRunsOn(ex, platform) {
+			return true
+		}
+	}
+	s.Run(b.Name+" "+m.Name+" on "+string(platform), func() {
+		s.Failf("no example runs on the target", "%s %s runs on %s, and none of its "+
+			"examples does: add one with no OnPlatform, or one for %s", b.Name, m.Name,
+			platform, platform)
+	})
+
+	return false
 }
 
 // refreshIndex refreshes the package index of the target, as a person does
@@ -752,7 +783,8 @@ func (s *BehaviorSmokeSuite) deleteResults(
 		}
 		keep[name] = v
 	}
-	if len(keep) == 0 {
+	// A delete with no field, such as ntp's, removes the host's one item.
+	if len(keep) == 0 && del.In.NumField() > 0 {
 		return nil
 	}
 	key, err := json.Marshal(keep)

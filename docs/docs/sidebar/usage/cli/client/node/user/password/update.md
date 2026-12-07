@@ -7,7 +7,7 @@ privileged step password of the user behavior, which runs as root. The step
 refuses the user root and each user whose ID is 0. The controller hashes the
 password, so the job and NATS have only the hash. Each call makes a new hash, so
 it always reports changed: true. A user that the host does not have is not
-found. It runs on the Debian family only, and elsewhere reports skipped.
+found.
 
 ```bash
 osapi client node user password update [flags]

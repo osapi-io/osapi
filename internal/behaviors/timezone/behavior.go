@@ -28,8 +28,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// Behavior is the timezone of the host. gohai reads it on every platform;
-// timedatectl sets it on the Debian family.
+// Behavior is the timezone of the host. gohai reads it, and timedatectl
+// sets it, on each Linux family.
 var Behavior = behavior.Register(behavior.Define(
 	"timezone", "The timezone of the host",
 	behavior.Node,
@@ -43,16 +43,20 @@ var Behavior = behavior.Register(behavior.Define(
 			"zone that /etc/localtime links to, or /etc/timezone.").
 		Example("A host on UTC", GetInput{}, Entry{Timezone: "UTC", UTCOffset: "+00:00"},
 			behavior.Exists("/etc/timezone", "UTC\n"),
+		).
+		// Fedora, openSUSE and Debian 13 have no /etc/timezone: the link
+		// of /etc/localtime names the zone.
+		Example("A host with no /etc/timezone", GetInput{},
+			Entry{Timezone: "Etc/UTC", UTCOffset: "+00:00"},
+			behavior.Links("/etc/localtime", "../usr/share/zoneinfo/Etc/UTC"),
 		),
 	behavior.Write("update", Update).AdminOnly().
-		On(behavior.PlatformDebian).
 		Runs("timedatectl").
 		Root("timedatectl", "set-timezone", behavior.Arg(
 			behavior.Class("[A-Za-z0-9_+]", 1), behavior.Class("[A-Za-z0-9_+/-]", 0, 31))).
 		Describe("Set the timezone of the host").
 		Explain("Sets the timezone with timedatectl set-timezone. A host that already "+
-			"has the timezone, as gohai reads it, does not change and reports changed: false. It runs on "+
-			"the Debian family only, and elsewhere reports skipped.").
+			"has the timezone, as gohai reads it, does not change and reports changed: false.").
 		Example("Set a new timezone", UpdateInput{Timezone: "America/New_York"},
 			Result{Timezone: "America/New_York", Changed: true},
 			behavior.Exists("/etc/timezone", "UTC\n"),

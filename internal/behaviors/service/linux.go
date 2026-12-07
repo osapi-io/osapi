@@ -60,9 +60,9 @@ func unitPath(
 	return initsys.SystemdPath(prefix + name)
 }
 
-// debian reads through gohai, gets each unit file from the object store with
+// linux reads through gohai, gets each unit file from the object store with
 // object, writes it with managedfile, and runs systemctl.
-type debian struct {
+type linux struct {
 	*reader
 	objects object.Provider
 	files   managedfile.Provider
@@ -70,16 +70,16 @@ type debian struct {
 	fs      avfs.VFS
 }
 
-// newDebian is the writer, and on an agent in a container, where osapi does
+// newLinux is the writer, and on an agent in a container, where osapi does
 // not manage the services of the host, the reader.
-func newDebian(
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	if h.Container {
 		return newReader(h)
 	}
 
-	return &debian{
+	return &linux{
 		reader:  &reader{src: h.Sources()},
 		objects: host.Require[object.Provider](h, object.Behavior),
 		files: managedfile.Through(
@@ -95,7 +95,7 @@ func newDebian(
 // Services is each service of the host. A unit that osapi deployed reads by
 // the name it was deployed with, as its writes and actions take it, not by
 // the unit's name: app, not osapi-app. Its Managed is true.
-func (d *debian) Services(
+func (d *linux) Services(
 	ctx context.Context,
 ) ([]Entry, error) {
 	list, err := d.reader.Services(ctx)
@@ -120,7 +120,7 @@ func (d *debian) Services(
 // osapi deployed is found by that name, or by the unit's name with the
 // prefix, and it wins over a unit of the host with the same name, as the
 // writes act on it. Any other name is the unit's own.
-func (d *debian) Service(
+func (d *linux) Service(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
@@ -146,7 +146,7 @@ func (d *debian) Service(
 // reloads systemd when the file changed. When the reload fails, the unit
 // file stays with its record marked, so a retry with the same input
 // reloads. An update of a service that osapi did not deploy is not found.
-func (d *debian) Deploy(
+func (d *linux) Deploy(
 	ctx context.Context,
 	u Unit,
 	create bool,
@@ -198,7 +198,7 @@ func (d *debian) Deploy(
 // file that is not on the host is dropped. When the reload fails,
 // the unit file is put back with its record marked, so a retry removes it
 // and reloads again.
-func (d *debian) Remove(
+func (d *linux) Remove(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
@@ -255,7 +255,7 @@ func (d *debian) Remove(
 // action puts it. It reports changed when systemd says the service moved: an
 // enable of a unit with no [Install] section, which systemd calls static,
 // runs and changes nothing. restart always changes.
-func (d *debian) Act(
+func (d *linux) Act(
 	ctx context.Context,
 	action string,
 	name string,
@@ -301,7 +301,7 @@ func done(
 // record of it, and has not dropped it. A unit file with the prefix that
 // osapi did not write, such as the agent's own osapi-agent.service, is not
 // osapi's to change.
-func (d *debian) owned(
+func (d *linux) owned(
 	ctx context.Context,
 	path string,
 ) (bool, error) {
@@ -312,7 +312,7 @@ func (d *debian) owned(
 
 // record is the record of the unit file path, and whether osapi deployed it,
 // as owned says.
-func (d *debian) record(
+func (d *linux) record(
 	ctx context.Context,
 	path string,
 ) (managedfile.Record, bool, error) {
@@ -326,7 +326,7 @@ func (d *debian) record(
 }
 
 // run runs argv, a command of initsys, as root.
-func (d *debian) run(
+func (d *linux) run(
 	ctx context.Context,
 	argv []string,
 ) error {

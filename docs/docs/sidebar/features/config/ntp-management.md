@@ -1,18 +1,20 @@
 # NTP management
 
 osapi manages the NTP servers that chrony uses on target hosts. The `ntp`
-behavior writes the servers to one file under `/etc/chrony/sources.d/`, and
-reloads chrony's sources to apply the change at once. The behavior writes
-through the `managedfile` building block. Thus a file that has the same servers
-does not change, and `create` and `update` report `changed: false`.
+behavior writes the servers to one file, and makes chrony use them. The file and
+the command are different on each Linux family. The behavior writes through the
+`managedfile` building block. Thus a file that has the same servers does not
+change, and `create` and `update` report `changed: false`.
 
 ## How it works
 
-The behavior writes a single file:
+The behavior writes a single file. The file is different on each Linux family:
 
-```
-/etc/chrony/sources.d/osapi-ntp.sources
-```
+| OS family    | File                                      | Command after a change      |
+| ------------ | ----------------------------------------- | --------------------------- |
+| Debian       | `/etc/chrony/sources.d/osapi-ntp.sources` | `chronyc reload sources`    |
+| Fedora, RHEL | `/etc/chrony.d/osapi-ntp.conf`            | `systemctl restart chronyd` |
+| SUSE         | `/etc/chrony.d/osapi-ntp.conf`            | `systemctl restart chronyd` |
 
 The file has a `server` line for each server:
 
@@ -21,11 +23,34 @@ server 0.pool.ntp.org iburst
 server 1.pool.ntp.org iburst
 ```
 
-After the file changes, the agent runs `chronyc reload sources`. Thus chrony
-reads the file without a restart. A failed reload is a warning: the file is
-written, and chrony reads it at its next start. `managedfile` records the file
-in the file-state KV bucket, and `update` fails with not found when that record
-is missing.
+On the Debian family, the stock config of chrony reads each file of
+`/etc/chrony/sources.d` with a `sourcedir` line. After the file changes, the
+agent runs `chronyc reload sources`. Thus chrony reads the file without a
+restart.
+
+On SUSE, Fedora and the RHEL family, osapi writes the file to `/etc/chrony.d`.
+chrony reads that directory through a `confdir` line, and only when it starts.
+Thus the agent restarts chronyd after the file changes. The stock config of
+openSUSE, `/usr/etc/chrony.conf`, has the `confdir` line. The stock config of
+Fedora and RHEL, `/etc/chrony.conf`, does not have it. On these hosts, the first
+`create` or `update` adds these two lines to the end of `/etc/chrony.conf`:
+
+```
+# osapi: read the servers of osapi in /etc/chrony.d.
+confdir /etc/chrony.d
+```
+
+The root broker writes a new config and renames it over the old config. Thus
+chrony never reads half a file. The new config keeps the mode, the owner, the
+group and the SELinux label of the old config. osapi does not record
+`/etc/chrony.conf` in the file-state KV bucket, because osapi owns only its file
+of the servers. Thus `delete` does not remove the lines. osapi does not change a
+config under `/usr`: when the config of SUSE does not read `/etc/chrony.d`, the
+write fails and names the config.
+
+A failed reload or restart is a warning: the file is written, and chrony reads
+it at its next start. `managedfile` records the file in the file-state KV
+bucket, and `update` fails with not found when that record is missing.
 
 The get operation runs `chronyc tracking` and `chronyc -c sources`. It reports
 whether chrony is synchronized, its stratum, its offset from NTP time, the
@@ -38,9 +63,10 @@ file.
 
 ### Delete behavior
 
-Delete removes `/etc/chrony/sources.d/osapi-ntp.sources` and reloads the
-sources. Then chrony uses its other sources, usually the default of the
-distribution. When osapi set no servers, delete reports `changed: false`.
+Delete removes the file of the servers, and reloads the sources or restarts
+chronyd. The `confdir` lines stay in `/etc/chrony.conf`. Then chrony uses its
+other sources, usually the default of the distribution. When osapi set no
+servers, delete reports `changed: false`.
 
 ## Operations
 
@@ -49,7 +75,7 @@ distribution. When osapi set no servers, delete reports `changed: false`.
 | Get       | Get NTP sync status, stratum, offset, and server list |
 | Create    | Write the servers file (idempotent on its content)    |
 | Update    | Replace the servers file (fails if osapi set none)    |
-| Delete    | Remove the servers file and reload the sources        |
+| Delete    | Remove the servers file and apply the change          |
 
 ## CLI usage
 
@@ -97,19 +123,21 @@ Skipped and failed hosts appear with their error in the output.
 ## Idempotent updates
 
 Create and update compare the new servers file with the file on the host. If the
-file has the same content, the response is `changed: false`. The agent does not
-write the file and does not reload chrony. You can run these operations many
-times safely.
+file has the same content, and the config reads its directory already, the
+response is `changed: false`. The agent does not write the file and does not
+reload chrony. You can run these operations many times safely.
 
 ## Supported platforms
 
-| OS Family | Support |
+| OS family | Support |
 | --------- | ------- |
 | Debian    | Full    |
-| Linux     | Skipped |
+| Fedora    | Full    |
+| RHEL      | Full    |
+| SUSE      | Full    |
 
-On a platform that is not supported, and in a container, whose clock is its
-host's, NTP operations return `status: skipped`. They do not fail. Refer to
+In a container, whose clock is its host's, NTP operations return
+`status: skipped`. They do not fail. Refer to
 [Platform Detection](../../sdk/library/platform-detection.md) for how osapi
 finds the OS family.
 

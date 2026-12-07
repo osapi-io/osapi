@@ -37,13 +37,13 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
 // accountFiles writes an /etc/passwd, an /etc/group and an /etc/shadow
 // with root to fs, and with the lines of passwd.
-func (s *DebianPublicTestSuite) accountFiles(
+func (s *LinuxPublicTestSuite) accountFiles(
 	fs avfs.VFS,
 	passwd string,
 ) {
@@ -58,7 +58,7 @@ func (s *DebianPublicTestSuite) accountFiles(
 // TestAddWhenThePasswordFails: when chpasswd fails after useradd, the add
 // step removes the user again, so that a second run adds it with its
 // password instead of finding it and reporting changed: false.
-func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
+func (s *LinuxPublicTestSuite) TestAddWhenThePasswordFails() {
 	chpasswdErr := errors.New("chpasswd: PAM failure")
 	tests := []struct {
 		name        string
@@ -138,7 +138,7 @@ func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 			)
 
 			_, err := user.Behavior.PrivilegedStep("add").Run(context.Background(),
-				host.Host{FS: fs, Exec: exec, Platform: "debian"}, user.AddInput{
+				host.Host{FS: fs, Exec: exec, Platform: "linux"}, user.AddInput{
 					Name:         "osapitest",
 					Home:         tc.home,
 					PasswordHash: "$6$salt$hash",
@@ -154,7 +154,7 @@ func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 
 // TestCreateWhenTheStepFails: when the add step fails, changed says
 // whether the step left the user on the host.
-func (s *DebianPublicTestSuite) TestCreateWhenTheStepFails() {
+func (s *LinuxPublicTestSuite) TestCreateWhenTheStepFails() {
 	stepErr := errors.New("add: chpasswd failed")
 	tests := []struct {
 		name        string
@@ -183,8 +183,8 @@ func (s *DebianPublicTestSuite) TestCreateWhenTheStepFails() {
 
 					return nil, stepErr
 				})
-			p, err := user.NewDebian(host.Host{
-				FS: fs, Exec: exec, Platform: "debian", Escalator: esc,
+			p, err := user.NewLinux(host.Host{
+				FS: fs, Exec: exec, Platform: "linux", Escalator: esc,
 			})
 			s.Require().NoError(err)
 
@@ -196,8 +196,8 @@ func (s *DebianPublicTestSuite) TestCreateWhenTheStepFails() {
 	}
 }
 
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

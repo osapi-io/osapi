@@ -108,6 +108,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
 			"InterfaceName"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Set the DNS resolvers of an interface").
 		Explain("Writes a netplan file of the interface's own, "+
@@ -214,6 +215,7 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
 			"from 15s to 10m"),
 	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
+		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop the DNS resolvers osapi set on an interface").
 		Explain("Removes the interface's netplan file and applies what is left. An "+

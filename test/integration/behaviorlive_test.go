@@ -67,7 +67,8 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 				continue
 			}
 			for _, r := range m.Refusals {
-				if len(r.Given) > 0 || r.NotLive != "" || !runsOn(r.Example, s.platform()) {
+				if len(r.Given) > 0 || r.NotLive != "" ||
+					!b.ExampleRunsOn(r.Example, s.platform()) {
 					continue
 				}
 				// A write refusal runs only when the input's validation
@@ -118,13 +119,16 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 			if m.Verb != types.VerbRead || (len(m.PathKeys()) == 0 && !needsInput(m)) {
 				continue
 			}
+			if !s.served(b, m) {
+				continue
+			}
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
 					switch {
 					case ex.NotLive != "":
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
-					case !runsOn(ex, s.platform()):
+					case !b.ExampleRunsOn(ex, s.platform()):
 						s.T().
 							Skipf("an example of %v, and the target is %s", ex.Platforms, s.platform())
 					}
@@ -132,6 +136,14 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 					for _, g := range ex.Given {
 						if g.Kind == behavior.GivenCall {
 							calls = append(calls, g)
+						}
+					}
+					for _, g := range calls {
+						on, before := methodFor(b, g.Input)
+						s.Require().NotNil(before)
+						if !on.RunsOnHost(before, s.platform()) {
+							s.T().Skipf("makes its item with %s %s, which does not run on %s: %s",
+								on.Name, before.Name, s.platform(), before.LimitReason)
 						}
 					}
 					if len(calls) > 0 {
@@ -145,7 +157,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 						s.store(ex.Given)
 						for _, g := range calls {
 							on, before := methodFor(b, g.Input)
-							s.Require().NotNil(before, "no method takes %T", g.Input)
+							s.Require().NotNil(before)
 							s.results(commandLine(on, before, g.Input))
 						}
 					}

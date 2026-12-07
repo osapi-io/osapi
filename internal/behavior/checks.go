@@ -164,7 +164,12 @@ var Checks = guide.Checks{
 	{
 		Rule:     RulePlatform,
 		Requires: "The behavior has a provider for one or more platforms, each platform one time, and each provider implements the provider type of each method.",
-		Fix:      "Add behavior.Platform(\"debian\", newDebian), remove the second declaration, or add the missing method to the provider.",
+		Fix:      "Add behavior.Platform(behavior.PlatformLinux, newLinux), remove the second declaration, or add the missing method to the provider.",
+	},
+	{
+		Rule:     RuleLinux,
+		Requires: "Each method runs on each Linux family that osapi supports: the Debian family, SUSE, Fedora and the RHEL family. A method that does not gives the reason with Limited. A method that runs on each has no reason.",
+		Fix:      "Add a provider for the family, such as behavior.Platform(behavior.PlatformLinux, newLinux), remove the method's On, or add .Limited(\"reason\") with the issue that the method waits on. Remove a stale Limited.",
 	},
 	{
 		Rule: RuleRequires,

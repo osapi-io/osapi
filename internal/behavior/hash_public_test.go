@@ -43,7 +43,7 @@ func (s *HashPublicTestSuite) TearDownSubTest() {
 
 func (s *HashPublicTestSuite) TestDeclarationsHash() {
 	timed := func(d time.Duration) *behavior.Behavior {
-		return behavior.Define("timed", "Timed", behavior.Node, onDebian,
+		return behavior.Define("timed", "Timed", behavior.Node, onLinux,
 			signalStep().MaxRuntime(d))
 	}
 	tests := []struct {
@@ -63,7 +63,7 @@ func (s *HashPublicTestSuite) TestDeclarationsHash() {
 			name:   "when a behavior declares one more call",
 			before: []*behavior.Behavior{timed(time.Minute)},
 			after: []*behavior.Behavior{timed(time.Minute), behavior.Define("more", "More",
-				behavior.Node, onDebian, behavior.Root("netplan", "apply"))},
+				behavior.Node, onLinux, behavior.Root("netplan", "apply"))},
 		},
 		{
 			name:   "when the runtime of a step changes",

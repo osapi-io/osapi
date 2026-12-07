@@ -28,7 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 )
 
-// Provider is what each platform implements: debian.go on Debian and its
+// Provider is what each platform implements: linux.go on each Linux
 // family. The hand-written sysctl domain uses the same implementations until
 // its cutover.
 type Provider interface {
@@ -45,10 +45,10 @@ type Provider interface {
 	Delete(ctx context.Context, key string) (*DeleteResult, error)
 }
 
-// newDebian is the provider on Debian and its family: it writes one file per
+// newLinux is the provider on each Linux family: it writes one file per
 // parameter under behaviors.sysctl.dir through the managedfile behavior it
 // requires, so it declines a host where managedfile has no provider.
-func newDebian(
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
@@ -56,7 +56,7 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return NewDebianProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).
+	return NewLinuxProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).
 		WithDir(host.Settings[Settings](h).Dir).
 		WithHost(h).
 		// The conf files are written by root, through the steps of sysctl,

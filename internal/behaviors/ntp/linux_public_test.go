@@ -17,8 +17,8 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
-// Package password is the password behavior: the password of a user, under
-package password_test
+
+package ntp_test
 
 import (
 	"testing"
@@ -27,49 +27,68 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/password"
+	"github.com/osapi-io/osapi/internal/behaviors/ntp"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestNewDebian: the provider requires user, so on a host where user has no
-// provider it declines, and the method reports skipped.
-func (s *DebianPublicTestSuite) TestNewDebian() {
-	_, err := password.Behavior.Provider("debian", host.Host{})
-
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
-func (s *DebianPublicTestSuite) TestCheckHash() {
+func (s *LinuxPublicTestSuite) TestParseTracking() {
 	tests := []struct {
-		name    string
-		hash    string
-		wantErr bool
+		name   string
+		output string
+		want   ntp.Status
 	}{
-		{name: "when the hash is a crypt hash", hash: "$6$salt$hash"},
-		{name: "when the hash is plain text", hash: "plain", wantErr: true},
-		{name: "when the hash has a colon", hash: "$6$a:b", wantErr: true},
-		{name: "when the hash has a line break", hash: "$6$a\nb", wantErr: true},
+		{
+			name: "when a line has no colon or its fields are short, it is skipped",
+			output: "no colon here\n" +
+				"System time     : 0.1\n" +
+				"Reference ID    : 7F7F0101\n" +
+				"Stratum         : not a number\n",
+			want: ntp.Status{},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			err := password.CheckHash(tc.hash)
-
-			if tc.wantErr {
-				s.ErrorContains(err, "not a crypt hash")
-
-				return
-			}
-			s.NoError(err)
+			s.Equal(tc.want, ntp.ParseTracking(tc.output))
 		})
 	}
 }
 
-func TestDebianPublicTestSuite(
+func (s *LinuxPublicTestSuite) TestParseSources() {
+	tests := []struct {
+		name   string
+		output string
+		want   []string
+	}{
+		{
+			name:   "when a line has fewer than three fields or no name, it is skipped",
+			output: "^,*\n\n^,*, ,3\n^,*,time.cloudflare.com,3\n",
+			want:   []string{"time.cloudflare.com"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, ntp.ParseSources(tc.output))
+		})
+	}
+}
+
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	// Without the managedfile provider that the agent builds first, the
+	// methods report skipped.
+	_, err := ntp.NewLinux(host.Host{})
+	s.ErrorIs(err, behavior.ErrUnsupported)
+	// A container's clock is its host's, so it has nothing to set.
+	_, err = ntp.NewLinux(host.Host{Container: true})
+	s.ErrorIs(err, behavior.ErrUnsupported)
+}
+
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

@@ -45,7 +45,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 }
 
 // TestExamples runs every example and refusal on a fake host with the
-// Debian provider, through the methods, and checks the command each runs.
+// Linux provider, through the methods, and checks the command each runs.
 func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), power.Behavior)
 }
