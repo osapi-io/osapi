@@ -621,8 +621,66 @@ func sealScenarios() []scenario {
 	name := "osapi-int-sealed-{stamp}"
 	key := "int-sealed-{stamp}"
 	value := "sealed-value-{stamp}"
+	auditKey := "int-audit-{stamp}"
+	auditValue := "audit-value-{stamp}"
 
 	return []scenario{
+		{
+			name:    "a secret write is in the audit log, with its user and no value",
+			writeOp: "SECRET_AUDIT",
+			steps: []step{
+				{
+					name:  "write the secret",
+					stdin: auditValue,
+					cli: []string{
+						"client",
+						"secret",
+						"create",
+						"--vault",
+						"default",
+						"--key",
+						auditKey,
+						"--value",
+						"-",
+					},
+				},
+				{
+					name: "the write is in the audit log, with no value",
+					cli: []string{
+						"client",
+						"audit",
+						"list",
+						"--operation",
+						"/api/secret/default",
+						"--writes",
+						"--limit",
+						"100",
+						"--json",
+					},
+					checks: []check{
+						{path: "items[method=POST].path", op: "has", want: "/api/secret/default"},
+						{path: "items[method=POST].user", op: "nonempty"},
+						{path: "", op: "absent", want: auditValue},
+					},
+					wait:  15 * time.Second,
+					pause: time.Second,
+				},
+			},
+			cleanup: []step{
+				{
+					name: "delete the secret",
+					cli: []string{
+						"client",
+						"secret",
+						"delete",
+						"--vault",
+						"default",
+						"--key",
+						auditKey,
+					},
+				},
+			},
+		},
 		{
 			name: "each admitted agent has a P-256 encryption key",
 			steps: []step{admitted("read the admitted keys",
