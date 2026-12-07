@@ -163,14 +163,27 @@ func (s *MiddlewarePublicTestSuite) TestScopeMiddleware() {
 			setupContextKey: true,
 		},
 		{
-			name:           "valid token with no required scopes calls handler",
-			authHeader:     "", // set dynamically
+			name:           "when the route declares no scope, an admin token is refused",
+			authHeader:     "Bearer " + s.generateToken([]types.Role{types.RoleAdmin}),
 			requiredScopes: nil,
-			expectedStatus: http.StatusOK,
-			validateFunc: func(called bool, _ *httptest.ResponseRecorder) {
-				s.True(called)
+			expectedStatus: http.StatusForbidden,
+			validateFunc: func(called bool, rec *httptest.ResponseRecorder) {
+				s.False(called)
+				s.Equal(http.StatusForbidden, rec.Code)
+				s.Contains(rec.Body.String(), "The route declares no permission")
 			},
 			setupContextKey: false,
+		},
+		{
+			name:           "when the route declares an empty list of scopes, it is refused",
+			authHeader:     "Bearer " + s.generateToken([]types.Role{types.RoleAdmin}),
+			requiredScopes: []string{},
+			expectedStatus: http.StatusForbidden,
+			validateFunc: func(called bool, rec *httptest.ResponseRecorder) {
+				s.False(called)
+				s.Equal(http.StatusForbidden, rec.Code)
+			},
+			setupContextKey: true,
 		},
 	}
 
