@@ -106,6 +106,13 @@ requires it.
 
 ## Building blocks
 
+### `install`
+
+The install of osapi on a host. Methods: get, update, delete.
+
+Use: Require it, and call its methods with Call. osapi dsl behavior get --name
+install shows its inputs.
+
 ### `managedfile`
 
 Files osapi writes on a host and keeps a record of. Methods: get, update,

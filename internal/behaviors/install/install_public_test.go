@@ -1,0 +1,796 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	dirmocks "github.com/osapi-io/osapi/internal/behaviors/directory/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
+	filemocks "github.com/osapi-io/osapi/internal/behaviors/file/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/group"
+	groupmocks "github.com/osapi-io/osapi/internal/behaviors/group/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
+	servicemocks "github.com/osapi-io/osapi/internal/behaviors/service/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	sysctlmocks "github.com/osapi-io/osapi/internal/behaviors/sysctl/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/user"
+	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
+	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/secret"
+)
+
+const (
+	bin       = "/usr/local/bin/osapi"
+	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
+	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
+)
+
+var errBoom = errors.New("boom")
+
+// host is the fake host of a row: what each provider answers, and the
+// calls that fail.
+type host struct {
+	// changed is what each write answers, by its name, such as
+	// "group.create".
+	changed map[string]bool
+	// fail is the error of each call, by its name, or by its name and its
+	// item, such as "group.create:osapi-admin".
+	fail map[string]error
+	// ping is the range of ping that the host has.
+	ping string
+	// state is the state of each service.
+	state string
+	// enabled is whether each service starts at boot.
+	enabled bool
+	// files are the files of the host.
+	files map[string]string
+	// dir is what the directory read answers.
+	dir directory.Entry
+	// missing are the accounts and the services that a read does not find.
+	missing map[string]bool
+}
+
+// calls are the calls that the providers got, by name, such as
+// "unit.act.restart:nats".
+type calls []string
+
+// updateRow, getRow and deleteRow are the rows of the tests of each method.
+type (
+	updateRow struct {
+		name         string
+		host         host
+		in           install.UpdateInput
+		validateFunc func(install.Result, *calls, error)
+	}
+	getRow struct {
+		name         string
+		host         host
+		in           install.GetInput
+		validateFunc func(install.Result, *calls, error)
+	}
+	deleteRow struct {
+		name         string
+		host         host
+		in           install.DeleteInput
+		validateFunc func(install.Result, *calls, error)
+	}
+)
+
+type InstallPublicTestSuite struct {
+	suite.Suite
+}
+
+func TestInstallPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(InstallPublicTestSuite))
+}
+
+// provider is the install provider on h, and the calls that it makes.
+func (s *InstallPublicTestSuite) provider(
+	h host,
+) (install.Provider, *calls) {
+	ctrl := gomock.NewController(s.T())
+	got := &calls{}
+	call := func(name string, item string) error {
+		*got = append(*got, name+":"+item)
+		if err, ok := h.fail[name+":"+item]; ok {
+			return err
+		}
+
+		return h.fail[name]
+	}
+	notFound := func(name string) error {
+		if h.missing[name] {
+			return behavior.ErrNotFound
+		}
+
+		return nil
+	}
+
+	groups := groupmocks.NewMockProvider(ctrl)
+	groups.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, in group.CreateInput) (bool, error) {
+			return h.changed["group.create"], call("group.create", in.Name)
+		})
+	groups.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, name string) (group.Account, error) {
+			if err := call("group.get", name); err != nil {
+				return group.Account{}, err
+			}
+
+			return group.Account{Name: name, GID: 999}, notFound(name)
+		})
+	users := usermocks.NewMockProvider(ctrl)
+	users.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, in user.CreateInput) (bool, error) {
+			return h.changed["user.create"], call("user.create", in.Name)
+		})
+	users.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, name string) (user.Account, error) {
+			if err := call("user.get", name); err != nil {
+				return user.Account{}, err
+			}
+
+			return user.Account{Name: name}, notFound("user:" + name)
+		})
+	dirs := dirmocks.NewMockProvider(ctrl)
+	dirs.EXPECT().Set(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, d directory.Dir) (bool, error) {
+			return h.changed["dir.set"], call("dir.set", d.Path)
+		})
+	dirs.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, path string) (directory.Entry, error) {
+			return h.dir, call("dir.get", path)
+		})
+	dirs.EXPECT().Remove(gomock.Any(), gomock.Any(), true).AnyTimes().
+		DoAndReturn(func(_ context.Context, path string, _ bool) (bool, error) {
+			return h.changed["dir.remove"], call("dir.remove", path)
+		})
+	files := filemocks.NewMockProvider(ctrl)
+	files.EXPECT().Deploy(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, in file.UpdateInput) (file.UpdateResult, error) {
+			return file.UpdateResult{Path: in.Path, Changed: h.changed["file.deploy"]},
+				call("file.deploy", in.Path)
+		})
+	files.EXPECT().Undeploy(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, path string) (bool, error) {
+			return h.changed["file.undeploy"], call("file.undeploy", path)
+		})
+	units := servicemocks.NewMockProvider(ctrl)
+	units.EXPECT().Deploy(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, u service.Unit, create bool) (bool, error) {
+			name := "unit.update"
+			if create {
+				name = "unit.create"
+			}
+
+			return h.changed[name], call(name, u.Name)
+		})
+	units.EXPECT().Act(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, action string, name string) (bool, error) {
+			return h.changed["unit."+action], call("unit."+action, name)
+		})
+	units.EXPECT().Service(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, name string) (service.Entry, error) {
+			if err := call("unit.get", name); err != nil {
+				return service.Entry{}, err
+			}
+
+			return service.Entry{Name: name, State: h.state, Enabled: h.enabled},
+				notFound("unit:" + name)
+		})
+	units.EXPECT().Remove(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, name string) (bool, error) {
+			if err := call("unit.remove", name); err != nil {
+				return false, err
+			}
+
+			return h.changed["unit.remove"], notFound("unit:" + name)
+		})
+	sysctls := sysctlmocks.NewMockProvider(ctrl)
+	sysctls.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, key string) (*sysctl.Entry, error) {
+			return &sysctl.Entry{Key: key, Value: h.ping}, call("sysctl.get", key)
+		})
+	sysctls.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, e sysctl.Entry) (*sysctl.CreateResult, error) {
+			return &sysctl.CreateResult{Key: e.Key, Changed: h.changed["sysctl.create"]},
+				call("sysctl.create", e.Value)
+		})
+	sysctls.EXPECT().Delete(gomock.Any(), gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, key string) (*sysctl.DeleteResult, error) {
+			return &sysctl.DeleteResult{Key: key, Changed: h.changed["sysctl.delete"]},
+				call("sysctl.delete", key)
+		})
+
+	fs := memfs.New()
+	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+	s.Require().NoError(fs.WriteFile(bin, []byte("osapi"), 0o755))
+	for path, body := range h.files {
+		s.Require().NoError(fs.MkdirAll(dirOf(path), 0o755))
+		s.Require().NoError(fs.WriteFile(path, []byte(body), 0o600))
+	}
+
+	return install.NewLinux(install.Providers{
+		Groups: groups, Users: users, Dirs: dirs, Files: files, Units: units, Sysctls: sysctls,
+	}, fs, time.Now), got
+}
+
+// dirOf is the directory of path.
+func dirOf(
+	path string,
+) string {
+	for i := len(path) - 1; i > 0; i-- {
+		if path[i] == '/' {
+			return path[:i]
+		}
+	}
+
+	return "/"
+}
+
+// has is whether got has each of want.
+func (s *InstallPublicTestSuite) has(
+	got *calls,
+	want ...string,
+) {
+	for _, w := range want {
+		s.Contains([]string(*got), w)
+	}
+}
+
+// natsAuthDirFile makes nats-auth a file, so a read of a file in it fails.
+const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
+
+// natsReady are the files that NATS makes at its first start.
+var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds"}
+
+func (s *InstallPublicTestSuite) SetupTest() {
+	s.T().Cleanup(install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
+		return []byte("cred"), nil
+	}))
+}
+
+func (s *InstallPublicTestSuite) TestInstall() {
+	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	agent := []install.Component{install.Agent}
+	withConfig := map[string]string{install.AgentConfig: "agent: {}\n"}
+	tests := []updateRow{
+		{
+			name: "when the host is new, it makes and starts each component in order",
+			host: host{
+				files: natsReady, ping: "1\t0",
+				changed: map[string]bool{
+					"group.create": true, "user.create": true, "dir.set": true,
+					"file.deploy": true, "unit.create": true, "unit.enable": true,
+					"unit.start": true, "sysctl.create": true,
+				},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Changed)
+				s.Empty(r.Restarted, "a service that just started does not start again")
+				s.has(got,
+					"group.create:osapi-nats", "user.create:osapi-nats",
+					"dir.set:/var/lib/osapi/nats/pki/tls",
+					"file.deploy:/etc/osapi/nats.yaml", "unit.create:nats", "unit.start:nats",
+					"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds",
+					"file.deploy:/etc/osapi/controller.yaml", "unit.start:controller",
+					"file.deploy:"+privileged.EnabledPath, "sysctl.create:999 999",
+					"unit.create:privileged@", "unit.create:rescue@",
+					"unit.create:netplan-check@", "unit.enable:rescue-boot",
+					"unit.create:agent", "unit.start:agent",
+				)
+			},
+		},
+		{
+			name: "when nothing drifted, it changes nothing and restarts nothing",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "c",
+					install.BinarySum: "x", install.AgentConfig: "agent: {}\n",
+					privileged.EnabledPath: "dns\n",
+				},
+				ping: "0 2147483647", state: "running", enabled: true,
+			},
+			in: install.UpdateInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.False(r.Changed)
+				s.Empty(r.Restarted)
+				s.has(got, "unit.update:agent")
+				s.NotContains([]string(*got), "sysctl.create:0 2147483647")
+				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when the binary is new, it restarts each running component",
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				changed: map[string]bool{"file.deploy": true},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-nats", "osapi-controller", "osapi-agent"}, r.Restarted)
+				s.has(got, "unit.restart:nats", "unit.restart:controller", "unit.restart:agent")
+			},
+		},
+		{
+			name: "when a unit changed, it restarts that component",
+			host: host{
+				files: withConfig, ping: "0 10000",
+				changed: map[string]bool{"unit.update": true},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+			},
+		},
+		{
+			name: "when restart is set, it restarts each component",
+			host: host{files: withConfig, ping: "0 10000"},
+			in:   install.UpdateInput{Components: agent, Binary: bin, Restart: true},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+			},
+		},
+		{
+			name: "when the range of ping does not hold the group, it widens it",
+			host: host{files: withConfig, ping: "0 10"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "sysctl.create:0 999")
+			},
+		},
+		{
+			name: "when the range of ping is above the group, it widens it down",
+			host: host{files: withConfig, ping: "1000 2000"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "sysctl.create:999 2000")
+			},
+		},
+		{
+			name: "when the install names behaviors, it writes the enabled list",
+			host: host{files: withConfig, ping: "0 10000"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Privileged: []string{"sysctl"},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "file.deploy:"+privileged.EnabledPath)
+			},
+		},
+		{
+			name: "when NATS runs with static users, the controller gets no credentials",
+			host: host{files: map[string]string{natsCert: "c"}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got),
+					"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds")
+			},
+		},
+		{
+			name: "when the agent is new, its config has the join string and the labels",
+			host: host{ping: "0 10000", changed: map[string]bool{"file.deploy": true}},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Join: "nats://hub:4222",
+				Labels: map[string]string{"group": "web"},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when the config of the agent cannot be read, it is an error",
+			host: host{files: map[string]string{"/etc/osapi": "a file"}},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+install.AgentConfig)
+			},
+		},
+		{
+			name: "when the enabled list cannot be read, it is an error",
+			host: host{files: map[string]string{
+				install.AgentConfig: "agent: {}\n", privileged.EnabledPath + "/x": "",
+			}},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+privileged.EnabledPath)
+			},
+		},
+		{
+			name: "when the credentials of NATS cannot be read, it is an error",
+			host: host{files: map[string]string{natsAuthDirFile: ""}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the credentials of NATS")
+			},
+		},
+		{
+			name: "when the host has the config of the agent, a join string is refused",
+			host: host{files: withConfig},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Join: secret.Value("nats://hub:4222"),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrJoinHasConfig)
+			},
+		},
+		{
+			name: "when the agent has neither a join string nor a config, it is refused",
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrNoJoin)
+			},
+		},
+		{
+			name: "when the binary is not there, it is an error",
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS}, Binary: "/nosuch",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the binary")
+			},
+		},
+		{
+			name: "when NATS does not make its files, it is an error",
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrNATSNotReady)
+			},
+		},
+		{
+			name: "when the enabled list names no behavior, it is refused",
+			host: host{files: withConfig},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Privileged: []string{"nosuch"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "no behavior nosuch")
+			},
+		},
+		{
+			name: "when the range of ping is not two numbers, it is an error",
+			host: host{files: withConfig, ping: "x"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "not two numbers")
+			},
+		},
+		{
+			name: "when the range of ping is not numbers, it is an error",
+			host: host{files: withConfig, ping: "a b"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "invalid syntax")
+			},
+		},
+	}
+	fails := make([]updateRow, 0, 32)
+	for _, name := range []string{
+		"group.create", "group.get", "user.create", "dir.set", "file.deploy", "unit.create",
+		"unit.update", "unit.enable", "unit.start", "unit.restart", "sysctl.get",
+		"sysctl.create",
+	} {
+		fails = append(fails, updateRow{
+			name: "when " + name + " fails, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", fail: map[string]error{name: errBoom},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, Restart: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		})
+	}
+	for _, tc := range []struct {
+		fail string
+		c    install.Component
+	}{
+		{"group.create:osapi-admin", install.Controller},
+		{"group.create:osapi-admin", install.Agent},
+		{"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds", install.Controller},
+		{"file.deploy:" + privileged.EnabledPath, install.Agent},
+		{"unit.enable:rescue-boot", install.Agent},
+		{"file.deploy:" + install.NATSConfig, install.NATS},
+		{"unit.enable:nats", install.NATS},
+		{"dir.set:/var/lib/osapi/agent", install.Agent},
+	} {
+		fails = append(fails, updateRow{
+			name: "when " + tc.fail + " fails, it is the error",
+			host: host{files: natsReady, ping: "0 10", fail: map[string]error{tc.fail: errBoom}},
+			in: install.UpdateInput{
+				Components: []install.Component{tc.c}, Binary: bin, Join: "nats://hub:4222",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		})
+	}
+	for _, name := range []string{
+		"group.create", "group.get", "user.create", "dir.set", "file.deploy", "unit.create",
+	} {
+		for _, c := range []install.Component{install.NATS, install.Controller} {
+			fails = append(fails, updateRow{
+				name: "when " + name + " fails for " + string(c) + ", it is the error",
+				host: host{files: natsReady, fail: map[string]error{name: errBoom}},
+				in:   install.UpdateInput{Components: []install.Component{c}, Binary: bin},
+				validateFunc: func(_ install.Result, _ *calls, err error) {
+					s.ErrorIs(err, errBoom)
+				},
+			})
+		}
+	}
+
+	for _, tc := range append(tests, fails...) {
+		s.Run(tc.name, func() {
+			defer install.SetWaitFor(0)()
+			p, got := s.provider(tc.host)
+			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
+				tc.in)
+			tc.validateFunc(r, got, err)
+		})
+	}
+}
+
+func (s *InstallPublicTestSuite) TestGet() {
+	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	tests := []getRow{
+		{
+			name: "when the host is new, each step would change it",
+			host: host{
+				ping: "1 0", state: "dead",
+				missing: map[string]bool{
+					"osapi": true, "osapi-admin": true, "user:osapi": true, "unit:agent": true,
+				},
+			},
+			in: install.GetInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Changed)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "sysctl", Method: "create",
+					Item: "net.ipv4.ping_group_range", Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "start", Item: "agent", Changed: true,
+				})
+				s.NotContains([]string(*got), "file.deploy:"+install.BinarySum,
+					"a read writes nothing")
+			},
+		},
+		{
+			name: "when the host has each item, no step would change it",
+			host: host{
+				ping: "0 10000", state: "running", enabled: true,
+				dir: directory.Entry{Exists: true, Mode: "0755", Owner: "root", Group: "root"},
+				files: map[string]string{
+					install.BinarySum:      "c08a7dd9a4fa6d0ba1d3e04bac93fbdb1a3c5c12b78a1a8fc7a44abc0afe8d9e\n",
+					privileged.EnabledPath: "dns\n",
+					install.AgentConfig:    "agent: {}\n",
+				},
+			},
+			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "sysctl", Method: "create", Item: "net.ipv4.ping_group_range",
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.AgentConfig,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "start", Item: "agent",
+				})
+			},
+		},
+		{
+			name: "when the binary is not there, it is an error",
+			in: install.GetInput{
+				Components: []install.Component{install.NATS}, Binary: "/nosuch",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the binary")
+			},
+		},
+	}
+	fails := make([]getRow, 0, 15)
+	for _, name := range []string{
+		"group.get", "user.get", "dir.get", "unit.get", "sysctl.get",
+	} {
+		for _, c := range all {
+			fails = append(fails, getRow{
+				name: "when " + name + " fails for " + string(c) + ", it is the error",
+				host: host{ping: "0 10", fail: map[string]error{name: errBoom}},
+				in:   install.GetInput{Components: []install.Component{c}, Binary: bin},
+				validateFunc: func(_ install.Result, _ *calls, err error) {
+					if name == "sysctl.get" && c != install.Agent {
+						s.NoError(err)
+
+						return
+					}
+					s.ErrorIs(err, errBoom)
+				},
+			})
+		}
+	}
+
+	for _, tc := range append(tests, fails...) {
+		s.Run(tc.name, func() {
+			p, got := s.provider(tc.host)
+			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
+			tc.validateFunc(r, got, err)
+		})
+	}
+}
+
+func (s *InstallPublicTestSuite) TestDelete() {
+	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	tests := []deleteRow{
+		{
+			name: "when it purges each component, it removes the units, the files and the state",
+			host: host{changed: map[string]bool{
+				"unit.remove": true, "file.undeploy": true, "dir.remove": true,
+				"sysctl.delete": true,
+			}},
+			in: install.DeleteInput{Components: all, Purge: true},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Changed)
+				s.Equal("unit.remove:agent", (*got)[0], "the agent goes first")
+				s.has(got,
+					"sysctl.delete:net.ipv4.ping_group_range",
+					"file.undeploy:"+install.AgentConfig, "dir.remove:/var/lib/osapi/agent",
+					"file.undeploy:/var/lib/osapi/controller/nats-auth/account.jwt",
+					"dir.remove:/var/lib/osapi/controller", "unit.remove:nats",
+					"dir.remove:/var/lib/osapi/nats", "file.undeploy:"+install.BinarySum,
+				)
+			},
+		},
+		{
+			name: "when it does not purge, the configs and the state stay",
+			in:   install.DeleteInput{Components: []install.Component{install.NATS}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(calls{"unit.remove:nats"}, *got)
+			},
+		},
+		{
+			name: "when a unit is not there, the uninstall goes on",
+			host: host{missing: map[string]bool{"unit:agent": true}},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "delete", Item: "agent",
+				})
+			},
+		},
+	}
+	fails := make([]deleteRow, 0, 6)
+	for _, name := range []string{"unit.remove", "sysctl.delete", "file.undeploy", "dir.remove"} {
+		fails = append(fails, deleteRow{
+			name: "when " + name + " fails, it is the error",
+			host: host{fail: map[string]error{name: errBoom}},
+			in:   install.DeleteInput{Components: all, Purge: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		})
+	}
+	fails = append(fails, deleteRow{
+		name: "when the sum of the binary cannot be removed, it is the error",
+		host: host{fail: map[string]error{"file.undeploy:" + install.BinarySum: errBoom}},
+		in:   install.DeleteInput{Components: all, Purge: true},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	}, deleteRow{
+		name: "when the credentials cannot be removed, it is the error",
+		host: host{fail: map[string]error{
+			"file.undeploy:/var/lib/osapi/controller/nats-auth/controller.creds": errBoom,
+		}},
+		in: install.DeleteInput{
+			Components: []install.Component{install.Controller}, Purge: true,
+		},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	})
+
+	for _, tc := range append(tests, fails...) {
+		s.Run(tc.name, func() {
+			p, got := s.provider(tc.host)
+			r, err := behavior.Call(context.Background(), install.Behavior, install.Delete, p,
+				tc.in)
+			tc.validateFunc(r, got, err)
+		})
+	}
+}
+
+func (s *InstallPublicTestSuite) TestCredentialsReadFails() {
+	defer install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
+		return nil, errBoom
+	})()
+	p, _ := s.provider(host{files: natsReady})
+	_, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
+		install.UpdateInput{Components: []install.Component{install.Controller}, Binary: bin})
+	s.ErrorIs(err, errBoom)
+}
+
+func (s *InstallPublicTestSuite) TestWait() {
+	tests := []struct {
+		name    string
+		waitFor time.Duration
+		cancel  bool
+	}{
+		{name: "when NATS does not make its files in time, it stops", waitFor: time.Second},
+		{name: "when the context ends, it stops", waitFor: time.Hour, cancel: true},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer install.SetWaitFor(tc.waitFor)()
+			ctx, cancel := context.WithCancel(context.Background())
+			if tc.cancel {
+				go func() {
+					time.Sleep(100 * time.Millisecond)
+					cancel()
+				}()
+			} else {
+				defer cancel()
+			}
+			p, _ := s.provider(host{})
+			_, err := behavior.Call(ctx, install.Behavior, install.Update, p,
+				install.UpdateInput{Components: []install.Component{install.NATS}, Binary: bin})
+			s.ErrorIs(err, install.ErrNATSNotReady)
+		})
+	}
+}
+
+func (s *InstallPublicTestSuite) TestComponentValid() {
+	s.True(install.NATS.Valid())
+	s.False(install.Component("web").Valid())
+}

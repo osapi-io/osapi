@@ -16,7 +16,7 @@ The behaviors that service calls, and each call that its examples make.
 | Behavior | [service](../../behaviors/services/service/service.md)                                                                  |
 | Chain    | service → (object, managedfile)                                                                                         |
 | Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | none                                                                                                                    |
+| Used by  | [install](../../behaviors/internal/install/install.md)                                                                  |
 
 ## A service that osapi deployed reads by its name (list)
 

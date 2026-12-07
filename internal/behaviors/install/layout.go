@@ -1,0 +1,344 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import (
+	"path/filepath"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/rescue"
+)
+
+// The paths of the install. Each is the default of the config of its
+// component, so a command of the admin finds each file with no config. The
+// tests of cmd hold them to the defaults.
+const (
+	// StateDir holds the state of each component.
+	StateDir = "/var/lib/osapi"
+	// NATSConfig is the config file of the NATS server.
+	NATSConfig = "/etc/osapi/nats.yaml"
+	// NATSStoreDir is nats.server.store_dir.
+	NATSStoreDir = StateDir + "/nats"
+	// NATSKeyDir is nats.server.key_dir.
+	NATSKeyDir = NATSStoreDir + "/pki"
+	// ControllerConfig is the config file of the controller.
+	ControllerConfig = "/etc/osapi/controller.yaml"
+	// ControllerDir is the state of the controller.
+	ControllerDir = StateDir + "/controller"
+	// ControllerKeyDir is controller.pki.key_dir.
+	ControllerKeyDir = ControllerDir + "/pki"
+	// AgentConfig is the config file of the agent.
+	AgentConfig = config.DefaultFile
+	// AgentDir is the state of the agent.
+	AgentDir = StateDir + "/agent"
+	// AgentKeyDir is agent.pki.key_dir.
+	AgentKeyDir = AgentDir + "/pki"
+	// BinarySum is the SHA-256 of the binary that the units run. A new sum
+	// is a new binary, so each component starts again.
+	BinarySum = StateDir + "/osapi.sha256"
+)
+
+// Admin is the group of the admin, which reads the keys of each component.
+const Admin = "osapi-admin"
+
+// header is the comment at the top of each file that the install writes.
+var header = []string{"Written by osapi install."}
+
+// The names of the services, as the service behavior takes them: without
+// the prefix osapi-.
+const (
+	natsUnit       = "nats"
+	controllerUnit = "controller"
+	agentUnit      = "agent"
+	rescueBootUnit = "rescue-boot"
+)
+
+// unitName is name of an initsys unit, such as osapi-rescue@, as the
+// service behavior takes it: rescue@.
+func unitName(
+	name string,
+) string {
+	return name[len("osapi-"):]
+}
+
+// dir is a directory of the install.
+type dir struct {
+	path  string
+	mode  string
+	owner string
+	group string
+}
+
+// fileItem is a file of the install. A config is written only when the host
+// does not have it: after that it is the file of the admin.
+type fileItem struct {
+	path   string
+	body   []byte
+	mode   string
+	owner  string
+	group  string
+	config bool
+}
+
+// unit is a unit of the install, by the name that the service behavior
+// takes.
+type unit struct {
+	name string
+	body []byte
+}
+
+// The credentials of NATS that the controller uses, which the install
+// copies from the nats-auth of NATS into the state of the controller. The
+// controller reads account.pub beside join-signing.nk.
+const (
+	controllerCreds = "controller.creds"
+	systemCreds     = "system.creds"
+	agentSigning    = "agent-signing.nk"
+	joinSigning     = "join-signing.nk"
+	operatorSigning = "operator-signing.nk"
+	accountJWT      = "account.jwt"
+	accountPub      = "account.pub"
+)
+
+// credentials are the files that the install copies, in order.
+var credentials = []string{
+	controllerCreds, systemCreds, agentSigning, joinSigning, accountPub, operatorSigning,
+	accountJWT,
+}
+
+// natsTLS is the directory of the certificate of NATS, which the
+// controller rotates.
+var natsTLS = config.NATSTLSDir(NATSKeyDir)
+
+// natsAuth is where NATS makes its credentials at its first start.
+var natsAuth = config.NATSAuthDir(NATSKeyDir)
+
+// controllerAuth is the copy of the credentials of NATS that the
+// controller uses.
+var controllerAuth = filepath.Join(ControllerDir, "nats-auth")
+
+// root is the directory above the state of each component.
+var root = dir{path: StateDir, mode: "0755", owner: "root", group: "root"}
+
+// natsDirs are the directories of NATS. The controller passes through the
+// state and the key directory to the certificate, which it rotates: the
+// directory of the certificate has the group of NATS, which the unit of the
+// controller joins, and the setgid bit gives each new file that group.
+func natsDirs() []dir {
+	u := initsys.NATSUser
+
+	return []dir{
+		root,
+		{NATSStoreDir, "0711", u, u},
+		{NATSKeyDir, "0711", u, u},
+		{natsTLS, "2770", u, u},
+	}
+}
+
+// controllerDirs are the directories of the controller.
+func controllerDirs() []dir {
+	u := initsys.ControllerUser
+
+	return []dir{
+		root,
+		{ControllerDir, "0700", u, u},
+		{ControllerKeyDir, "0700", u, u},
+		{controllerAuth, "0700", u, u},
+	}
+}
+
+// agentDirs are the directories of the agent. The state directory lets the
+// admin pass through it, and the key directory gives each new file the
+// admin group, which the agent is not in. Root owns the directory of the
+// rescue beside it, so the agent cannot rename what root keeps there; the
+// agent reads what the rescue did, so it may pass through.
+func agentDirs() []dir {
+	u := initsys.AgentUser
+
+	return []dir{
+		root,
+		{AgentDir, "0711", u, u},
+		{AgentKeyDir, "2750", u, Admin},
+		{filepath.Dir(rescue.RescueDir), "0711", "root", "root"},
+		{filepath.Dir(privileged.EnabledPath), "0755", "root", "root"},
+	}
+}
+
+// natsConfig is the config of NATS: the directories of its store and of
+// its keys. Each other key has its default.
+func natsConfig() fileItem {
+	// Maps of strings marshal with no error.
+	out, _ := yaml.Marshal(map[string]any{"nats": map[string]any{"server": map[string]any{
+		"store_dir": NATSStoreDir, "key_dir": NATSKeyDir,
+	}}})
+
+	return fileItem{
+		path: NATSConfig, body: comment(out), mode: "0600",
+		owner: initsys.NATSUser, group: initsys.NATSUser, config: true,
+	}
+}
+
+// controllerConfig is the config of the controller: its key directory, and
+// with the credentials of NATS, the paths of each copy.
+func controllerConfig(
+	creds bool,
+) fileItem {
+	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
+	if creds {
+		path := func(name string) string { return filepath.Join(controllerAuth, name) }
+		controller["nats"] = map[string]any{"auth": map[string]any{
+			"type": "creds", "creds_file": path(controllerCreds),
+		}}
+		controller["join"] = map[string]any{
+			"scoped":                true,
+			"signing_key_file":      path(agentSigning),
+			"join_signing_key_file": path(joinSigning),
+			"revocation": map[string]any{
+				"account_jwt_file":          path(accountJWT),
+				"operator_signing_key_file": path(operatorSigning),
+				"system_creds_file":         path(systemCreds),
+			},
+		}
+	}
+	out, _ := yaml.Marshal(map[string]any{"controller": controller})
+
+	return fileItem{
+		path: ControllerConfig, body: comment(out), mode: "0600",
+		owner: initsys.ControllerUser, group: initsys.ControllerUser, config: true,
+	}
+}
+
+// agentConfig is the config of an agent that joins: the join string, the
+// key directory, and the labels of the host. The join string is used one
+// time: after the join, the agent reads its key directory.
+func agentConfig(
+	join string,
+	labels map[string]string,
+) fileItem {
+	agent := map[string]any{"join": join, "pki": map[string]any{"key_dir": AgentKeyDir}}
+	if len(labels) > 0 {
+		agent["labels"] = labels
+	}
+	out, _ := yaml.Marshal(map[string]any{"agent": agent})
+
+	return fileItem{
+		path: AgentConfig, body: comment(out), mode: "0600",
+		owner: initsys.AgentUser, group: initsys.AgentUser, config: true,
+	}
+}
+
+// comment is body with the header of the install above it.
+func comment(
+	body []byte,
+) []byte {
+	return append([]byte("# "+header[0]+"\n"), body...)
+}
+
+// natsUnits is the unit of NATS.
+func natsUnits(
+	bin string,
+) []unit {
+	return []unit{{natsUnit, initsys.SystemdUnit(initsys.Service{
+		Name: "osapi-" + natsUnit, Description: "osapi NATS server",
+		Args:    []string{bin, "-f", NATSConfig, "nats", "start"},
+		Header:  header,
+		Sandbox: initsys.NATSSandbox(),
+	})}}
+}
+
+// controllerUnits is the unit of the controller. withNATS is whether NATS
+// runs on this host: then the controller starts after it, joins its group
+// and may write the directory of its certificate.
+func controllerUnits(
+	bin string,
+	withNATS bool,
+) []unit {
+	tls := ""
+	if withNATS {
+		tls = natsTLS
+	}
+	s := initsys.Service{
+		Name: "osapi-" + controllerUnit, Description: "osapi controller",
+		Args:    []string{bin, "-f", ControllerConfig, "controller", "start"},
+		Header:  header,
+		Sandbox: initsys.ControllerSandbox(tls),
+	}
+	if withNATS {
+		s.Needs = []string{"osapi-" + natsUnit + ".service"}
+	}
+
+	return []unit{{controllerUnit, initsys.SystemdUnit(s)}}
+}
+
+// agentUnits are the units of the agent, the root broker and the rescue,
+// the agent last. groups are the groups of the enabled behaviors, which
+// the agent joins.
+func agentUnits(
+	bin string,
+	groups []string,
+) []unit {
+	agent := initsys.Service{
+		Name: "osapi-" + agentUnit, Description: "osapi agent",
+		Args:   []string{bin, "-f", AgentConfig, "agent", "start"},
+		Header: header,
+	}
+	agent.Sandbox = initsys.AgentSandbox(groups)
+	// The agent gets root only through the broker: start its socket first.
+	agent.Needs = []string{initsys.BrokerSocketName}
+
+	return []unit{
+		{
+			unitName(initsys.BrokerServiceName[:len(initsys.BrokerServiceName)-len(".service")]),
+			initsys.BrokerService(bin, header),
+		},
+		{rescueBootUnit, initsys.SystemdOneshot(initsys.Service{
+			Name:        "osapi-" + rescueBootUnit,
+			Description: "osapi rescue of the pending changes at boot",
+			Args:        []string{bin, "-f", AgentConfig, "agent", "rescue", "--all"},
+			Header:      header,
+		}, "osapi-"+agentUnit)},
+		{unitName(rescue.TemplateUnit), initsys.SystemdInstance(initsys.Service{
+			Name: rescue.TemplateUnit, Description: "osapi rescue of job",
+			Args:   []string{bin, "-f", AgentConfig, "agent", "rescue", "--wait"},
+			Header: header,
+		}, "--job", "Type=notify", "Restart=on-failure")},
+		{unitName(rescue.CheckTemplate), initsys.SystemdInstance(initsys.Service{
+			Name: rescue.CheckTemplate, Description: "osapi check of the config of job",
+			Args:   []string{bin, "-f", AgentConfig, "agent", "rescue", "--check"},
+			Header: header,
+		}, "--job", "Type=oneshot")},
+		{agentUnit, initsys.SystemdUnit(agent)},
+	}
+}
+
+// enabledList is the enabled list of the root broker, with names.
+func enabledList(
+	names []string,
+) fileItem {
+	return fileItem{
+		path: privileged.EnabledPath, body: privileged.FormatEnabled(names), mode: "0644",
+		owner: "root", group: "root",
+	}
+}
