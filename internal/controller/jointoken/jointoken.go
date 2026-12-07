@@ -22,7 +22,8 @@
 // agent at its join (osapi-io/osapi#1313). The controller keeps a hash of
 // each token in its enrollment bucket, never the token, with its expiry, the
 // number of uses that it has left and the labels that an agent that uses it
-// gets. Consume, which the join calls, takes one use.
+// gets. Consume, which the join calls, takes one use, and Release gives it
+// back when the join cannot admit.
 package jointoken
 
 import (
@@ -237,6 +238,36 @@ func (s Store) consume(
 		consumeTries)
 }
 
+// release gives back one use of the token id: a join that took the use and
+// then could not admit its machine. Like consume, the update is a compare and
+// swap, so a join that takes a use at the same time keeps its use. A token
+// that is gone was revoked, or expired and was pruned: release does not make
+// it again, because a revoke must stop each join.
+func (s Store) release(
+	ctx context.Context,
+	id string,
+) error {
+	for range consumeTries {
+		t, rev, err := s.get(ctx, id)
+		if err != nil {
+			return err
+		}
+		t.UsesLeft++
+		data, _ := json.Marshal(t)
+		_, err = s.KV.KVUpdate(ctx, s.Bucket, prefix+t.ID, data, rev)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, jetstream.ErrKeyExists) {
+			return fmt.Errorf("give back a use of the join token: %w", err)
+		}
+	}
+
+	return fmt.Errorf(
+		"give back a use of the join token: it changed %d times",
+		consumeTries)
+}
+
 // check is the token, and its revision, when it admits now: ErrInvalid,
 // ErrExpired or ErrUsed when it does not. It takes no use.
 func (s Store) check(
@@ -375,6 +406,19 @@ func (s Store) Consume(
 	t, err := s.consume(ctx, token)
 
 	return t, opspan.End(span, err)
+}
+
+// Release gives back a use of the token id, in a jointoken.release span
+// that names the ID.
+func (s Store) Release(
+	ctx context.Context,
+	id string,
+) error {
+	ctx, span := opspan.Start(ctx, tracerName, "jointoken.release",
+		attribute.String("osapi.jointoken.id", id),
+	)
+
+	return opspan.End(span, s.release(ctx, id))
 }
 
 // Check is token when it admits now, in a jointoken.check span that names
