@@ -2894,6 +2894,30 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 		})
 	}
 
+	s.Run("when a check fails before its command, the output of an older check is gone", func() {
+		s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
+		s.Require().NoError(s.fs.MkdirAll(rescue.CheckDir, 0o755))
+		s.Require().NoError(s.fs.WriteFile(rescue.CheckDir+"/"+job+".output", []byte("old"), 0o644))
+		s.Require().NoError(s.fs.Symlink("/etc/passwd", "/etc/netplan/link.yaml"))
+		request("eA==")
+
+		s.Require().Error(s.store().RunCheck(context.Background(), job))
+
+		_, statErr := s.fs.Stat(rescue.CheckDir + "/" + job + ".output")
+		s.Error(statErr)
+	})
+
+	s.Run("when the output of an older check cannot be removed, the unit fails", func() {
+		s.failFSOnly()
+		st := s.store()
+		s.Require().NoError(s.fs.MkdirAll(rescue.CheckDir, 0o755))
+		s.Require().NoError(s.fs.WriteFile(rescue.CheckDir+"/"+job+".output", []byte("old"), 0o644))
+		request("eA==")
+		s.fail = on(avfs.FnRemove, ".output")
+
+		s.ErrorContains(st.RunCheck(context.Background(), job), "remove the old check output")
+	})
+
 	s.Run("when the request is not a directory, the unit refuses it", func() {
 		s.Require().NoError(s.fs.MkdirAll(dir, 0o755))
 		s.Require().NoError(s.fs.WriteFile(dir+"/"+job+".check", nil, 0o600))
