@@ -1,12 +1,12 @@
 # Targets
 
-Every `client node` command takes `--target` (`-T`):
+Every `client node` command requires `--target` (`-T`). It has no default:
 
 | Value           | Means                             |
 | --------------- | --------------------------------- |
 | `web-01`        | that host                         |
 | `_any`          | one host, whichever answers first |
-| `_all`          | every host (the default)          |
+| `_all`          | every host                        |
 | `group:web.dev` | every host whose label matches    |
 
 A command against more than one host returns one result per host. Hosts that do

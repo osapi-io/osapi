@@ -183,7 +183,7 @@ It needs the `directory:write` permission.
 | -------------- | ------------------------------------------------------------------------------------ | ------- |
 | `--path`       | Absolute path of the directory (required)                                            |         |
 | `--recursive`  | Also remove what the directory holds; without it, only an empty directory is removed |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                               | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                    |         |
 
 ## Global flags
 

@@ -28,6 +28,7 @@ var sourceListCmd = &cobra.Command{
 }
 
 func init() {
-	sourceListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	sourceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = sourceListCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, sourceListCmd)
 }

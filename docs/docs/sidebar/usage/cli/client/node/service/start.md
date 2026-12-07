@@ -83,10 +83,10 @@ It needs the `service:execute` permission.
 
 ## Flags
 
-| Flag           | Description                                               | Default |
-| -------------- | --------------------------------------------------------- | ------- |
-| `--name`       | The service, such as app for osapi-app.service (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)    | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--name`       | The service, such as app for osapi-app.service (required)         |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

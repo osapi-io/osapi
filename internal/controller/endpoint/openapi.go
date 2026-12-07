@@ -596,7 +596,7 @@ func constrained(
 		s.Value.Pattern = p
 	}
 	// A path parameter is always given, so a default means nothing there:
-	// the CLI's default, such as --target _all, comes from the tag itself.
+	// the CLI's default of a flag comes from the tag itself.
 	if d, ok := f.Tag.Lookup("default"); ok && f.Tag.Get("in") != "path" {
 		s.Value.Default = example(s.Value, d)
 	}

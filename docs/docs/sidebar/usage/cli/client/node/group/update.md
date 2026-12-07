@@ -135,11 +135,11 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                    | Default |
-| -------------- | -------------------------------------------------------------- | ------- |
-| `--members`    | Its members, which replace the members it has; none when empty |         |
-| `--name`       | The group, such as developers (required)                       |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)         | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--members`    | Its members, which replace the members it has; none when empty    |         |
+| `--name`       | The group, such as developers (required)                          |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

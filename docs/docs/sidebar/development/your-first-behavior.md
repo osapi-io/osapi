@@ -264,9 +264,9 @@ parser's edge cases.
 Start osapi with a token, as [Getting Started](../intro.md) shows, then:
 
 ```bash
-osapi client node motd update --value "Back at 5pm."
-osapi client node motd get
-osapi client node motd update --value "Back at 5pm."
+osapi client node motd update --target web-01 --value "Back at 5pm."
+osapi client node motd get --target web-01
+osapi client node motd update --target web-01 --value "Back at 5pm."
 ```
 
 Notice the second `update` reports no change: the host already has that message.

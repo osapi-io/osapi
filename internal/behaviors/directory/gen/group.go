@@ -15,7 +15,7 @@ import (
 
 // GetRequest is the request of directory get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Path     string `doc:"Absolute path of the directory" in:"query" json:"path" validate:"required,startswith=/"`
 }
 
@@ -48,7 +48,7 @@ func HandleGet(
 
 // UpdateRequest is the request of directory update: its target and its input.
 type UpdateRequest struct {
-	Hostname string                 `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     DirectoryUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -86,7 +86,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of directory delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string                 `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     DirectoryDeleteRequest `in:"body" validate:"required"`
 }
 

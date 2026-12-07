@@ -28,6 +28,7 @@ var diskGetCmd = &cobra.Command{
 }
 
 func init() {
-	diskGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	diskGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = diskGetCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, diskGetCmd)
 }

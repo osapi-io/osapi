@@ -67,15 +67,18 @@ var sshkeyDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	sshkeyListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	sshkeyListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = sshkeyListCmd.MarkFlagRequired("target")
 	sshkeyListCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyListCmd.MarkFlagRequired("name")
-	sshkeyCreateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	sshkeyCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = sshkeyCreateCmd.MarkFlagRequired("target")
 	sshkeyCreateCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyCreateCmd.MarkFlagRequired("name")
 	sshkeyCreateCmd.Flags().String("key", "", "The public key line, such as ssh-ed25519 AAAA... alice@laptop, with options before it if any")
 	_ = sshkeyCreateCmd.MarkFlagRequired("key")
-	sshkeyDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	sshkeyDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = sshkeyDeleteCmd.MarkFlagRequired("target")
 	sshkeyDeleteCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyDeleteCmd.MarkFlagRequired("name")
 	sshkeyDeleteCmd.Flags().String("fingerprint", "", "The SHA256 fingerprint of the key, as list shows it")

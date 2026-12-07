@@ -65,11 +65,14 @@ var imageDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	imageListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	imagePullCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	imageListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = imageListCmd.MarkFlagRequired("target")
+	imagePullCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = imagePullCmd.MarkFlagRequired("target")
 	imagePullCmd.Flags().String("image", "", "The image, such as alpine:3.20")
 	_ = imagePullCmd.MarkFlagRequired("image")
-	imageDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	imageDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = imageDeleteCmd.MarkFlagRequired("target")
 	imageDeleteCmd.Flags().String("image", "", "The image, by its reference or its ID")
 	_ = imageDeleteCmd.MarkFlagRequired("image")
 	imageDeleteCmd.Flags().Bool("force", false, "Remove it also when a container uses it")

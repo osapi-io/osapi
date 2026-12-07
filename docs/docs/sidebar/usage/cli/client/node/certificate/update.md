@@ -223,7 +223,7 @@ It needs the `certificate:write` permission.
 | -------------- | -------------------------------------------------------------------- | ------- |
 | `--name`       | The CA that osapi deployed, such as internal-ca (required)           |         |
 | `--object`     | The object that has the PEM; the one it was deployed from when empty |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)               | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)    |         |
 
 ## Global flags
 

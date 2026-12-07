@@ -45,7 +45,9 @@ var updatesUpdateCmd = &cobra.Command{
 }
 
 func init() {
-	updatesListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	updatesUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	updatesListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = updatesListCmd.MarkFlagRequired("target")
+	updatesUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = updatesUpdateCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, updatesListCmd, updatesUpdateCmd)
 }

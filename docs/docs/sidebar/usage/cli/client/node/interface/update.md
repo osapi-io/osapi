@@ -105,7 +105,7 @@ It needs the `interface:write` permission.
 | `--mtu`          | The MTU, from 68 to 9000                                                                                                              |         |
 | `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
 | `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                                                                                | `_all`  |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                     |         |
 | `--type`         | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes (ethernet, dummy)   |         |
 | `--wakeonlan`    | Turn on wake-on-LAN                                                                                                                   |         |
 

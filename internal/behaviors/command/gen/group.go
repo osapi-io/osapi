@@ -15,7 +15,7 @@ import (
 
 // ExecRequest is the request of command exec: its target and its input.
 type ExecRequest struct {
-	Hostname string             `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     CommandExecRequest `in:"body" validate:"required"`
 }
 
@@ -56,7 +56,7 @@ func HandleExec(
 
 // ShellRequest is the request of command shell: its target and its input.
 type ShellRequest struct {
-	Hostname string              `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     CommandShellRequest `in:"body" validate:"required"`
 }
 

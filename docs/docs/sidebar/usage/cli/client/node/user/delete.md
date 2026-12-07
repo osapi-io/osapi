@@ -131,7 +131,7 @@ shows what a role grants.
 | Flag           | Description                                                           | Default |
 | -------------- | --------------------------------------------------------------------- | ------- |
 | `--name`       | The user to remove, with its home directory, such as alice (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)     |         |
 
 ## Global flags
 

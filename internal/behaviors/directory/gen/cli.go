@@ -69,17 +69,20 @@ var directoryDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	directoryGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	directoryGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = directoryGetCmd.MarkFlagRequired("target")
 	directoryGetCmd.Flags().String("path", "", "Absolute path of the directory")
 	_ = directoryGetCmd.MarkFlagRequired("path")
-	directoryUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	directoryUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = directoryUpdateCmd.MarkFlagRequired("target")
 	directoryUpdateCmd.Flags().String("path", "", "Absolute path of the directory; the parents that are not there are made with 0755")
 	_ = directoryUpdateCmd.MarkFlagRequired("path")
 	directoryUpdateCmd.Flags().String("mode", "", "Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes")
 	_ = directoryUpdateCmd.MarkFlagRequired("mode")
 	directoryUpdateCmd.Flags().String("owner", "", "User that owns the directory; root for a new one, and left as it is when empty")
 	directoryUpdateCmd.Flags().String("group", "", "Group that owns the directory; root for a new one, and left as it is when empty")
-	directoryDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	directoryDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = directoryDeleteCmd.MarkFlagRequired("target")
 	directoryDeleteCmd.Flags().String("path", "", "Absolute path of the directory")
 	_ = directoryDeleteCmd.MarkFlagRequired("path")
 	directoryDeleteCmd.Flags().Bool("recursive", false, "Also remove what the directory holds; without it, only an empty directory is removed")

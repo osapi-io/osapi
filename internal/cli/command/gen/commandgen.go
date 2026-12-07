@@ -147,7 +147,8 @@ func Commands(
 			}
 			inits = append(inits, declare)
 			// A field with a default is never a required flag: the default
-			// fills it, as --target is _all.
+			// fills it. --target has none, so each command that runs on
+			// hosts requires it.
 			_, hasDefault := fld.Tag.Lookup("default")
 			if (fld.Tag.Get("in") == "path" || validates(fld, "required")) && !hasDefault {
 				inits = append(inits, jen.Id("_").Op("=").Id(name).Dot("MarkFlagRequired").

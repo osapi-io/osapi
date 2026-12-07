@@ -3,7 +3,6 @@ import type { StepDef } from "@/lib/catalog-index";
 import { testIndex as catalogIndex } from "@/test/catalog";
 import type { AgentInfo } from "@/sdk/gen/schemas";
 import {
-  defaultTarget,
   hostPlatform,
   inputReady,
   newStep,
@@ -37,18 +36,13 @@ const agent = (
   }) as AgentInfo;
 
 describe("a new step", () => {
-  test("a read starts with _all and is ready", () => {
-    const s = newStep(def("status.get"), "s-1");
-    expect(s.target).toBe("_all");
-    expect(stepStatus(def("status.get"), s)).toBe("ready");
-  });
-
-  test("a write and an action start with no target, and are pending", () => {
+  test("a read, a write and an action start with no target, and are pending", () => {
+    const status = newStep(def("status.get"), "s-1");
+    expect(status.target).toBe("");
+    expect(stepStatus(def("status.get"), status)).toBe("pending");
     const reboot = newStep(def("power.reboot"), "s-1");
     expect(reboot.target).toBe("");
     expect(stepStatus(def("power.reboot"), reboot)).toBe("pending");
-    expect(defaultTarget(def("user.delete"))).toBe("");
-    expect(defaultTarget(def("service.restart"))).toBe("");
   });
 
   test("a write with a target and its input is ready", () => {

@@ -15,7 +15,7 @@ import (
 
 // GetRequest is the request of ntp get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // NtpStatus is the result of ntp on one host.
@@ -47,7 +47,7 @@ func HandleGet(
 
 // CreateRequest is the request of ntp create: its target and its input.
 type CreateRequest struct {
-	Hostname string           `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     NtpCreateRequest `in:"body" validate:"required"`
 }
 
@@ -81,7 +81,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of ntp update: its target and its input.
 type UpdateRequest struct {
-	Hostname string           `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     NtpUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -107,7 +107,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of ntp delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // NtpDeleteResponse is each target host's result.

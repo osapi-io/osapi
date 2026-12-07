@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of schedule list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // ScheduleEntry is the result of schedule on one host.
@@ -48,7 +48,7 @@ func HandleList(
 
 // GetRequest is the request of schedule get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The entry, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name"`
 }
 
@@ -69,7 +69,7 @@ func HandleGet(
 
 // CreateRequest is the request of schedule create: its target and its input.
 type CreateRequest struct {
-	Hostname string                `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     ScheduleCreateRequest `in:"body" validate:"required"`
 }
 
@@ -110,7 +110,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of schedule update: its target and its input.
 type UpdateRequest struct {
-	Hostname string                `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                `doc:"The entry, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name"`
 	Body     ScheduleUpdateRequest `in:"body" validate:"required"`
 }
@@ -141,7 +141,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of schedule delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The entry, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name"`
 }
 

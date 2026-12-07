@@ -49,10 +49,12 @@ var powerShutdownCmd = &cobra.Command{
 }
 
 func init() {
-	powerRebootCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	powerRebootCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = powerRebootCmd.MarkFlagRequired("target")
 	powerRebootCmd.Flags().Int("delay", 0, "Seconds before the host goes down. It rounds to whole minutes, at least one")
 	powerRebootCmd.Flags().String("message", "", "A message to the logged-in users first, at most 255 bytes")
-	powerShutdownCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	powerShutdownCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = powerShutdownCmd.MarkFlagRequired("target")
 	powerShutdownCmd.Flags().Int("delay", 0, "Seconds before the host goes down. It rounds to whole minutes, at least one")
 	powerShutdownCmd.Flags().String("message", "", "A message to the logged-in users first, at most 255 bytes")
 	clicommand.AddCommands(Group, powerRebootCmd, powerShutdownCmd)

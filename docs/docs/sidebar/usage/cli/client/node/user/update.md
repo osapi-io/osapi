@@ -240,7 +240,7 @@ shows what a role grants.
 | `--lock`       | Whether to refuse logins with its password: locked refuses them, unlocked allows them (locked, unlocked) |         |
 | `--name`       | The user, such as alice (required)                                                                       |         |
 | `--shell`      | Its login shell, such as /bin/bash                                                                       |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                   | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                        |         |
 
 ## Global flags
 

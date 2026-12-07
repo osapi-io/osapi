@@ -16,7 +16,7 @@ import (
 
 // ListRequest is the request of user list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // UserAccount is the result of user on one host.
@@ -51,7 +51,7 @@ func HandleList(
 
 // GetRequest is the request of user get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The user, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 }
 
@@ -72,7 +72,7 @@ func HandleGet(
 
 // CreateRequest is the request of user create: its target and its input.
 type CreateRequest struct {
-	Hostname string            `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     UserCreateRequest `in:"body" validate:"required"`
 }
 
@@ -115,7 +115,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of user update: its target and its input.
 type UpdateRequest struct {
-	Hostname string            `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string            `doc:"The user, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 	Body     UserUpdateRequest `in:"body" validate:"required"`
 }
@@ -145,7 +145,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of user delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The user to remove, with its home directory, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 }
 

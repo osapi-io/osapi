@@ -28,6 +28,7 @@ var uptimeGetCmd = &cobra.Command{
 }
 
 func init() {
-	uptimeGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	uptimeGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = uptimeGetCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, uptimeGetCmd)
 }

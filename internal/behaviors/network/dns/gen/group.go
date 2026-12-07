@@ -15,7 +15,7 @@ import (
 
 // GetRequest is the request of dns get: its target and its input.
 type GetRequest struct {
-	Hostname      string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname      string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	InterfaceName string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 }
 
@@ -46,7 +46,7 @@ func HandleGet(
 
 // UpdateRequest is the request of dns update: its target and its input.
 type UpdateRequest struct {
-	Hostname      string           `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname      string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	InterfaceName string           `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 	Body          DnsUpdateRequest `in:"body" validate:"required"`
 }
@@ -85,7 +85,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of dns delete: its target and its input.
 type DeleteRequest struct {
-	Hostname      string           `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname      string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	InterfaceName string           `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 	Body          DnsDeleteRequest `in:"body" validate:"required"`
 }

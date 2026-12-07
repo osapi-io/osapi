@@ -33,7 +33,8 @@ var logListCmd = &cobra.Command{
 }
 
 func init() {
-	logListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	logListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = logListCmd.MarkFlagRequired("target")
 	logListCmd.Flags().String("unit", "", "Only the entries of this systemd unit, such as nginx.service")
 	logListCmd.Flags().Int("lines", 0, "How many of the newest entries; 100 when it is not set")
 	logListCmd.Flags().String("since", "", "Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago")

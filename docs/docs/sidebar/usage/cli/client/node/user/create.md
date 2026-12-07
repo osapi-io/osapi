@@ -342,7 +342,7 @@ shows what a role grants.
 | `--password`   | Its password, which osapi hashes on the controller; none when empty (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
 | `--shell`      | Its login shell, such as /bin/bash; the system's default when empty                                                                                     |         |
 | `--system`     | Add it as a system user, with an ID from the system range                                                                                               |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                                                                  | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                       |         |
 | `--uid`        | Its numeric user ID; the system assigns one when it is 0                                                                                                |         |
 
 ## Global flags

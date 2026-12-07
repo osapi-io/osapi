@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of log list: its target and its input.
 type ListRequest struct {
-	Hostname string         `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string         `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Unit     string         `doc:"Only the entries of this systemd unit, such as nginx.service" in:"query" json:"unit,omitempty" validate:"omitempty,unit_name"`
 	Lines    int            `doc:"How many of the newest entries; 100 when it is not set" in:"query" json:"lines,omitempty" validate:"omitempty,min=1,max=10000"`
 	Since    string         `doc:"Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago" in:"query" json:"since,omitempty" validate:"omitempty"`

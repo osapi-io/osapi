@@ -228,7 +228,7 @@ shows what a role grants.
 | -------------- | ------------------------------------------------------------------------------------------------------- | ------- |
 | `--key`        | The public key line, such as ssh-ed25519 AAAA... alice@laptop, with options before it if any (required) |         |
 | `--name`       | The user, such as alice (required)                                                                      |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                  | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                       |         |
 
 ## Global flags
 

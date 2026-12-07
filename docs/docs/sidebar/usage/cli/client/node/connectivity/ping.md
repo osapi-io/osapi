@@ -131,7 +131,7 @@ It needs the `connectivity:execute` permission.
 | Flag           | Description                                                                                 | Default |
 | -------------- | ------------------------------------------------------------------------------------------- | ------- |
 | `--address`    | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                      | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                           |         |
 
 ## Global flags
 

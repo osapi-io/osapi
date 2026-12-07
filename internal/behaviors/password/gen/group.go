@@ -16,7 +16,7 @@ import (
 
 // UpdateRequest is the request of password update: its target and its input.
 type UpdateRequest struct {
-	Hostname string                    `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                    `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                    `doc:"The user, such as alice" in:"path" json:"name" param:"UserPasswordName" validate:"required,max=32,account_name"`
 	Body     UserPasswordUpdateRequest `in:"body" validate:"required"`
 }
