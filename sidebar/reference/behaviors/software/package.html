@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package | OSAPI"><meta data-rh="true" name="description" content="The packages installed on the host. osapi dsl behavior get --name package and"><meta data-rh="true" property="og:description" content="The packages installed on the host. osapi dsl behavior get --name package and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Package","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.36c73cb4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.d48af94b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.11b8d8f4.js" defer="defer"></script>
 </head>
 <body>
@@ -92,7 +92,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>package</td></tr><tr><td>Description</td><td>The packages installed on the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, linux</td></tr><tr><td>Root</td><td>apt-get</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>package</td></tr><tr><td>Description</td><td>The packages installed on the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, suse, linux</td></tr><tr><td>Root</td><td>apt-get, zypper, dnf</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-4">Methods (4)<a href="#methods-4" class="hash-link" aria-label="Direct link to Methods (4)" title="Direct link to Methods (4)" translate="no">​</a></h3>
 
 
@@ -209,7 +209,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.package.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec apt-get, exec dpkg-query, exec rpm</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.package.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec apt-get, exec zypper, exec dnf, exec dpkg-query, exec rpm</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, delete)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-list">Method list<a href="#method-list" class="hash-link" aria-label="Direct link to Method list" title="Direct link to Method list" translate="no">​</a></h2>
 
 
@@ -310,7 +310,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg or rpm</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr><tr><td>warnings</td><td>array</td><td>The parts of the read that failed, when the host was read in part</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2">Examples (2)<a href="#examples-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -331,7 +331,12 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A Debian host</td><td>(none)</td><td>[architecture=amd64, description=command line tool for transferring data with URL syntax, manager=dpkg, name=curl, size=512000, version=8.5.0-2ubuntu10]</td></tr><tr><td>A Fedora host</td><td>(none)</td><td>[architecture=x86_64, description=A utility for getting files from remote servers, manager=rpm, name=curl, size=790000, version=8.6.0-7.fc40]</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A Debian host</td><td>(none)</td><td>[architecture=amd64, description=command line tool for transferring data with URL syntax, manager=dpkg, name=curl, size=512000, version=8.5.0-2ubuntu10]</td></tr><tr><td>A Fedora host</td><td>(none)</td><td>[architecture=x86_64, description=A utility for getting files from remote servers, manager=rpm, name=curl, size=790000, version=8.6.0-7.fc40]</td></tr><tr><td>A SUSE host</td><td>(none)</td><td>[architecture=aarch64, description=A Tool for Transferring Data from URLs, manager=rpm, name=curl, size=450000, version=8.14.1-160000.9.1]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -451,7 +456,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>version</td><td>string</td><td>The installed version</td></tr><tr><td>architecture</td><td>string</td><td>The architecture it is built for, such as amd64</td></tr><tr><td>manager</td><td>string</td><td>The package database that has it: dpkg or rpm</td></tr><tr><td>description</td><td>string</td><td>Its one-line summary</td></tr><tr><td>size</td><td>integer</td><td>Its installed size in bytes</td></tr><tr><td>warnings</td><td>array</td><td>The parts of the read that failed, when the host was read in part</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-1">Examples (3)<a href="#examples-3-1" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -472,7 +477,12 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>An installed package</td><td>name=curl</td><td>name=curl, version=8.5.0-2ubuntu10, architecture=amd64, manager=dpkg, description=command line tool for transferring data with URL syntax, size=512000</td></tr><tr><td>An installed RPM</td><td>name=curl</td><td>name=curl, version=8.6.0-7.fc40, architecture=x86_64, manager=rpm</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>An installed package</td><td>name=curl</td><td>name=curl, version=8.5.0-2ubuntu10, architecture=amd64, manager=dpkg, description=command line tool for transferring data with URL syntax, size=512000</td></tr><tr><td>An installed RPM</td><td>name=curl</td><td>name=curl, version=8.6.0-7.fc40, architecture=x86_64, manager=rpm</td></tr><tr><td>An installed RPM on SUSE</td><td>name=curl</td><td>name=curl, version=8.14.1-160000.9.1, architecture=aarch64, manager=rpm</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-create">Method create<a href="#method-create" class="hash-link" aria-label="Direct link to Method create" title="Direct link to Method create" translate="no">​</a></h2>
 
 
@@ -523,7 +533,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Install a package</td></tr><tr><td>Detail</td><td>Installs the package with apt-get install, at the version when one is given. A package that is installed, at that version when one is given, does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/create">osapi client node package create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Install a package</td></tr><tr><td>Detail</td><td>Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42. A package that is installed, at that version when one is given, does not change and reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/create">osapi client node package create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
@@ -574,7 +584,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-2">Examples (3)<a href="#examples-3-2" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -590,7 +600,17 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Install a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Install a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>Install a package on SUSE</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>Install a package on the RHEL family</td><td>name=tree</td><td>name=tree, changed=true</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
@@ -641,7 +661,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove a package</td></tr><tr><td>Detail</td><td>Removes the package with apt-get remove. A package that is not installed does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/{name}</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/delete">osapi client node package delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove a package</td></tr><tr><td>Detail</td><td>Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/{name}</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/delete">osapi client node package delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1-1">Input (1)<a href="#input-1-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -685,7 +705,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-2">Examples (2)<a href="#examples-2-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -706,6 +726,16 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>A package that is not installed</td><td>name=tree</td><td>name=tree, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package/updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package updates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-7" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-7-1" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a package</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>Remove a package on SUSE</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>Remove a package on the RHEL family</td><td>name=tree</td><td>name=tree, changed=true</td></tr><tr><td>A package that is not installed</td><td>name=tree</td><td>name=tree, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/software/package/updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Package updates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-4" class="table-of-contents__link toc-highlight">Methods (4)</a></li><li><a href="#types-4" class="table-of-contents__link toc-highlight">Types (4)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-7" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-7-1" class="table-of-contents__link toc-highlight">Output (7)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-3-2" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

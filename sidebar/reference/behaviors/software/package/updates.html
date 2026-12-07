@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package updates | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/updates"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package updates | OSAPI"><meta data-rh="true" name="description" content="The updates the package index has for the host."><meta data-rh="true" property="og:description" content="The updates the package index has for the host."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/updates"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/updates" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/updates" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Package","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/"},{"@type":"ListItem","position":4,"name":"Package updates","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/software/package/updates/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.36c73cb4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.d48af94b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.11b8d8f4.js" defer="defer"></script>
 </head>
 <body>
@@ -97,7 +97,7 @@ the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>updates</td></tr><tr><td>Description</td><td>The updates the package index has for the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Under</td><td>package</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian</td></tr><tr><td>Root</td><td>apt-get</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>updates</td></tr><tr><td>Description</td><td>The updates the package index has for the host</td></tr><tr><td>Placement</td><td>node</td></tr><tr><td>Under</td><td>package</td></tr><tr><td>Area</td><td>software</td></tr><tr><td>Internal</td><td>no</td></tr><tr><td>API</td><td>yes</td></tr><tr><td>CLI</td><td>yes</td></tr><tr><td>Next</td><td>no</td></tr><tr><td>Platforms</td><td>debian, suse, linux</td></tr><tr><td>Root</td><td>apt-get, zypper, dnf</td></tr><tr><td>Privileged</td><td>none</td></tr><tr><td>Root equivalent</td><td>yes</td></tr><tr><td>Runs</td><td>none</td></tr><tr><td>Writes</td><td>none</td></tr><tr><td>Keeps state</td><td>no</td></tr><tr><td>Uses</td><td>none</td></tr><tr><td>Used by</td><td>none</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="methods-2">Methods (2)<a href="#methods-2" class="hash-link" aria-label="Direct link to Methods (2)" title="Direct link to Methods (2)" translate="no">​</a></h3>
 
 
@@ -186,7 +186,7 @@ the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.updates.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec apt-get, exec apt</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>none</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.updates.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec apt-get, exec zypper, exec dnf, exec apt</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>none</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-list">Method list<a href="#method-list" class="hash-link" aria-label="Direct link to Method list" title="Direct link to Method list" translate="no">​</a></h2>
 
 
@@ -237,7 +237,7 @@ the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the packages the index has newer versions of</td></tr><tr><td>Detail</td><td>Runs apt list --upgradable: each package with its installed version and the version the index has. Refresh the index first for what the repositories have now.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/updates</td></tr><tr><td>Permission</td><td>package:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/updates/list">osapi client node package updates list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Available</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the packages the index has newer versions of</td></tr><tr><td>Detail</td><td>Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/updates</td></tr><tr><td>Permission</td><td>package:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/updates/list">osapi client node package updates list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Available</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0">Input (0)<a href="#input-0" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
@@ -267,7 +267,7 @@ the same.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The package</td></tr><tr><td>current_version</td><td>string</td><td>The installed version</td></tr><tr><td>new_version</td><td>string</td><td>The version the index has</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -283,7 +283,17 @@ the same.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Two updates</td><td>(none)</td><td>[current_version=8.5.0-2ubuntu10, name=curl, new_version=8.5.0-2ubuntu10.1] [current_version=3.0.13-0ubuntu3, name=openssl, new_version=3.0.13-0ubuntu3.1]</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Two updates</td><td>(none)</td><td>[current_version=8.5.0-2ubuntu10, name=curl, new_version=8.5.0-2ubuntu10.1] [current_version=3.0.13-0ubuntu3, name=openssl, new_version=3.0.13-0ubuntu3.1]</td></tr><tr><td>Two updates on SUSE</td><td>(none)</td><td>[current_version=8.14.1-160000.9.1, name=curl, new_version=8.22.0-160000.1.1] [current_version=8.14.1-160000.9.1, name=libcurl4, new_version=8.22.0-160000.1.1]</td></tr><tr><td>Two updates on the RHEL family</td><td>(none)</td><td>[current_version=1:1.52.0-1.fc42, name=NetworkManager, new_version=1:1.52.2-1.fc42] [current_version=8.11.1-4.fc42, name=curl, new_version=8.11.1-6.fc42]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-update">Method update<a href="#method-update" class="hash-link" aria-label="Direct link to Method update" title="Direct link to Method update" translate="no">​</a></h2>
 
 
@@ -334,7 +344,7 @@ the same.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Refresh the package index</td></tr><tr><td>Detail</td><td>Runs apt-get update. It reports changed: true when the Release file of a repository under /var/lib/apt/lists changed, and changed: false when each repository was unchanged.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/updates</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/updates/update">osapi client node package updates update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Refresh the package index</td></tr><tr><td>Detail</td><td>Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/package/updates</td></tr><tr><td>Permission</td><td>package:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/package/updates/update">osapi client node package updates update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0-1">Input (0)<a href="#input-0-1" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-1">Output (1)<a href="#output-1" class="hash-link" aria-label="Direct link to Output (1)" title="Direct link to Output (1)" translate="no">​</a></h3>
@@ -354,7 +364,7 @@ the same.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>changed</td><td>boolean</td><td>Whether the refresh got new index data</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1-1">Examples (1)<a href="#examples-1-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3-1">Examples (3)<a href="#examples-3-1" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -370,6 +380,16 @@ the same.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>The repositories are unchanged since the last refresh</td><td>(none)</td><td>changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/software/package"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Package</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/directory"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Directory</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-2" class="table-of-contents__link toc-highlight">Methods (2)</a></li><li><a href="#types-2" class="table-of-contents__link toc-highlight">Types (2)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-0-1" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-1-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>The repositories are unchanged since the last refresh</td><td>(none)</td><td>changed=false</td></tr><tr><td>The repositories are unchanged on SUSE</td><td>(none)</td><td>changed=false</td></tr><tr><td>The repositories are unchanged on the RHEL family</td><td>(none)</td><td>changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/software/package"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Package</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/directory"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Directory</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-2" class="table-of-contents__link toc-highlight">Methods (2)</a></li><li><a href="#types-2" class="table-of-contents__link toc-highlight">Types (2)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-0-1" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-1" class="table-of-contents__link toc-highlight">Output (1)</a></li><li><a href="#examples-3-1" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
