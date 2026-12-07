@@ -323,7 +323,7 @@ func (s *RootTestSuite) TestEveryBehaviorCommandIsAttached() {
 
 // TestEveryHostCommandNeedsATarget: each command that runs on hosts, a
 // read too, has a --target with no default, which MarkFlagRequired
-// requires. A command with no --target goes to no host: never to _all,
+// requires. A command with no --target is refused: it never goes to _all,
 // the whole fleet.
 func (s *RootTestSuite) TestEveryHostCommandNeedsATarget() {
 	s.Nil(clientNodeCmd.PersistentFlags().Lookup("target"))
