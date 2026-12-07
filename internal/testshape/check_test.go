@@ -214,6 +214,50 @@ func (s *PSuite) TestGet() {
 				"p/p_test.go:33: " + msg + end,
 		},
 		{
+			name: "a field of another type with the name of an asserter field is not an asserter",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `type holder struct{ r *req.Assertions }
+
+type logger struct{}
+
+func (logger) Error(a, b string) {}
+
+type other struct{ r logger }
+
+func (s *PSuite) TestGet() {
+	h := holder{r: s.Require()}
+	h.r.Nil(s)
+	o := other{}
+	o.r.Error("a", "b")
+}
+`,
+			},
+			wantOut: "",
+		},
+		{
+			name: "a parameter typed as an asserter or a suite, of a function or a closure, is an asserter",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func check(r *req.Assertions) {
+	r.True(false, "one")
+}
+
+func (s *PSuite) TestGet() {
+	f := func(a *assert.Assertions, t *PSuite) {
+		a.True(false, "two")
+		t.Equal(1, 2, "three")
+	}
+	_ = f
+}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:14: " + msg + "\n" +
+				"p/p_test.go:19: " + msg + "\n" +
+				"p/p_test.go:20: " + msg + end,
+		},
+		{
 			name: "an exception with a rule and a reason covers its function or its file",
 			files: map[string]string{
 				"p/p.go": prod,
