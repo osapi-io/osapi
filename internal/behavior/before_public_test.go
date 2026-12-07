@@ -45,7 +45,7 @@ type pwIn struct {
 
 func setPassword(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	in pwIn,
 ) (result, error) {
 	return result{Key: in.Name, Changed: true}, nil

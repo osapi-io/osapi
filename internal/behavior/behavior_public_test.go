@@ -38,7 +38,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-type fakeProvider struct{ prefix string }
+// testProvider is the provider of the behaviors that these tests define. It
+// is a type of the test, not a double of an interface: a behavior's
+// provider is any type that its methods take.
+type testProvider struct{ prefix string }
 
 // secretIn has a field that carries a secret.
 type secretIn struct {
@@ -48,7 +51,7 @@ type secretIn struct {
 
 func readSecret(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ secretIn,
 ) (entry, error) {
 	return entry{}, nil
@@ -61,7 +64,7 @@ type leakyIn struct {
 
 func readLeaky(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ leakyIn,
 ) (entry, error) {
 	return entry{}, nil
@@ -70,20 +73,20 @@ func readLeaky(
 // readBare takes a bare string, which has no fields to make flags of.
 func readBare(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ string,
 ) (entry, error) {
 	return entry{}, nil
 }
 
 // onDebian gives a fixture behavior a provider on the Debian family only.
-var onDebian = behavior.Platform("debian", func(host.Host) (fakeProvider, error) {
-	return fakeProvider{}, nil
+var onDebian = behavior.Platform("debian", func(host.Host) (testProvider, error) {
+	return testProvider{}, nil
 })
 
 // onLinux gives a fixture behavior the provider every rule needs.
-var onLinux = behavior.Platform(behavior.PlatformLinux, func(host.Host) (fakeProvider, error) {
-	return fakeProvider{}, nil
+var onLinux = behavior.Platform(behavior.PlatformLinux, func(host.Host) (testProvider, error) {
+	return testProvider{}, nil
 })
 
 type getIn struct {
@@ -102,7 +105,7 @@ type result struct {
 
 func get(
 	_ context.Context,
-	p fakeProvider,
+	p testProvider,
 	in getIn,
 ) (entry, error) {
 	if in.Key == "boom" {
@@ -114,7 +117,7 @@ func get(
 
 func set(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	in getIn,
 ) (result, error) {
 	return result{Key: in.Key, Changed: true}, nil
@@ -156,7 +159,7 @@ type partIn struct {
 
 func setPart(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	in partIn,
 ) (result, error) {
 	return result{Key: in.Key, Changed: true}, nil
@@ -559,7 +562,7 @@ func (s *BehaviorPublicTestSuite) TestAdminRole() {
 }
 
 func (s *BehaviorPublicTestSuite) TestProviderType() {
-	assert.Equal(s.T(), "fakeProvider", behavior.Read("get", get).ProviderType().Name())
+	assert.Equal(s.T(), "testProvider", behavior.Read("get", get).ProviderType().Name())
 }
 
 func (s *BehaviorPublicTestSuite) TestRead() {
@@ -589,13 +592,13 @@ func (s *BehaviorPublicTestSuite) TestInvoke() {
 	}{
 		{
 			name:     "when the input decodes it calls the method",
-			provider: fakeProvider{prefix: "v-"},
+			provider: testProvider{prefix: "v-"},
 			input:    []byte(`{"key":"a"}`),
 			want:     entry{Key: "a", Value: "v-a"},
 		},
 		{
 			name:     "when the input is empty the zero input is used",
-			provider: fakeProvider{prefix: "v-"},
+			provider: testProvider{prefix: "v-"},
 			want:     entry{Value: "v-"},
 		},
 		{
@@ -606,13 +609,13 @@ func (s *BehaviorPublicTestSuite) TestInvoke() {
 		},
 		{
 			name:     "when the input does not decode",
-			provider: fakeProvider{},
+			provider: testProvider{},
 			input:    []byte(`{`),
 			wantErr:  "decode input",
 		},
 		{
 			name:     "when the method fails",
-			provider: fakeProvider{},
+			provider: testProvider{},
 			input:    []byte(`{"key":"boom"}`),
 			wantErr:  "boom",
 		},

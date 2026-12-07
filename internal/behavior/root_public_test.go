@@ -173,8 +173,8 @@ func (s *RootPublicTestSuite) TestMatches() {
 
 func (s *RootPublicTestSuite) TestRootCallsOn() {
 	withProviders := behavior.Define("certificate", "CAs", behavior.Node, onDebian,
-		behavior.Platform(behavior.PlatformLinux, func(host.Host) (fakeProvider, error) {
-			return fakeProvider{}, nil
+		behavior.Platform(behavior.PlatformLinux, func(host.Host) (testProvider, error) {
+			return testProvider{}, nil
 		}),
 		behavior.RootOnPlatform(behavior.PlatformDebian, "update-ca-certificates", behavior.NoArgs),
 		behavior.RootOnPlatform(behavior.PlatformLinux, "update-ca-trust", behavior.NoArgs),
