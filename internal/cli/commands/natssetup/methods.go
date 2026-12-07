@@ -23,6 +23,7 @@ package natssetup
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -45,7 +46,7 @@ func Setup(
 	}
 	if err := d.Prepare(
 		ctx,
-		d.Logger.With("component", "nats"),
+		d.Logger.With(slog.String("subsystem", "nats.setup")),
 		opts,
 		n.Namespace,
 		d.Config.NATS,

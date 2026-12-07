@@ -74,6 +74,7 @@ func New(
 	cfg config.NATS,
 	mp *sdkmetric.MeterProvider,
 ) (*Server, error) {
+	log = log.With(slog.String("subsystem", "nats.server"))
 	sc := cfg.Server
 	// In operator mode with no resolver_file, the server makes the
 	// operator, the account and a credential for each role at its first

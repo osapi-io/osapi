@@ -83,6 +83,7 @@ func New(
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
+	cfg.Logger = cfg.Logger.With(slog.String("subsystem", "controller.certrotation"))
 
 	return &Rotation{cfg: cfg}
 }
