@@ -21,9 +21,15 @@
 package command
 
 import (
+	"maps"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/dave/jennifer/jen"
+	"github.com/spf13/cobra"
+
+	"github.com/osapi-io/osapi/internal/area"
 )
 
 // groupScaffoldGo is the scaffold's real sources, put back after a test
@@ -56,4 +62,47 @@ func SetNowFn(
 // ResetNowFn puts the real clock of the scaffold back.
 func ResetNowFn() {
 	now = time.Now
+}
+
+// registry is the state of the registries of the package after each init,
+// which ResetRegistry restores.
+type registry struct {
+	registered   []entry
+	printers     []GroupPrinter
+	locals       map[string]*LocalGroup
+	origins      map[*cobra.Command]Group
+	areas        map[*cobra.Command]area.Name
+	placeholders map[*cobra.Command]bool
+	deps         Deps
+}
+
+var (
+	initialOnce sync.Once
+	initial     registry
+)
+
+// ResetRegistry gives the registries of the package the state that they had
+// when the first test ran, so a test that registers a group can run again
+// in one process, as with -count=2. Each suite calls it from SetupTest.
+func ResetRegistry() {
+	initialOnce.Do(func() {
+		initial = registry{
+			registered:   slices.Clone(registered),
+			printers:     slices.Clone(printers),
+			locals:       maps.Clone(locals),
+			origins:      maps.Clone(origins),
+			areas:        maps.Clone(areas),
+			placeholders: maps.Clone(placeholders),
+			deps:         deps,
+		}
+	})
+	localMu.Lock()
+	defer localMu.Unlock()
+	registered = slices.Clone(initial.registered)
+	printers = slices.Clone(initial.printers)
+	locals = maps.Clone(initial.locals)
+	origins = maps.Clone(initial.origins)
+	areas = maps.Clone(initial.areas)
+	placeholders = maps.Clone(initial.placeholders)
+	deps = initial.deps
 }

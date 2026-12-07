@@ -94,6 +94,12 @@ type ValidatePublicTestSuite struct {
 	suite.Suite
 }
 
+// SetupTest gives the registries their first state, so that the tests can
+// run again in one process.
+func (s *ValidatePublicTestSuite) SetupTest() {
+	command.ResetRegistry()
+}
+
 func (s *ValidatePublicTestSuite) TestValidate() {
 	tests := []struct {
 		name  string
