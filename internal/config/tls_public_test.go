@@ -137,7 +137,6 @@ func (s *TLSPublicTestSuite) TestClientConfig() {
 				config.SetSystemCertPoolFn(func() (*x509.CertPool, error) {
 					return nil, errors.New("no system roots")
 				})
-				defer config.ResetSystemCertPoolFn()
 			}
 			tc.validateFunc(tc.c.Config())
 		})
@@ -145,14 +144,36 @@ func (s *TLSPublicTestSuite) TestClientConfig() {
 }
 
 func (s *TLSPublicTestSuite) TestWarn() {
-	var buf bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&buf, nil))
+	tests := []struct {
+		name         string
+		c            config.ClientTLS
+		validateFunc func(string)
+	}{
+		{
+			name: "when it checks the certificate, it logs no warning",
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when it skips the check, it warns with the key",
+			c:    config.ClientTLS{InsecureSkipVerify: true},
+			validateFunc: func(got string) {
+				s.Contains(got, "controller.client.tls.insecure_skip_verify")
+			},
+		},
+	}
 
-	config.ClientTLS{}.Warn(log, "controller.client.tls")
-	s.Empty(buf.String(), "a check is no warning")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
 
-	config.ClientTLS{InsecureSkipVerify: true}.Warn(log, "controller.client.tls")
-	s.Contains(buf.String(), "controller.client.tls.insecure_skip_verify")
+			tc.c.Warn(log, "controller.client.tls")
+
+			tc.validateFunc(buf.String())
+		})
+	}
 }
 
 // handshake runs a TLS handshake between server and client over loopback
@@ -193,6 +214,10 @@ func (s *TLSPublicTestSuite) SetupTest() {
 
 func (s *TLSPublicTestSuite) TearDownTest() {
 	config.CertCheckInterval = time.Second
+}
+
+func (s *TLSPublicTestSuite) TearDownSubTest() {
+	config.ResetSystemCertPoolFn()
 }
 
 // replace writes the certificate and key of from over to, a second later,
