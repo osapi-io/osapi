@@ -88,7 +88,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A process of the host", GetInput{PID: 1234}, sleeping,
 			append(slices.Clone(linux), behavior.Live("pid", behavior.FactPID))...).
 		Fails("A process that the host does not have", GetInput{PID: 99999}, "not found").
-		Fails("A process ID below 1", GetInput{PID: -1}, "min"),
+		Fails("A process ID below 1", GetInput{PID: -1}, "min").
+		Fails("A process ID above the largest of Linux", GetInput{PID: 4194305}, "max"),
 	// Root sends the signal, through this step, which refuses a PID below
 	// 2, a kernel thread and a process of osapi.
 	step(),
@@ -114,5 +115,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A process that the host does not have",
 			SignalInput{PID: 99999, Signal: "TERM"}, "not found").
 		Fails("A process ID below 1", SignalInput{PID: -1, Signal: "TERM"}, "min").
+		Fails("A process ID above the largest of Linux",
+			SignalInput{PID: 4194305, Signal: "TERM"}, "max").
 		Fails("A signal that osapi does not send", SignalInput{PID: 1234, Signal: "STOP"}, "enum"),
 ))
