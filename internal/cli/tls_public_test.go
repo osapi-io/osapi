@@ -65,10 +65,27 @@ func (s *TLSPublicTestSuite) caFile() string {
 
 func (s *TLSPublicTestSuite) TestTLSTransport() {
 	tests := []struct {
-		name         string
-		caFile       func() string
+		name   string
+		caFile func() string
+		// transport replaces http.DefaultTransport, as a tracing wrapper
+		// does.
+		transport    http.RoundTripper
 		validateFunc func(http.RoundTripper, error)
 	}{
+		{
+			name:   "when http.DefaultTransport is not an *http.Transport, it builds one",
+			caFile: func() string { return "" },
+			transport: roundTripFunc(
+				func(*http.Request) (*http.Response, error) { return nil, nil },
+			),
+			validateFunc: func(rt http.RoundTripper, err error) {
+				s.Require().NoError(err)
+				t, ok := rt.(*http.Transport)
+				s.Require().True(ok)
+				s.True(tlspolicy.Approved(t.TLSClientConfig, false))
+				s.NotNil(t.Proxy)
+			},
+		},
 		{
 			name:   "when there is no ca_file, it offers only approved suites and groups",
 			caFile: func() string { return "" },
@@ -113,9 +130,23 @@ func (s *TLSPublicTestSuite) TestTLSTransport() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.transport != nil {
+				saved := http.DefaultTransport
+				http.DefaultTransport = tc.transport
+				defer func() { http.DefaultTransport = saved }()
+			}
 			tc.validateFunc(cli.TLSTransport(config.ClientTLS{CAFile: tc.caFile()}))
 		})
 	}
+}
+
+// roundTripFunc is a RoundTripper that is not an *http.Transport.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(
+	r *http.Request,
+) (*http.Response, error) {
+	return f(r)
 }
 
 func TestTLSPublicTestSuite(t *testing.T) {

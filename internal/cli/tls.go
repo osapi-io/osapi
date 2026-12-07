@@ -22,6 +22,7 @@ package cli
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/config"
 )
@@ -36,8 +37,26 @@ func TLSTransport(
 	if err != nil {
 		return nil, err
 	}
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	t := defaultTransport()
 	t.TLSClientConfig = tlsConfig
 
 	return t, nil
+}
+
+// defaultTransport is a copy of http.DefaultTransport, or when something
+// replaced it with a RoundTripper that is not an *http.Transport, such as
+// a tracing wrapper, a transport with the defaults of net/http.
+func defaultTransport() *http.Transport {
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		return t.Clone()
+	}
+
+	return &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: time.Second,
+	}
 }

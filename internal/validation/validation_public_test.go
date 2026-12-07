@@ -148,6 +148,22 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 			},
 		},
 		{
+			name:  "when the input is nil, it is refused, not a panic",
+			input: nil,
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Contains(errMsg, "validator: (nil)")
+			},
+		},
+		{
+			name:  "when the input is not a struct, it is refused, not a panic",
+			input: 5,
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Contains(errMsg, "validator: (nil int)")
+			},
+		},
+		{
 			name: "when invalid email",
 			input: testStruct{
 				Name:  "test",
