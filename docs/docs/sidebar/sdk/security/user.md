@@ -159,11 +159,20 @@ Set the shell, `go run user.go update`:
 ```go
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 	Name:  "osapitest",
+	Shell: "/usr/sbin/nologin",
+})
+```
+
+The shell it has, `go run user.go update-2`:
+
+```go
+resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
+	Name:  "osapitest",
 	Shell: "/bin/bash",
 })
 ```
 
-Move the home, set the groups and lock it, `go run user.go update-2`:
+Move the home, set the groups and lock it, `go run user.go update-3`:
 
 ```go
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
@@ -174,7 +183,7 @@ resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 })
 ```
 
-Unlock it, `go run user.go update-3`:
+Unlock it, `go run user.go update-4`:
 
 ```go
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{

@@ -1274,7 +1274,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[UserAccount]",
 		}, {
 			Doc:        "Change a user",
-			Examples:   3,
+			Examples:   4,
 			HTTP:       "PUT /api/node/{hostname}/user/{name}",
 			Input:      "UserUpdateInput",
 			Name:       "Update",

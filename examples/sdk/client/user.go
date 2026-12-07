@@ -36,8 +36,9 @@ var examples = []struct {
 	{"create-3", "Add a system user with its IDs and its home", runCreate3},
 	{"get", "A user", runGet},
 	{"update", "Set the shell", runUpdate},
-	{"update-2", "Move the home, set the groups and lock it", runUpdate2},
-	{"update-3", "Unlock it", runUpdate3},
+	{"update-2", "The shell it has", runUpdate2},
+	{"update-3", "Move the home, set the groups and lock it", runUpdate3},
+	{"update-4", "Unlock it", runUpdate4},
 	{"delete", "Remove a user", runDelete},
 }
 
@@ -130,6 +131,23 @@ func runUpdate(
 ) error {
 	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 		Name:  "osapitest",
+		Shell: "/usr/sbin/nologin",
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runUpdate2 runs the example update-2: the shell it has.
+func runUpdate2(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
+		Name:  "osapitest",
 		Shell: "/bin/bash",
 	})
 	if err != nil {
@@ -139,8 +157,8 @@ func runUpdate(
 	return show(resp.Data)
 }
 
-// runUpdate2 runs the example update-2: move the home, set the groups and lock it.
-func runUpdate2(
+// runUpdate3 runs the example update-3: move the home, set the groups and lock it.
+func runUpdate3(
 	ctx context.Context,
 	c *client.Client,
 	target string,
@@ -158,8 +176,8 @@ func runUpdate2(
 	return show(resp.Data)
 }
 
-// runUpdate3 runs the example update-3: unlock it.
-func runUpdate3(
+// runUpdate4 runs the example update-4: unlock it.
+func runUpdate4(
 	ctx context.Context,
 	c *client.Client,
 	target string,
