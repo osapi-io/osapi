@@ -96,9 +96,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE                | INPUT  | OUTPUT                                                                                                                                                   |
-| ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A host that runs sleep | (none) | \[command=sleep 300, cpu_percent=5, mem_percent=1, mem_rss=2.097152e+07, name=sleep, pid=1234, start_time=2026-01-02T02:55:45Z, state=sleep, user=alice] |
+| EXAMPLE                | INPUT  | OUTPUT                                                                                                                                               |
+| ---------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A host that runs sleep | (none) | \[command=sleep 300, cpu_percent=5, mem_percent=1, mem_rss=20971520, name=sleep, pid=1234, start_time=2026-01-02T02:55:45Z, state=sleep, user=alice] |
 
 ## Method get
 
@@ -137,9 +137,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE               | INPUT    | OUTPUT                                                                                                                                                |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A process of the host | pid=1234 | pid=1234, name=sleep, user=alice, state=sleep, cpu_percent=5, mem_percent=1, mem_rss=2.097152e+07, command=sleep 300, start_time=2026-01-02T02:55:45Z |
+| EXAMPLE               | INPUT    | OUTPUT                                                                                                                                            |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A process of the host | pid=1234 | pid=1234, name=sleep, user=alice, state=sleep, cpu_percent=5, mem_percent=1, mem_rss=20971520, command=sleep 300, start_time=2026-01-02T02:55:45Z |
 
 ## Method signal
 
