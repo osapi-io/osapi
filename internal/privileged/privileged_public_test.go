@@ -203,6 +203,10 @@ func (s *PrivilegedPublicTestSuite) TestLocalEscalate() {
 			input: make(chan int), wantErr: "unsupported type",
 		},
 		{
+			name: "when the input does not decode", behavior: "privtest", step: "note",
+			input: map[string]int{"x": 1}, wantErr: "decode the input",
+		},
+		{
 			name: "when a check fails", behavior: "privtest", step: "note",
 			input: noteIn{Path: "../etc/note", Text: "on"}, wantErr: `never holds ".."`,
 		},
