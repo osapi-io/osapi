@@ -58,7 +58,6 @@ message internal/behaviors/netplan/debian_public_test.go 7
 message internal/behaviors/network/dns/behavior_public_test.go 1
 message internal/behaviors/network/route/debian_public_test.go 2
 message internal/behaviors/object/methods_public_test.go 1
-message internal/behaviors/packages/reader_public_test.go 2
 message internal/behaviors/power/behavior_public_test.go 2
 message internal/behaviors/sysctl/linux_public_test.go 1
 message internal/behaviors/user/reader_public_test.go 1

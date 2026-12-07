@@ -47,21 +47,27 @@ var curl = Installed{
 // install and remove.
 const tree = "tree\t2.1.1-2\tamd64\tinstalled\tdisplays an indented directory tree\t100\n"
 
+// treeRPM is rpm's line for tree, on Fedora and SUSE.
+const treeRPM = "tree\t2.2.1-1.fc42\taarch64\tFile system tree viewer\t100\n"
+
 // installed is dpkg-query's line for curl.
 const installed = "curl\t8.5.0-2ubuntu10\tamd64\tinstalled\tcommand line tool for transferring data with URL syntax\t500\n"
 
-// packageCaps are the capabilities that apt-get and the scripts of a
-// package need as root: to set the owner, the mode and the file
-// capabilities of each file that it installs, to stop a process, and to
-// change to the user _apt, which downloads each package.
+// packageCaps are the capabilities that the package manager and the
+// scripts of a package need as root: to set the owner, the mode and the
+// file capabilities of each file that it installs, to stop a process, and
+// to change to another user, such as _apt, which downloads each package
+// for apt-get, or the user that the script of a package makes.
 var packageCaps = []string{
 	"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_FSETID", "CAP_SETFCAP", "CAP_KILL",
 	"CAP_SETUID", "CAP_SETGID",
 }
 
-// packageArg is the package argument of apt-get: a name, or name=version, as
-// validation.PackageNamePattern and PackageVersionPattern take them. It
-// follows --, and its first character is never -.
+// packageArg is the package argument of the package manager: a name,
+// name=version for apt-get and zypper, or name-version for dnf, as
+// validation.PackageNamePattern and PackageVersionPattern take them. Its
+// first character is never -, so it is never an option, also for dnf,
+// which takes no --.
 var packageArg = behavior.Arg(
 	behavior.Class("[a-zA-Z0-9]", 1),
 	behavior.Class("[a-zA-Z0-9.+_:~=-]", 0, 510),
@@ -73,12 +79,38 @@ var packageArg = behavior.Arg(
 func aptGet(
 	command string,
 ) *behavior.RootCall {
-	return behavior.Root("apt-get", command, "-y", "-o", "DPkg::Lock::Timeout=300", "--",
-		packageArg).RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
+	return behavior.RootOnPlatform(behavior.PlatformDebian, "apt-get", command, "-y", "-o",
+		"DPkg::Lock::Timeout=300", "--", packageArg).
+		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
+}
+
+// zypper is the call of zypper with the command, install or remove, for one
+// package on SUSE. It never asks.
+func zypper(
+	command string,
+) *behavior.RootCall {
+	return behavior.RootOnPlatform(behavior.PlatformSUSE, "zypper", "--non-interactive", command,
+		"--", packageArg).
+		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute).
+		// zypper runs rpm, which changes to the SELinux domain rpm_t.
+		Relaxes(behavior.NoNewPrivileges)
+}
+
+// dnfCall is the call of dnf with the command, install or remove, for one
+// package on Fedora and the RHEL family. It never asks with -y.
+func dnfCall(
+	command string,
+) *behavior.RootCall {
+	return behavior.RootOnPlatform(behavior.PlatformLinux, "dnf", "-y", command, packageArg).
+		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute).
+		// dnf changes to the SELinux domain rpm_t, which NoNewPrivileges=yes
+		// stops: systemd then cannot run /usr/bin/dnf at all.
+		Relaxes(behavior.NoNewPrivileges)
 }
 
 // Behavior is the packages installed on the host. gohai reads them on every
-// platform; apt-get installs and removes them on the Debian family.
+// platform. apt-get installs and removes them on the Debian family, zypper on
+// SUSE, and dnf on Fedora and the RHEL family.
 var Behavior = behavior.Register(behavior.Define(
 	"package", "The packages installed on the host",
 	behavior.Node,
@@ -86,9 +118,11 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Software),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
-	// apt-get and the scripts of a package write each file of the host.
+	behavior.Platform(behavior.PlatformSUSE, newZypper),
+	behavior.Platform(behavior.PlatformLinux, newDNF),
+	// The package manager and the scripts of a package write each file of
+	// the host.
 	behavior.Relaxes(behavior.ProtectSystem),
-	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
 	behavior.RunsIfPresent("rpm"),
 	behavior.Read("list", List).
@@ -107,6 +141,13 @@ var Behavior = behavior.Register(behavior.Define(
 		}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\tA utility for getting files from remote servers\t790000\n"),
+		).
+		Example("A SUSE host", ListInput{}, []Installed{{
+			Name: "curl", Version: "8.14.1-160000.9.1", Architecture: "aarch64", Manager: "rpm",
+			Description: "A Tool for Transferring Data from URLs", Size: 450000,
+		}},
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Prints(rpm, "curl\t8.14.1-160000.9.1\taarch64\tA Tool for Transferring Data from URLs\t450000\n"),
 		),
 	behavior.Read("get", Get).Key("name").
 		Describe("Get one installed package").
@@ -126,28 +167,53 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\n"),
 		).
+		Example("An installed RPM on SUSE", GetInput{Name: "curl"},
+			Installed{
+				Name:         "curl",
+				Version:      "8.14.1-160000.9.1",
+				Architecture: "aarch64",
+				Manager:      "rpm",
+			},
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Prints(rpm, "curl\t8.14.1-160000.9.1\taarch64\n"),
+		).
 		Fails("A package that is not installed", GetInput{Name: "tree"}, "not found",
 			behavior.NotLive("the suite installs tree on a live host, for the package examples")).
 		Fails("A name that is an option", GetInput{Name: "-oAPT::Get=x"}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
-		Limited("It uses apt, which only the Debian family has. "+
-			"osapi-io/osapi#2001 adds dnf and zypper.").
-		On(behavior.PlatformDebian).
 		RootCall(aptGet("install")).
+		RootCall(zypper("install")).
+		RootCall(dnfCall("install")).
 		Describe("Install a package").
-		Explain("Installs the package with apt-get install, at the version when one is "+
-			"given. A package that is installed, at that version when one is given, "+
-			"does not change and reports changed: false. It runs on the Debian family "+
-			"only, and elsewhere reports skipped.").
+		Explain("Installs the package, at the version when one is given: with apt-get "+
+			"install on the Debian family, zypper install on SUSE, and dnf install on "+
+			"Fedora and the RHEL family. The version is the one that list gives, such as "+
+			"2.2.1-1.fc42. A package that is installed, at that version when one is "+
+			"given, does not change and reports changed: false.").
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
 		// needs it.
 		Example("Install a package", CreateInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, tree),
 			behavior.Ran("apt-get", "install", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
+			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
+		).
+		Example("Install a package on SUSE", CreateInput{Name: "tree"},
+			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.PrintsAfter("zypper --non-interactive install -- tree", rpm, treeRPM),
+			behavior.Ran("zypper", "--non-interactive", "install", "--", "tree"),
+			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
+		).
+		Example("Install a package on the RHEL family", CreateInput{Name: "tree"},
+			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformLinux),
+			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
+			behavior.Ran("dnf", "-y", "install", "tree"),
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Fails("A name that is an option", CreateInput{Name: "-oAPT::Get=x"}, "not a valid package name").
@@ -161,20 +227,38 @@ var Behavior = behavior.Register(behavior.Define(
 				Version: strings.Repeat("1", 256),
 			}, "not a valid package version"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		Limited("It uses apt, which only the Debian family has. "+
-			"osapi-io/osapi#2001 adds dnf and zypper.").
-		On(behavior.PlatformDebian).
 		RootCall(aptGet("remove")).
+		RootCall(zypper("remove")).
+		RootCall(dnfCall("remove")).
 		Describe("Remove a package").
-		Explain("Removes the package with apt-get remove. A package that is not "+
-			"installed does not change and reports changed: false. It runs on the "+
-			"Debian family only, and elsewhere reports skipped.").
+		Explain("Removes the package: with apt-get remove on the Debian family, zypper "+
+			"remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that "+
+			"is not installed does not change and reports changed: false.").
 		Example("Remove a package", DeleteInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.After(CreateInput{Name: "tree"}),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, tree),
 			behavior.PrintsAfter("apt-get remove -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, ""),
 			behavior.Ran("apt-get", "remove", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
+			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+		).
+		Example("Remove a package on SUSE", DeleteInput{Name: "tree"},
+			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.After(CreateInput{Name: "tree"}),
+			behavior.PrintsAfter("zypper --non-interactive install -- tree", rpm, treeRPM),
+			behavior.PrintsAfter("zypper --non-interactive remove -- tree", rpm, ""),
+			behavior.Ran("zypper", "--non-interactive", "remove", "--", "tree"),
+			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+		).
+		Example("Remove a package on the RHEL family", DeleteInput{Name: "tree"},
+			Result{Name: "tree", Changed: true},
+			behavior.OnPlatform(behavior.PlatformLinux),
+			behavior.After(CreateInput{Name: "tree"}),
+			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
+			behavior.PrintsAfter("dnf -y remove tree", rpm, ""),
+			behavior.Ran("dnf", "-y", "remove", "tree"),
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
 		Example("A package that is not installed", DeleteInput{Name: "tree"},

@@ -33,7 +33,43 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Two updates on SUSE\" is run",
+			args: []string{"node", "package", "updates", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/package/updates",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"Two updates on the RHEL family\" is run",
+			args: []string{"node", "package", "updates", "list", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/package/updates",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"The repositories are unchanged since the last refresh\" is run",
+			args: []string{"node", "package", "updates", "update", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/package/updates",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"The repositories are unchanged on SUSE\" is run",
+			args: []string{"node", "package", "updates", "update", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/package/updates",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"The repositories are unchanged on the RHEL family\" is run",
 			args: []string{"node", "package", "updates", "update", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "PUT",

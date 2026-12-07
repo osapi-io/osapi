@@ -30,21 +30,14 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // reader reads the installed packages through gohai: dpkg on the Debian
-// family and rpm on the other Linux families. It does
-// not install or remove: a platform with no writer reports skipped.
+// family and rpm on the other Linux families. The writer of each family
+// has it.
 type reader struct {
 	src source.Sources
-}
-
-func newReader(
-	h host.Host,
-) (Provider, error) {
-	return &reader{src: h.Sources()}, nil
 }
 
 // List is every package that gohai finds installed.
@@ -100,23 +93,6 @@ func (r *reader) Get(
 	}
 
 	return Installed{}, err
-}
-
-// Install is unsupported where no writer is declared.
-func (r *reader) Install(
-	context.Context,
-	string,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Remove is unsupported where no writer is declared.
-func (r *reader) Remove(
-	context.Context,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }
 
 // check refuses a name that the package manager could read as an option,

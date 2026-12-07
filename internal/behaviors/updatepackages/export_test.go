@@ -22,3 +22,9 @@ package updatepackages
 
 // ExportNewDebian exposes newDebian for testing.
 var ExportNewDebian = newDebian
+
+// ExportNewDNF exposes newDNF for testing.
+var ExportNewDNF = newDNF
+
+// ExportNewZypper exposes newZypper for testing.
+var ExportNewZypper = newZypper
