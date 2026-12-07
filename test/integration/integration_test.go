@@ -488,6 +488,20 @@ func runCLIEnv(
 	return exitOf(runTimed(cmd), &stdout, &stderr)
 }
 
+// exitError is an error with stderr for a command that exited with code,
+// or nil for exit 0, so that an assertion of it prints why the command
+// failed.
+func exitError(
+	code int,
+	stderr string,
+) error {
+	if code == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("exit %d: %s", code, strings.TrimSpace(stderr))
+}
+
 // exitOf is the output and the exit code of a command that ran with err.
 // A command that did not start, such as a binary that is not there, is
 // exit -1 with the error on its standard error.
