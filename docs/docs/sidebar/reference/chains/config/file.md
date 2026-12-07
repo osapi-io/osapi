@@ -23,7 +23,7 @@ The behaviors that file calls, and each call that its examples make.
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
 | file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf sha256=0083dacc561dfd01081d8554269e…      |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=true record=&#123;"metadata":null,"object_sha256":"0083dacc561dfd… |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=true record=&#123;"metadata":null,"mode":"0644","object_sha256":"… |
 
 ## A file that osapi did not deploy (get)
 
@@ -44,7 +44,7 @@ The behaviors that file calls, and each call that its examples make.
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
 | file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=missing                             |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"object_sha256":"0083dacc561df… |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"mode":"0644","object_sha256":… |
 
 ## Deploy a file (update)
 

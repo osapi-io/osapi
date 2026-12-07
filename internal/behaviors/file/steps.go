@@ -42,7 +42,8 @@ type SumInput struct {
 }
 
 // SumResult is the output of the sum step. It has no content of the file:
-// only whether it is there, whether it is a directory, and its checksum.
+// only whether it is there, whether it is a directory, its checksum, its
+// mode and its owner.
 type SumResult struct {
 	// Exists is false when the host has no such file.
 	Exists bool `json:"exists"`
@@ -50,6 +51,11 @@ type SumResult struct {
 	Dir bool `json:"dir"`
 	// SHA256 is the SHA-256 of the content, in hex, for a file.
 	SHA256 string `json:"sha256,omitempty"`
+	// Mode is the permissions of a file, in octal, such as 0600.
+	Mode string `json:"mode,omitempty"`
+	// UID and GID own a file.
+	UID int `json:"uid"`
+	GID int `json:"gid"`
 }
 
 // sumPattern is an absolute path, as the write step of managedfile takes it.
@@ -59,14 +65,14 @@ const sumPattern = "/[A-Za-z0-9@%+=:,._/-]{0,1000}"
 // root reads, so get compares it with its record as root.
 func sumStep() behavior.Option {
 	return behavior.Privileged("sum", SumStep).
-		Describe("Read whether a file is there, and the SHA-256 of its content").
+		Describe("Read whether a file is there, the SHA-256 of its content, its mode and its owner").
 		Arg("path", sumPattern).
 		Needs("CAP_DAC_READ_SEARCH").
 		Read()
 }
 
-// SumStep reads whether the file at in.Path is there, and its checksum, as
-// root.
+// SumStep reads whether the file at in.Path is there, its checksum, its mode
+// and its owner, as root.
 func SumStep(
 	_ context.Context,
 	h host.Host,
@@ -106,7 +112,15 @@ func sum(
 		return SumResult{}, err
 	}
 
-	return SumResult{Exists: true, SHA256: digest}, nil
+	st := h.FS.ToSysStat(info)
+
+	return SumResult{
+		Exists: true,
+		SHA256: digest,
+		Mode:   fmt.Sprintf("%04o", info.Mode().Perm()),
+		UID:    st.Uid(),
+		GID:    st.Gid(),
+	}, nil
 }
 
 // streamer is the filesystem of a root step, which opens a file to read

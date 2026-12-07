@@ -65,7 +65,13 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 		{
 			name: "when a regular file is there, the result has its SHA-256",
 			path: "/etc/osapi/a.conf",
-			want: file.SumResult{Exists: true, SHA256: hex.EncodeToString(digest[:])},
+			want: file.SumResult{
+				Exists: true,
+				SHA256: hex.EncodeToString(digest[:]),
+				Mode:   "0600",
+				UID:    1000,
+				GID:    1001,
+			},
 		},
 		{
 			name: "when the path is a directory, the result says so",
@@ -80,7 +86,11 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			name:    "when the file is larger than a root step reads, the step streams it",
 			guarded: true,
 			path:    "/etc/osapi/big.conf",
-			want:    file.SumResult{Exists: true, SHA256: hex.EncodeToString(bigDigest[:])},
+			want: file.SumResult{
+				Exists: true,
+				SHA256: hex.EncodeToString(bigDigest[:]),
+				Mode:   "0600",
+			},
 		},
 		{
 			name:    "when the path is a link, the step refuses it",
@@ -97,7 +107,13 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			name:   "when the path matches a pattern that file writes, the step reads it",
 			writes: []string{"/etc/osapi/*.conf"},
 			path:   "/etc/osapi/a.conf",
-			want:   file.SumResult{Exists: true, SHA256: hex.EncodeToString(digest[:])},
+			want: file.SumResult{
+				Exists: true,
+				SHA256: hex.EncodeToString(digest[:]),
+				Mode:   "0600",
+				UID:    1000,
+				GID:    1001,
+			},
 		},
 	}
 
@@ -109,6 +125,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
 			s.Require().NoError(fs.WriteFile("/etc/osapi/a.conf", content, 0o600))
+			s.Require().NoError(fs.Lchown("/etc/osapi/a.conf", 1000, 1001))
 			s.Require().NoError(fs.Symlink("/etc/osapi/a.conf", "/etc/osapi/link.conf"))
 			s.Require().NoError(fs.WriteFile("/etc/osapi/big.conf", big, 0o600))
 			h := host.Host{FS: fs}
