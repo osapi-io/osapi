@@ -419,28 +419,79 @@ func (s *LoadPublicTestSuite) TestRead() {
 }
 
 func (s *LoadPublicTestSuite) TestSource() {
-	s.T().Setenv("OSAPI_AGENT_HOSTNAME", "web-01")
-	v := viper.New()
-	var c config.Config
-	s.Require().NoError(config.Load(v, s.write(strings.Replace(validConfig(),
-		"  api:\n", "  api:\n    port: 9000\n", 1)), &c))
-
 	tests := []struct {
-		key  string
-		want string
+		name         string
+		load         bool
+		validateFunc func(v *viper.Viper, c config.Config, walks *int)
 	}{
-		{key: "agent.hostname", want: config.SourceEnv},
-		{key: "controller.api.port", want: config.SourceFile},
-		{key: "agent.max_jobs", want: config.SourceDefault},
-		{key: "agent.labels", want: config.SourceUnset},
+		{
+			name: "when a key is in the environment, its source is env",
+			load: true,
+			validateFunc: func(v *viper.Viper, c config.Config, _ *int) {
+				s.Equal(config.SourceEnv, config.Source(v, "agent.hostname"))
+				s.Equal(
+					"web-01",
+					c.Agent.Hostname,
+					"an environment variable applies with no key in the file",
+				)
+			},
+		},
+		{
+			name: "when a key is in the file, its source is file",
+			load: true,
+			validateFunc: func(v *viper.Viper, _ config.Config, _ *int) {
+				s.Equal(config.SourceFile, config.Source(v, "controller.api.port"))
+			},
+		},
+		{
+			name: "when a key has only its default, its source is default",
+			load: true,
+			validateFunc: func(v *viper.Viper, _ config.Config, _ *int) {
+				s.Equal(config.SourceDefault, config.Source(v, "agent.max_jobs"))
+			},
+		},
+		{
+			name: "when a key has no value, it is unset",
+			load: true,
+			validateFunc: func(v *viper.Viper, _ config.Config, _ *int) {
+				s.Equal(config.SourceUnset, config.Source(v, "agent.labels"))
+			},
+		},
+		{
+			name: "when the config loaded, a lookup does not walk the keys again",
+			load: true,
+			validateFunc: func(v *viper.Viper, _ config.Config, walks *int) {
+				config.Source(v, "agent.max_jobs")
+				config.Source(v, "agent.labels")
+				s.Equal(1, *walks)
+			},
+		},
+		{
+			name: "when no config loaded, a lookup reads the defaults",
+			validateFunc: func(v *viper.Viper, _ config.Config, walks *int) {
+				s.Equal(config.SourceDefault, config.Source(v, "agent.max_jobs"))
+				s.Equal(config.SourceDefault, config.Source(v, "agent.max_jobs"))
+				s.Equal(1, *walks)
+			},
+		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.key, func() {
-			s.Equal(tc.want, config.Source(v, tc.key))
+		s.Run(tc.name, func() {
+			s.T().Setenv("OSAPI_AGENT_HOSTNAME", "web-01")
+			walks := 0
+			config.CountKeys(&walks)
+			defer config.ResetKeys()
+			v := viper.New()
+			var c config.Config
+			if tc.load {
+				s.Require().NoError(config.Load(v, s.write(strings.Replace(validConfig(),
+					"  api:\n", "  api:\n    port: 9000\n", 1)), &c))
+			}
+
+			tc.validateFunc(v, c, &walks)
 		})
 	}
-	s.Equal("web-01", c.Agent.Hostname, "an environment variable applies with no key in the file")
 }
 
 func (s *LoadPublicTestSuite) TestDefaultVault() {

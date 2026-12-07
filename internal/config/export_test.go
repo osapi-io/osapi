@@ -133,3 +133,22 @@ func SetSelfSignedFns(
 
 	return func() { generateKey, createCertificate, marshalPKCS8 = oldK, oldC, oldP }
 }
+
+// CountKeys counts each call of Keys until ResetKeys.
+func CountKeys(
+	n *int,
+) {
+	keysFn = func() []Key {
+		*n++
+
+		return Keys()
+	}
+}
+
+// ResetKeys restores Keys and forgets the defaults that a load read.
+func ResetKeys() {
+	keysFn = Keys
+	defaults.Lock()
+	defaults.byKey = nil
+	defaults.Unlock()
+}
