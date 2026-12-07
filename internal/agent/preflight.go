@@ -70,8 +70,8 @@ var (
 // sudo rule can raise its privilege. A broker that does
 // not answer, and a group that no enabled behavior declares, are warnings.
 // The checks are fatal only when the agent runs as its own user, as its
-// unit runs it: osapi start, a test, runs as the user that starts it, and
-// gets the same findings as warnings.
+// unit runs it: osapi agent start in a test runs as the user that starts it,
+// and gets the same findings as warnings.
 func RunPreflight(
 	ctx context.Context,
 	broker Broker,

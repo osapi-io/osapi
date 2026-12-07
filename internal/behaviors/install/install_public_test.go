@@ -135,6 +135,7 @@ func (s *InstallPublicTestSuite) provider(
 		return nil
 	}
 
+	fs := memfs.New()
 	groups := groupmocks.NewMockProvider(ctrl)
 	groups.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, in group.CreateInput) (bool, error) {
@@ -177,8 +178,15 @@ func (s *InstallPublicTestSuite) provider(
 	files := filemocks.NewMockProvider(ctrl)
 	files.EXPECT().Deploy(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, in file.UpdateInput) (file.UpdateResult, error) {
-			return file.UpdateResult{Path: in.Path, Changed: h.changed["file.deploy"]},
-				call("file.deploy", in.Path)
+			if err := call("file.deploy", in.Path); err != nil {
+				return file.UpdateResult{}, err
+			}
+			// The file is on the host after its write, as a later step
+			// reads it.
+			s.Require().NoError(fs.MkdirAll(dirOf(in.Path), 0o755))
+			s.Require().NoError(fs.WriteFile(in.Path, []byte(in.Content), 0o600))
+
+			return file.UpdateResult{Path: in.Path, Changed: h.changed["file.deploy"]}, nil
 		})
 	files.EXPECT().Undeploy(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, path string) (bool, error) {
@@ -231,7 +239,6 @@ func (s *InstallPublicTestSuite) provider(
 				call("sysctl.delete", key)
 		})
 
-	fs := memfs.New()
 	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
 	s.Require().NoError(fs.WriteFile(bin, []byte("osapi"), 0o755))
 	for path, body := range h.files {
@@ -471,6 +478,37 @@ func (s *InstallPublicTestSuite) TestInstall() {
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read the binary")
+			},
+		},
+		{
+			name: "when the config of NATS has static users and a certificate, it waits for none",
+			host: host{files: map[string]string{install.NATSConfig: "nats:\n  server:\n" +
+				"    auth: {type: user_pass}\n    tls: {cert_file: /etc/nats.crt}\n"}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the config of NATS is not YAML, it is an error",
+			host: host{files: map[string]string{install.NATSConfig: "nats: ["}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "parse "+install.NATSConfig)
+			},
+		},
+		{
+			name: "when the config of NATS cannot be read, it is an error",
+			host: host{files: map[string]string{install.NATSConfig + "/x": ""}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+install.NATSConfig)
 			},
 		},
 		{

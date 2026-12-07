@@ -57,6 +57,8 @@ var (
 	// the API, which reads the config, and osapi config is not.
 	skipConfigCmds = map[string]bool{
 		"osapi version":         true,
+		"osapi install":         true,
+		"osapi uninstall":       true,
 		"osapi help":            true,
 		"osapi completion":      true,
 		"osapi config":          true,

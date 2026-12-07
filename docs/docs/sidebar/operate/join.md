@@ -106,25 +106,28 @@ this directory: without it, the host has no key that the controller admitted.
 ## Run the agent as a service
 
 One command, as root, makes the agent's user, writes the config with the join
-string, installs the agent and its root broker as services and starts them, then
-waits up to a minute for the join:
+string, installs the agent and its root broker as services, and starts them:
 
 ```bash
-sudo osapi agent service install --join '<the join string>' --labels group=web --privileged sysctl,hostname
-sudo osapi agent service uninstall            # stop them and remove the services
-sudo osapi agent service uninstall --purge    # also the config and the keys
+sudo osapi install --agent --join '<the join string>' --labels group=web --privileged sysctl,hostname
+sudo osapi install --agent --dry-run    # each step that it would change, and no change
+sudo osapi uninstall                    # stop them and remove the services
+sudo osapi uninstall --purge            # also the config and the keys
 ```
 
 `--privileged` names the behaviors whose work the root broker runs. Change the
 list later with `osapi agent privileged enable` and `disable`.
 [Least privilege](secure/least-privilege.md#enable-a-behavior) tells more.
 
-The command does these steps. A second run changes nothing:
+The command runs the `install` behavior, which does these steps. A second run
+changes only what drifted, and restarts the agent only when its unit, its config
+or the binary changed. `--restart` restarts it:
 
 1. It makes the `osapi` user and the `osapi-admin` group, when the host does not
    have them.
-1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user.
-   It does not replace a config that exists, unless `--force`.
+1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user,
+   only when the host does not have it. With `--join`, a host that has the
+   config refuses: remove the config, or run `osapi uninstall --purge` first.
 1. It makes the state directory of the agent, `/var/lib/osapi/agent`, owned by
    the agent's user with mode 0711, in `/var/lib/osapi`, which root owns with
    mode 0755. It also makes `/var/lib/osapi/privileged`, the directory of the
@@ -133,6 +136,8 @@ The command does these steps. A second run changes nothing:
    with mode 2750. The admin group reads the public files, and only the agent
    reads its private keys.
 1. It writes the enabled list, `/etc/osapi/privileged/enabled`.
+1. It widens `net.ipv4.ping_group_range` with `sysctl create` when the range
+   does not hold the group of `osapi` ([Ping](secure/least-privilege.md#ping)).
 1. It writes three units in `/etc/systemd/system` and starts them:
    `osapi-agent.service`, which runs the agent as `osapi` in
    [its sandbox](secure/least-privilege.md#the-agents-unit),

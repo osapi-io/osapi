@@ -28,7 +28,7 @@ import (
 
 // StartLogs are the lines that the NATS server writes at the info level when
 // it starts with the default config, which the docs page of the command
-// shows as the log handler writes them. osapi start writes them too.
+// shows as the log handler writes them.
 var StartLogs = []command.LogLine{
 	{
 		Level: slog.LevelInfo,

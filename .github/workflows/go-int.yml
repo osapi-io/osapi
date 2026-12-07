@@ -71,11 +71,10 @@ jobs:
       # thrown away after the job, so they may change its kernel parameters,
       # /etc and its hostname.
       # As root, the suite installs NATS, the controller and the agent with
-      # osapi nats, controller and agent service install: each runs under
-      # its real unit as its own user, osapi-nats, osapi-controller and
-      # osapi, never as root, and each write that needs root goes through
-      # the root broker, with each behavior enabled
-      # (test/integration/service_test.go). On a failure the suite prints
+      # osapi install: each runs under its real unit as its own user,
+      # osapi-nats, osapi-controller and osapi, never as root, and each
+      # write that needs root goes through the root broker, with each
+      # behavior enabled (test/integration/service_test.go). On a failure the suite prints
       # the journal of the services.
       # The suite prepares the runner through osapi, as it prepares a lab VM
       # (test/integration/prepare_test.go), so the job has no host setup.

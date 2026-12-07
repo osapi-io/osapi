@@ -34,7 +34,7 @@ import (
 const redacted = "********"
 
 // List is each setting with its value in effect and where it came from, read
-// the way osapi start reads them. A missing file is not an error: File says
+// the way each process reads them. A missing file is not an error: File says
 // so, and the values are the defaults and the environment.
 func List(
 	_ context.Context,

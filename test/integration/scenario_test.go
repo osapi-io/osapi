@@ -89,7 +89,7 @@ const (
 	// onFixture is a command against the scenario's fixture server.
 	onFixture
 	// onFixtureHost is a command on the fixture's host with no config
-	// file, such as osapi agent service install.
+	// file, such as osapi install.
 	onFixtureHost
 )
 

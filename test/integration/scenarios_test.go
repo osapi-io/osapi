@@ -23,7 +23,11 @@ package integration_test
 // This file has no build tag: the scenarios are data, which the unit gate
 // of scenario_test.go checks against the command tree.
 
-import "time"
+import (
+	"time"
+
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+)
 
 // scenarios is each flow that the suite runs as a table of steps.
 func scenarios() []scenario {
@@ -782,13 +786,12 @@ func agentServiceScenarios() []scenario {
 		steps: []step{
 			joinToken("join"),
 			{
-				name: "install the service with the join string", on: onFixtureHost,
-				cli:     []string{"agent", "service", "install", "--join", "{join}", "--json"},
-				capture: map[string]string{"service": "service", "config": "config_file"},
+				name: "install the agent with the join string", on: onFixtureHost,
+				cli: []string{"install", "--agent", "--join", "{join}", "--json"},
 				checks: []check{
-					{path: "joined", op: "==", want: "true"},
-					{op: "file", want: "{service}"},
-					{op: "file", want: "{config}"},
+					{path: "changed", op: "==", want: "true"},
+					{op: "file", want: install.AgentUnit},
+					{op: "file", want: install.AgentConfig},
 				},
 			},
 			{
@@ -805,11 +808,11 @@ func agentServiceScenarios() []scenario {
 				checks: []check{{path: "items[*].state", op: "==", want: "Ready"}},
 			},
 			{
-				name: "uninstall the service", on: onFixtureHost,
-				cli: []string{"agent", "service", "uninstall", "--purge", "--json"},
+				name: "uninstall the agent", on: onFixtureHost,
+				cli: []string{"uninstall", "--purge", "--json"},
 				checks: []check{
-					{op: "nofile", want: "{service}"},
-					{op: "nofile", want: "{config}"},
+					{op: "nofile", want: install.AgentUnit},
+					{op: "nofile", want: install.AgentConfig},
 				},
 			},
 			{

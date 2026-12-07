@@ -71,7 +71,7 @@ func Start(
 }
 
 // Components makes the controller, and its metrics server when the config
-// turns it on: the parts that osapi start runs too. The metrics server also
+// turns it on. The metrics server also
 // serves the HTTP metrics of the API, so it is made first.
 func Components(
 	ctx context.Context,

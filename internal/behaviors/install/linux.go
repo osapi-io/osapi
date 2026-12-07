@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -44,7 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
-	"github.com/osapi-io/osapi/internal/serviceinstall"
+	"github.com/osapi-io/osapi/internal/safefile"
 )
 
 // pingRange is the parameter that names the groups that may open an ICMP
@@ -72,7 +73,7 @@ var waitFor = time.Minute
 
 // readFile reads the file name in dir, which a different user can write,
 // with no link-following.
-var readFile = serviceinstall.ReadFile
+var readFile = safefile.ReadFile
 
 // linux installs osapi with the behaviors that it requires, in this
 // process or through the broker.
@@ -250,13 +251,58 @@ func (r *run) nats(
 	if err := r.component(ctx, natsUnit, natsConfig(), natsUnits(in.Binary)); err != nil {
 		return err
 	}
-	cert := filepath.Join(natsTLS, "nats.crt")
-	creds := filepath.Join(natsAuth, controllerCreds)
-	if !r.l.wait(ctx, cert, creds) {
+	files, err := r.l.natsFiles()
+	if err != nil {
+		return err
+	}
+	if !r.l.wait(ctx, files...) {
 		return ErrNATSNotReady
 	}
 
 	return nil
+}
+
+// natsServer is the part of the config of NATS that tells which files NATS
+// makes at its first start.
+type natsServer struct {
+	NATS struct {
+		Server struct {
+			Auth struct {
+				Type         string `yaml:"type"`
+				ResolverFile string `yaml:"resolver_file"`
+			} `yaml:"auth"`
+			TLS struct {
+				Enabled  *bool  `yaml:"enabled"`
+				CertFile string `yaml:"cert_file"`
+			} `yaml:"tls"`
+		} `yaml:"server"`
+	} `yaml:"nats"`
+}
+
+// natsFiles are the files that NATS makes at its first start with the
+// config on the host: the certificate of its TLS, and in operator mode the
+// credentials of the controller. Each is the default. A config that an
+// admin changed to static users, or to a certificate of its own, makes
+// fewer.
+func (l *linux) natsFiles() ([]string, error) {
+	data, err := l.fs.ReadFile(NATSConfig)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", NATSConfig, err)
+	}
+	var c natsServer
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", NATSConfig, err)
+	}
+	s := c.NATS.Server
+	var files []string
+	if (s.TLS.Enabled == nil || *s.TLS.Enabled) && s.TLS.CertFile == "" {
+		files = append(files, filepath.Join(natsTLS, "nats.crt"))
+	}
+	if (s.Auth.Type == "" || s.Auth.Type == "operator") && s.Auth.ResolverFile == "" {
+		files = append(files, filepath.Join(natsAuth, controllerCreds))
+	}
+
+	return files, nil
 }
 
 // controller makes the user, the directories, the copy of the credentials

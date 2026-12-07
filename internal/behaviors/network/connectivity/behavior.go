@@ -48,7 +48,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"not an error. It changes nothing, so it reports changed: false. The agent "+
 			"sends the requests on an ICMP datagram socket, with no root. On Linux, the "+
 			"group of the agent must be in net.ipv4.ping_group_range, which osapi "+
-			"agent service install widens to hold it.").
+			"install widens to hold it.").
 		// The clock of the fake host does not move, so each round trip there
 		// is 0.00ms.
 		Example("A host that answers", PingInput{Address: "127.0.0.1"},

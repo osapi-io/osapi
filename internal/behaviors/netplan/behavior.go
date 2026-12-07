@@ -76,7 +76,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Root("netplan", "apply").Named("apply").Writes(runFiles...).
 		Needs("CAP_CHOWN", "CAP_NET_ADMIN"),
 	// The rescue of a pending change and the check of a new config run in
-	// units of root that osapi agent service install writes. The agent starts
+	// units of root that osapi install writes. The agent starts
 	// and stops the instance of one job, named by its lowercase UUID.
 	behavior.Root("systemctl", "start", unitOf(rescue.TemplateUnit)).Named("rescue-start"),
 	behavior.Root("systemctl", "stop", unitOf(rescue.TemplateUnit)).Named("rescue-stop"),

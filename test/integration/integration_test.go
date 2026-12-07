@@ -61,7 +61,6 @@ var (
 	natsPort   int
 	token      string
 	configPath string
-	serverCmd  *exec.Cmd
 	tempDir    string
 	storeDir   string
 	runWrites  bool
@@ -190,11 +189,10 @@ func runSuite(
 	}
 	defer proxy.Close()
 
-	// As root, the agent runs under its real units, which the suite
-	// installs now and removes at the end.
-	defer stopServiceAgent()
+	// As root, the agent that osapi install started gets the suite's
+	// agent settings.
 	if err := startServiceAgent(); err != nil {
-		fmt.Fprintf(os.Stderr, "install the agent: %v\n", err)
+		fmt.Fprintf(os.Stderr, "configure the agent: %v\n", err)
 		printAgentJournal()
 
 		return 1
@@ -412,10 +410,6 @@ func waitForAgent(
 }
 
 func stopServer() {
-	if serverCmd != nil && serverCmd.Process != nil {
-		_ = serverCmd.Process.Kill()
-		_ = serverCmd.Wait()
-	}
 	stopServers()
 }
 

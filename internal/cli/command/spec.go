@@ -123,7 +123,7 @@ var Spec = guide.Spec{
 			Kind: KindMethod,
 			Name: `Then(running, fn)`,
 			Does: "Is running with fn after its Cleanup, such as the stop of a tracer, which flushes what the components recorded as they stopped.",
-			When: "In a Setup that wraps the components of another, such as osapi start, which runs the NATS server, the controller and the agent under one tracer.",
+			When: "In a Setup that stops a part of its own after its components, such as osapi controller start, which stops its tracer.",
 		},
 		{
 			Kind: KindMethod,
@@ -386,12 +386,6 @@ var Spec = guide.Spec{
 			Name: "*cobra.Command",
 			Does: "The root command of the CLI, for a group that reads the tree of commands, such as docs and dsl command.",
 			When: "Only to read the commands of this binary.",
-		},
-		{
-			Kind: KindDeps,
-			Name: "another group's Deps",
-			Does: "The Deps of a different group, for a command that runs that group's work, as osapi start runs the NATS server, the controller and the agent.",
-			When: "For a command that is several other commands at one time. Each part keeps its own Deps.",
 		},
 		{
 			Kind: KindWiring,

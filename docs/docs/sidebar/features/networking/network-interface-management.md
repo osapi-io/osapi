@@ -68,9 +68,8 @@ pending change:
    changes, and the job returns the error.
 2. The agent keeps a snapshot of each file that the change touches in
    `/var/lib/osapi/agent/pending/<job>/`, and starts the unit
-   `osapi-rescue@<job>`, an instance of the template that
-   `osapi agent service install` writes. The unit waits for the time of the
-   rescue.
+   `osapi-rescue@<job>`, an instance of the template that `osapi install`
+   writes. The unit waits for the time of the rescue.
 3. The agent writes the file and runs `netplan apply`. The first result of the
    job is `pending`, with the time of the rescue. If `netplan apply` fails, the
    agent rolls the change back at once, and the job returns the error.
@@ -92,7 +91,7 @@ The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
 `osapi client node pending get --job <job>` shows what its rescue does. The
 dashboard shows a `pending` badge with the countdown on the card of the host. A
 file status of a pending change is `pending`, not `drifted`. A reboot during the
-wait rolls each pending change back: `osapi agent service install` adds
+wait rolls each pending change back: `osapi install` adds
 `osapi-rescue-boot.service`, which runs `osapi agent rescue --all` at boot.
 
 While a file has a pending change, a second change to it from another job does

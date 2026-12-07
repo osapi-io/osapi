@@ -58,6 +58,9 @@ const (
 	// BinarySum is the SHA-256 of the binary that the units run. A new sum
 	// is a new binary, so each component starts again.
 	BinarySum = StateDir + "/osapi.sha256"
+	// AgentUnit is the unit of the agent: a host that has it has the agent
+	// installed.
+	AgentUnit = "/etc/systemd/system/osapi-agent.service"
 )
 
 // Admin is the group of the admin, which reads the keys of each component.

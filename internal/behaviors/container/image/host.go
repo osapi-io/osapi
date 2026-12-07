@@ -50,7 +50,7 @@ func newCLI(
 
 // List reads the images. The agent is in no group that reaches docker's
 // socket, so it reads them as root through the read step images. A host
-// with no escalator, such as osapi start as a person's user, reads them
+// with no escalator, such as osapi agent start as a person's user, reads them
 // through gohai itself. A host whose docker does not answer is skipped.
 func (c *cli) List(
 	ctx context.Context,
