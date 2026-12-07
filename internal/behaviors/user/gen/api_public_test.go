@@ -716,6 +716,52 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"Add the user of a service, with no home and no login shell\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/user",
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin","system":true,"no_home":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"user.create",
+				user.CreateInput{
+					Name:   "osapitest",
+					NoHome: true,
+					Shell:  "/usr/sbin/nologin",
+					System: true,
+				},
+				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Add the user of a service, with no home and no login shell\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/user",
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin","system":true,"no_home":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"user.create",
+				user.CreateInput{
+					Name:   "osapitest",
+					NoHome: true,
+					Shell:  "/usr/sbin/nologin",
+					System: true,
+				},
+				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A user that the host has\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,

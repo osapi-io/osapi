@@ -44,6 +44,7 @@ type CreateInput struct {
 	Shell        string       `json:"shell,omitempty"         validate:"omitempty,startswith=/,no_linebreak" doc:"Its login shell, such as /bin/bash; the system's default when empty"`
 	Groups       []string     `json:"groups,omitempty"        validate:"omitempty,dive,max=32,account_name"  doc:"The groups it is a member of, besides its primary group"`
 	System       bool         `json:"system,omitempty"        validate:"omitempty"                           doc:"Add it as a system user, with an ID from the system range"`
+	NoHome       bool         `json:"no_home,omitempty"       validate:"omitempty"                           doc:"Do not make its home directory, such as for the user of a service"`
 	Password     secret.Value `json:"password,omitempty"      validate:"omitempty,no_linebreak"              doc:"Its password, which osapi hashes on the controller; none when empty"`
 	PasswordHash string       `json:"password_hash,omitempty" validate:"omitempty"                           doc:"The sha512-crypt hash of the password, which the controller sets"                     before:"set"`
 }

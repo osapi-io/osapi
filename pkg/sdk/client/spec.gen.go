@@ -1259,7 +1259,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[UserAccount]",
 		}, {
 			Doc:        "Add a user",
-			Examples:   3,
+			Examples:   4,
 			HTTP:       "POST /api/node/{hostname}/user",
 			Input:      "UserCreateInput",
 			Name:       "Create",

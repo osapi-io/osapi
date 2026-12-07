@@ -69,6 +69,7 @@ type AddInput struct {
 	Shell        string   `json:"shell"`
 	Groups       []string `json:"groups"`
 	System       bool     `json:"system"`
+	NoHome       bool     `json:"no_home"`
 	PasswordHash string   `json:"password_hash"`
 }
 
@@ -125,6 +126,7 @@ func steps() []behavior.Option {
 			Arg("shell", stepShell).
 			Arg("groups", group.AccountName).
 			Arg("system", `true|false`).
+			Arg("no_home", `true|false`).
 			Data("password_hash", maxHash).Secret().
 			Refuses(group.RootGroups...).
 			Writes(homeFiles...).
@@ -240,6 +242,9 @@ func addStep(
 		}
 	}
 	args := []string{"--create-home"}
+	if in.NoHome {
+		args = []string{"--no-create-home"}
+	}
 	if in.UID != "" {
 		args = append(args, "-u", in.UID)
 	}
@@ -272,7 +277,7 @@ func addStep(
 		home = defaultHome + "/" + in.Name
 	}
 	undo := []string{"--", in.Name}
-	if _, err := h.FS.Stat(home); errors.Is(err, fs.ErrNotExist) {
+	if _, err := h.FS.Stat(home); !in.NoHome && errors.Is(err, fs.ErrNotExist) {
 		undo = []string{"-r", "--", in.Name}
 	}
 	if _, err := h.Exec.RunCmd(ctx, "useradd", append(args, "--", in.Name)); err != nil {

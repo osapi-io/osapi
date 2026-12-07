@@ -1282,6 +1282,7 @@ schema UserCreateRequest.gid = integer
 schema UserCreateRequest.groups = [string]
 schema UserCreateRequest.home = string
 schema UserCreateRequest.name! = string
+schema UserCreateRequest.no_home = boolean
 schema UserCreateRequest.password = string/password
 schema UserCreateRequest.shell = string
 schema UserCreateRequest.system = boolean

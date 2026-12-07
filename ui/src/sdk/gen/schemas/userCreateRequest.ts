@@ -28,6 +28,8 @@ export interface UserCreateRequest {
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */
   name: string;
+  /** Do not make its home directory, such as for the user of a service */
+  no_home?: boolean;
   /**
      * Its password, which osapi hashes on the controller; none when empty. A secret: a reference, secret://<vault>/<key>, or the value.
      * @pattern ^[^\r\n]*$

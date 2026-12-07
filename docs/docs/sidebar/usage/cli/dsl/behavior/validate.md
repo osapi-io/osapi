@@ -157,10 +157,12 @@ The rules:
   itself through others. The chain layer owns this rule: osapi dsl chain
   validate. Fix: Import the required behavior in internal/behaviors/all, or
   remove the requirement that makes the cycle.
-- `internal`: Another behavior requires each internal behavior. Nothing else can
-  call it, because it has no API and no CLI. The chain layer owns this rule:
-  osapi dsl chain validate. Fix: Add behavior.Requires(it) to the behavior that
-  uses it, or remove behavior.Internal if an operator calls it.
+- `internal`: Another behavior requires each internal behavior, or it is
+  behavior.Local and a local command runs it. Nothing else can call it, because
+  it has no API and no CLI. The chain layer owns this rule: osapi dsl chain
+  validate. Fix: Add behavior.Requires(it) to the behavior that uses it, mark it
+  behavior.Local if a local command runs it, or remove behavior.Internal if an
+  operator calls it.
 - `writes`: Each path given to Writes is "\*" or an absolute path.Match pattern.
   Fix: Use a pattern such as "/etc/sysctl.d/osapi-\*.conf".
 

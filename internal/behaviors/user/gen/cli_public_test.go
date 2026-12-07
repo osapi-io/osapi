@@ -98,6 +98,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Add the user of a service, with no home and no login shell\" is run",
+			args: []string{"node", "user", "create", "--target", "server1", "--name", "osapitest", "--shell", "/usr/sbin/nologin", "--system", "--no-home"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/user",
+				Body:   "{\"name\":\"osapitest\",\"shell\":\"/usr/sbin/nologin\",\"system\":true,\"no_home\":true}",
+			},
+		},
+		{
 			name: "when the example \"A user that the host has\" is run",
 			args: []string{"node", "user", "create", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
