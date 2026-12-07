@@ -142,7 +142,9 @@ A section has these parts:
 
 - **The summary:** the FIPS line and the days left of the certificate that
   expires first, such as `FIPS off · cert 62d`. The summary goes yellow when a
-  certificate has 30 days or less, and red when a certificate is expired.
+  certificate has 30 days or less, and red when a certificate is expired. When
+  the component could not read a certificate, the expiry of the section is
+  `unknown`, because that certificate can expire first.
 - **FIPS 140-3:** the mode, and each reason as a sentence, with what closes it.
   A reason can name an issue. In FIPS 140-3 only mode, the NATS server refuses
   two algorithms that FIPS 140-3 approves. The nkeys library signs NATS JWTs
