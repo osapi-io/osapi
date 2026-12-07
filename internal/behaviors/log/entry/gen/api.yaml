@@ -123,6 +123,7 @@ paths:
           in: query
           name: unit
           schema:
+            description: It does not start with a dash, except a root unit, such as -.mount.
             pattern: ^[a-zA-Z0-9:_.@-]+$
             type: string
           x-oapi-codegen-extra-tags:

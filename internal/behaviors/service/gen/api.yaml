@@ -17,6 +17,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -28,6 +29,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -39,6 +41,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -50,6 +53,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
       x-oapi-codegen-extra-tags:
@@ -60,6 +64,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -71,6 +76,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -82,6 +88,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -93,6 +100,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -159,7 +167,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
         name:
-          description: The service, such as app for osapi-app.service
+          description: The service, such as app for osapi-app.service. It does not start with a dash.
           maxLength: 240
           pattern: ^[a-zA-Z0-9_@.-]+$
           type: string

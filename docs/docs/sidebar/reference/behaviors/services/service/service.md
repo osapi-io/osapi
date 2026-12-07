@@ -131,9 +131,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                             |
-| ----- | ------ | -------- | --------------------------- | ------------------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as nginx, with .service or without it |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                 | DESCRIPTION                                                                             |
+| ----- | ------ | -------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as nginx, with .service or without it. It does not start with a dash. |
 
 ### Output (6)
 
@@ -175,7 +175,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
 | ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                                         |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.         |
 | object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
 | content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
 
@@ -214,7 +214,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
 | ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service                                         |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.         |
 | object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
 | content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
 
@@ -249,9 +249,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 
@@ -285,9 +285,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 
@@ -319,9 +319,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 
@@ -353,9 +353,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 
@@ -387,9 +387,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 
@@ -422,9 +422,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                    |
-| ----- | ------ | -------- | ------------------------------------------- | ---------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                    |
+| ----- | ------ | -------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash. |
 
 ### Output (2)
 

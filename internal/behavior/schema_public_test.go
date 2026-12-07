@@ -62,6 +62,7 @@ type everything struct {
 	Mode      onOff             `doc:"test"        json:"mode"            validate:"required,enum"`
 	Addr      string            `doc:"test"        json:"addr"            validate:"omitempty,ip"`
 	Custom    string            `doc:"test"        json:"custom"          validate:"test_custom"`
+	Port      string            `doc:"A port"      json:"port"            validate:"port_mapping"`
 	Formatted string            `doc:"test"        json:"formatted"       validate:"test_format"`
 	Labels    map[string]string `doc:"test"        json:"labels"`
 	Child     *nested           `doc:"test"        json:"child"`
@@ -116,8 +117,8 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.Equal(s.T(), "object", sch.Type)
 				assert.Equal(s.T(), []string{
 					"Plain", "named", "Commaonly", "flag", "count", "ratio", "size", "tags",
-					"exact", "mode", "addr", "custom", "formatted", "labels", "child", "items",
-					"pass", "dir",
+					"exact", "mode", "addr", "custom", "port", "formatted", "labels", "child",
+					"items", "pass", "dir",
 				}, sch.Order)
 				assert.Equal(s.T(), []string{"mode"}, sch.Required)
 
@@ -139,6 +140,7 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.Equal(s.T(), []string{"on", "off"}, p["mode"].Enum)
 				assert.Equal(s.T(), "ip", p["addr"].Format)
 				assert.Equal(s.T(), `^x+$`, p["custom"].Pattern)
+				assert.Equal(s.T(), "A port. Each port is from 1 to 65535.", p["port"].Description)
 				assert.Equal(s.T(), "hostname", p["formatted"].Format)
 				assert.Equal(s.T(), "password", p["pass"].Format, "a secret is a password field")
 				assert.True(s.T(), p["pass"].WriteOnly, "a secret is never shown back")
