@@ -729,7 +729,9 @@ Use: For an optional query parameter, such as limit.
 ### `pattern:"^...$"`
 
 Gives a string field a regular expression, in the spec, and the generated route
-answers 400 for a value that does not match.
+answers 400 for a value that does not match. The controller compiles it one
+time, when it makes the route: an expression that does not compile stops the
+controller before it serves.
 
 Use: For an ID of a fixed form, such as a trace ID of 32 hexadecimal characters.
 

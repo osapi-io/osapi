@@ -184,7 +184,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 		wantCode int
 		wantBody string
 		wantLoc  string
+		// wantWiring is the mistake that making the route of an input
+		// whose pattern does not compile reports, for a row with no
+		// request.
+		wantWiring string
 	}{
+		{
+			name:       "when a pattern of the input does not compile, making the route reports it",
+			wantWiring: "endpoint thing get: the pattern of server_test.badPattern.ID",
+		},
 		{
 			name:     "when a method creates a resource, the Location header names it",
 			deps:     deps{result: "7"},
@@ -303,6 +311,20 @@ func (s *ServerPublicTestSuite) TestServe() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.wantWiring != "" {
+				srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, deps{})
+				_ = wiring.Take()
+				server.Serve(
+					srv,
+					group,
+					"get",
+					func(context.Context, deps, badPattern) (thing, error) { return thing{}, nil },
+					func(*echo.Context) (badPattern, string, bool) { return badPattern{}, "", true },
+				)
+				s.ErrorContains(wiring.Take(), tc.wantWiring)
+
+				return
+			}
 			rec := s.serve(tc.deps, tc.method, tc.path, tc.token)
 
 			s.Equal(tc.wantCode, rec.Code, rec.Body.String())
@@ -315,6 +337,11 @@ func (s *ServerPublicTestSuite) TestServe() {
 			s.Equal(tc.wantLoc, rec.Header().Get("Location"))
 		})
 	}
+}
+
+// badPattern is an input whose pattern does not compile.
+type badPattern struct {
+	ID string `pattern:"(x"`
 }
 
 type loginInput struct {

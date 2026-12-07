@@ -120,6 +120,15 @@ func (s *ServerPublicTestSuite) TestDecode() {
 	msg, ok = server.Valid(s.request(), traceInput{ID: "beef", Named: "b"})
 	s.False(ok)
 	s.Equal("Named does not match ^a$", msg)
+
+	// A pattern that does not compile refuses the request; it is not a
+	// panic in the handler.
+	type badInput struct {
+		ID string `pattern:"^[a-"`
+	}
+	msg, ok = server.Valid(s.request(), badInput{ID: "a"})
+	s.False(ok)
+	s.Contains(msg, "the pattern of server_test.badInput.ID")
 }
 
 type uploadForm struct {
