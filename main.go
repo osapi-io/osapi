@@ -21,8 +21,12 @@
 // Package main is the entry point for the OSAPI binary.
 package main
 
-import "github.com/osapi-io/osapi/cmd"
+import (
+	"os"
+
+	"github.com/osapi-io/osapi/cmd"
+)
 
 func main() {
-	cmd.Execute()
+	os.Exit(cmd.Execute())
 }

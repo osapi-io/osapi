@@ -27,7 +27,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -328,13 +327,12 @@ func (suite *UIPublicTestSuite) TestHandleErrorTrace() {
 	var buf bytes.Buffer
 	cli.SetErrOut(&buf)
 	defer cli.ResetErrOut()
-	cli.SetOsExit(func(int) {})
-	defer cli.ResetOsExit()
+	defer cli.Reported()
 
 	cli.PrintTraceID("4bf92f3577b34da6a3ce929d0e0e4736")
 	cli.HandleError(&client.NotFoundError{
 		APIError: client.APIError{StatusCode: 404, Message: "service \"x\": not found"},
-	}, nil)
+	})
 
 	suite.Contains(buf.String(), "not found")
 	suite.Contains(buf.String(), "trace 4bf92f3577b34da6a3ce929d0e0e4736")
@@ -850,36 +848,25 @@ func (suite *UIPublicTestSuite) TestHandleError() {
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			// Prevent os.Exit from killing the test process.
-			var exitCode int
-			cli.SetOsExit(func(code int) { exitCode = code })
-			defer cli.ResetOsExit()
-
 			defer cli.ResetErrOut()
 
-			// With --json the error is one JSON document, and no log.
-			var logBuf bytes.Buffer
-			logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+			// With --json the error is one JSON document.
 			var jsonBuf bytes.Buffer
 			cli.SetErrOut(&jsonBuf)
 			cli.SetJSONOutput(true)
-			cli.HandleError(tc.err, logger)
-			tc.validateFunc(jsonBuf.String(), exitCode)
+			cli.HandleError(tc.err)
+			tc.validateFunc(jsonBuf.String(), cli.Reported())
 			var doc cli.ErrorDocument
 			suite.Require().NoError(json.Unmarshal(jsonBuf.Bytes(), &doc))
 			assert.NotEmpty(suite.T(), doc.Reason)
-			assert.Empty(suite.T(), logBuf.String())
 
-			// Without it the error is one line for a person, and no log.
-			exitCode = 0
-			logBuf.Reset()
+			// Without it the error is one line for a person.
 			var errBuf bytes.Buffer
 			cli.SetErrOut(&errBuf)
 			cli.SetJSONOutput(false)
-			cli.HandleError(tc.err, logger)
-			tc.validateFunc(errBuf.String(), exitCode)
+			cli.HandleError(tc.err)
+			tc.validateFunc(errBuf.String(), cli.Reported())
 			assert.True(suite.T(), strings.HasPrefix(errBuf.String(), "[err] "))
-			assert.Empty(suite.T(), logBuf.String())
 
 			var apiErr *client.APIError
 			if errors.As(tc.err, &apiErr) {
@@ -889,6 +876,36 @@ func (suite *UIPublicTestSuite) TestHandleError() {
 					fmt.Sprintf("api error (%d): ", apiErr.StatusCode),
 				)
 			}
+		})
+	}
+}
+
+func (suite *UIPublicTestSuite) TestReported() {
+	tests := []struct {
+		name   string
+		report func()
+		want   []int
+	}{
+		{
+			name:   "when nothing was reported it is ExitOK",
+			report: func() {},
+			want:   []int{cli.ExitOK, cli.ExitOK},
+		},
+		{
+			name:   "when HandleError reported a failure it is ExitError, then ExitOK",
+			report: func() { cli.HandleError(errors.New("boom")) },
+			want:   []int{cli.ExitError, cli.ExitOK},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			cli.SetErrOut(&bytes.Buffer{})
+			defer cli.ResetErrOut()
+
+			tc.report()
+
+			suite.Equal(tc.want, []int{cli.Reported(), cli.Reported()})
 		})
 	}
 }

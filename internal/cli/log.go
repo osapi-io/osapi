@@ -30,9 +30,6 @@ import (
 	"github.com/lmittmann/tint"
 )
 
-// osExit allows tests to override os.Exit.
-var osExit = os.Exit
-
 // errOut is where errors for a person are printed. Tests replace it.
 var errOut io.Writer = os.Stderr
 
@@ -70,44 +67,62 @@ func LogHandler(
 	})
 }
 
-// LogFatal logs a fatal error message along with optional structured data
-// and then exits the program with a status code of 1.
-func LogFatal(
-	_ *slog.Logger,
-	message string,
+// FatalError is a failure before the command could run, such as a config
+// file that does not load. Execute prints it with PrintFatal, and the
+// process exits 1.
+type FatalError struct {
+	// Msg says what failed.
+	Msg string
+	// Err is the cause.
+	Err error
+	// Details name what the failure is about, such as the path of the file.
+	Details []slog.Attr
+}
+
+// Error is Msg and the cause.
+func (e *FatalError) Error() string {
+	if e.Err == nil {
+		return e.Msg
+	}
+
+	return e.Msg + ": " + e.Err.Error()
+}
+
+// Unwrap is the cause.
+func (e *FatalError) Unwrap() error {
+	return e.Err
+}
+
+// Fatal is the FatalError of msg and its cause err, with details.
+func Fatal(
+	msg string,
 	err error,
-	kvPairs ...any,
+	details ...slog.Attr,
+) error {
+	return &FatalError{Msg: msg, Err: err, Details: details}
+}
+
+// PrintFatal writes e: under --json the error document with ReasonFatal and
+// the details, else a line for a person with each detail under it.
+func PrintFatal(
+	e *FatalError,
 ) {
 	FlushKV()
-	if !jsonOutput {
-		msg := message
-		if err != nil {
-			msg += ": " + err.Error()
+	if jsonOutput {
+		doc := ErrorDocument{Error: e.Error(), Reason: ReasonFatal}
+		for _, a := range e.Details {
+			if doc.Details == nil {
+				doc.Details = map[string]string{}
+			}
+			doc.Details[a.Key] = a.Value.String()
 		}
-		_, _ = fmt.Fprintln(errOut, Failure(errOut, msg))
-		for i := 0; i+1 < len(kvPairs); i += 2 {
-			_, _ = fmt.Fprintln(
-				errOut,
-				Mute(errOut, fmt.Sprintf("  %v: %v", kvPairs[i], kvPairs[i+1])),
-			)
-		}
-		exit(1)
+		WriteErrorJSON(errOut, doc)
 
 		return
 	}
 
-	msg := message
-	if err != nil {
-		msg += ": " + err.Error()
+	_, _ = fmt.Fprintln(errOut, Failure(errOut, e.Error()))
+	for _, a := range e.Details {
+		_, _ = fmt.Fprintln(errOut, Mute(errOut, fmt.Sprintf("  %s: %s", a.Key, a.Value)))
 	}
-	doc := ErrorDocument{Error: msg, Reason: ReasonFatal}
-	for i := 0; i+1 < len(kvPairs); i += 2 {
-		if doc.Details == nil {
-			doc.Details = map[string]string{}
-		}
-		doc.Details[fmt.Sprint(kvPairs[i])] = fmt.Sprint(kvPairs[i+1])
-	}
-	WriteErrorJSON(errOut, doc)
-
-	exit(1)
 }

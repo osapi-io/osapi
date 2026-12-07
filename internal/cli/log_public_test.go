@@ -24,13 +24,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli"
@@ -41,86 +40,101 @@ type LogPublicTestSuite struct {
 }
 
 func (suite *LogPublicTestSuite) TearDownTest() {
-	cli.ResetOsExit()
+	cli.ResetErrOut()
+	cli.SetJSONOutput(false)
 }
 
-func (suite *LogPublicTestSuite) TestLogFatal() {
+func (suite *LogPublicTestSuite) TestFatal() {
+	cause := fmt.Errorf("connection refused")
 	tests := []struct {
 		name         string
-		message      string
 		err          error
-		kvPairs      []any
-		wantCode     int
-		validateFunc func(string)
+		validateFunc func(error)
 	}{
 		{
-			name:     "when error is provided logs error",
-			message:  "something failed",
-			err:      fmt.Errorf("connection refused"),
-			wantCode: 1,
-			validateFunc: func(output string) {
-				for _, want := range []string{"something failed", "connection refused"} {
-					assert.Contains(suite.T(), output, want)
-				}
+			name: "when a cause is given it follows the message, and unwraps",
+			err:  cause,
+			validateFunc: func(err error) {
+				suite.Equal("startup failed: connection refused", err.Error())
+				suite.ErrorIs(err, cause)
 			},
 		},
 		{
-			name:     "when error is nil logs without error key",
-			message:  "fatal event",
-			err:      nil,
-			wantCode: 1,
-			validateFunc: func(output string) {
-				for _, want := range []string{"fatal event"} {
-					assert.Contains(suite.T(), output, want)
-				}
-			},
-		},
-		{
-			name:     "when extra kv pairs are provided logs them",
-			message:  "startup failed",
-			err:      fmt.Errorf("bad config"),
-			kvPairs:  []any{"host", "localhost"},
-			wantCode: 1,
-			validateFunc: func(output string) {
-				for _, want := range []string{"startup failed", "bad config", "host", "localhost"} {
-					assert.Contains(suite.T(), output, want)
-				}
+			name: "when no cause is given it is the message",
+			validateFunc: func(err error) {
+				suite.Equal("startup failed", err.Error())
+				suite.NoError(errors.Unwrap(err))
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			var exitCode int
-			cli.SetOsExit(func(code int) { exitCode = code })
+			err := cli.Fatal("startup failed", tc.err, slog.String("host", "example.com"))
 
-			defer cli.ResetErrOut()
+			var fatal *cli.FatalError
+			suite.Require().ErrorAs(err, &fatal)
+			suite.Equal([]slog.Attr{slog.String("host", "example.com")}, fatal.Details)
+			tc.validateFunc(err)
+		})
+	}
+}
 
-			// With --json the error is one JSON document, and no log.
+func (suite *LogPublicTestSuite) TestPrintFatal() {
+	tests := []struct {
+		name         string
+		json         bool
+		details      []slog.Attr
+		validateFunc func(string)
+	}{
+		{
+			name:    "when --json is given it is the document with reason fatal and the details",
+			json:    true,
+			details: []slog.Attr{slog.String("osapiFile", "/etc/osapi/osapi.yaml")},
+			validateFunc: func(out string) {
+				var doc cli.ErrorDocument
+				suite.Require().NoError(json.Unmarshal([]byte(out), &doc))
+				suite.Equal(cli.ErrorDocument{
+					Error:   "invalid config: bad yaml",
+					Reason:  cli.ReasonFatal,
+					Details: map[string]string{"osapiFile": "/etc/osapi/osapi.yaml"},
+				}, doc)
+			},
+		},
+		{
+			name: "when --json is given and there are no details the document has none",
+			json: true,
+			validateFunc: func(out string) {
+				var doc cli.ErrorDocument
+				suite.Require().NoError(json.Unmarshal([]byte(out), &doc))
+				suite.Nil(doc.Details)
+			},
+		},
+		{
+			name:    "without --json it is a line for a person, each detail beneath",
+			details: []slog.Attr{slog.String("osapiFile", "/etc/osapi/osapi.yaml")},
+			validateFunc: func(out string) {
+				suite.Equal(
+					"[err] invalid config: bad yaml\n  osapiFile: /etc/osapi/osapi.yaml\n",
+					out,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
 			var buf bytes.Buffer
-			logger := slog.New(slog.NewTextHandler(&buf, nil))
-			var jsonBuf bytes.Buffer
-			cli.SetErrOut(&jsonBuf)
-			cli.SetJSONOutput(true)
-			cli.LogFatal(logger, tc.message, tc.err, tc.kvPairs...)
-			assert.Equal(suite.T(), tc.wantCode, exitCode)
-			tc.validateFunc(jsonBuf.String())
-			var doc cli.ErrorDocument
-			suite.Require().NoError(json.Unmarshal(jsonBuf.Bytes(), &doc))
-			assert.Equal(suite.T(), cli.ReasonFatal, doc.Reason)
-			assert.Empty(suite.T(), buf.String())
+			cli.SetErrOut(&buf)
+			cli.SetJSONOutput(tc.json)
 
-			// Without it the error is a line for a person, details beneath.
-			exitCode = 0
-			buf.Reset()
-			var errBuf bytes.Buffer
-			cli.SetErrOut(&errBuf)
-			cli.SetJSONOutput(false)
-			cli.LogFatal(logger, tc.message, tc.err, tc.kvPairs...)
-			assert.Equal(suite.T(), tc.wantCode, exitCode)
-			tc.validateFunc(errBuf.String())
-			assert.True(suite.T(), strings.HasPrefix(errBuf.String(), "[err] "+tc.message))
-			assert.Empty(suite.T(), buf.String())
+			cli.PrintFatal(&cli.FatalError{
+				Msg:     "invalid config",
+				Err:     errors.New("bad yaml"),
+				Details: tc.details,
+			})
+
+			tc.validateFunc(buf.String())
 		})
 	}
 }
