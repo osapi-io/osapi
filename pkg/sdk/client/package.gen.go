@@ -51,7 +51,9 @@ type PackageCreateInput struct {
 // reports changed: false. The package that installs has the name that the call
 // gives: zypper takes it as a name with --name, and an install that leaves no
 // package of that name, such as an install of a name that a package of another
-// name provides, fails and names both.
+// name provides, fails and names both. zypper and dnf do not wait for a lock
+// that another process holds: the install then fails at once, and says that
+// the package manager is busy.
 //
 // It sends POST /api/node/{hostname}/package, and needs the permission
 // package:write.

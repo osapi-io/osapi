@@ -232,8 +232,8 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
 				Return(tc.installed, nil).AnyTimes()
 			if tc.wantProgram != "" {
-				exec.EXPECT().RunPrivilegedCmd(gomock.Any(), tc.wantProgram, tc.wantArgs).
-					Return("", nil)
+				exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), tc.wantProgram, tc.wantArgs, "").
+					Return("", "", 0, nil)
 			}
 			p, err := tc.build(host.Host{Platform: tc.platform, Exec: exec})
 			s.Require().NoError(err)

@@ -129,7 +129,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"RHEL family. It reports changed: true when the metadata of a repository "+
 			"changed: a Release file under /var/lib/apt/lists, or a repomd.xml under "+
 			"/var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when "+
-			"each repository was unchanged.").
+			"each repository was unchanged. zypper and dnf do not wait for a lock that "+
+			"another process holds: the refresh then fails at once, and says that the "+
+			"package manager is busy.").
 		// The integration test runs this on CI's runner, whose index the
 		// workflow has just refreshed. A refresh that gets new data is in
 		// the provider tests: what the mirrors have is not an example.
@@ -150,5 +152,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.After(UpdateInput{}),
 			behavior.Prints("dnf makecache --refresh", "Metadata cache created.\n"),
-		),
+		).
+		Fails("Another process holds the lock of zypper", UpdateInput{}, "zypper is busy",
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Exits("zypper --non-interactive refresh", 7),
+			behavior.NotLive("no other process holds the lock on the runner")),
 ))
