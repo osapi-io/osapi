@@ -26,7 +26,7 @@ export interface ScheduleCreateRequest {
   /** A cron expression, such as *\/5 * * * *; give it or interval */
   schedule?: string;
   /**
-     * The user the entry runs as
+     * The user a cron expression's entry runs as; root when empty. A script of an interval runs as root
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */
   user?: string;
