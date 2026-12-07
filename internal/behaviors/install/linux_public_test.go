@@ -1477,6 +1477,26 @@ func (s *LinuxPublicTestSuite) TestWait() {
 }
 
 func (s *LinuxPublicTestSuite) TestComponentValid() {
-	s.True(install.NATS.Valid())
-	s.False(install.Component("web").Valid())
+	tests := []struct {
+		name      string
+		component install.Component
+		want      bool
+	}{
+		{
+			name:      "when the component is one that osapi installs, it is valid",
+			component: install.NATS,
+			want:      true,
+		},
+		{
+			name:      "when the component is not one that osapi installs, it is not valid",
+			component: install.Component("web"),
+			want:      false,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.component.Valid())
+		})
+	}
 }
