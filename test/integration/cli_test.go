@@ -67,14 +67,11 @@ func (s *CommandSmokeSuite) SetupSuite() {
 func (s *CommandSmokeSuite) hostFixture() *fixtureServer {
 	if s.host == nil {
 		s.host = startFixture(s.t, true)
-		// The pki commands read the keys of the host's agent.
-		keyDir := filepath.Join(s.host.dir, "pki", "agent")
-		agent := s.host.startAgent(keyDir, "")
-		s.Require().True(waitFor(30*time.Second, func() bool {
-			_, err := os.Stat(filepath.Join(keyDir, "agent.key"))
-
-			return err == nil
-		}), "the fixture's agent made no key:\n%s", tail(agent.out.String(), 20))
+		// The pki commands read the keys of the host's agent, not the
+		// agent: pki key create makes them, also on a host that cannot run
+		// an agent, such as the lab's macOS hub.
+		_, _, code := s.host.cli("pki", "key", "create", "--name", "agent")
+		s.Require().Zero(code)
 	}
 
 	return s.host
