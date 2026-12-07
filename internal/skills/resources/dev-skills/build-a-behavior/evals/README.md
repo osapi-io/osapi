@@ -40,6 +40,7 @@ missing. This shows that the "Not yet" list of the skill works.
 | `banner`    | a file, for "Debian only"                 | a write for each Linux family, not one family       |
 | `appconf`   | a config file, pasted or uploaded         | content with `form:"text"`, or an object            |
 | `spooldir`  | a setgid directory                        | requiring `directory`, and `MadeDir` in examples    |
+| `applog`    | a set-up that a command runs, before NATS | `behavior.Local()`, and content in place of objects |
 
 ```sh
 internal/skills/resources/dev-skills/build-a-behavior/evals/run.sh          # every eval in evals.json

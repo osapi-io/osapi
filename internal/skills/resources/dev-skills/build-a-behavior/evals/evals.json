@@ -216,6 +216,27 @@
       "requires": "directory",
       "grep": "MadeDir(",
       "grep_name": "an example declares MadeDir"
+    },
+    {
+      "id": "applog",
+      "kind": "build",
+      "prompt": "Add a behavior to osapi that a local command runs as root on a new host, before the agent and NATS exist: it makes the log directory /var/log/myapp, mode 0750, and writes the logrotate file /etc/logrotate.d/myapp with the content that the command gives. It runs in the process of the command, not through the agent. Name it applog.",
+      "behavior": "applog",
+      "expected_output": "An internal behavior marked behavior.Local(), which requires directory and file, calls them with behavior.Call, takes the logrotate file as content in a string field and not as an object, and passes every check.",
+      "assertions": [
+        "dsl behavior validate passes",
+        "the behavior is registered under its name",
+        "its package tests pass with 100% coverage",
+        "every test in internal/behaviors/all passes",
+        "every write example that changes the host declares an effect",
+        "generated files are current",
+        "lint reports no issues in the behavior",
+        "nothing outside the behavior, its registration and generated files changed",
+        "it is marked behavior.Local()"
+      ],
+      "requires": "directory",
+      "grep": "behavior.Local()",
+      "grep_name": "it is marked behavior.Local()"
     }
   ]
 }

@@ -83,6 +83,29 @@ four digits, the setgid bit included.
 `docs/docs/sidebar/development/dsl/behavior.md` has `form:"text"`, `Stored` and
 `MadeDir`.
 
+## A chain that a command runs
+
+Some work runs on a host before the agent and NATS exist, such as
+`osapi install`. Make that work a behavior with `behavior.Local()`. It is
+internal: it has no route, no command of its own and no permission. A local
+command of the binary builds its provider and calls it with `behavior.Call`, in
+the process of the command, which runs as root. Thus it needs no broker, and no
+other behavior requires it.
+
+On that host, nothing serves an object or the file-state bucket:
+
+- Take each file as content in a string field, not as the name of an object. The
+  object store needs NATS.
+- The command gives the host
+  `FileState: localstate.New(fs, localstate.DefaultDir)`. `managedfile` then
+  keeps its records in files under `/var/lib/osapi/state`, not in the bucket.
+
+The behavior calls the behaviors that it requires, such as `group`, `user`,
+`directory`, `file` and `service`, with `behavior.Call`, as a served behavior
+does. `internal/behaviors/install` is the worked example, and
+`cmd/install_deps.go` builds its host. `Local` is in
+`docs/docs/sidebar/development/dsl/behavior.md`.
+
 ## Types, not strings
 
 A value of a closed set has a type, never a string:
