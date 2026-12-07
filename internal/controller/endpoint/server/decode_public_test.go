@@ -27,6 +27,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/labstack/echo/v5"
@@ -132,10 +134,42 @@ type uploadForm struct {
 // field.
 func (s *ServerPublicTestSuite) TestForm() {
 	tests := []struct {
-		name         string
-		body         func() (*bytes.Buffer, string)
+		name string
+		body func() (*bytes.Buffer, string)
+		// stored changes the temporary file of the upload, which a parse
+		// before Form wrote in dir, before Form reads it.
+		stored       func(dir string)
 		validateFunc func(uploadForm, string, bool)
 	}{
+		{
+			name: "when the stored upload cannot be read, it is refused, not stored in part",
+			body: s.upload,
+			stored: func(dir string) {
+				files, _ := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				s.Require().Len(files, 1)
+				s.Require().NoError(os.Remove(files[0]))
+				s.Require().NoError(os.Mkdir(files[0], 0o700))
+			},
+			validateFunc: func(in uploadForm, msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "read the file file:")
+				s.Nil(in.File)
+			},
+		},
+		{
+			name: "when the stored upload is gone, it is refused, not read as no file",
+			body: s.upload,
+			stored: func(dir string) {
+				files, _ := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				s.Require().Len(files, 1)
+				s.Require().NoError(os.Remove(files[0]))
+			},
+			validateFunc: func(in uploadForm, msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "open the file file:")
+				s.Nil(in.File)
+			},
+		},
 		{
 			name: "when the form has the fields and the file, each is read",
 			body: func() (*bytes.Buffer, string) {
@@ -185,6 +219,14 @@ func (s *ServerPublicTestSuite) TestForm() {
 			body, ct := tc.body()
 			req := httptest.NewRequest(http.MethodPost, "/", body)
 			req.Header.Set("Content-Type", ct)
+			if tc.stored != nil {
+				// A parse with no memory stores each file in the
+				// temporary directory, and Form does not parse again.
+				dir := s.T().TempDir()
+				s.T().Setenv("TMPDIR", dir)
+				s.Require().NoError(req.ParseMultipartForm(0))
+				tc.stored(dir)
+			}
 			c := echo.New().NewContext(req, httptest.NewRecorder())
 
 			var in uploadForm
@@ -192,6 +234,18 @@ func (s *ServerPublicTestSuite) TestForm() {
 			tc.validateFunc(in, msg, ok)
 		})
 	}
+}
+
+// upload is a form with a name and a file.
+func (s *ServerPublicTestSuite) upload() (*bytes.Buffer, string) {
+	b := &bytes.Buffer{}
+	w := multipart.NewWriter(b)
+	_ = w.WriteField("name", "a.conf")
+	part, _ := w.CreateFormFile("file", "a.conf")
+	_, _ = part.Write([]byte("data"))
+	_ = w.Close()
+
+	return b, w.FormDataContentType()
 }
 
 type failingBody struct{}
