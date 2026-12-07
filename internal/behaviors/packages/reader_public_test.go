@@ -65,7 +65,8 @@ func (s *ReaderPublicTestSuite) TestList() {
 }
 
 // TestInstallAVersion: a version that is not the installed one installs,
-// also when it is lower, and the installed one does not; the examples
+// also when it is lower, and the installed one does not; an install that
+// leaves no package of the name fails; the examples
 // install the newest, which a live runner can. Each package manager takes a
 // version in its own form: name=version for apt-get and zypper, and
 // name-version for dnf.
@@ -80,10 +81,13 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 		build       func(host.Host) (packages.Provider, error)
 		query       string
 		installed   string
+		after       string
+		pkg         string
 		version     string
 		wantProgram string
 		wantArgs    []string
 		wantChanged bool
+		wantErr     string
 	}{
 		{
 			name:        "when the version on the Debian family is not the installed one",
@@ -130,7 +134,7 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			version:     "2.2.1-2.1",
 			wantProgram: "zypper",
 			wantArgs: []string{
-				"--non-interactive", "install", "--oldpackage", "--", "tree=2.2.1-2.1",
+				"--non-interactive", "install", "--oldpackage", "--name", "--", "tree=2.2.1-2.1",
 			},
 			wantChanged: true,
 		},
@@ -143,9 +147,65 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			version:     "2.2.0-1.1",
 			wantProgram: "zypper",
 			wantArgs: []string{
-				"--non-interactive", "install", "--oldpackage", "--", "tree=2.2.0-1.1",
+				"--non-interactive", "install", "--oldpackage", "--name", "--", "tree=2.2.0-1.1",
 			},
 			wantChanged: true,
+		},
+		{
+			name:        "when the package manager installs a package of another name",
+			platform:    behavior.PlatformDebian,
+			build:       packages.ExportNewDebian,
+			query:       "dpkg-query",
+			installed:   dpkg,
+			after:       dpkg + "mawk\t1.3.4-2\tamd64\tinstalled\tmawk\t100\n",
+			pkg:         "awk",
+			wantProgram: "apt-get",
+			wantArgs: []string{
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--allow-downgrades", "--", "awk",
+			},
+			wantChanged: true,
+			wantErr:     `apt-get installed mawk, not the package "awk"`,
+		},
+		{
+			name:        "when the name has the architecture of apt-get",
+			platform:    behavior.PlatformDebian,
+			build:       packages.ExportNewDebian,
+			query:       "dpkg-query",
+			installed:   dpkg,
+			after:       dpkg + "libc6\t2.39-0ubuntu8\ti386\tinstalled\tlibc6\t100\n",
+			pkg:         "libc6:i386",
+			wantProgram: "apt-get",
+			wantArgs: []string{
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--allow-downgrades", "--",
+				"libc6:i386",
+			},
+			wantChanged: true,
+		},
+		{
+			name:        "when the name has the architecture of dnf",
+			platform:    "rhel",
+			build:       packages.ExportNewDNF,
+			query:       "rpm",
+			installed:   rpm,
+			after:       rpm + "bc\t1.08.1-2.fc42\tx86_64\tbc\t100\n",
+			pkg:         "bc.x86_64",
+			wantProgram: "dnf",
+			wantArgs:    []string{"-y", "install", "bc.x86_64"},
+			wantChanged: true,
+		},
+		{
+			name:        "when the package manager installs no package of the name",
+			platform:    behavior.PlatformDebian,
+			build:       packages.ExportNewDebian,
+			query:       "dpkg-query",
+			installed:   dpkg,
+			pkg:         "awk",
+			wantProgram: "apt-get",
+			wantArgs: []string{
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--allow-downgrades", "--", "awk",
+			},
+			wantChanged: true,
+			wantErr:     `apt-get installed no package, not the package "awk"`,
 		},
 		{
 			name:        "when the family is the RHEL family",
@@ -163,6 +223,12 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			behaviortest.ReadsThroughRunCmd(exec)
+			if tc.after != "" {
+				exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
+					Return(tc.installed, nil)
+				exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
+					Return(tc.after, nil)
+			}
 			exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
 				Return(tc.installed, nil).AnyTimes()
 			if tc.wantProgram != "" {
@@ -172,8 +238,16 @@ func (s *ReaderPublicTestSuite) TestInstallAVersion() {
 			p, err := tc.build(host.Host{Platform: tc.platform, Exec: exec})
 			s.Require().NoError(err)
 
-			changed, err := p.Install(context.Background(), "tree", tc.version)
-			s.NoError(err)
+			pkg := "tree"
+			if tc.pkg != "" {
+				pkg = tc.pkg
+			}
+			changed, err := p.Install(context.Background(), pkg, tc.version)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			s.Equal(tc.wantChanged, changed)
 		})
 	}
