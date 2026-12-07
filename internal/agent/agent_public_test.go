@@ -1074,7 +1074,7 @@ var testControllerPub, testControllerPriv, _ = ed25519.GenerateKey(rand.Reader)
 // testControllerKey.
 func trustedPKI() *pki.Manager {
 	m := pki.New(memfs.New(), keyDir, "agent", pki.WithEncryptionKey())
-	_ = m.LoadOrGenerate()
+	_ = m.LoadOrGenerate(context.Background())
 	m.SetControllerPublicKey(testControllerPub)
 
 	return m

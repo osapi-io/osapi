@@ -179,11 +179,11 @@ func (s *MethodsPublicTestSuite) TestList() {
 		got, _ := pkikey.List(context.Background(), d, pkikey.ListInput{})
 		keys := byName(got.Items)
 		ctl := pki.New(s.fs, "/ctl", "controller")
-		s.Require().NoError(ctl.LoadOrGenerate())
+		s.Require().NoError(ctl.LoadOrGenerate(context.Background()))
 		s.Equal(ctl.Fingerprint(), keys["controller"].Fingerprint)
 		s.Equal("/ctl/controller.key", keys["controller"].File)
 		agt := pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey())
-		s.Require().NoError(agt.LoadOrGenerate())
+		s.Require().NoError(agt.LoadOrGenerate(context.Background()))
 		s.Equal(
 			agt.Fingerprint(),
 			keys["agent"].Fingerprint,
@@ -257,7 +257,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		// The public file has the key, so the private file needs no read.
 		s.Equal(pkikey.StateOK, keys["agent-encryption"].State)
 		agt := pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey())
-		s.Require().NoError(agt.LoadOrGenerate())
+		s.Require().NoError(agt.LoadOrGenerate(context.Background()))
 		s.Equal(agt.EncryptionPublicKey(), keys["agent-encryption"].PublicKey)
 		// The fingerprint of the admission, from the public files alone.
 		s.Equal(agt.Fingerprint(), keys["agent"].Fingerprint)
@@ -383,7 +383,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			name: "the encryption key of an agent that has only its signing key",
 			in:   "agent",
 			setup: func(*pkikey.Deps) {
-				s.Require().NoError(pki.New(s.fs, "/agt", "agent").LoadOrGenerate())
+				s.Require().
+					NoError(pki.New(s.fs, "/agt", "agent").LoadOrGenerate(context.Background()))
 			},
 			check: func(pkikey.Key) {
 				x := byName(pkikey.Keys(s.deps()))["agent-encryption"]
@@ -413,7 +414,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			in:   "agent",
 			setup: func(*pkikey.Deps) {
 				s.Require().
-					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate())
+					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 			},
 			wantErr: "agent: the key exists: osapi pki key rotate --name agent makes new keys",
 		},
@@ -471,7 +472,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			name: "an agent key that pki cannot load",
 			in:   "agent",
 			setup: func(*pkikey.Deps) {
-				s.Require().NoError(pki.New(s.fs, "/agt", "agent").LoadOrGenerate())
+				s.Require().
+					NoError(pki.New(s.fs, "/agt", "agent").LoadOrGenerate(context.Background()))
 				s.Require().NoError(s.fs.WriteFile("/agt/agent.key", []byte("not PEM"), 0o600))
 			},
 			wantErr: "make the agent key in /agt: ",
@@ -563,7 +565,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			in:   "controller",
 			setup: func(d *pkikey.Deps) {
 				d.Config.NATS.State.Bucket = "agent-state"
-				s.Require().NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate())
+				s.Require().
+					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
 				s.kv.EXPECT().KVGet(gomock.Any(), "agent-state", pki.ControllerKeyStateKey).
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.kv.EXPECT().
@@ -581,7 +584,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			name: "the controller's key with NATS that does not answer",
 			in:   "controller",
 			setup: func(d *pkikey.Deps) {
-				s.Require().NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate())
+				s.Require().
+					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
 				d.Dial = func(context.Context) (natsvault.KV, func(), error) {
 					return nil, nil, errors.New("no route")
 				}
@@ -593,7 +597,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			in:   "controller",
 			setup: func(d *pkikey.Deps) {
 				d.Config.NATS.State.Bucket = "agent-state"
-				s.Require().NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate())
+				s.Require().
+					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
 				s.kv.EXPECT().KVGet(gomock.Any(), "agent-state", pki.ControllerKeyStateKey).
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.kv.EXPECT().
@@ -607,13 +612,13 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			in:   "agent",
 			setup: func(d *pkikey.Deps) {
 				s.Require().
-					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate())
+					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 				d.RotateAgent = func(context.Context) (string, error) {
 					s.Require().NoError(s.fs.Remove("/agt/agent.pub"))
 					s.Require().NoError(s.fs.Remove("/agt/agent.key"))
 					s.Require().NoError(s.fs.Remove("/agt/agent.ekey"))
 					s.Require().
-						NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate())
+						NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 
 					return "", nil
 				}
@@ -625,7 +630,7 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			in:   "agent-encryption",
 			setup: func(d *pkikey.Deps) {
 				s.Require().
-					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate())
+					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 				d.RotateAgent = func(context.Context) (string, error) { return "", nil }
 			},
 			agent: true,
@@ -635,7 +640,7 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			in:   "agent",
 			setup: func(d *pkikey.Deps) {
 				s.Require().
-					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate())
+					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 				d.RotateAgent = func(context.Context) (string, error) {
 					return "", errors.New("the controller refused the rotation")
 				}

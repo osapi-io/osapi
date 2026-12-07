@@ -285,7 +285,12 @@ func joinNow(
 	}
 	keyDir := cfg.Agent.PKI.KeyDir
 	keys := pki.New(fs, keyDir, "agent", pki.WithEncryptionKey())
-	if err := loadAgentKeys(ctx, log, keys, keys.LoadOrGenerate); err != nil {
+	if err := loadAgentKeys(
+		ctx,
+		log,
+		keys,
+		func() error { return keys.LoadOrGenerate(ctx) },
+	); err != nil {
 		return savedJoin{}, fmt.Errorf("load or make the agent's keys: %w", err)
 	}
 	// The agent's own NATS user, for operator mode: the controller mints a

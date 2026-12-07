@@ -21,6 +21,7 @@
 package pki_test
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
@@ -36,6 +37,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/pki"
 )
@@ -52,6 +57,14 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 	// written is the file system of the row that checks the modes of the
 	// files that LoadOrGenerate writes.
 	written := memfs.New()
+	// Each row runs in a span of the caller, and recorder has the spans of
+	// the key writes, so a row can check that they join the caller's trace.
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(tp)
+	defer otel.SetTracerProvider(previous)
+	var caller trace.Span
 	tests := []struct {
 		name         string
 		setup        func(m *pki.Manager)
@@ -83,10 +96,35 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			},
 		},
 		{
+			name: "when it generates, each key write is a span in the trace of the caller",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(memfs.New(), "/keys", "agent", pki.WithEncryptionKey())
+			},
+			validateFunc: func(_ *pki.Manager) {
+				var writes []string
+				for _, span := range recorder.Ended() {
+					if span.Name() == "file.write" &&
+						span.SpanContext().TraceID() == caller.SpanContext().TraceID() {
+						for _, kv := range span.Attributes() {
+							if kv.Key == "file.path" {
+								writes = append(writes, kv.Value.AsString())
+							}
+						}
+					}
+				}
+				assert.ElementsMatch(suite.T(), []string{
+					"/keys/agent.key",
+					"/keys/agent.pub",
+					"/keys/agent.ekey",
+					"/keys/agent.epub",
+				}, writes)
+			},
+		},
+		{
 			name: "when valid keys exist loads from disk",
 			setup: func(m *pki.Manager) {
 				// Generate and save first.
-				err := m.LoadOrGenerate()
+				err := m.LoadOrGenerate(context.Background())
 				require.NoError(suite.T(), err)
 			},
 			validateFunc: func(m *pki.Manager) {
@@ -229,7 +267,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			setup: func(m *pki.Manager) {
 				base := memfs.New()
 				seed := pki.New(base, "/keys", "agent")
-				require.NoError(suite.T(), seed.LoadOrGenerate())
+				require.NoError(suite.T(), seed.LoadOrGenerate(context.Background()))
 				vfs := failfs.New(base)
 				_ = vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
@@ -251,7 +289,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			setup: func(m *pki.Manager) {
 				base := memfs.New()
 				seed := pki.New(base, "/keys", "agent")
-				require.NoError(suite.T(), seed.LoadOrGenerate())
+				require.NoError(suite.T(), seed.LoadOrGenerate(context.Background()))
 				require.NoError(suite.T(), base.Remove("/keys/agent.pub"))
 				*m = *pki.New(base, "/keys", "agent")
 			},
@@ -331,7 +369,10 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 				tc.setupFn()
 			}
 
-			err := m.LoadOrGenerate()
+			ctx, span := tp.Tracer("test").Start(context.Background(), "caller")
+			caller = span
+			err := m.LoadOrGenerate(ctx)
+			span.End()
 
 			if tc.wantErr {
 				require.Error(suite.T(), err)
@@ -365,11 +406,11 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerateRoundTrip() {
 			fs := memfs.New()
 
 			original := pki.New(fs, "/keys", "agent")
-			err := original.LoadOrGenerate()
+			err := original.LoadOrGenerate(context.Background())
 			require.NoError(suite.T(), err)
 
 			loaded := pki.New(fs, "/keys", "agent")
-			err = loaded.LoadOrGenerate()
+			err = loaded.LoadOrGenerate(context.Background())
 			require.NoError(suite.T(), err)
 
 			tc.validateFunc(original, loaded)
@@ -405,7 +446,7 @@ func (suite *KeypairPublicTestSuite) TestSignAndVerify() {
 		suite.Run(tc.name, func() {
 			fs := memfs.New()
 			m := pki.New(fs, "/keys", "agent")
-			err := m.LoadOrGenerate()
+			err := m.LoadOrGenerate(context.Background())
 			require.NoError(suite.T(), err)
 
 			sig := m.Sign(tc.data)
@@ -434,7 +475,7 @@ func (suite *KeypairPublicTestSuite) TestFingerprint() {
 			setup: func() *pki.Manager {
 				fs := memfs.New()
 				m := pki.New(fs, "/keys", "agent")
-				_ = m.LoadOrGenerate()
+				_ = m.LoadOrGenerate(context.Background())
 				return m
 			},
 			wantPrefix: "SHA256:",
