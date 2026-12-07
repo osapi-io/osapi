@@ -106,7 +106,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface the host does not have", GetInput{InterfaceName: "eth9"}, "not found",
 			linuxHost...).
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
-			"InterfaceName"),
+			"interface_name"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").
 		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
@@ -196,21 +196,21 @@ var Behavior = behavior.Register(behavior.Define(
 				InterfaceName: "osapi0",
 				Servers:       strings.Split(strings.Repeat("1.1.1.1 ", 17), " ")[:17],
 			},
-			"Servers").
+			"servers").
 		Fails("More than 16 search domains",
 			UpdateInput{
 				InterfaceName: "osapi0",
 				SearchDomains: strings.Split(strings.Repeat("a.b ", 17), " ")[:17],
 			},
-			"SearchDomains").
+			"search_domains").
 		Fails("An interface name that is not alphanumeric",
 			UpdateInput{
 				InterfaceName: "osapi0;reboot",
 				Servers:       []string{"9.9.9.9"},
-			}, "InterfaceName").
+			}, "interface_name").
 		Fails("A rescue delay that is not a duration",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "soon"},
-			"RescueAfter").
+			"rescue_after").
 		Fails("A rescue delay under 15s",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
 			"from 15s to 10m"),
@@ -236,9 +236,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
 		).
 		Fails("An interface name that is not alphanumeric", DeleteInput{InterfaceName: "osapi0;reboot"},
-			"InterfaceName").
+			"interface_name").
 		Fails("A rescue delay that is not a duration",
-			DeleteInput{InterfaceName: "osapi0", RescueAfter: "soon"}, "RescueAfter").
+			DeleteInput{InterfaceName: "osapi0", RescueAfter: "soon"}, "rescue_after").
 		Fails("A rescue delay under 15s",
 			DeleteInput{InterfaceName: "osapi0", RescueAfter: "5s"}, "from 15s to 10m"),
 ))

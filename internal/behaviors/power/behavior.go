@@ -69,7 +69,7 @@ func action(
 			Result{Action: name, Delay: 300, Changed: true},
 			behavior.Ran("shutdown", flag, "--", "+5", "maintenance"),
 		).
-		Fails("A negative delay", Input{Delay: -1}, "Delay").
+		Fails("A negative delay", Input{Delay: -1}, "delay").
 		Fails("A message longer than 255 bytes", Input{Message: strings.Repeat("a", 256)},
-			"Message")
+			"message")
 }

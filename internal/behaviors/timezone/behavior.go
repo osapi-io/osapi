@@ -82,5 +82,5 @@ var Behavior = behavior.Register(behavior.Define(
 		// 32 is the longest IANA name, and the longest that the shape
 		// of timedatectl permits.
 		Fails("A name longer than 32 characters",
-			UpdateInput{Timezone: strings.Repeat("a", 33)}, "timezone"),
+			UpdateInput{Timezone: strings.Repeat("a", 33)}, "not a valid timezone name"),
 ))

@@ -588,7 +588,7 @@ func Struct(
 	ctx context.Context,
 	v any,
 ) (string, bool) {
-	return result(ctx, instance.StructCtx(ctx, v))
+	return result(ctx, reflect.TypeOf(v), instance.StructCtx(ctx, v))
 }
 
 // Var validates a single variable against a tag string and returns the error
@@ -599,14 +599,16 @@ func Var(
 	field any,
 	tag string,
 ) (string, bool) {
-	return result(ctx, instance.VarCtx(ctx, field, tag))
+	return result(ctx, nil, instance.VarCtx(ctx, field, tag))
 }
 
-// result is the message and the verdict of a check that returned err. An
-// error that is not the broken rules, such as the one for a nil input or
-// one that is not a struct, is a refusal with its own text.
+// result is the message and the verdict of a check of a value of type root,
+// or of one variable for a nil root, that returned err. An error that is not
+// the broken rules, such as the one for a nil input or one that is not a
+// struct, is a refusal with its own text.
 func result(
 	ctx context.Context,
+	root reflect.Type,
 	err error,
 ) (string, bool) {
 	if err == nil {
@@ -614,28 +616,161 @@ func result(
 	}
 	var broken validator.ValidationErrors
 	if errors.As(err, &broken) {
-		return formatErrors(ctx, broken), false
+		return formatErrors(ctx, root, broken), false
 	}
 
 	return err.Error(), false
 }
 
-// formatErrors builds the error string, appending a custom hint for known
-// tags while keeping the standard validator prefix.
+// formatErrors is a sentence for each broken rule, for a person: the field
+// as its JSON names it, what is wrong, and the rule, which a refusal of a
+// definition names, such as (rule max). A custom hint of the rule says what
+// is wrong in place of the sentence of the validator's tag.
 func formatErrors(
 	ctx context.Context,
+	root reflect.Type,
 	errs validator.ValidationErrors,
 ) string {
 	msgs := make([]string, 0, len(errs))
 	for _, fe := range errs {
-		msg := fe.Error()
-		if hint := Hint(ctx, fe); hint != "" {
-			msg = fmt.Sprintf("%s: %s", msg, hint)
+		name, parent := fieldPath(root, fe)
+		text := Hint(ctx, fe)
+		if text == "" {
+			text = describe(fe, name, parent)
+			if name == "" {
+				text = "the value " + text
+			}
+		}
+		msg := text + " (rule " + fe.Tag() + ")"
+		if name != "" {
+			msg = name + ": " + msg
 		}
 		msgs = append(msgs, msg)
 	}
 
 	return strings.Join(msgs, "; ")
+}
+
+// describe says what is wrong with the value of the field name, whose
+// struct is parent, for a tag that has no custom hint.
+func describe(
+	fe validator.FieldError,
+	name string,
+	parent reflect.Type,
+) string {
+	unit := "characters"
+	switch fe.Kind() {
+	case reflect.Slice, reflect.Array, reflect.Map:
+		unit = "items"
+	case reflect.String:
+	default:
+		unit = ""
+	}
+	limit := func(more, fewer string) string {
+		if unit == "" {
+			return fmt.Sprintf("is %s %s", more, fe.Param())
+		}
+
+		return fmt.Sprintf("has %s %s %s", fewer, fe.Param(), unit)
+	}
+	switch fe.Tag() {
+	case "required":
+		return "is required"
+	case "required_without":
+		return "is required when " + siblingName(parent, fe.Param()) + " is not given"
+	case "excluded_with":
+		return "give " + name + " or " + siblingName(parent, fe.Param()) + ", not both"
+	case "max":
+		return limit("more than", "more than")
+	case "min":
+		return limit("less than", "fewer than")
+	case "len":
+		return limit("not", "not")
+	case "oneof":
+		return "is not one of: " + fe.Param()
+	}
+
+	return "is not valid"
+}
+
+// fieldPath is the path of the field of fe by the JSON names of its fields,
+// such as body.object_name, and the struct type that holds the field. It
+// walks the StructNamespace of fe in root: each name of it is a field of the
+// type before it, because the validator made it from root. A field with no
+// JSON name keeps its Go name. Other users of the validator, such as the
+// config, keep the Go names, so the names are not the validator's.
+func fieldPath(
+	root reflect.Type,
+	fe validator.FieldError,
+) (string, reflect.Type) {
+	if root == nil {
+		return "", nil
+	}
+	segments := strings.Split(fe.StructNamespace(), ".")[1:]
+	parts := make([]string, 0, len(segments))
+	t := deref(root)
+	var parent reflect.Type
+	for _, seg := range segments {
+		name, index, _ := strings.Cut(seg, "[")
+		if index != "" {
+			index = "[" + index
+		}
+		f, _ := t.FieldByName(name)
+		parent = t
+		parts = append(parts, siblingName(t, name)+index)
+		t = deref(f.Type)
+		// Each index, such as [0] or [key], is one step into an item.
+		for range strings.Count(seg, "[") {
+			t = deref(t.Elem())
+		}
+	}
+
+	return strings.Join(parts, "."), parent
+}
+
+// deref is t with each pointer taken off.
+func deref(
+	t reflect.Type,
+) reflect.Type {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t
+}
+
+// siblingName is the JSON name of the field name of the struct parent, such
+// as the field that excluded_with names, or name when parent has no such
+// field or there is no parent, as for Var.
+func siblingName(
+	parent reflect.Type,
+	name string,
+) string {
+	if parent == nil {
+		return name
+	}
+	f, ok := parent.FieldByName(name)
+	if !ok {
+		return name
+	}
+	if j := jsonName(f); j != "" {
+		return j
+	}
+
+	return name
+}
+
+// jsonName is the name of f in JSON, or empty when its json tag gives none
+// or leaves it out.
+func jsonName(
+	f reflect.StructField,
+) string {
+	j, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	if j == "-" {
+		return ""
+	}
+
+	return j
 }
 
 // Hint is what a failure of a custom validate tag means, such as what a

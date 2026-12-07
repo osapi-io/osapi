@@ -161,9 +161,9 @@ The command fails in these cases:
 
 | Call                                  | Flags                                                             | Fails with      |
 | ------------------------------------- | ----------------------------------------------------------------- | --------------- |
-| A destination that is not CIDR        | `--name osapi0 --destination 10.0.0.0`                            | Destination     |
-| A name that is not an interface name  | `--name 'eth0;reboot' --destination 198.51.100.0/24`              | Name            |
-| A rescue delay that is not a duration | `--name osapi0 --destination 198.51.100.0/24 --rescue-after soon` | RescueAfter     |
+| A destination that is not CIDR        | `--name osapi0 --destination 10.0.0.0`                            | destination     |
+| A name that is not an interface name  | `--name 'eth0;reboot' --destination 198.51.100.0/24`              | name            |
+| A rescue delay that is not a duration | `--name osapi0 --destination 198.51.100.0/24 --rescue-after soon` | rescue_after    |
 | A rescue delay under 15s              | `--name osapi0 --destination 198.51.100.0/24 --rescue-after 5s`   | from 15s to 10m |
 
 ## Permission

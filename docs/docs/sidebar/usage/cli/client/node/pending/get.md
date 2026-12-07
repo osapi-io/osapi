@@ -74,7 +74,7 @@ The command fails in these cases:
 | Call                         | Flags                                        | Fails with        |
 | ---------------------------- | -------------------------------------------- | ----------------- |
 | A job with no pending change | `--job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35` | no pending change |
-| A job that is not a UUID     | `--job not-a-uuid`                           | 'uuid' tag        |
+| A job that is not a UUID     | `--job not-a-uuid`                           | (rule uuid)       |
 
 ## Permission
 

@@ -148,7 +148,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519"),
 				behavior.Exists(outsideKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
-		Fails("A name that is not a user name", ListInput{Name: "Bad;name"}, "Name").
+		Fails("A name that is not a user name", ListInput{Name: "Bad;name"}, "name").
 		Fails("A name over 32 characters", ListInput{Name: strings.Repeat("a", 33)}, "max"),
 	behavior.Write("create", Create).
 		AdminOnly().
@@ -195,7 +195,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"not an SSH public key", with()...).
 		Fails("A user that the host does not have", CreateInput{Name: "nobody", Key: key1},
 			"not found", with()...).
-		Fails("A name that is not a user name", CreateInput{Name: "Bad;name", Key: key1}, "Name").
+		Fails("A name that is not a user name", CreateInput{Name: "Bad;name", Key: key1}, "name").
 		Fails("A name over 32 characters", CreateInput{Name: strings.Repeat("a", 33), Key: key1}, "max").
 		Fails("A key with a line break", CreateInput{Name: "osapitest", Key: key1 + "\n" + key2},
 			"no_linebreak"),
@@ -232,10 +232,10 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Fails("A fingerprint that is not SHA256", DeleteInput{Name: "osapitest", Fingerprint: "MD5:aa"},
-			"Fingerprint").
+			"fingerprint").
 		Fails("A fingerprint with a line break",
 			DeleteInput{Name: "osapitest", Fingerprint: fp1 + "\n" + fp2}, "no_linebreak").
-		Fails("A name that is not a user name", DeleteInput{Name: "Bad;name", Fingerprint: fp1}, "Name").
+		Fails("A name that is not a user name", DeleteInput{Name: "Bad;name", Fingerprint: fp1}, "name").
 		Fails("A name over 32 characters",
 			DeleteInput{Name: strings.Repeat("a", 33), Fingerprint: fp1}, "max"),
 ))

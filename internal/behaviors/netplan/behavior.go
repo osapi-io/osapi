@@ -110,7 +110,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "apply"),
 		).
 		Fails("A file outside osapi's own", UpdateInput{Path: Dir + "/50-cloud-init.yaml", Content: dnsYAML},
-			"'startswith' tag").
+			"(rule startswith)").
 		Fails("A name that leaves the directory",
 			UpdateInput{Path: Dir + "/osapi-../../shadow.yaml", Content: dnsYAML},
 			"not one of osapi's netplan files").
@@ -127,7 +127,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A file that is not there", DeleteInput{Path: dnsFile}, Result{Path: dnsFile}).
 		Fails("A file outside osapi's own", DeleteInput{Path: Dir + "/50-cloud-init.yaml"},
-			"'startswith' tag").
+			"(rule startswith)").
 		Fails("A name that leaves the directory", DeleteInput{Path: Dir + "/osapi-../../shadow.yaml"},
 			"not one of osapi's netplan files"),
 	behavior.Read("get", Get).Key("name").

@@ -215,7 +215,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.NotLive("the lab VMs and the runner of CI have no ssh.socket unit"),
 		).
 		Fails("A service that systemd has not loaded", GetInput{Name: "nosuch"}, "not found").
-		Fails("A name with a space", GetInput{Name: "a b"}, "Name"),
+		Fails("A name with a space", GetInput{Name: "a b"}, "name"),
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Deploy a service").
 		Explain("Gets the object from the object store, or takes the content of the "+
@@ -267,10 +267,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"osapi did not deploy it", stored, agentUnit).
 		Fails("A name over 240 characters",
 			CreateInput{Name: long, Object: "app.service"}, "max").
-		Fails("No object", CreateInput{Name: "app"}, "Object").
+		Fails("No object", CreateInput{Name: "app"}, "object").
 		Fails("An object name over 255 characters",
-			CreateInput{Name: "app", Object: strings.Repeat("a", 256)}, "Object").
-		Fails("A name with a space", CreateInput{Name: "a b", Object: "app.service"}, "Name").
+			CreateInput{Name: "app", Object: strings.Repeat("a", 256)}, "object").
+		Fails("A name with a space", CreateInput{Name: "a b", Object: "app.service"}, "name").
 		Fails("A name that is an option", CreateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
 	behavior.Write("update", Update).AdminOnly().Key("name").
@@ -301,14 +301,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A unit file that osapi did not deploy",
 			UpdateInput{Name: "agent", Object: "app.service"},
 			"not found", stored, agentUnit).
-		Fails("No object", UpdateInput{Name: "app"}, "Object").
+		Fails("No object", UpdateInput{Name: "app"}, "object").
 		Fails("An object name over 255 characters",
-			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "Object").
+			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "object").
 		Fails("An object and content",
 			UpdateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
 		Fails("Content over 1 MiB",
 			UpdateInput{Name: "app", Content: strings.Repeat("a", 1048577)}, "max").
-		Fails("A name with a space", UpdateInput{Name: "a b", Object: "app.service"}, "Name").
+		Fails("A name with a space", UpdateInput{Name: "a b", Object: "app.service"}, "name").
 		Fails("A name over 240 characters", UpdateInput{Name: long, Object: "app.service"}, "max").
 		Fails("A name that is an option", UpdateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
@@ -334,7 +334,7 @@ var Behavior = behavior.Register(behavior.Define(
 			agentUnit,
 			behavior.ReadsNone(GetInput{Name: "agent"}, Entry{Name: "agent", Managed: true}, "name", "managed"),
 		).
-		Fails("A name with a space", DeleteInput{Name: "a b"}, "Name").
+		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
 		Fails("A name over 240 characters", DeleteInput{Name: long}, "max").
 		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid service name"),
 	action(
@@ -487,7 +487,7 @@ func action[In any](
 		).
 		Fails("A service that osapi did not deploy", missing, "not found").
 		Fails("A unit file that osapi did not deploy", agent, "not found", agentUnit).
-		Fails("A name with a space", slash, "Name").
+		Fails("A name with a space", slash, "name").
 		Fails("A name that is an option", option, "not a valid service name").
 		Fails("A name over 240 characters", tooLong, "max")
 	if name == "restart" {

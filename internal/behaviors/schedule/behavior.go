@@ -119,9 +119,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"An entry that osapi did not deploy is not found.").
 		Example("An entry that osapi deployed", GetInput{Name: "osapitest"}, entry, stored, deployed).
 		Fails("An entry that osapi did not deploy", GetInput{Name: "osapitest"}, "not found", theirs).
-		Fails("A name with a space", GetInput{Name: "a b"}, "Name").
+		Fails("A name with a space", GetInput{Name: "a b"}, "name").
 		Fails("A name that is an option", GetInput{Name: "--now"}, "not a valid entry name").
-		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "Name"),
+		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "name"),
 	behavior.Write("create", Create).
 		AdminOnly().
 		On(behavior.PlatformDebian).
@@ -196,9 +196,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A file that osapi did not deploy",
 			CreateInput{Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *"},
 			"osapi did not deploy it", stored, theirs).
-		Fails("No object", CreateInput{Name: "osapitest", Schedule: "0 2 * * *"}, "Object").
+		Fails("No object", CreateInput{Name: "osapitest", Schedule: "0 2 * * *"}, "object").
 		Fails("Neither a cron expression nor an interval",
-			CreateInput{Name: "osapitest", Object: "osapitest.cron"}, "Schedule").
+			CreateInput{Name: "osapitest", Object: "osapitest.cron"}, "schedule").
 		Fails("A cron expression and an interval",
 			CreateInput{
 				Name:     "osapitest",
@@ -206,21 +206,21 @@ var Behavior = behavior.Register(behavior.Define(
 				Schedule: "0 2 * * *",
 				Interval: "daily",
 			},
-			"Schedule").
+			"schedule").
 		Fails("A cron expression that does not parse",
 			CreateInput{
 				Name:     "osapitest",
 				Object:   "osapitest.cron",
 				Schedule: "every day",
-			}, "Schedule").
+			}, "schedule").
 		Fails("An interval that is not one",
 			CreateInput{
 				Name:     "osapitest",
 				Object:   "osapitest.cron",
 				Interval: "yearly",
-			}, "Interval").
+			}, "interval").
 		Fails("A name with a slash",
-			CreateInput{Name: "a/b", Object: "osapitest.cron", Schedule: "0 2 * * *"}, "Name").
+			CreateInput{Name: "a/b", Object: "osapitest.cron", Schedule: "0 2 * * *"}, "name").
 		Fails("A name that is an option",
 			CreateInput{
 				Name:     "--now",
@@ -232,13 +232,13 @@ var Behavior = behavior.Register(behavior.Define(
 				Name:     strings.Repeat("a", 65),
 				Object:   "osapitest.cron",
 				Schedule: "0 2 * * *",
-			}, "Name").
+			}, "name").
 		Fails("An object name over 255 characters",
 			CreateInput{
 				Name:     "osapitest",
 				Object:   strings.Repeat("a", 256),
 				Schedule: "0 2 * * *",
-			}, "Object").
+			}, "object").
 		Fails("A user that is not an account name",
 			CreateInput{
 				Name:     "osapitest",
@@ -246,7 +246,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Schedule: "0 2 * * *",
 				User:     "a b",
 			},
-			"User").
+			"user").
 		Fails("A content type that is not one",
 			CreateInput{
 				Name:        "osapitest",
@@ -254,7 +254,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Schedule:    "0 2 * * *",
 				ContentType: notAContentType,
 			},
-			"ContentType"),
+			"content_type"),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).
@@ -304,15 +304,15 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An entry that osapi did not deploy",
 			UpdateInput{Name: "osapitest", Object: "osapitest.cron"}, "not found").
 		Fails("A cron expression that does not parse",
-			UpdateInput{Name: "osapitest", Schedule: "every day"}, "Schedule").
-		Fails("A name with a space", UpdateInput{Name: "a b"}, "Name").
+			UpdateInput{Name: "osapitest", Schedule: "every day"}, "schedule").
+		Fails("A name with a space", UpdateInput{Name: "a b"}, "name").
 		Fails("A name that is an option", UpdateInput{Name: "--now"}, "not a valid entry name").
-		Fails("A name over 64 characters", UpdateInput{Name: strings.Repeat("a", 65)}, "Name").
+		Fails("A name over 64 characters", UpdateInput{Name: strings.Repeat("a", 65)}, "name").
 		Fails("An object name over 255 characters",
-			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "Object").
-		Fails("A user that is not an account name", UpdateInput{Name: "osapitest", User: "a b"}, "User").
+			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "object").
+		Fails("A user that is not an account name", UpdateInput{Name: "osapitest", User: "a b"}, "user").
 		Fails("A content type that is not one", UpdateInput{Name: "osapitest", ContentType: notAContentType},
-			"ContentType"),
+			"content_type"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
 		On(behavior.PlatformDebian).
@@ -330,7 +330,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapitest"},
 			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
 		).
-		Fails("A name with a space", DeleteInput{Name: "a b"}, "Name").
+		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
 		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid entry name").
-		Fails("A name over 64 characters", DeleteInput{Name: strings.Repeat("a", 65)}, "Name"),
+		Fails("A name over 64 characters", DeleteInput{Name: strings.Repeat("a", 65)}, "name"),
 ))

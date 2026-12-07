@@ -116,8 +116,8 @@ The command fails in these cases:
 
 | Call                                  | Flags                               | Fails with      |
 | ------------------------------------- | ----------------------------------- | --------------- |
-| A name that is not an interface name  | `--name 'eth0;reboot'`              | Name            |
-| A rescue delay that is not a duration | `--name osapi0 --rescue-after soon` | RescueAfter     |
+| A name that is not an interface name  | `--name 'eth0;reboot'`              | name            |
+| A rescue delay that is not a duration | `--name osapi0 --rescue-after soon` | rescue_after    |
 | A rescue delay under 15s              | `--name osapi0 --rescue-after 5s`   | from 15s to 10m |
 
 ## Permission

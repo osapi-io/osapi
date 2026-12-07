@@ -82,5 +82,5 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.NotLive("no write leaves a change pending on a live host: the controller confirms it"),
 		).
 		Fails("A job with no pending change", GetInput{Job: job}, "no pending change").
-		Fails("A job that is not a UUID", GetInput{Job: "not-a-uuid"}, "'uuid' tag"),
+		Fails("A job that is not a UUID", GetInput{Job: "not-a-uuid"}, "(rule uuid)"),
 ))

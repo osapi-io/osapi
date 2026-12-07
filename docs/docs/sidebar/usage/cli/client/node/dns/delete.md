@@ -115,8 +115,8 @@ The command fails in these cases:
 
 | Call                                       | Flags                                         | Fails with      |
 | ------------------------------------------ | --------------------------------------------- | --------------- |
-| An interface name that is not alphanumeric | `--interface-name 'osapi0;reboot'`            | InterfaceName   |
-| A rescue delay that is not a duration      | `--interface-name osapi0 --rescue-after soon` | RescueAfter     |
+| An interface name that is not alphanumeric | `--interface-name 'osapi0;reboot'`            | interface_name  |
+| A rescue delay that is not a duration      | `--interface-name osapi0 --rescue-after soon` | rescue_after    |
 | A rescue delay under 15s                   | `--interface-name osapi0 --rescue-after 5s`   | from 15s to 10m |
 
 ## Permission

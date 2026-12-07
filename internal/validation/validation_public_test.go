@@ -105,6 +105,26 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 		Name  string `validate:"required"`
 		Email string `validate:"required,email"`
 	}
+	type item struct {
+		Port int `json:"port" validate:"min=1"`
+	}
+	type body struct {
+		ObjectName string   `json:"object_name"       validate:"required_without=Content,excluded_with=Content"`
+		Content    string   `json:"content,omitempty"`
+		Tags       []string `json:"tags"              validate:"max=1"`
+		Mode       string   `json:"mode"              validate:"omitempty,oneof=a b"`
+		Code       string   `json:"code"              validate:"omitempty,len=2"`
+		Count      int      `json:"count"             validate:"max=3"`
+		Items      []item   `json:"items"             validate:"dive"`
+		Note       string   `json:"-"                 validate:"omitempty,max=1"`
+		Host       string   `json:"host"              validate:"omitempty,dns_name"`
+		Other      string   `json:"other"             validate:"required_without=Nope"`
+		Alt        string   `                         validate:"omitempty,excluded_with=Plain"`
+		Plain      string
+	}
+	type update struct {
+		Body *body `json:"body"`
+	}
 
 	tests := []struct {
 		name         string
@@ -145,6 +165,60 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 			validateFunc: func(errMsg string, ok bool) {
 				s.False(ok)
 				s.Contains(errMsg, "is not a valid message: it has an escape sequence")
+			},
+		},
+		{
+			name:  "when two fields exclude each other, the message names both by their JSON names",
+			input: update{Body: &body{ObjectName: "a", Content: "b", Other: "c"}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal(
+					"body.object_name: give body.object_name or content, not both (rule excluded_with)",
+					errMsg,
+				)
+			},
+		},
+		{
+			name:  "when neither of two fields is given, the message says which",
+			input: update{Body: &body{}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal(
+					"body.object_name: is required when content is not given (rule required_without); "+
+						"body.other: is required when Nope is not given (rule required_without)",
+					errMsg,
+				)
+			},
+		},
+		{
+			name: "when values break limits, each message says the limit in its unit",
+			input: update{Body: &body{
+				Content: "b",
+				Other:   "c",
+				Tags:    []string{"a", "b"},
+				Mode:    "c",
+				Code:    "abc",
+				Count:   4,
+				Items:   []item{{Port: 1}, {Port: 0}},
+				Note:    "ab",
+				Host:    "-x",
+				Alt:     "x",
+				Plain:   "y",
+			}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal(
+					"body.tags: has more than 1 items (rule max); "+
+						"body.mode: is not one of: a b (rule oneof); "+
+						"body.code: has not 2 characters (rule len); "+
+						"body.count: is more than 3 (rule max); "+
+						"body.items[1].port: is less than 1 (rule min); "+
+						"body.Note: has more than 1 characters (rule max); "+
+						`body.host: "-x" is not a valid hostname: labels of 1 to 63 letters, `+
+						"digits and dashes, not starting or ending with a dash (rule dns_name); "+
+						"body.Alt: give body.Alt or Plain, not both (rule excluded_with)",
+					errMsg,
+				)
 			},
 		},
 		{
@@ -215,6 +289,36 @@ func (s *ValidationPublicTestSuite) TestVar() {
 			validateFunc: func(errMsg string, ok bool) {
 				s.Equal(false, ok)
 				s.Contains(errMsg, "email")
+			},
+		},
+		{
+			name:  "when a value is too short, the message is a sentence with no field",
+			field: "a",
+			tag:   "min=2",
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("the value has fewer than 2 characters (rule min)", errMsg)
+			},
+		},
+		{
+			name:  "when a rule names a field and there is no struct, the message names it as given",
+			field: "",
+			tag:   "required_without=Content",
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal(
+					"the value is required when Content is not given (rule required_without)",
+					errMsg,
+				)
+			},
+		},
+		{
+			name:  "when a rule has no sentence of its own, the message names the rule",
+			field: "x",
+			tag:   "email",
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal("the value is not valid (rule email)", errMsg)
 			},
 		},
 	}
