@@ -31,6 +31,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	mfmocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
@@ -55,6 +57,67 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 
 func (s *LinuxPublicTestSuite) TearDownTest() {
 	s.ctrl.Finish()
+}
+
+// TestNewLinux: an agent with no file state or no object store has no
+// nil provider to call, so a method returns an error and does not panic.
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	tests := []struct {
+		name         string
+		required     map[string]any
+		setup        func()
+		validateFunc func(file.Provider, error)
+	}{
+		{
+			name:     "when managedfile has no provider, file is unsupported",
+			required: map[string]any{object.Behavior.Name: s.objects},
+			validateFunc: func(_ file.Provider, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name:     "when there is no object store, a deploy of an object is unsupported",
+			required: map[string]any{managedfile.Behavior.Name: s.files},
+			validateFunc: func(p file.Provider, err error) {
+				s.Require().NoError(err)
+				s.NotPanics(func() {
+					_, err = p.Deploy(context.Background(), file.UpdateInput{
+						ObjectName: "a", Path: "/etc/a",
+					})
+				})
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name:     "when there is no object store, a deploy of content is written",
+			required: map[string]any{managedfile.Behavior.Name: s.files},
+			setup: func() {
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil)
+			},
+			validateFunc: func(p file.Provider, err error) {
+				s.Require().NoError(err)
+				r, err := p.Deploy(context.Background(), file.UpdateInput{
+					Content: "x\n", Path: "/etc/a",
+				})
+				s.Require().NoError(err)
+				s.True(r.Changed)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.setup != nil {
+				tc.setup()
+			}
+			p, err := file.Behavior.Provider(behavior.PlatformLinux, host.Host{
+				FS:       memfs.New(),
+				Required: tc.required,
+			})
+			fp, _ := p.(file.Provider)
+			tc.validateFunc(fp, err)
+		})
+	}
 }
 
 func (s *LinuxPublicTestSuite) TestDeploy() {
