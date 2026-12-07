@@ -63,8 +63,11 @@ var Defaults = config.NATS{
 	Facts: config.NATSFacts{Bucket: "agent-facts", TTL: "5m", Storage: "file", Replicas: 1},
 	State: config.NATSState{Bucket: "agent-state", Storage: "file", Replicas: 1},
 	Objects: config.NATSObjects{
-		Bucket:   "file-objects",
-		MaxBytes: 10737418240,
+		Bucket: "file-objects",
+		// 1 GiB. JetStream stores at most 75% of the free disk of store_dir, and
+		// refuses a bucket that is larger: 10 GiB did not start on a host with
+		// 13 GB free (osapi-io/osapi#1989).
+		MaxBytes: 1073741824,
 		Storage:  "file",
 		Replicas: 1,
 	},
