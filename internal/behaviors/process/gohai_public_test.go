@@ -21,12 +21,14 @@
 package process_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
 	gohai "github.com/osapi-io/gohai/pkg/gohai/collectors/process"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
 )
 
@@ -84,6 +86,38 @@ func (s *GohaiPublicTestSuite) TestEntries() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(process.ExportEntries(tc.got, tc.err))
+		})
+	}
+}
+
+func (s *GohaiPublicTestSuite) TestGet() {
+	tests := []struct {
+		name         string
+		pid          int
+		validateFunc func(got process.Entry, err error)
+	}{
+		{
+			name: "when the PID is above the largest pid_t",
+			pid:  4294967297,
+			validateFunc: func(got process.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.EqualError(err, "process 4294967297: invalid input")
+				s.Zero(got)
+			},
+		},
+		{
+			name: "when the PID is below 1",
+			pid:  0,
+			validateFunc: func(got process.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.Zero(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(process.ExportGet(context.Background(), tc.pid))
 		})
 	}
 }
