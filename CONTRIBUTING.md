@@ -648,8 +648,23 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
   alias or a setter. Do not use an alias to test again what the test of the
   caller already reaches. Use it for a helper that has its own contract.
 
+### Tests in this repository
+
 In this repository, an external test is in a `_test` package next to the code
 that it tests. The tables have `validateFunc` callbacks.
+
+`just test-shape-check` (`internal/testshape`) finds two of these rules. It
+fails a test method whose name is `Test`, the name of a function of the package
+and a suffix, such as `TestGetWithALabel` beside `Get`, when no function has the
+full name. It does not fail the `HTTP` and `RBACHTTP` suffixes of the test
+layers. It also fails a testify assertion with a custom message, or its `f`
+form. A test file states an exception with `//testshape:allow <rule> <reason>`,
+where the rule is `method` or `message`. In the doc or the body of a function,
+the exception covers that function. Elsewhere, it covers the file.
+`internal/testshape/known.txt` holds the breaks that the repository had when the
+check came. osapi-io/osapi#2021 and osapi-io/osapi#2022 remove them. Remove or
+change the line of each break that you fix, because the check fails for a line
+that does not match.
 
 ### Test layers
 

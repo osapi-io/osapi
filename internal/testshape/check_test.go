@@ -1,0 +1,310 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type CheckTestSuite struct {
+	suite.Suite
+}
+
+// prod is a production file of package p: the functions that its tests
+// name.
+const prod = `package p
+
+func Get() {}
+func Put() {}
+func parse() {}
+
+type Client struct{}
+
+func (c *Client) Do() {}
+
+type Box[T any] struct{}
+
+func (b Box[T]) Fill() {}
+
+type Pair[K, V any] struct{}
+
+func (p *Pair[K, V]) Swap() {}
+
+func (p (Client)) Odd() {}
+`
+
+// head is the start of a test file of package p.
+const head = `package p
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	req "github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+)
+
+type PSuite struct{ suite.Suite }
+
+`
+
+const end = "\nSee Test file conventions in CONTRIBUTING.md. A file states an exception " +
+	"with //testshape:allow <rule> <reason>.\n"
+
+func (s *CheckTestSuite) TestRun() {
+	tests := []struct {
+		name     string
+		files    map[string]string
+		list     string
+		root     string
+		wantCode int
+		wantOut  string
+	}{
+		{
+			name: "a test method for each function, with no message, passes",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 1)
+	s.Require().True(true)
+	assert.Equal(nil, 1, 1)
+	s.Equal([]any{1, 2}...)
+	s.Fail("a failure states its own message")
+	s.Run("a row", func() { s.NotNil(s) })
+	other.Equal(1, 2, 3)
+}
+// TestPut is a plain comment.
+func (s *PSuite) TestPut()              {}
+func (s *PSuite) TestParse()            {}
+func (s *PSuite) TestGetHTTP()          {}
+func (s *PSuite) TestGetRBACHTTP()      {}
+func (s *PSuite) TestClientDo()         {}
+func (s *PSuite) TestBoxFill()          {}
+func (s *PSuite) TestPairSwap()         {}
+func (s *PSuite) TestGetter()           {}
+func (s *PSuite) TestScenarios()        {}
+func (s *PSuite) Test()                 {}
+func (s *PSuite) TestGetOne(n int)      {}
+func TestGetFromATopLevelFunction(t *testing.T) {}
+func asm()
+`,
+			},
+			wantOut: "",
+		},
+		{
+			name: "a second test method for a function fails, with the table to fold it into",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {}
+func (s *PSuite) TestGetWithALabel() {}
+func (s *PSuite) TestPut2() {}
+`,
+				"p/q_test.go": head + `func (s *PSuite) TestClientDoTwice() {}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:14: TestGetWithALabel is a second test method for Get: " +
+				"make each of its cases a row of the table of TestGet\n" +
+				"p/p_test.go:15: TestPut2 is a second test method for Put: " +
+				"make each of its cases a row of the table of TestPut\n" +
+				"p/q_test.go:13: TestClientDoTwice is a second test method for ClientDo: " +
+				"make each of its cases a row of the table of TestClientDo" + end,
+		},
+		{
+			name: "each form of a custom assertion message fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+	s.Require().True(false, "two")
+	s.Assert().Nil(s, "three")
+	r := s.Require()
+	r.NoError(nil, "four")
+	assert.Equal(nil, 1, 2, "five")
+	q := req.New(nil)
+	q.Zero(1, "six")
+	s.Equalf(1, 2, "seven")
+	var h struct{ r any }
+	h.r = s.Require()
+	n := len("")
+	f := func() {}
+	o := other.New(nil)
+	_, _, _ = n, f, o
+}
+
+func helper(t *PSuite) {
+	t.Empty(1, "eight")
+}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:14: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:15: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:16: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:18: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:19: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:21: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:22: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:32: a custom assertion message: remove it, the name of the test or of its row tells what failed" + end,
+		},
+		{
+			name: "an exception with a rule and a reason covers its function or its file",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": `//testshape:allow message the harness prints the stderr of each run
+` + head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+}
+
+//testshape:allow method a benchmark of Get, which no table holds
+func (s *PSuite) TestGetFast() {}
+
+func (s *PSuite) TestGetSlow() {
+	//testshape:allow method a second benchmark
+}
+`,
+			},
+			wantOut: "",
+		},
+		{
+			name: "a directive with no reason or with no known rule states no exception",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	//testshape:allow message
+	s.Equal(1, 2, "one")
+}
+
+//testshape:allow everything because
+func (s *PSuite) TestGetFast() {}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:15: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:19: TestGetFast is a second test method for Get: " +
+				"make each of its cases a row of the table of TestGet" + end,
+		},
+		{
+			name: "the known list holds the breaks that it names, with comments and blank lines",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+	s.Equal(1, 2, "two")
+}
+func (s *PSuite) TestGetWithALabel() {}
+`,
+			},
+			list:    "# the breaks\n\nmessage p/p_test.go 2\nmethod p/p_test.go TestGetWithALabel\n",
+			wantOut: "",
+		},
+		{
+			name: "an entry of the known list that no longer matches fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": head + `func (s *PSuite) TestGet() {
+	s.Equal(1, 2, "one")
+}
+`,
+			},
+			list:     "message p/p_test.go 2\nmethod p/p_test.go TestGetWithALabel\n",
+			wantCode: 1,
+			wantOut: "known.txt has 2 custom messages in p/p_test.go, and the file has 1: change the count\n" +
+				"known.txt has the method p/p_test.go TestGetWithALabel, and it is not a second " +
+				"test method: remove the line" + end,
+		},
+		{
+			name:     "a line of the known list with no three fields fails",
+			list:     "message p/p_test.go\n",
+			wantCode: 1,
+			wantOut:  "testshape: known.txt:1: want <rule> <file> <value>\n",
+		},
+		{
+			name:     "a count of the known list that is not a number above 0 fails",
+			list:     "message p/p_test.go 0\n",
+			wantCode: 1,
+			wantOut:  "testshape: known.txt:1: the count is not a number above 0\n",
+		},
+		{
+			name:     "a rule of the known list that is not known fails",
+			list:     "name p/p_test.go TestGet\n",
+			wantCode: 1,
+			wantOut:  "testshape: known.txt:1: no rule \"name\"\n",
+		},
+		{
+			name: "the directories of no Go test of the repository are not read",
+			files: map[string]string{
+				"p/testdata/bad_test.go":     "not Go",
+				"p/.hidden/bad_test.go":      "not Go",
+				"node_modules/x/bad_test.go": "not Go",
+				"p/README.md":                "not Go",
+			},
+			wantOut: "",
+		},
+		{
+			name:     "a file that does not parse fails",
+			files:    map[string]string{"p/p_test.go": "not Go"},
+			wantCode: 1,
+			wantOut:  "testshape: ",
+		},
+		{
+			name:     "a root that does not exist fails",
+			root:     "missing",
+			wantCode: 1,
+			wantOut:  "testshape: ",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			root := s.T().TempDir()
+			for name, text := range tc.files {
+				path := filepath.Join(root, name)
+				s.Require().NoError(os.MkdirAll(filepath.Dir(path), 0o750))
+				s.Require().NoError(os.WriteFile(path, []byte(text), 0o600))
+			}
+			if tc.root != "" {
+				root = filepath.Join(root, tc.root)
+			}
+			var out bytes.Buffer
+
+			code := run(root, tc.list, &out)
+
+			s.Equal(tc.wantCode, code)
+			if tc.wantOut == "testshape: " {
+				s.Contains(out.String(), tc.wantOut)
+			} else {
+				s.Equal(tc.wantOut, out.String())
+			}
+		})
+	}
+}
+
+func TestCheckTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(CheckTestSuite))
+}

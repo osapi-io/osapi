@@ -84,7 +84,7 @@ test: linux-tune
 # both, so a check that the go module adds later runs here too. In CI the
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
-go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check"
+go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
@@ -193,6 +193,14 @@ go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal
 
 go-fips-test:
     GODEBUG=fips140=only go test {{ go_fips_packages }}
+
+# Fail on a test that breaks the Test file conventions of CONTRIBUTING.md
+#
+# It fails a second test method for one function, and a custom assertion
+# message. internal/testshape/known.txt holds the breaks that the repository
+# had when the check came: osapi-io/osapi#2021 and #2022 remove them.
+test-shape-check:
+    go run ./internal/testshape
 
 # Fail when anything under pkg/ reaches internal/
 #
