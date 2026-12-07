@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // Group is the install group's definition. It is flat, so its methods are
@@ -44,7 +45,8 @@ var Group = command.Register(command.Define(
 			"agent joins the controller of this host with a join token of one use.\n"+
 			"--url is where a person reaches the controller: its API and its UI. An\n"+
 			"https URL turns on TLS, with a certificate that names its host. With\n"+
-			"--agent it installs only the agent, with the join string of --join. It\n"+
+			"--agent it installs only the agent, with the join string that --join -\n"+
+			"reads from standard input, so ps does not show it. It\n"+
 			"writes the content of a config only when the host does not have it,\n"+
 			"and sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
@@ -53,7 +55,7 @@ var Group = command.Register(command.Define(
 			"changes nothing.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
-		Example("--agent --join 'tls://nats.example.com:4222?creds=...&token=osapi_jt_...' --privileged sysctl,hostname").
+		Example("--agent --join - --privileged sysctl,hostname").
 		Example("--url https://ops.example.com --dry-run").
 		Fails("no --url and no --agent", InstallInput{}).
 		Fails("a --url that is not of HTTP", InstallInput{URL: "ops.example.com"}).
@@ -64,7 +66,7 @@ var Group = command.Register(command.Define(
 			Join: "nats://hub:4222", URL: "https://ops.example.com",
 		}).
 		Fails("a join string of more than 8192 characters", InstallInput{
-			Agent: true, Join: "tls://" + strings.Repeat("a", 8193),
+			Agent: true, Join: secret.Value("tls://" + strings.Repeat("a", 8193)),
 		}).
 		// A name with a space: the CLI drops an empty name, so it cannot
 		// send one, and the rule refuses both.

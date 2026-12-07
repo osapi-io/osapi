@@ -69,7 +69,7 @@ func Install(
 
 	agent := install.UpdateInput{
 		Components: []install.Component{install.Agent}, Binary: bin,
-		Join: secret.Value(in.Join), Privileged: in.Privileged, Labels: in.Labels,
+		Join: in.Join, Privileged: in.Privileged, Labels: in.Labels,
 		Restart: in.Restart,
 	}
 	if in.Agent {

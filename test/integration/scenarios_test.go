@@ -798,7 +798,8 @@ func agentServiceScenarios() []scenario {
 			joinToken("join"),
 			{
 				name: "install the agent with the join string", on: onFixtureHost,
-				cli: []string{"install", "--agent", "--join", "{join}", "--json"},
+				cli:   []string{"install", "--agent", "--join", "-", "--json"},
+				stdin: "{join}",
 				checks: []check{
 					{path: "changed", op: "==", want: "true"},
 					{op: "file", want: install.AgentUnit},
