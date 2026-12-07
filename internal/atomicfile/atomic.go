@@ -55,8 +55,8 @@ var tmpCounter atomic.Uint64
 // removed on every failure path, so a failed write leaves nothing behind.
 //
 // The mode is set on the temporary file rather than on the target, so the content
-// is never briefly readable by someone the mode excludes. It is set twice — at
-// creation and again explicitly — because the mode passed to open is masked by
+// is never briefly readable by someone the mode excludes. It is set twice, at
+// creation and again explicitly, because the mode passed to open is masked by
 // the process umask and chmod is not.
 //
 // Inside a trace, the write is a span, file.write, with the path, the mode and

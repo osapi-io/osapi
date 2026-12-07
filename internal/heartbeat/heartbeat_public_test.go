@@ -155,7 +155,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			name: "evaluates process conditions when thresholds are set",
 			setupMock: func() {
 				heartbeat.SetHeartbeatThresholds(s.heartbeat, process.ConditionThresholds{
-					MemoryPressureBytes: 1, // 1 byte threshold — RSS will exceed it
+					MemoryPressureBytes: 1, // a 1 byte threshold: RSS exceeds it
 					HighCPUPercent:      0, // disabled
 				})
 				s.T().Cleanup(func() {

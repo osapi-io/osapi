@@ -117,7 +117,7 @@ func (a *Agent) handlePKIEnrollment(
 		)
 	}
 
-	// Not enrolled — publish enrollment request and enter pending state.
+	// Not enrolled: publish the enrollment request and go to the pending state.
 	if err := a.publishEnrollmentRequest(ctx); err != nil {
 		a.pkiLogger.Warn(
 			"failed to publish enrollment request",

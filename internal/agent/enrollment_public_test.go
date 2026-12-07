@@ -79,7 +79,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 					m.Fingerprint(),
 					"the fingerprint covers the signing and the encryption key",
 				)
-				// No controller key — not enrolled.
+				// No controller key: not enrolled.
 				assert.Nil(suite.T(), m.ControllerPublicKey())
 			},
 		},
@@ -542,9 +542,9 @@ func (suite *EnrollmentPublicTestSuite) TestStartEnrollmentListener() {
 				}()
 				select {
 				case <-done:
-					// WaitGroup completed immediately — no goroutine was started.
+					// The WaitGroup completed at once: no goroutine started.
 				case <-time.After(time.Second):
-					suite.Fail("WaitGroup did not complete — goroutine was unexpectedly started")
+					suite.Fail("WaitGroup did not complete: a goroutine started")
 				}
 			},
 		},
@@ -676,9 +676,9 @@ func (suite *EnrollmentPublicTestSuite) TestStartEnrollmentListener() {
 				}()
 				select {
 				case <-done:
-					// WaitGroup completed immediately — no goroutine was started.
+					// The WaitGroup completed at once: no goroutine started.
 				case <-time.After(time.Second):
-					suite.Fail("WaitGroup did not complete — goroutine was unexpectedly started")
+					suite.Fail("WaitGroup did not complete: a goroutine started")
 				}
 			},
 		},
@@ -986,7 +986,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return &nats.Msg{Data: data}
 			}(),
 			validateFunc: func(a *agent.Agent) {
-				// File write failed — state should NOT be Ready.
+				// The file write failed, so the state is not Ready.
 				assert.NotEqual(suite.T(), types.AgentReady, agent.GetAgentState(a))
 			},
 		},

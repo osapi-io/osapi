@@ -339,7 +339,7 @@ func (a *Agent) handleJobMessage(
 	defer span.End()
 
 	// A redelivered message for a job this agent already answered must not
-	// re-execute the operation — the response and terminal status are
+	// run the operation again. The response and terminal status are
 	// already recorded. Checked before touching the job data itself, since
 	// a message that gets this far has already run to completion once.
 	// The check is scoped to this agent's hostname, so broadcast jobs
@@ -669,7 +669,7 @@ func (a *Agent) handleJobMessage(
 	response.Timestamp = time.Now()
 
 	// Store response before writing the status event. Polling clients
-	// use the status event to decide completion — the response data
+	// use the status event to decide completion, so the response data
 	// must already be in KV when they read it.
 	var errorMsg string
 	if response.Error != "" {
@@ -686,7 +686,7 @@ func (a *Agent) handleJobMessage(
 	}
 	if err != nil {
 		// The operation already ran. Returning an error here would leave
-		// the message unacked, and JetStream would redeliver it — but
+		// the message unacked, and JetStream would redeliver it. But
 		// HasJobResponse would find nothing, since this write is what
 		// failed, and the operation would run a second time. That is the
 		// exact double-execution this handler exists to prevent, so the
@@ -811,7 +811,7 @@ func (a *Agent) handleJobMessage(
 		slog.String("status", string(response.Status)),
 	)
 
-	// The operation has run and its outcome — success or failure — is
+	// The operation has run, and its outcome, a success or a failure, is
 	// durably recorded above. The job is terminal from this agent's
 	// perspective: acknowledge the message so JetStream does not redeliver
 	// and re-execute it. A client that wants another attempt uses

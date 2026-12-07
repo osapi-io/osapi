@@ -1655,7 +1655,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			setupPKI: func() *pki.Manager {
 				m := pki.New(memfs.New(), "/tmp/pki", "agent")
 				s.Require().NoError(m.LoadOrGenerate())
-				// No controller public key set — agent has not enrolled.
+				// No controller public key: the agent has not enrolled.
 				return m
 			},
 			data: func() []byte {
