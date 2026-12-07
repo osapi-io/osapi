@@ -55,6 +55,9 @@ type debian struct {
 	// in the agent.
 	h     host.Host
 	owner string
+	// now is the host's clock, which the times of a record read, so that an
+	// example has one answer.
+	now func() time.Time
 }
 
 // NewDebian is the provider for a filesystem and a file state store. The
@@ -68,7 +71,7 @@ func NewDebian(
 ) Provider {
 	return &debian{
 		fs: fs, state: state, bucket: bucket, exec: exec, hostname: hostname,
-		owner: Name,
+		owner: Name, now: time.Now,
 	}
 }
 
@@ -82,14 +85,23 @@ func newDebian(
 	}
 
 	d := NewDebian(h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).(*debian)
-	d.h = h
+	d.h, d.now = h, h.Time
 
 	return d, nil
 }
 
-// Write makes f.Path hold f.Content with its mode and ownership. Whether it
-// changes anything is decided by the file on disk rather than by the record,
-// so a file edited by hand is rewritten instead of reported unchanged.
+// Write makes f.Path hold f.Content with its mode and ownership, and records
+// it. Whether it changes anything is decided by the file on disk rather than
+// by the record, so a file edited by hand is rewritten instead of reported
+// unchanged.
+//
+// A path that osapi does not manage, with no record or an undeployed one,
+// gets its record before the file, marked Unapplied, and the record is
+// marked deployed after the file. A write that stops between the two, or
+// whose last record fails, thus leaves a record that the behaviors accept
+// as their own, and that the next write finishes. A write of the file that
+// fails puts the earlier record back, so a file that the write did not
+// change is not recorded.
 func (d *debian) Write(
 	ctx context.Context,
 	f File,
@@ -104,23 +116,6 @@ func (d *debian) Write(
 		}
 	}
 
-	changed, err := d.step(ctx, "write", WriteInput{
-		Path: f.Path, Content: f.Content, Mode: behavior.FileMode(mode.Perm()),
-		Owner: f.Owner, Group: f.Group,
-	})
-	if err != nil {
-		return false, err
-	}
-	if !changed {
-		stale, err := d.stale(ctx, f)
-		if err != nil {
-			return false, err
-		}
-		if !stale {
-			return false, nil
-		}
-	}
-
 	state := State{
 		ObjectName:  f.Object,
 		ContentType: f.ContentType,
@@ -128,59 +123,157 @@ func (d *debian) Write(
 		Mode:        fmt.Sprintf("%04o", mode.Perm()),
 		Owner:       f.Owner,
 		Group:       f.Group,
-		DeployedAt:  time.Now().UTC().Format(time.RFC3339),
+		DeployedAt:  d.now().UTC().Format(time.RFC3339),
 		Metadata:    f.Metadata,
 	}
 	if !f.Secret {
 		state.SHA256 = checksum(f.Content)
 		state.ObjectSHA256 = f.ObjectSHA256
 	}
-	if j := rescue.FromContext(ctx); j != nil && j.Began() {
-		if state, err = d.pendingWrite(ctx, state, j); err != nil {
+	entry, err := d.record(ctx, f.Path)
+	if err != nil {
+		return false, err
+	}
+	prev := decode(entry)
+	j := rescue.FromContext(ctx)
+	pending := j != nil && j.Began()
+	first := !pending && prev.unmanaged()
+	before := prev.raw
+	if first && before == nil {
+		// A write of the file that fails leaves the path with an
+		// undeployed record, which no behavior accepts as its own.
+		if before, err = marshalJSON(
+			State{Path: f.Path, UndeployedAt: state.DeployedAt},
+		); err != nil {
+			return false, fmt.Errorf("marshal state: %w", err)
+		}
+	}
+	if first {
+		if err := d.put(ctx, unapplied(state)); err != nil {
 			return false, err
 		}
 	}
-	data, err := marshalJSON(state)
+
+	changed, err := d.step(ctx, "write", WriteInput{
+		Path: f.Path, Content: f.Content, Mode: behavior.FileMode(mode.Perm()),
+		Owner: f.Owner, Group: f.Group,
+	})
 	if err != nil {
-		return false, fmt.Errorf("marshal state: %w", err)
+		if first {
+			err = d.restore(ctx, f.Path, before, err)
+		}
+
+		return false, err
 	}
-	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname, f.Path), data); err != nil {
-		return false, fmt.Errorf("update state: %w", err)
+	if !changed && !first && !prev.stale(f) {
+		return false, nil
+	}
+
+	if pending {
+		state = pendingWrite(state, prev, j)
+	}
+	if err := d.put(ctx, state); err != nil {
+		return false, err
 	}
 
 	return true, nil
 }
 
-// stale reports whether osapi deployed f.Path with a record that does not
-// describe f: other metadata, such as a cron entry whose schedule changed and
-// whose file did not, or another object, such as a template whose object
-// changed and renders the same file. The write then changes the record, so
-// that a read gives the new metadata and the stale check the new object. A
-// path that has no record, or an undeployed one, is not stale: a file with
-// the content that osapi did not deploy stays as it is. A record that
-// cannot be read is not stale either; Read reports it. A failed read of the
-// store is an error, so that a store outage does not pass for no record.
-func (d *debian) stale(
+// put writes state as the record of its path.
+func (d *debian) put(
 	ctx context.Context,
-	f File,
-) (bool, error) {
-	entry, err := d.record(ctx, f.Path)
-	if err != nil || entry == nil {
-		return false, err
+	state State,
+) error {
+	data, err := marshalJSON(state)
+	if err != nil {
+		return fmt.Errorf("marshal state: %w", err)
 	}
-	var state State
-	if err := json.Unmarshal(entry.Value(), &state); err != nil {
-		return false, nil
+	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname, state.Path), data); err != nil {
+		return fmt.Errorf("update state: %w", err)
 	}
 
+	return nil
+}
+
+// restore puts back before as the record of path, after a write of the file
+// that failed with cause. The answer is cause, and a record that could not
+// be put back.
+func (d *debian) restore(
+	ctx context.Context,
+	path string,
+	before []byte,
+	cause error,
+) error {
+	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname, path), before); err != nil {
+		return errors.Join(cause, fmt.Errorf("put back the record of %s: %w", path, err))
+	}
+
+	return cause
+}
+
+// unapplied is state with Unapplied in its metadata.
+func unapplied(
+	state State,
+) State {
+	metadata := maps.Clone(state.Metadata)
+	if metadata == nil {
+		metadata = map[string]string{}
+	}
+	metadata[Unapplied] = "true"
+	state.Metadata = metadata
+
+	return state
+}
+
+// prior is the record of a path before a write: raw is nil when the path
+// has none, and state is the record when it can be read.
+type prior struct {
+	raw      []byte
+	state    State
+	readable bool
+}
+
+// decode is the prior record that entry holds; entry is nil for none.
+func decode(
+	entry jetstream.KeyValueEntry,
+) prior {
+	if entry == nil {
+		return prior{}
+	}
+	p := prior{raw: entry.Value()}
+	p.readable = json.Unmarshal(p.raw, &p.state) == nil
+
+	return p
+}
+
+// unmanaged reports whether p is no record, or an undeployed one. A record
+// that cannot be read is managed: Read reports it, and a write does not
+// replace it.
+func (p prior) unmanaged() bool {
+	return p.raw == nil || (p.readable && p.state.UndeployedAt != "")
+}
+
+// stale reports whether osapi deployed the path with a record, p, that does
+// not describe f: other metadata, such as a cron entry whose schedule
+// changed and whose file did not, or another object, such as a template
+// whose object changed and renders the same file. The write then changes
+// the record, so that a read gives the new metadata and the stale check the
+// new object. A path with no record, an undeployed one or one that cannot
+// be read is not stale; Read reports a record that cannot be read.
+func (p prior) stale(
+	f File,
+) bool {
+	if !p.readable || p.state.UndeployedAt != "" {
+		return false
+	}
 	objectSHA := f.ObjectSHA256
 	if f.Secret {
 		objectSHA = ""
 	}
 
-	return state.UndeployedAt == "" && (!maps.Equal(state.Metadata, f.Metadata) ||
-		state.ObjectName != f.Object || state.ContentType != f.ContentType ||
-		state.ObjectSHA256 != objectSHA), nil
+	return !maps.Equal(p.state.Metadata, f.Metadata) ||
+		p.state.ObjectName != f.Object || p.state.ContentType != f.ContentType ||
+		p.state.ObjectSHA256 != objectSHA
 }
 
 // record is the stored entry of path, or nil when the store has no record of
@@ -235,7 +328,7 @@ func (d *debian) Remove(
 			Removal: true, JobID: j.ID, RescueAt: j.RescueAt().Format(time.RFC3339),
 		}
 	} else {
-		state.UndeployedAt = time.Now().UTC().Format(time.RFC3339)
+		state.UndeployedAt = d.now().UTC().Format(time.RFC3339)
 	}
 	data, err := marshalJSON(state)
 	if err != nil {
@@ -287,34 +380,30 @@ func (d *debian) Read(
 // version stays as the record had it, and next holds the new content as
 // pending. A file with no record is not managed until the controller
 // confirms it.
-func (d *debian) pendingWrite(
-	ctx context.Context,
+func pendingWrite(
 	next State,
+	p prior,
 	j *rescue.Job,
-) (State, error) {
+) State {
 	ps := &PendingState{
 		SHA256:   next.SHA256,
 		Metadata: next.Metadata,
 		JobID:    j.ID,
 		RescueAt: j.RescueAt().Format(time.RFC3339),
 	}
-	entry, err := d.record(ctx, next.Path)
-	if err != nil {
-		return State{}, err
-	}
-	var prev State
-	if entry == nil || json.Unmarshal(entry.Value(), &prev) != nil {
+	if !p.readable {
 		next.SHA256 = ""
 		next.ObjectSHA256 = ""
 		next.Metadata = nil
 		next.UndeployedAt = next.DeployedAt
 		next.Pending = ps
 
-		return next, nil
+		return next
 	}
+	prev := p.state
 	prev.Pending = ps
 
-	return prev, nil
+	return prev
 }
 
 func checksum(
