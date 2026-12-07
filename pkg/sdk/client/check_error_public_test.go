@@ -166,10 +166,8 @@ func (suite *CheckErrorPublicTestSuite) TestCheckError() {
 			tc.validateFunc(err)
 		})
 	}
-}
 
-func (suite *CheckErrorPublicTestSuite) TestCheckErrorMessages() {
-	tests := []struct {
+	messagesTests := []struct {
 		name         string
 		statusCode   int
 		body         *client.ErrorResponse
@@ -206,7 +204,7 @@ func (suite *CheckErrorPublicTestSuite) TestCheckErrorMessages() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range messagesTests {
 		suite.Run(tc.name, func() {
 			err := client.ExportCheckError(tc.statusCode, tc.body)
 			tc.validateFunc(err)

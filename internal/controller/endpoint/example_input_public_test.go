@@ -205,10 +205,8 @@ func (s *ExampleInputPublicTestSuite) TestExamples() {
 			s.Equal(tc.want, got)
 		})
 	}
-}
 
-func (s *ExampleInputPublicTestSuite) TestExamplesErrors() {
-	tests := []struct {
+	errorsTests := []struct {
 		name    string
 		flags   string
 		wantErr string
@@ -275,7 +273,7 @@ func (s *ExampleInputPublicTestSuite) TestExamplesErrors() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range errorsTests {
 		s.Run(tc.name, func() {
 			_, err := s.examples(endpoint.Put[specExampleBad, Node]("update").Example(tc.flags))
 

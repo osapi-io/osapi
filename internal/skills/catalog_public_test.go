@@ -62,7 +62,7 @@ func (s *CatalogPublicTestSuite) TestCatalog() {
 	tests := []struct {
 		name      string
 		installed fstest.MapFS
-		dev       fstest.MapFS
+		dev       fs.FS
 		want      []skills.Skill
 		wantErr   string
 	}{
@@ -95,11 +95,17 @@ func (s *CatalogPublicTestSuite) TestCatalog() {
 			}},
 			wantErr: `skill "bad": front matter`,
 		},
+		{
+			name:    "when the skills cannot be listed returns an error",
+			dev:     unreadable{},
+			wantErr: "list skills",
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			installed, dev := s.installed, s.dev
+			installed := s.installed
+			var dev fs.FS = s.dev
 			if tt.installed != nil {
 				installed = tt.installed
 			}
@@ -121,13 +127,6 @@ func (s *CatalogPublicTestSuite) TestCatalog() {
 			}
 		})
 	}
-}
-
-func (s *CatalogPublicTestSuite) TestCatalogUnreadable() {
-	_, err := skills.Catalog(s.installed, unreadable{})
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "list skills")
 }
 
 func (s *CatalogPublicTestSuite) TestRead() {

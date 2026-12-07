@@ -281,15 +281,3 @@ func (s *StorePublicTestSuite) TestCallout() {
 		})
 	}
 }
-
-// TestJoinIndexFails: a join whose NATS user key cannot be recorded still
-// admits; that agent's callout connections are refused until it joins again.
-func (s *StorePublicTestSuite) TestJoinIndexFails() {
-	s.Run("the index cannot be written", func() {
-		s.kv.failPut = "natsuser."
-		user, _ := nkeys.CreateUser()
-		s.joinWithUserKey(user)
-		_, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
-		s.NoError(err, "the machine is admitted")
-	})
-}

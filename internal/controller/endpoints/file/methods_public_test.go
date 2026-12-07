@@ -248,13 +248,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	}
 }
 
-func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
+func (s *MethodsPublicTestSuite) TestUpload() {
 	exists := &jetstream.ObjectInfo{Digest: digest(content)}
 	other := &jetstream.ObjectInfo{Digest: "SHA-256=old"}
 
 	tests := []struct {
 		name     string
-		update   bool
 		fileName string
 		setup    func()
 		wantErr  error
@@ -312,9 +311,41 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 			},
 			wantErr: errBoom,
 		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			got, err := file.Upload(context.Background(), s.deps(),
+				file.UploadInput{Name: tc.fileName, File: content, ContentType: "raw"})
+
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			s.Equal(tc.wantCode, answered(err))
+			s.Equal(tc.changed, got.Changed)
+			s.Equal(types.ContentRaw, got.ContentType)
+			s.Equal(hexOf(content), got.Sha256)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestUpdate() {
+	exists := &jetstream.ObjectInfo{Digest: digest(content)}
+	other := &jetstream.ObjectInfo{Digest: "SHA-256=old"}
+
+	tests := []struct {
+		name     string
+		fileName string
+		setup    func()
+		wantErr  error
+		wantCode int
+		changed  bool
+	}{
 		{
 			name:     "when the store cannot be read, the update is a 500 and writes nothing",
-			update:   true,
 			fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(nil, errBoom)
@@ -323,7 +354,6 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 		},
 		{
 			name:     "when an update names a file that is not there, it is ErrNotFound and writes nothing",
-			update:   true,
 			fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().
@@ -334,7 +364,6 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 		},
 		{
 			name:     "when the store has no info and no error, the update is ErrNotFound",
-			update:   true,
 			fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(nil, nil)
@@ -343,7 +372,6 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 		},
 		{
 			name:     "when an update has other content, it is replaced",
-			update:   true,
 			fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(other, nil)
@@ -355,7 +383,6 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 		},
 		{
 			name:     "when an update has the same content, nothing is written",
-			update:   true,
 			fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(exists, nil)
@@ -363,13 +390,12 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 		},
 		{
 			name:     "when an update names an osapi file, it is ErrProtected",
-			update:   true,
 			fileName: "osapi/x",
 			setup:    func() {},
 			wantErr:  file.ErrProtected,
 		},
 		{
-			name: "when the store fails, the update is a 500", update: true, fileName: "nginx.conf",
+			name: "when the store fails, the update is a 500", fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(other, nil)
 				s.objects.EXPECT().
@@ -382,15 +408,10 @@ func (s *MethodsPublicTestSuite) TestUploadAndUpdate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			var got file.UploadResponse
-			var err error
-			if tc.update {
-				got, err = file.Update(context.Background(), s.deps(),
-					file.UpdateInput{Name: tc.fileName, File: content})
-			} else {
-				got, err = file.Upload(context.Background(), s.deps(),
-					file.UploadInput{Name: tc.fileName, File: content, ContentType: "raw"})
-			}
+
+			got, err := file.Update(context.Background(), s.deps(),
+				file.UpdateInput{Name: tc.fileName, File: content})
+
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
 

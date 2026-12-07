@@ -337,81 +337,12 @@ func (s *ServerPublicTestSuite) TestServe() {
 			s.Equal(tc.wantLoc, rec.Header().Get("Location"))
 		})
 	}
-}
 
-// badPattern is an input whose pattern does not compile.
-type badPattern struct {
-	ID string `pattern:"(x"`
-}
-
-type loginInput struct {
-	Hostname string                  `json:"-"`
-	Password secret.Value            `json:"password"        validate:"required,no_linebreak"`
-	Env      map[string]secret.Value `json:"env,omitempty"`
-	Extra    any                     `json:"extra,omitempty"`
-}
-
-// fakeVault is a vault of keys, with an error for each Get when err is
-// set.
-type fakeVault struct {
-	name string
-	keys map[string]string
-	err  error
-}
-
-func (v fakeVault) Name() string { return v.name }
-
-func (v fakeVault) Get(
-	_ context.Context,
-	key string,
-) ([]byte, vault.Meta, error) {
-	if v.err != nil {
-		return nil, vault.Meta{}, v.err
-	}
-	value, ok := v.keys[key]
-	if !ok {
-		return nil, vault.Meta{}, vault.ErrNotFound
-	}
-
-	return []byte(value), vault.Meta{Key: key, Version: 1}, nil
-}
-
-func (fakeVault) Put(context.Context, string, []byte) (vault.Meta, error) {
-	return vault.Meta{}, nil
-}
-
-func (fakeVault) Delete(context.Context, string) error { return nil }
-
-func (fakeVault) Meta(context.Context, string) (vault.Meta, error) { return vault.Meta{}, nil }
-
-func (fakeVault) List(context.Context) ([]vault.Meta, error) { return nil, nil }
-
-// fakeVaults are vaults by name, each with its spec.
-type fakeVaults map[string]struct {
-	spec  vault.Spec
-	vault fakeVault
-}
-
-func (f fakeVaults) Get(
-	name string,
-) (vault.Vault, bool) {
-	v, ok := f[name]
-
-	return v.vault, ok
-}
-
-func (f fakeVaults) Spec(
-	name string,
-) (vault.Spec, bool) {
-	v, ok := f[name]
-
-	return v.spec, ok
-}
-
-// TestServeResolvesAReference: the route resolves each reference from its
-// vault, after the limits of use, and gives the handler the value. Each
-// refusal names the reference, never a value.
-func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
+	// The route resolves each reference from its
+	// vault, after the limits of use, and gives the handler the value. Each
+	// refusal names the reference, never a value.
+	// A secret reference in the input of a method is resolved before the
+	// handler runs.
 	g := endpoint.Define("login", "Logins",
 		endpoint.Uses[deps](),
 		endpoint.Post[loginInput, thing]("make").Public().
@@ -439,7 +370,7 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 		},
 	}
 	user := token("login:write", "secret:use")
-	tests := []struct {
+	references := []struct {
 		name     string
 		vaults   server.Vaults
 		host     string
@@ -598,7 +529,7 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range references {
 		s.Run(tc.name, func() {
 			given := []any{deps{}}
 			if tc.vaults != nil {
@@ -643,6 +574,75 @@ func (s *ServerPublicTestSuite) TestServeResolvesAReference() {
 			s.Equal(tc.wantGot, got)
 		})
 	}
+}
+
+// badPattern is an input whose pattern does not compile.
+type badPattern struct {
+	ID string `pattern:"(x"`
+}
+
+type loginInput struct {
+	Hostname string                  `json:"-"`
+	Password secret.Value            `json:"password"        validate:"required,no_linebreak"`
+	Env      map[string]secret.Value `json:"env,omitempty"`
+	Extra    any                     `json:"extra,omitempty"`
+}
+
+// fakeVault is a vault of keys, with an error for each Get when err is
+// set.
+type fakeVault struct {
+	name string
+	keys map[string]string
+	err  error
+}
+
+func (v fakeVault) Name() string { return v.name }
+
+func (v fakeVault) Get(
+	_ context.Context,
+	key string,
+) ([]byte, vault.Meta, error) {
+	if v.err != nil {
+		return nil, vault.Meta{}, v.err
+	}
+	value, ok := v.keys[key]
+	if !ok {
+		return nil, vault.Meta{}, vault.ErrNotFound
+	}
+
+	return []byte(value), vault.Meta{Key: key, Version: 1}, nil
+}
+
+func (fakeVault) Put(context.Context, string, []byte) (vault.Meta, error) {
+	return vault.Meta{}, nil
+}
+
+func (fakeVault) Delete(context.Context, string) error { return nil }
+
+func (fakeVault) Meta(context.Context, string) (vault.Meta, error) { return vault.Meta{}, nil }
+
+func (fakeVault) List(context.Context) ([]vault.Meta, error) { return nil, nil }
+
+// fakeVaults are vaults by name, each with its spec.
+type fakeVaults map[string]struct {
+	spec  vault.Spec
+	vault fakeVault
+}
+
+func (f fakeVaults) Get(
+	name string,
+) (vault.Vault, bool) {
+	v, ok := f[name]
+
+	return v.vault, ok
+}
+
+func (f fakeVaults) Spec(
+	name string,
+) (vault.Spec, bool) {
+	v, ok := f[name]
+
+	return v.spec, ok
 }
 
 func (s *ServerPublicTestSuite) TestRefusal() {

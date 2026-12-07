@@ -483,8 +483,10 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 
 func (s *KeyRotationPublicTestSuite) TestStatus() {
 	tests := []struct {
-		name         string
-		setup        func()
+		name  string
+		setup func()
+		// noRegistry gives the rotation no registry, as the CLI's has.
+		noRegistry   bool
 		wantErr      string
 		validateFunc func(keyrotation.Status)
 	}{
@@ -558,13 +560,29 @@ func (s *KeyRotationPublicTestSuite) TestStatus() {
 			},
 			wantErr: "read when the agents last reported: down",
 		},
+		{
+			name:       "with no registry, as a rotation of the CLI has, it lists no agents",
+			noRegistry: true,
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.rotating(s.next().PublicKey()), 2), nil)
+			},
+			validateFunc: func(st keyrotation.Status) {
+				s.Equal(s.next().Fingerprint(), st.Next)
+				s.Nil(st.Agents)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			tc.setup()
-			st, err := s.rotation().Status(context.Background())
+			r := s.rotation()
+			if tc.noRegistry {
+				r = keyrotation.New(keyrotation.Config{KV: s.kv, Bucket: bucket, Keys: s.keys})
+			}
+			st, err := r.Status(context.Background())
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -574,19 +592,6 @@ func (s *KeyRotationPublicTestSuite) TestStatus() {
 			tc.validateFunc(st)
 		})
 	}
-}
-
-func (s *KeyRotationPublicTestSuite) TestStatusWithNoAgents() {
-	s.Run("a rotation of the CLI, with no registry, lists no agents", func() {
-		next := s.next()
-		s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
-			Return(s.entry(s.rotating(next.PublicKey()), 2), nil)
-		r := keyrotation.New(keyrotation.Config{KV: s.kv, Bucket: bucket, Keys: s.keys})
-		st, err := r.Status(context.Background())
-		s.Require().NoError(err)
-		s.Equal(next.Fingerprint(), st.Next)
-		s.Nil(st.Agents)
-	})
 }
 
 func (s *KeyRotationPublicTestSuite) TestStep() {

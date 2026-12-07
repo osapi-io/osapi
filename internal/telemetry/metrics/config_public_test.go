@@ -46,44 +46,6 @@ type ConfigPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestFromConfigNoCertificate: a metrics server whose self-signed
-// certificate cannot be made does not start, and does not fall back to plain
-// HTTP.
-func (s *ConfigPublicTestSuite) TestFromConfigNoCertificate() {
-	blocked := filepath.Join(s.T().TempDir(), "file")
-	s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-	got, err := metrics.FromConfig(config.MetricsServer{
-		Enabled: true, Host: "127.0.0.1", TLS: config.ServerTLS{Enabled: true},
-	}, filepath.Join(blocked, "pki"), "nats.server.key_dir", "metrics",
-		slog.New(slog.DiscardHandler))
-	s.Nil(got, "no fall back to plain HTTP")
-	s.ErrorContains(err, "set nats.server.key_dir to a directory",
-		"the error names the config key of the key directory")
-
-	got, err = metrics.FromConfig(config.MetricsServer{
-		Enabled: true, Host: "127.0.0.1",
-		TLS: config.ServerTLS{Enabled: true, CertFile: "/no/such.crt", KeyFile: "/no/such.key"},
-	}, "", "nats.server.key_dir", "metrics", slog.New(slog.DiscardHandler))
-	s.Nil(got, "a certificate that does not load does not start it")
-	s.ErrorContains(err, "metrics server: tls")
-}
-
-// TestFromConfigNoExporter: a metrics server whose exporter cannot be made
-// is the error, not a process with no metrics.
-func (s *ConfigPublicTestSuite) TestFromConfigNoExporter() {
-	metrics.SetPrometheusNewFn(func(
-		_ ...prometheusExporter.Option,
-	) (*prometheusExporter.Exporter, error) {
-		return nil, errors.New("exporter error")
-	})
-	defer metrics.ResetPrometheusNewFn()
-
-	got, err := metrics.FromConfig(config.MetricsServer{Enabled: true, Host: "127.0.0.1"},
-		s.T().TempDir(), "agent.pki.key_dir", "metrics", slog.New(slog.DiscardHandler))
-	s.Nil(got)
-	s.ErrorContains(err, "exporter error")
-}
-
 func (s *ConfigPublicTestSuite) TestFromConfig() {
 	tests := []struct {
 		name         string
@@ -149,6 +111,45 @@ func (s *ConfigPublicTestSuite) TestFromConfig() {
 			)
 		})
 	}
+
+	// A metrics server whose self-signed
+	// certificate cannot be made does not start, and does not fall back to plain
+	// HTTP.
+	blocked := filepath.Join(s.T().TempDir(), "file")
+	s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
+	got, err := metrics.FromConfig(config.MetricsServer{
+		Enabled: true, Host: "127.0.0.1", TLS: config.ServerTLS{Enabled: true},
+	}, filepath.Join(blocked, "pki"), "nats.server.key_dir", "metrics",
+		slog.New(slog.DiscardHandler))
+	s.Nil(got, "no fall back to plain HTTP")
+	s.ErrorContains(err, "set nats.server.key_dir to a directory",
+		"the error names the config key of the key directory")
+
+	got, err = metrics.FromConfig(config.MetricsServer{
+		Enabled: true, Host: "127.0.0.1",
+		TLS: config.ServerTLS{Enabled: true, CertFile: "/no/such.crt", KeyFile: "/no/such.key"},
+	}, "", "nats.server.key_dir", "metrics", slog.New(slog.DiscardHandler))
+	s.Nil(got, "a certificate that does not load does not start it")
+	s.ErrorContains(err, "metrics server: tls")
+
+	// A metrics server whose exporter cannot be made
+	// is the error, not a process with no metrics.
+	metrics.SetPrometheusNewFn(func(
+		_ ...prometheusExporter.Option,
+	) (*prometheusExporter.Exporter, error) {
+		return nil, errors.New("exporter error")
+	})
+	defer metrics.ResetPrometheusNewFn()
+
+	noExporterGot, noExporterErr := metrics.FromConfig(
+		config.MetricsServer{Enabled: true, Host: "127.0.0.1"},
+		s.T().TempDir(),
+		"agent.pki.key_dir",
+		"metrics",
+		slog.New(slog.DiscardHandler),
+	)
+	s.Nil(noExporterGot)
+	s.ErrorContains(noExporterErr, "exporter error")
 }
 
 func TestConfigPublicTestSuite(

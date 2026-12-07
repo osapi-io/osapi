@@ -95,10 +95,13 @@ func (s *WatcherPublicTestSuite) TearDownSubTest() {
 
 func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 	tests := []struct {
-		name         string
-		setupMock    func()
-		msg          *nats.Msg
-		validateFunc func()
+		name      string
+		setupMock func()
+		msg       *nats.Msg
+		// autoAdmit serves the request with a watcher that has
+		// auto_admit on.
+		autoAdmit    bool
+		validateFunc func(entries []audit.Entry)
 	}{
 		{
 			name: "stores pending agent in KV",
@@ -241,33 +244,9 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 			},
 			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.setupMock()
-			admission.ExportHandleEnrollmentRequest(s.ctx, s.watcher, tc.msg)
-		})
-	}
-}
-
-func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequestAutoAdmit() {
-	autoWatcher := admission.NewWatcher(
-		slog.Default(),
-		s.mockNC,
-		s.mockKV, "enrollment",
-		s.mockPKI,
-		true,
-		"osapi",
-	)
-
-	tests := []struct {
-		name      string
-		setupMock func()
-		msg       *nats.Msg
-	}{
 		{
-			name: "auto-admits on successful store",
+			autoAdmit: true,
+			name:      "when auto_admit is on it admits a stored request",
 			setupMock: func() {
 				pendingData := s.makePendingJSON("machine-001", "web-01", "SHA256:abc123")
 
@@ -324,11 +303,22 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequestAutoAdmit() {
 					Return(uint64(1), nil)
 			},
 			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
+			validateFunc: func(entries []audit.Entry) {
+				// The request and the admission are audited.
+				s.Require().Len(entries, 2)
+				s.Equal(audit.ActorAgent, entries[0].Actor)
+				s.Equal("agent.enroll.request", entries[0].Action)
+				e := entries[1]
+				s.Equal(audit.ActorSystem, e.Actor)
+				s.Equal("auto_admit", e.User)
+				s.Equal("agent.admit", e.Action)
+				s.Equal("machine-001", e.Target)
+			},
 		},
 		{
 			// A request carries no proof that it comes from the machine, so
 			// auto_admit does not let it replace an admitted key.
-			name: "auto_admit does not admit a different key for an admitted machine",
+			name: "when auto_admit is on it does not admit a different key for an admitted machine",
 			setupMock: func() {
 				other := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 				other.EXPECT().Value().Return(func() []byte {
@@ -358,7 +348,8 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequestAutoAdmit() {
 			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
 		},
 		{
-			name: "logs warning when auto-admit fails",
+			autoAdmit: true,
+			name:      "when auto_admit is on and the admission fails it logs a warning",
 			setupMock: func() {
 				// The machine is not admitted with a different key.
 				s.mockKV.EXPECT().
@@ -385,18 +376,24 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequestAutoAdmit() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setupMock()
+			w := s.watcher
+			if tc.autoAdmit {
+				w = admission.NewWatcher(
+					slog.Default(),
+					s.mockNC,
+					s.mockKV, "enrollment",
+					s.mockPKI,
+					true,
+					"osapi",
+				)
+			}
 			log := &joinLog{}
-			autoWatcher.SetAudit(log)
-			admission.ExportHandleEnrollmentRequest(s.ctx, autoWatcher, tc.msg)
-			if tc.name == "auto-admits on successful store" {
-				s.Require().Len(log.entries, 2, "the request and the admission are audited")
-				s.Equal(audit.ActorAgent, log.entries[0].Actor)
-				s.Equal("agent.enroll.request", log.entries[0].Action)
-				e := log.entries[1]
-				s.Equal(audit.ActorSystem, e.Actor)
-				s.Equal("auto_admit", e.User)
-				s.Equal("agent.admit", e.Action)
-				s.Equal("machine-001", e.Target)
+			w.SetAudit(log)
+
+			admission.ExportHandleEnrollmentRequest(s.ctx, w, tc.msg)
+
+			if tc.validateFunc != nil {
+				tc.validateFunc(log.entries)
 			}
 		})
 	}

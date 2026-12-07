@@ -568,19 +568,134 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			}
 		})
 	}
-}
 
-// TestValidTargetUsesRequestContext checks that valid_target lists the
-// agents with the request's context, so the lookup is in the request's
-// trace and a cancelled request stops it. Before #868 it used
-// context.Background(), and the lister saw none of the request's values.
-func (s *TargetPublicTestSuite) TestValidTargetUsesRequestContext() {
+	// Covers the other two routing inputs: a hostname and
+	// a label are both refused when the registration behind them is unverified.
+	enforcingTests := []struct {
+		name         string
+		agents       []validation.AgentTarget
+		target       string
+		validateFunc func(bool)
+	}{
+		{
+			name: "a verified hostname is a valid target",
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01", Verified: true},
+			},
+			target:       "web-01",
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+		{
+			name: "an unverified hostname is not a valid target",
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01", Verified: false},
+			},
+			target:       "web-01",
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "an unverified label is not a valid target",
+			agents: []validation.AgentTarget{
+				{
+					MachineID: "m1",
+					Hostname:  "web-01",
+					Labels:    map[string]string{"group": "web"},
+					Verified:  false,
+				},
+			},
+			target:       "group:web",
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "a verified label is a valid target",
+			agents: []validation.AgentTarget{
+				{
+					MachineID: "m1",
+					Hostname:  "web-01",
+					Labels:    map[string]string{"group": "web"},
+					Verified:  true,
+				},
+			},
+			target:       "group:web",
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+	}
+
+	for _, tt := range enforcingTests {
+		s.Run(tt.name, func() {
+			agents := tt.agents
+			validation.RegisterTargetValidator(
+				func(_ context.Context) ([]validation.AgentTarget, error) {
+					return agents, nil
+				},
+			)
+			validation.SetEnforceVerifiedRegistrations(true)
+			defer validation.SetEnforceVerifiedRegistrations(false)
+
+			_, ok := validation.Struct(context.Background(), targetInput{Target: tt.target})
+			tt.validateFunc(ok)
+		})
+	}
+
+	validation.RegisterTargetValidator(
+		func(_ context.Context) ([]validation.AgentTarget, error) {
+			return []validation.AgentTarget{
+				{MachineID: "abc123-def456", Hostname: "web-01"},
+			}, nil
+		},
+	)
+
+	// Machine ID should pass validation
+	_, ok := validation.Struct(context.Background(), targetInput{Target: "abc123-def456"})
+	s.True(ok)
+
+	// A host that registered, or took a new
+	// name, after the cache was filled is found, because a miss in the cache
+	// reads the registry again. A registry that fails on that read refuses.
+	readsAgainOnAMissTests := []struct {
+		name   string
+		second error
+		want   bool
+	}{
+		{name: "a renamed host is found", want: true},
+		{name: "a registry that fails refuses", second: errors.New("nats down"), want: false},
+	}
+
+	for _, tt := range readsAgainOnAMissTests {
+		s.Run(tt.name, func() {
+			calls := 0
+			validation.RegisterTargetValidator(
+				func(_ context.Context) ([]validation.AgentTarget, error) {
+					calls++
+					if calls == 1 {
+						return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
+					}
+					if tt.second != nil {
+						return nil, tt.second
+					}
+
+					return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-02"}}, nil
+				},
+			)
+
+			_, ok := validation.Struct(context.Background(), targetInput{Target: "web-01"})
+			s.True(ok, "fills the cache")
+			_, ok = validation.Struct(context.Background(), targetInput{Target: "web-02"})
+			s.Equal(tt.want, ok)
+			s.Equal(2, calls)
+		})
+	}
+
+	// Checks that valid_target lists the
+	// agents with the request's context, so the lookup is in the request's
+	// trace and a cancelled request stops it. Before #868 it used
+	// context.Background(), and the lister saw none of the request's values.
 	type key struct{}
 	type in struct {
 		Target string `validate:"valid_target"`
 	}
 
-	tests := []struct {
+	usesRequestContextTests := []struct {
 		name string
 		call func(ctx context.Context) bool
 	}{
@@ -599,7 +714,7 @@ func (s *TargetPublicTestSuite) TestValidTargetUsesRequestContext() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range usesRequestContextTests {
 		s.Run(tc.name, func() {
 			var got any
 			validation.RegisterTargetValidator(
@@ -801,66 +916,11 @@ func (s *TargetPublicTestSuite) TestResolveTarget() {
 			tt.validateFunc(got)
 		})
 	}
-}
 
-func (s *TargetPublicTestSuite) TestValidTargetMatchesMachineID() {
-	validation.RegisterTargetValidator(
-		func(_ context.Context) ([]validation.AgentTarget, error) {
-			return []validation.AgentTarget{
-				{MachineID: "abc123-def456", Hostname: "web-01"},
-			}, nil
-		},
-	)
-
-	// Machine ID should pass validation
-	_, ok := validation.Struct(context.Background(), targetInput{Target: "abc123-def456"})
-	s.True(ok)
-}
-
-// TestValidTargetReadsAgainOnAMiss: a host that registered, or took a new
-// name, after the cache was filled is found, because a miss in the cache
-// reads the registry again. A registry that fails on that read refuses.
-func (s *TargetPublicTestSuite) TestValidTargetReadsAgainOnAMiss() {
-	tests := []struct {
-		name   string
-		second error
-		want   bool
-	}{
-		{name: "a renamed host is found", want: true},
-		{name: "a registry that fails refuses", second: errors.New("nats down"), want: false},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			calls := 0
-			validation.RegisterTargetValidator(
-				func(_ context.Context) ([]validation.AgentTarget, error) {
-					calls++
-					if calls == 1 {
-						return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
-					}
-					if tt.second != nil {
-						return nil, tt.second
-					}
-
-					return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-02"}}, nil
-				},
-			)
-
-			_, ok := validation.Struct(context.Background(), targetInput{Target: "web-01"})
-			s.True(ok, "fills the cache")
-			_, ok = validation.Struct(context.Background(), targetInput{Target: "web-02"})
-			s.Equal(tt.want, ok)
-			s.Equal(2, calls)
-		})
-	}
-}
-
-// TestResolveTargetEnforcing covers what changes once the controller verifies
-// registrations: an unverified one stops deciding where work goes, and a
-// contested hostname resolves the same way every time.
-func (s *TargetPublicTestSuite) TestResolveTargetEnforcing() {
-	tests := []struct {
+	// Covers what changes once the controller verifies
+	// registrations: an unverified one stops deciding where work goes, and a
+	// contested hostname resolves the same way every time.
+	enforcingTests := []struct {
 		name         string
 		enforce      bool
 		agents       []validation.AgentTarget
@@ -921,7 +981,7 @@ func (s *TargetPublicTestSuite) TestResolveTargetEnforcing() {
 		},
 	}
 
-	for _, tt := range tests {
+	for _, tt := range enforcingTests {
 		s.Run(tt.name, func() {
 			agents := tt.agents
 			validation.RegisterTargetValidator(
@@ -933,76 +993,6 @@ func (s *TargetPublicTestSuite) TestResolveTargetEnforcing() {
 			defer validation.SetEnforceVerifiedRegistrations(false)
 
 			tt.validateFunc(validation.ResolveTarget(context.Background(), tt.target))
-		})
-	}
-}
-
-// TestValidTargetEnforcing covers the other two routing inputs: a hostname and
-// a label are both refused when the registration behind them is unverified.
-func (s *TargetPublicTestSuite) TestValidTargetEnforcing() {
-	tests := []struct {
-		name         string
-		agents       []validation.AgentTarget
-		target       string
-		validateFunc func(bool)
-	}{
-		{
-			name: "a verified hostname is a valid target",
-			agents: []validation.AgentTarget{
-				{MachineID: "m1", Hostname: "web-01", Verified: true},
-			},
-			target:       "web-01",
-			validateFunc: func(ok bool) { s.True(ok) },
-		},
-		{
-			name: "an unverified hostname is not a valid target",
-			agents: []validation.AgentTarget{
-				{MachineID: "m1", Hostname: "web-01", Verified: false},
-			},
-			target:       "web-01",
-			validateFunc: func(ok bool) { s.False(ok) },
-		},
-		{
-			name: "an unverified label is not a valid target",
-			agents: []validation.AgentTarget{
-				{
-					MachineID: "m1",
-					Hostname:  "web-01",
-					Labels:    map[string]string{"group": "web"},
-					Verified:  false,
-				},
-			},
-			target:       "group:web",
-			validateFunc: func(ok bool) { s.False(ok) },
-		},
-		{
-			name: "a verified label is a valid target",
-			agents: []validation.AgentTarget{
-				{
-					MachineID: "m1",
-					Hostname:  "web-01",
-					Labels:    map[string]string{"group": "web"},
-					Verified:  true,
-				},
-			},
-			target:       "group:web",
-			validateFunc: func(ok bool) { s.True(ok) },
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			agents := tt.agents
-			validation.RegisterTargetValidator(
-				func(_ context.Context) ([]validation.AgentTarget, error) {
-					return agents, nil
-				},
-			)
-			validation.SetEnforceVerifiedRegistrations(true)
-			defer validation.SetEnforceVerifiedRegistrations(false)
-
-			_, ok := validation.Struct(context.Background(), targetInput{Target: tt.target})
-			tt.validateFunc(ok)
 		})
 	}
 }

@@ -80,7 +80,7 @@ func (s *ScaffoldPublicTestSuite) checkout(
 // TestGolden compares each file the scaffold writes with its copy under
 // testdata/scaffold, so a change to the scaffold shows in the diff of the
 // files a person gets.
-func (s *ScaffoldPublicTestSuite) TestGolden() {
+func (s *ScaffoldPublicTestSuite) TestScaffold() {
 	tests := []struct {
 		name         string
 		year         int
@@ -153,10 +153,8 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 			tc.validateFunc(root, files)
 		})
 	}
-}
 
-func (s *ScaffoldPublicTestSuite) TestScaffoldErrors() {
-	tests := []struct {
+	errorsTests := []struct {
 		name    string
 		setup   func() string
 		gname   string
@@ -258,7 +256,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffoldErrors() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range errorsTests {
 		s.Run(tc.name, func() {
 			root := tc.setup()
 

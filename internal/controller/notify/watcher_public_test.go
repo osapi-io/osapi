@@ -737,27 +737,126 @@ func (s *WatcherPublicTestSuite) TestStart() {
 
 		return kv
 	}
+	// closed is a watch that has ended.
+	closed := func() chan jetstream.KeyValueEntry {
+		ch := make(chan jetstream.KeyValueEntry)
+		close(ch)
+
+		return ch
+	}
+	// again is a Registry whose first watch ends. With second, the next
+	// watch fails with it. The last watch sends one entry, and ends ctx
+	// when the watcher handles it.
+	again := func(
+		ctrl *gomock.Controller,
+		cancel context.CancelFunc,
+		second error,
+	) *notifymocks.MockRegistry {
+		entry := jobmocks.NewMockKeyValueEntry(ctrl)
+		entry.EXPECT().Key().DoAndReturn(func() string {
+			cancel()
+
+			return "unknown.host"
+		})
+		last := make(chan jetstream.KeyValueEntry, 1)
+		last <- entry
+
+		kv := notifymocks.NewMockRegistry(ctrl)
+		calls := []any{
+			kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+				Return((<-chan jetstream.KeyValueEntry)(closed()), nil),
+		}
+		if second != nil {
+			calls = append(calls, kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+				Return(nil, second))
+		}
+		calls = append(calls, kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+			Return((<-chan jetstream.KeyValueEntry)(last), nil))
+		gomock.InOrder(calls...)
+
+		return kv
+	}
 
 	tests := []struct {
-		name         string
-		setup        func(ctrl *gomock.Controller, ctx context.Context) *notifymocks.MockRegistry
+		name  string
+		setup func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry
+		// rewatch is how long the watcher waits to watch again.
+		rewatch      time.Duration
 		validateFunc func(err error)
 	}{
 		{
-			name: "returns error when the watch fails",
-			setup: func(ctrl *gomock.Controller, _ context.Context) *notifymocks.MockRegistry {
+			name: "when the watch fails it returns the error",
+			setup: func(ctrl *gomock.Controller, _ context.CancelFunc) *notifymocks.MockRegistry {
 				return watch(ctrl, nil, errors.New("watch failed"))
 			},
 			validateFunc: func(err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "watch failed")
+				s.ErrorContains(err, "watch failed")
 			},
 		},
 		{
-			name: "returns nil when context is cancelled",
-			setup: func(ctrl *gomock.Controller, _ context.Context) *notifymocks.MockRegistry {
+			name: "when ctx is cancelled it returns nil",
+			setup: func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry {
+				cancel()
+
 				return watch(ctrl, make(chan jetstream.KeyValueEntry, 1), nil)
 			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the watch ends it watches again",
+			setup: func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry {
+				return again(ctrl, cancel, nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a new watch fails it tries again",
+			setup: func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry {
+				return again(ctrl, cancel, errors.New("nats: no responders"))
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when ctx ends after a new watch failed it returns nil",
+			setup: func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry {
+				kv := notifymocks.NewMockRegistry(ctrl)
+				gomock.InOrder(
+					kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+						Return((<-chan jetstream.KeyValueEntry)(closed()), nil),
+					kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+						DoAndReturn(func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
+							cancel()
+
+							return nil, errors.New("nats: connection closed")
+						}),
+				)
+
+				return kv
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when ctx ends while it waits to watch again it returns nil",
+			setup: func(ctrl *gomock.Controller, cancel context.CancelFunc) *notifymocks.MockRegistry {
+				kv := notifymocks.NewMockRegistry(ctrl)
+				kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
+					DoAndReturn(func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
+						cancel()
+
+						return closed(), nil
+					})
+
+				return kv
+			},
+			rewatch: time.Hour,
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -767,34 +866,25 @@ func (s *WatcherPublicTestSuite) TestStart() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			ctrl := gomock.NewController(s.T())
-			defer ctrl.Finish()
-
 			s.capturedEvts = nil
 			notify.WatcherSetPrev(
 				s.watcher,
 				make(map[string]map[types.ConditionType]*notify.ExportConditionState),
 			)
-
 			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-
-			kv := tt.setup(ctrl, ctx)
-			notify.WatcherSetKV(s.watcher, kv, "registry")
-
-			// Cancel context immediately for cases that need context cancellation.
-			// For cases with closed channels, the channel close drives exit.
-			switch tt.name {
-			case "returns nil when context is cancelled":
-				cancel()
+			s.T().Cleanup(cancel)
+			notify.WatcherSetKV(s.watcher, tt.setup(ctrl, cancel), "registry")
+			rewatch := time.Millisecond
+			if tt.rewatch > 0 {
+				rewatch = tt.rewatch
 			}
+			notify.SetRewatchDelay(s.watcher, rewatch)
 
-			doneCh := make(chan error, 1)
-			go func() {
-				doneCh <- s.watcher.Start(ctx)
-			}()
+			done := make(chan error, 1)
+			go func() { done <- s.watcher.Start(ctx) }()
 
 			select {
-			case err := <-doneCh:
+			case err := <-done:
 				tt.validateFunc(err)
 			case <-time.After(2 * time.Second):
 				s.Fail("Start did not return within timeout")
@@ -807,107 +897,6 @@ func TestWatcherPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(WatcherPublicTestSuite))
-}
-
-func (s *WatcherPublicTestSuite) TestStartWatchesAgain() {
-	tests := []struct {
-		name string
-		// second is the error of the second watch; a third watch succeeds.
-		second  error
-		watches int
-	}{
-		{name: "when the watch ends, it watches again", watches: 2},
-		{
-			name:    "when a new watch fails, it tries again",
-			second:  errors.New("nats: no responders"),
-			watches: 3,
-		},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			ctrl := gomock.NewController(s.T())
-			defer ctrl.Finish()
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-
-			closed := make(chan jetstream.KeyValueEntry)
-			close(closed)
-			// The last watch sends one entry, and the test ends when the
-			// watcher handles it.
-			entry := jobmocks.NewMockKeyValueEntry(ctrl)
-			entry.EXPECT().Key().DoAndReturn(func() string {
-				cancel()
-
-				return "unknown.host"
-			})
-			last := make(chan jetstream.KeyValueEntry, 1)
-			last <- entry
-
-			kv := notifymocks.NewMockRegistry(ctrl)
-			calls := []any{
-				kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-					Return((<-chan jetstream.KeyValueEntry)(closed), nil),
-			}
-			if tt.second != nil {
-				calls = append(calls, kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-					Return(nil, tt.second))
-			}
-			calls = append(calls, kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-				Return((<-chan jetstream.KeyValueEntry)(last), nil))
-			gomock.InOrder(calls...)
-			s.Len(calls, tt.watches)
-
-			w := notify.NewWatcher(kv, "registry", s.mockNotifier, slog.Default(), 0)
-			notify.SetRewatchDelay(w, time.Millisecond)
-
-			done := make(chan error, 1)
-			go func() { done <- w.Start(ctx) }()
-			select {
-			case err := <-done:
-				s.NoError(err)
-			case <-time.After(2 * time.Second):
-				s.Fail("Start did not return within timeout")
-			}
-		})
-	}
-	s.Run("when ctx ends after a new watch failed, it returns nil", func() {
-		ctrl := gomock.NewController(s.T())
-		defer ctrl.Finish()
-		ctx, cancel := context.WithCancel(context.Background())
-		closed := make(chan jetstream.KeyValueEntry)
-		close(closed)
-		kv := notifymocks.NewMockRegistry(ctrl)
-		gomock.InOrder(
-			kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-				Return((<-chan jetstream.KeyValueEntry)(closed), nil),
-			kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-				DoAndReturn(func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
-					cancel()
-
-					return nil, errors.New("nats: connection closed")
-				}),
-		)
-		w := notify.NewWatcher(kv, "registry", s.mockNotifier, slog.Default(), 0)
-		notify.SetRewatchDelay(w, time.Millisecond)
-		s.NoError(w.Start(ctx))
-	})
-	s.Run("when ctx ends while it waits to watch again, it returns nil", func() {
-		ctrl := gomock.NewController(s.T())
-		defer ctrl.Finish()
-		ctx, cancel := context.WithCancel(context.Background())
-		closed := make(chan jetstream.KeyValueEntry)
-		close(closed)
-		kv := notifymocks.NewMockRegistry(ctrl)
-		kv.EXPECT().KVWatch(gomock.Any(), "registry", ">").
-			DoAndReturn(func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
-				cancel()
-
-				return closed, nil
-			})
-		w := notify.NewWatcher(kv, "registry", s.mockNotifier, slog.Default(), 0)
-		notify.SetRewatchDelay(w, time.Hour)
-		s.NoError(w.Start(ctx))
-	})
 }
 
 func (s *WatcherPublicTestSuite) TestUnreachable() {

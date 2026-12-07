@@ -160,6 +160,69 @@ func (s *PendingPublicTestSuite) TestConfirmPending() {
 			s.Equal(tc.want, got)
 		})
 	}
+
+	s.Run("when the same change comes twice during its confirm, it is confirmed once", func() {
+		release := make(chan struct{})
+		var calls int
+		var mu sync.Mutex
+		client.SetConfirmFn(func(context.Context, *client.Client, string, string) error {
+			mu.Lock()
+			calls++
+			mu.Unlock()
+			<-release
+
+			return nil
+		})
+		ch := make(chan jetstream.KeyValueEntry, 3)
+		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
+		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
+		// The watch reads the third after it handled the second.
+		seen := make(chan struct{})
+		last := jobmocks.NewMockKeyValueEntry(s.ctrl)
+		last.EXPECT().Value().DoAndReturn(func() []byte {
+			close(seen)
+
+			return []byte("not json")
+		})
+		ch <- last
+		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(ch, nil)
+		s.nc.EXPECT().
+			KVKeys(gomock.Any(), "jobs", gomock.Any()).
+			Return(nil, errors.New("down")).
+			AnyTimes()
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error)
+		go func() { done <- s.jobs.ConfirmPending(ctx) }()
+		<-seen
+		cancel()
+		close(release)
+		s.NoError(<-done)
+		mu.Lock()
+		defer mu.Unlock()
+		s.Equal(1, calls)
+	})
+
+	// A request that gets a pending result starts the confirm itself, and
+	// does not wait for the watch.
+	s.Run("when a request gets a pending result, it starts the confirm at once", func() {
+		got := make(chan string, 1)
+		client.SetConfirmFn(func(_ context.Context, _ *client.Client, machineID, job string) error {
+			got <- machineID + "/" + job
+
+			return nil
+		})
+		s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).Return(uint64(1), nil)
+		s.nc.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+		s.nc.EXPECT().KVKeys(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+		ch := make(chan jetstream.KeyValueEntry, 1)
+		ch <- s.entry("responses.x.web-1.1", pendingValue)
+		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).Return(ch, nil)
+		jobID, resp, err := s.jobs.Modify(context.Background(), "web-1", "behavior",
+			"behavior.interface.create", map[string]string{})
+		s.Require().NoError(err)
+		s.Equal("pending", string(resp.Status))
+		s.Equal("m-web-1/"+jobID, <-got)
+	})
 }
 
 // TestAudit is the audit entry and the span of the controller's own work: the
@@ -385,49 +448,6 @@ func (s *PendingPublicTestSuite) TestAudit() {
 // errNoLog marks a case whose controller keeps no audit log.
 var errNoLog = errors.New("no audit log")
 
-func (s *PendingPublicTestSuite) TestConfirmOnce() {
-	s.Run("when the same change comes twice during its confirm, it is confirmed once", func() {
-		release := make(chan struct{})
-		var calls int
-		var mu sync.Mutex
-		client.SetConfirmFn(func(context.Context, *client.Client, string, string) error {
-			mu.Lock()
-			calls++
-			mu.Unlock()
-			<-release
-
-			return nil
-		})
-		ch := make(chan jetstream.KeyValueEntry, 3)
-		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
-		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
-		// The watch reads the third after it handled the second.
-		seen := make(chan struct{})
-		last := jobmocks.NewMockKeyValueEntry(s.ctrl)
-		last.EXPECT().Value().DoAndReturn(func() []byte {
-			close(seen)
-
-			return []byte("not json")
-		})
-		ch <- last
-		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(ch, nil)
-		s.nc.EXPECT().
-			KVKeys(gomock.Any(), "jobs", gomock.Any()).
-			Return(nil, errors.New("down")).
-			AnyTimes()
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error)
-		go func() { done <- s.jobs.ConfirmPending(ctx) }()
-		<-seen
-		cancel()
-		close(release)
-		s.NoError(<-done)
-		mu.Lock()
-		defer mu.Unlock()
-		s.Equal(1, calls)
-	})
-}
-
 func (s *PendingPublicTestSuite) TestWatchFails() {
 	s.Run("when the responses cannot be watched, it is an error", func() {
 		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(nil, errors.New("down"))
@@ -456,28 +476,6 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 		s.Require().NoError(json.Unmarshal(stored, &envelope))
 		s.Contains(string(envelope.Payload), `"type":"pending.confirm"`,
 			"the agent reads the category from the type")
-	})
-}
-
-func (s *PendingPublicTestSuite) TestRequestStartsConfirm() {
-	s.Run("when a request gets a pending result, it starts the confirm at once", func() {
-		got := make(chan string, 1)
-		client.SetConfirmFn(func(_ context.Context, _ *client.Client, machineID, job string) error {
-			got <- machineID + "/" + job
-
-			return nil
-		})
-		s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).Return(uint64(1), nil)
-		s.nc.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		s.nc.EXPECT().KVKeys(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-		ch := make(chan jetstream.KeyValueEntry, 1)
-		ch <- s.entry("responses.x.web-1.1", pendingValue)
-		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).Return(ch, nil)
-		jobID, resp, err := s.jobs.Modify(context.Background(), "web-1", "behavior",
-			"behavior.interface.create", map[string]string{})
-		s.Require().NoError(err)
-		s.Equal("pending", string(resp.Status))
-		s.Equal("m-web-1/"+jobID, <-got)
 	})
 }
 

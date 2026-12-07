@@ -87,163 +87,180 @@ type BehaviorsPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestBehaviorsLeaveOutWhatTheStepSets: the form of a method has no field
-// that the method's .Before step sets.
-func (s *BehaviorsPublicTestSuite) TestBehaviorsLeaveOutWhatTheStepSets() {
-	type pwIn struct {
-		Password secret.Value `json:"password" doc:"The password"`
-		Hash     string       `json:"hash"     doc:"The hash"     before:"set"`
-	}
-	b := behavior.Define("acct", "Accounts", behavior.Node, behavior.API, behavior.Area("config"),
-		behavior.Write("update", func(context.Context, struct{}, pwIn) (struct{}, error) {
-			return struct{}{}, nil
-		}),
-	)
-	got := catalog.Behaviors([]*behavior.Behavior{b}, noRuns)
-	s.Require().Len(got, 1)
-	s.Require().Len(got[0].Methods[0].Fields, 1)
-	s.Equal("password", got[0].Methods[0].Fields[0].Name)
-}
-
 func (s *BehaviorsPublicTestSuite) TestBehaviors() {
-	inner := behavior.Define(
-		"inner",
-		"Inner items",
-		behavior.Node,
-		behavior.Internal,
-		behavior.Read("list", read),
-	)
-	b := behavior.Define(
-		"item",
-		"Items",
-		behavior.Node,
-		behavior.API,
-		behavior.Area("hardware"),
-		behavior.Requires(inner),
-		behavior.Platform[any, provider](behavior.PlatformDebian, build),
-		behavior.Platform[any, provider](behavior.PlatformSUSE, build),
-		behavior.Read("list", read).
-			Example("Lists the items", itemIn{Name: "a", Token: "s3cret"}, []row{{Name: "a"}}),
-		behavior.Write("update", write).Key("name").On(behavior.PlatformDebian),
-		behavior.Read("get", none),
-		behavior.Action("restart", write).Disrupts("It stops the item"),
-		behavior.Write("signal", write).PermitAs(types.VerbExecute),
-	)
-	child := behavior.Define("part", "Parts", behavior.Node, behavior.API, behavior.Of(b),
-		behavior.Read("list", read),
-	)
-	cliOnly := behavior.Define("tool", "A tool", behavior.Node, behavior.CLI,
-		behavior.Read("list", read),
-	)
-	runs := func(bh *behavior.Behavior) []behaviortest.ChainRun {
-		if bh != b {
-			return nil
+	s.Run("when a behavior is served it lists its methods, fields and chains", func() {
+		inner := behavior.Define(
+			"inner",
+			"Inner items",
+			behavior.Node,
+			behavior.Internal,
+			behavior.Read("list", read),
+		)
+		b := behavior.Define(
+			"item",
+			"Items",
+			behavior.Node,
+			behavior.API,
+			behavior.Area("hardware"),
+			behavior.Requires(inner),
+			behavior.Platform[any, provider](behavior.PlatformDebian, build),
+			behavior.Platform[any, provider](behavior.PlatformSUSE, build),
+			behavior.Read("list", read).
+				Example("Lists the items", itemIn{Name: "a", Token: "s3cret"}, []row{{Name: "a"}}),
+			behavior.Write("update", write).Key("name").On(behavior.PlatformDebian),
+			behavior.Read("get", none),
+			behavior.Action("restart", write).Disrupts("It stops the item"),
+			behavior.Write("signal", write).PermitAs(types.VerbExecute),
+		)
+		child := behavior.Define("part", "Parts", behavior.Node, behavior.API, behavior.Of(b),
+			behavior.Read("list", read),
+		)
+		cliOnly := behavior.Define("tool", "A tool", behavior.Node, behavior.CLI,
+			behavior.Read("list", read),
+		)
+		runs := func(bh *behavior.Behavior) []behaviortest.ChainRun {
+			if bh != b {
+				return nil
+			}
+			step := func(name, method string, steps ...*behavior.Step) *behavior.Step {
+				return &behavior.Step{Behavior: name, Method: method, Steps: steps}
+			}
+
+			return []behaviortest.ChainRun{
+				{Method: "update", Root: step("item", "update",
+					step("inner", "list"), step("inner", "list", step("deep", "get")))},
+				{Method: "update", Root: step("item", "update",
+					step("inner", "list", step("deep", "set")), step("other", "get"))},
+			}
 		}
-		step := func(name, method string, steps ...*behavior.Step) *behavior.Step {
-			return &behavior.Step{Behavior: name, Method: method, Steps: steps}
+
+		got := catalog.Behaviors([]*behavior.Behavior{b, inner, child, cliOnly}, runs)
+		s.Require().Len(got, 3, "a behavior that only the CLI has is not in the catalog")
+
+		item := got[0]
+		s.Equal("item", item.Name)
+		s.Equal("Item", item.Title)
+		s.Equal("hardware", item.Area)
+		s.Equal("Items", item.Doc)
+		s.False(item.Internal)
+		s.Empty(item.Parent)
+		s.Equal([]string{"debian", "suse"}, item.Platforms)
+		s.Equal([]string{"inner"}, item.Uses)
+		s.Equal([]string{}, item.UsedBy)
+		s.Equal("item → inner", item.Chain)
+		s.Require().Len(item.Methods, 5)
+
+		list := item.Methods[0]
+		s.Equal("list", list.Name)
+		s.Equal(types.KindRead, list.Kind)
+		s.Equal("GET", list.HTTPMethod)
+		s.Equal("/api/node/{hostname}/item", list.Path)
+		s.Equal(types.Permission("item:read"), list.Permission)
+		s.Equal([]string{"debian", "suse"}, list.Platforms)
+		s.Equal("itemIn { name*, mode, count, on, tags, labels, token, body }", list.Input)
+		s.Equal("[]row { name, changed, size, usage, disks, tags, ptr, hidden }", list.Output)
+		s.Equal([]catalog.Example{
+			{Doc: "Lists the items", Input: map[string]any{
+				"name": "a", "mode": "", "count": float64(0), "on": false, "tags": nil,
+				"labels": nil, "token": "[redacted]", "body": "",
+			}, Output: []row{{Name: "a"}}},
+		}, list.Examples, "an example's secret is redacted")
+		s.Equal(
+			[]catalog.Call{},
+			list.Calls,
+			"a method whose examples call nothing has no calls",
+		)
+		s.Equal([]catalog.Field{
+			{Name: "name", In: "query", Kind: "string", Required: true, Doc: "The item"},
+			{
+				Name:    "mode",
+				In:      "query",
+				Kind:    "string",
+				Doc:     "The mode",
+				Options: []string{"a", "b"},
+			},
+			{Name: "count", In: "query", Kind: "number", Doc: "How many"},
+			{Name: "on", In: "query", Kind: "bool", Doc: "Whether"},
+			{Name: "tags", In: "query", Kind: "list", Doc: "Tags"},
+			{Name: "labels", In: "query", Kind: "object", Doc: "Labels"},
+			{Name: "token", In: "query", Kind: "string", Doc: "A secret", Secret: true},
+			{Name: "body", In: "query", Kind: "text", Doc: "A file"},
+		}, list.Fields)
+		total := []catalog.Column{
+			{Name: "total", Label: "Total", Doc: "Total bytes", Render: "bytes", Kind: "value"},
 		}
+		s.Equal([]catalog.Column{
+			{Name: "name", Label: "Name", Doc: "The item", Kind: "value"},
+			{Name: "changed", Label: "Changed", Doc: "Whether the host changed", Kind: "value"},
+			{Name: "size", Label: "Bytes", Doc: "Its size", Render: "bytes", Kind: "value"},
+			{Name: "usage", Label: "Usage", Doc: "Its usage", Kind: "object", Columns: total},
+			{Name: "disks", Label: "Disks", Doc: "Its disks", Kind: "list", Columns: total},
+			{Name: "tags", Label: "Tags", Doc: "Its tags", Kind: "values"},
+			{Name: "ptr", Label: "Ptr", Doc: "A pointer", Kind: "object", Columns: total},
+		}, list.Columns, "the CLI's columns: labels, render tags, nested objects and lists; render:\"-\" is left out")
 
-		return []behaviortest.ChainRun{
-			{Method: "update", Root: step("item", "update",
-				step("inner", "list"), step("inner", "list", step("deep", "get")))},
-			{Method: "update", Root: step("item", "update",
-				step("inner", "list", step("deep", "set")), step("other", "get"))},
+		update := item.Methods[1]
+		s.Equal(types.KindWrite, update.Kind)
+		s.Equal("PUT", update.HTTPMethod)
+		s.Equal([]string{"debian"}, update.Platforms, "On limits the platforms")
+		s.Equal(types.FieldInPath, update.Fields[0].In, "the key goes in the path")
+		s.Equal(types.FieldInBody, update.Fields[1].In, "a write's other fields go in the body")
+		s.Equal([]catalog.Call{
+			{Behavior: "inner", Method: "list", Calls: []catalog.Call{
+				{Behavior: "deep", Method: "get"},
+				{Behavior: "deep", Method: "set"},
+			}},
+			{Behavior: "other", Method: "get"},
+		}, update.Calls, "the calls of each example, merged, each once, in the order that they first ran")
+
+		get := item.Methods[2]
+		s.Empty(get.Fields, "an input that is not a struct has no fields")
+		s.Empty(get.Columns, "an output that is not a struct has no columns")
+
+		restart := item.Methods[3]
+		s.Equal(types.KindAction, restart.Kind)
+		s.True(restart.Disruptive)
+		s.Equal("It stops the item", restart.Disruption)
+		s.Equal(types.Permission("item:execute"), restart.Permission)
+
+		s.Equal(
+			types.KindAction,
+			item.Methods[4].Kind,
+			"the verb of the permission decides the kind",
+		)
+
+		in := got[1]
+		s.True(in.Internal)
+		s.Equal([]string{}, in.UsedBy, "used by reads the registry, which these are not in")
+		s.Empty(in.Methods[0].Path, "an internal behavior has no route")
+		s.Empty(in.Methods[0].Permission, "an internal behavior has no permission")
+		s.Equal([]string{}, in.Platforms)
+
+		s.Equal("item", got[2].Parent)
+	})
+
+	// The form of a method has no field
+	// that the method's .Before step sets.
+	s.Run("when a field is set by a step before the method it is left out", func() {
+		type pwIn struct {
+			Password secret.Value `json:"password" doc:"The password"`
+			Hash     string       `json:"hash"     doc:"The hash"     before:"set"`
 		}
-	}
-
-	got := catalog.Behaviors([]*behavior.Behavior{b, inner, child, cliOnly}, runs)
-	s.Require().Len(got, 3, "a behavior that only the CLI has is not in the catalog")
-
-	item := got[0]
-	s.Equal("item", item.Name)
-	s.Equal("Item", item.Title)
-	s.Equal("hardware", item.Area)
-	s.Equal("Items", item.Doc)
-	s.False(item.Internal)
-	s.Empty(item.Parent)
-	s.Equal([]string{"debian", "suse"}, item.Platforms)
-	s.Equal([]string{"inner"}, item.Uses)
-	s.Equal([]string{}, item.UsedBy)
-	s.Equal("item → inner", item.Chain)
-	s.Require().Len(item.Methods, 5)
-
-	list := item.Methods[0]
-	s.Equal("list", list.Name)
-	s.Equal(types.KindRead, list.Kind)
-	s.Equal("GET", list.HTTPMethod)
-	s.Equal("/api/node/{hostname}/item", list.Path)
-	s.Equal(types.Permission("item:read"), list.Permission)
-	s.Equal([]string{"debian", "suse"}, list.Platforms)
-	s.Equal("itemIn { name*, mode, count, on, tags, labels, token, body }", list.Input)
-	s.Equal("[]row { name, changed, size, usage, disks, tags, ptr, hidden }", list.Output)
-	s.Equal([]catalog.Example{
-		{Doc: "Lists the items", Input: map[string]any{
-			"name": "a", "mode": "", "count": float64(0), "on": false, "tags": nil,
-			"labels": nil, "token": "[redacted]", "body": "",
-		}, Output: []row{{Name: "a"}}},
-	}, list.Examples, "an example's secret is redacted")
-	s.Equal(
-		[]catalog.Call{},
-		list.Calls,
-		"a method whose examples call nothing has no calls",
-	)
-	s.Equal([]catalog.Field{
-		{Name: "name", In: "query", Kind: "string", Required: true, Doc: "The item"},
-		{Name: "mode", In: "query", Kind: "string", Doc: "The mode", Options: []string{"a", "b"}},
-		{Name: "count", In: "query", Kind: "number", Doc: "How many"},
-		{Name: "on", In: "query", Kind: "bool", Doc: "Whether"},
-		{Name: "tags", In: "query", Kind: "list", Doc: "Tags"},
-		{Name: "labels", In: "query", Kind: "object", Doc: "Labels"},
-		{Name: "token", In: "query", Kind: "string", Doc: "A secret", Secret: true},
-		{Name: "body", In: "query", Kind: "text", Doc: "A file"},
-	}, list.Fields)
-	total := []catalog.Column{
-		{Name: "total", Label: "Total", Doc: "Total bytes", Render: "bytes", Kind: "value"},
-	}
-	s.Equal([]catalog.Column{
-		{Name: "name", Label: "Name", Doc: "The item", Kind: "value"},
-		{Name: "changed", Label: "Changed", Doc: "Whether the host changed", Kind: "value"},
-		{Name: "size", Label: "Bytes", Doc: "Its size", Render: "bytes", Kind: "value"},
-		{Name: "usage", Label: "Usage", Doc: "Its usage", Kind: "object", Columns: total},
-		{Name: "disks", Label: "Disks", Doc: "Its disks", Kind: "list", Columns: total},
-		{Name: "tags", Label: "Tags", Doc: "Its tags", Kind: "values"},
-		{Name: "ptr", Label: "Ptr", Doc: "A pointer", Kind: "object", Columns: total},
-	}, list.Columns, "the CLI's columns: labels, render tags, nested objects and lists; render:\"-\" is left out")
-
-	update := item.Methods[1]
-	s.Equal(types.KindWrite, update.Kind)
-	s.Equal("PUT", update.HTTPMethod)
-	s.Equal([]string{"debian"}, update.Platforms, "On limits the platforms")
-	s.Equal(types.FieldInPath, update.Fields[0].In, "the key goes in the path")
-	s.Equal(types.FieldInBody, update.Fields[1].In, "a write's other fields go in the body")
-	s.Equal([]catalog.Call{
-		{Behavior: "inner", Method: "list", Calls: []catalog.Call{
-			{Behavior: "deep", Method: "get"},
-			{Behavior: "deep", Method: "set"},
-		}},
-		{Behavior: "other", Method: "get"},
-	}, update.Calls, "the calls of each example, merged, each once, in the order that they first ran")
-
-	get := item.Methods[2]
-	s.Empty(get.Fields, "an input that is not a struct has no fields")
-	s.Empty(get.Columns, "an output that is not a struct has no columns")
-
-	restart := item.Methods[3]
-	s.Equal(types.KindAction, restart.Kind)
-	s.True(restart.Disruptive)
-	s.Equal("It stops the item", restart.Disruption)
-	s.Equal(types.Permission("item:execute"), restart.Permission)
-
-	s.Equal(types.KindAction, item.Methods[4].Kind, "the verb of the permission decides the kind")
-
-	in := got[1]
-	s.True(in.Internal)
-	s.Equal([]string{}, in.UsedBy, "used by reads the registry, which these are not in")
-	s.Empty(in.Methods[0].Path, "an internal behavior has no route")
-	s.Empty(in.Methods[0].Permission, "an internal behavior has no permission")
-	s.Equal([]string{}, in.Platforms)
-
-	s.Equal("item", got[2].Parent)
+		b := behavior.Define(
+			"acct",
+			"Accounts",
+			behavior.Node,
+			behavior.API,
+			behavior.Area("config"),
+			behavior.Write("update", func(context.Context, struct{}, pwIn) (struct{}, error) {
+				return struct{}{}, nil
+			}),
+		)
+		got := catalog.Behaviors([]*behavior.Behavior{b}, noRuns)
+		s.Require().Len(got, 1)
+		s.Require().Len(got[0].Methods[0].Fields, 1)
+		s.Equal("password", got[0].Methods[0].Fields[0].Name)
+	})
 }
 
 func TestBehaviorsPublicTestSuite(
