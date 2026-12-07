@@ -109,8 +109,6 @@ func (s *EnrollmentPublicTestSuite) TestJoinGivesNoUser() {
 	user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
 	s.Require().NoError(err)
 	s.Nil(mint, "the callout renews nothing: it decides each connection")
-	_, err = user(pki.JoinRequest{})
-	s.ErrorContains(err, "sent no NATS user key")
 	got, err := user(pki.JoinRequest{NATSUserKey: "UA1"})
 	s.Require().NoError(err)
 	s.Equal(pki.JoinNATS{Callout: true}, got)
@@ -171,9 +169,6 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 		s.Equal("m-1", uc.Name)
 		s.Contains(uc.Pub.Allow, "osapi.enroll.request", "the agent's permissions")
 		s.Empty(got.Password)
-
-		_, err = user(pki.JoinRequest{MachineID: "m-1"})
-		s.ErrorContains(err, "sent no NATS user key")
 
 		_, err = user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: "bad"})
 		s.ErrorContains(err, "is not a user public key")

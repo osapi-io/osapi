@@ -180,6 +180,20 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		s.Empty(reply.ControllerPublicKey)
 	})
 
+	s.Run("a request with no NATS user key admits nothing, and takes no use", func() {
+		calls := 0
+		s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+		req := joinRequest("osapi_jt_t1.c2VjcmV0")
+		req.NATSUserKey = ""
+		data, _ := json.Marshal(req)
+
+		reply := s.serveJoin(data, nil)
+
+		s.Equal("the request has no NATS user key", reply.Error)
+		s.Equal(0, calls)
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+	})
+
 	s.Run("a request that is not JSON gets why", func() {
 		log := &joinLog{}
 		s.watcher.SetAudit(log)

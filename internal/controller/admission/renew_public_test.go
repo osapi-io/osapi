@@ -135,6 +135,18 @@ func (s *StorePublicTestSuite) TestRenew() {
 			wantErr: "not signed by the admitted key",
 		},
 		{
+			name: "a request with no NATS user key",
+			data: func() []byte {
+				r := pki.RenewRequest{MachineID: "m-1", At: now.Unix()}
+				r.Sign(priv)
+				data, _ := json.Marshal(r)
+
+				return data
+			}(),
+			mint:    mint,
+			wantErr: "the request has no NATS user key",
+		},
+		{
 			name:    "a JWT that cannot be minted",
 			data:    request("m-1", now, priv),
 			mint:    func(string, string) (string, error) { return "", errors.New("no key") },
@@ -158,7 +170,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 		s.Equal("agent.nats.renew", e.Action)
 		codes = append(codes, e.ResponseCode)
 	}
-	s.Equal([]int{200, 400, 400, 403, 403, 500}, codes)
+	s.Equal([]int{200, 400, 400, 403, 403, 400, 500}, codes)
 	s.Equal("m-1", log.entries[0].Target)
 	s.Equal("renewed its NATS user", log.entries[0].RequestSummary)
 

@@ -100,6 +100,7 @@ func joinRequest(
 		Hostname:      "web-01",
 		PublicKey:     pub,
 		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		NATSUserKey:   "UA1",
 	}
 	r.Sign(priv)
 
@@ -247,6 +248,27 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.ErrorIs(err, admission.ErrNoJoinTokens)
+	})
+
+	s.Run("when a join through the API has no NATS user key, it records no NATS user", func() {
+		s.watcher.SetJoinTokens(fakeTokens{})
+		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+		req := pki.JoinRequest{
+			Token:         "osapi_jt_t1.secret",
+			MachineID:     "m-1",
+			Hostname:      "web-01",
+			PublicKey:     pub,
+			EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		}
+		req.Sign(priv)
+
+		_, err := s.watcher.Join(context.Background(), req)
+
+		s.Require().NoError(err)
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		for key := range s.kv.data {
+			s.NotContains(key, "natsuser.")
+		}
 	})
 
 	s.Run("when the records cannot be read, the join fails and takes no use", func() {

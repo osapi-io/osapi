@@ -21,6 +21,7 @@
 package pki_test
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"testing"
@@ -68,6 +69,22 @@ func (s *JoinPublicTestSuite) TestSignVerify() {
 	s.True(withUser.Verify())
 	withUser.NATSUserKey = "UA2"
 	s.False(withUser.Verify(), "another user key breaks the signature")
+
+	// The bytes of a request with no user key end with the empty field of
+	// the user key, as each other request.
+	var noField bytes.Buffer
+	for _, f := range [][]byte{
+		[]byte("osapi-join-v1"), []byte(r.Token), []byte(r.MachineID),
+		[]byte(r.Hostname), r.PublicKey, []byte(r.EncryptionKey),
+	} {
+		noField.Write(f)
+		noField.WriteByte(0)
+	}
+	old := r
+	old.Signature = ed25519.Sign(priv, noField.Bytes())
+	s.False(old.Verify())
+	old.Signature = ed25519.Sign(priv, append(noField.Bytes(), 0))
+	s.True(old.Verify())
 }
 
 func TestJoinPublicTestSuite(t *testing.T) {

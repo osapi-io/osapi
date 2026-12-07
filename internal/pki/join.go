@@ -58,13 +58,9 @@ func (r JoinRequest) signed() []byte {
 		[]byte(r.Hostname),
 		r.PublicKey,
 		[]byte(r.EncryptionKey),
+		[]byte(r.NATSUserKey),
 	} {
 		b.Write(f)
-		b.WriteByte(0)
-	}
-	// An older agent sends no user key, and signs the same bytes as before.
-	if r.NATSUserKey != "" {
-		b.WriteString(r.NATSUserKey)
 		b.WriteByte(0)
 	}
 
