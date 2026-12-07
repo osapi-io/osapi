@@ -62,11 +62,11 @@ type secretKey struct {
 	Name string       `json:"name" telemetry:"attr"`
 }
 
-func readTagged(context.Context, fakeProvider, tagged) (entry, error) {
+func readTagged(context.Context, testProvider, tagged) (entry, error) {
 	return entry{}, nil
 }
 
-func readSecretKey(context.Context, fakeProvider, secretKey) (entry, error) {
+func readSecretKey(context.Context, testProvider, secretKey) (entry, error) {
 	return entry{}, nil
 }
 
@@ -209,7 +209,7 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			_, _ = b.Method(tc.method).
-				Invoke(context.Background(), fakeProvider{}, json.RawMessage(tc.input))
+				Invoke(context.Background(), testProvider{}, json.RawMessage(tc.input))
 			tc.validateFunc(s.spans.Ended(), s.metrics())
 		})
 	}
@@ -222,7 +222,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 		s.SetupTest()
 		ctx, parent := otel.Tracer("test").Start(context.Background(), "behavior.other.create")
 
-		out, err := behavior.Call(ctx, b, get, fakeProvider{prefix: "v-"}, getIn{Key: "k"})
+		out, err := behavior.Call(ctx, b, get, testProvider{prefix: "v-"}, getIn{Key: "k"})
 		parent.End()
 
 		s.Require().NoError(err)
@@ -237,7 +237,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 	s.Run("a failed call marks its span", func() {
 		s.SetupTest()
 
-		_, err := behavior.Call(context.Background(), b, get, fakeProvider{}, getIn{Key: "boom"})
+		_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{Key: "boom"})
 
 		s.EqualError(err, "boom")
 		s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
@@ -246,7 +246,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 	s.Run("an input that breaks a validate rule is an error, and the method does not run", func() {
 		s.SetupTest()
 
-		_, err := behavior.Call(context.Background(), b, get, fakeProvider{}, getIn{})
+		_, err := behavior.Call(context.Background(), b, get, testProvider{}, getIn{})
 
 		s.ErrorContains(err, "method list")
 		s.ErrorContains(err, "required")
@@ -278,7 +278,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 	s.Run("a function that is not a method of the behavior is an error", func() {
 		s.SetupTest()
 
-		_, err := behavior.Call(context.Background(), underLog(), set, fakeProvider{}, getIn{})
+		_, err := behavior.Call(context.Background(), underLog(), set, testProvider{}, getIn{})
 
 		s.ErrorContains(err, "is not a method of behavior source")
 		s.Empty(s.spans.Ended())
@@ -290,7 +290,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 func (s *TelemetryPublicTestSuite) TestQuiet() {
 	out, err := top().Method("get").Invoke(
 		behavior.Quiet(context.Background()),
-		fakeProvider{},
+		testProvider{},
 		nil,
 	)
 
@@ -305,7 +305,7 @@ func (s *TelemetryPublicTestSuite) TestQuiet() {
 func (s *TelemetryPublicTestSuite) TestSetMeterProvider() {
 	s.Run("when no provider was set the global one is used", func() {
 		behavior.ResetInstruments()
-		_, err := top().Method("get").Invoke(context.Background(), fakeProvider{}, nil)
+		_, err := top().Method("get").Invoke(context.Background(), testProvider{}, nil)
 		s.NoError(err)
 	})
 }
@@ -479,7 +479,7 @@ func (s *TelemetryPublicTestSuite) TestSpanRecordsKey() {
 		s.SetupTest()
 
 		_, err := top().Method("get").
-			Invoke(context.Background(), fakeProvider{}, []byte(`{"key":"vm.swappiness"}`))
+			Invoke(context.Background(), testProvider{}, []byte(`{"key":"vm.swappiness"}`))
 		s.Require().NoError(err)
 
 		spans := s.spans.Ended()

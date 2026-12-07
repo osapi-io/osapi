@@ -53,19 +53,19 @@ type wrongVarsIn struct {
 	Vars    map[string]int `json:"vars"`
 }
 
-func deploy(context.Context, fakeProvider, deployIn) (result, error) {
+func deploy(context.Context, testProvider, deployIn) (result, error) {
 	return result{}, nil
 }
 
-func deployNoVars(context.Context, fakeProvider, noVarsIn) (result, error) {
+func deployNoVars(context.Context, testProvider, noVarsIn) (result, error) {
 	return result{}, nil
 }
 
-func deployNotText(context.Context, fakeProvider, notTextIn) (result, error) {
+func deployNotText(context.Context, testProvider, notTextIn) (result, error) {
 	return result{}, nil
 }
 
-func deployWrongVars(context.Context, fakeProvider, wrongVarsIn) (result, error) {
+func deployWrongVars(context.Context, testProvider, wrongVarsIn) (result, error) {
 	return result{}, nil
 }
 

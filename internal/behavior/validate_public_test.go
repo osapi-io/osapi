@@ -57,7 +57,7 @@ type reserved struct {
 
 func readList(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) ([]entry, error) {
 	return nil, nil
@@ -67,7 +67,7 @@ func readList(
 // are not structs.
 func readNames(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) ([]string, error) {
 	return nil, nil
@@ -75,7 +75,7 @@ func readNames(
 
 func readPointer(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (*entry, error) {
 	return &entry{}, nil
@@ -83,7 +83,7 @@ func readPointer(
 
 func readString(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (string, error) {
 	return "", nil
@@ -91,7 +91,7 @@ func readString(
 
 func readBadTag(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ badTag,
 ) (entry, error) {
 	return entry{}, nil
@@ -99,7 +99,7 @@ func readBadTag(
 
 func readBadOut(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (badKind, error) {
 	return badKind{}, nil
@@ -107,7 +107,7 @@ func readBadOut(
 
 func readReserved(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (reserved, error) {
 	return reserved{}, nil
@@ -131,7 +131,7 @@ type sentEmptyIn struct {
 	Skip    string `json:"-"              validate:"omitempty"`
 }
 
-func setSentEmpty(context.Context, fakeProvider, sentEmptyIn) (result, error) {
+func setSentEmpty(context.Context, testProvider, sentEmptyIn) (result, error) {
 	return result{}, nil
 }
 
@@ -141,7 +141,7 @@ type wideIn struct {
 	Limit int64 `json:"limit" validate:"omitempty" doc:"test"`
 }
 
-func listWide(context.Context, fakeProvider, wideIn) ([]entry, error) {
+func listWide(context.Context, testProvider, wideIn) ([]entry, error) {
 	return nil, nil
 }
 
@@ -153,11 +153,11 @@ type limitedIn struct {
 	Name string `json:"name" validate:"omitempty,max=3" doc:"test"`
 }
 
-func readLimited(context.Context, fakeProvider, limitedIn) (entry, error) {
+func readLimited(context.Context, testProvider, limitedIn) (entry, error) {
 	return entry{}, nil
 }
 
-func readUntagged(context.Context, fakeProvider, untaggedIn) (entry, error) {
+func readUntagged(context.Context, testProvider, untaggedIn) (entry, error) {
 	return entry{}, nil
 }
 
@@ -165,21 +165,21 @@ type taggedName struct {
 	Name string `json:"name" telemetry:"attr" validate:"required" doc:"test"`
 }
 
-func setNoFields(context.Context, fakeProvider, noFields) (result, error) {
+func setNoFields(context.Context, testProvider, noFields) (result, error) {
 	return result{}, nil
 }
 
-func setOnlySecret(context.Context, fakeProvider, onlySecret) (result, error) {
+func setOnlySecret(context.Context, testProvider, onlySecret) (result, error) {
 	return result{}, nil
 }
 
-func setTagged(context.Context, fakeProvider, taggedName) (result, error) {
+func setTagged(context.Context, testProvider, taggedName) (result, error) {
 	return result{}, nil
 }
 
 func writeNoChanged(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (noChanged, error) {
 	return noChanged{}, nil
@@ -187,7 +187,7 @@ func writeNoChanged(
 
 func writeStringChanged(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ getIn,
 ) (stringChanged, error) {
 	return stringChanged{}, nil
@@ -204,7 +204,7 @@ type resultIn struct {
 
 func getResult(
 	_ context.Context,
-	_ fakeProvider,
+	_ testProvider,
 	_ resultIn,
 ) (Result, error) {
 	return Result{}, nil
@@ -842,7 +842,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
-				behavior.Write("update", func(context.Context, fakeProvider, badBeforeIn) (result, error) {
+				behavior.Write("update", func(context.Context, testProvider, badBeforeIn) (result, error) {
 					return result{}, nil
 				}).
 					Describe("Update").
@@ -857,7 +857,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"x",
 				behavior.Node,
 				onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, badSecretIn) (entry, error) {
+				behavior.Read("get", func(context.Context, testProvider, badSecretIn) (entry, error) {
 					return entry{}, nil
 				}).
 					Describe("Get"),
@@ -867,7 +867,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when an input field has a tag key that nothing reads",
 			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, badKeyIn) (entry, error) {
+				behavior.Read("get", func(context.Context, testProvider, badKeyIn) (entry, error) {
 					return entry{}, nil
 				}).Describe("Get"),
 			),
@@ -880,7 +880,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"x",
 				behavior.Node,
 				onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badSecretOut, error) {
+				behavior.Read("get", func(context.Context, testProvider, getIn) (badSecretOut, error) {
 					return badSecretOut{}, nil
 				}).
 					Describe("Get"),
@@ -894,7 +894,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"x",
 				behavior.Node,
 				onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badTelemetryOut, error) {
+				behavior.Read("get", func(context.Context, testProvider, getIn) (badTelemetryOut, error) {
 					return badTelemetryOut{}, nil
 				}).
 					Describe("Get"),
@@ -910,7 +910,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
-				behavior.Read("list", func(context.Context, fakeProvider, onlySecret) ([]entry, error) {
+				behavior.Read("list", func(context.Context, testProvider, onlySecret) ([]entry, error) {
 					return nil, nil
 				}).
 					Describe("List"),
@@ -926,7 +926,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
-				behavior.Write("update", func(context.Context, fakeProvider, secretKeyIn) (result, error) {
+				behavior.Write("update", func(context.Context, testProvider, secretKeyIn) (result, error) {
 					return result{}, nil
 				}).
 					Describe("Update").
@@ -942,7 +942,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"x",
 				behavior.Node,
 				onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, badFormIn) (entry, error) {
+				behavior.Read("get", func(context.Context, testProvider, badFormIn) (entry, error) {
 					return entry{}, nil
 				}).
 					Describe("Get"),
@@ -956,7 +956,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"x",
 				behavior.Node,
 				onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, badTelemetryIn) (entry, error) {
+				behavior.Read("get", func(context.Context, testProvider, badTelemetryIn) (entry, error) {
 					return entry{}, nil
 				}).
 					Describe("Get"),
@@ -966,7 +966,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when a field of the output, in a slice, has a tag key that nothing reads",
 			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
-				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badKeyOut, error) {
+				behavior.Read("get", func(context.Context, testProvider, getIn) (badKeyOut, error) {
 					return badKeyOut{}, nil
 				}).Describe("Get"),
 			),
@@ -975,8 +975,8 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when Platform names a platform that is not known",
 			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
-				behavior.Platform("debain", func(host.Host) (fakeProvider, error) {
-					return fakeProvider{}, nil
+				behavior.Platform("debain", func(host.Host) (testProvider, error) {
+					return testProvider{}, nil
 				}),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -985,8 +985,8 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when On names a platform that is not known, with a linux provider",
 			b: behavior.Define("sysctl", "x", behavior.Node,
-				behavior.Platform(behavior.PlatformLinux, func(host.Host) (fakeProvider, error) {
-					return fakeProvider{}, nil
+				behavior.Platform(behavior.PlatformLinux, func(host.Host) (testProvider, error) {
+					return testProvider{}, nil
 				}),
 				behavior.Read("get", get).Describe("Get").On("debain").Limited("x"),
 			),
