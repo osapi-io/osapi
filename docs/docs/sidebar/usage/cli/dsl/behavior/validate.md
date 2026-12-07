@@ -182,8 +182,9 @@ checks these. Each failure ends with its fix:
   Compare the host with the input before the provider acts, and change nothing
   when they agree.
 - `errors`: The provider does not panic when a file, command or store call
-  fails. Fix: Check each error, and return it. Do not use the zero value of a
-  call that failed.
+  fails, or when the host has no store. Fix: Check each error, and return it. Do
+  not use the zero value of a call that failed. A builder that needs a store
+  returns behavior.ErrUnsupported on a host with no store.
 - `state`: The provider does not panic when a record in the file-state bucket is
   damaged. Fix: Check the record before the provider uses it, and return an
   error when it is not complete.
