@@ -60,7 +60,8 @@ refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family.
 It reports changed: true when the metadata of a repository changed: a Release
 file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or
 /var/cache/libdnf5. It reports changed: false when each repository was
-unchanged.
+unchanged. zypper and dnf do not wait for a lock that another process holds: the
+refresh then fails at once, and says that the package manager is busy.
 
 It sends `PUT /api/node/{hostname}/package/updates`, and needs the permission
 `package:write`.

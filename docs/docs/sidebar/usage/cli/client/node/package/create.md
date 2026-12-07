@@ -10,6 +10,8 @@ that version when one is given, does not change and reports changed: false. The
 package that installs has the name that the call gives: zypper takes it as a
 name with --name, and an install that leaves no package of that name, such as an
 install of a name that a package of another name provides, fails and names both.
+zypper and dnf do not wait for a lock that another process holds: the install
+then fails at once, and says that the package manager is busy.
 
 ```bash
 osapi client node package create [flags]
@@ -171,6 +173,7 @@ The command fails in these cases:
 | A name that is an option                            | `--name -oAPT::Get=x`                                                                                                                                                                                                                                                                    | not a valid package name                      |
 | A name longer than 255 characters                   | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                | not a valid package name                      |
 | A name that only a package of another name provides | `--name awk`                                                                                                                                                                                                                                                                             | apt-get installed mawk, not the package "awk" |
+| Another process holds the lock of zypper            | `--name tree`                                                                                                                                                                                                                                                                            | zypper is busy                                |
 | A version that is an option                         | `--name tree --version -x`                                                                                                                                                                                                                                                               | not a valid package version                   |
 | A version longer than 255 characters                | `--name tree --version 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111` | not a valid package version                   |
 

@@ -100,6 +100,7 @@ func (s *ZypperPublicTestSuite) TestRefresh() {
 		name    string
 		before  string
 		after   string
+		code    int
 		err     error
 		want    bool
 		wantErr string
@@ -122,6 +123,20 @@ func (s *ZypperPublicTestSuite) TestRefresh() {
 			err:     errors.New("exit status 4"),
 			wantErr: "refresh the package index: exit status 4",
 		},
+		{
+			name:    "when another process holds the lock of zypper",
+			before:  "<revision>1</revision>",
+			after:   "<revision>1</revision>",
+			code:    7,
+			wantErr: "zypper is busy: another process holds the lock of the package manager",
+		},
+		{
+			name:    "when zypper exits with an error",
+			before:  "<revision>1</revision>",
+			after:   "<revision>1</revision>",
+			code:    4,
+			wantErr: "command zypper failed with exit code 4",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -130,9 +145,11 @@ func (s *ZypperPublicTestSuite) TestRefresh() {
 			s.Require().NoError(fs.WriteFile(repomd, []byte(tc.before), 0o644))
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			exec.EXPECT().
-				RunPrivilegedCmd(gomock.Any(), "zypper", []string{"--non-interactive", "refresh"}).
-				DoAndReturn(func(context.Context, string, []string) (string, error) {
-					return "", errors.Join(fs.WriteFile(repomd, []byte(tc.after), 0o644), tc.err)
+				RunPrivilegedCmdFull(gomock.Any(), "zypper", []string{"--non-interactive", "refresh"}, "").
+				DoAndReturn(func(context.Context, string, []string, string) (string, string, int, error) {
+					err := errors.Join(fs.WriteFile(repomd, []byte(tc.after), 0o644), tc.err)
+
+					return "", "", tc.code, err
 				})
 			p, err := updatepackages.ExportNewZypper(host.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)

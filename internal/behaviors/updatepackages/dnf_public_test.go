@@ -106,10 +106,13 @@ func (s *DNFPublicTestSuite) TestUpdates() {
 func (s *DNFPublicTestSuite) TestRefresh() {
 	const repomd = "/var/cache/libdnf5/updates-0123/repodata/repomd.xml"
 	tests := []struct {
-		name   string
-		before string
-		after  string
-		want   bool
+		name    string
+		before  string
+		after   string
+		code    int
+		stderr  string
+		want    bool
+		wantErr string
 	}{
 		{
 			name:   "when a repository publishes new data",
@@ -123,6 +126,14 @@ func (s *DNFPublicTestSuite) TestRefresh() {
 			before: "<revision>1</revision>",
 			after:  "<revision>1</revision>",
 		},
+		{
+			name:    "when another process holds the rpm transaction lock",
+			before:  "<revision>1</revision>",
+			after:   "<revision>1</revision>",
+			code:    1,
+			stderr:  "Failed to obtain rpm transaction lock. Another transaction is in progress.\n",
+			wantErr: "dnf is busy: another process holds the lock of the package manager",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -132,19 +143,23 @@ func (s *DNFPublicTestSuite) TestRefresh() {
 				s.Require().NoError(fs.WriteFile(repomd, []byte(tc.before), 0o644))
 			}
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "dnf", []string{"makecache", "--refresh"}).
-				DoAndReturn(func(context.Context, string, []string) (string, error) {
+			exec.EXPECT().
+				RunPrivilegedCmdFull(gomock.Any(), "dnf", []string{"makecache", "--refresh"}, "").
+				DoAndReturn(func(context.Context, string, []string, string) (string, string, int, error) {
 					// dnf prints the same line when nothing changed.
-					return "Metadata cache created.\n", fs.WriteFile(
-						repomd,
-						[]byte(tc.after),
-						0o644,
-					)
+					err := fs.WriteFile(repomd, []byte(tc.after), 0o644)
+
+					return "Metadata cache created.\n", tc.stderr, tc.code, err
 				})
 			p, err := updatepackages.ExportNewDNF(host.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
 			got, err := p.Refresh(context.Background())
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
 			s.NoError(err)
 			s.Equal(tc.want, got)
 		})

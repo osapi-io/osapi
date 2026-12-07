@@ -201,7 +201,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"given, does not change and reports changed: false. The package that installs "+
 			"has the name that the call gives: zypper takes it as a name with --name, and "+
 			"an install that leaves no package of that name, such as an install of a name "+
-			"that a package of another name provides, fails and names both.").
+			"that a package of another name provides, fails and names both. zypper and "+
+			"dnf do not wait for a lock that another process holds: the install then "+
+			"fails at once, and says that the package manager is busy.").
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
 		// needs it.
@@ -237,6 +239,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- awk",
 				dpkg, "mawk\t1.3.4-2\tamd64\tinstalled\tpattern scanning and text processing language\t100\n"),
 			behavior.NotLive("it installs a package on the runner")).
+		Fails("Another process holds the lock of zypper", CreateInput{Name: "tree"}, "zypper is busy",
+			behavior.OnPlatform(behavior.PlatformSUSE),
+			behavior.Exits("zypper --non-interactive install --oldpackage --name -- tree", 7),
+			behavior.NotLive("no other process holds the lock on the runner")).
 		Fails("A version that is an option", CreateInput{Name: "tree", Version: "-x"},
 			"not a valid package version").
 		Fails("A version longer than 255 characters",

@@ -133,7 +133,7 @@ export const getPutNodePackageUpdatesUrl = (hostname: string,) => {
 }
 
 /**
- * Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged.
+ * Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged. zypper and dnf do not wait for a lock that another process holds: the refresh then fails at once, and says that the package manager is busy.
  * @summary Refresh the package index
  */
 export const putNodePackageUpdates = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<putNodePackageUpdatesResponse> => {

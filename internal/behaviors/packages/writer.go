@@ -155,7 +155,7 @@ func (w *writer) Install(
 	if version != "" {
 		target = w.mgr.target(name, version)
 	}
-	if _, err := w.exec.RunPrivilegedCmd(ctx, w.mgr.program, w.mgr.install(target)); err != nil {
+	if err := RunManager(ctx, w.exec, w.mgr.program, w.mgr.install(target)); err != nil {
 		return false, fmt.Errorf("install %s: %w", target, err)
 	}
 	after, err := w.List(ctx)
@@ -179,7 +179,7 @@ func (w *writer) Remove(
 	if installed, err := w.installed(ctx, name); err != nil || !installed {
 		return false, err
 	}
-	if _, err := w.exec.RunPrivilegedCmd(ctx, w.mgr.program, w.mgr.remove(name)); err != nil {
+	if err := RunManager(ctx, w.exec, w.mgr.program, w.mgr.remove(name)); err != nil {
 		return false, fmt.Errorf("remove %s: %w", name, err)
 	}
 
