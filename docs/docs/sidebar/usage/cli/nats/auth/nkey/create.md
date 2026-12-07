@@ -11,6 +11,9 @@ mode 0600. A join over NATS needs a password or a JWT for its bootstrap user:
 use `password create` or `operator create` for it. `--print` also prints the
 server's block.
 
+It refuses a directory that has a file of a setup that it would write, because
+each agent of that setup would have to join again. `--force` replaces the files.
+
 ```bash
 osapi nats auth nkey create [flags]
 ```
@@ -71,6 +74,7 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                            | Default |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--force` | Replace the files of a setup that the directory has. Without it, a create refuses such a directory     |         |
 | `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 
