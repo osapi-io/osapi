@@ -1,0 +1,146 @@
+//go:build integration
+
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package integration_test
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+)
+
+// TestPrivileged runs agent privileged disable and enable as root on the
+// host of the suite's own server: the broker refuses a write of a behavior
+// that is not enabled, and does it again once it is enabled, and enabling a
+// behavior with a group adds the group to the agent's unit. It changes what
+// each other test can do, so it runs only with OSAPI_INTEGRATION_PRIVILEGED=1,
+// in a run of its own (osapi-io/osapi#1949).
+func (s *BehaviorSmokeSuite) TestPrivileged() {
+	if os.Getenv("OSAPI_INTEGRATION_PRIVILEGED") != "1" {
+		s.T().Skip("changes the enabled list of the broker: set OSAPI_INTEGRATION_PRIVILEGED=1")
+	}
+	if !serviceAgent() {
+		s.T().Skip("needs root and the suite's own server under its real units")
+	}
+
+	s.Run(
+		"the broker refuses a behavior that is not enabled, and runs it again once it is",
+		func() {
+			b := behavior.Lookup("sysctl")
+			s.Require().NotNil(b)
+			m := b.Method("create")
+			s.Require().NotNil(m)
+			ex := m.Examples[0]
+			cl := commandLine(b, m, ex.Input)
+			s.reset(b, ex.Input)
+			defer s.reset(b, ex.Input)
+
+			s.privileged("disable", "sysctl")
+			defer s.privileged("enable", "sysctl")
+			stdout, _, code := runCLIStdin(cl.stdin, cl.args...)
+			if code == 0 {
+				var body struct {
+					Results []map[string]any `json:"results"`
+				}
+				s.Require().NoError(parseJSON(stdout, &body))
+				for _, r := range body.Results {
+					s.NotEqual("ok", r["status"])
+				}
+			}
+
+			s.privileged("enable", "sysctl")
+			for _, r := range s.results(cl) {
+				s.Equal("ok", r["status"])
+			}
+		},
+	)
+
+	s.Run("enabling a behavior with a group adds the group to the agent's unit", func() {
+		names := []string{"log", "source"}
+		var group string
+		for _, n := range names {
+			b := behavior.Lookup(n)
+			s.Require().NotNil(b)
+			s.Require().NotEmpty(b.GroupNames)
+			group = b.GroupNames[0]
+		}
+		joined := strings.Join(names, ",")
+
+		s.privileged("disable", joined)
+		defer s.privileged("enable", joined)
+		s.NotContains(agentGroups(s), group)
+
+		s.privileged("enable", joined)
+		s.Contains(agentGroups(s), group)
+	})
+}
+
+// privileged runs agent privileged verb --name names as root. A change of
+// the agent's groups restarts the agent, so it then waits for a new
+// process of the agent's unit, and for the agent to answer again.
+func (s *BehaviorSmokeSuite) privileged(
+	verb string,
+	names string,
+) {
+	before := agentPID(s)
+	stdout, stderr, code := runService("agent", "privileged", verb, "--name", names, "--json")
+	s.Require().NoError(exitError(code, stderr))
+	var out struct {
+		Next string `json:"next"`
+	}
+	s.Require().NoError(parseJSON(stdout, &out))
+	if out.Next != "" {
+		deadline := time.Now().Add(60 * time.Second)
+		for agentPID(s) == before && time.Now().Before(deadline) {
+			time.Sleep(500 * time.Millisecond)
+		}
+		s.Require().NotEqual(before, agentPID(s))
+	}
+	s.Require().NoError(waitForAgent(60 * time.Second))
+}
+
+// agentPID is the main process of the agent's unit.
+func agentPID(
+	s *BehaviorSmokeSuite,
+) string {
+	out, err := exec.Command(
+		"systemctl", "show", "osapi-agent", "--property", "MainPID", "--value",
+	).Output()
+	s.Require().NoError(err)
+
+	return strings.TrimSpace(string(out))
+}
+
+// agentGroups are the supplementary groups of the agent's unit.
+func agentGroups(
+	s *BehaviorSmokeSuite,
+) []string {
+	out, err := exec.Command(
+		"systemctl", "show", "osapi-agent", "--property", "SupplementaryGroups", "--value",
+	).Output()
+	s.Require().NoError(err)
+
+	return strings.Fields(string(out))
+}
