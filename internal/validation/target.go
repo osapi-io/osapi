@@ -24,13 +24,15 @@ import (
 	"context"
 	"regexp"
 	"slices"
-	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"go.opentelemetry.io/otel/attribute"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -52,8 +54,6 @@ type AgentTarget struct {
 // AgentLister returns active agents with their hostnames and labels.
 type AgentLister func(ctx context.Context) ([]AgentTarget, error)
 
-var agentLister AgentLister
-
 // tracerName names the spans of the target checks in a trace.
 const tracerName = "osapi-validation"
 
@@ -73,7 +73,10 @@ const (
 // resolution exactly as it was before registrations were signed, which is what
 // FR-009 requires of an upgrade: nothing starts refusing work at a moment the
 // operator did not choose.
-var enforceVerified bool
+//
+// Each request reads it, so it is atomic: a test or a reload that sets it
+// while a request runs is not a data race.
+var enforceVerified atomic.Bool
 
 // SetEnforceVerifiedRegistrations turns registration verification on for target
 // resolution. Called once at startup, when the controller has a key store to
@@ -81,24 +84,40 @@ var enforceVerified bool
 func SetEnforceVerifiedRegistrations(
 	enforce bool,
 ) {
-	enforceVerified = enforce
+	enforceVerified.Store(enforce)
 }
 
 // resolvable reports whether a target may be routed to.
 func resolvable(
 	a AgentTarget,
 ) bool {
-	return a.Verified || !enforceVerified
+	return a.Verified || !enforceVerified.Load()
 }
 
 // labelSegmentRe matches a NATS subject-safe segment of a label key or value.
 var labelSegmentRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
+// The cache of the agent list. cacheMu guards each of these and the lister,
+// and is never held over a read of the registry: a read in progress does not
+// stop a hit in the cache. A failed read is kept for failTTL, so a registry
+// that is down costs one read in that time, not one for each request.
 var (
 	cacheMu      sync.Mutex
+	agentLister  AgentLister
 	cachedAgents []AgentTarget
 	cacheExpiry  time.Time
+	errCached    error
+	errExpiry    time.Time
 	cacheTTL     = 5 * time.Second
+	failTTL      = time.Second
+	// refresh makes the requests that find the cache expired at the same
+	// time share one read of the registry.
+	refresh      singleflight.Group
+	registerOnce sync.Once
+	// generation counts the calls of RegisterTargetValidator. A read that
+	// a former lister started does not fill the cache of a new one, and a
+	// request does not wait on it.
+	generation uint64
 )
 
 // RegisterTargetValidator registers the valid_target custom validator and
@@ -107,13 +126,25 @@ var (
 func RegisterTargetValidator(
 	lister AgentLister,
 ) {
-	// Cannot error: tag is non-empty and function is non-nil.
-	_ = instance.RegisterValidationCtx("valid_target", validTarget)
-	agentLister = lister
+	registerOnce.Do(func() {
+		// Cannot error: tag is non-empty and function is non-nil.
+		_ = instance.RegisterValidationCtx("valid_target", validTarget)
+	})
 	// Reset cache so the new lister is used immediately.
 	cacheMu.Lock()
+	agentLister = lister
+	generation++
 	cacheExpiry = time.Time{}
+	errExpiry = time.Time{}
 	cacheMu.Unlock()
+}
+
+// lister is the AgentLister that RegisterTargetValidator set, or nil.
+func lister() AgentLister {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+
+	return agentLister
 }
 
 // getAgents returns the cached agent list, refreshing from NATS when
@@ -137,12 +168,47 @@ func agentsFor(
 	fresh bool,
 ) ([]AgentTarget, bool, error) {
 	cacheMu.Lock()
-	defer cacheMu.Unlock()
+	now := time.Now()
+	if !fresh && now.Before(cacheExpiry) {
+		agents := cachedAgents
+		cacheMu.Unlock()
 
-	if !fresh && time.Now().Before(cacheExpiry) {
-		return cachedAgents, true, nil
+		return agents, true, nil
 	}
+	if !fresh && now.Before(errExpiry) {
+		err := errCached
+		cacheMu.Unlock()
 
+		return nil, false, err
+	}
+	list, gen := agentLister, generation
+	cacheMu.Unlock()
+
+	// The read is shared, so it does not end with the first request: each
+	// request waits for it only as long as its own context lasts.
+	ch := refresh.DoChan(strconv.FormatUint(gen, 10), func() (any, error) {
+		return readAgents(context.WithoutCancel(ctx), list, gen, purpose, target)
+	})
+	select {
+	case r := <-ch:
+		agents, _ := r.Val.([]AgentTarget)
+
+		return agents, false, r.Err
+	case <-ctx.Done():
+		return nil, false, ctx.Err()
+	}
+}
+
+// readAgents reads the registry with list and keeps the result in the
+// cache: the agents, or the failure for failTTL. A read of a former
+// generation keeps nothing.
+func readAgents(
+	ctx context.Context,
+	list AgentLister,
+	gen uint64,
+	purpose string,
+	target string,
+) ([]AgentTarget, error) {
 	// A refresh reads the registry, so it has a span that says why: the
 	// agent.list under it would otherwise look like any other.
 	ctx, span := opspan.Start(ctx, tracerName, purpose,
@@ -151,15 +217,25 @@ func agentsFor(
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	agents, err := agentLister(ctx)
-	if err := opspan.End(span, err); err != nil {
-		return nil, false, err
-	}
+	agents, err := list(ctx)
+	err = opspan.End(span, err)
 
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	if gen != generation {
+		return agents, err
+	}
+	if err != nil {
+		errCached = err
+		errExpiry = time.Now().Add(failTTL)
+
+		return nil, err
+	}
 	cachedAgents = agents
 	cacheExpiry = time.Now().Add(cacheTTL)
+	errExpiry = time.Time{}
 
-	return agents, false, nil
+	return agents, nil
 }
 
 // matchAgents reports whether match finds an agent for target. A miss in the
@@ -194,7 +270,7 @@ func validTarget(
 		return !allAgentsPending(ctx, target)
 	}
 
-	if agentLister == nil {
+	if lister() == nil {
 		return false
 	}
 
@@ -259,7 +335,7 @@ func allAgentsPending(
 	ctx context.Context,
 	target string,
 ) bool {
-	if agentLister == nil {
+	if lister() == nil {
 		return false
 	}
 
@@ -285,18 +361,10 @@ func matchesHostname(
 	target string,
 ) bool {
 	return matchAgents(ctx, target, func(agents []AgentTarget) bool {
-		for _, a := range agents {
-			if !resolvable(a) {
-				continue
-			}
+		// A pending agent exists but cannot be dispatched to yet.
+		a, ok := claimant(agents, target)
 
-			if a.Hostname == target || a.MachineID == target {
-				// A pending agent exists but cannot be dispatched to yet.
-				return a.State != types.AgentPending
-			}
-		}
-
-		return false
+		return ok && resolvable(a) && a.State != types.AgentPending
 	})
 }
 
@@ -312,7 +380,7 @@ func PendingTarget(
 	ctx context.Context,
 	target string,
 ) (string, bool) {
-	if agentLister == nil {
+	if lister() == nil {
 		return "", false
 	}
 
@@ -331,14 +399,8 @@ func PendingTarget(
 		return types.TargetAll, true
 	}
 
-	for _, a := range agents {
-		if a.Hostname == target || a.MachineID == target {
-			if a.State == types.AgentPending {
-				return target, true
-			}
-
-			return "", false
-		}
+	if a, ok := claimant(agents, target); ok && a.State == types.AgentPending {
+		return target, true
 	}
 
 	return "", false
@@ -353,22 +415,15 @@ func UnverifiedTarget(
 	ctx context.Context,
 	target string,
 ) (string, bool) {
-	if agentLister == nil {
+	if lister() == nil {
 		return "", false
 	}
 	agents, err := getAgents(ctx, spanValidate, target)
 	if err != nil {
 		return "", false
 	}
-	for _, a := range agents {
-		if (a.Hostname == target || a.MachineID == target) && resolvable(a) {
-			return "", false
-		}
-	}
-	for _, a := range agents {
-		if a.Hostname == target || a.MachineID == target {
-			return a.Hostname, true
-		}
+	if a, ok := claimant(agents, target); ok && !resolvable(a) {
+		return a.Hostname, true
 	}
 
 	return "", false
@@ -395,33 +450,57 @@ func ResolveTarget(
 		return target
 	}
 
-	// Only a verified registration may claim a hostname, and where more than
-	// one does, the lowest machine ID wins. Returning whichever the registry
-	// happened to list first made the winner depend on iteration order, which
-	// is what let a second machine take over a hostname it never enrolled
-	// under.
-	claimants := make([]string, 0, 1)
-
-	for _, a := range agents {
-		if a.Hostname == target && resolvable(a) {
-			claimants = append(claimants, a.MachineID)
-		}
-	}
-
-	if len(claimants) > 0 {
-		sort.Strings(claimants)
-
-		return claimants[0]
-	}
-
-	// Check if target is already a machine ID.
-	for _, a := range agents {
-		if a.MachineID == target && resolvable(a) {
-			return target
-		}
+	if a, ok := claimant(agents, target); ok && resolvable(a) {
+		return a.MachineID
 	}
 
 	return target
+}
+
+// claimant is the agent that target names, a hostname or a machine ID,
+// and whether one does. Each check of a target uses it, so they agree. More
+// than one registration can claim a hostname. The order of the registry
+// does not decide: a verified registration comes first, then one that is not
+// pending, then the lowest machine ID. Returning whichever the registry
+// happened to list first is what let a second machine take over a hostname
+// it never enrolled under. A machine ID names its agent when no hostname
+// matches.
+func claimant(
+	agents []AgentTarget,
+	target string,
+) (AgentTarget, bool) {
+	var best AgentTarget
+	found := false
+	for _, byName := range []bool{true, false} {
+		for _, a := range agents {
+			if (byName && a.Hostname != target) || (!byName && a.MachineID != target) {
+				continue
+			}
+			if !found || before(a, best) {
+				best, found = a, true
+			}
+		}
+		if found {
+			return best, true
+		}
+	}
+
+	return AgentTarget{}, false
+}
+
+// before is whether a claims a target ahead of b.
+func before(
+	a AgentTarget,
+	b AgentTarget,
+) bool {
+	if resolvable(a) != resolvable(b) {
+		return resolvable(a)
+	}
+	if pa, pb := a.State == types.AgentPending, b.State == types.AgentPending; pa != pb {
+		return !pa
+	}
+
+	return a.MachineID < b.MachineID
 }
 
 // ScopeEntry reports whether s can be an entry of a token's target scope: a
@@ -473,7 +552,7 @@ func InScope(
 		return true
 	}
 
-	if agentLister == nil {
+	if lister() == nil {
 		return false
 	}
 

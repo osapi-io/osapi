@@ -350,8 +350,11 @@ registration does not decide anything. Target resolution, label matching and
 machine-ID targets do not see it. Work for that hostname continues to go to the
 agent that enrolled with it.
 
-When more than one agent claims a hostname, the result is always the same: the
-lowest machine ID wins. The order of the registry list does not decide.
+When more than one agent claims a hostname, the result is always the same. A
+verified registration wins, then an agent that is not pending, then the lowest
+machine ID. The order of the registry list does not decide. Each check of a
+target uses this rule, so a check that accepts a target and the resolution that
+sends the work agree on the agent.
 
 ### Check the state of a fleet
 
