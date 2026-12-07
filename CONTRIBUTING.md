@@ -233,6 +233,9 @@ type whose API name must differ from its Go name gets an explicit name, as a
 field gets one with `json`: the controller's endpoint types use the `schema` tag
 (`osapi dsl endpoint spec` describes it).
 
+Do not write an em dash, in a page or in a Go comment. The generated docs come
+from the comments, so a comment is a page too.
+
 `.golangci.yml` lists the linters that run. Read the list there. A copy of the
 list in a page becomes incorrect when the configuration changes. Formatting does
 not apply to generated files (`*.gen.go`, `*.pb.go`).
@@ -326,6 +329,10 @@ func FunctionName(
 }
 ```
 
+A test entry point, such as `func TestServerPublicTestSuite(t *testing.T)`, is
+the one exception. Write it on one line, as `go test` shows it. Each other
+function with parameters has the signature on more than one line.
+
 Write a function that has no parameters on one line:
 
 ```go
@@ -345,9 +352,11 @@ code that has no other place.
 `types.go` holds only type declarations: structs, interfaces, constants and
 aliases. Put a function in a file that has the name of what the function does.
 
-A test file has the name of the production file that it tests. If a test file
-becomes too large to read, split the production file first. Then each test file
-keeps its production file.
+A test file has the name of the production file that it tests: `foo.go` has
+`foo_public_test.go` and `foo_test.go`. `export_test.go` is the exception. If a
+test file becomes too large to read, split the production file first. Then each
+test file keeps its production file. `just go-test-name-check` fails a test file
+that has no production file of the same name in its directory.
 
 A test file that holds no tests has the name of what it holds. Do not give it a
 name that tells only that other tests use it. `support`, `fixture` and `helper`
@@ -603,7 +612,10 @@ just go-unit-cov-check   # Report coverage and fail below the target
 ```
 
 `.github/codecov.yml` and the shared `go` justfile module both declare the
-target. Change the two together.
+target. Change the two together. Put the Codecov settings only in
+`.github/codecov.yml`. A `codecov.yml` at the root replaces it, and nothing
+fails. The `threshold` of `.github/codecov.yml` absorbs the rounding of Codecov
+only. `just go-unit-cov-check` is the exact gate at the target.
 
 `.coverignore` limits what the coverage measures. It excludes `/cmd/`, `/gen/`,
 `/mocks/`, `/ui/` and `main.go`. A percentage that includes these paths does not
