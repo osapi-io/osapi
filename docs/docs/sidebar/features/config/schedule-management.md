@@ -180,15 +180,19 @@ management API after you remove the scheduled entry.
 
 ## Supported platforms
 
-| OS family | Support |
-| --------- | ------- |
-| Debian    | Full    |
-| Fedora    | Full    |
-| RHEL      | Full    |
-| SUSE      | Full    |
+| OS family | List, Get | Create, Update, Delete |
+| --------- | --------- | ---------------------- |
+| Debian    | Full      | Full                   |
+| Fedora    | Full      | Skipped                |
+| RHEL      | Full      | Skipped                |
+| SUSE      | Full      | Skipped                |
 
-The behavior writes the files of cron. The host needs a cron daemon to run them:
-`cron` on the Debian family, and `cronie` on Fedora, RHEL and SUSE. Refer to
+The writes put cron files in `/etc/cron.d` and `/etc/cron.<interval>`. The
+Debian family has these directories, also with no cron daemon. Fedora, RHEL and
+SUSE have them only with `cronie`, which they do not install by default. On
+these families, a write returns `status: skipped`.
+[osapi#2004](https://github.com/osapi-io/osapi/issues/2004) adds systemd timers
+for them. The host needs a cron daemon to run an entry. Refer to
 [Platform Detection](../../sdk/library/platform-detection.md) for how osapi
 finds the OS family.
 
