@@ -212,72 +212,185 @@ func (s *TLSPublicTestSuite) replace(
 	}
 }
 
-// leaf is the leaf of the certificate that server serves now.
+// leaf is the leaf of the certificate that server serves now, or nil with no
+// server.
 func (s *TLSPublicTestSuite) leaf(
 	server *tls.Config,
 ) []byte {
+	if server == nil {
+		return nil
+	}
 	got, err := server.GetCertificate(&tls.ClientHelloInfo{})
 	s.Require().NoError(err)
 
 	return got.Certificate[0]
 }
 
+// tlsFixture is a server with its certificate, a second pair to put in its
+// place, and a ca_file that holds the first certificate.
+type tlsFixture struct {
+	cert    string
+	key     string
+	next    string
+	nextKey string
+	ca      string
+	server  *tls.Config
+}
+
+// fixture writes a fixture whose certificate names names, and whose second
+// pair names nextNames and nextIPs.
+func (s *TLSPublicTestSuite) fixture(
+	names []string,
+	nextNames []string,
+	nextIPs []net.IP,
+) tlsFixture {
+	f := tlsFixture{ca: filepath.Join(s.T().TempDir(), "ca.crt")}
+	f.cert, f.key = writeCertFor(s.T(), names, nil)
+	f.next, f.nextKey = writeCertFor(s.T(), nextNames, nextIPs)
+	current, err := os.ReadFile(f.cert)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(f.ca, current, 0o600))
+	f.server, err = config.ServerTLS{Enabled: true, CertFile: f.cert, KeyFile: f.key}.Config()
+	s.Require().NoError(err)
+
+	return f
+}
+
 func (s *TLSPublicTestSuite) TestServerConfig() {
-	cert, key := writeCert(s.T())
-	other, otherKey := writeCert(s.T())
-
-	got, err := config.ServerTLS{}.Config()
-	s.Require().NoError(err)
-	s.Nil(got, "off serves plain HTTP")
-
-	_, err = config.ServerTLS{Enabled: true}.Config()
-	s.ErrorContains(err, "tls.enabled needs cert_file and key_file")
-
-	_, err = config.ServerTLS{Enabled: true, CertFile: key, KeyFile: key}.Config()
-	s.ErrorContains(err, "load the server certificate")
-
-	got, err = config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}.Config()
-	s.Require().NoError(err)
-	first := s.leaf(got)
-	s.Equal(first, s.leaf(got), "unchanged files serve the same certificate")
-
-	s.replace(other, otherKey, cert, key)
-	second := s.leaf(got)
-	s.NotEqual(first, second, "a replaced certificate is served at the next handshake")
-
-	s.Require().NoError(os.WriteFile(cert, []byte("not a certificate"), 0o600))
-	later := time.Now().Add(2 * time.Second)
-	s.Require().NoError(os.Chtimes(cert, later, later))
-	s.Equal(second, s.leaf(got), "a pair that does not load keeps the last one")
-
-	s.Require().NoError(os.Remove(cert))
-	s.Equal(second, s.leaf(got), "a missing file keeps the last one")
-
-	// A copy that keeps the time of the file, such as cp -p, is read too:
-	// the reloader compares the content.
-	again, err := config.ServerTLS{Enabled: true, CertFile: other, KeyFile: otherKey}.Config()
-	s.Require().NoError(err)
-	before := s.leaf(again)
-	third, thirdKey := writeCert(s.T())
-	for _, f := range [][2]string{{third, other}, {thirdKey, otherKey}} {
-		fi, err := os.Stat(f[1])
-		s.Require().NoError(err)
-		data, err := os.ReadFile(f[0])
-		s.Require().NoError(err)
-		s.Require().NoError(os.WriteFile(f[1], data, 0o600))
-		s.Require().NoError(os.Chtimes(f[1], fi.ModTime(), fi.ModTime()))
+	tests := []struct {
+		name         string
+		interval     time.Duration
+		tls          func(cert, key string) config.ServerTLS
+		change       func(cert, key string)
+		validateFunc func(got *tls.Config, err error, first []byte)
+	}{
+		{
+			name: "when TLS is off, it serves plain HTTP",
+			tls: func(string, string) config.ServerTLS {
+				return config.ServerTLS{}
+			},
+			validateFunc: func(got *tls.Config, err error, _ []byte) {
+				s.Require().NoError(err)
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when TLS is on with no files, it fails",
+			tls: func(string, string) config.ServerTLS {
+				return config.ServerTLS{Enabled: true}
+			},
+			validateFunc: func(_ *tls.Config, err error, _ []byte) {
+				s.ErrorContains(err, "tls.enabled needs cert_file and key_file")
+			},
+		},
+		{
+			name: "when cert_file is not a certificate, it fails",
+			tls: func(_, key string) config.ServerTLS {
+				return config.ServerTLS{Enabled: true, CertFile: key, KeyFile: key}
+			},
+			validateFunc: func(_ *tls.Config, err error, _ []byte) {
+				s.ErrorContains(err, "load the server certificate")
+			},
+		},
+		{
+			name: "when the files are unchanged, it serves the same certificate",
+			tls:  enabledServer,
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.Equal(first, s.leaf(got))
+			},
+		},
+		{
+			name: "when TLS is on, it serves what Negotiation says",
+			tls:  enabledServer,
+			validateFunc: func(got *tls.Config, err error, _ []byte) {
+				s.Require().NoError(err)
+				s.Equal(uint16(tls.VersionTLS12), got.MinVersion)
+			},
+		},
+		{
+			name: "when the certificate is replaced, it serves the new one at the next handshake",
+			tls:  enabledServer,
+			change: func(cert, key string) {
+				other, otherKey := writeCert(s.T())
+				s.replace(other, otherKey, cert, key)
+			},
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.NotEqual(first, s.leaf(got))
+			},
+		},
+		{
+			name: "when the new pair does not load, it keeps the last one",
+			tls:  enabledServer,
+			change: func(cert, _ string) {
+				s.Require().NoError(os.WriteFile(cert, []byte("not a certificate"), 0o600))
+				later := time.Now().Add(2 * time.Second)
+				s.Require().NoError(os.Chtimes(cert, later, later))
+			},
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.Equal(first, s.leaf(got))
+			},
+		},
+		{
+			name: "when a file is missing, it keeps the last one",
+			tls:  enabledServer,
+			change: func(cert, _ string) {
+				s.Require().NoError(os.Remove(cert))
+			},
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.Equal(first, s.leaf(got))
+			},
+		},
+		{
+			// A copy such as cp -p keeps the time of the file: the reloader
+			// compares the content.
+			name: "when a copy keeps the time of the file, it serves the copy",
+			tls:  enabledServer,
+			change: func(cert, key string) {
+				other, otherKey := writeCert(s.T())
+				for _, f := range [][2]string{{other, cert}, {otherKey, key}} {
+					fi, err := os.Stat(f[1])
+					s.Require().NoError(err)
+					data, err := os.ReadFile(f[0])
+					s.Require().NoError(err)
+					s.Require().NoError(os.WriteFile(f[1], data, 0o600))
+					s.Require().NoError(os.Chtimes(f[1], fi.ModTime(), fi.ModTime()))
+				}
+			},
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.NotEqual(first, s.leaf(got))
+			},
+		},
+		{
+			name:     "when the files change within the interval, it reads no file until the next check",
+			interval: time.Hour,
+			tls:      enabledServer,
+			change: func(cert, key string) {
+				other, otherKey := writeCert(s.T())
+				s.replace(other, otherKey, cert, key)
+			},
+			validateFunc: func(got *tls.Config, err error, first []byte) {
+				s.Require().NoError(err)
+				s.Equal(first, s.leaf(got))
+			},
+		},
 	}
-	s.NotEqual(before, s.leaf(again), "a copy with the same time is served")
-
-	// Within the interval, a handshake reads no file.
-	config.CertCheckInterval = time.Hour
-	held, err := config.ServerTLS{Enabled: true, CertFile: other, KeyFile: otherKey}.Config()
-	s.Require().NoError(err)
-	heldLeaf := s.leaf(held)
-	fourth, fourthKey := writeCert(s.T())
-	s.replace(fourth, fourthKey, other, otherKey)
-	s.Equal(heldLeaf, s.leaf(held), "a change within the interval waits for the next check")
-	s.Equal(uint16(tls.VersionTLS12), got.MinVersion, "it serves what Negotiation says")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			config.CertCheckInterval = tc.interval
+			cert, key := writeCert(s.T())
+			got, err := tc.tls(cert, key).Config()
+			first := s.leaf(got)
+			if tc.change != nil {
+				tc.change(cert, key)
+			}
+			tc.validateFunc(got, err, first)
+		})
+	}
 }
 
 func (s *TLSPublicTestSuite) TestNegotiation() {
@@ -308,94 +421,298 @@ func (s *TLSPublicTestSuite) TestNegotiation() {
 }
 
 func (s *TLSPublicTestSuite) TestDial() {
-	got, err := config.ClientTLS{CAFile: "/no/such/ca.crt"}.Dial("hub.lab")
-	s.Require().NoError(err, "off reads nothing")
-	s.Nil(got)
-
-	got, err = config.ClientTLS{Enabled: true, ServerName: "hub.lab"}.Dial("10.0.0.1")
-	s.Require().NoError(err)
-	s.Equal("hub.lab", got.ServerName)
-	s.Nil(got.VerifyConnection, "with no ca_file, crypto/tls checks the system roots")
-
-	_, err = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"}.Dial("hub.lab")
-	s.ErrorContains(err, "read ca_file")
-
-	got, err = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt", InsecureSkipVerify: true}.
-		Dial("hub.lab")
-	s.ErrorContains(err, "read ca_file", "the file must load once, also with no check")
-	s.Nil(got)
-
-	cert, key := writeCertFor(s.T(), []string{"localhost"}, nil)
-	next, nextKey := writeCertFor(s.T(), []string{"localhost"}, nil)
-	server, err := config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}.Config()
-	s.Require().NoError(err)
-	ca := filepath.Join(s.T().TempDir(), "ca.crt")
-	current, err := os.ReadFile(cert)
-	s.Require().NoError(err)
-	s.Require().NoError(os.WriteFile(ca, current, 0o600))
-
-	client, err := config.ClientTLS{Enabled: true, CAFile: ca}.Dial("localhost")
-	s.Require().NoError(err)
-	s.NoError(handshake(server, client), "the server's certificate is in ca_file")
-
-	wrongName, err := config.ClientTLS{Enabled: true, CAFile: ca}.Dial("hub.lab")
-	s.Require().NoError(err)
-	s.Error(handshake(server, wrongName), "the certificate does not name the host")
-
-	s.replace(next, nextKey, cert, key)
-	s.Error(handshake(server, client), "ca_file does not have the new certificate yet")
-
-	nextPEM, err := os.ReadFile(next)
-	s.Require().NoError(err)
-	s.Require().NoError(os.WriteFile(ca, append(current, nextPEM...), 0o600))
-	s.NoError(handshake(server, client), "the same config trusts what ca_file gained")
-	block, _ := pem.Decode(nextPEM)
-	leaf, err := x509.ParseCertificate(block.Bytes)
-	s.Require().NoError(err)
-	s.NoError(client.VerifyConnection(tls.ConnectionState{
-		PeerCertificates: []*x509.Certificate{leaf, leaf},
-	}), "a chain with an intermediate checks it too")
-
-	s.Require().NoError(os.WriteFile(ca, []byte("not a certificate"), 0o600))
-	s.ErrorContains(handshake(server, client), "no PEM certificate")
-
-	s.Require().NoError(os.Remove(ca))
-	s.ErrorContains(handshake(server, client), "read ca_file")
-
-	s.ErrorContains(client.VerifyConnection(tls.ConnectionState{}), "no certificate")
-
-	skip, err := config.ClientTLS{Enabled: true, CAFile: cert, InsecureSkipVerify: true}.
-		Dial("localhost")
-	s.Require().NoError(err)
-	s.Nil(skip.VerifyConnection, "insecure_skip_verify checks nothing")
+	tests := []struct {
+		name         string
+		tls          func(f tlsFixture) config.ClientTLS
+		host         string
+		change       func(f tlsFixture)
+		validateFunc func(got *tls.Config, err error, f tlsFixture)
+	}{
+		{
+			name: "when TLS is off, it reads nothing",
+			tls: func(tlsFixture) config.ClientTLS {
+				return config.ClientTLS{CAFile: "/no/such/ca.crt"}
+			},
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when server_name is set, it names the server",
+			tls: func(tlsFixture) config.ClientTLS {
+				return config.ClientTLS{Enabled: true, ServerName: "hub.lab"}
+			},
+			host: "10.0.0.1",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.Equal("hub.lab", got.ServerName)
+			},
+		},
+		{
+			name: "when there is no ca_file, crypto/tls checks the system roots",
+			tls: func(tlsFixture) config.ClientTLS {
+				return config.ClientTLS{Enabled: true}
+			},
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.Nil(got.VerifyConnection)
+			},
+		},
+		{
+			name: "when ca_file is missing, it fails",
+			tls: func(tlsFixture) config.ClientTLS {
+				return config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"}
+			},
+			host: "hub.lab",
+			validateFunc: func(_ *tls.Config, err error, _ tlsFixture) {
+				s.ErrorContains(err, "read ca_file")
+			},
+		},
+		{
+			name: "when ca_file is missing with insecure_skip_verify, it fails",
+			tls: func(tlsFixture) config.ClientTLS {
+				return config.ClientTLS{
+					Enabled:            true,
+					CAFile:             "/no/such/ca.crt",
+					InsecureSkipVerify: true,
+				}
+			},
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.ErrorContains(err, "read ca_file")
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when insecure_skip_verify is set, it checks nothing",
+			tls: func(f tlsFixture) config.ClientTLS {
+				return config.ClientTLS{Enabled: true, CAFile: f.ca, InsecureSkipVerify: true}
+			},
+			host: "localhost",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.Nil(got.VerifyConnection)
+			},
+		},
+		{
+			name: "when the certificate of the server is in ca_file, it trusts the server",
+			tls:  caClient,
+			host: "localhost",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when the certificate does not name the host, it fails",
+			tls:  caClient,
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.Error(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when the server has a new certificate that ca_file does not have, it fails",
+			tls:  caClient,
+			host: "localhost",
+			change: func(f tlsFixture) {
+				s.replace(f.next, f.nextKey, f.cert, f.key)
+			},
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.Error(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when ca_file gains the new certificate, the same config trusts it",
+			tls:  caClient,
+			host: "localhost",
+			change: func(f tlsFixture) {
+				current, err := os.ReadFile(f.cert)
+				s.Require().NoError(err)
+				nextPEM, err := os.ReadFile(f.next)
+				s.Require().NoError(err)
+				s.replace(f.next, f.nextKey, f.cert, f.key)
+				s.Require().NoError(os.WriteFile(f.ca, append(current, nextPEM...), 0o600))
+			},
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when the chain has an intermediate, it checks the intermediate too",
+			tls:  caClient,
+			host: "localhost",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				data, err := os.ReadFile(f.cert)
+				s.Require().NoError(err)
+				block, _ := pem.Decode(data)
+				leaf, err := x509.ParseCertificate(block.Bytes)
+				s.Require().NoError(err)
+				s.NoError(got.VerifyConnection(tls.ConnectionState{
+					PeerCertificates: []*x509.Certificate{leaf, leaf},
+				}))
+			},
+		},
+		{
+			name: "when ca_file is not PEM at the handshake, it fails",
+			tls:  caClient,
+			host: "localhost",
+			change: func(f tlsFixture) {
+				s.Require().NoError(os.WriteFile(f.ca, []byte("not a certificate"), 0o600))
+			},
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.ErrorContains(handshake(f.server, got), "no PEM certificate")
+			},
+		},
+		{
+			name: "when ca_file is gone at the handshake, it fails",
+			tls:  caClient,
+			host: "localhost",
+			change: func(f tlsFixture) {
+				s.Require().NoError(os.Remove(f.ca))
+			},
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.ErrorContains(handshake(f.server, got), "read ca_file")
+			},
+		},
+		{
+			name: "when the server sends no certificate, it fails",
+			tls:  caClient,
+			host: "localhost",
+			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.ErrorContains(got.VerifyConnection(tls.ConnectionState{}), "no certificate")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			f := s.fixture([]string{"localhost"}, []string{"localhost"}, nil)
+			got, err := tc.tls(f).Dial(tc.host)
+			if tc.change != nil {
+				tc.change(f)
+			}
+			tc.validateFunc(got, err, f)
+		})
+	}
 }
 
 func (s *TLSPublicTestSuite) TestSelfClient() {
-	s.Nil(config.SelfClient(nil), "no TLS is plain text")
-
-	cert, key := writeCertFor(s.T(), []string{"hub.lab"}, nil)
-	next, nextKey := writeCertFor(s.T(), nil, []net.IP{net.IPv4(10, 0, 0, 1)})
-	server, err := config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}.Config()
-	s.Require().NoError(err)
-	client := config.SelfClient(server)
-	s.True(tlspolicy.Approved(client, false))
-	s.NoError(handshake(server, client), "it trusts the server's own certificate")
-
-	s.replace(next, nextKey, cert, key)
-	s.NoError(handshake(server, client), "and the one that the server loaded again")
-
-	stranger, strangerKey := writeCert(s.T())
-	other, err := config.ServerTLS{Enabled: true, CertFile: stranger, KeyFile: strangerKey}.Config()
-	s.Require().NoError(err)
-	s.ErrorContains(handshake(other, client), "not its own")
-	s.ErrorContains(client.VerifyConnection(tls.ConnectionState{}), "not its own")
-
-	failing := &tls.Config{
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-			return nil, os.ErrNotExist
+	tests := []struct {
+		name         string
+		server       func(f tlsFixture) *tls.Config
+		change       func(f tlsFixture)
+		validateFunc func(got *tls.Config, f tlsFixture)
+	}{
+		{
+			name: "when there is no TLS, it is plain text",
+			server: func(tlsFixture) *tls.Config {
+				return nil
+			},
+			validateFunc: func(got *tls.Config, _ tlsFixture) {
+				s.Nil(got)
+			},
+		},
+		{
+			name:   "when TLS is on, it offers only approved suites and groups",
+			server: fixtureServer,
+			validateFunc: func(got *tls.Config, _ tlsFixture) {
+				s.True(tlspolicy.Approved(got, false))
+			},
+		},
+		{
+			name:   "when the server serves its own certificate, it trusts it",
+			server: fixtureServer,
+			validateFunc: func(got *tls.Config, f tlsFixture) {
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name:   "when the server loads a new certificate, it trusts the new one",
+			server: fixtureServer,
+			change: func(f tlsFixture) {
+				s.replace(f.next, f.nextKey, f.cert, f.key)
+			},
+			validateFunc: func(got *tls.Config, f tlsFixture) {
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name:   "when a different server answers, it fails",
+			server: fixtureServer,
+			validateFunc: func(got *tls.Config, _ tlsFixture) {
+				stranger, strangerKey := writeCert(s.T())
+				other, err := config.ServerTLS{
+					Enabled:  true,
+					CertFile: stranger,
+					KeyFile:  strangerKey,
+				}.Config()
+				s.Require().NoError(err)
+				s.ErrorContains(handshake(other, got), "not its own")
+			},
+		},
+		{
+			name:   "when the server sends no certificate, it fails",
+			server: fixtureServer,
+			validateFunc: func(got *tls.Config, _ tlsFixture) {
+				s.ErrorContains(got.VerifyConnection(tls.ConnectionState{}), "not its own")
+			},
+		},
+		{
+			name: "when the server cannot load its certificate, it fails with that error",
+			server: func(tlsFixture) *tls.Config {
+				return &tls.Config{
+					GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+						return nil, os.ErrNotExist
+					},
+				}
+			},
+			validateFunc: func(got *tls.Config, _ tlsFixture) {
+				s.ErrorIs(got.VerifyConnection(tls.ConnectionState{}), os.ErrNotExist)
+			},
 		},
 	}
-	s.ErrorIs(config.SelfClient(failing).VerifyConnection(tls.ConnectionState{}), os.ErrNotExist)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			f := s.fixture([]string{"hub.lab"}, nil, []net.IP{net.IPv4(10, 0, 0, 1)})
+			got := config.SelfClient(tc.server(f))
+			if tc.change != nil {
+				tc.change(f)
+			}
+			tc.validateFunc(got, f)
+		})
+	}
+}
+
+// enabledServer is a server config with TLS on and the pair cert and key.
+func enabledServer(
+	cert string,
+	key string,
+) config.ServerTLS {
+	return config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}
+}
+
+// caClient is a client config with TLS on that trusts the ca_file of f.
+func caClient(
+	f tlsFixture,
+) config.ClientTLS {
+	return config.ClientTLS{Enabled: true, CAFile: f.ca}
+}
+
+// fixtureServer is the server of f.
+func fixtureServer(
+	f tlsFixture,
+) *tls.Config {
+	return f.server
 }
 
 func (s *TLSPublicTestSuite) TestAddress() {
