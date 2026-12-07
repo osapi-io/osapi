@@ -40,18 +40,35 @@ func (s *MethodsPublicTestSuite) TestMethods() {
 	defer ctrl.Finish()
 	p := mocks.NewMockProvider(ctrl)
 	ctx := context.Background()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "exec returns the result",
+			validateFunc: func() {
+				in := command.ExecInput{Command: "true"}
+				p.EXPECT().Exec(gomock.Any(), in).Return(command.Result{Changed: true}, nil)
+				got, err := command.Exec(ctx, p, in)
+				s.NoError(err)
+				s.True(got.Changed)
+			},
+		},
+		{
+			name: "shell returns the exit code",
+			validateFunc: func() {
+				sh := command.ShellInput{Command: "true"}
+				p.EXPECT().Shell(gomock.Any(), sh).Return(command.Result{ExitCode: 2}, nil)
+				got, err := command.Shell(ctx, p, sh)
+				s.NoError(err)
+				s.Equal(2, got.ExitCode)
+			},
+		},
+	}
 
-	in := command.ExecInput{Command: "true"}
-	p.EXPECT().Exec(gomock.Any(), in).Return(command.Result{Changed: true}, nil)
-	got, err := command.Exec(ctx, p, in)
-	s.NoError(err)
-	s.True(got.Changed)
-
-	sh := command.ShellInput{Command: "true"}
-	p.EXPECT().Shell(gomock.Any(), sh).Return(command.Result{ExitCode: 2}, nil)
-	got, err = command.Shell(ctx, p, sh)
-	s.NoError(err)
-	s.Equal(2, got.ExitCode)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(

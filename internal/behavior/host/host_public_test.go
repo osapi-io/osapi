@@ -69,16 +69,36 @@ func (s *HostPublicTestSuite) TestSources() {
 		})
 	now := func() time.Time { return time.Unix(1, 0) }
 	h := host.Host{Exec: exec, Now: now, Platform: "debian"}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a host with an Exec gives gohai its family, clock and commands",
+			validateFunc: func() {
+				src := h.Sources()
+				s.Equal("debian", src.Family)
+				s.Equal(time.Unix(1, 0), src.Now())
+				out, err := src.Exec.Execute(context.Background(), "hostname", "-s")
+				s.NoError(err)
+				s.Equal("web-01\n", string(out))
+			},
+		},
+		{
+			name: "a host with no Exec gives gohai none, and a command of a provider is not gohai's",
+			validateFunc: func() {
+				s.Nil(host.Host{}.Sources().Exec, "a host with no Exec gives gohai none")
+				s.False(
+					host.FromGohai(context.Background()),
+					"a command of a provider is not gohai's",
+				)
+			},
+		},
+	}
 
-	src := h.Sources()
-	s.Equal("debian", src.Family)
-	s.Equal(time.Unix(1, 0), src.Now())
-	out, err := src.Exec.Execute(context.Background(), "hostname", "-s")
-	s.NoError(err)
-	s.Equal("web-01\n", string(out))
-
-	s.Nil(host.Host{}.Sources().Exec, "a host with no Exec gives gohai none")
-	s.False(host.FromGohai(context.Background()), "a command of a provider is not gohai's")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestListenICMP opens an ICMP datagram socket as the user of the test.
@@ -103,8 +123,29 @@ func (s *HostPublicTestSuite) TestListenICMP() {
 
 func (s *HostPublicTestSuite) TestTime() {
 	fixed := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
-	s.Equal(fixed, host.Host{Now: func() time.Time { return fixed }}.Time(), "the host's clock")
-	s.WithinDuration(time.Now(), host.Host{}.Time(), time.Minute, "time.Now without one")
+	tests := []struct {
+		name string
+		h    host.Host
+		want time.Time
+	}{
+		{
+			name: "a host with a clock gives its time",
+			h:    host.Host{Now: func() time.Time { return fixed }},
+			want: fixed,
+		},
+		{name: "a host with no clock gives time.Now"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.want.IsZero() {
+				s.WithinDuration(time.Now(), tc.h.Time(), time.Minute)
+
+				return
+			}
+			s.Equal(tc.want, tc.h.Time())
+		})
+	}
 }
 
 func (s *HostPublicTestSuite) TestSettings() {
@@ -248,47 +289,62 @@ func (s *HostPublicTestSuite) TestBuilder() {
 			}),
 		)
 	}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when two behaviors require one, it is built once",
+			validateFunc: func() {
+				var n int
+				store := shared(&n, nil)
+				bd := host.NewBuilder(host.Host{Platform: "debian"})
 
-	s.Run("when two behaviors require one, it is built once", func() {
-		var n int
-		store := shared(&n, nil)
-		bd := host.NewBuilder(host.Host{Platform: "debian"})
+				a, err := bd.Build(needs("a", store))
+				s.Require().NoError(err)
+				b, err := bd.Build(needs("b", store))
+				s.Require().NoError(err)
+				own, err := bd.Build(store)
+				s.Require().NoError(err)
 
-		a, err := bd.Build(needs("a", store))
-		s.Require().NoError(err)
-		b, err := bd.Build(needs("b", store))
-		s.Require().NoError(err)
-		own, err := bd.Build(store)
-		s.Require().NoError(err)
+				s.Equal(1, n, "the shared behavior's builder ran once")
+				s.Same(a, b, "both get the same provider")
+				s.Same(a, own, "and so does the shared behavior itself")
+			},
+		},
+		{
+			name: "when the shared behavior fails, its error is kept",
+			validateFunc: func() {
+				var n int
+				store := shared(&n, errors.New("no socket"))
+				bd := host.NewBuilder(host.Host{Platform: "debian"})
 
-		s.Equal(1, n, "the shared behavior's builder ran once")
-		s.Same(a, b, "both get the same provider")
-		s.Same(a, own, "and so does the shared behavior itself")
-	})
+				_, errA := bd.Build(needs("a", store))
+				_, errB := bd.Build(needs("b", store))
 
-	s.Run("when the shared behavior fails, its error is kept", func() {
-		var n int
-		store := shared(&n, errors.New("no socket"))
-		bd := host.NewBuilder(host.Host{Platform: "debian"})
+				s.EqualError(errA, "a requires store: store provider on debian: no socket")
+				s.EqualError(errB, "b requires store: store provider on debian: no socket")
+				s.Equal(1, n, "the failed build is not tried again")
+			},
+		},
+		{
+			name: "when Build is called on its own, each call builds",
+			validateFunc: func() {
+				var n int
+				store := shared(&n, nil)
+				h := host.Host{Platform: "debian"}
 
-		_, errA := bd.Build(needs("a", store))
-		_, errB := bd.Build(needs("b", store))
+				_, _ = host.Build(needs("a", store), h)
+				_, _ = host.Build(needs("b", store), h)
 
-		s.EqualError(errA, "a requires store: store provider on debian: no socket")
-		s.EqualError(errB, "b requires store: store provider on debian: no socket")
-		s.Equal(1, n, "the failed build is not tried again")
-	})
+				s.Equal(2, n, "Build is one build, with no builder kept between calls")
+			},
+		},
+	}
 
-	s.Run("when Build is called on its own, each call builds", func() {
-		var n int
-		store := shared(&n, nil)
-		h := host.Host{Platform: "debian"}
-
-		_, _ = host.Build(needs("a", store), h)
-		_, _ = host.Build(needs("b", store), h)
-
-		s.Equal(2, n, "Build is one build, with no builder kept between calls")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRoot: with Root, a provider's privileged commands go to the broker,
@@ -435,14 +491,24 @@ type user struct{ files files }
 
 func (s *HostPublicTestSuite) TestRequire() {
 	b := behavior.Define("files", "Files")
-	h := host.Host{Required: map[string]any{"files": files{dir: "/srv"}}}
+	tests := []struct {
+		name string
+		h    host.Host
+		want files
+	}{
+		{
+			name: "a built provider is the answer",
+			h:    host.Host{Required: map[string]any{"files": files{dir: "/srv"}}},
+			want: files{dir: "/srv"},
+		},
+		{name: "a provider not built reads as the zero value"},
+	}
 
-	s.Equal(files{dir: "/srv"}, host.Require[files](h, b))
-	s.Equal(
-		files{},
-		host.Require[files](host.Host{}, b),
-		"a provider not built reads as the zero value",
-	)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, host.Require[files](tc.h, b))
+		})
+	}
 }
 
 func (s *HostPublicTestSuite) TestEscalate() {

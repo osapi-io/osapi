@@ -39,7 +39,7 @@ type MethodsPublicTestSuite struct {
 	mock *mocks.MockProvider
 }
 
-func (s *MethodsPublicTestSuite) SetupTest() {
+func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.mock = mocks.NewMockProvider(s.ctrl)
 }
@@ -52,33 +52,62 @@ func (s *MethodsPublicTestSuite) TestMethods() {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	alice := user.Account{Name: "alice", UID: 1000}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "list returns the users",
+			validateFunc: func() {
+				s.mock.EXPECT().List(gomock.Any()).Return([]user.Account{alice}, nil)
+				list, err := user.List(ctx, s.mock, user.ListInput{})
+				s.NoError(err)
+				s.Equal([]user.Account{alice}, list)
+			},
+		},
+		{
+			name: "get returns the user",
+			validateFunc: func() {
+				s.mock.EXPECT().Get(gomock.Any(), "alice").Return(alice, nil)
+				got, err := user.Get(ctx, s.mock, user.GetInput{Name: "alice"})
+				s.NoError(err)
+				s.Equal(alice, got)
+			},
+		},
+		{
+			name: "create returns the change",
+			validateFunc: func() {
+				in := user.CreateInput{Name: "alice"}
+				s.mock.EXPECT().Create(gomock.Any(), in).Return(true, nil)
+				res, err := user.Create(ctx, s.mock, in)
+				s.NoError(err)
+				s.Equal(user.Result{Name: "alice", Changed: true}, res)
+			},
+		},
+		{
+			name: "update returns the error and no change",
+			validateFunc: func() {
+				up := user.UpdateInput{Name: "alice", Shell: "/bin/sh"}
+				s.mock.EXPECT().Update(gomock.Any(), up).Return(false, boom)
+				res, err := user.Update(ctx, s.mock, up)
+				s.ErrorIs(err, boom)
+				s.Equal(user.Result{Name: "alice"}, res)
+			},
+		},
+		{
+			name: "delete returns the change",
+			validateFunc: func() {
+				s.mock.EXPECT().Delete(gomock.Any(), "alice").Return(true, nil)
+				res, err := user.Delete(ctx, s.mock, user.DeleteInput{Name: "alice"})
+				s.NoError(err)
+				s.Equal(user.Result{Name: "alice", Changed: true}, res)
+			},
+		},
+	}
 
-	s.mock.EXPECT().List(gomock.Any()).Return([]user.Account{alice}, nil)
-	list, err := user.List(ctx, s.mock, user.ListInput{})
-	s.NoError(err)
-	s.Equal([]user.Account{alice}, list)
-
-	s.mock.EXPECT().Get(gomock.Any(), "alice").Return(alice, nil)
-	got, err := user.Get(ctx, s.mock, user.GetInput{Name: "alice"})
-	s.NoError(err)
-	s.Equal(alice, got)
-
-	in := user.CreateInput{Name: "alice"}
-	s.mock.EXPECT().Create(gomock.Any(), in).Return(true, nil)
-	res, err := user.Create(ctx, s.mock, in)
-	s.NoError(err)
-	s.Equal(user.Result{Name: "alice", Changed: true}, res)
-
-	up := user.UpdateInput{Name: "alice", Shell: "/bin/sh"}
-	s.mock.EXPECT().Update(gomock.Any(), up).Return(false, boom)
-	res, err = user.Update(ctx, s.mock, up)
-	s.ErrorIs(err, boom)
-	s.Equal(user.Result{Name: "alice"}, res)
-
-	s.mock.EXPECT().Delete(gomock.Any(), "alice").Return(true, nil)
-	res, err = user.Delete(ctx, s.mock, user.DeleteInput{Name: "alice"})
-	s.NoError(err)
-	s.Equal(user.Result{Name: "alice", Changed: true}, res)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(

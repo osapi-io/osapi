@@ -103,6 +103,11 @@ type treeNode struct {
 	Parent   *treeNode  `json:"parent"`
 }
 
+// diveIn has a dive on a field that has no items.
+type diveIn struct {
+	Name string `json:"name" validate:"dive,max=3" doc:"test"`
+}
+
 func (s *SchemaPublicTestSuite) TestSchemaFor() {
 	tests := []struct {
 		name         string
@@ -110,6 +115,13 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 		wantErr      string
 		validateFunc func(*behavior.Schema)
 	}{
+		{
+			name: "when the rules after dive have no items, they constrain nothing",
+			t:    reflect.TypeFor[diveIn](),
+			validateFunc: func(sch *behavior.Schema) {
+				s.Nil(sch.Properties["name"].MaxLength)
+			},
+		},
 		{
 			name: "when every supported kind and tag is used",
 			t:    reflect.TypeFor[*everything](),
@@ -253,27 +265,93 @@ type spanTree struct {
 }
 
 func (s *SchemaPublicTestSuite) TestShape() {
-	in, err := behavior.SchemaFor(reflect.TypeFor[shapeIn]())
-	s.Require().NoError(err)
-	s.Equal("shapeIn { key*, value }", behavior.Shape(reflect.TypeFor[shapeIn](), in, true))
-	s.Equal("shapeIn { key, value }", behavior.Shape(reflect.TypeFor[shapeIn](), in, false),
-		"an output marks no field required")
-	list, err := behavior.SchemaFor(reflect.TypeFor[[]shapeIn]())
-	s.Require().NoError(err)
-	s.Equal("[]shapeIn { key, value }", behavior.Shape(reflect.TypeFor[[]shapeIn](), list, false))
-	s.Equal("emptyIn", behavior.Shape(reflect.TypeFor[emptyIn](), &behavior.Schema{}, true),
-		"a type with no field is its name")
+	schemaOf := func(t reflect.Type) *behavior.Schema {
+		sch, err := behavior.SchemaFor(t)
+		s.Require().NoError(err)
+
+		return sch
+	}
+	tests := []struct {
+		name   string
+		t      reflect.Type
+		schema func(reflect.Type) *behavior.Schema
+		input  bool
+		want   string
+	}{
+		{
+			name:   "an input marks its required fields",
+			t:      reflect.TypeFor[shapeIn](),
+			schema: schemaOf,
+			input:  true,
+			want:   "shapeIn { key*, value }",
+		},
+		{
+			name:   "an output marks no field required",
+			t:      reflect.TypeFor[shapeIn](),
+			schema: schemaOf,
+			want:   "shapeIn { key, value }",
+		},
+		{
+			name:   "a slice is its item type with []",
+			t:      reflect.TypeFor[[]shapeIn](),
+			schema: schemaOf,
+			want:   "[]shapeIn { key, value }",
+		},
+		{
+			name:   "a type with no field is its name",
+			t:      reflect.TypeFor[emptyIn](),
+			schema: func(reflect.Type) *behavior.Schema { return &behavior.Schema{} },
+			input:  true,
+			want:   "emptyIn",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Shape(tc.t, tc.schema(tc.t), tc.input))
+		})
+	}
 }
 
 func (s *SchemaPublicTestSuite) TestFieldShape() {
-	s.Equal("shapeIn { key*, value }", behavior.FieldShape(reflect.TypeFor[shapeIn](), true),
-		"a field with no json name, or json \"-\", or unexported, is left out")
-	s.Equal("spanTree { name, children }", behavior.FieldShape(reflect.TypeFor[spanTree](), false),
-		"a type that holds itself has a shape")
-	s.Equal(
-		"[]spanTree { name, children }",
-		behavior.FieldShape(reflect.TypeFor[[]spanTree](), false),
-	)
-	s.Equal("string", behavior.FieldShape(reflect.TypeFor[string](), true))
-	s.Equal("", behavior.FieldShape(reflect.TypeFor[struct{ quiet int }](), true))
+	tests := []struct {
+		name  string
+		t     reflect.Type
+		input bool
+		want  string
+	}{
+		{
+			name:  "a field with no json name, or json \"-\", or unexported, is left out",
+			t:     reflect.TypeFor[shapeIn](),
+			input: true,
+			want:  "shapeIn { key*, value }",
+		},
+		{
+			name: "a type that holds itself has a shape",
+			t:    reflect.TypeFor[spanTree](),
+			want: "spanTree { name, children }",
+		},
+		{
+			name: "a slice of a type that holds itself has a shape",
+			t:    reflect.TypeFor[[]spanTree](),
+			want: "[]spanTree { name, children }",
+		},
+		{
+			name:  "a type that is not a struct is its name",
+			t:     reflect.TypeFor[string](),
+			input: true,
+			want:  "string",
+		},
+		{
+			name:  "a struct with no exported field has no shape",
+			t:     reflect.TypeFor[struct{ quiet int }](),
+			input: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.FieldShape(tc.t, tc.input))
+		})
+	}
 }

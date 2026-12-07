@@ -45,54 +45,80 @@ func (s *HostPublicTestSuite) TestProvider() {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	inspect := []string{"image", "inspect", "--format", "{{.Id}} {{.Size}}", "--", "alpine"}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a host whose docker does not answer is skipped",
+			validateFunc: func() {
+				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				behaviortest.ReadsThroughRunCmd(m)
+				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", boom).AnyTimes()
+				p, _ := image.NewCLI(host.Host{Exec: m})
+				_, err := p.List(ctx)
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name: "the images come by repository and tag",
+			validateFunc: func() {
+				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				behaviortest.ReadsThroughRunCmd(m)
+				m.EXPECT().
+					RunCmd(gomock.Any(), "docker", []string{"version", "--format", "{{.Server.Version}}"}).
+					Return("29\n", nil)
+				m.EXPECT().
+					RunCmd(gomock.Any(), "docker", []string{"images", "--format", "{{json .}}"}).
+					Return(`{"Repository":"nginx","Tag":"1"}`+"\n"+`{"Repository":"alpine","Tag":"3"}`+"\n", nil)
+				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", nil).AnyTimes()
+				p, _ := image.NewCLI(host.Host{Exec: m})
+				got, err := p.List(ctx)
+				s.Require().NoError(err)
+				s.Equal([]string{"alpine", "nginx"}, []string{got[0].Repository, got[1].Repository})
+			},
+		},
+		{
+			name: "a pull that fails is the error",
+			validateFunc: func() {
+				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).
+					Return("Error: No such image: alpine\n", boom)
+				m.EXPECT().
+					RunCmd(gomock.Any(), "docker", []string{"pull", "--", "alpine"}).
+					Return("denied", boom)
+				_, err := s.throughSteps(m).Pull(ctx, "alpine")
+				s.ErrorIs(err, boom)
+				s.ErrorContains(err, "docker pull alpine")
+			},
+		},
+		{
+			name: "delete with force runs docker rmi -f, and its failure is the error",
+			validateFunc: func() {
+				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).Return("sha256:x 1\n", nil)
+				m.EXPECT().
+					RunCmd(gomock.Any(), "docker", []string{"rmi", "-f", "--", "alpine"}).
+					Return("in use", boom)
+				_, err := s.throughSteps(m).Delete(ctx, "alpine", true)
+				s.ErrorIs(err, boom)
+			},
+		},
+		{
+			name: "with no escalator, a write is the error of the escalation",
+			validateFunc: func() {
+				p, _ := image.NewCLI(
+					host.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))},
+				)
+				_, err := p.Pull(ctx, "alpine")
+				s.ErrorIs(err, host.ErrNoEscalator)
+			},
+		},
+	}
 
-	s.Run("a host whose docker does not answer is skipped", func() {
-		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		behaviortest.ReadsThroughRunCmd(m)
-		m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", boom).AnyTimes()
-		p, _ := image.NewCLI(host.Host{Exec: m})
-		_, err := p.List(ctx)
-		s.ErrorIs(err, behavior.ErrUnsupported)
-	})
-	s.Run("the images come by repository and tag", func() {
-		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		behaviortest.ReadsThroughRunCmd(m)
-		m.EXPECT().
-			RunCmd(gomock.Any(), "docker", []string{"version", "--format", "{{.Server.Version}}"}).
-			Return("29\n", nil)
-		m.EXPECT().RunCmd(gomock.Any(), "docker", []string{"images", "--format", "{{json .}}"}).
-			Return(`{"Repository":"nginx","Tag":"1"}`+"\n"+`{"Repository":"alpine","Tag":"3"}`+"\n", nil)
-		m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", nil).AnyTimes()
-		p, _ := image.NewCLI(host.Host{Exec: m})
-		got, err := p.List(ctx)
-		s.Require().NoError(err)
-		s.Equal([]string{"alpine", "nginx"}, []string{got[0].Repository, got[1].Repository})
-	})
-	s.Run("a pull that fails is the error", func() {
-		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).
-			Return("Error: No such image: alpine\n", boom)
-		m.EXPECT().
-			RunCmd(gomock.Any(), "docker", []string{"pull", "--", "alpine"}).
-			Return("denied", boom)
-		_, err := s.throughSteps(m).Pull(ctx, "alpine")
-		s.ErrorIs(err, boom)
-		s.ErrorContains(err, "docker pull alpine")
-	})
-	s.Run("delete with force runs docker rmi -f, and its failure is the error", func() {
-		m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-		m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).Return("sha256:x 1\n", nil)
-		m.EXPECT().
-			RunCmd(gomock.Any(), "docker", []string{"rmi", "-f", "--", "alpine"}).
-			Return("in use", boom)
-		_, err := s.throughSteps(m).Delete(ctx, "alpine", true)
-		s.ErrorIs(err, boom)
-	})
-	s.Run("with no escalator, a write is the error of the escalation", func() {
-		p, _ := image.NewCLI(host.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))})
-		_, err := p.Pull(ctx, "alpine")
-		s.ErrorIs(err, host.ErrNoEscalator)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // throughSteps is the provider of an agent whose escalator runs each step

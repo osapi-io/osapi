@@ -141,18 +141,56 @@ func (s *TemplatePublicTestSuite) TestTemplateFields() {
 	}
 }
 
-// TestCheckRefusesTemplates holds a method's input check, which the agent and
-// behavior.Call run, to the template rule the API holds a request to.
-func (s *TemplatePublicTestSuite) TestCheckRefusesTemplates() {
-	m := behavior.Write("deploy", deploy)
+func (s *TemplatePublicTestSuite) TestCheck() {
+	tests := []struct {
+		name    string
+		m       *behavior.Method
+		body    string
+		wantErr string
+	}{
+		{
+			name:    "a template that reads a variable it does not have is refused",
+			m:       behavior.Write("deploy", deploy),
+			body:    `{"content":"{{.Vars.missing}}"}`,
+			wantErr: "missing",
+		},
+		{
+			name: "a template that has its variables passes",
+			m:    behavior.Write("deploy", deploy),
+			body: `{"content":"{{.Vars.port}}","vars":{"port":"80"}}`,
+		},
+		{
+			name:    "an input that breaks a validate rule is refused",
+			m:       top().Method("get"),
+			body:    `{"key":""}`,
+			wantErr: "required",
+		},
+		{
+			name:    "an input that does not decode is refused",
+			m:       top().Method("get"),
+			body:    `{`,
+			wantErr: "decode input",
+		},
+		{name: "an input that keeps the rules passes", m: top().Method("get"), body: `{"key":"k"}`},
+		{name: "no input is the zero input", m: top().Method("get"), wantErr: "required"},
+		{
+			name: "an input that is not a struct has no tags to check",
+			m:    behavior.Read("status", readBare),
+			body: `"x"`,
+		},
+	}
 
-	s.ErrorContains(
-		m.Check(context.Background(), []byte(`{"content":"{{.Vars.missing}}"}`)),
-		"missing",
-	)
-	s.NoError(
-		m.Check(context.Background(), []byte(`{"content":"{{.Vars.port}}","vars":{"port":"80"}}`)),
-	)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := tc.m.Check(context.Background(), []byte(tc.body))
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
 }
 
 func (s *TemplatePublicTestSuite) TestCheckTemplates() {

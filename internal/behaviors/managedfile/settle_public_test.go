@@ -182,18 +182,36 @@ func (s *SettlePublicTestSuite) TestSettle() {
 }
 
 func (s *SettlePublicTestSuite) TestSettleMarshal() {
-	s.Run("when the record cannot be encoded, it is an error", func() {
-		managedfile.SetMarshalJSON(failMarshal)
-		defer managedfile.ResetMarshalJSON()
-		b, _ := json.Marshal(
-			managedfile.State{Path: path, Pending: &managedfile.PendingState{JobID: "job-1"}},
-		)
-		e := jobmocks.NewMockKeyValueEntry(s.ctrl)
-		e.EXPECT().Value().Return(b)
-		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
-		s.ErrorContains(managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
-			path, "job-1", true, time.Now()), "marshal state")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the record cannot be encoded, it is an error",
+			validateFunc: func() {
+				managedfile.SetMarshalJSON(failMarshal)
+				defer managedfile.ResetMarshalJSON()
+				b, _ := json.Marshal(
+					managedfile.State{
+						Path:    path,
+						Pending: &managedfile.PendingState{JobID: "job-1"},
+					},
+				)
+				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				e.EXPECT().Value().Return(b)
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
+				s.ErrorContains(
+					managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
+						path, "job-1", true, time.Now()),
+					"marshal state",
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSettlePublicTestSuite(

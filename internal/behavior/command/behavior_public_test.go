@@ -80,16 +80,10 @@ type BehaviorcmdPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestFlagsLeaveOutWhatTheStepSets: a field that a method's .Before step
-// sets is not the caller's to send, so it has no flag.
-func (s *BehaviorcmdPublicTestSuite) TestFlagsLeaveOutWhatTheStepSets() {
-	type in struct {
-		Password secret.Value `json:"password" doc:"The password"`
-		Hash     string       `json:"hash"     doc:"The hash"     before:"set"`
-	}
-	flags := command.Flags(reflect.TypeFor[in]())
-	s.Require().Len(flags, 1)
-	s.Equal("password", flags[0].Name)
+// stepSetIn has a field that the step before the method sets.
+type stepSetIn struct {
+	Password secret.Value `json:"password" doc:"The password"`
+	Hash     string       `json:"hash"     doc:"The hash"     before:"set"`
 }
 
 func (s *BehaviorcmdPublicTestSuite) TestFlags() {
@@ -98,6 +92,17 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 		t    reflect.Type
 		want []command.Flag
 	}{
+		{
+			name: "when the step before the method sets a field, it has no flag",
+			t:    reflect.TypeFor[stepSetIn](),
+			want: []command.Flag{{
+				Name: "password",
+				JSON: "password",
+				Kind: reflect.String,
+				Usage: "The password (a secret: secret://<vault>/<key>, " +
+					"or - to read it from standard input)",
+			}},
+		},
 		{
 			name: "when the input has every kind of field",
 			t:    reflect.TypeFor[input](),
@@ -159,53 +164,88 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 	}
 }
 
+// secretsIn has a secret value, a secret reference and a map of secrets.
+type secretsIn struct {
+	Password secret.Value            `json:"password"`
+	Token    secret.Value            `json:"token"`
+	Env      map[string]secret.Value `json:"env"`
+}
+
 func (s *BehaviorcmdPublicTestSuite) TestArgs() {
-	s.Nil(command.Args(nil))
 	type tool string
-	// A list of a named string type is the flag once each.
-	s.Equal(
-		[]string{"--tags", "claude", "--tags", "codex"},
-		command.Args(struct {
-			Tags []tool `json:"tags"`
-		}{Tags: []tool{"claude", "codex"}}),
-	)
-	// Zero fields and fields that no flag holds are left out. A list is the
-	// flag once each.
-	s.Equal(
-		[]string{"--key", "k", "--count", "2", "--tags", "a", "--tags", "b"},
-		command.Args(input{Key: "k", Count: 2, Tags: []string{"a", "b"}, Ratio: 0.5, Big: 9}),
-	)
-	// A map is one flag for each key, in order.
-	s.Equal(
-		[]string{"--vars", "a=1", "--vars", "b=2"},
-		command.Args(struct {
-			Vars map[string]string `json:"vars"`
-		}{Vars: map[string]string{"b": "2", "a": "1"}}),
-	)
-	type secrets struct {
-		Password secret.Value            `json:"password"`
-		Token    secret.Value            `json:"token"`
-		Env      map[string]secret.Value `json:"env"`
-	}
-	in := secrets{
-		Password: "hunter2",
-		Token:    "secret://default/token",
-		Env:      map[string]secret.Value{"B": "b", "A": "secret://default/a"},
-	}
-	// A secret is its reference, or - for a value, which standard input
-	// gives.
-	s.Equal(
-		[]string{
-			"--password", "-", "--token", "secret://default/token",
-			"--env", "A=secret://default/a", "--env", "B=-",
+	tests := []struct {
+		name string
+		in   any
+		want []string
+	}{
+		{name: "when there is no input, there are no arguments"},
+		{
+			name: "when a list is of a named string type, it is the flag once each",
+			in: struct {
+				Tags []tool `json:"tags"`
+			}{Tags: []tool{"claude", "codex"}},
+			want: []string{"--tags", "claude", "--tags", "codex"},
 		},
-		command.Args(in),
-	)
-	// Standard input gives the value of the first secret. A reference reads
-	// nothing.
-	s.Equal("hunter2", command.Stdin(in))
-	s.Empty(command.Stdin(secrets{Token: "secret://default/token"}))
-	s.Empty(command.Stdin(nil))
+		{
+			name: "when fields are zero or no flag holds them, they are left out, and a list is the flag once each",
+			in:   input{Key: "k", Count: 2, Tags: []string{"a", "b"}, Ratio: 0.5, Big: 9},
+			want: []string{"--key", "k", "--count", "2", "--tags", "a", "--tags", "b"},
+		},
+		{
+			name: "when a field is a map, it is one flag for each key, in order",
+			in: struct {
+				Vars map[string]string `json:"vars"`
+			}{Vars: map[string]string{"b": "2", "a": "1"}},
+			want: []string{"--vars", "a=1", "--vars", "b=2"},
+		},
+		{
+			name: "when a field is a secret, it is its reference, or - for a value, which standard input gives",
+			in: secretsIn{
+				Password: "hunter2",
+				Token:    "secret://default/token",
+				Env:      map[string]secret.Value{"B": "b", "A": "secret://default/a"},
+			},
+			want: []string{
+				"--password", "-", "--token", "secret://default/token",
+				"--env", "A=secret://default/a", "--env", "B=-",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, command.Args(tc.in))
+		})
+	}
+}
+
+func (s *BehaviorcmdPublicTestSuite) TestStdin() {
+	tests := []struct {
+		name string
+		in   any
+		want string
+	}{
+		{
+			name: "when a secret is a value, standard input gives the first one",
+			in: secretsIn{
+				Password: "hunter2",
+				Token:    "secret://default/token",
+				Env:      map[string]secret.Value{"B": "b", "A": "secret://default/a"},
+			},
+			want: "hunter2",
+		},
+		{
+			name: "when each secret is a reference, it reads nothing",
+			in:   secretsIn{Token: "secret://default/token"},
+		},
+		{name: "when there is no input, it reads nothing"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, command.Stdin(tc.in))
+		})
+	}
 }
 
 func (s *BehaviorcmdPublicTestSuite) TestColumns() {
@@ -325,71 +365,109 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 			Fails("A key with a quote", input{Key: "it's"}, "not a key").
 			Fails("A key with escapes", input{Key: "a\tb'\\c\r\x01"}, "not a key"),
 	)
-
-	list := command.Annotations(b, b.Method("list"))
-	s.Equal("kv:read", list[reference.Permission])
-	out := list[reference.Result]
-	s.True(strings.HasPrefix(
-		out,
-		"Every key, on one host:\n\n```ansi\n$ osapi client node kv list --target web-01 --key k --force --count 2\n",
-	))
-	s.Contains(out, "On each host, where one cannot run it:\n\n```ansi\n"+
-		"$ osapi client node kv list --target _all --key k --force --count 2\n")
-	s.Contains(out, "web-02")
-	s.Contains(out, "arch-01")
-	s.Contains(out, "skipped")
-	s.Contains(out, "operation not supported on this OS family")
-	s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"")
-	// The output keeps the colors of the CLI.
-	s.Contains(out, "\x1b[")
-	s.Contains(out, "web-01")
-	s.Contains(out, "job 550e8400-e29b-41d4-a716-446655440000")
-	s.Contains(out, "trace 26e448c9dbe1c4a8d216a98c675079c9")
-	// An empty list still shows its output.
-	s.Contains(out, "No keys, on one host:\n\n```ansi\n")
-
-	create := command.Annotations(b, b.Method("create"))
-	s.Equal("kv:write", create[reference.Permission])
-	result := create[reference.Result]
-	s.Contains(
-		result,
-		"| One key | writes `/var/kv/k`: `v`; removes `/var/kv/old`; makes the directory `/var/kv/d` with mode `2750`; runs `kvctl sync` |",
-	)
-	s.Contains(result, "| A key that is taken | `--key k` | already exists |")
-	s.Contains(result, "| No key |  | key must not be empty |")
-	// A newline is quoted, not printed into the table row.
-	s.Contains(result, `| A key on two lines | `+"`"+`--key $'a\nb'`+"`"+` | line breaks |`)
-	s.Contains(result, "| A key with a command in it | `--key '$(id)'` | not a key |")
-	s.Contains(result, `| A key with a quote | `+"`"+`--key 'it'\''s'`+"`"+` | not a key |`)
-	s.Contains(
-		result,
-		`| A key with escapes | `+"`"+`--key $'a\tb\'\\c\r\x01'`+"`"+` | not a key |`)
-	s.Contains(result, "| A backtick | writes `/var/kv/q`: `` a`b `` |")
-	// A pipe and a newline stay in their cell.
-	s.Contains(result, `| A \| B | writes `+"`"+`/var/kv/p`+"`"+`: `+"`"+`a\nb`+"`"+` |`)
-
-	// A behavior that is not served by the API needs no permission, and an
-	// example with no input runs the command bare.
-	b.API = false
-	bare := behavior.Write("apply", writeEntry).
-		Describe("Apply").
-		Example("Apply all", nil, entry{Key: "k"})
-	s.NotContains(command.Annotations(b, bare), reference.Permission)
-	// The row of a write has changed.
-	s.Contains(command.Annotations(b, bare)[reference.Result], "changed")
-
-	// An output that is not an object, such as text, has no table to show.
-	text := behavior.Read("text", readText).Example("Some text", nil, "hello")
-	s.Empty(command.Output(b, text))
-	b.API = true
-
-	s.Equal(
-		map[string]string{
-			reference.Notes: "The [kv behavior](../../../../../reference/behaviors/internal/kv/kv.md) page tells " +
-				"where the behavior runs, what it is built on and its settings.",
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a read shows its permission, its output on each host and its JSON",
+			validateFunc: func() {
+				list := command.Annotations(b, b.Method("list"))
+				s.Equal("kv:read", list[reference.Permission])
+				out := list[reference.Result]
+				s.True(strings.HasPrefix(
+					out,
+					"Every key, on one host:\n\n```ansi\n$ osapi client node kv list --target web-01 --key k --force --count 2\n",
+				))
+				s.Contains(out, "On each host, where one cannot run it:\n\n```ansi\n"+
+					"$ osapi client node kv list --target _all --key k --force --count 2\n")
+				s.Contains(out, "web-02")
+				s.Contains(out, "arch-01")
+				s.Contains(out, "skipped")
+				s.Contains(out, "operation not supported on this OS family")
+				s.Contains(out, "With `--json`, the API's response:\n\n```json\n{\n  \"job_id\"")
+				// The output keeps the colors of the CLI.
+				s.Contains(out, "\x1b[")
+				s.Contains(out, "web-01")
+				s.Contains(out, "job 550e8400-e29b-41d4-a716-446655440000")
+				s.Contains(out, "trace 26e448c9dbe1c4a8d216a98c675079c9")
+				// An empty list still shows its output.
+				s.Contains(out, "No keys, on one host:\n\n```ansi\n")
+			},
 		},
-		command.GroupAnnotations(b),
-	)
+		{
+			name: "a write shows its permission and a row for each example and refusal",
+			validateFunc: func() {
+				create := command.Annotations(b, b.Method("create"))
+				s.Equal("kv:write", create[reference.Permission])
+				result := create[reference.Result]
+				s.Contains(
+					result,
+					"| One key | writes `/var/kv/k`: `v`; removes `/var/kv/old`; makes the directory `/var/kv/d` with mode `2750`; runs `kvctl sync` |",
+				)
+				s.Contains(result, "| A key that is taken | `--key k` | already exists |")
+				s.Contains(result, "| No key |  | key must not be empty |")
+				// A newline is quoted, not printed into the table row.
+				s.Contains(
+					result,
+					`| A key on two lines | `+"`"+`--key $'a\nb'`+"`"+` | line breaks |`,
+				)
+				s.Contains(result, "| A key with a command in it | `--key '$(id)'` | not a key |")
+				s.Contains(
+					result,
+					`| A key with a quote | `+"`"+`--key 'it'\''s'`+"`"+` | not a key |`,
+				)
+				s.Contains(
+					result,
+					`| A key with escapes | `+"`"+`--key $'a\tb\'\\c\r\x01'`+"`"+` | not a key |`)
+				s.Contains(result, "| A backtick | writes `/var/kv/q`: `` a`b `` |")
+				// A pipe and a newline stay in their cell.
+				s.Contains(
+					result,
+					`| A \| B | writes `+"`"+`/var/kv/p`+"`"+`: `+"`"+`a\nb`+"`"+` |`,
+				)
+			},
+		},
+		{
+			name: "a behavior that the API does not serve needs no permission, and a bare example runs the command bare",
+			validateFunc: func() {
+				// A behavior that is not served by the API needs no permission, and an
+				// example with no input runs the command bare.
+				b.API = false
+				bare := behavior.Write("apply", writeEntry).
+					Describe("Apply").
+					Example("Apply all", nil, entry{Key: "k"})
+				s.NotContains(command.Annotations(b, bare), reference.Permission)
+				// The row of a write has changed.
+				s.Contains(command.Annotations(b, bare)[reference.Result], "changed")
+			},
+		},
+		{
+			name: "an output that is not an object has no table",
+			validateFunc: func() {
+				// An output that is not an object, such as text, has no table to show.
+				text := behavior.Read("text", readText).Example("Some text", nil, "hello")
+				s.Empty(command.Output(b, text))
+				b.API = true
+			},
+		},
+		{
+			name: "the group links the page of the behavior",
+			validateFunc: func() {
+				s.Equal(
+					map[string]string{
+						reference.Notes: "The [kv behavior](../../../../../reference/behaviors/internal/kv/kv.md) page tells " +
+							"where the behavior runs, what it is built on and its settings.",
+					},
+					command.GroupAnnotations(b),
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *BehaviorcmdPublicTestSuite) TestReferencePage() {
@@ -506,17 +584,33 @@ func (s *BehaviorcmdPublicTestSuite) TestScreen() {
 // which the endpoint command runtime calls as each behavior method's
 // renderer.
 func (s *BehaviorcmdPublicTestSuite) TestPrint() {
-	b := behavior.Define("kv", "Key values", behavior.Node, behavior.Read("list", read))
-	out := map[string]any{
-		"job_id":  "job-1",
-		"results": []map[string]any{{"hostname": "web-01", "status": "ok", "key": "k"}},
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a print shows the job, the trace and each host",
+			validateFunc: func() {
+				b := behavior.Define("kv", "Key values", behavior.Node, behavior.Read("list", read))
+				out := map[string]any{
+					"job_id":  "job-1",
+					"results": []map[string]any{{"hostname": "web-01", "status": "ok", "key": "k"}},
+				}
+
+				got := cli.Capture(
+					func() { command.Print(b, "list", out, "4bf92f3577b34da6a3ce929d0e0e4736") },
+				)
+
+				s.Contains(got, "job-1")
+				s.Contains(got, "4bf92f3577b34da6a3ce929d0e0e4736")
+				s.Contains(got, "web-01")
+			},
+		},
 	}
 
-	got := cli.Capture(func() { command.Print(b, "list", out, "4bf92f3577b34da6a3ce929d0e0e4736") })
-
-	s.Contains(got, "job-1")
-	s.Contains(got, "4bf92f3577b34da6a3ce929d0e0e4736")
-	s.Contains(got, "web-01")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestPrintResults prints a behavior's answer as its result table through

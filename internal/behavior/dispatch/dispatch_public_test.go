@@ -503,23 +503,48 @@ func (s *DispatchPublicTestSuite) TestRunBefore() {
 			}),
 	)
 	op := job.OperationType("behavior.account.update")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the step runs, the job has the hash and not the password",
+			validateFunc: func() {
+				s.jobs.EXPECT().
+					Modify(gomock.Any(), "server1", job.CategoryBehavior, op,
+						pwIn{Name: "web", PasswordHash: "$6$hash"}).
+					Return("job-1", completed("server1", `{"changed":true}`, yes()), nil)
 
-	s.Run("when the step runs, the job has the hash and not the password", func() {
-		s.jobs.EXPECT().
-			Modify(gomock.Any(), "server1", job.CategoryBehavior, op,
-				pwIn{Name: "web", PasswordHash: "$6$hash"}).
-			Return("job-1", completed("server1", `{"changed":true}`, yes()), nil)
+				_, err := dispatch.Run[answer](
+					context.Background(),
+					dispatch.Deps{JobClient: s.jobs},
+					account,
+					"update",
+					"server1",
+					pwIn{Name: "web", Password: "hunter2"},
+				)
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the step fails, no job is queued",
+			validateFunc: func() {
+				_, err := dispatch.Run[answer](
+					context.Background(),
+					dispatch.Deps{JobClient: s.jobs},
+					account,
+					"update",
+					"server1",
+					pwIn{Name: "web", Password: "boom"},
+				)
+				s.ErrorContains(err, "the controller step failed")
+			},
+		},
+	}
 
-		_, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
-			account, "update", "server1", pwIn{Name: "web", Password: "hunter2"})
-		s.NoError(err)
-	})
-
-	s.Run("when the step fails, no job is queued", func() {
-		_, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
-			account, "update", "server1", pwIn{Name: "web", Password: "boom"})
-		s.ErrorContains(err, "the controller step failed")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestDispatchPublicTestSuite(

@@ -42,13 +42,33 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 // TestPermissions: exec is command:execute and admin only, and shell is
 // command:shell, which the shell verb makes admin only.
 func (s *BehaviorPublicTestSuite) TestPermissions() {
-	exec := command.Behavior.Method("exec")
-	shell := command.Behavior.Method("shell")
-	s.Equal("command:execute", string(command.Behavior.Permission(exec.PermissionVerb())))
-	s.True(exec.Admin)
-	s.Equal("command:shell", string(command.Behavior.Permission(shell.PermissionVerb())))
-	s.Equal("/api/node/{hostname}/command/exec", command.Behavior.Path(exec))
-	s.Equal("/api/node/{hostname}/command/shell", command.Behavior.Path(shell))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "exec and shell have their own permissions and paths",
+			validateFunc: func() {
+				exec := command.Behavior.Method("exec")
+				shell := command.Behavior.Method("shell")
+				s.Equal(
+					"command:execute",
+					string(command.Behavior.Permission(exec.PermissionVerb())),
+				)
+				s.True(exec.Admin)
+				s.Equal(
+					"command:shell",
+					string(command.Behavior.Permission(shell.PermissionVerb())),
+				)
+				s.Equal("/api/node/{hostname}/command/exec", command.Behavior.Path(exec))
+				s.Equal("/api/node/{hostname}/command/shell", command.Behavior.Path(shell))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each

@@ -37,9 +37,23 @@ type LinuxPublicTestSuite struct {
 // TestNewLinux: the provider requires user, so on a host where user has no
 // provider it declines, and the method reports skipped.
 func (s *LinuxPublicTestSuite) TestNewLinux() {
-	_, err := password.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "with no store of the hash, the provider is unsupported",
+			validateFunc: func() {
+				_, err := password.Behavior.Provider(behavior.PlatformLinux, host.Host{})
 
-	s.ErrorIs(err, behavior.ErrUnsupported)
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestLinuxPublicTestSuite(

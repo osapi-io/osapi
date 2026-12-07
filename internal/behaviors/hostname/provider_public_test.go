@@ -159,15 +159,44 @@ func (s *ProviderPublicTestSuite) TestSetHostnameErrors() {
 }
 
 func (s *ProviderPublicTestSuite) TestMethodErrors() {
-	ctrl := gomock.NewController(s.T())
-	m := mocks.NewMockProvider(ctrl)
-	m.EXPECT().Hostname(gomock.Any()).Return("", errors.New("boom"))
-	m.EXPECT().SetHostname(gomock.Any(), "web-02").Return(false, errors.New("boom"))
+	tests := []struct {
+		name string
+		call func(hostname.Provider) error
+	}{
+		{
+			name: "when the provider cannot read the name, get fails",
+			call: func(p hostname.Provider) error {
+				_, err := hostname.Get(context.Background(), p, hostname.GetInput{})
 
-	_, err := hostname.Get(context.Background(), m, hostname.GetInput{})
-	s.EqualError(err, "boom")
-	_, err = hostname.Update(context.Background(), m, hostname.UpdateInput{Name: "web-02"})
-	s.EqualError(err, "boom")
+				return err
+			},
+		},
+		{
+			name: "when the provider cannot set the name, update fails",
+			call: func(p hostname.Provider) error {
+				_, err := hostname.Update(
+					context.Background(),
+					p,
+					hostname.UpdateInput{Name: "web-02"},
+				)
+
+				return err
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := mocks.NewMockProvider(gomock.NewController(s.T()))
+			m.EXPECT().Hostname(gomock.Any()).Return("", errors.New("boom")).AnyTimes()
+			m.EXPECT().
+				SetHostname(gomock.Any(), "web-02").
+				Return(false, errors.New("boom")).
+				AnyTimes()
+
+			s.EqualError(tc.call(m), "boom")
+		})
+	}
 }
 
 func TestProviderPublicTestSuite(

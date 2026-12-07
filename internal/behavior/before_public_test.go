@@ -137,9 +137,20 @@ func (s *BeforePublicTestSuite) TestRunBefore() {
 }
 
 func (s *BeforePublicTestSuite) TestSetByBefore() {
-	t := reflect.TypeFor[pwIn]()
-	s.False(behavior.SetByBefore(t.Field(1)))
-	s.True(behavior.SetByBefore(t.Field(2)))
+	tests := []struct {
+		name  string
+		field int
+		want  bool
+	}{
+		{name: "a field that the caller sets", field: 1},
+		{name: "a field that the before step sets", field: 2, want: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.SetByBefore(reflect.TypeFor[pwIn]().Field(tc.field)))
+		})
+	}
 }
 
 func TestBeforePublicTestSuite(

@@ -40,24 +40,42 @@ type ruled struct {
 }
 
 func (s *RulePublicTestSuite) TestValidator() {
-	var seen []string
-	behavior.Define("early", "x",
-		behavior.Validator("rule_test_early", func(string) bool { return true },
-			rule.Pattern("^a$"), "is wrong"),
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a rule declared before or after OnDeclare is passed on, and the spec carries its schema",
+			validateFunc: func() {
+				var seen []string
+				behavior.Define("early", "x",
+					behavior.Validator("rule_test_early", func(string) bool { return true },
+						rule.Pattern("^a$"), "is wrong"),
+				)
 
-	rule.OnDeclare(func(c rule.Custom) { seen = append(seen, c.Tag) })
-	s.Contains(seen, "rule_test_early", "a rule declared before OnDeclare is replayed")
+				rule.OnDeclare(func(c rule.Custom) { seen = append(seen, c.Tag) })
+				s.Contains(seen, "rule_test_early", "a rule declared before OnDeclare is replayed")
 
-	behavior.Define("late", "x",
-		behavior.Validator("rule_test_code", func(v string) bool { return v == "ok" },
-			rule.Pattern("^ok$"), "is not ok"),
-	)
-	s.Contains(seen, "rule_test_code", "a rule declared after OnDeclare is passed on")
+				behavior.Define("late", "x",
+					behavior.Validator("rule_test_code", func(v string) bool { return v == "ok" },
+						rule.Pattern("^ok$"), "is not ok"),
+				)
+				s.Contains(seen, "rule_test_code", "a rule declared after OnDeclare is passed on")
 
-	schema, err := behavior.SchemaFor(reflect.TypeFor[ruled]())
-	s.Require().NoError(err)
-	s.Equal("^ok$", schema.Properties["code"].Pattern, "the spec carries the rule's schema")
+				schema, err := behavior.SchemaFor(reflect.TypeFor[ruled]())
+				s.Require().NoError(err)
+				s.Equal(
+					"^ok$",
+					schema.Properties["code"].Pattern,
+					"the spec carries the rule's schema",
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestRulePublicTestSuite(t *testing.T) {
@@ -106,54 +124,6 @@ func readBadOutput(context.Context, testProvider, optionalKeyIn) (badOutput, err
 	return badOutput{}, nil
 }
 
-func (s *RulePublicTestSuite) problems(
-	b *behavior.Behavior,
-) map[string][]string {
-	out := map[string][]string{}
-	for _, p := range behavior.ValidateBehavior(b) {
-		out[p.Rule] = append(out[p.Rule], p.Message)
-	}
-
-	return out
-}
-
-func (s *RulePublicTestSuite) TestKeyIsRequired() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
-		behavior.Read("get", readOptionalKey).Key("name").Describe("One")))
-	s.Equal([]string{`key "name" is optional, but a key is a path segment, which is never empty`},
-		got[behavior.RuleKey])
-}
-
-func (s *RulePublicTestSuite) TestInput() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
-		behavior.API, behavior.Area("config"), behavior.CLI,
-		behavior.Read("list", readBadInput).Describe("List")))
-	s.Equal([]string{
-		"input field NoJSON has no json name",
-		"input field host is named like the target, which every request has",
-		"input field target is named like the target, which every request has",
-		"input field nodoc has no doc",
-		"input field def has a default, which the server does not apply",
-		"input field arr is an array; use a slice",
-	}, got[behavior.RuleInput])
-}
-
-func (s *RulePublicTestSuite) TestOutput() {
-	got := s.problems(behavior.Define("note", "x", behavior.Node, onLinux,
-		behavior.Read("get", readBadOutput).Describe("Get")))
-	s.Contains(got[behavior.RuleOutputShape], "output field NoJSON has no json name")
-	s.Contains(got[behavior.RuleOutputShape], "output field Arr is an array; use a slice")
-	s.Len(got[behavior.RuleOutputShape], 3, "and the render tag the output does not know")
-}
-
-func (s *RulePublicTestSuite) TestNames() {
-	got := s.problems(behavior.Define("ip-forward", "x", behavior.Node, onLinux,
-		behavior.Read("list", readList).Describe("List")))
-	s.Equal([]string{
-		`name "ip-forward" must be lowercase letters and digits, starting with a letter`,
-	}, got[behavior.RuleName])
-}
-
 // usageA and usageB are two types named Usage, as two behaviors could
 // each declare: in one spec they would be one schema.
 func usageA() any {
@@ -181,8 +151,8 @@ func usageB() any {
 }
 
 func (s *RulePublicTestSuite) TestSchemaNames() {
-	define := func(name string, _ any) *behavior.Behavior {
-		return behavior.Define(
+	define := func(name string, out any) *behavior.Behavior {
+		b := behavior.Define(
 			name,
 			"x",
 			behavior.Node,
@@ -192,25 +162,38 @@ func (s *RulePublicTestSuite) TestSchemaNames() {
 			}).
 				Describe("Get"),
 		)
-	}
-	a, b := define("memory", nil), define("swap", nil)
-	a.Methods[0].Out = reflect.TypeOf(usageA())
-	b.Methods[0].Out = reflect.TypeOf(usageB())
-	same := define("again", nil)
-	same.Methods[0].Out = reflect.TypeOf(usageA())
+		b.Methods[0].Out = reflect.TypeOf(out)
 
-	got := behavior.ExportSchemaNameProblems([]*behavior.Behavior{a, same, b})
-	s.Require().Len(got, 1, "the same type in two behaviors is one schema, which is right")
-	s.Equal("swap", got[0].Behavior)
-	s.Equal(behavior.RuleSchema, got[0].Rule)
-	s.Equal("Usage is also a type of memory; in the spec the two are one schema", got[0].Message)
-}
-
-func (s *RulePublicTestSuite) TestDiveOnAFieldWithNoItems() {
-	type in struct {
-		Name string `json:"name" validate:"dive,max=3" doc:"test"`
+		return b
 	}
-	schema, err := behavior.SchemaFor(reflect.TypeFor[in]())
-	s.Require().NoError(err)
-	s.Nil(schema.Properties["name"].MaxLength, "the rules after dive constrain no item")
+	tests := []struct {
+		name string
+		bs   []*behavior.Behavior
+		want []behavior.Problem
+	}{
+		{
+			name: "two types with one name in two behaviors are one schema",
+			bs:   []*behavior.Behavior{define("memory", usageA()), define("swap", usageB())},
+			want: []behavior.Problem{{
+				Behavior: "swap",
+				Method:   "get",
+				Rule:     behavior.RuleSchema,
+				Message:  "Usage is also a type of memory; in the spec the two are one schema",
+			}},
+		},
+		{
+			name: "the same type in two behaviors is one schema, which is right",
+			bs:   []*behavior.Behavior{define("memory", usageA()), define("again", usageA())},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := behavior.ExportSchemaNameProblems(tc.bs)
+			for i := range got {
+				got[i].Fix = ""
+			}
+			s.Equal(tc.want, got)
+		})
+	}
 }

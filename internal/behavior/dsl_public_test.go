@@ -59,29 +59,45 @@ func (s *DSLPublicTestSuite) lookup(
 // TestBehavior gives the permissions and the operations of each behavior
 // that the API serves, and none of an internal one.
 func (s *DSLPublicTestSuite) TestBehavior() {
-	behavior.Register(behavior.Define("zzserved", "Served", behavior.Node, behavior.API,
-		behavior.Read("get", get),
-		behavior.Write("update", set).AdminOnly(),
-	))
-	behavior.Register(behavior.Define("zzinner", "Inner", behavior.Node, behavior.Internal,
-		behavior.Read("get", get),
-	))
-
-	d := s.lookup("behavior")
-	s.True(d.ServesAPI())
-	s.Equal([]string{"dsl", "behavior"}, d.Command)
-	s.Equal([]dsl.Declared{
-		{Permission: types.Permission("zzserved:read"), Where: "behavior zzserved get"},
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
 		{
-			Permission: types.Permission("zzserved:write"),
-			AdminOnly:  true,
-			Where:      "behavior zzserved update",
+			name: "a served behavior declares its permissions and operations, and an internal one none",
+			validateFunc: func() {
+				behavior.Register(behavior.Define("zzserved", "Served", behavior.Node, behavior.API,
+					behavior.Read("get", get),
+					behavior.Write("update", set).AdminOnly(),
+				))
+				behavior.Register(
+					behavior.Define("zzinner", "Inner", behavior.Node, behavior.Internal,
+						behavior.Read("get", get),
+					),
+				)
+
+				d := s.lookup("behavior")
+				s.True(d.ServesAPI())
+				s.Equal([]string{"dsl", "behavior"}, d.Command)
+				s.Equal([]dsl.Declared{
+					{Permission: types.Permission("zzserved:read"), Where: "behavior zzserved get"},
+					{
+						Permission: types.Permission("zzserved:write"),
+						AdminOnly:  true,
+						Where:      "behavior zzserved update",
+					},
+				}, d.Permissions())
+				ops := d.Operations()
+				s.Require().Len(ops, 2)
+				s.Equal(types.Permission("zzserved:write"), ops[1].Permission)
+				s.NotEmpty(ops[0].ID)
+			},
 		},
-	}, d.Permissions())
-	ops := d.Operations()
-	s.Require().Len(ops, 2)
-	s.Equal(types.Permission("zzserved:write"), ops[1].Permission)
-	s.NotEmpty(ops[0].ID)
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestChain serves no API, and says why it has no create, method get or

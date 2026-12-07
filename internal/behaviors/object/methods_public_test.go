@@ -38,11 +38,25 @@ type MethodsPublicTestSuite struct {
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
-	p := mocks.NewMockProvider(gomock.NewController(s.T()))
-	p.EXPECT().Object(gomock.Any(), "a").Return(object.Object{Name: "a"}, nil)
-	got, err := object.Get(context.Background(), p, object.GetInput{Name: "a"})
-	s.Require().NoError(err)
-	s.Equal(object.Object{Name: "a"}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the store has the object, it is the answer",
+			validateFunc: func() {
+				p := mocks.NewMockProvider(gomock.NewController(s.T()))
+				p.EXPECT().Object(gomock.Any(), "a").Return(object.Object{Name: "a"}, nil)
+				got, err := object.Get(context.Background(), p, object.GetInput{Name: "a"})
+				s.Require().NoError(err)
+				s.Equal(object.Object{Name: "a"}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestNoObjectStore() {

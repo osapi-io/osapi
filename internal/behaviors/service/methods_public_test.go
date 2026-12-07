@@ -35,20 +35,44 @@ type MethodsPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestContainer: an agent in a container reads the services, and refuses
-// each write as unsupported.
 func (s *MethodsPublicTestSuite) TestContainer() {
-	p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{Container: true})
-	s.Require().NoError(err)
-	r := p.(service.Provider)
-	ctx := context.Background()
+	tests := []struct {
+		name string
+		call func(context.Context, service.Provider) error
+	}{
+		{
+			name: "a deploy is unsupported",
+			call: func(ctx context.Context, p service.Provider) error {
+				_, err := p.Deploy(ctx, service.Unit{Name: "app"}, true)
 
-	_, err = r.Deploy(ctx, service.Unit{Name: "app"}, true)
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = r.Remove(ctx, "app")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = r.Act(ctx, "start", "app")
-	s.ErrorIs(err, behavior.ErrUnsupported)
+				return err
+			},
+		},
+		{
+			name: "a remove is unsupported",
+			call: func(ctx context.Context, p service.Provider) error {
+				_, err := p.Remove(ctx, "app")
+
+				return err
+			},
+		},
+		{
+			name: "an action is unsupported",
+			call: func(ctx context.Context, p service.Provider) error {
+				_, err := p.Act(ctx, "start", "app")
+
+				return err
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{Container: true})
+			s.Require().NoError(err)
+			s.ErrorIs(tc.call(context.Background(), p.(service.Provider)), behavior.ErrUnsupported)
+		})
+	}
 }
 
 func TestMethodsPublicTestSuite(

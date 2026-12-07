@@ -38,23 +38,37 @@ type MethodsPublicTestSuite struct {
 // TestMethods: each method hands its input to the provider and gives back
 // what it answers.
 func (s *MethodsPublicTestSuite) TestMethods() {
-	ctx := context.Background()
-	m := mocks.NewMockProvider(gomock.NewController(s.T()))
-	m.EXPECT().List(gomock.Any()).Return([]image.Entry{{Repository: "alpine"}}, nil)
-	m.EXPECT().
-		Pull(gomock.Any(), "alpine").
-		Return(image.PullResult{Image: "alpine", Changed: true}, nil)
-	m.EXPECT().Delete(gomock.Any(), "alpine", true).Return(true, nil)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "list, pull and delete return what the provider answers",
+			validateFunc: func() {
+				ctx := context.Background()
+				m := mocks.NewMockProvider(gomock.NewController(s.T()))
+				m.EXPECT().List(gomock.Any()).Return([]image.Entry{{Repository: "alpine"}}, nil)
+				m.EXPECT().
+					Pull(gomock.Any(), "alpine").
+					Return(image.PullResult{Image: "alpine", Changed: true}, nil)
+				m.EXPECT().Delete(gomock.Any(), "alpine", true).Return(true, nil)
 
-	list, err := image.List(ctx, m, image.ListInput{})
-	s.Require().NoError(err)
-	s.Equal([]image.Entry{{Repository: "alpine"}}, list)
-	pulled, err := image.Pull(ctx, m, image.PullInput{Image: "alpine"})
-	s.Require().NoError(err)
-	s.True(pulled.Changed)
-	got, err := image.Delete(ctx, m, image.DeleteInput{Image: "alpine", Force: true})
-	s.Require().NoError(err)
-	s.Equal(image.Result{Image: "alpine", Changed: true}, got)
+				list, err := image.List(ctx, m, image.ListInput{})
+				s.Require().NoError(err)
+				s.Equal([]image.Entry{{Repository: "alpine"}}, list)
+				pulled, err := image.Pull(ctx, m, image.PullInput{Image: "alpine"})
+				s.Require().NoError(err)
+				s.True(pulled.Changed)
+				got, err := image.Delete(ctx, m, image.DeleteInput{Image: "alpine", Force: true})
+				s.Require().NoError(err)
+				s.Equal(image.Result{Image: "alpine", Changed: true}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(
