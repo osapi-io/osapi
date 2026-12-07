@@ -111,13 +111,18 @@ var Behavior = behavior.Register(behavior.Define(
 			// zypper locks with /run/zypp.pid, and logs to /var/log/zypper.log.
 			Writes("/var/cache/zypp/*", "/var/lib/zypp/*", "/var/log/zypper.log", "/run/zypp.pid").
 			Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER").
-			MaxRuntime(30*time.Minute)).
+			MaxRuntime(30*time.Minute).
+			// zypper changes to the SELinux domain rpm_t.
+			Relaxes(behavior.NoNewPrivileges)).
 		RootCall(behavior.RootOnPlatform(behavior.PlatformLinux, "dnf", "makecache", "--refresh").
 			RootEquivalent().
 			// dnf5 logs to /var/log/dnf5.log, and turns it over to dnf5.log.1.
 			Writes("/var/cache/libdnf5/*", "/var/lib/dnf/*", "/var/log/dnf5.log*").
 			Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER").
-			MaxRuntime(30*time.Minute)).
+			MaxRuntime(30*time.Minute).
+			// dnf changes to the SELinux domain rpm_t, which NoNewPrivileges=yes
+			// stops: systemd then cannot run /usr/bin/dnf at all.
+			Relaxes(behavior.NoNewPrivileges)).
 		Describe("Refresh the package index").
 		Explain("Gets the index again: with apt-get update on the Debian family, with "+
 			"zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the "+

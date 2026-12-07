@@ -91,7 +91,9 @@ func zypper(
 ) *behavior.RootCall {
 	return behavior.RootOnPlatform(behavior.PlatformSUSE, "zypper", "--non-interactive", command,
 		"--", packageArg).
-		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
+		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute).
+		// zypper runs rpm, which changes to the SELinux domain rpm_t.
+		Relaxes(behavior.NoNewPrivileges)
 }
 
 // dnfCall is the call of dnf with the command, install or remove, for one
@@ -100,7 +102,10 @@ func dnfCall(
 	command string,
 ) *behavior.RootCall {
 	return behavior.RootOnPlatform(behavior.PlatformLinux, "dnf", "-y", command, packageArg).
-		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute)
+		RootEquivalent().Needs(packageCaps...).MaxRuntime(30 * time.Minute).
+		// dnf changes to the SELinux domain rpm_t, which NoNewPrivileges=yes
+		// stops: systemd then cannot run /usr/bin/dnf at all.
+		Relaxes(behavior.NoNewPrivileges)
 }
 
 // Behavior is the packages installed on the host. gohai reads them on every
