@@ -37,11 +37,16 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/pki"
 )
+
+// hostFS is the filesystem of the host, which the package reads and
+// writes.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // selfSignedFor is how long a self-signed certificate is valid.
 const selfSignedFor = 5 * 365 * 24 * time.Hour
@@ -68,7 +73,7 @@ func writeAtomic(
 	data []byte,
 	perm os.FileMode,
 ) error {
-	return atomicfile.Write(context.Background(), osfs.NewWithNoIdm(), name, data, perm)
+	return atomicfile.Write(context.Background(), hostFS, name, data, perm)
 }
 
 // NATSKeyMode is the mode of the key of the NATS server's self-signed
@@ -137,8 +142,8 @@ func (s ServerTLS) WithCurrentSelfSigned(
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
 	if host, _ := SelfSignedHostname(); host != "" && !certNames(certFile, host) {
-		_ = os.Remove(certFile)
-		_ = os.Remove(keyFile)
+		_ = hostFS.Remove(certFile)
+		_ = hostFS.Remove(keyFile)
 	}
 
 	return s.WithSelfSigned(dir, name)
@@ -150,7 +155,7 @@ func certNames(
 	file string,
 	host string,
 ) bool {
-	data, err := os.ReadFile(file)
+	data, err := avfs.ReadFile(hostFS, file)
 	if err != nil {
 		return false
 	}
@@ -236,7 +241,7 @@ func writeSelfSigned(
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(certFile), 0o700); err != nil {
+	if err := hostFS.MkdirAll(filepath.Dir(certFile), 0o700); err != nil {
 		return fmt.Errorf("make the key directory: %w", err)
 	}
 	if err := SelfSignedWrite(keyFile, key, mode); err != nil {
