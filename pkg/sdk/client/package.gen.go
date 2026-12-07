@@ -48,7 +48,10 @@ type PackageCreateInput struct {
 // the RHEL family. The version is the one that list gives, such as
 // 2.2.1-1.fc42, and a version below the installed one installs too. A package
 // that is installed, at that version when one is given, does not change and
-// reports changed: false.
+// reports changed: false. The package that installs has the name that the call
+// gives: zypper takes it as a name with --name, and an install that leaves no
+// package of that name, such as an install of a name that a package of another
+// name provides, fails and names both.
 //
 // It sends POST /api/node/{hostname}/package, and needs the permission
 // package:write.

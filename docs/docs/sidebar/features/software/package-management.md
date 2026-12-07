@@ -21,11 +21,11 @@ one package from the same list. A package that is not installed is not found.
 
 The package manager of the family installs and removes a package as root:
 
-| Family          | Install                               | Remove                               |
-| --------------- | ------------------------------------- | ------------------------------------ |
-| Debian          | `apt-get install -y -- <name>`        | `apt-get remove -y -- <name>`        |
-| SUSE            | `zypper --non-interactive install --` | `zypper --non-interactive remove --` |
-| Fedora and RHEL | `dnf -y install <name>`               | `dnf -y remove <name>`               |
+| Family          | Install                                      | Remove                               |
+| --------------- | -------------------------------------------- | ------------------------------------ |
+| Debian          | `apt-get install -y -- <name>`               | `apt-get remove -y -- <name>`        |
+| SUSE            | `zypper --non-interactive install --name --` | `zypper --non-interactive remove --` |
+| Fedora and RHEL | `dnf -y install <name>`                      | `dnf -y remove <name>`               |
 
 Install takes an optional `version`, in the form that list gives, such as
 `--version 2.2.1-1.fc42`. With no version, it installs the newest that the index
@@ -37,6 +37,13 @@ version, also when that version is lower. Thus apt-get gets `--allow-downgrades`
 and zypper gets `--oldpackage` on each install. dnf installs a lower version
 with no option. Install does not refresh the index first. Run the index refresh
 for the newest version.
+
+The package that install installs has the name that the call gives. zypper
+installs by capability, so it gets `--name`, and takes the argument as the name
+of a package. apt-get and dnf can install a package of another name that
+provides the name. Thus install reads the packages again after the package
+manager runs. When no package has the name, install fails with an error that
+names the package that the package manager installed and the requested name.
 
 dnf takes no `--` after its command. The name and the version cannot start with
 `-`, so dnf cannot read either as an option.
