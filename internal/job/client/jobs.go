@@ -166,7 +166,7 @@ func (c *Client) CreateJob(
 }
 
 // GetQueueSummary returns job queue statistics derived from KV key names
-// only — no entry reads.
+// only, with no entry reads.
 func (c *Client) queueSummary(
 	ctx context.Context,
 ) (*job.QueueStats, error) {
@@ -330,13 +330,13 @@ func (c *Client) listJobs(
 		return nil, fmt.Errorf("error fetching jobs: %w", err)
 	}
 
-	// Pass 1: Light — key names only, no kv.Get()
+	// Pass 1: light, key names only, no kv.Get()
 	orderedJobIDs, jobStatuses := computeStatusFromKeyNames(allKeys)
 	if keep != nil {
 		orderedJobIDs = c.keepJobs(ctx, orderedJobIDs, keep)
 	}
 
-	// Compute status counts from key-name-derived statuses (free — no extra reads)
+	// Compute status counts from key-name-derived statuses (free: no extra reads)
 	statusCounts := map[types.JobStatus]int{
 		types.JobStatusSubmitted:      0,
 		types.JobStatusProcessing:     0,
@@ -391,7 +391,7 @@ func (c *Client) listJobs(
 		slog.Int("all_keys", len(allKeys)),
 	)
 
-	// Pass 2: Heavy — kv.Get() only for the page
+	// Pass 2: heavy, kv.Get() only for the page
 	jobs := make([]*job.QueuedJob, 0, len(matchingIDs))
 	for _, id := range matchingIDs {
 		jobKey := "jobs." + id
@@ -611,7 +611,7 @@ func (c *Client) computeStatusFromEvents(
 
 		timeline = append(timeline, timelineEvent)
 
-		// Track agent state — only upgrade to higher-priority events.
+		// Track agent state. Only upgrade to higher-priority events.
 		if hostname != "" && hostname != "_api" {
 			cur, exists := agentStates[hostname]
 			if !exists || job.StatusPriority[eventType] > job.StatusPriority[cur] {
@@ -838,8 +838,8 @@ func (c *Client) deleteJob(
 	return nil
 }
 
-// computeStatusFromKeyNames derives job statuses from KV key names only — no
-// kv.Get() calls. It returns ordered job IDs (newest-first from "jobs.*" keys)
+// computeStatusFromKeyNames derives job statuses from KV key names only, with
+// no kv.Get() calls. It returns ordered job IDs (newest-first from "jobs.*" keys)
 // and a map of per-job status computed using the same multi-agent logic as
 // computeStatusFromEvents but parsed entirely from key names.
 //
