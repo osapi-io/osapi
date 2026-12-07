@@ -33,11 +33,11 @@ The Docker images of the host. `osapi dsl behavior get --name image` and
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                  | PERMISSION  | ADMIN ONLY | DESCRIPTION                 |
-| ------------------------ | ----- | ------ | ------------------------------------------------------ | ----------- | ---------- | --------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/image                   | image:read  | no         | List the images of the host |
-| [pull](#method-pull)     | write | POST   | /api/node/&#123;hostname&#125;/image/pull              | image:write | yes        | Pull an image               |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/image/&#123;image&#125; | image:write | yes        | Remove an image             |
+| NAME                     | VERB  | HTTP   | ROUTE                                                  | PERMISSION    | ADMIN ONLY | DESCRIPTION                 |
+| ------------------------ | ----- | ------ | ------------------------------------------------------ | ------------- | ---------- | --------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/image                   | image:read    | no         | List the images of the host |
+| [pull](#method-pull)     | write | POST   | /api/node/&#123;hostname&#125;/image/pull              | image:execute | yes        | Pull an image               |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/image/&#123;image&#125; | image:write   | yes        | Remove an image             |
 
 ### Types (3)
 

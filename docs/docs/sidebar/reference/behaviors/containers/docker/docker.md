@@ -33,15 +33,15 @@ The Docker containers of the host. `osapi dsl behavior get --name docker` and
 
 ### Methods (7)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                        | PERMISSION   | ADMIN ONLY | DESCRIPTION                     |
-| ------------------------ | ----- | ------ | ------------------------------------------------------------ | ------------ | ---------- | ------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/docker                        | docker:read  | no         | List the containers of the host |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;       | docker:read  | no         | Get one container               |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/docker                        | docker:write | yes        | Create a container              |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;       | docker:write | yes        | Remove a container              |
-| [start](#method-start)   | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/start | docker:write | yes        | Start a container               |
-| [stop](#method-stop)     | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/stop  | docker:write | yes        | Stop a container                |
-| [exec](#method-exec)     | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/exec  | docker:write | yes        | Run a command in a container    |
+| NAME                     | VERB  | HTTP   | ROUTE                                                        | PERMISSION     | ADMIN ONLY | DESCRIPTION                     |
+| ------------------------ | ----- | ------ | ------------------------------------------------------------ | -------------- | ---------- | ------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/docker                        | docker:read    | no         | List the containers of the host |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;       | docker:read    | no         | Get one container               |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/docker                        | docker:write   | yes        | Create a container              |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;       | docker:write   | yes        | Remove a container              |
+| [start](#method-start)   | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/start | docker:execute | yes        | Start a container               |
+| [stop](#method-stop)     | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/stop  | docker:execute | yes        | Stop a container                |
+| [exec](#method-exec)     | write | POST   | /api/node/&#123;hostname&#125;/docker/&#123;name&#125;/exec  | docker:exec    | yes        | Run a command in a container    |
 
 ### Types (7)
 

@@ -122,6 +122,31 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when a method is an action, its permission is the execute verb",
+			in:   behaviordsl.GetInput{Name: "power"},
+			validateFunc: func(got behaviordsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				perms := map[string]string{}
+				for _, m := range got.Methods {
+					perms[m.Name] = m.Permission
+				}
+				s.Equal("power:execute", perms["reboot"])
+			},
+		},
+		{
+			name: "when a method permits as another verb, its permission is that verb",
+			in:   behaviordsl.GetInput{Name: "docker"},
+			validateFunc: func(got behaviordsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				perms := map[string]string{}
+				for _, m := range got.Methods {
+					perms[m.Name] = m.Permission
+				}
+				s.Equal("docker:execute", perms["start"])
+				s.Equal("docker:exec", perms["exec"])
+			},
+		},
+		{
 			name: "when the providers run a program as root, the behavior lists it once",
 			in:   behaviordsl.GetInput{Name: "service"},
 			validateFunc: func(got behaviordsl.GetOutput, err error) {

@@ -35,18 +35,18 @@ examples make.
 
 ### Methods (10)
 
-| NAME                       | VERB  | HTTP   | ROUTE                                                           | PERMISSION    | ADMIN ONLY | DESCRIPTION                                          |
-| -------------------------- | ----- | ------ | --------------------------------------------------------------- | ------------- | ---------- | ---------------------------------------------------- |
-| [list](#method-list)       | read  | GET    | /api/node/&#123;hostname&#125;/service                          | service:read  | no         | List the services of the host                        |
-| [get](#method-get)         | read  | GET    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:read  | no         | Get one service                                      |
-| [create](#method-create)   | write | POST   | /api/node/&#123;hostname&#125;/service                          | service:write | yes        | Deploy a service                                     |
-| [update](#method-update)   | write | PUT    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | yes        | Deploy a new unit file for a service                 |
-| [delete](#method-delete)   | write | DELETE | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write | yes        | Remove a service that osapi deployed                 |
-| [start](#method-start)     | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start   | service:write | yes        | Start a service that osapi deployed                  |
-| [stop](#method-stop)       | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/stop    | service:write | yes        | Stop a service that osapi deployed                   |
-| [restart](#method-restart) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart | service:write | yes        | Restart a service that osapi deployed                |
-| [enable](#method-enable)   | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/enable  | service:write | yes        | Make a service that osapi deployed start at boot     |
-| [disable](#method-disable) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/disable | service:write | yes        | Make a service that osapi deployed not start at boot |
+| NAME                       | VERB  | HTTP   | ROUTE                                                           | PERMISSION      | ADMIN ONLY | DESCRIPTION                                          |
+| -------------------------- | ----- | ------ | --------------------------------------------------------------- | --------------- | ---------- | ---------------------------------------------------- |
+| [list](#method-list)       | read  | GET    | /api/node/&#123;hostname&#125;/service                          | service:read    | no         | List the services of the host                        |
+| [get](#method-get)         | read  | GET    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:read    | no         | Get one service                                      |
+| [create](#method-create)   | write | POST   | /api/node/&#123;hostname&#125;/service                          | service:write   | yes        | Deploy a service                                     |
+| [update](#method-update)   | write | PUT    | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write   | yes        | Deploy a new unit file for a service                 |
+| [delete](#method-delete)   | write | DELETE | /api/node/&#123;hostname&#125;/service/&#123;name&#125;         | service:write   | yes        | Remove a service that osapi deployed                 |
+| [start](#method-start)     | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start   | service:execute | yes        | Start a service that osapi deployed                  |
+| [stop](#method-stop)       | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/stop    | service:execute | yes        | Stop a service that osapi deployed                   |
+| [restart](#method-restart) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart | service:execute | yes        | Restart a service that osapi deployed                |
+| [enable](#method-enable)   | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/enable  | service:execute | yes        | Make a service that osapi deployed start at boot     |
+| [disable](#method-disable) | write | POST   | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/disable | service:execute | yes        | Make a service that osapi deployed not start at boot |
 
 ### Types (10)
 
