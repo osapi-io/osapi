@@ -120,9 +120,14 @@ func ScopeMiddleware(
 				),
 			))
 
-			requiredScopes, ok := ctx.Get(contextKey).([]string)
-			if !ok || len(requiredScopes) == 0 {
-				return handle()
+			// A bearer route that declares no permission is a mistake in its
+			// definition. It fails closed: it allows no token, not each one.
+			requiredScopes, _ := ctx.Get(contextKey).([]string)
+			if len(requiredScopes) == 0 {
+				return nil, ctx.JSON(http.StatusForbidden, endpoint.ErrorResponse{
+					Error:  "The route declares no permission, so no token can call it",
+					Reason: types.ReasonForbidden,
+				})
 			}
 
 			for _, required := range requiredScopes {
