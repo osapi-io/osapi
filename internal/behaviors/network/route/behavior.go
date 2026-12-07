@@ -126,12 +126,12 @@ func refuse(
 		edit  func(*Route)
 		field string
 	}{
-		{"A destination that is not CIDR", func(r *Route) { r.Destination = "10.0.0.0" }, "Destination"},
-		{"A gateway that is not an address", func(r *Route) { r.Via = "gateway" }, "Via"},
-		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "Metric"},
-		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "Metric"},
-		{"A name that is not an interface name", func(r *Route) { r.Name = "eth0;reboot" }, "Name"},
-		{"A rescue delay that is not a duration", func(r *Route) { r.RescueAfter = "soon" }, "RescueAfter"},
+		{"A destination that is not CIDR", func(r *Route) { r.Destination = "10.0.0.0" }, "destination"},
+		{"A gateway that is not an address", func(r *Route) { r.Via = "gateway" }, "via"},
+		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "metric"},
+		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "metric"},
+		{"A name that is not an interface name", func(r *Route) { r.Name = "eth0;reboot" }, "name"},
+		{"A rescue delay that is not a duration", func(r *Route) { r.RescueAfter = "soon" }, "rescue_after"},
 	} {
 		in := Route(v4)
 		r.edit(&in)
@@ -185,7 +185,7 @@ var Behavior = behavior.Register(behavior.Define(
 			)...).
 		Fails("An interface the host does not have", ListInput{Name: "eth9"}, "not found",
 			linuxHost...).
-		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "Name"),
+		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().
 		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
@@ -308,15 +308,15 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24"}, "destination"),
 		).
 		Fails("A destination that is not CIDR", DeleteInput{Name: "osapi0", Destination: "10.0.0.0"},
-			"Destination").
+			"destination").
 		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot", Destination: v4.Destination},
-			"Name").
+			"name").
 		Fails("A rescue delay that is not a duration",
 			DeleteInput{
 				Name:        "osapi0",
 				Destination: v4.Destination,
 				RescueAfter: "soon",
-			}, "RescueAfter").
+			}, "rescue_after").
 		Fails("A rescue delay under 15s",
 			DeleteInput{
 				Name:        "osapi0",

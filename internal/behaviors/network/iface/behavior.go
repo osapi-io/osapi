@@ -122,16 +122,16 @@ func refuse(
 		in    Config
 		field string
 	}{
-		{"An address without a prefix", Config{Addresses: []string{"10.0.1.5"}}, "Addresses"},
-		{"More than 16 addresses", Config{Addresses: seventeen}, "Addresses"},
-		{"An IPv4 gateway that is not IPv4", Config{Gateway4: "fe80::1"}, "Gateway4"},
-		{"An IPv6 gateway that is not IPv6", Config{Gateway6: "10.0.1.1"}, "Gateway6"},
-		{"A rescue delay that is not a duration", Config{RescueAfter: "soon"}, "RescueAfter"},
-		{"An MTU below 68", Config{MTU: 10}, "MTU"},
-		{"An MTU above 9000", Config{MTU: 9001}, "MTU"},
-		{"A MAC address netplan does not take", Config{MACAddress: "0000.5e00.5301"}, "MACAddress"},
-		{"A name that is not an interface name", Config{Name: "eth0;reboot"}, "Name"},
-		{"A type osapi does not know", Config{Type: "vlan"}, "Type"},
+		{"An address without a prefix", Config{Addresses: []string{"10.0.1.5"}}, "addresses"},
+		{"More than 16 addresses", Config{Addresses: seventeen}, "addresses"},
+		{"An IPv4 gateway that is not IPv4", Config{Gateway4: "fe80::1"}, "gateway4"},
+		{"An IPv6 gateway that is not IPv6", Config{Gateway6: "10.0.1.1"}, "gateway6"},
+		{"A rescue delay that is not a duration", Config{RescueAfter: "soon"}, "rescue_after"},
+		{"An MTU below 68", Config{MTU: 10}, "mtu"},
+		{"An MTU above 9000", Config{MTU: 9001}, "mtu"},
+		{"A MAC address netplan does not take", Config{MACAddress: "0000.5e00.5301"}, "mac_address"},
+		{"A name that is not an interface name", Config{Name: "eth0;reboot"}, "name"},
+		{"A type osapi does not know", Config{Type: "vlan"}, "type"},
 	} {
 		if r.in.Name == "" {
 			r.in.Name = "osapi0"
@@ -190,8 +190,8 @@ var Behavior = behavior.Register(behavior.Define(
 			append(slices.Clone(linuxHost), behavior.Live("name", behavior.FactInterface))...).
 		Fails("An interface the host does not have", GetInput{Name: "eth9"}, "not found",
 			linuxHost...).
-		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "Name").
-		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "Name"),
+		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "name").
+		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
 		Limited(netplan.Limited).
 		On(behavior.PlatformDebian).
@@ -308,9 +308,9 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapi0"},
 			behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
 		).
-		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot"}, "Name").
+		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot"}, "name").
 		Fails("A rescue delay that is not a duration", DeleteInput{Name: "osapi0", RescueAfter: "soon"},
-			"RescueAfter").
+			"rescue_after").
 		Fails("A rescue delay under 15s", DeleteInput{Name: "osapi0", RescueAfter: "5s"},
 			"from 15s to 10m"),
 ))
