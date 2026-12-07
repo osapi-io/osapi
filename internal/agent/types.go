@@ -208,6 +208,10 @@ type Agent struct {
 	// waits for the set it cancelled and not for one started after it.
 	// Guarded by lifecycleMu.
 	consumerSetWg *sync.WaitGroup
+	// consumerFirstWg counts the consumers of the running set whose first
+	// create has not returned, so Start can wait for them before the first
+	// heartbeat. Guarded by lifecycleMu.
+	consumerFirstWg *sync.WaitGroup
 	// drainStuck is set when a drain's consumers have not stopped within
 	// drainStuckAfter; the heartbeat reports it as the DrainStuck condition.
 	// Guarded by lifecycleMu.

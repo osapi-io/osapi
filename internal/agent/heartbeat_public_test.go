@@ -258,86 +258,97 @@ func (s *HeartbeatPublicTestSuite) TestStartOrder() {
 	}
 
 	tests := []struct {
-		name         string
-		setupFunc    func() *agent.Agent
-		stopFunc     func(a *agent.Agent)
-		validateFunc func()
+		name string
+		// firstWait is how long Start waits for the first creates.
+		firstWait time.Duration
+		// create is each CreateOrUpdateConsumer.
+		create func(ctx context.Context) error
+		// wantBefore is the consumers created before the first heartbeat.
+		wantBefore int
 	}{
 		{
-			name: "creates each job consumer before the first heartbeat",
-			setupFunc: func() *agent.Agent {
-				calls = nil
-				s.mockJobClient.EXPECT().
-					CheckDrainFlag(gomock.Any(), gomock.Any()).
-					Return(false, nil).
-					AnyTimes()
-				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
-						record("heartbeat")
+			name:      "creates each job consumer before the first heartbeat",
+			firstWait: 10 * time.Second,
+			create: func(context.Context) error {
+				record("consumer")
 
-						return 1, nil
-					}).
-					MinTimes(1)
-				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", gomock.Any()).
-					Return(nil).
-					Times(1)
-				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil).
-					AnyTimes()
-				s.mockJobClient.EXPECT().
-					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
-					DoAndReturn(func(context.Context, string, jetstream.ConsumerConfig) error {
-						record("consumer")
-
-						return nil
-					}).
-					Times(8)
-				s.mockJobClient.EXPECT().
-					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(context.Canceled).
-					Times(8)
-
-				return newTestAgent(newTestAgentParams{
-					appFs:           s.appFs,
-					appConfig:       s.appConfig,
-					logger:          s.logger,
-					jobClient:       s.mockJobClient,
-					streamName:      "test-stream",
-					hostProvider:    hostMocks.NewDefaultMockProvider(s.mockCtrl),
-					diskProvider:    diskMocks.NewDefaultMockProvider(s.mockCtrl),
-					memoryProvider:  memoryMocks.NewDefaultMockProvider(s.mockCtrl),
-					loadProvider:    loadMocks.NewDefaultMockProvider(s.mockCtrl),
-					processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
-					registryBucket:  "registry",
-					natsClient:      s.mockKV,
-				})
+				return nil
 			},
-			stopFunc: func(a *agent.Agent) {
-				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
+			wantBefore: 8,
+		},
+		{
+			name:      "when the consumers are slow to create, the heartbeat starts after the wait",
+			firstWait: 20 * time.Millisecond,
+			create: func(ctx context.Context) error {
+				<-ctx.Done()
+				record("consumer")
 
-				a.Stop(stopCtx)
+				return ctx.Err()
 			},
-			validateFunc: func() {
-				mu.Lock()
-				defer mu.Unlock()
-				first := slices.Index(calls, "heartbeat")
-				s.Require().NotEqual(-1, first)
-				s.Equal(8, strings.Count(strings.Join(calls[:first], ","), "consumer"),
-					"the first heartbeat came before each consumer: %v", calls)
-			},
+			wantBefore: 0,
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			a := tt.setupFunc()
+			defer agent.SetConsumerFirstWait(tt.firstWait)()
+			calls = nil
+			s.mockJobClient.EXPECT().
+				CheckDrainFlag(gomock.Any(), gomock.Any()).
+				Return(false, nil).
+				AnyTimes()
+			s.mockKV.EXPECT().
+				KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+				DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+					record("heartbeat")
+
+					return 1, nil
+				}).
+				AnyTimes()
+			s.mockKV.EXPECT().
+				KVDelete(gomock.Any(), "registry", gomock.Any()).
+				Return(nil).
+				Times(1)
+			s.mockJobClient.EXPECT().
+				WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil).
+				AnyTimes()
+			s.mockJobClient.EXPECT().
+				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+				DoAndReturn(func(ctx context.Context, _ string, _ jetstream.ConsumerConfig) error {
+					return tt.create(ctx)
+				}).
+				Times(8)
+			s.mockJobClient.EXPECT().
+				ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(context.Canceled).
+				MaxTimes(8)
+			a := newTestAgent(newTestAgentParams{
+				appFs:           s.appFs,
+				appConfig:       s.appConfig,
+				logger:          s.logger,
+				jobClient:       s.mockJobClient,
+				streamName:      "test-stream",
+				hostProvider:    hostMocks.NewDefaultMockProvider(s.mockCtrl),
+				diskProvider:    diskMocks.NewDefaultMockProvider(s.mockCtrl),
+				memoryProvider:  memoryMocks.NewDefaultMockProvider(s.mockCtrl),
+				loadProvider:    loadMocks.NewDefaultMockProvider(s.mockCtrl),
+				processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
+				registryBucket:  "registry",
+				natsClient:      s.mockKV,
+			})
+
 			s.Require().NoError(a.Start())
-			tt.stopFunc(a)
-			tt.validateFunc()
+			stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			a.Stop(stopCtx)
+
+			mu.Lock()
+			defer mu.Unlock()
+			first := slices.Index(calls, "heartbeat")
+			s.Require().NotEqual(-1, first)
+			s.Equal(tt.wantBefore, strings.Count(strings.Join(calls[:first], ","), "consumer"),
+				"consumers before the first heartbeat: %v", calls)
 		})
 	}
 }
