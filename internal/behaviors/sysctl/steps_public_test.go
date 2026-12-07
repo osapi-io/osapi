@@ -50,6 +50,20 @@ func (s *StepsPublicTestSuite) TestWrite() {
 	}{
 		{name: "when the file sets one parameter", content: "vm.swappiness = 10\n"},
 		{
+			name:    "when the file keeps the value from before",
+			content: "# Before: 60\nvm.swappiness = 10\n",
+		},
+		{
+			name:    "when the line before is not a # Before: line",
+			content: "# note\nvm.swappiness = 10\n",
+			wantErr: "after one # Before: line",
+		},
+		{
+			name:    "when the value from before is not a value that apply allows",
+			content: "# Before: /x\nvm.swappiness = 10\n",
+			wantErr: "after one # Before: line",
+		},
+		{
 			name:    "when the file has more than one line",
 			content: "vm.swappiness = 10\nkernel.core_pattern = |/x\n",
 			wantErr: "one key = value line",

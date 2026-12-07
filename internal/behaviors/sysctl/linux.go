@@ -205,7 +205,7 @@ func (d *Linux) deploy(
 		d.files,
 		managedfile.UpdateInput{
 			Path:    confPath,
-			Content: entry.Key + " = " + entry.Value + "\n",
+			Content: d.before(confPath, entry.Key) + entry.Key + " = " + entry.Value + "\n",
 			Metadata: map[string]string{
 				"key":   entry.Key,
 				"value": entry.Value,
@@ -268,6 +268,13 @@ func (d *Linux) Delete(
 	}
 
 	confPath := d.confPath(key)
+	// The file names the value from before osapi set the key. The delete
+	// puts it back before the file goes, so that a restore that fails
+	// leaves the file for the next delete to try again.
+	conf, _ := d.fs.ReadFile(confPath)
+	if err := d.restore(ctx, key, confPath, parseBefore(conf)); err != nil {
+		return nil, fmt.Errorf("sysctl delete: %w", err)
+	}
 
 	// Only a file osapi recorded is removed; anything else is left alone.
 	result, err := behavior.Call(
@@ -401,6 +408,121 @@ func (d *Linux) Get(
 	default:
 		return nil, fmt.Errorf("sysctl entry %q: %w", key, readErr)
 	}
+}
+
+// before is the "# Before:" line of the conf file of key: the value that
+// the kernel held before osapi first set it. A file that names one keeps
+// it. A new file names the value of the kernel now. An empty string is no
+// line: a file of osapi without one, whose value the kernel holds now, or
+// a value that the kernel does not give.
+func (d *Linux) before(
+	confPath string,
+	key string,
+) string {
+	var v string
+	conf, err := d.fs.ReadFile(confPath)
+	switch {
+	case err == nil:
+		v = parseBefore(conf)
+	case errors.Is(err, fs.ErrNotExist):
+		if data, readErr := d.fs.ReadFile(
+			ProcDir + "/" + strings.ReplaceAll(key, ".", "/"),
+		); readErr == nil {
+			v = value(data)
+		}
+	}
+	if v == "" || !confValue.MatchString(v) {
+		return ""
+	}
+
+	return BeforePrefix + v + "\n"
+}
+
+// restore sets key to before, ahead of the delete of the file of osapi at
+// confPath. It does nothing when a file other than osapi's sets the key:
+// the reload of the delete sets that file's value, which wins. It does
+// nothing either for a file that osapi does not record as deployed.
+func (d *Linux) restore(
+	ctx context.Context,
+	key string,
+	confPath string,
+	before string,
+) error {
+	if before == "" || d.setElsewhere(key, confPath) {
+		return nil
+	}
+	// Only a file that osapi records as deployed is its own: the delete
+	// leaves any other file, so it puts back nothing for it.
+	record, err := behavior.Call(
+		ctx,
+		managedfile.Behavior,
+		managedfile.Get,
+		d.files,
+		managedfile.GetInput{Path: confPath},
+	)
+	if errors.Is(err, managedfile.ErrNotManaged) || (err == nil && record.Undeployed) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("restore %s: read state: %w", key, err)
+	}
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+		ApplyInput{Key: key, Value: before}); err != nil {
+		return fmt.Errorf("restore %s to %s: %w", key, before, err)
+	}
+	d.logger.Info(
+		"sysctl entry restored",
+		slog.String("key", key),
+		slog.String("value", before),
+	)
+
+	return nil
+}
+
+// systemDirs are the directories that sysctl --system reads, besides the
+// directory of osapi, with /etc/sysctl.conf last.
+var systemDirs = []string{
+	"/etc/sysctl.d", "/run/sysctl.d", "/usr/local/lib/sysctl.d",
+	"/usr/lib/sysctl.d", "/lib/sysctl.d",
+}
+
+// setElsewhere reports whether a file that sysctl --system reads, other
+// than osapi's at confPath, sets key. A key in a file can have slashes for
+// dots, and a leading - that tells sysctl to ignore an error.
+func (d *Linux) setElsewhere(
+	key string,
+	confPath string,
+) bool {
+	files := []string{"/etc/sysctl.conf"}
+	for _, dir := range append([]string{d.dir}, systemDirs...) {
+		entries, err := d.fs.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".conf") {
+				files = append(files, dir+"/"+e.Name())
+			}
+		}
+	}
+	for _, f := range files {
+		if f == confPath {
+			continue
+		}
+		data, err := d.fs.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			k, _, ok := strings.Cut(line, "=")
+			k = strings.TrimPrefix(strings.TrimSpace(k), "-")
+			if ok && strings.ReplaceAll(k, "/", ".") == key {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // differs reports whether the kernel holds a value other than entry's. A
