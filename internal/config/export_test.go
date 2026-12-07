@@ -21,7 +21,10 @@
 package config
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/x509"
+	"io"
 	"os"
 	"reflect"
 
@@ -107,4 +110,26 @@ func SetSigningKeyFSFn(
 // key.
 func ResetSigningKeyFSFn() {
 	readFile, writeFile, link = os.ReadFile, os.WriteFile, os.Link
+}
+
+// SetSelfSignedFns replaces how a self-signed certificate and its key are
+// made; a nil func keeps the real one. It returns a func that puts them
+// back.
+func SetSelfSignedFns(
+	key func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error),
+	cert func(io.Reader, *x509.Certificate, *x509.Certificate, any, any) ([]byte, error),
+	pkcs8 func(any) ([]byte, error),
+) func() {
+	oldK, oldC, oldP := generateKey, createCertificate, marshalPKCS8
+	if key != nil {
+		generateKey = key
+	}
+	if cert != nil {
+		createCertificate = cert
+	}
+	if pkcs8 != nil {
+		marshalPKCS8 = pkcs8
+	}
+
+	return func() { generateKey, createCertificate, marshalPKCS8 = oldK, oldC, oldP }
 }

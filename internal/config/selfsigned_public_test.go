@@ -20,10 +20,13 @@
 package config_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -151,6 +154,47 @@ func (s *SelfSignedPublicTestSuite) TestMakeSelfSigned() {
 		config.MakeSelfSigned(filepath.Join(cert, "x.crt"), filepath.Join(cert, "x.key"), 0o600),
 		"a directory that is a file",
 	)
+
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name    string
+		set     func() func()
+		wantErr string
+	}{
+		{
+			name: "when the key cannot be made, it is the error",
+			set: func() func() {
+				return config.SetSelfSignedFns(
+					func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error) { return nil, boom },
+					nil, nil)
+			},
+			wantErr: "make the key of " + cert + ": boom",
+		},
+		{
+			name: "when the certificate cannot be made, it is the error",
+			set: func() func() {
+				return config.SetSelfSignedFns(nil,
+					func(io.Reader, *x509.Certificate, *x509.Certificate, any, any) ([]byte, error) {
+						return nil, boom
+					}, nil)
+			},
+			wantErr: "make " + cert + ": boom",
+		},
+		{
+			name: "when the key cannot be encoded, it is the error",
+			set: func() func() {
+				return config.SetSelfSignedFns(nil, nil,
+					func(any) ([]byte, error) { return nil, boom })
+			},
+			wantErr: "encode the key of " + cert + ": boom",
+		},
+	} {
+		s.Run(tc.name, func() {
+			defer tc.set()()
+
+			s.EqualError(config.MakeSelfSigned(cert, key, 0o600), tc.wantErr)
+		})
+	}
 }
 
 func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
