@@ -30,6 +30,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -55,8 +56,10 @@ var ErrMachineAdmitted = errors.New("the machine is admitted with a different ke
 
 // ErrHostnameHeld is a rename to the hostname of a different admitted
 // machine. Jobs and sealed secrets go to a hostname, so a machine does not
-// take the name of a different one, also when that one is offline.
-var ErrHostnameHeld = errors.New("the hostname is the name of a different admitted machine")
+// take the name of a different one, also when that one is offline. It is
+// the job client's error, so the rename that a registration asks for
+// tells it from a store that cannot be read.
+var ErrHostnameHeld = client.ErrHostnameHeld
 
 // JoinTokens takes a use of a join token, and gives it back: the store of
 // join tokens.
