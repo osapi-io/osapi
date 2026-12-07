@@ -62,13 +62,14 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
-			"users, the directories, the files, the units and the state of each service, "+
-			"and the range of ping of the agent. Each step says whether update would change "+
-			"it. It changes nothing: osapi install --dry-run prints it.").
+			"users, the directories, the files with their owners and modes, the copy of the "+
+			"credentials of NATS, the enabled list of the broker, the units and the state of "+
+			"each service, the range of ping of the agent, and the restart of each service "+
+			"that update starts again. Each step says whether update would change it. It "+
+			"changes nothing: osapi install --dry-run prints it.").
 		Example("What the install of the agent would change on a new host",
 			GetInput{Components: []Component{Agent}, Binary: "/usr/local/bin/osapi"},
 			Result{Changed: true, Steps: []Step{
-				{"file", "update", BinarySum, true},
 				{"group", "create", "osapi", false},
 				{"user", "create", "osapi", true},
 				{"group", "create", Admin, true},
@@ -77,16 +78,21 @@ var Behavior = behavior.Register(behavior.Define(
 				{"directory", "update", AgentKeyDir, true},
 				{"directory", "update", "/var/lib/osapi/privileged", true},
 				{"directory", "update", "/etc/osapi/privileged", true},
+				{"file", "update", "/etc/osapi/privileged/enabled", true},
+				{"sysctl", "create", pingRange, false},
 				{"file", "update", AgentConfig, true},
-				{"file", "update", "/etc/systemd/system/osapi-privileged.socket", true},
-				{"file", "update", "/etc/systemd/system/osapi-privileged@.service", true},
-				{"file", "update", "/etc/systemd/system/osapi-rescue-boot.service", true},
-				{"file", "update", "/etc/systemd/system/osapi-rescue@.service", true},
-				{"file", "update", "/etc/systemd/system/osapi-netplan-check@.service", true},
-				{"file", "update", "/etc/systemd/system/osapi-agent.service", true},
+				{"service", "create", "privileged.socket", true},
+				{"service", "create", "privileged@", true},
+				{"service", "create", "rescue-boot", true},
+				{"service", "create", "rescue@", true},
+				{"service", "create", "netplan-check@", true},
+				{"service", "create", "agent", true},
+				{"service", "enable", "rescue-boot", true},
+				{"service", "enable", "privileged.socket", true},
+				{"service", "start", "privileged.socket", true},
 				{"service", "enable", "agent", true},
 				{"service", "start", "agent", true},
-				{"sysctl", "create", pingRange, false},
+				{"file", "update", BinarySum, true},
 			}}, exampleHost...).
 		Fails("No component", GetInput{Binary: "/usr/local/bin/osapi"}, "components").
 		Fails("An empty list of components", GetInput{
@@ -104,7 +110,15 @@ var Behavior = behavior.Register(behavior.Define(
 			},
 			Binary: "/usr/local/bin/osapi",
 			URL:    "ops.example.com",
-		}, "http_url"),
+		}, "http_url").
+		Fails("A behavior name over 64 characters", GetInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			Privileged: []string{strings.Repeat("a", 65)},
+		}, "max").
+		Fails("An empty behavior name", GetInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			Privileged: []string{""},
+		}, "min"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Install osapi on the host").
 		Explain("Makes each component, in the order NATS, the controller and the agent, "+

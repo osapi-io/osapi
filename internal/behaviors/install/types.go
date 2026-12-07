@@ -65,9 +65,11 @@ type UpdateInput struct {
 
 // GetInput names the components whose install to read.
 type GetInput struct {
-	Components []Component `json:"components"    validate:"required,min=1,dive,enum" doc:"The components to read: nats, controller and agent"`
-	Binary     string      `json:"binary"        validate:"required,startswith=/"    doc:"The absolute path of the osapi binary that each unit runs"`
-	URL        string      `json:"url,omitempty" validate:"omitempty,http_url"       doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	Components []Component `json:"components"           validate:"required,min=1,dive,enum"    doc:"The components to read: nats, controller and agent"`
+	Binary     string      `json:"binary"               validate:"required,startswith=/"       doc:"The absolute path of the osapi binary that each unit runs"`
+	Privileged []string    `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
+	Restart    bool        `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
+	URL        string      `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
 }
 
 // DeleteInput names the components to remove.

@@ -22,7 +22,7 @@ The behaviors that install calls, and each call that its examples make.
 
 | CALL                    | SENDS                                                   | GETS                                                                         |
 | ----------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| install get             | binary=/usr/local/bin/osapi components=\[agent]         | changed=true steps=\[&#123;"behavior":"file","changed":true,"item":"/var/li… |
+| install get             | binary=/usr/local/bin/osapi components=\[agent]         | changed=true steps=\[&#123;"behavior":"group","changed":false,"item":"osapi… |
 | └─ group get            | name=osapi                                              | gid=999 name=osapi                                                           |
 | └─ user get             | name=osapi                                              | error: user "osapi": not found                                               |
 | └─ group get            | name=osapi-admin                                        | error: group "osapi-admin": not found                                        |
@@ -31,11 +31,15 @@ The behaviors that install calls, and each call that its examples make.
 | └─ directory get        | path=/var/lib/osapi/agent/pki                           | exists=false path=/var/lib/osapi/agent/pki                                   |
 | └─ directory get        | path=/var/lib/osapi/privileged                          | exists=false path=/var/lib/osapi/privileged                                  |
 | └─ directory get        | path=/etc/osapi/privileged                              | exists=false path=/etc/osapi/privileged                                      |
-| └─ service get          | name=agent                                              | error: service "agent": not found                                            |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-agent.service            | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
 | └─ group get            | name=osapi                                              | gid=999 name=osapi                                                           |
 | └─ sysctl get           | key=net.ipv4.ping_group_range                           | key=net.ipv4.ping_group_range managed=false value="0 2147483647"             |
 | · └─ managedfile get    | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | error: /etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf: not managed       |
+| └─ service get          | name=rescue-boot                                        | error: service "rescue-boot": not found                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service      | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
+| └─ service get          | name=privileged.socket                                  | error: service "privileged.socket": not found                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-privileged.socket        | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
+| └─ service get          | name=agent                                              | error: service "agent": not found                                            |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-agent.service            | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
 
 ## Remove an agent that the host does not have (delete)
 

@@ -188,11 +188,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when it is a dry run of the agent, it reads only the agent",
-			in:   installcmd.InstallInput{Agent: true, DryRun: true},
+			name: "when it is a dry run of the agent, it reads only the agent, with its list and restart",
+			in: installcmd.InstallInput{
+				Agent: true, DryRun: true, Privileged: []string{"sysctl"}, Restart: true,
+			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Plan(gomock.Any(), install.GetInput{
 					Components: []install.Component{install.Agent}, Binary: bin,
+					Privileged: []string{"sysctl"}, Restart: true,
 				}).Return(install.Result{}, nil)
 			},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
