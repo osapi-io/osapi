@@ -27,11 +27,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
 	"path/filepath"
 	"strconv"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	natsembedded "github.com/osapi-io/nats-server/pkg/server"
@@ -41,6 +41,10 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsauth"
 )
+
+// hostFS is the filesystem of the host, which the package reads and
+// writes.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // dialFn connects to NATS (injectable for testing).
 var dialFn = bus.Dial
@@ -206,25 +210,25 @@ func selfMadeOperator(
 ) (config.NATSServerAuth, error) {
 	dir := config.NATSAuthDir(cfg.Server.KeyDir)
 	resolver := filepath.Join(dir, "resolver.conf")
-	if _, err := os.Stat(resolver); err != nil {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+	if _, err := hostFS.Stat(resolver); err != nil {
+		if err := hostFS.MkdirAll(dir, 0o700); err != nil {
 			return config.NATSServerAuth{}, fmt.Errorf("make %s: %w", dir, err)
 		}
 		if _, err := natsauthOperator(
 			ctx,
-			osfs.NewWithNoIdm(),
+			hostFS,
 			dir,
 			cfg.Server.Namespace,
 			cfg,
 		); err != nil {
 			return config.NATSServerAuth{}, fmt.Errorf("make the operator: %w", err)
 		}
-	} else if _, err := os.Stat(filepath.Join(dir, natsauth.AccountJWTFile)); err != nil {
+	} else if _, err := hostFS.Stat(filepath.Join(dir, natsauth.AccountJWTFile)); err != nil {
 		// Credentials from before the revocation of an agent's NATS user get
 		// its keys and files. The other keys stay, so no agent joins again.
 		if _, err := natsauthUpdateOperator(
 			ctx,
-			osfs.NewWithNoIdm(),
+			hostFS,
 			dir,
 			cfg.Server.Namespace,
 			cfg,
