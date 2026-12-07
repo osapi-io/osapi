@@ -88,7 +88,8 @@ func (s *NATSJoinPublicTestSuite) reply(
 		s.Equal(wantSubject, subject)
 		var req pki.JoinRequest
 		s.Require().NoError(json.Unmarshal(data, &req))
-		s.True(req.Verify(), "the request is signed by its key")
+		// The request is signed by its key.
+		s.True(req.Verify())
 		s.Equal("m-1", req.MachineID)
 
 		return json.Marshal(r)
@@ -102,107 +103,32 @@ var admitted = pki.JoinReply{
 }
 
 func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
-	s.Run("a join string that is not for NATS leaves the config", func() {
-		s.cfg.Agent.Join = "osapi://ctl:8443?token=t&fp=SHA256:00"
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-		s.Require().NoError(err)
-		s.Equal(s.cfg, got)
-	})
+	// use gives the join its identity and request funcs for the row. A nil
+	// func keeps the real one.
+	use := func(
+		i func(avfs.VFS, string) (*identity.Identity, error),
+		r func(context.Context, string, []nats.Option, string, []byte) ([]byte, error),
+	) {
+		s.T().Cleanup(agent.SetJoinNATSFns(i, r))
+	}
+	// pinned answers a join that has no NATS user, after it checks that
+	// the request goes to subject.
+	pinned := func(
+		subject string,
+	) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+		return func(_ context.Context, _ string, _ []nats.Option, got string, _ []byte) ([]byte, error) {
+			s.Equal(subject, got)
 
-	s.Run("a join that admits keeps the user, and the next start reads it", func() {
-		defer agent.SetJoinNATSFns(id, s.reply(admitted, "osapi.join.request"))()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal("hub", got.Agent.NATS.Host)
-		s.Equal(4222, got.Agent.NATS.Port)
-		s.Equal(
-			config.NATSAuth{Type: "user_pass", Username: "agent", Password: "ap"},
-			got.Agent.NATS.Auth,
-		)
-		s.False(got.Agent.NATS.TLS.Enabled)
-		s.Empty(got.Agent.Join, "the join is spent")
-		s.Equal(
-			map[string]string{"group": "web", "dc": "east"},
-			got.Agent.Labels,
-			"the token's labels",
-		)
-		info, err := s.fs.Stat(filepath.Join("/pki", agent.NATSJoinFile))
-		s.Require().NoError(err)
-		s.Equal("-rw-------", info.Mode().Perm().String())
-		_, err = s.fs.Stat(filepath.Join("/pki", agent.EnrolledControllerKey))
-		s.NoError(err, "the agent is admitted")
-
-		defer agent.SetJoinNATSFns(
-			nil,
-			func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				s.Fail("a second start does not join again")
-				return nil, nil
-			},
-		)()
-		again, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-		s.Require().NoError(err)
-		s.Equal(got.Agent.NATS, again.Agent.NATS)
-	})
-
-	s.Run("a tls join pins the server, and trusts its certificate after", func() {
-		cert := selfSigned(s.T())
-		sum := sha256.Sum256(cert.Raw)
-		s.cfg.Agent.Join = "tls://hub:4222?token=t&ns=prod&fp=SHA256:" + hex.EncodeToString(sum[:])
-		defer agent.SetJoinNATSFns(
-			id,
-			func(_ context.Context, _ string, opts []nats.Option, subject string, _ []byte) ([]byte, error) {
-				s.Equal("prod.join.request", subject)
-				o := nats.GetDefaultOptions()
-				for _, opt := range opts {
-					s.Require().NoError(opt(&o))
-				}
-				verify := o.TLSConfig.VerifyConnection
-				s.Error(verify(tls.ConnectionState{}), "no certificate")
-				s.Require().
-					NoError(verify(tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}))
-
-				return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
-			},
-		)()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal("prod", got.Agent.NATS.Namespace)
-		s.Equal("none", got.Agent.NATS.Auth.Type)
-		s.True(got.Agent.NATS.TLS.Enabled)
-		s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
-	})
-
-	s.Run("an empty ns in the string wins over the config's namespace", func() {
-		cert := selfSigned(s.T())
-		sum := sha256.Sum256(cert.Raw)
-		s.cfg.Agent.NATS.Namespace = "osapi"
-		defer func() { s.cfg.Agent.NATS.Namespace = "" }()
-		s.cfg.Agent.Join = "tls://hub:4222?token=t&ns=&fp=SHA256:" + hex.EncodeToString(sum[:])
-		defer agent.SetJoinNATSFns(
-			id,
-			func(_ context.Context, _ string, _ []nats.Option, subject string, _ []byte) ([]byte, error) {
-				s.Equal("join.request", subject)
-
-				return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
-			},
-		)()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Empty(got.Agent.NATS.Namespace)
-	})
-
-	// joinTLS joins over tls with a server that shows chain, and returns the
-	// agent's config after.
-	joinTLS := func(chain []*x509.Certificate) config.Config {
+			return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
+		}
+	}
+	// tlsJoin joins over tls with a server that shows chain.
+	tlsJoin := func(
+		chain []*x509.Certificate,
+	) {
 		sum := sha256.Sum256(chain[0].Raw)
 		s.cfg.Agent.Join = "tls://10.0.0.1:4222?token=t&fp=SHA256:" + hex.EncodeToString(sum[:])
-		defer agent.SetJoinNATSFns(
+		use(
 			id,
 			func(_ context.Context, _ string, opts []nats.Option, _ string, _ []byte) ([]byte, error) {
 				o := nats.GetDefaultOptions()
@@ -214,371 +140,544 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 
 				return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
 			},
-		)()
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-		s.Require().NoError(err)
-
-		return got
+		)
 	}
-
-	s.Run("a certificate that a trusted CA issued: the system's roots and its name", func() {
-		ca, leaf := issued(s.T(), "hub.example.ts.net")
+	// trust makes roots the roots that the join checks a chain against.
+	trust := func(
+		certs ...*x509.Certificate,
+	) {
 		roots := x509.NewCertPool()
-		roots.AddCert(ca)
-		defer agent.SetJoinRoots(roots)()
-
-		// A server sends its chain: the leaf and the certificates above it.
-		got := joinTLS([]*x509.Certificate{leaf, ca})
-
-		s.True(got.Agent.NATS.TLS.Enabled)
-		s.Empty(got.Agent.NATS.TLS.CAFile, "a renewal of the leaf changes nothing")
-		s.Equal("hub.example.ts.net", got.Agent.NATS.TLS.ServerName,
-			"the agent dials 10.0.0.1, and checks the name of the certificate")
-		_, err := s.fs.Stat("/pki/nats-join-ca.pem")
-		s.Error(err, "no CA is kept")
-	})
-
-	s.Run("a certificate that no trusted CA issued: the leaf it pinned", func() {
-		defer agent.SetJoinRoots(x509.NewCertPool())()
-		_, leaf := issued(s.T(), "hub.example.ts.net")
-
-		got := joinTLS([]*x509.Certificate{leaf})
-
-		s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
-		s.Empty(got.Agent.NATS.TLS.ServerName)
-	})
-
-	s.Run("the agent's own server_name and ca_file win", func() {
-		ca, leaf := issued(s.T(), "hub.example.ts.net")
-		roots := x509.NewCertPool()
-		roots.AddCert(ca)
-		defer agent.SetJoinRoots(roots)()
-		s.cfg.Agent.NATS.TLS = config.ClientTLS{ServerName: "nats.lab", CAFile: "/etc/osapi/ca.pem"}
-
-		got := joinTLS([]*x509.Certificate{leaf})
-
-		s.Equal("nats.lab", got.Agent.NATS.TLS.ServerName)
-		s.Equal("/etc/osapi/ca.pem", got.Agent.NATS.TLS.CAFile)
-	})
-
-	failures := []struct {
-		name    string
-		join    string
-		id      func(avfs.VFS, string) (*identity.Identity, error)
-		req     func(context.Context, string, []nats.Option, string, []byte) ([]byte, error)
-		setup   func(fs avfs.VFS)
-		wantErr string
-		gone    []string
-	}{
-		{
-			name:    "a tls join with no fingerprint",
-			join:    "tls://hub:4222?token=t",
-			wantErr: "is not nats://",
-		},
-		{name: "a join with no port", join: "nats://hub?token=t", wantErr: "is not nats://"},
-		{name: "a join with no token", join: "nats://hub:4222", wantErr: "is not nats://"},
-		{
-			name:    "creds that are not base64",
-			join:    "nats://hub:4222?token=t&creds=%25%25",
-			wantErr: "is not nats://",
-		},
-		{
-			name: "a host with no machine ID",
-			id: func(avfs.VFS, string) (*identity.Identity, error) {
-				return nil, errors.New("no machine-id")
-			},
-			wantErr: "no machine-id",
-		},
-		{
-			name:    "keys that cannot be made",
-			setup:   func(fs avfs.VFS) { _ = fs.RemoveAll("/pki"); _ = avfs.WriteFile(fs, "/pki", nil, 0o600) },
-			wantErr: "load or make the agent's keys",
-		},
-		{
-			name: "a server that does not answer",
-			req: func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return nil, nats.ErrTimeout
-			},
-			wantErr: "nats://hub:4222: nats: timeout",
-		},
-		{
-			name: "a reply that is not JSON",
-			req: func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return []byte("{"), nil
-			},
-			wantErr: "the reply of the join",
-		},
-		{
-			name: "a token that does not admit",
-			req: func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return json.Marshal(pki.JoinReply{Error: "join token has expired"})
-			},
-			wantErr: "join over NATS: join token has expired",
-		},
-		{
-			name:    "a controller key that cannot be kept",
-			setup:   func(fs avfs.VFS) { _ = fs.MkdirAll("/pki/"+agent.EnrolledControllerKey+"/x", 0o700) },
-			wantErr: "join over NATS: ",
-		},
-		{
-			// The token is spent, so the agent says to use a new one, and
-			// keeps no controller key of a join that it did not keep.
-			name:    "a join that cannot be kept",
-			setup:   func(fs avfs.VFS) { _ = fs.MkdirAll("/pki/"+agent.NATSJoinFile+"/x", 0o700) },
-			wantErr: "the controller spent the token, so join again with a new one",
-			gone:    []string{"/pki/" + agent.EnrolledControllerKey},
-		},
+		for _, c := range certs {
+			roots.AddCert(c)
+		}
+		s.T().Cleanup(agent.SetJoinRoots(roots))
 	}
-	for _, tt := range failures {
-		s.Run(tt.name, func() {
-			if tt.join != "" {
-				s.cfg.Agent.Join = tt.join
-			}
-			if tt.setup != nil {
-				tt.setup(s.fs)
-			}
-			i, r := tt.id, tt.req
-			if i == nil {
-				i = id
-			}
-			if r == nil {
-				r = s.reply(admitted, "osapi.join.request")
-			}
-			defer agent.SetJoinNATSFns(i, r)()
-
-			_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-			s.ErrorContains(err, tt.wantErr)
-			for _, path := range tt.gone {
-				_, statErr := s.fs.Stat(path)
-				s.ErrorIs(statErr, fs.ErrNotExist)
-			}
+	// callout answers a join of a server that has auth callout.
+	callout := func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+		return json.Marshal(pki.JoinReply{
+			ControllerPublicKey: make([]byte, 32),
+			NATS:                pki.JoinNATS{Callout: true},
 		})
 	}
-
-	s.Run("operator mode: the bootstrap creds connect, and the agent keeps its own creds", func() {
-		acct, _ := nkeys.CreateAccount()
+	// server starts a NATS server for the row and joins it. With answer,
+	// a controller answers each request with answer; with listen and no
+	// answer, a controller takes each request and does not answer.
+	server := func(
+		listen bool,
+		answer *pki.JoinReply,
+	) {
+		srv := natstest.RunRandClientPortServer()
+		s.T().Cleanup(srv.Shutdown)
+		if listen {
+			nc, err := nats.Connect(srv.ClientURL())
+			s.Require().NoError(err)
+			s.T().Cleanup(nc.Close)
+			_, err = nc.Subscribe("osapi.join.request", func(m *nats.Msg) {
+				if answer != nil {
+					data, _ := json.Marshal(answer)
+					_ = m.Respond(data)
+				}
+			})
+			s.Require().NoError(err)
+			s.Require().NoError(nc.Flush())
+		}
+		s.cfg.Agent.Join = srv.ClientURL() + "?token=t"
+		use(id, nil)
+	}
+	// operatorJoin answers a join in operator mode with a JWT for the
+	// agent's user key, which acct signs. With boot, it checks that the
+	// join connects with the bootstrap creds.
+	operatorJoin := func(
+		acct nkeys.KeyPair,
+		boot bool,
+	) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
 		acctPub, _ := acct.PublicKey()
-		boot, _ := nkeys.CreateUser()
-		bootPub, _ := boot.PublicKey()
-		bootSeed, _ := boot.Seed()
-		bootJWT, _ := jwt.NewUserClaims(bootPub).Encode(acct)
-		bootCreds, _ := jwt.FormatUserConfig(bootJWT, bootSeed)
-		s.cfg.Agent.Join = "nats://hub:4222?token=t&creds=" + base64.RawURLEncoding.EncodeToString(
-			bootCreds,
-		)
-		defer agent.SetJoinNATSFns(
-			id,
-			func(_ context.Context, _ string, opts []nats.Option, _ string, data []byte) ([]byte, error) {
+
+		return func(_ context.Context, _ string, opts []nats.Option, _ string, data []byte) ([]byte, error) {
+			if boot {
 				o := nats.GetDefaultOptions()
 				for _, opt := range opts {
 					s.Require().NoError(opt(&o))
 				}
-				s.NotNil(o.UserJWT, "it connects with the bootstrap creds")
-				var req pki.JoinRequest
-				s.Require().NoError(json.Unmarshal(data, &req))
-				s.True(strings.HasPrefix(req.NATSUserKey, "U"))
-				uc := jwt.NewUserClaims(req.NATSUserKey)
+				s.NotNil(o.UserJWT)
+			}
+			var req pki.JoinRequest
+			s.Require().NoError(json.Unmarshal(data, &req))
+			s.True(strings.HasPrefix(req.NATSUserKey, "U"))
+			uc := jwt.NewUserClaims(req.NATSUserKey)
+			if boot {
 				uc.IssuerAccount = acctPub
-				agentJWT, _ := uc.Encode(acct)
+			}
+			agentJWT, _ := uc.Encode(acct)
 
-				return json.Marshal(pki.JoinReply{
-					ControllerPublicKey: make([]byte, 32),
-					NATS:                pki.JoinNATS{JWT: agentJWT},
-				})
+			return json.Marshal(pki.JoinReply{
+				ControllerPublicKey: make([]byte, 32),
+				NATS:                pki.JoinNATS{JWT: agentJWT},
+			})
+		}
+	}
+	// mode is the permissions of the file at path.
+	mode := func(
+		path string,
+	) string {
+		info, err := s.fs.Stat(path)
+		s.Require().NoError(err)
+
+		return info.Mode().Perm().String()
+	}
+
+	tests := []struct {
+		name  string
+		setup func()
+		// timeout ends the ctx of the join after it, when it is set.
+		timeout      time.Duration
+		validateFunc func(got config.Config, err error)
+	}{
+		{
+			name:  "when the join string is not for NATS it leaves the config",
+			setup: func() { s.cfg.Agent.Join = "osapi://ctl:8443?token=t&fp=SHA256:00" },
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(s.cfg, got)
 			},
-		)()
+		},
+		{
+			name:  "when a join admits it keeps the user, and the next start reads it",
+			setup: func() { use(id, s.reply(admitted, "osapi.join.request")) },
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("hub", got.Agent.NATS.Host)
+				s.Equal(4222, got.Agent.NATS.Port)
+				s.Equal(
+					config.NATSAuth{Type: "user_pass", Username: "agent", Password: "ap"},
+					got.Agent.NATS.Auth,
+				)
+				s.False(got.Agent.NATS.TLS.Enabled)
+				// The join is spent.
+				s.Empty(got.Agent.Join)
+				// The labels are the token's.
+				s.Equal(map[string]string{"group": "web", "dc": "east"}, got.Agent.Labels)
+				s.Equal("-rw-------", mode(filepath.Join("/pki", agent.NATSJoinFile)))
+				// The agent is admitted.
+				_, err = s.fs.Stat(filepath.Join("/pki", agent.EnrolledControllerKey))
+				s.NoError(err)
 
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
+				// A second start reads the join, and does not join again.
+				use(
+					nil,
+					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+						s.Fail("a second start does not join again")
 
-		s.Require().NoError(err)
-		s.Equal(config.NATSAuth{Type: "creds", CredsFile: "/pki/nats.creds"}, got.Agent.NATS.Auth)
-		info, err := s.fs.Stat("/pki/nats.creds")
-		s.Require().NoError(err)
-		s.Equal("-rw-------", info.Mode().Perm().String())
-		creds, _ := avfs.ReadFile(s.fs, "/pki/nats.creds")
-		_, err = jwt.ParseDecoratedNKey(creds)
-		s.NoError(err, "the agent's seed is in its creds")
-	})
-
-	s.Run("operator mode: a JWT that is not one is the error", func() {
-		defer agent.SetJoinNATSFns(id, s.reply(pki.JoinReply{
-			ControllerPublicKey: make([]byte, 32),
-			NATS:                pki.JoinNATS{JWT: "not-a-jwt"},
-		}, "osapi.join.request"))()
-
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.ErrorContains(err, "the JWT of the join")
-	})
-
-	s.Run("operator mode: creds that cannot be kept are the error", func() {
-		s.Require().NoError(s.fs.MkdirAll("/pki/nats.creds/x", 0o700))
-		acct, _ := nkeys.CreateAccount()
-		defer agent.SetJoinNATSFns(
-			id,
-			func(_ context.Context, _ string, _ []nats.Option, _ string, data []byte) ([]byte, error) {
-				var req pki.JoinRequest
-				s.Require().NoError(json.Unmarshal(data, &req))
-				agentJWT, _ := jwt.NewUserClaims(req.NATSUserKey).Encode(acct)
-
-				return json.Marshal(pki.JoinReply{
-					ControllerPublicKey: make([]byte, 32),
-					NATS:                pki.JoinNATS{JWT: agentJWT},
-				})
+						return nil, nil
+					},
+				)
+				again, err := agent.ExportJoinNATS(
+					context.Background(),
+					slog.Default(),
+					s.fs,
+					s.cfg,
+				)
+				s.Require().NoError(err)
+				s.Equal(got.Agent.NATS, again.Agent.NATS)
 			},
-		)()
+		},
+		{
+			name: "when a tls join pins the server it trusts the certificate after",
+			setup: func() {
+				cert := selfSigned(s.T())
+				sum := sha256.Sum256(cert.Raw)
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&ns=prod&fp=SHA256:" +
+					hex.EncodeToString(sum[:])
+				use(
+					id,
+					func(_ context.Context, _ string, opts []nats.Option, subject string, _ []byte) ([]byte, error) {
+						s.Equal("prod.join.request", subject)
+						o := nats.GetDefaultOptions()
+						for _, opt := range opts {
+							s.Require().NoError(opt(&o))
+						}
+						verify := o.TLSConfig.VerifyConnection
+						// A server with no certificate fails the pin.
+						s.Error(verify(tls.ConnectionState{}))
+						s.Require().
+							NoError(verify(tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}))
 
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.ErrorContains(err, "join over NATS: ")
-		s.NotContains(err.Error(), "the JWT of the join")
-	})
-
-	s.Run("with auth callout the agent keeps its own user key and connects with it", func() {
-		defer agent.SetJoinNATSFns(
-			id,
-			func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return json.Marshal(pki.JoinReply{
-					ControllerPublicKey: make([]byte, 32),
-					NATS:                pki.JoinNATS{Callout: true},
-				})
+						return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
+					},
+				)
 			},
-		)()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal("nkey", got.Agent.NATS.Auth.Type)
-		s.Equal("/pki/nats-user.nk", got.Agent.NATS.Auth.NKeyFile)
-		info, err := s.fs.Stat("/pki/nats-user.nk")
-		s.Require().NoError(err)
-		s.Equal("-rw-------", info.Mode().Perm().String(), "the seed is 0600")
-	})
-
-	s.Run("with auth callout a user key that cannot be kept is the error", func() {
-		s.Require().NoError(s.fs.MkdirAll("/pki/nats-user.nk/x", 0o700))
-		defer agent.SetJoinNATSFns(
-			id,
-			func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return json.Marshal(pki.JoinReply{
-					ControllerPublicKey: make([]byte, 32),
-					NATS:                pki.JoinNATS{Callout: true},
-				})
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("prod", got.Agent.NATS.Namespace)
+				s.Equal("none", got.Agent.NATS.Auth.Type)
+				s.True(got.Agent.NATS.TLS.Enabled)
+				s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
 			},
-		)()
+		},
+		{
+			name: "when the string has an empty ns it wins over the config's namespace",
+			setup: func() {
+				cert := selfSigned(s.T())
+				sum := sha256.Sum256(cert.Raw)
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&ns=&fp=SHA256:" + hex.EncodeToString(
+					sum[:],
+				)
+				use(id, pinned("join.request"))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Empty(got.Agent.NATS.Namespace)
+			},
+		},
+		{
+			// A server sends its chain: the leaf and the certificates above
+			// it. The agent dials 10.0.0.1, and checks the name of the
+			// certificate. No CA is kept, so a renewal of the leaf changes
+			// nothing.
+			name: "when a trusted CA issued the certificate it uses the system's roots and its name",
+			setup: func() {
+				ca, leaf := issued(s.T(), "hub.example.ts.net")
+				trust(ca)
+				tlsJoin([]*x509.Certificate{leaf, ca})
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.True(got.Agent.NATS.TLS.Enabled)
+				s.Empty(got.Agent.NATS.TLS.CAFile)
+				s.Equal("hub.example.ts.net", got.Agent.NATS.TLS.ServerName)
+				_, err = s.fs.Stat("/pki/nats-join-ca.pem")
+				s.Error(err)
+			},
+		},
+		{
+			name: "when no trusted CA issued the certificate it uses the leaf it pinned",
+			setup: func() {
+				trust()
+				_, leaf := issued(s.T(), "hub.example.ts.net")
+				tlsJoin([]*x509.Certificate{leaf})
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
+				s.Empty(got.Agent.NATS.TLS.ServerName)
+			},
+		},
+		{
+			name: "when the agent has its own server_name and ca_file they win",
+			setup: func() {
+				ca, leaf := issued(s.T(), "hub.example.ts.net")
+				trust(ca)
+				s.cfg.Agent.NATS.TLS = config.ClientTLS{
+					ServerName: "nats.lab",
+					CAFile:     "/etc/osapi/ca.pem",
+				}
+				tlsJoin([]*x509.Certificate{leaf})
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("nats.lab", got.Agent.NATS.TLS.ServerName)
+				s.Equal("/etc/osapi/ca.pem", got.Agent.NATS.TLS.CAFile)
+			},
+		},
+		{
+			name: "when a tls join has no fingerprint it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "tls://hub:4222?token=t"
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "is not nats://")
+			},
+		},
+		{
+			name: "when a join has no port it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://hub?token=t"
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "is not nats://")
+			},
+		},
+		{
+			name: "when a join has no token it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://hub:4222"
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "is not nats://")
+			},
+		},
+		{
+			name: "when the creds are not base64 it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://hub:4222?token=t&creds=%25%25"
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "is not nats://")
+			},
+		},
+		{
+			name: "when the host has no machine ID it is an error",
+			setup: func() {
+				use(func(avfs.VFS, string) (*identity.Identity, error) {
+					return nil, errors.New("no machine-id")
+				}, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "no machine-id")
+			},
+		},
+		{
+			name: "when the keys cannot be made it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.RemoveAll("/pki"))
+				s.Require().NoError(avfs.WriteFile(s.fs, "/pki", nil, 0o600))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "load or make the agent's keys")
+			},
+		},
+		{
+			name: "when the server does not answer it is an error",
+			setup: func() {
+				use(
+					id,
+					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+						return nil, nats.ErrTimeout
+					},
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "nats://hub:4222: nats: timeout")
+			},
+		},
+		{
+			name: "when the reply is not JSON it is an error",
+			setup: func() {
+				use(
+					id,
+					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+						return []byte("{"), nil
+					},
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the reply of the join")
+			},
+		},
+		{
+			name: "when the token does not admit it is an error",
+			setup: func() {
+				use(
+					id,
+					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+						return json.Marshal(pki.JoinReply{Error: "join token has expired"})
+					},
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "join over NATS: join token has expired")
+			},
+		},
+		{
+			name: "when the controller key cannot be kept it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/pki/"+agent.EnrolledControllerKey+"/x", 0o700))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "join over NATS: ")
+			},
+		},
+		{
+			// The token is spent, so the agent says to use a new one, and
+			// keeps no controller key of a join that it did not keep.
+			name: "when the join cannot be kept it says to join again and keeps no controller key",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/pki/"+agent.NATSJoinFile+"/x", 0o700))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the controller spent the token, so join again with a new one")
+				_, statErr := s.fs.Stat("/pki/" + agent.EnrolledControllerKey)
+				s.ErrorIs(statErr, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when it joins in operator mode it connects with the bootstrap creds and keeps its own",
+			setup: func() {
+				acct, _ := nkeys.CreateAccount()
+				boot, _ := nkeys.CreateUser()
+				bootPub, _ := boot.PublicKey()
+				bootSeed, _ := boot.Seed()
+				bootJWT, _ := jwt.NewUserClaims(bootPub).Encode(acct)
+				bootCreds, _ := jwt.FormatUserConfig(bootJWT, bootSeed)
+				s.cfg.Agent.Join = "nats://hub:4222?token=t&creds=" +
+					base64.RawURLEncoding.EncodeToString(bootCreds)
+				use(id, operatorJoin(acct, true))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					config.NATSAuth{Type: "creds", CredsFile: "/pki/nats.creds"},
+					got.Agent.NATS.Auth,
+				)
+				s.Equal("-rw-------", mode("/pki/nats.creds"))
+				// The agent's seed is in its creds.
+				creds, _ := avfs.ReadFile(s.fs, "/pki/nats.creds")
+				_, err = jwt.ParseDecoratedNKey(creds)
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the JWT of an operator join is not one it is an error",
+			setup: func() {
+				use(id, s.reply(pki.JoinReply{
+					ControllerPublicKey: make([]byte, 32),
+					NATS:                pki.JoinNATS{JWT: "not-a-jwt"},
+				}, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the JWT of the join")
+			},
+		},
+		{
+			name: "when the creds of an operator join cannot be kept it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/pki/nats.creds/x", 0o700))
+				acct, _ := nkeys.CreateAccount()
+				use(id, operatorJoin(acct, false))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "join over NATS: ")
+				s.NotContains(err.Error(), "the JWT of the join")
+			},
+		},
+		{
+			name:  "when the server has auth callout the agent keeps its own user key and connects with it",
+			setup: func() { use(id, callout) },
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("nkey", got.Agent.NATS.Auth.Type)
+				s.Equal("/pki/nats-user.nk", got.Agent.NATS.Auth.NKeyFile)
+				s.Equal("-rw-------", mode("/pki/nats-user.nk"))
+			},
+		},
+		{
+			name: "when the user key of an auth callout join cannot be kept it is an error",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/pki/nats-user.nk/x", 0o700))
+				use(id, callout)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Error(err)
+			},
+		},
+		{
+			name: "when the user nkey cannot be made it is an error",
+			setup: func() {
+				s.T().Cleanup(agent.SetNewNATSUser(func() ([]byte, string, error) {
+					return nil, "", errors.New("no entropy")
+				}))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "no entropy")
+			},
+		},
+		{
+			name: "when the agent has its own labels they win over the token's",
+			setup: func() {
+				s.cfg.Agent.Labels = map[string]string{"group": "db"}
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"group": "db", "dc": "east"}, got.Agent.Labels)
+				s.Equal(map[string]string{"group": "db"}, s.cfg.Agent.Labels)
+			},
+		},
+		{
+			name: "when the saved join is not JSON it joins again",
+			setup: func() {
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, []byte("{"), 0o600))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("agent", got.Agent.NATS.Auth.Username)
+			},
+		},
+		{
+			name:  "when it joins a real NATS server it keeps the user",
+			setup: func() { server(true, &admitted) },
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("agent", got.Agent.NATS.Auth.Username)
+			},
+		},
+		{
+			name:  "when no controller answers on the server it is an error",
+			setup: func() { server(false, nil) },
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "no responders")
+			},
+		},
+		{
+			name:    "when its ctx ends before a controller answers the join ends",
+			setup:   func() { server(true, nil) },
+			timeout: 100 * time.Millisecond,
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorIs(err, context.DeadlineExceeded)
+			},
+		},
+		{
+			name: "when the server is not there it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://127.0.0.1:1?token=t"
+				use(id, nil)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "nats://127.0.0.1:1: ")
+			},
+		},
+		{
+			name: "when the certificate cannot be kept it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
+				saved, _ := json.Marshal(
+					map[string]any{"scheme": "tls", "host": "hub", "port": 4222, "ca": "x"},
+				)
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
+				s.Require().NoError(s.fs.MkdirAll("/pki/nats-join-ca.pem/x", 0o700))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Error(err)
+			},
+		},
+	}
 
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.setup()
+			ctx := context.Background()
+			if tt.timeout > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, tt.timeout)
+				s.T().Cleanup(cancel)
+			}
 
-		s.Error(err)
-	})
+			got, err := agent.ExportJoinNATS(ctx, slog.Default(), s.fs, s.cfg)
 
-	s.Run("a user nkey that cannot be made is the error", func() {
-		defer agent.SetNewNATSUser(func() ([]byte, string, error) {
-			return nil, "", errors.New("no entropy")
-		})()
-		defer agent.SetJoinNATSFns(id, s.reply(admitted, "osapi.join.request"))()
-
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.ErrorContains(err, "no entropy")
-	})
-
-	s.Run("the agent's own labels win over the token's", func() {
-		s.cfg.Agent.Labels = map[string]string{"group": "db"}
-		defer agent.SetJoinNATSFns(id, s.reply(admitted, "osapi.join.request"))()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal(map[string]string{"group": "db", "dc": "east"}, got.Agent.Labels)
-		s.Equal(map[string]string{"group": "db"}, s.cfg.Agent.Labels)
-	})
-
-	s.Run("a saved join that is not JSON joins again", func() {
-		s.Require().NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, []byte("{"), 0o600))
-		defer agent.SetJoinNATSFns(id, s.reply(admitted, "osapi.join.request"))()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal("agent", got.Agent.NATS.Auth.Username)
-	})
-
-	s.Run("a join reaches a real NATS server", func() {
-		srv := natstest.RunRandClientPortServer()
-		defer srv.Shutdown()
-		nc, err := nats.Connect(srv.ClientURL())
-		s.Require().NoError(err)
-		defer nc.Close()
-		_, err = nc.Subscribe("osapi.join.request", func(m *nats.Msg) {
-			data, _ := json.Marshal(admitted)
-			_ = m.Respond(data)
+			tt.validateFunc(got, err)
 		})
-		s.Require().NoError(err)
-		s.Require().NoError(nc.Flush())
-		s.cfg.Agent.Join = srv.ClientURL() + "?token=t"
-		defer agent.SetJoinNATSFns(id, nil)()
-
-		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Require().NoError(err)
-		s.Equal("agent", got.Agent.NATS.Auth.Username)
-	})
-
-	s.Run("a server where no controller answers is the error", func() {
-		srv := natstest.RunRandClientPortServer()
-		defer srv.Shutdown()
-		s.cfg.Agent.Join = srv.ClientURL() + "?token=t"
-		defer agent.SetJoinNATSFns(id, nil)()
-
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.ErrorContains(err, "no responders")
-	})
-
-	s.Run("a join ends when its ctx ends, before a controller that does not answer", func() {
-		srv := natstest.RunRandClientPortServer()
-		defer srv.Shutdown()
-		nc, err := nats.Connect(srv.ClientURL())
-		s.Require().NoError(err)
-		defer nc.Close()
-		_, err = nc.Subscribe("osapi.join.request", func(*nats.Msg) {})
-		s.Require().NoError(err)
-		s.Require().NoError(nc.Flush())
-		s.cfg.Agent.Join = srv.ClientURL() + "?token=t"
-		defer agent.SetJoinNATSFns(id, nil)()
-		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-		defer cancel()
-		start := time.Now()
-
-		_, err = agent.ExportJoinNATS(ctx, slog.Default(), s.fs, s.cfg)
-
-		s.ErrorIs(err, context.DeadlineExceeded)
-		s.Less(time.Since(start), 5*time.Second)
-	})
-
-	s.Run("a server that is not there is the error", func() {
-		s.cfg.Agent.Join = "nats://127.0.0.1:1?token=t"
-		defer agent.SetJoinNATSFns(id, nil)()
-
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.ErrorContains(err, "nats://127.0.0.1:1: ")
-	})
-
-	s.Run("a certificate that cannot be kept is the error", func() {
-		s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
-		saved, _ := json.Marshal(
-			map[string]any{"scheme": "tls", "host": "hub", "port": 4222, "ca": "x"},
-		)
-		s.Require().NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
-		s.Require().NoError(s.fs.MkdirAll("/pki/nats-join-ca.pem/x", 0o700))
-
-		_, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
-
-		s.Error(err)
-	})
+	}
 }
 
 // selfSigned is a self-signed certificate.

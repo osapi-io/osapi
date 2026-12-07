@@ -291,52 +291,37 @@ func SetAgentMachineID(
 	a.machineID = machineID
 }
 
-// ExportFindPrevCondition exposes the private findPrevCondition function for testing.
-func ExportFindPrevCondition(
-	condType types.ConditionType,
-	prev []job.Condition,
-) *job.Condition {
-	return findPrevCondition(condType, prev)
-}
-
-// ExportTransitionTime exposes the private transitionTime function for testing.
-func ExportTransitionTime(
-	condType types.ConditionType,
-	newStatus bool,
-	prev []job.Condition,
-) time.Time {
-	return transitionTime(condType, newStatus, prev)
-}
-
-// ExportEvaluateMemoryPressure exposes the private evaluateMemoryPressure function for testing.
-func ExportEvaluateMemoryPressure(
-	stats *memProv.Result,
-	threshold int,
-	prev []job.Condition,
-) job.Condition {
-	return evaluateMemoryPressure(stats, threshold, prev)
-}
-
-// ExportEvaluateHighLoad exposes the private evaluateHighLoad function for testing.
-func ExportEvaluateHighLoad(
-	loadAvg *load.Result,
-	cpuCount int,
-	multiplier float64,
-	prev []job.Condition,
-) job.Condition {
-	return evaluateHighLoad(loadAvg, cpuCount, multiplier, prev)
-}
-
-// ExportEvaluateDiskPressure exposes the private evaluateDiskPressure function for testing.
-func ExportEvaluateDiskPressure(
-	disks []diskProv.Result,
-	threshold int,
-	prev []job.Condition,
-) job.Condition {
-	return evaluateDiskPressure(disks, threshold, prev)
-}
-
 // --- Package-level variable accessors for testing ---
+
+// SetAgentConditionSources gives the agent the providers and the CPU
+// count that the heartbeat reads for its conditions.
+func SetAgentConditionSources(
+	a *Agent,
+	mem memProv.Provider,
+	ld load.Provider,
+	dk diskProv.Provider,
+	cpus int,
+) {
+	a.memoryProvider = mem
+	a.loadProvider = ld
+	a.diskProvider = dk
+	a.cpuCount.Store(int64(cpus))
+}
+
+// ResetAgentConditions forgets the conditions of the agent's last
+// heartbeat. With known, the agent takes none as holding, so a condition
+// that the next heartbeat finds true starts an event of the timeline.
+// Without it, the next heartbeat is the baseline and starts none.
+func ResetAgentConditions(
+	a *Agent,
+	known bool,
+) {
+	a.prevConditions = nil
+	a.seen.conditions = nil
+	if known {
+		a.seen.conditions = map[string]bool{}
+	}
+}
 
 // SetMarshalJSON overrides the marshalJSON function for testing.
 func SetMarshalJSON(
