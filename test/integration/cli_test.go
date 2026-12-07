@@ -101,10 +101,10 @@ func (s *CommandSmokeSuite) TestRefusals() {
 			s.Run(fmt.Sprintf("%s %d", c.path, i+1), func() {
 				args := append(strings.Fields(c.path), refusalArgs(r)...)
 				stdout, stderr, code := runDirect(s.fx.dir, command.Stdin(r), args...)
-				s.T().Logf("%s: a refusal succeeded: %s", strings.Join(args, " "), stdout)
+				s.T().Logf("%s: a refusal succeeded: %s", clip(strings.Join(args, " ")), stdout)
 				s.NotZero(code)
 				s.T().
-					Logf("%s: it failed for its connection, not its input", strings.Join(args, " "))
+					Logf("%s: it failed for its connection, not its input", clip(strings.Join(args, " ")))
 				s.NotRegexp(connectionError, stderr)
 			})
 		}

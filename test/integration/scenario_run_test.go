@@ -480,7 +480,8 @@ func redact(
 	return secrets.ReplaceAllString(s, "${1}[redacted]")
 }
 
-// clip is the start of s, for a failure's message.
+// clip is the start of s, for a failure's message or a log line: an input
+// such as content over 1 MiB would print a line that the CI log cannot take.
 func clip(
 	s string,
 ) string {
