@@ -125,6 +125,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Remove a directory and what it holds", DeleteInput{Path: dir, Recursive: true},
 			Result{Path: dir, Changed: true},
 			passwd, group,
+			behavior.After(made),
 			behavior.Exists(inner, "x\n"),
 			behavior.Removed(dir),
 			behavior.ReadsNone(GetInput{Path: dir}, Entry{Path: dir, Exists: true}, "exists"),
