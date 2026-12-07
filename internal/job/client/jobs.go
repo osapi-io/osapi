@@ -21,11 +21,14 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -938,15 +941,25 @@ func computeStatusFromKeyNames(
 	return orderedJobIDs, jobStatuses
 }
 
-// getJobResponses retrieves response data for a specific job
+// getJobResponses is the final response of each host of a job, by the
+// hostname of its key. A host writes more than one response for a change
+// that went pending: the pending one, then the final one after the confirm
+// of the controller or after the rollback of the rescue. The final response
+// keeps the steps of the pending one, with a step for the confirm or the
+// rollback, so the chain of the job shows that the change was kept or rolled
+// back. A response that does not verify against the stored key of the agent
+// is not reported.
 func (c *Client) getJobResponses(
 	ctx context.Context,
 	allKeys []string,
 	jobID string,
 ) map[string]job.Response {
-	responses := make(map[string]job.Response)
+	type keyed struct {
+		at       int64
+		response job.Response
+	}
+	byHost := make(map[string][]keyed)
 
-	// Filter keys to only response keys for this job
 	responsePrefix := "responses." + jobID + "."
 	for _, key := range allKeys {
 		if !strings.HasPrefix(key, responsePrefix) {
@@ -958,22 +971,66 @@ func (c *Client) getJobResponses(
 			continue
 		}
 
-		// A response that does not verify against the stored key of the
-		// agent is not reported.
 		response, verifyErr := c.verifyResponse(ctx, entry.Value())
 		if verifyErr != nil {
 			continue
 		}
 
-		// Extract hostname from key: responses.{job-id}.{hostname}.{timestamp}
+		// The key is responses.{job-id}.{hostname}.{unix nanoseconds}.
 		keyParts := strings.Split(key, ".")
 		if len(keyParts) >= 3 {
-			hostname := keyParts[2]
-			responses[hostname] = *response
+			var at int64
+			if len(keyParts) >= 4 {
+				at, _ = strconv.ParseInt(keyParts[3], 10, 64)
+			}
+			byHost[keyParts[2]] = append(byHost[keyParts[2]], keyed{at, *response})
 		}
 	}
 
+	responses := make(map[string]job.Response, len(byHost))
+	for hostname, list := range byHost {
+		slices.SortStableFunc(list, func(a, b keyed) int { return cmp.Compare(a.at, b.at) })
+		final := list[len(list)-1].response
+		for i := len(list) - 2; i >= 0; i-- {
+			if list[i].response.Status == types.AgentJobStatusPending {
+				final.Steps = settledSteps(list[i].response.Steps, final)
+
+				break
+			}
+		}
+		responses[hostname] = final
+	}
+
 	return responses
+}
+
+// settledSteps are the steps of the final response of a change that went
+// pending: the steps of the pending response, when the final one has none,
+// and a step for how the change ended. The confirm step has the changed of
+// the final response. A final response that is pending
+// too, such as one that the agent wrote again, gets no step.
+func settledSteps(
+	pending []types.Step,
+	final job.Response,
+) []types.Step {
+	steps := final.Steps
+	if len(steps) == 0 {
+		steps = slices.Clone(pending)
+	}
+	switch {
+	case final.Status == types.AgentJobStatusCompleted:
+		// A repeat of a pending change ends with changed: false, as its
+		// confirm kept a change that the repeat did not make.
+		steps = append(steps, types.Step{
+			Behavior: job.PendingCategory, Method: job.PendingConfirm, Changed: final.Changed,
+		})
+	case final.Status == types.AgentJobStatusFailed && final.ErrorCode == job.ErrorCodeRolledBack:
+		steps = append(steps, types.Step{
+			Behavior: job.PendingCategory, Method: "rollback", Error: final.Error,
+		})
+	}
+
+	return steps
 }
 
 // jobRecord is the stored record of a job. The controller writes the
