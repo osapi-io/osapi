@@ -244,25 +244,79 @@ func (s *SecretPublicTestSuite) TestResolve() {
 }
 
 func (s *SecretPublicTestSuite) TestMapAndHas() {
-	in := &input{
-		Password: "hunter2",
-		Env:      map[string]secret.Value{"A": "a", "B": ""},
-		Inner:    inner{Token: "secret://v/token"},
+	type anyIn struct {
+		X any
 	}
-	s.True(secret.Has(in))
-	s.False(secret.Has(&input{Plain: "x"}), "an empty secret is no secret")
-	s.False(secret.Has(nil))
+	angle := func(v secret.Value) (secret.Value, error) { return "<" + v + ">", nil }
+	same := func(v secret.Value) (secret.Value, error) { return v, nil }
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a secret is not empty, Has finds it",
+			validateFunc: func() {
+				s.True(secret.Has(&input{Password: "hunter2"}))
+				s.False(secret.Has(&input{Plain: "x"}), "an empty secret is no secret")
+				s.False(secret.Has(nil))
+			},
+		},
+		{
+			name: "when Map runs, each secret that is not empty is mapped",
+			validateFunc: func() {
+				in := &input{
+					Password: "hunter2",
+					Env:      map[string]secret.Value{"A": "a", "B": ""},
+					Inner:    inner{Token: "secret://v/token"},
+				}
+				s.Require().NoError(secret.Map(in, angle))
+				s.Equal(secret.Value("<hunter2>"), in.Password)
+				s.Equal(
+					map[string]secret.Value{"A": "<a>", "B": ""},
+					in.Env,
+					"an empty value is not mapped",
+				)
+				s.Equal(secret.Value("<secret://v/token>"), in.Inner.Token)
+			},
+		},
+		{
+			name: "when the function fails, it is the error",
+			validateFunc: func() {
+				s.EqualError(secret.Map(&input{Password: "hunter2"},
+					func(secret.Value) (secret.Value, error) {
+						return "", errors.New("does not open")
+					}), "does not open")
+			},
+		},
+		{
+			name: "when a secret is in a field of type any, Map refuses it and changes nothing",
+			validateFunc: func() {
+				held := &anyIn{X: secret.Value("secret://v/x")}
+				s.ErrorIs(secret.Map(held, angle), secret.ErrInAny)
+				s.Equal(secret.Value("secret://v/x"), held.X)
+			},
+		},
+		{
+			name: "when a secret is in a list in a field of type any, Resolve refuses it",
+			validateFunc: func() {
+				s.ErrorIs(secret.Resolve(&anyIn{X: []any{secret.Value("secret://v/x")}},
+					func(string) (string, error) { return "opened", nil }), secret.ErrInAny)
+			},
+		},
+		{
+			name: "when a field of type any holds no secret, Map runs",
+			validateFunc: func() {
+				s.NoError(secret.Map(&anyIn{X: "plain"}, same))
+				s.NoError(secret.Map(&anyIn{X: secret.Value("")}, same))
+			},
+		},
+	}
 
-	s.Require().NoError(secret.Map(in, func(v secret.Value) (secret.Value, error) {
-		return "<" + v + ">", nil
-	}))
-	s.Equal(secret.Value("<hunter2>"), in.Password)
-	s.Equal(map[string]secret.Value{"A": "<a>", "B": ""}, in.Env, "an empty value is not mapped")
-	s.Equal(secret.Value("<secret://v/token>"), in.Inner.Token)
-
-	s.EqualError(secret.Map(in, func(secret.Value) (secret.Value, error) {
-		return "", errors.New("does not open")
-	}), "does not open")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc()
+		})
+	}
 }
 
 func (s *SecretPublicTestSuite) TestPlainFunc() {
