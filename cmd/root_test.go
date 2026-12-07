@@ -62,10 +62,21 @@ func TestSkipConfig(t *testing.T) {
 		"client agent list":            false,
 		"controller join token create": false,
 		"agent collector list":         true,
+		"dsl behavior list":            true,
 	} {
 		os.Args = append([]string{"osapi"}, strings.Fields(args)...)
 		if got := skipConfig(); got != want {
 			t.Errorf("osapi %s: skipConfig is %v, want %v", args, got, want)
+		}
+	}
+	// Each key is the path of a command: a bare name matches nothing.
+	// Cobra adds help and completion when the tree runs.
+	rootCmd.InitDefaultHelpCmd()
+	rootCmd.InitDefaultCompletionCmd()
+	for path := range skipConfigCmds {
+		c, _, err := rootCmd.Find(strings.Fields(path)[1:])
+		if err != nil || c.CommandPath() != path {
+			t.Errorf("skipConfigCmds[%q] is not the path of a command", path)
 		}
 	}
 }
