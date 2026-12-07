@@ -108,11 +108,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"Set the shell\" is run",
-			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--shell", "/bin/bash"},
+			args: []string{"node", "user", "update", "--target", "server1", "--name", "osapitest", "--shell", "/usr/sbin/nologin"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   "{\"shell\":\"/bin/bash\"}",
+				Body:   "{\"shell\":\"/usr/sbin/nologin\"}",
 			},
 		},
 		{

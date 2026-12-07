@@ -1074,7 +1074,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1082,7 +1082,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -1094,7 +1094,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1102,7 +1102,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -1246,7 +1246,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1254,7 +1254,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -1266,7 +1266,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1274,7 +1274,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.Failed("server1", "boom"),
 			),
@@ -1286,7 +1286,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1294,7 +1294,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.TimedOut("server1"),
 			),
@@ -1306,7 +1306,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1314,7 +1314,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -1324,7 +1324,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1332,7 +1332,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -1342,7 +1342,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1350,7 +1350,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 			).Fails(servertest.NotFound("server1")),
 			WantCode: http.StatusNotFound,
@@ -1367,7 +1367,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/nowhere/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1377,7 +1377,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node//user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1503,7 +1503,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -1513,7 +1513,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -1523,7 +1523,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -1533,7 +1533,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -1543,7 +1543,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/user/osapitest",
-				Body:   `{"name":"osapitest","shell":"/bin/bash"}`,
+				Body:   `{"name":"osapitest","shell":"/usr/sbin/nologin"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1551,7 +1551,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 				"user.update",
 				user.UpdateInput{
 					Name:  "osapitest",
-					Shell: "/bin/bash",
+					Shell: "/usr/sbin/nologin",
 				},
 				servertest.Skipped("server1"),
 			),

@@ -637,6 +637,11 @@ paths:
           input:
             hostname: web-01
             name: osapitest
+            shell: /usr/sbin/nologin
+        - doc: The shell it has
+          input:
+            hostname: web-01
+            name: osapitest
             shell: /bin/bash
         - doc: Move the home, set the groups and lock it
           input:

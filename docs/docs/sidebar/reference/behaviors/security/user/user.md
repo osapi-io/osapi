@@ -227,7 +227,7 @@ None. The method takes no input; its command needs only --target.
 
 | EXAMPLE                                   | INPUT                                                               | OUTPUT                        |
 | ----------------------------------------- | ------------------------------------------------------------------- | ----------------------------- |
-| Set the shell                             | name=osapitest, shell=/bin/bash                                     | name=osapitest, changed=true  |
+| Set the shell                             | name=osapitest, shell=/usr/sbin/nologin                             | name=osapitest, changed=true  |
 | The shell it has                          | name=osapitest, shell=/bin/bash                                     | name=osapitest, changed=false |
 | Move the home, set the groups and lock it | name=osapitest, home=/home/osapitest2, groups=\[users], lock=locked | name=osapitest, changed=true  |
 | Unlock it                                 | name=osapitest, lock=unlocked                                       | name=osapitest, changed=true  |

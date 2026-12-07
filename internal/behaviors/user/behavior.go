@@ -323,16 +323,16 @@ var Behavior = behavior.Register(behavior.Define(
 			"runs usermod as root, and refuses the user root, each user whose ID is 0, a "+
 			"group that gives root to its members and a home outside /home. The same values "+
 			"report changed: false. A user that the host does not have is not found.").
-		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/bin/bash"},
+		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/usr/sbin/nologin"},
 			Result{Name: "osapitest", Changed: true},
 			withHost(
 				newUser,
-				behavior.ExistsAfter("usermod -s /bin/bash -- osapitest", "/etc/passwd",
-					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/bash\n"),
+				behavior.ExistsAfter("usermod -s /usr/sbin/nologin -- osapitest", "/etc/passwd",
+					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/usr/sbin/nologin\n"),
 				behavior.After(CreateInput{Name: "osapitest"}),
 				ran("change"),
-				behavior.Ran("usermod", "-s", "/bin/bash", "--", "osapitest"),
-				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/bin/bash"}),
+				behavior.Ran("usermod", "-s", "/usr/sbin/nologin", "--", "osapitest"),
+				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Shell: "/usr/sbin/nologin"}),
 			)...,
 		).
 		Example("The shell it has", UpdateInput{Name: "osapitest", Shell: "/bin/bash"},
