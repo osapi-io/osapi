@@ -81,15 +81,17 @@ func Root() *cobra.Command {
 	return rootCmd
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
-func Execute() {
+// Execute runs the command of the arguments, and is the exit code of the
+// process. main exits with it: Execute does not exit, so the deferred work
+// runs.
+func Execute() int {
 	// A mistake in how the commands are put together, such as a group
 	// registered twice, is reported while they register. osapi stops here
 	// with each of them.
 	if err := wiring.Take(); err != nil {
 		fmt.Fprintln(os.Stderr, "osapi is built wrong:", err)
-		os.Exit(1)
+
+		return cli.ExitError
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -107,20 +109,40 @@ func Execute() {
 
 	cmd, err := rootCmd.ExecuteContextC(ctx)
 	cli.FlushKV()
-	if err != nil {
-		// A command whose output says what failed has printed it already.
-		if !errors.Is(err, command.FailedError{}) {
-			cli.PrintError(os.Stderr, cmd, err, jsonOutput)
-		}
-		// os.Exit skips the deferred work, so it runs here.
-		cli.RunExitHooks()
-		cancel()
-		os.Exit(cli.ExitCode(err))
+	// Cobra skips PersistentPostRun after an error, so the span of a client
+	// command ends, and its tracer flushes, here.
+	endCommandTrace()
+	if err == nil {
+		// A command that reported its failure through cli.HandleError
+		// returned no error.
+		return cli.Reported()
 	}
+	var fatal *cli.FatalError
+	switch {
+	case errors.As(err, &fatal):
+		cli.PrintFatal(fatal)
+	case !errors.Is(err, command.FailedError{}):
+		// A command whose output says what failed has printed it already.
+		cli.PrintError(os.Stderr, cmd, err, jsonOutput)
+	}
+
+	return cli.ExitCode(err)
 }
 
 func init() {
-	cobra.OnInitialize(func() { cli.SetJSONOutput(jsonOutput) }, initConfig, initLogger)
+	cobra.OnInitialize(func() { cli.SetJSONOutput(jsonOutput) })
+	// Each command runs the PersistentPreRunE of its parents, the root's
+	// first, so a config file that does not load fails each command.
+	cobra.EnableTraverseRunHooks = true
+	rootCmd.PersistentPreRunE = func(*cobra.Command, []string) error {
+		if err := initConfig(); err != nil {
+			return err
+		}
+		// After the config: its debug sets the level.
+		initLogger()
+
+		return nil
+	}
 	cli.ApplyTheme(rootCmd, displayVersion())
 
 	rootCmd.PersistentFlags().BoolP("debug", "d", false, "Enable or disable debug mode")
@@ -166,14 +188,17 @@ func skipConfig() bool {
 	return false
 }
 
-func initConfig() {
+// initConfig reads the config file into appConfig. A file that does not
+// load is a *cli.FatalError.
+func initConfig() error {
 	// Commands that don't need a config file.
 	if skipConfig() {
-		return
+		return nil
 	}
 
-	if err := config.Load(viper.GetViper(), viper.GetString("osapiFile"), &appConfig); err != nil {
-		cli.LogFatal(logger, "invalid config", err, "osapiFile", viper.GetString("osapiFile"))
+	file := viper.GetString("osapiFile")
+	if err := config.Load(viper.GetViper(), file, &appConfig); err != nil {
+		return cli.Fatal("invalid config", err, slog.String("osapiFile", file))
 	}
 	// A client on this host trusts the self-signed certificate of a server
 	// of osapi on it, with TLS on by default (osapi-io/osapi#1413).
@@ -184,6 +209,8 @@ func initConfig() {
 	if appConfig.Debug && !appConfig.Telemetry.Tracing.Enabled {
 		appConfig.Telemetry.Tracing.Enabled = true
 	}
+
+	return nil
 }
 
 // logLevel is the level that the process logs at: debug with --debug, else

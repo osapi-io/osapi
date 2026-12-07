@@ -189,9 +189,9 @@ just deps
 - **Declare an interface where you use it.** `internal/behavior/host` declares
   `Exec`, the part of the command runner that a provider calls. It does not use
   the type of the agent.
-- **Code in `internal/` returns an error. Only `cmd/` ends the process.** A
-  command calls `cli.LogFatal` with the error that it gets. Nothing in
-  `internal/` calls `LogFatal` or `os.Exit`.
+- **Code returns an error. Only `main` ends the process.** A command returns its
+  error. `cmd.Execute` prints it and returns the exit code, and `main` calls
+  `os.Exit` with it. Nothing else calls `os.Exit`.
 - **`cmd/` only parses flags and calls `internal/`.** A start command reads its
   flags and the config, calls `controller.New`, `agent.Setup` or `server.New`,
   and gives the result to `serve`. It holds no logic of its own that needs a

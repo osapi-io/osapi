@@ -79,6 +79,7 @@ import (
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/skills"
+	"github.com/osapi-io/osapi/internal/wiring"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -181,14 +182,14 @@ func init() {
 
 	if err := command.AttachLocal(rootCmd, command.Deps{
 		JSON:      func() bool { return jsonOutput },
-		Error:     func(err error) { cli.HandleError(err, logger) },
+		Error:     cli.HandleError,
 		PrintJSON: cli.PrintJSON,
 		Print:     cli.Printer{},
 		// These are written by hand, and their inits run after this one: a
 		// group goes Under them.
 	}, natsCmd, agentCmd, controllerCmd, dslCmd, pkiCmd); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		// Execute stops with it, as osapi is built wrong.
+		wiring.Report(err)
 	}
 }
 

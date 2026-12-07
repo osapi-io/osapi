@@ -266,7 +266,6 @@ method internal/cli/commands/join/methods_public_test.go TestCreateNATS
 method internal/cli/commands/join/methods_public_test.go TestListAndRevoke
 method internal/cli/commands/natsauth/methods_public_test.go TestCreateAudited
 method internal/cli/commands/skill/methods_public_test.go TestInstallAgain
-method internal/cli/exit_public_test.go TestExitRunsHooks
 method internal/cli/guide_public_test.go TestPrintBlockWraps
 method internal/cli/help_public_test.go TestExitCodeAndAPIReason
 method internal/cli/theme_public_test.go TestCaptureColorsWhatIsPrintedToStdout

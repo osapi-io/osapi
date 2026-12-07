@@ -22,9 +22,7 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"os"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -38,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
@@ -64,7 +63,7 @@ func endCommandTrace() {
 var clientCmd = &cobra.Command{
 	Use: "client",
 	// Its help is its purpose in command.RootGroups, which DescribeRoot gives it.
-	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
+	PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 		var err error
 		tracerShutdown, err = tracing.InitTracer(
 			cmd.Context(),
@@ -73,12 +72,8 @@ var clientCmd = &cobra.Command{
 			versionAttr(),
 		)
 		if err != nil {
-			cli.LogFatal(logger, "failed to initialize tracer", err)
+			return cli.Fatal("failed to initialize tracer", err)
 		}
-		// The span ends and the tracer flushes also when the command fails
-		// through HandleError, LogFatal or an error from RunE, where cobra
-		// skips PersistentPostRun.
-		cli.AtExit(endCommandTrace)
 
 		// The command opens its own span only when it sends spans somewhere. A
 		// span that is not exported would still go to the controller as the
@@ -102,13 +97,13 @@ var clientCmd = &cobra.Command{
 		// The bearer token can be a reference, which the command resolves
 		// from the vaults of its config.
 		if err := resolveReferences(cmd.Context(), "controller.client"); err != nil {
-			cli.LogFatal(logger, "failed to resolve the bearer token", err)
+			return cli.Fatal("failed to resolve the bearer token", err)
 		}
 
 		appConfig.Controller.Client.TLS.Warn(logger, "controller.client.tls")
 		base, err := cli.TLSTransport(appConfig.Controller.Client.TLS)
 		if err != nil {
-			cli.LogFatal(logger, "failed to read controller.client.tls", err)
+			return cli.Fatal("failed to read controller.client.tls", err)
 		}
 		sdkClient = client.New(
 			appConfig.Controller.Client.URL,
@@ -116,11 +111,12 @@ var clientCmd = &cobra.Command{
 			client.WithLogger(logger),
 			client.WithHTTPTransport(cli.TraceTransport{Base: base}),
 		)
+
+		return nil
 	},
 	PersistentPostRun: func(_ *cobra.Command, _ []string) {
 		// The trace of a result that had no summary line to carry it.
 		cli.FlushTraceID()
-		cli.RunExitHooks()
 	},
 }
 
@@ -140,12 +136,12 @@ func init() {
 	endpointcommand.Use(func() endpointcommand.Caller { return sdkClient })
 	if err := clicommand.Attach(clientCmd, clicommand.Deps{
 		JSON:      func() bool { return jsonOutput },
-		Error:     func(err error) { cli.HandleError(err, logger) },
+		Error:     cli.HandleError,
 		PrintJSON: cli.PrintJSON,
 		Print:     cli.Printer{},
 	}); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		// Execute stops with it, as osapi is built wrong.
+		wiring.Report(err)
 	}
 	// The help of node lists each behavior under the label of its area.
 	clicommand.GroupByArea(clientNodeCmd)
