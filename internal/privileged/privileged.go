@@ -28,6 +28,7 @@
 package privileged
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -77,12 +78,63 @@ func Main(
 	if err != nil {
 		return err
 	}
-	h.Escalator = nil
-	h.FS = Guard(h.FS, step.WritePaths)
-	out, err := step.Run(ctx, h, in)
+	out, err := runStep(ctx, step, h, in)
 	if err != nil {
 		return err
 	}
 
 	return json.NewEncoder(stdout).Encode(out)
+}
+
+// runStep runs step on h with no Escalator and a filesystem that writes
+// only the paths of the step.
+func runStep(
+	ctx context.Context,
+	step *behavior.PrivilegedStep,
+	h host.Host,
+	in any,
+) (any, error) {
+	h.Escalator = nil
+	h.FS = Guard(h.FS, step.WritePaths)
+
+	return step.Run(ctx, h, in)
+}
+
+// Local is the Escalator of a command that runs as root before a broker
+// exists, such as osapi install. It runs each privileged step in this
+// process, as the broker runs it in its own: the input goes through JSON,
+// the step makes its checks, and its filesystem writes only the paths that
+// it declares.
+type Local struct {
+	// Host is the host of each step.
+	Host host.Host
+}
+
+// Escalate runs the step of the behavior on the host of l, and gives the
+// JSON of its output.
+func (l Local) Escalate(
+	ctx context.Context,
+	behaviorName string,
+	stepName string,
+	in any,
+) ([]byte, error) {
+	step, err := lookup(behaviorName, stepName)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	// Decode makes the checks of the step, as the broker does.
+	decoded, err := step.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	out, err := runStep(ctx, step, l.Host, decoded)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(out)
 }

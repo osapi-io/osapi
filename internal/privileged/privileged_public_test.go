@@ -178,6 +178,59 @@ func (s *PrivilegedPublicTestSuite) TestMain() {
 	}
 }
 
+func (s *PrivilegedPublicTestSuite) TestLocalEscalate() {
+	tests := []struct {
+		name     string
+		behavior string
+		step     string
+		input    any
+		want     string
+		wantErr  string
+	}{
+		{
+			name:     "when each check passes, the step runs in this process",
+			behavior: "privtest",
+			step:     "note",
+			input:    noteIn{Path: "/etc/note", Text: "on", Hash: "abc"},
+			want:     `"on"`,
+		},
+		{
+			name: "when there is no such behavior", behavior: "nosuch", step: "note",
+			wantErr: "no behavior nosuch",
+		},
+		{
+			name: "when the input is not JSON", behavior: "privtest", step: "note",
+			input: make(chan int), wantErr: "unsupported type",
+		},
+		{
+			name: "when a check fails", behavior: "privtest", step: "note",
+			input: noteIn{Path: "../etc/note", Text: "on"}, wantErr: `never holds ".."`,
+		},
+		{
+			name: "when the step writes a path that it does not declare", behavior: "privtest",
+			step: "note", input: noteIn{Path: "/etc/other", Text: "on"},
+			wantErr: "the step does not declare this path with Writes",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			_ = fs.MkdirAll("/etc", 0o755)
+			out, err := privileged.Local{Host: host.Host{FS: fs}}.Escalate(
+				context.Background(), tc.behavior, tc.step, tc.input)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+			s.Equal(tc.want, string(out))
+			got, _ := fs.ReadFile("/etc/note")
+			s.Equal("on", string(got))
+		})
+	}
+}
+
 func (s *PrivilegedPublicTestSuite) TestRecord() {
 	entry := privileged.Entry{
 		Behavior: "privtest", What: "note", Result: "ok",

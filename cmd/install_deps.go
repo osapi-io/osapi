@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	"github.com/osapi-io/osapi/internal/config"
 	osapiexec "github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 )
 
@@ -69,14 +70,14 @@ func installDeps() installcmd.Deps {
 }
 
 // installProvider is the provider of the install behavior on this host.
-// Its host has no Escalator and no Root: each step runs in this process,
-// which runs as root. The state of each file that it writes goes in the
-// local state, as no NATS runs yet.
+// No broker runs yet, so its host has no Root, and its Escalator runs each
+// privileged step in this process, which runs as root. The state of each
+// file that it writes goes in the local state, as no NATS runs yet.
 func installProvider() (install.Provider, error) {
 	hostname, _ := os.Hostname()
 	fs := osfs.NewWithNoIdm()
 	platform := behavior.PlatformName(family.Detect())
-	p, err := host.NewBuilder(host.Host{
+	h := host.Host{
 		Platform:        platform,
 		Hostname:        hostname,
 		Logger:          logger,
@@ -85,7 +86,9 @@ func installProvider() (install.Provider, error) {
 		FileState:       localstate.New(fs, localstate.DefaultDir),
 		FileStateBucket: installState,
 		Now:             time.Now,
-	}).Build(install.Behavior)
+	}
+	h.Escalator = privileged.Local{Host: h}
+	p, err := host.NewBuilder(h).Build(install.Behavior)
 	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
 		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",
 			platform, behavior.ErrUnsupported)
