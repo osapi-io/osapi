@@ -56,11 +56,15 @@ func canon(
 // check refuses a default route, which osapi does not write: a wrong one cuts
 // the host off, and the interface behavior sets the gateway. It refuses a
 // gateway of the other family, which the validate tags of the two fields
-// cannot see. The tags have checked each one alone.
+// cannot see. The tags have checked each one alone, but a destination that
+// does not parse is refused here too, for a call that skipped them.
 func check(
 	r spec,
 ) error {
-	_, dest, _ := net.ParseCIDR(r.To)
+	_, dest, err := net.ParseCIDR(r.To)
+	if err != nil {
+		return fmt.Errorf("%s is not a network in CIDR notation: %w", r.To, err)
+	}
 	if ones, _ := dest.Mask.Size(); ones == 0 {
 		return fmt.Errorf("%s is a default route, which osapi does not write: "+
 			"give the interface a gateway with osapi client node interface", r.To)

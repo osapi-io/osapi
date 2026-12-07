@@ -25,3 +25,12 @@ var ExportNewDebian = newDebian
 
 // ExportNewReader exposes newReader for testing.
 var ExportNewReader = newReader
+
+// ExportCheck exposes check, for a route with the destination and the
+// gateway given.
+func ExportCheck(
+	to string,
+	via string,
+) error {
+	return check(spec{To: to, Via: via})
+}
