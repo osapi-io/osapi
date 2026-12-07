@@ -30,6 +30,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/kernel"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -201,7 +202,52 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when a collector failed its fields stay empty",
+			name: "when a collector failed the last facts stay, in the cache and in the bucket",
+			setupMock: func() {
+				last := &job.FactsRegistration{Architecture: "arm64", CPUCount: 8}
+				agent.SetAgentCachedFacts(s.testAgent, last)
+				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
+					return &gohai.Facts{
+						Kernel: &kernel.Info{Machine: "x86_64"},
+						Status: map[string]gohai.Status{
+							"kernel": gohai.StatusOK,
+							"cpu":    gohai.StatusFailed,
+						},
+						Errors: map[string]string{"cpu": "read /proc/cpuinfo: denied"},
+					}, nil
+				})
+				// No KVPut: the bucket keeps the last facts.
+			},
+			validateFunc: func() {
+				got := agent.GetAgentCachedFacts(s.testAgent)
+				s.Require().NotNil(got)
+				s.Equal("arm64", got.Architecture)
+				s.Equal(8, got.CPUCount)
+			},
+		},
+		{
+			name: "when a collector is partial or has nothing to read its fact is what it has",
+			setupMock: func() {
+				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
+					return &gohai.Facts{
+						Kernel: &kernel.Info{Machine: "x86_64"},
+						Status: map[string]gohai.Status{
+							"kernel":         gohai.StatusPartial,
+							"virtualization": gohai.StatusAbsent,
+							"package_mgr":    gohai.StatusUnsupported,
+						},
+					}, nil
+				})
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func() {
+				s.Equal("x86_64", agent.GetAgentCachedFacts(s.testAgent).Architecture)
+			},
+		},
+		{
+			name: "when a collector has no fact its fields stay empty",
 			setupMock: func() {
 				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return &gohai.Facts{}, nil
