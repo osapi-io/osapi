@@ -425,10 +425,9 @@ func agentInfoFromRegistration(
 // one recorded at acceptance: an accepted agent is not entitled to answer for
 // a host it did not enrol as, which is the claim GHSA-j73r describes. A
 // hostname changes, though: a person renames a host, or cloud-init does.
-// Thus a signed registration with a new hostname renames the record, unless
-// another admitted machine that is online holds that name, which is the
-// claim that the pin refuses. The machine ID and the key are the identity;
-// the hostname follows them.
+// FollowHostnames renames the record for a signed registration with a new
+// hostname. A read changes nothing: until the record follows, such a
+// registration is not verified.
 //
 // The fingerprint needs no separate check. It is inside the signed bytes, so a
 // wrong one would have to be signed by the right key.
@@ -475,24 +474,75 @@ func (c *Client) applyRegistrationTrust(
 		return
 	}
 
-	if reg.Hostname != record.Hostname && !c.followHostname(ctx, reg, record.Hostname) {
-		info.Verified = false
+	info.Verified = reg.Hostname == record.Hostname
+}
 
+// FollowHostnames renames the record of each machine whose registration,
+// signed by the machine's key, has a new hostname, until ctx ends. It
+// refuses a name that another admitted machine that is online holds, which
+// is the claim that the pin refuses (GHSA-j73r). The machine ID and the key
+// are the identity; the hostname follows them. The watch replays each
+// registration at its start, so a rename while the controller was down
+// follows too. A job client with no store follows nothing.
+func (c *Client) FollowHostnames(
+	ctx context.Context,
+) error {
+	if c.registryBucket == "" || c.agentKeyStore == nil {
+		return nil
+	}
+	updates, err := c.natsClient.KVWatch(ctx, c.registryBucket, "agents.>")
+	if err != nil {
+		return fmt.Errorf("watch the registry: %w", err)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case entry, ok := <-updates:
+			if !ok {
+				return nil
+			}
+			// A nil entry ends the replay. A delete has no value, which
+			// does not decode.
+			if entry == nil {
+				continue
+			}
+			var reg job.AgentRegistration
+			if json.Unmarshal(entry.Value(), &reg) != nil {
+				continue
+			}
+			c.followRegistration(ctx, &reg)
+		}
+	}
+}
+
+// followRegistration renames the record of reg's machine to reg's hostname,
+// when the two differ and the machine's key signed reg.
+func (c *Client) followRegistration(
+	ctx context.Context,
+	reg *job.AgentRegistration,
+) {
+	record, err := c.agentKeyStore.LookupAgentKey(ctx, reg.MachineID)
+	if err != nil || reg.Hostname == record.Hostname {
 		return
 	}
+	for _, key := range record.AcceptableKeys(nowFn()) {
+		if job.VerifyRegistration(reg, key) {
+			c.followHostname(ctx, reg, record.Hostname)
 
-	info.Verified = true
+			return
+		}
+	}
 }
 
 // followHostname renames the record of reg's machine to reg's hostname,
-// which its key signed, and reports whether it did. It refuses a name that
-// another admitted machine that is online holds: an agent may not take
-// another host's target.
+// which its key signed. It refuses a name that another admitted machine
+// that is online holds: an agent may not take another host's target.
 func (c *Client) followHostname(
 	ctx context.Context,
 	reg *job.AgentRegistration,
 	was string,
-) bool {
+) {
 	if holder := c.hostnameHolder(ctx, reg.Hostname, reg.MachineID); holder != "" {
 		c.logger.WarnContext(
 			ctx, "registration claims the hostname of another admitted machine",
@@ -502,7 +552,7 @@ func (c *Client) followHostname(
 			slog.String("held_by", holder),
 		)
 
-		return false
+		return
 	}
 	if err := c.agentKeyStore.RenameAgentKey(ctx, reg.MachineID, reg.Hostname); err != nil {
 		c.logger.WarnContext(ctx, "record the new hostname of an agent",
@@ -511,7 +561,7 @@ func (c *Client) followHostname(
 			slog.String("error", err.Error()),
 		)
 
-		return false
+		return
 	}
 	c.logger.InfoContext(ctx, "an agent's hostname changed",
 		slog.String("machine_id", reg.MachineID),
@@ -533,8 +583,6 @@ func (c *Client) followHostname(
 			)
 		}
 	}
-
-	return true
 }
 
 // hostnameHolder is the machine ID of another machine that is online, in the

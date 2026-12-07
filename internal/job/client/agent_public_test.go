@@ -1868,6 +1868,29 @@ func (s *AgentPublicTestSuite) TestListAgentsTrust() {
 			},
 		},
 		{
+			name: "a signed registration with a new hostname is not authoritative, and a read renames nothing",
+			reg: func() job.AgentRegistration {
+				reg := s.base()
+				reg.Hostname = "web-02"
+
+				return s.signed(reg)
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: s.pub,
+					}, nil)
+				st.EXPECT().RenameAgentKey(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+				s.True(a.KeyStored)
+			},
+		},
+		{
 			name:    "with no store wired no registration is trusted",
 			reg:     func() job.AgentRegistration { return s.base() },
 			noStore: true,
@@ -1906,24 +1929,6 @@ func (s *AgentPublicTestSuite) TestListAgentsTrust() {
 	}
 }
 
-// newClient is a job client of the mocked NATS, with store.
-func (s *AgentPublicTestSuite) newClient(
-	store client.AgentKeyStore,
-) *client.Client {
-	s.T().Helper()
-
-	c, err := client.New(slog.Default(), s.mockNC, &client.Options{
-		Timeout:        30 * time.Second,
-		JobsBucket:     "jobs",
-		RegistryBucket: "registry",
-		StreamName:     "JOBS",
-	})
-	s.Require().NoError(err)
-	c.SetAgentKeyStore(store)
-
-	return c
-}
-
 // registryOf makes the registry bucket hold regs, for each read.
 func (s *AgentPublicTestSuite) registryOf(
 	regs ...job.AgentRegistration,
@@ -1944,82 +1949,6 @@ func (s *AgentPublicTestSuite) registryOf(
 	s.mockNC.EXPECT().KVKeys(gomock.Any(), "registry").Return(keys, nil).AnyTimes()
 }
 
-// TestHostnameFollows is a host whose hostname changed: its record follows a
-// signed registration, unless another admitted machine that is online holds
-// the name (GHSA-j73r).
-func (s *AgentPublicTestSuite) TestHostnameFollows() {
-	renamed := func() job.AgentRegistration {
-		reg := s.base()
-		reg.Hostname = "web-02"
-
-		return s.signed(reg)
-	}
-	record := func(machineID, hostname string) *client.AgentKey {
-		return &client.AgentKey{MachineID: machineID, Hostname: hostname, PublicKey: s.pub}
-	}
-	tests := []struct {
-		name         string
-		regs         func() []job.AgentRegistration
-		setupStore   func(*jobmocks.MockAgentKeyStore)
-		wantVerified bool
-	}{
-		{
-			name: "when no other machine holds the new name, the record follows it",
-			regs: func() []job.AgentRegistration { return []job.AgentRegistration{renamed()} },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-					Return(record("machine-001", "web-01"), nil).AnyTimes()
-				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
-			},
-			wantVerified: true,
-		},
-		{
-			name: "when another admitted machine online holds the name, the claim is refused",
-			regs: func() []job.AgentRegistration {
-				holder := job.AgentRegistration{
-					MachineID: "machine-002",
-					Hostname:  "web-02",
-					State:     "Ready",
-				}
-
-				return []job.AgentRegistration{renamed(), holder}
-			},
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-					Return(record("machine-001", "web-01"), nil).AnyTimes()
-				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-002").
-					Return(record("machine-002", "web-02"), nil).AnyTimes()
-			},
-		},
-		{
-			name: "when the record cannot be renamed, the claim is refused",
-			regs: func() []job.AgentRegistration { return []job.AgentRegistration{renamed()} },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-					Return(record("machine-001", "web-01"), nil).AnyTimes()
-				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").
-					Return(errors.New("kv: down"))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.mockCtrl = gomock.NewController(s.T())
-			s.mockNC = jobmocks.NewMockNATSClient(s.mockCtrl)
-			s.registryOf(tc.regs()...)
-			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-			tc.setupStore(store)
-			c := s.newClient(store)
-
-			agents, err := c.ListAgents(s.ctx)
-
-			s.Require().NoError(err)
-			s.Equal(tc.wantVerified, agents[0].Verified)
-		})
-	}
-}
-
 // auditLog keeps each audit entry that the client writes.
 type auditLog struct {
 	entries []audit.Entry
@@ -2035,99 +1964,266 @@ func (l *auditLog) Write(
 	return l.err
 }
 
-// TestHostnameRenameAudited: a rename that an agent reported, with no
-// request, is an audit entry as the machine (osapi-io/osapi#1453). An audit
-// log that fails does not undo the rename.
-func (s *AgentPublicTestSuite) TestHostnameRenameAudited() {
-	for _, fail := range []bool{false, true} {
-		s.Run(fmt.Sprintf("the audit log fails: %v", fail), func() {
+// TestFollowHostnames is a host whose hostname changed: its record follows a
+// registration that its key signed, unless another admitted machine that is
+// online holds the name (GHSA-j73r). A rename that an agent reported, with
+// no request, is an audit entry as the machine (osapi-io/osapi#1453).
+func (s *AgentPublicTestSuite) TestFollowHostnames() {
+	renamed := func() job.AgentRegistration {
+		reg := s.base()
+		reg.Hostname = "web-02"
+
+		return s.signed(reg)
+	}
+	record := func(machineID, hostname string) *client.AgentKey {
+		return &client.AgentKey{MachineID: machineID, Hostname: hostname, PublicKey: s.pub}
+	}
+	encode := func(reg job.AgentRegistration) []byte {
+		data, err := json.Marshal(reg)
+		s.Require().NoError(err)
+
+		return data
+	}
+	tests := []struct {
+		name string
+		// watched is the value of each entry of the watch, after the
+		// nil that ends the replay; nil is a delete.
+		watched      func() [][]byte
+		registry     func() []job.AgentRegistration
+		registryErr  error
+		entryErr     bool
+		setupStore   func(*jobmocks.MockAgentKeyStore)
+		noStore      bool
+		noRegistry   bool
+		watchErr     error
+		cancelled    bool
+		auditErr     error
+		wantErr      string
+		validateFunc func([]audit.Entry)
+	}{
+		{
+			name:    "when no other machine holds the new name, the record follows it, audited",
+			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			registry: func() []job.AgentRegistration {
+				return []job.AgentRegistration{renamed()}
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
+			},
+			validateFunc: func(entries []audit.Entry) {
+				s.Require().Len(entries, 1)
+				s.Equal(audit.ActorAgent, entries[0].Actor)
+				s.Equal("machine-001", entries[0].User)
+				s.Equal("agent.rename", entries[0].Action)
+				s.Equal("hostname changed from web-01 to web-02", entries[0].RequestSummary)
+			},
+		},
+		{
+			name:    "when the audit log fails, the rename stands",
+			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			registry: func() []job.AgentRegistration {
+				return []job.AgentRegistration{renamed()}
+			},
+			auditErr: errors.New("stream down"),
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
+			},
+			validateFunc: func(entries []audit.Entry) { s.Len(entries, 1) },
+		},
+		{
+			name:    "when another admitted machine online holds the name, the claim is refused",
+			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			registry: func() []job.AgentRegistration {
+				holder := job.AgentRegistration{
+					MachineID: "machine-002",
+					Hostname:  "web-02",
+					State:     "Ready",
+				}
+
+				return []job.AgentRegistration{renamed(), holder}
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-002").
+					Return(record("machine-002", "web-02"), nil).AnyTimes()
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:        "when the registry cannot be read for the check, the claim is refused",
+			watched:     func() [][]byte { return [][]byte{encode(renamed())} },
+			registryErr: errors.New("kv: down"),
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:     "when an entry of the registry cannot be read, it is skipped",
+			watched:  func() [][]byte { return [][]byte{encode(renamed())} },
+			entryErr: true,
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
+			},
+			validateFunc: func(entries []audit.Entry) { s.Len(entries, 1) },
+		},
+		{
+			name:     "when the record cannot be renamed, the claim is refused",
+			watched:  func() [][]byte { return [][]byte{encode(renamed())} },
+			registry: func() []job.AgentRegistration { return []job.AgentRegistration{renamed()} },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil).AnyTimes()
+				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").
+					Return(errors.New("kv: down"))
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name: "when a registration is not signed by the machine's key, nothing follows",
+			watched: func() [][]byte {
+				reg := s.base()
+				reg.Hostname = "web-02"
+
+				return [][]byte{encode(reg)}
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil)
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:    "when the hostname did not change, nothing follows",
+			watched: func() [][]byte { return [][]byte{encode(s.signed(s.base()))} },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil)
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:    "when the machine has no record, nothing follows",
+			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(nil, client.ErrResponseKeyUnknown)
+			},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:         "when an entry is a delete or does not decode, it is skipped",
+			watched:      func() [][]byte { return [][]byte{nil, []byte("not json")} },
+			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:         "when ctx ends, the watch ends",
+			cancelled:    true,
+			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:         "when the watch cannot start, it is the error",
+			watchErr:     errors.New("nats: down"),
+			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
+			wantErr:      "watch the registry: nats: down",
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:         "when the client has no store, it follows nothing",
+			noStore:      true,
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+		{
+			name:         "when the client has no registry, it follows nothing",
+			noRegistry:   true,
+			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
+			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
 			s.mockCtrl = gomock.NewController(s.T())
 			s.mockNC = jobmocks.NewMockNATSClient(s.mockCtrl)
-			reg := s.base()
-			reg.Hostname = "web-02"
-			s.registryOf(s.signed(reg))
-			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-			store.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-				Return(&client.AgentKey{
-					MachineID: "machine-001", Hostname: "web-01", PublicKey: s.pub,
-				}, nil).AnyTimes()
-			store.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
-			c := s.newClient(store)
-			log := &auditLog{}
-			if fail {
-				log.err = errors.New("stream down")
+			if tc.registry != nil {
+				s.registryOf(tc.registry()...)
 			}
-			c.SetAudit(log)
-
-			agents, err := c.ListAgents(s.ctx)
-
+			if tc.registryErr != nil {
+				s.mockNC.EXPECT().KVKeys(gomock.Any(), "registry").
+					Return(nil, tc.registryErr)
+			}
+			if tc.entryErr {
+				s.mockNC.EXPECT().KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.machine-001", "agents.machine-002"}, nil)
+				s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-001").
+					Return(nil, errors.New("kv: gone"))
+				s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-002").
+					Return(nil, errors.New("kv: gone"))
+			}
+			opts := &client.Options{
+				Timeout:        30 * time.Second,
+				JobsBucket:     "jobs",
+				RegistryBucket: "registry",
+				StreamName:     "JOBS",
+			}
+			if tc.noRegistry {
+				opts.RegistryBucket = ""
+			}
+			c, err := client.New(slog.Default(), s.mockNC, opts)
 			s.Require().NoError(err)
-			s.True(agents[0].Verified)
-			s.Require().Len(log.entries, 1)
-			e := log.entries[0]
-			s.Equal(audit.ActorAgent, e.Actor)
-			s.Equal("machine-001", e.User)
-			s.Equal("agent.rename", e.Action)
-			s.Equal("hostname changed from web-01 to web-02", e.RequestSummary)
+			if !tc.noStore {
+				store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
+				tc.setupStore(store)
+				c.SetAgentKeyStore(store)
+			}
+			log := &auditLog{err: tc.auditErr}
+			c.SetAudit(log)
+			if tc.watched != nil || tc.watchErr != nil {
+				ch := make(chan jetstream.KeyValueEntry, 8)
+				ch <- nil
+				if tc.watched != nil {
+					for _, v := range tc.watched() {
+						e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+						e.EXPECT().Value().Return(v).AnyTimes()
+						ch <- e
+					}
+				}
+				close(ch)
+				var watch <-chan jetstream.KeyValueEntry = ch
+				if tc.watchErr != nil {
+					watch = nil
+				}
+				s.mockNC.EXPECT().KVWatch(gomock.Any(), "registry", "agents.>").
+					Return(watch, tc.watchErr)
+			}
+
+			ctx := s.ctx
+			if tc.cancelled {
+				cctx, cancel := context.WithCancel(s.ctx)
+				cancel()
+				ctx = cctx
+				s.mockNC.EXPECT().KVWatch(gomock.Any(), "registry", "agents.>").
+					Return(make(chan jetstream.KeyValueEntry), nil)
+			}
+
+			err = c.FollowHostnames(ctx)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
+			tc.validateFunc(log.entries)
 		})
 	}
-}
-
-// TestHostnameRegistryUnreadable is a rename while the registry cannot be
-// read for the check: the claim is refused, not taken on a guess.
-func (s *AgentPublicTestSuite) TestHostnameRegistryUnreadable() {
-	reg := s.base()
-	reg.Hostname = "web-02"
-	data, err := json.Marshal(s.signed(reg))
-	s.Require().NoError(err)
-	entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-	entry.EXPECT().Value().Return(data).AnyTimes()
-	gomock.InOrder(
-		s.mockNC.EXPECT().
-			KVKeys(gomock.Any(), "registry").
-			Return([]string{"agents.machine-001"}, nil),
-		s.mockNC.EXPECT().KVKeys(gomock.Any(), "registry").Return(nil, errors.New("kv: down")),
-	)
-	s.mockNC.EXPECT().
-		KVGet(gomock.Any(), "registry", "agents.machine-001").
-		Return(entry, nil).
-		AnyTimes()
-	store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-	store.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-		Return(&client.AgentKey{MachineID: "machine-001", Hostname: "web-01", PublicKey: s.pub}, nil).
-		AnyTimes()
-
-	agents, err := s.newClient(store).ListAgents(s.ctx)
-
-	s.Require().NoError(err)
-	s.False(agents[0].Verified)
-}
-
-// TestHostnameEntryUnreadable is a registry entry that cannot be read
-// during the check: it is skipped, and the rename goes on.
-func (s *AgentPublicTestSuite) TestHostnameEntryUnreadable() {
-	reg := s.base()
-	reg.Hostname = "web-02"
-	data, err := json.Marshal(s.signed(reg))
-	s.Require().NoError(err)
-	entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-	entry.EXPECT().Value().Return(data).AnyTimes()
-	s.mockNC.EXPECT().KVKeys(gomock.Any(), "registry").
-		Return([]string{"agents.machine-001", "agents.machine-002"}, nil).AnyTimes()
-	s.mockNC.EXPECT().
-		KVGet(gomock.Any(), "registry", "agents.machine-001").
-		Return(entry, nil).
-		AnyTimes()
-	s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-002").
-		Return(nil, errors.New("kv: gone")).AnyTimes()
-	store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-	store.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
-		Return(&client.AgentKey{MachineID: "machine-001", Hostname: "web-01", PublicKey: s.pub}, nil).
-		AnyTimes()
-	store.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").Return(nil)
-
-	agents, err := s.newClient(store).ListAgents(s.ctx)
-
-	s.Require().NoError(err)
-	s.True(agents[0].Verified)
 }

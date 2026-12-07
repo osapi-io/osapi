@@ -170,6 +170,9 @@ func newController(
 	// The controller confirms each pending change that an agent reports:
 	// a change that can cut a host off, such as a netplan change.
 	background(ctx, log, "pending confirm", conn.Jobs.ConfirmPending)
+	// The record of a machine follows its hostname, which the machine's
+	// signed registration reports after a rename of the host.
+	background(ctx, log, "hostname follow", conn.Jobs.FollowHostnames)
 
 	vaults, err := openVaults(ctx, log, conn, cfg)
 	if err != nil {

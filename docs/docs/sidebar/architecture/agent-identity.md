@@ -307,6 +307,11 @@ The machine ID and the key are the identity, and the hostname follows the
 machine. A rename through osapi, by hand, or by a rebuild that keeps the machine
 ID keeps the machine admitted, and the host keeps its timeline.
 
+The controller watches the registry. When the key of a machine signed a
+registration with a new hostname, the controller moves the record of the machine
+to that hostname. A read of the agents does not change a record. Until the
+record moves, the registration is not verified.
+
 ```mermaid
 sequenceDiagram
     participant O as Operator
