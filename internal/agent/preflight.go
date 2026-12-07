@@ -32,6 +32,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/avfs/avfs"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
 )
@@ -51,13 +53,14 @@ type Broker interface {
 	Ping(ctx context.Context) error
 }
 
+// procSelfStatus is the status of the agent's process on Linux.
+const procSelfStatus = "/proc/self/status"
+
 // The parts of the host that preflight reads. Overridable in tests via
 // export_test.go.
 var (
 	// lookupGroupID finds the name of a group.
 	lookupGroupID = user.LookupGroupId
-	// procSelfStatus is the status of the agent's process on Linux.
-	procSelfStatus = "/proc/self/status"
 	// currentUser is the user that the agent runs as.
 	currentUser = user.Current
 	// readEnabled reads the enabled list of the broker.
@@ -74,10 +77,11 @@ var (
 // and gets the same findings as warnings.
 func RunPreflight(
 	ctx context.Context,
+	appFs avfs.VFS,
 	broker Broker,
 	platform string,
 ) ([]PreflightResult, bool) {
-	results := append(groupChecks(platform), capabilityChecks()...)
+	results := append(groupChecks(platform), capabilityChecks(appFs)...)
 	results = append(results, brokerCheck(ctx, broker))
 	asAgent := false
 	if u, err := currentUser(); err == nil {
@@ -134,8 +138,10 @@ func groupChecks(
 // capabilityChecks fail when the agent has a capability, a bounding set
 // that is not empty, or a process that can get new privileges, from the
 // status of its process.
-func capabilityChecks() []PreflightResult {
-	data, err := os.ReadFile(procSelfStatus)
+func capabilityChecks(
+	appFs avfs.VFS,
+) []PreflightResult {
+	data, err := appFs.ReadFile(procSelfStatus)
 	if err != nil {
 		return []PreflightResult{{
 			Name: "capabilities", Fatal: true,

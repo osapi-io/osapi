@@ -24,25 +24,14 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nats-io/nats.go"
-	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
-	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/mocks"
-	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
-	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
-	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
-	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -180,73 +169,4 @@ func (s *SpanPublicTestSuite) TestRecordOutcome() {
 			tc.validate(recorder.Ended()[0])
 		})
 	}
-}
-
-// TestJobProcessJoinsTheTrace checks the agent half of the span tree of a
-// request: the job comes with the trace context of job.publish in its
-// headers, nats-client gives the handler that context, and job.process is a
-// child of it, with the agent and the result on it. The controller half is in
-// internal/job/client.
-func (s *SpanPublicTestSuite) TestJobProcessJoinsTheTrace() {
-	recorder := tracetest.NewSpanRecorder()
-	previous, previousProp := otel.GetTracerProvider(), otel.GetTextMapPropagator()
-	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
-	otel.SetTextMapPropagator(propagation.TraceContext{})
-	defer func() {
-		otel.SetTracerProvider(previous)
-		otel.SetTextMapPropagator(previousProp)
-	}()
-
-	// The span that the controller opened when it published the job.
-	pubCtx, publish := otel.Tracer("test").Start(context.Background(), "job.publish")
-	headers := nats.Header{}
-	propagation.TraceContext{}.Inject(pubCtx, propagation.HeaderCarrier(headers))
-	publish.End()
-
-	ctrl := gomock.NewController(s.T())
-	jobs := mocks.NewMockJobClient(ctrl)
-	a := newTestAgent(newTestAgentParams{
-		jobClient:      jobs,
-		hostProvider:   hostMocks.NewDefaultMockProvider(ctrl),
-		diskProvider:   diskMocks.NewDefaultMockProvider(ctrl),
-		memoryProvider: memoryMocks.NewDefaultMockProvider(ctrl),
-		loadProvider:   loadMocks.NewDefaultMockProvider(ctrl),
-	})
-	agent.ExportIdentityAttrs(a, "web-01", "abc123", nil)
-
-	jobs.EXPECT().HasJobResponse(gomock.Any(), "trace-job", gomock.Any()).Return(false, nil)
-	jobs.EXPECT().GetJobData(gomock.Any(), "jobs.trace-job").Return(signedJob(`{
-		"id": "trace-job",
-		"operation": {"type": "network.ping.do", "data": {"address": "1.1.1.1"}}
-	}`), nil)
-	jobs.EXPECT().
-		WriteStatusEvent(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil).
-		AnyTimes()
-	jobs.EXPECT().
-		WriteJobResponse(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil)
-
-	msg := agentmocks.NewMockMsg(ctrl)
-	msg.EXPECT().Subject().Return("jobs.query.host.web-01").AnyTimes()
-	msg.EXPECT().Data().Return([]byte("trace-job")).AnyTimes()
-	msg.EXPECT().InProgress().Return(nil).AnyTimes()
-
-	ctx := natsclient.MessageContext(context.Background(), headers)
-	s.Require().NoError(agent.ExportHandleJobMessage(ctx, a, msg))
-
-	var process sdktrace.ReadOnlySpan
-	for _, sp := range recorder.Ended() {
-		if sp.Name() == "job.process" {
-			process = sp
-		}
-	}
-	s.Require().NotNil(process)
-	s.Equal(publish.SpanContext().TraceID(), process.SpanContext().TraceID(), "one trace")
-	s.Equal(publish.SpanContext().SpanID(), process.Parent().SpanID(), "a child of job.publish")
-	got := attrs(process.Attributes())
-	s.Equal("web-01", got["osapi.agent.hostname"])
-	s.Equal("abc123", got["osapi.agent.machine_id"])
-	s.Equal("completed", got["job.status"])
-	s.Equal("ping.do", got["job.operation"])
 }

@@ -297,13 +297,49 @@ func (s *EncryptionPublicTestSuite) TestFingerprintOfKeys() {
 	h := sha256.New()
 	h.Write(sig)
 	h.Write(enc.PublicKey().Bytes())
-	want := "SHA256:" + hex.EncodeToString(h.Sum(nil))
 
-	s.Equal(want, pki.FingerprintOfKeys(sig, encPub),
-		"the signing key, then the 65 bytes of the encryption key")
-	s.Empty(pki.FingerprintOfKeys(nil, encPub), "no signing key")
-	s.Empty(pki.FingerprintOfKeys(sig, ""), "no encryption key")
-	s.Empty(pki.FingerprintOfKeys(sig, "junk!"), "an encryption key that is not one")
+	tests := []struct {
+		name         string
+		sig          ed25519.PublicKey
+		encPub       string
+		validateFunc func(got string)
+	}{
+		{
+			name:   "when both keys are set, it is the signing key, then the 65 bytes of the encryption key",
+			sig:    sig,
+			encPub: encPub,
+			validateFunc: func(got string) {
+				s.Equal("SHA256:"+hex.EncodeToString(h.Sum(nil)), got)
+			},
+		},
+		{
+			name:   "when there is no signing key, it is empty",
+			encPub: encPub,
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when there is no encryption key, it is empty",
+			sig:  sig,
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name:   "when the encryption key is not one, it is empty",
+			sig:    sig,
+			encPub: "junk!",
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(pki.FingerprintOfKeys(tt.sig, tt.encPub))
+		})
+	}
 }
 
 func (s *EncryptionPublicTestSuite) TestParseEncryptionPublicKeyFile() {
@@ -341,27 +377,75 @@ func (s *EncryptionPublicTestSuite) TestValidEncryptionKey() {
 	enc, _ := ecdh.P256().GenerateKey(rand.Reader)
 	var x *ecdh.PrivateKey
 	fips140.WithoutEnforcement(func() { x, _ = ecdh.X25519().GenerateKey(rand.Reader) })
-	s.True(pki.ValidEncryptionKey(pki.EncodeEncryptionKey(enc.PublicKey())))
-	s.False(pki.ValidEncryptionKey(""))
-	s.False(pki.ValidEncryptionKey("not base64!"))
-	s.False(pki.ValidEncryptionKey(pki.EncryptionKeyEncoding.EncodeToString(x.PublicKey().Bytes())),
-		"an X25519 key is not a P-256 point")
+
+	isTrue := func(got bool) { s.True(got) }
+	isFalse := func(got bool) { s.False(got) }
+
+	tests := []struct {
+		name         string
+		key          string
+		validateFunc func(got bool)
+	}{
+		{
+			name:         "when it is a P-256 point, it is valid",
+			key:          pki.EncodeEncryptionKey(enc.PublicKey()),
+			validateFunc: isTrue,
+		},
+		{
+			name:         "when it is empty, it is not valid",
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when it is not base64, it is not valid",
+			key:          "not base64!",
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when it is an X25519 key, it is not a P-256 point",
+			key:          pki.EncryptionKeyEncoding.EncodeToString(x.PublicKey().Bytes()),
+			validateFunc: isFalse,
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(pki.ValidEncryptionKey(tt.key))
+		})
+	}
 }
 
 func (s *EncryptionPublicTestSuite) TestFingerprint() {
-	s.Run("a manager with an encryption key covers both keys", func() {
-		m := pki.New(memfs.New(), "/keys", "agent", pki.WithEncryptionKey())
-		s.Require().NoError(m.LoadOrGenerate())
-		s.Equal(pki.FingerprintOfKeys(m.PublicKey(), m.EncryptionPublicKey()), m.Fingerprint())
-	})
-	s.Run("a manager without one covers the signing key", func() {
-		fs := memfs.New()
-		m := pki.New(fs, "/keys", "controller")
-		s.Require().NoError(m.LoadOrGenerate())
-		s.Empty(m.EncryptionPublicKey())
-		s.Nil(m.EncryptionKey())
-		s.Equal(pki.FingerprintOf(m.PublicKey()), m.Fingerprint())
-		_, err := fs.Stat("/keys/controller.ekey")
-		s.ErrorIs(err, os.ErrNotExist)
-	})
+	tests := []struct {
+		name         string
+		opts         []pki.Option
+		validateFunc func(m *pki.Manager, fs avfs.VFS)
+	}{
+		{
+			name: "when the manager has an encryption key, it covers both keys",
+			opts: []pki.Option{pki.WithEncryptionKey()},
+			validateFunc: func(m *pki.Manager, _ avfs.VFS) {
+				s.Equal(
+					pki.FingerprintOfKeys(m.PublicKey(), m.EncryptionPublicKey()),
+					m.Fingerprint(),
+				)
+			},
+		},
+		{
+			name: "when the manager has no encryption key, it covers the signing key",
+			validateFunc: func(m *pki.Manager, fs avfs.VFS) {
+				s.Empty(m.EncryptionPublicKey())
+				s.Nil(m.EncryptionKey())
+				s.Equal(pki.FingerprintOf(m.PublicKey()), m.Fingerprint())
+				_, err := fs.Stat("/keys/agent.ekey")
+				s.ErrorIs(err, os.ErrNotExist)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			fs := memfs.New()
+			m := pki.New(fs, "/keys", "agent", tt.opts...)
+			s.Require().NoError(m.LoadOrGenerate())
+			tt.validateFunc(m, fs)
+		})
+	}
 }

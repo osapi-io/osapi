@@ -135,6 +135,13 @@ type JoinTokenPublicTestSuite struct {
 }
 
 func (s *JoinTokenPublicTestSuite) SetupTest() {
+	s.reset()
+}
+
+// reset gives the suite an empty bucket, a store on it and the time of the
+// store. A method whose rows each need their own bucket calls it in each
+// row.
+func (s *JoinTokenPublicTestSuite) reset() {
 	s.kv = &bucket{data: map[string]entry{}}
 	s.now = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	s.store = jointoken.Store{
@@ -149,55 +156,138 @@ func (s *JoinTokenPublicTestSuite) TearDownTest() {
 }
 
 func (s *JoinTokenPublicTestSuite) TestCreate() {
-	token, t, err := s.store.Create(
-		context.Background(),
-		time.Hour,
-		2,
-		map[string]string{"group": "web"},
-	)
-	s.Require().NoError(err)
-	s.True(strings.HasPrefix(token, "osapi_jt_"+t.ID+"."))
-	s.NotContains(string(s.kv.data["jointoken."+t.ID].value), strings.Split(token, ".")[1],
-		"the bucket has the hash, not the token")
-	s.Equal(s.now.Add(time.Hour), t.ExpiresAt)
-	s.Equal(2, t.UsesLeft)
+	// failRead fails the call of the random reader with number fail.
+	failRead := func(fail int) func() {
+		return func() {
+			n := 0
+			jointoken.SetRandRead(func(b []byte) (int, error) {
+				n++
+				if n == fail {
+					return 0, errors.New("no entropy")
+				}
 
-	s.kv.createErr = errors.New("kv down")
-	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
-	s.ErrorContains(err, "store the join token")
-	s.kv.createErr = nil
-
-	// A create prunes the tokens that admit no one, and a prune that
-	// fails fails the create.
-	s.now = s.now.Add(2 * time.Hour)
-	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
-	s.Require().NoError(err)
-	s.NotContains(s.kv.data, "jointoken."+t.ID)
-	s.kv.keysErr = errors.New("kv down")
-	_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
-	s.ErrorContains(err, "list the join tokens")
-	s.kv.keysErr = nil
-
-	for _, bad := range []struct {
-		expires time.Duration
-		uses    int
-	}{{time.Hour, 0}, {0, 1}, {-time.Hour, 1}} {
-		_, _, err = s.store.Create(context.Background(), bad.expires, bad.uses, nil)
-		s.ErrorIs(err, jointoken.ErrBounds, "uses %d, expires %s", bad.uses, bad.expires)
+				return rand.Read(b)
+			})
+		}
 	}
 
-	for _, fail := range []int{1, 2} {
-		n := 0
-		jointoken.SetRandRead(func(b []byte) (int, error) {
-			n++
-			if n == fail {
-				return 0, errors.New("no entropy")
-			}
+	// pruned is the ID of the token that a create prunes.
+	var pruned string
 
-			return rand.Read(b)
+	tests := []struct {
+		name         string
+		setup        func()
+		expires      time.Duration
+		uses         int
+		validateFunc func(token string, t jointoken.Token, err error)
+	}{
+		{
+			name:    "when the bounds are valid, it stores the hash of the token",
+			expires: time.Hour,
+			uses:    2,
+			validateFunc: func(token string, t jointoken.Token, err error) {
+				s.Require().NoError(err)
+				s.True(strings.HasPrefix(token, "osapi_jt_"+t.ID+"."))
+				s.NotContains(
+					string(s.kv.data["jointoken."+t.ID].value),
+					strings.Split(token, ".")[1],
+				)
+				s.Equal(s.now.Add(time.Hour), t.ExpiresAt)
+				s.Equal(2, t.UsesLeft)
+			},
+		},
+		{
+			name:    "when the bucket fails, it returns the error",
+			setup:   func() { s.kv.createErr = errors.New("kv down") },
+			expires: time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorContains(err, "store the join token")
+			},
+		},
+		{
+			name: "when a token admits no one, the create prunes it",
+			setup: func() {
+				_, old, err := s.store.Create(context.Background(), time.Hour, 1, nil)
+				s.Require().NoError(err)
+				pruned = old.ID
+				s.now = s.now.Add(2 * time.Hour)
+			},
+			expires: time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.Require().NoError(err)
+				s.NotContains(s.kv.data, "jointoken."+pruned)
+			},
+		},
+		{
+			name: "when the prune cannot list the tokens, it returns the error",
+			setup: func() {
+				_, _, err := s.store.Create(context.Background(), time.Hour, 1, nil)
+				s.Require().NoError(err)
+				s.kv.keysErr = errors.New("kv down")
+			},
+			expires: time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorContains(err, "list the join tokens")
+			},
+		},
+		{
+			name:    "when it has no uses, it is out of bounds",
+			expires: time.Hour,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorIs(err, jointoken.ErrBounds)
+			},
+		},
+		{
+			name: "when it has no time, it is out of bounds",
+			uses: 1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorIs(err, jointoken.ErrBounds)
+			},
+		},
+		{
+			name:    "when its time is before now, it is out of bounds",
+			expires: -time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorIs(err, jointoken.ErrBounds)
+			},
+		},
+		{
+			name:    "when the ID cannot be made, it returns the error",
+			setup:   failRead(1),
+			expires: time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorContains(err, "make a join token")
+			},
+		},
+		{
+			name:    "when the secret cannot be made, it returns the error",
+			setup:   failRead(2),
+			expires: time.Hour,
+			uses:    1,
+			validateFunc: func(_ string, _ jointoken.Token, err error) {
+				s.ErrorContains(err, "make a join token")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.reset()
+			s.T().Cleanup(func() { jointoken.SetRandRead(rand.Read) })
+			if tt.setup != nil {
+				tt.setup()
+			}
+			tt.validateFunc(s.store.Create(
+				context.Background(),
+				tt.expires,
+				tt.uses,
+				map[string]string{"group": "web"},
+			))
 		})
-		_, _, err = s.store.Create(context.Background(), time.Hour, 1, nil)
-		s.ErrorContains(err, "make a join token")
 	}
 }
 
@@ -484,78 +574,180 @@ func (s *JoinTokenPublicTestSuite) TestRelease() {
 	}
 }
 
-func (s *JoinTokenPublicTestSuite) TestListAndRevoke() {
+// twoTokens makes two tokens, a minute apart, and returns their IDs.
+func (s *JoinTokenPublicTestSuite) twoTokens() (string, string) {
 	ctx := context.Background()
-	got, err := s.store.List(ctx)
-	s.Require().NoError(err)
-	s.Empty(got, "an empty bucket lists none")
-
 	_, first, err := s.store.Create(ctx, time.Hour, 1, nil)
 	s.Require().NoError(err)
 	s.now = s.now.Add(time.Minute)
 	_, second, err := s.store.Create(ctx, time.Hour, 1, nil)
 	s.Require().NoError(err)
 
-	got, err = s.store.List(ctx)
-	s.Require().NoError(err)
-	s.Equal(
-		[]string{first.ID, second.ID},
-		[]string{got[0].ID, got[1].ID},
-		"by when it was made",
-	)
+	return first.ID, second.ID
+}
 
-	// A token that a revoke removed after the keys were read is left out.
-	s.kv.gone = []string{"jointoken.revoked"}
-	got, err = s.store.List(ctx)
-	s.Require().NoError(err)
-	s.Len(got, 2)
-	s.kv.gone = nil
+func (s *JoinTokenPublicTestSuite) TestList() {
+	tests := []struct {
+		name         string
+		setup        func() []string
+		validateFunc func(got []jointoken.Token, err error, ids []string)
+	}{
+		{
+			name:  "when the bucket is empty, it lists none",
+			setup: func() []string { return nil },
+			validateFunc: func(got []jointoken.Token, err error, _ []string) {
+				s.Require().NoError(err)
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when it has tokens, it lists them by when they were made",
+			setup: func() []string {
+				first, second := s.twoTokens()
+				return []string{first, second}
+			},
+			validateFunc: func(got []jointoken.Token, err error, ids []string) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 2)
+				s.Equal(ids, []string{got[0].ID, got[1].ID})
+			},
+		},
+		{
+			name: "when a token was revoked after the keys were read, it leaves it out",
+			setup: func() []string {
+				first, second := s.twoTokens()
+				s.kv.gone = []string{"jointoken.revoked"}
+				return []string{first, second}
+			},
+			validateFunc: func(got []jointoken.Token, err error, ids []string) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 2)
+				s.Equal(ids, []string{got[0].ID, got[1].ID})
+			},
+		},
+		{
+			name: "when a token cannot be read, it returns the error",
+			setup: func() []string {
+				s.twoTokens()
+				s.kv.data["jointoken.bad"] = entry{value: []byte("not json"), rev: 1}
+				return nil
+			},
+			validateFunc: func(_ []jointoken.Token, err error, _ []string) {
+				s.ErrorContains(err, "list the join token bad: read the join token")
+			},
+		},
+		{
+			// A use that a join gives back counts, so the token stays.
+			name: "when a token has no use left and has not expired, it keeps it",
+			setup: func() []string {
+				ctx := context.Background()
+				token, used, err := s.store.Create(ctx, 2*time.Hour, 1, nil)
+				s.Require().NoError(err)
+				_, err = s.store.Consume(ctx, token)
+				s.Require().NoError(err)
+				return []string{used.ID}
+			},
+			validateFunc: func(got []jointoken.Token, err error, ids []string) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Equal(ids[0], got[0].ID)
+				s.Contains(s.kv.data, "jointoken."+ids[0])
+			},
+		},
+		{
+			name: "when a token expired, it deletes it",
+			setup: func() []string {
+				_, t, err := s.store.Create(context.Background(), time.Hour, 1, nil)
+				s.Require().NoError(err)
+				s.now = s.now.Add(90 * time.Minute)
+				return []string{t.ID}
+			},
+			validateFunc: func(got []jointoken.Token, err error, ids []string) {
+				s.Require().NoError(err)
+				s.Empty(got)
+				s.NotContains(s.kv.data, "jointoken."+ids[0])
+			},
+		},
+		{
+			name: "when an expired token cannot be deleted, it returns the error",
+			setup: func() []string {
+				_, t, err := s.store.Create(context.Background(), time.Hour, 1, nil)
+				s.Require().NoError(err)
+				s.now = s.now.Add(90 * time.Minute)
+				s.kv.delErr = errors.New("kv down")
+				return []string{t.ID}
+			},
+			validateFunc: func(_ []jointoken.Token, err error, ids []string) {
+				s.ErrorContains(err, "prune the join token "+ids[0]+": kv down")
+			},
+		},
+		{
+			name: "when the bucket cannot list, it returns the error",
+			setup: func() []string {
+				s.kv.keysErr = errors.New("kv down")
+				return nil
+			},
+			validateFunc: func(_ []jointoken.Token, err error, _ []string) {
+				s.ErrorContains(err, "list the join tokens")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.reset()
+			ids := tt.setup()
+			got, err := s.store.List(context.Background())
+			tt.validateFunc(got, err, ids)
+		})
+	}
+}
 
-	// A token that cannot be read is the error of the list, not left out.
-	s.kv.data["jointoken.bad"] = entry{value: []byte("not json"), rev: 1}
-	_, err = s.store.List(ctx)
-	s.ErrorContains(err, "list the join token bad: read the join token")
-	delete(s.kv.data, "jointoken.bad")
-
-	// A token that expired admits no one: a list deletes it. A token with
-	// no use left stays until it expires, so a use that a join gives back
-	// counts; a delete that fails is the error.
-	usedToken, used, err := s.store.Create(ctx, 2*time.Hour, 1, nil)
-	s.Require().NoError(err)
-	_, err = s.store.Consume(ctx, usedToken)
-	s.Require().NoError(err)
-	got, err = s.store.List(ctx)
-	s.Require().NoError(err)
-	s.Len(got, 3)
-	s.Contains(s.kv.data, "jointoken."+used.ID)
-	s.now = s.now.Add(150 * time.Minute)
-	got, err = s.store.List(ctx)
-	s.Require().NoError(err)
-	s.Empty(got)
-	s.NotContains(s.kv.data, "jointoken."+used.ID)
-	s.NotContains(s.kv.data, "jointoken."+first.ID)
-	s.now = s.now.Add(-60 * time.Minute)
-	s.now = s.now.Add(-90 * time.Minute)
-	_, first, err = s.store.Create(ctx, time.Hour, 1, nil)
-	s.Require().NoError(err)
-	_, second, err = s.store.Create(ctx, 2*time.Hour, 1, nil)
-	s.Require().NoError(err)
-	s.now = s.now.Add(90 * time.Minute)
-	s.kv.delErr = errors.New("kv down")
-	_, err = s.store.List(ctx)
-	s.ErrorContains(err, "prune the join token "+first.ID+": kv down")
-	s.kv.delErr = nil
-	s.now = s.now.Add(-90 * time.Minute)
-
-	s.Require().NoError(s.store.Revoke(ctx, first.ID))
-	s.ErrorIs(s.store.Revoke(ctx, first.ID), jointoken.ErrInvalid, "a revoked token is gone")
-
-	s.kv.delErr = errors.New("kv down")
-	s.ErrorContains(s.store.Revoke(ctx, second.ID), "revoke the join token")
-
-	s.kv.keysErr = errors.New("kv down")
-	_, err = s.store.List(ctx)
-	s.ErrorContains(err, "list the join tokens")
+func (s *JoinTokenPublicTestSuite) TestRevoke() {
+	tests := []struct {
+		name string
+		// setup makes the tokens, and returns the ID to revoke.
+		setup        func() string
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the token exists, it revokes it",
+			setup: func() string {
+				first, _ := s.twoTokens()
+				return first
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the token was revoked, it is gone",
+			setup: func() string {
+				first, _ := s.twoTokens()
+				s.Require().NoError(s.store.Revoke(context.Background(), first))
+				return first
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, jointoken.ErrInvalid)
+			},
+		},
+		{
+			name: "when the bucket cannot delete, it returns the error",
+			setup: func() string {
+				_, second := s.twoTokens()
+				s.kv.delErr = errors.New("kv down")
+				return second
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "revoke the join token")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.reset()
+			tt.validateFunc(s.store.Revoke(context.Background(), tt.setup()))
+		})
+	}
 }
 
 func (s *JoinTokenPublicTestSuite) TestID() {

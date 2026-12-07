@@ -550,37 +550,86 @@ func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
 // TestNoteRename: only a hostname update tells the heartbeat, and a second
 // one before the heartbeat reads the first is the same news.
 func (s *HeartbeatPublicTestSuite) TestNoteRename() {
-	ctrl := gomock.NewController(s.T())
-	defer ctrl.Finish()
-	testAgent := newTestAgent(newTestAgentParams{
-		jobClient:       mocks.NewMockJobClient(ctrl),
-		hostProvider:    hostMocks.NewDefaultMockProvider(ctrl),
-		diskProvider:    diskMocks.NewDefaultMockProvider(ctrl),
-		memoryProvider:  memoryMocks.NewDefaultMockProvider(ctrl),
-		loadProvider:    loadMocks.NewDefaultMockProvider(ctrl),
-		processProvider: processMocks.NewDefaultMockProvider(ctrl),
-	})
 	get := job.Request{Category: job.CategoryBehavior, Operation: "hostname.get"}
 	update := job.Request{Category: job.CategoryBehavior, Operation: "hostname.update"}
 
-	defer agent.SetRenameWait(time.Millisecond)()
-	s.False(agent.ExportNoteRename(testAgent, get), "a read is not a rename")
-	s.True(agent.ExportNoteRename(testAgent, update))
-	s.True(agent.ExportNoteRename(testAgent, update), "a second rename waits with the first")
-	agent.AnswerRename(testAgent)
+	tests := []struct {
+		name string
+		// wait is how long an update waits for the registration.
+		wait time.Duration
+		// before runs before the call, such as an update before it.
+		before func(a *agent.Agent)
+		// answer registers the agent while the call waits.
+		answer       bool
+		req          job.Request
+		validateFunc func(renamed bool)
+	}{
+		{
+			name: "when the request is a read, it is not a rename",
+			wait: time.Millisecond,
+			req:  get,
+			validateFunc: func(renamed bool) {
+				s.False(renamed)
+			},
+		},
+		{
+			name: "when the request is an update, the heartbeat has a rename to read",
+			wait: time.Millisecond,
+			req:  update,
+			validateFunc: func(renamed bool) {
+				s.True(renamed)
+			},
+		},
+		{
+			name: "when a second update comes before the heartbeat reads the first, it is the same news",
+			wait: time.Millisecond,
+			before: func(a *agent.Agent) {
+				agent.ExportNoteRename(a, update)
+			},
+			req: update,
+			validateFunc: func(renamed bool) {
+				s.True(renamed)
+			},
+		},
+		{
+			// The loop fails a call that does not return in time.
+			name:   "when the agent registers, the update returns before the whole wait",
+			wait:   time.Hour,
+			answer: true,
+			req:    update,
+			validateFunc: func(renamed bool) {
+				s.False(renamed)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctrl := gomock.NewController(s.T())
+			a := newTestAgent(newTestAgentParams{
+				jobClient:       mocks.NewMockJobClient(ctrl),
+				hostProvider:    hostMocks.NewDefaultMockProvider(ctrl),
+				diskProvider:    diskMocks.NewDefaultMockProvider(ctrl),
+				memoryProvider:  memoryMocks.NewDefaultMockProvider(ctrl),
+				loadProvider:    loadMocks.NewDefaultMockProvider(ctrl),
+				processProvider: processMocks.NewDefaultMockProvider(ctrl),
+			})
+			s.T().Cleanup(agent.SetRenameWait(tt.wait))
+			if tt.before != nil {
+				tt.before(a)
+			}
+			if tt.answer {
+				go agent.AnswerRename(a)
+			}
 
-	// The update waits for the registration, not for the whole wait.
-	defer agent.SetRenameWait(time.Hour)()
-	go agent.AnswerRename(testAgent)
-	done := make(chan struct{})
-	go func() {
-		agent.NoteRename(testAgent, update)
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		s.Fail("the update did not return when the agent registered")
+			got := make(chan bool, 1)
+			go func() { got <- agent.ExportNoteRename(a, tt.req) }()
+			select {
+			case renamed := <-got:
+				tt.validateFunc(renamed)
+			case <-time.After(5 * time.Second):
+				s.FailNow("the call did not return")
+			}
+		})
 	}
 }
 
@@ -623,44 +672,59 @@ func TestHeartbeatPublicTestSuite(
 // TestWriteSeen records when the agent last reported at most once each
 // seenInterval, and tries again at the next heartbeat when a write fails.
 func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
-	s.Run("when the interval has passed writes, then not again until it passes", func() {
-		ctrl := gomock.NewController(s.T())
-		jobs := mocks.NewMockJobClient(ctrl)
-		jobs.EXPECT().
-			GetAgentConfig(gomock.Any(), gomock.Any()).
-			Return(job.AgentConfig{}, nil).
-			AnyTimes()
-		// The heartbeat follows the rotation of the controller's key.
-		jobs.EXPECT().
-			ControllerKey(gomock.Any()).
-			Return(pki.ControllerKeyRecord{}, false, nil).
-			AnyTimes()
-		a := newTestAgent(newTestAgentParams{jobClient: jobs})
-		jobs.EXPECT().WriteAgentSeen(gomock.Any(), "m-1").Return(nil).Times(1)
+	tests := []struct {
+		name string
+		// errs are the answers to the writes of the last-seen time, in
+		// order. The row makes two heartbeats, one after the other.
+		errs         []error
+		validateFunc func(writes int)
+	}{
+		{
+			name: "when the interval has passed, it writes, then not again until it passes",
+			errs: []error{nil},
+			validateFunc: func(writes int) {
+				s.Equal(1, writes)
+			},
+		},
+		{
+			name: "when the write fails, it tries again at the next heartbeat",
+			errs: []error{errors.New("kv down"), nil},
+			validateFunc: func(writes int) {
+				s.Equal(2, writes)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctrl := gomock.NewController(s.T())
+			jobs := mocks.NewMockJobClient(ctrl)
+			jobs.EXPECT().
+				GetAgentConfig(gomock.Any(), gomock.Any()).
+				Return(job.AgentConfig{}, nil).
+				AnyTimes()
+			// The heartbeat follows the rotation of the controller's key.
+			jobs.EXPECT().
+				ControllerKey(gomock.Any()).
+				Return(pki.ControllerKeyRecord{}, false, nil).
+				AnyTimes()
+			writes := 0
+			jobs.EXPECT().
+				WriteAgentSeen(gomock.Any(), "m-1").
+				DoAndReturn(func(context.Context, string) error {
+					writes++
+					if writes > len(tt.errs) {
+						return nil
+					}
 
-		agent.ExportWriteSeen(context.Background(), a, "m-1")
-		agent.ExportWriteSeen(context.Background(), a, "m-1")
-	})
+					return tt.errs[writes-1]
+				}).
+				AnyTimes()
+			a := newTestAgent(newTestAgentParams{jobClient: jobs})
 
-	s.Run("when the write fails tries again at the next heartbeat", func() {
-		ctrl := gomock.NewController(s.T())
-		jobs := mocks.NewMockJobClient(ctrl)
-		jobs.EXPECT().
-			GetAgentConfig(gomock.Any(), gomock.Any()).
-			Return(job.AgentConfig{}, nil).
-			AnyTimes()
-		// The heartbeat follows the rotation of the controller's key.
-		jobs.EXPECT().
-			ControllerKey(gomock.Any()).
-			Return(pki.ControllerKeyRecord{}, false, nil).
-			AnyTimes()
-		a := newTestAgent(newTestAgentParams{jobClient: jobs})
-		gomock.InOrder(
-			jobs.EXPECT().WriteAgentSeen(gomock.Any(), "m-1").Return(errors.New("kv down")),
-			jobs.EXPECT().WriteAgentSeen(gomock.Any(), "m-1").Return(nil),
-		)
+			agent.ExportWriteSeen(context.Background(), a, "m-1")
+			agent.ExportWriteSeen(context.Background(), a, "m-1")
 
-		agent.ExportWriteSeen(context.Background(), a, "m-1")
-		agent.ExportWriteSeen(context.Background(), a, "m-1")
-	})
+			tt.validateFunc(writes)
+		})
+	}
 }

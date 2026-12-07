@@ -23,6 +23,7 @@ package agent_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -347,15 +348,10 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 					Return(false, nil)
 				agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
 				s.Require().Equal(types.AgentReady, s.testAgent.State())
-				s.Require().Eventually(func() bool { return started.Load() > 0 },
-					time.Second, 10*time.Millisecond)
-
-				// A set starts each consumer on its own goroutine: wait until
-				// all of them have started, so the count is the whole set. A
-				// second start while it runs adds no second set.
-				n := settled(&started)
+				// A second start while the set runs adds no second set.
+				s.wholeSet(&started)
 				agent.ExportStartConsumers(s.testAgent)
-				s.Require().Never(func() bool { return started.Load() > n },
+				s.Require().Never(func() bool { return started.Load() > consumerSet },
 					200*time.Millisecond, 20*time.Millisecond)
 
 				// The next drain is the call of the row.
@@ -387,9 +383,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 					return nil
 				})
 				agent.ExportStartConsumers(s.testAgent)
-				s.Require().Eventually(func() bool { return started.Load() > 0 },
-					time.Second, 10*time.Millisecond)
-				settled(&started)
+				s.wholeSet(&started)
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
 					Return(true, nil)
@@ -410,6 +404,45 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
 					2*time.Second, 10*time.Millisecond)
 				s.False(agent.ExportDrainCondition(s.testAgent).Status)
+			},
+		},
+		{
+			// The heartbeat goroutine and an enrollment acceptance write the
+			// state while the drain check reads it.
+			name:         "when the state changes under the drain check, it keeps the state",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return(false, nil).
+					AnyTimes()
+
+				const iterations = 50
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					for range iterations {
+						agent.ExportHandleDrainDetection(
+							context.Background(),
+							s.testAgent,
+							"test-machine-id",
+							"test-agent",
+						)
+					}
+				})
+				wg.Go(func() {
+					for range iterations {
+						agent.SetAgentState(s.testAgent, types.AgentReady)
+					}
+				})
+				wg.Go(func() {
+					for range iterations {
+						s.NotEmpty(agent.GetAgentState(s.testAgent))
+					}
+				})
+				wg.Wait()
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentReady, state)
 			},
 		},
 	}
@@ -446,17 +479,16 @@ func TestDrainPublicTestSuite(
 	suite.Run(t, new(DrainPublicTestSuite))
 }
 
-// settled is the value of n once it has not changed for 100ms.
-func settled(
-	n *atomic.Int32,
-) int32 {
-	last := n.Load()
-	for {
-		time.Sleep(100 * time.Millisecond)
-		cur := n.Load()
-		if cur == last {
-			return cur
-		}
-		last = cur
-	}
+// consumerSet is the number of consumers in the set of the test agent:
+// three for query jobs and three for modify jobs, and one of each for its
+// label group:web.
+const consumerSet = 8
+
+// wholeSet waits until each consumer of a set started. A set starts each
+// consumer on its own goroutine.
+func (s *DrainPublicTestSuite) wholeSet(
+	started *atomic.Int32,
+) {
+	s.Require().Eventually(func() bool { return started.Load() == consumerSet },
+		5*time.Second, time.Millisecond)
 }

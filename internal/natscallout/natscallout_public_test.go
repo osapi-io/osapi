@@ -235,12 +235,6 @@ func (s *CalloutPublicTestSuite) TestConnections() {
 	}
 }
 
-func (s *CalloutPublicTestSuite) TestReplyRefusesWhatIsNotARequest() {
-	svc := natscallout.Service{Issuer: s.issuer}
-	_, err := svc.Reply(context.Background(), []byte("not a jwt"))
-	s.ErrorContains(err, "the authorization request")
-}
-
 func (s *CalloutPublicTestSuite) TestVerifyNkey() {
 	tests := []struct {
 		name string
@@ -296,51 +290,90 @@ func (s *CalloutPublicTestSuite) TestReply() {
 	refuse := func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
 		return natscallout.Decision{}, natscallout.ErrRefused
 	}
+	// answer is the authorization response of out.
+	answer := func(out []byte, err error) *jwt.AuthorizationResponseClaims {
+		s.Require().NoError(err)
+		resp, err := jwt.DecodeAuthorizationResponseClaims(string(out))
+		s.Require().NoError(err)
 
-	s.Run("a role that answers requests may answer each once", func() {
-		svc := natscallout.Service{Issuer: s.issuer, Account: "OSAPI", Decide: allow}
-		out, err := svc.Reply(context.Background(), request(s))
-		s.Require().NoError(err)
-		resp, err := jwt.DecodeAuthorizationResponseClaims(string(out))
-		s.Require().NoError(err)
-		uc, err := jwt.DecodeUserClaims(resp.Jwt)
-		s.Require().NoError(err)
-		s.Require().NotNil(uc.Resp)
-		s.Equal(1, uc.Resp.MaxMsgs)
-		s.Equal("OSAPI", uc.Audience)
-	})
-	s.Run("a refusal sends its reason to the server", func() {
-		svc := natscallout.Service{Issuer: s.issuer, Account: "OSAPI", Decide: refuse}
-		out, err := svc.Reply(context.Background(), request(s))
-		s.Require().NoError(err)
-		resp, err := jwt.DecodeAuthorizationResponseClaims(string(out))
-		s.Require().NoError(err)
-		s.Equal("refused", resp.Error)
-	})
-	s.Run("an error that is not a refusal sends Undecided, not its cause", func() {
-		svc := natscallout.Service{
-			Issuer: s.issuer, Account: "OSAPI", Logger: slog.New(slog.DiscardHandler),
-			Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
-				return natscallout.Decision{}, errors.New("kv get ENROLLMENT/accepted.m-1: timeout")
+		return resp
+	}
+
+	tests := []struct {
+		name         string
+		svc          natscallout.Service
+		request      []byte
+		validateFunc func(out []byte, err error)
+	}{
+		{
+			name:    "when the role answers requests, it may answer each once",
+			svc:     natscallout.Service{Issuer: s.issuer, Account: "OSAPI", Decide: allow},
+			request: request(s),
+			validateFunc: func(out []byte, err error) {
+				uc, err := jwt.DecodeUserClaims(answer(out, err).Jwt)
+				s.Require().NoError(err)
+				s.Require().NotNil(uc.Resp)
+				s.Equal(1, uc.Resp.MaxMsgs)
+				s.Equal("OSAPI", uc.Audience)
 			},
-		}
-		out, err := svc.Reply(context.Background(), request(s))
-		s.Require().NoError(err)
-		resp, err := jwt.DecodeAuthorizationResponseClaims(string(out))
-		s.Require().NoError(err)
-		s.Equal(natscallout.Undecided, resp.Error)
-		s.NotContains(resp.Error, "ENROLLMENT")
-	})
-	s.Run("a key that cannot sign cannot sign the user", func() {
-		svc := natscallout.Service{Issuer: publicOnly, Decide: allow}
-		_, err := svc.Reply(context.Background(), request(s))
-		s.ErrorContains(err, "sign the user")
-	})
-	s.Run("a key that cannot sign cannot sign a refusal", func() {
-		svc := natscallout.Service{Issuer: publicOnly, Decide: refuse}
-		_, err := svc.Reply(context.Background(), request(s))
-		s.ErrorContains(err, "sign the answer")
-	})
+		},
+		{
+			name:    "when it refuses, it sends its reason to the server",
+			svc:     natscallout.Service{Issuer: s.issuer, Account: "OSAPI", Decide: refuse},
+			request: request(s),
+			validateFunc: func(out []byte, err error) {
+				s.Equal("refused", answer(out, err).Error)
+			},
+		},
+		{
+			name: "when the error is not a refusal, it sends Undecided, not its cause",
+			svc: natscallout.Service{
+				Issuer:  s.issuer,
+				Account: "OSAPI",
+				Logger:  slog.New(slog.DiscardHandler),
+				Decide: func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+					return natscallout.Decision{}, errors.New(
+						"kv get ENROLLMENT/accepted.m-1: timeout",
+					)
+				},
+			},
+			request: request(s),
+			validateFunc: func(out []byte, err error) {
+				resp := answer(out, err)
+				s.Equal(natscallout.Undecided, resp.Error)
+				s.NotContains(resp.Error, "ENROLLMENT")
+			},
+		},
+		{
+			name:    "when the key cannot sign, it cannot sign the user",
+			svc:     natscallout.Service{Issuer: publicOnly, Decide: allow},
+			request: request(s),
+			validateFunc: func(_ []byte, err error) {
+				s.ErrorContains(err, "sign the user")
+			},
+		},
+		{
+			name:    "when the key cannot sign, it cannot sign a refusal",
+			svc:     natscallout.Service{Issuer: publicOnly, Decide: refuse},
+			request: request(s),
+			validateFunc: func(_ []byte, err error) {
+				s.ErrorContains(err, "sign the answer")
+			},
+		},
+		{
+			name:    "when the message is not an authorization request, it refuses it",
+			svc:     natscallout.Service{Issuer: s.issuer},
+			request: []byte("not a jwt"),
+			validateFunc: func(_ []byte, err error) {
+				s.ErrorContains(err, "the authorization request")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(tt.svc.Reply(context.Background(), tt.request))
+		})
+	}
 }
 
 func (s *CalloutPublicTestSuite) TestServe() {

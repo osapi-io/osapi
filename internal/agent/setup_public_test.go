@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/provider/gohaitest"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -282,33 +283,63 @@ func (s *SetupPublicTestSuite) TestDefaultContainerFn() {
 }
 
 func (s *SetupPublicTestSuite) TestGohaiFacts() {
-	_, err := agent.ExportGohaiFacts(
-		context.Background(),
-		gohai.WithCollectors("no-such-collector"),
-	)
-	s.Error(err)
+	tests := []struct {
+		name         string
+		collector    string
+		validateFunc func(err error)
+	}{
+		{
+			name:      "when a collector does not exist, it fails",
+			collector: "no-such-collector",
+			validateFunc: func(err error) {
+				s.Error(err)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			_, err := agent.ExportGohaiFacts(
+				context.Background(),
+				gohai.WithCollectors(tt.collector),
+			)
+			tt.validateFunc(err)
+		})
+	}
 }
 
 func (s *SetupPublicTestSuite) TestSubComponents() {
-	s.Run("when PKI and metrics are on reports them as ok", func() {
-		cfg := agentConfig(s.T())
-		cfg.Agent.Metrics = config.MetricsServer{
-			Enabled: true,
-			Host:    "127.0.0.1",
-			Port:    9091,
-			URL:     "http://vm.example:9091/metrics",
-		}
+	tests := []struct {
+		name         string
+		metrics      config.MetricsServer
+		validateFunc func(subs map[string]job.SubComponentInfo)
+	}{
+		{
+			name: "when PKI and metrics are on, it reports them as ok",
+			metrics: config.MetricsServer{
+				Enabled: true,
+				Host:    "127.0.0.1",
+				Port:    9091,
+				URL:     "http://vm.example:9091/metrics",
+			},
+			validateFunc: func(subs map[string]job.SubComponentInfo) {
+				s.Equal("ok", subs["agent.pki"].Status)
+				s.Equal("ok", subs["agent.metrics"].Status)
+				s.Equal("http://127.0.0.1:9091", subs["agent.metrics"].Address)
+				s.Equal("http://vm.example:9091/metrics", subs["agent.metrics"].URL)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			cfg := agentConfig(s.T())
+			cfg.Agent.Metrics = tt.metrics
 
-		a, conn, err := agent.Setup(context.Background(), slog.Default(), memfs.New(), cfg, nil)
-		s.Require().NoError(err)
-		defer bus.Close(conn.NATS)
-
-		subs := a.SubComponents()
-		s.Equal("ok", subs["agent.pki"].Status)
-		s.Equal("ok", subs["agent.metrics"].Status)
-		s.Equal("http://127.0.0.1:9091", subs["agent.metrics"].Address)
-		s.Equal("http://vm.example:9091/metrics", subs["agent.metrics"].URL)
-	})
+			a, conn, err := agent.Setup(context.Background(), slog.Default(), memfs.New(), cfg, nil)
+			s.Require().NoError(err)
+			s.T().Cleanup(func() { bus.Close(conn.NATS) })
+			tt.validateFunc(a.SubComponents())
+		})
+	}
 }
 
 func (s *SetupPublicTestSuite) TestObject() {

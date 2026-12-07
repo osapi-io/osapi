@@ -129,18 +129,49 @@ func (s *CertPublicTestSuite) TestReadCerts() {
 	s.Require().NoError(fsys.WriteFile("/junk.crt",
 		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("junk")}), 0o644))
 
-	got := pki.ReadCerts(fsys, []pki.CertSource{
-		{Name: "api", Component: "controller", CertFile: "/api.crt"},
-		{Name: "nats", Component: "nats", CertFile: "/nats.crt", SelfSigned: true},
-		{Name: "bad", Component: "agent", CertFile: "/bad.crt"},
-		{Name: "junk", Component: "agent", CertFile: "/junk.crt"},
-	}, time.Now())
-
-	s.Require().Len(got, 4)
-	s.Equal(pki.CertOK, got[0].State)
-	s.Equal("cert_file", got[0].Source)
-	s.Equal(pki.CertNotMade, got[1].State)
-	s.Equal("self-signed", got[1].Source)
-	s.Equal("unreadable: /bad.crt: no PEM certificate", got[2].State)
-	s.Contains(got[3].State, "unreadable: /junk.crt: ")
+	tests := []struct {
+		name         string
+		source       pki.CertSource
+		validateFunc func(got pki.Cert)
+	}{
+		{
+			name:   "when cert_file has a certificate, it is read from cert_file",
+			source: pki.CertSource{Name: "api", Component: "controller", CertFile: "/api.crt"},
+			validateFunc: func(got pki.Cert) {
+				s.Equal(pki.CertOK, got.State)
+				s.Equal("cert_file", got.Source)
+			},
+		},
+		{
+			name: "when a self-signed certificate is missing, it is not made",
+			source: pki.CertSource{
+				Name: "nats", Component: "nats", CertFile: "/nats.crt", SelfSigned: true,
+			},
+			validateFunc: func(got pki.Cert) {
+				s.Equal(pki.CertNotMade, got.State)
+				s.Equal("self-signed", got.Source)
+			},
+		},
+		{
+			name:   "when the file has no PEM certificate, it is unreadable",
+			source: pki.CertSource{Name: "bad", Component: "agent", CertFile: "/bad.crt"},
+			validateFunc: func(got pki.Cert) {
+				s.Equal("unreadable: /bad.crt: no PEM certificate", got.State)
+			},
+		},
+		{
+			name:   "when the PEM block is not a certificate, it is unreadable",
+			source: pki.CertSource{Name: "junk", Component: "agent", CertFile: "/junk.crt"},
+			validateFunc: func(got pki.Cert) {
+				s.Contains(got.State, "unreadable: /junk.crt: ")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			got := pki.ReadCerts(fsys, []pki.CertSource{tt.source}, time.Now())
+			s.Require().Len(got, 1)
+			tt.validateFunc(got[0])
+		})
+	}
 }

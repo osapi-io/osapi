@@ -596,7 +596,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 					func() string { return "debian" },
 					func() bool { return false },
 				)
-				agent.SetPreflightHost(s.T().TempDir()+"/status",
+				agent.SetPreflightHost(
 					func() (*user.User, error) { return &user.User{Username: "osapi"}, nil },
 					func() ([]string, error) { return nil, nil })
 				s.T().Cleanup(func() {
@@ -637,7 +637,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// The agent runs as a different user, as osapi agent start
 				// in a test runs it: each finding is a warning.
 				mockExecMgr := execmocks.NewMockManager(s.mockCtrl)
-				agent.SetPreflightHost(s.T().TempDir()+"/status",
+				agent.SetPreflightHost(
 					func() (*user.User, error) { return &user.User{Username: "dev"}, nil },
 					func() ([]string, error) { return nil, nil })
 				// No group: the groups check passes, and the other
@@ -913,108 +913,82 @@ func TestAgentPublicTestSuite(
 // TestLifecycle: an event goes to the agent's timeline under its machine
 // ID, and a write that fails is logged, not fatal.
 func (s *AgentPublicTestSuite) TestLifecycle() {
-	a := s.buildAgent()
-	s.mockJobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), "m-1", "web-01", "started", "started, version v1.2.3").
-		Return(nil)
-	a.SetVersion("v1.2.3")
-	agent.ExportLifecycle(
-		a,
-		"m-1",
-		"web-01",
-		"started",
-		"started, version "+agent.ExportVersionOrUnknown(a),
-	)
+	tests := []struct {
+		name         string
+		writeErr     error
+		event        string
+		message      string
+		validateFunc func(written []string)
+	}{
+		{
+			name:    "when the write succeeds, it writes the event to the timeline",
+			event:   "started",
+			message: "started, version v1.2.3",
+			validateFunc: func(written []string) {
+				s.Equal([]string{"m-1", "web-01", "started", "started, version v1.2.3"}, written)
+			},
+		},
+		{
+			// lifecycle logs the error and returns: Start and Stop go on.
+			name:     "when the write fails, it logs and goes on",
+			writeErr: errors.New("kv down"),
+			event:    "stopped",
+			message:  "stopped",
+			validateFunc: func(written []string) {
+				s.Equal([]string{"m-1", "web-01", "stopped", "stopped"}, written)
+			},
+		},
+	}
 
-	s.mockJobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), "m-1", "web-01", "stopped", "stopped").
-		Return(errors.New("kv down"))
-	s.NotPanics(func() { agent.ExportLifecycle(a, "m-1", "web-01", "stopped", "stopped") })
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			var written []string
+			s.mockJobClient.EXPECT().
+				WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, machineID, hostname, event, message string) error {
+					written = []string{machineID, hostname, event, message}
 
-	s.Equal("unknown", agent.ExportVersionOrUnknown(s.buildAgent()))
+					return tt.writeErr
+				})
+
+			agent.ExportLifecycle(s.buildAgent(), "m-1", "web-01", tt.event, tt.message)
+
+			tt.validateFunc(written)
+		})
+	}
 }
 
-// TestStateUnderConcurrentAccess runs the drain check against a state another
-// goroutine is writing, which is what the heartbeat goroutine and an enrollment
-// acceptance do to each other.
-func (s *AgentPublicTestSuite) TestStateUnderConcurrentAccess() {
-	s.mockJobClient.EXPECT().
-		CheckDrainFlag(gomock.Any(), "test-machine-id").
-		Return(false, nil).
-		AnyTimes()
+func (s *AgentPublicTestSuite) TestVersionOrUnknown() {
+	tests := []struct {
+		name         string
+		version      string
+		validateFunc func(got string)
+	}{
+		{
+			name:    "when the version is set, it gives the version",
+			version: "v1.2.3",
+			validateFunc: func(got string) {
+				s.Equal("v1.2.3", got)
+			},
+		},
+		{
+			name: "when the version is not set, it gives unknown",
+			validateFunc: func(got string) {
+				s.Equal("unknown", got)
+			},
+		},
+	}
 
-	const iterations = 50
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			a := s.buildAgent()
+			if tt.version != "" {
+				a.SetVersion(tt.version)
+			}
 
-	var wg sync.WaitGroup
-
-	wg.Add(3)
-
-	go func() {
-		defer wg.Done()
-
-		for range iterations {
-			agent.ExportHandleDrainDetection(
-				context.Background(),
-				s.testAgent,
-				"test-machine-id",
-				"test-agent",
-			)
-		}
-	}()
-
-	go func() {
-		defer wg.Done()
-
-		for range iterations {
-			agent.SetAgentState(s.testAgent, types.AgentReady)
-		}
-	}()
-
-	go func() {
-		defer wg.Done()
-
-		for range iterations {
-			s.NotEmpty(agent.GetAgentState(s.testAgent))
-		}
-	}()
-
-	wg.Wait()
-
-	s.Equal(types.AgentReady, agent.GetAgentState(s.testAgent))
-}
-
-// TestCachedFactsUnderConcurrentAccess replaces the cached facts while another
-// goroutine reads them, which is what the facts refresh does to a job in flight.
-func (s *AgentPublicTestSuite) TestCachedFactsUnderConcurrentAccess() {
-	const iterations = 50
-
-	var wg sync.WaitGroup
-
-	wg.Add(2)
-
-	go func() {
-		defer wg.Done()
-
-		for i := range iterations {
-			agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
-				FQDN:     "test-agent",
-				CPUCount: i,
-			})
-		}
-	}()
-
-	go func() {
-		defer wg.Done()
-
-		for range iterations {
-			// Nil until the first write lands, which is itself a valid answer.
-			_ = s.testAgent.GetFacts()
-		}
-	}()
-
-	wg.Wait()
-
-	s.NotNil(agent.GetAgentCachedFacts(s.testAgent))
+			tt.validateFunc(agent.ExportVersionOrUnknown(a))
+		})
+	}
 }
 
 // In order for `go test` to run this suite, we need to create
