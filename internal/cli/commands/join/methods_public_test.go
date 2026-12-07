@@ -144,51 +144,422 @@ func (s *MethodsPublicTestSuite) deps() join.Deps {
 }
 
 func (s *MethodsPublicTestSuite) TestCreate() {
-	ctx := context.Background()
-	in := join.CreateInput{
-		Expires:   "1h",
-		Uses:      2,
-		Labels:    map[string]string{"group": "web"},
-		Transport: "https",
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a token is made with its expiry, uses, labels and transport",
+			validateFunc: func() {
+				ctx := context.Background()
+				in := join.CreateInput{
+					Expires:   "1h",
+					Uses:      2,
+					Labels:    map[string]string{"group": "web"},
+					Transport: "https",
+				}
+
+				d := s.deps()
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				s.True(strings.HasPrefix(got.Token, "osapi_jt_"+got.ID+"."))
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				s.Equal("osapi", u.Scheme)
+				s.Equal("osapi.example.com:8080", u.Host)
+				s.Equal(got.Token, u.Query().Get("token"))
+				fp, err := api.CertFingerprint(
+					d.Config.Controller.API.TLS,
+					d.Config.Controller.PKI.KeyDir,
+				)
+				s.Require().NoError(err)
+				s.Equal(fp, u.Query().Get("fp"))
+				s.Equal(2, got.Uses)
+
+				noTLS := s.deps()
+				noTLS.Config.Controller.API.TLS.Enabled = false
+				_, err = join.Create(ctx, noTLS, in)
+				s.ErrorContains(err, "controller.api.tls.enabled")
+
+				noURL := s.deps()
+				noURL.Config.Controller.API.URL = ""
+				_, err = join.Create(ctx, noURL, in)
+				s.ErrorContains(err, "controller.api.url")
+
+				noCert := s.deps()
+				noCert.Config.Controller.PKI.KeyDir = s.T().TempDir()
+				_, err = join.Create(ctx, noCert, in)
+				s.ErrorContains(err, "read the API's certificate")
+
+				s.dialErr = errors.New("no nats")
+				_, err = join.Create(ctx, s.deps(), in)
+				s.ErrorContains(err, "no nats")
+				s.dialErr = nil
+
+				s.kv.err = errors.New("kv down")
+				_, err = join.Create(ctx, s.deps(), in)
+				s.ErrorContains(err, "kv down")
+			},
+		},
+		{
+			name: "a nats:// server: the join user and the namespace, no fingerprint",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				got, err := join.Create(ctx, natsDeps("nats://hub:4222"), in)
+				s.Require().NoError(err)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				s.Equal("nats", u.Scheme)
+				s.Equal("hub:4222", u.Host)
+				s.Equal(got.Token, u.Query().Get("token"))
+				s.Equal("join", u.Query().Get("user"))
+				s.Equal("jp", u.Query().Get("pass"))
+				s.Equal("osapi", u.Query().Get("ns"))
+				s.Empty(u.Query().Get("fp"))
+			},
+		},
+		{
+			name: "a controller with no namespace: the string has an empty ns",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				d := natsDeps("nats://hub:4222")
+				d.Config.Controller.NATS.Namespace = ""
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				s.True(
+					u.Query().Has("ns"),
+					"the string says that the namespace is empty: %s",
+					got.Join,
+				)
+				s.Empty(u.Query().Get("ns"))
+			},
+		},
+		{
+			name: "a tls:// server: the fingerprint of its certificate",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				defer join.SetNATSFingerprint(func(url string, auth []nats.Option) (string, error) {
+					s.Equal("tls://hub:4222", url)
+					s.Len(auth, 1, "it connects as the join user")
+
+					return "SHA256:ab", nil
+				})()
+				got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.Equal("SHA256:ab", u.Query().Get("fp"))
+			},
+		},
+		{
+			name: "with auth callout: no user in the string, and the callout user reads the server",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
+					s.Len(auth, 1, "it connects as the callout user")
+
+					return "SHA256:ab", nil
+				})()
+				d := natsDeps("tls://hub:4222")
+				d.Config.NATS.Server.Auth.Users = nil
+				d.Config.Controller.Join.Callout = config.JoinCallout{
+					IssuerKeyFile: "/etc/osapi/nats/issuer.nk",
+					Auth: config.NATSAuth{
+						Type:     "user_pass",
+						Username: "callout",
+						Password: "cp",
+					},
+				}
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.Empty(u.Query().Get("user"), "the agent connects with its token")
+				s.Empty(u.Query().Get("pass"))
+				s.Equal(got.Token, u.Query().Get("token"))
+			},
+		},
+		{
+			name: "with auth callout: the callout user's nkey reads the server",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				seed := filepath.Join(s.T().TempDir(), "callout.nk")
+				u, _ := nkeys.CreateUser()
+				raw, _ := u.Seed()
+				s.Require().NoError(os.WriteFile(seed, raw, 0o600))
+				defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
+					s.Len(auth, 1)
+
+					return "SHA256:ab", nil
+				})()
+				d := natsDeps("tls://hub:4222")
+				d.Config.NATS.Server.Auth.Users = nil
+				d.Config.Controller.Join.Callout = config.JoinCallout{
+					IssuerKeyFile: "/etc/osapi/nats/issuer.nk",
+					Auth:          config.NATSAuth{Type: "nkey", NKeyFile: seed},
+				}
+				_, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+
+				d.Config.Controller.Join.Callout.Auth.NKeyFile = "/no/such/seed"
+				_, err = join.Create(ctx, d, in)
+				s.ErrorContains(err, "the callout user's nkey")
+			},
+		},
+		{
+			name: "a tls:// server that cannot be read makes no token",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				defer join.SetNATSFingerprint(func(string, []nats.Option) (string, error) {
+					return "", errors.New("refused")
+				})()
+				before, err := join.List(ctx, s.deps(), join.ListInput{})
+				s.Require().NoError(err)
+				_, err = join.Create(ctx, natsDeps("tls://hub:4222"), in)
+				s.ErrorContains(err, "refused")
+				after, err := join.List(ctx, s.deps(), join.ListInput{})
+				s.Require().NoError(err)
+				s.Len(after.Items, len(before.Items))
+			},
+		},
+		{
+			name: "operator mode: a bootstrap user that expires with the token",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				d := natsDeps("nats://hub:4222")
+				d.Config.Controller.Join.SigningKeyFile, d.Config.Controller.Join.Account = signingKey(
+					s.T(),
+				)
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.Empty(u.Query().Get("user"), "no static user")
+				creds, err := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
+				s.Require().NoError(err)
+				userJWT, err := jwt.ParseDecoratedJWT(creds)
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(userJWT)
+				s.Require().NoError(err)
+				s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
+				s.Equal(got.ExpiresAt.Unix(), uc.Expires)
+				_, err = jwt.ParseDecoratedNKey(creds)
+				s.NoError(err, "the bootstrap user's seed is in the string")
+			},
+		},
+		{
+			name: "operator mode with scoped keys: the join key signs, and the JWT has no permissions",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				d := natsDeps("nats://hub:4222")
+				agentFile, acct := signingKey(s.T())
+				joinFile, _ := signingKey(s.T())
+				d.Config.Controller.Join.SigningKeyFile = agentFile
+				d.Config.Controller.Join.JoinSigningKeyFile = joinFile
+				d.Config.Controller.Join.Account = acct
+				d.Config.Controller.Join.Scoped = true
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				creds, _ := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
+				userJWT, _ := jwt.ParseDecoratedJWT(creds)
+				uc, err := jwt.DecodeUserClaims(userJWT)
+				s.Require().NoError(err)
+				s.True(uc.HasEmptyPermissions(), "the scoped key's template sets them")
+				seed, _ := os.ReadFile(joinFile)
+				kp, _ := nkeys.FromSeed(seed)
+				joinPub, _ := kp.PublicKey()
+				s.Equal(joinPub, uc.Issuer, "the join's own key signs the bootstrap user")
+			},
+		},
+		{
+			name: "operator mode with a signing key that does not load makes no token",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				d := natsDeps("nats://hub:4222")
+				d.Config.Controller.Join.SigningKeyFile = "/no/such/key"
+				_, err := join.Create(ctx, d, in)
+				s.ErrorContains(err, "read the signing key")
+			},
+		},
+		{
+			name: "no address of NATS is the error",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				_, err := join.Create(ctx, natsDeps(""), in)
+				s.ErrorContains(err, "controller.join.url or nats.server.url")
+			},
+		},
+		{
+			name: "a real server that is not there is the error",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				_, err := join.Create(ctx, natsDeps("tls://127.0.0.1:1"), in)
+				s.ErrorContains(err, "read the certificate of the NATS server")
+			},
+		},
+		{
+			name: "a real server: its certificate",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				natsDeps := func(url string) join.Deps {
+					d := s.deps()
+					d.Config.NATS.Server.URL = url
+					d.Config.Controller.NATS.Namespace = "osapi"
+					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+						{Username: "join", Password: "jp", Role: "join"},
+					}
+
+					return d
+				}
+				srv := tlsServer(s.T())
+				defer srv.Shutdown()
+				d := natsDeps(strings.Replace(srv.ClientURL(), "nats://", "tls://", 1))
+				d.Config.NATS.Server.Auth.Users = nil
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
+			},
+		},
 	}
 
-	d := s.deps()
-	got, err := join.Create(ctx, d, in)
-	s.Require().NoError(err)
-	s.True(strings.HasPrefix(got.Token, "osapi_jt_"+got.ID+"."))
-	u, err := url.Parse(got.Join)
-	s.Require().NoError(err)
-	s.Equal("osapi", u.Scheme)
-	s.Equal("osapi.example.com:8080", u.Host)
-	s.Equal(got.Token, u.Query().Get("token"))
-	fp, err := api.CertFingerprint(d.Config.Controller.API.TLS, d.Config.Controller.PKI.KeyDir)
-	s.Require().NoError(err)
-	s.Equal(fp, u.Query().Get("fp"))
-	s.Equal(2, got.Uses)
-
-	noTLS := s.deps()
-	noTLS.Config.Controller.API.TLS.Enabled = false
-	_, err = join.Create(ctx, noTLS, in)
-	s.ErrorContains(err, "controller.api.tls.enabled")
-
-	noURL := s.deps()
-	noURL.Config.Controller.API.URL = ""
-	_, err = join.Create(ctx, noURL, in)
-	s.ErrorContains(err, "controller.api.url")
-
-	noCert := s.deps()
-	noCert.Config.Controller.PKI.KeyDir = s.T().TempDir()
-	_, err = join.Create(ctx, noCert, in)
-	s.ErrorContains(err, "read the API's certificate")
-
-	s.dialErr = errors.New("no nats")
-	_, err = join.Create(ctx, s.deps(), in)
-	s.ErrorContains(err, "no nats")
-	s.dialErr = nil
-
-	s.kv.err = errors.New("kv down")
-	_, err = join.Create(ctx, s.deps(), in)
-	s.ErrorContains(err, "kv down")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestAudit: a token that a local command makes or revokes is audited, by
@@ -223,198 +594,7 @@ func (s *MethodsPublicTestSuite) TestAudit() {
 	s.Equal(made.ID, entries[1].Target)
 }
 
-func (s *MethodsPublicTestSuite) TestCreateNATS() {
-	ctx := context.Background()
-	in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
-	natsDeps := func(url string) join.Deps {
-		d := s.deps()
-		d.Config.NATS.Server.URL = url
-		d.Config.Controller.NATS.Namespace = "osapi"
-		d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
-			{Username: "join", Password: "jp", Role: "join"},
-		}
-
-		return d
-	}
-
-	s.Run("a nats:// server: the join user and the namespace, no fingerprint", func() {
-		got, err := join.Create(ctx, natsDeps("nats://hub:4222"), in)
-		s.Require().NoError(err)
-		u, err := url.Parse(got.Join)
-		s.Require().NoError(err)
-		s.Equal("nats", u.Scheme)
-		s.Equal("hub:4222", u.Host)
-		s.Equal(got.Token, u.Query().Get("token"))
-		s.Equal("join", u.Query().Get("user"))
-		s.Equal("jp", u.Query().Get("pass"))
-		s.Equal("osapi", u.Query().Get("ns"))
-		s.Empty(u.Query().Get("fp"))
-	})
-
-	s.Run("a controller with no namespace: the string has an empty ns", func() {
-		d := natsDeps("nats://hub:4222")
-		d.Config.Controller.NATS.Namespace = ""
-		got, err := join.Create(ctx, d, in)
-		s.Require().NoError(err)
-		u, err := url.Parse(got.Join)
-		s.Require().NoError(err)
-		s.True(u.Query().Has("ns"), "the string says that the namespace is empty: %s", got.Join)
-		s.Empty(u.Query().Get("ns"))
-	})
-
-	s.Run("a tls:// server: the fingerprint of its certificate", func() {
-		defer join.SetNATSFingerprint(func(url string, auth []nats.Option) (string, error) {
-			s.Equal("tls://hub:4222", url)
-			s.Len(auth, 1, "it connects as the join user")
-
-			return "SHA256:ab", nil
-		})()
-		got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
-		s.Require().NoError(err)
-		u, _ := url.Parse(got.Join)
-		s.Equal("SHA256:ab", u.Query().Get("fp"))
-	})
-
-	s.Run(
-		"with auth callout: no user in the string, and the callout user reads the server",
-		func() {
-			defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
-				s.Len(auth, 1, "it connects as the callout user")
-
-				return "SHA256:ab", nil
-			})()
-			d := natsDeps("tls://hub:4222")
-			d.Config.NATS.Server.Auth.Users = nil
-			d.Config.Controller.Join.Callout = config.JoinCallout{
-				IssuerKeyFile: "/etc/osapi/nats/issuer.nk",
-				Auth: config.NATSAuth{
-					Type:     "user_pass",
-					Username: "callout",
-					Password: "cp",
-				},
-			}
-			got, err := join.Create(ctx, d, in)
-			s.Require().NoError(err)
-			u, _ := url.Parse(got.Join)
-			s.Empty(u.Query().Get("user"), "the agent connects with its token")
-			s.Empty(u.Query().Get("pass"))
-			s.Equal(got.Token, u.Query().Get("token"))
-		},
-	)
-
-	s.Run("with auth callout: the callout user's nkey reads the server", func() {
-		seed := filepath.Join(s.T().TempDir(), "callout.nk")
-		u, _ := nkeys.CreateUser()
-		raw, _ := u.Seed()
-		s.Require().NoError(os.WriteFile(seed, raw, 0o600))
-		defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
-			s.Len(auth, 1)
-
-			return "SHA256:ab", nil
-		})()
-		d := natsDeps("tls://hub:4222")
-		d.Config.NATS.Server.Auth.Users = nil
-		d.Config.Controller.Join.Callout = config.JoinCallout{
-			IssuerKeyFile: "/etc/osapi/nats/issuer.nk",
-			Auth:          config.NATSAuth{Type: "nkey", NKeyFile: seed},
-		}
-		_, err := join.Create(ctx, d, in)
-		s.Require().NoError(err)
-
-		d.Config.Controller.Join.Callout.Auth.NKeyFile = "/no/such/seed"
-		_, err = join.Create(ctx, d, in)
-		s.ErrorContains(err, "the callout user's nkey")
-	})
-
-	s.Run("a tls:// server that cannot be read makes no token", func() {
-		defer join.SetNATSFingerprint(func(string, []nats.Option) (string, error) {
-			return "", errors.New("refused")
-		})()
-		before, err := join.List(ctx, s.deps(), join.ListInput{})
-		s.Require().NoError(err)
-		_, err = join.Create(ctx, natsDeps("tls://hub:4222"), in)
-		s.ErrorContains(err, "refused")
-		after, err := join.List(ctx, s.deps(), join.ListInput{})
-		s.Require().NoError(err)
-		s.Len(after.Items, len(before.Items))
-	})
-
-	s.Run("operator mode: a bootstrap user that expires with the token", func() {
-		d := natsDeps("nats://hub:4222")
-		d.Config.Controller.Join.SigningKeyFile, d.Config.Controller.Join.Account = signingKey(
-			s.T(),
-		)
-		got, err := join.Create(ctx, d, in)
-		s.Require().NoError(err)
-		u, _ := url.Parse(got.Join)
-		s.Empty(u.Query().Get("user"), "no static user")
-		creds, err := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
-		s.Require().NoError(err)
-		userJWT, err := jwt.ParseDecoratedJWT(creds)
-		s.Require().NoError(err)
-		uc, err := jwt.DecodeUserClaims(userJWT)
-		s.Require().NoError(err)
-		s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
-		s.Equal(got.ExpiresAt.Unix(), uc.Expires)
-		_, err = jwt.ParseDecoratedNKey(creds)
-		s.NoError(err, "the bootstrap user's seed is in the string")
-	})
-
-	s.Run(
-		"operator mode with scoped keys: the join key signs, and the JWT has no permissions",
-		func() {
-			d := natsDeps("nats://hub:4222")
-			agentFile, acct := signingKey(s.T())
-			joinFile, _ := signingKey(s.T())
-			d.Config.Controller.Join.SigningKeyFile = agentFile
-			d.Config.Controller.Join.JoinSigningKeyFile = joinFile
-			d.Config.Controller.Join.Account = acct
-			d.Config.Controller.Join.Scoped = true
-			got, err := join.Create(ctx, d, in)
-			s.Require().NoError(err)
-			u, _ := url.Parse(got.Join)
-			creds, _ := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
-			userJWT, _ := jwt.ParseDecoratedJWT(creds)
-			uc, err := jwt.DecodeUserClaims(userJWT)
-			s.Require().NoError(err)
-			s.True(uc.HasEmptyPermissions(), "the scoped key's template sets them")
-			seed, _ := os.ReadFile(joinFile)
-			kp, _ := nkeys.FromSeed(seed)
-			joinPub, _ := kp.PublicKey()
-			s.Equal(joinPub, uc.Issuer, "the join's own key signs the bootstrap user")
-		},
-	)
-
-	s.Run("operator mode with a signing key that does not load makes no token", func() {
-		d := natsDeps("nats://hub:4222")
-		d.Config.Controller.Join.SigningKeyFile = "/no/such/key"
-		_, err := join.Create(ctx, d, in)
-		s.ErrorContains(err, "read the signing key")
-	})
-
-	s.Run("no address of NATS is the error", func() {
-		_, err := join.Create(ctx, natsDeps(""), in)
-		s.ErrorContains(err, "controller.join.url or nats.server.url")
-	})
-
-	s.Run("a real server that is not there is the error", func() {
-		_, err := join.Create(ctx, natsDeps("tls://127.0.0.1:1"), in)
-		s.ErrorContains(err, "read the certificate of the NATS server")
-	})
-
-	s.Run("a real server: its certificate", func() {
-		srv := tlsServer(s.T())
-		defer srv.Shutdown()
-		d := natsDeps(strings.Replace(srv.ClientURL(), "nats://", "tls://", 1))
-		d.Config.NATS.Server.Auth.Users = nil
-		got, err := join.Create(ctx, d, in)
-		s.Require().NoError(err)
-		u, _ := url.Parse(got.Join)
-		s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
-	})
-}
-
-func (s *MethodsPublicTestSuite) TestListAndRevoke() {
+func (s *MethodsPublicTestSuite) TestList() {
 	ctx := context.Background()
 	d := s.deps()
 	got, err := join.List(ctx, d, join.ListInput{})

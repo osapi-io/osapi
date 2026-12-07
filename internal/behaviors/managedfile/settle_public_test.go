@@ -62,6 +62,8 @@ func (s *SettlePublicTestSuite) TestSettle() {
 		putErr       error
 		confirmed    bool
 		validateFunc func(*managedfile.State, error)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when the change is confirmed, it becomes the managed version",
@@ -146,10 +148,36 @@ func (s *SettlePublicTestSuite) TestSettle() {
 				s.ErrorContains(err, "update state: full")
 			},
 		},
+		{
+			name: "when the record cannot be encoded, it is an error",
+			check: func() {
+				managedfile.SetMarshalJSON(failMarshal)
+				defer managedfile.ResetMarshalJSON()
+				b, _ := json.Marshal(
+					managedfile.State{
+						Path:    path,
+						Pending: &managedfile.PendingState{JobID: "job-1"},
+					},
+				)
+				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				e.EXPECT().Value().Return(b)
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
+				s.ErrorContains(
+					managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
+						path, "job-1", true, time.Now()),
+					"marshal state",
+				)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			raw := tc.raw
 			if tc.state != nil {
 				b, _ := json.Marshal(tc.state)
@@ -178,39 +206,6 @@ func (s *SettlePublicTestSuite) TestSettle() {
 				path, "job-1", tc.confirmed, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 			tc.validateFunc(written, err)
 		})
-	}
-}
-
-func (s *SettlePublicTestSuite) TestSettleMarshal() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the record cannot be encoded, it is an error",
-			validateFunc: func() {
-				managedfile.SetMarshalJSON(failMarshal)
-				defer managedfile.ResetMarshalJSON()
-				b, _ := json.Marshal(
-					managedfile.State{
-						Path:    path,
-						Pending: &managedfile.PendingState{JobID: "job-1"},
-					},
-				)
-				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
-				e.EXPECT().Value().Return(b)
-				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
-				s.ErrorContains(
-					managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
-						path, "job-1", true, time.Now()),
-					"marshal state",
-				)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
 	}
 }
 

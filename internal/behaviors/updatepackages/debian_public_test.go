@@ -71,11 +71,11 @@ func (s *DebianPublicTestSuite) TestRefresh() {
 	}
 }
 
-// TestUpdatesReadInC: apt list runs as a read command, which sets LC_ALL=C,
+// TestUpdates: apt list runs as a read command, which sets LC_ALL=C,
 // so its "upgradable from" is the English that parse reads in each locale.
 // A run as a plain command took the host's locale, and a translated apt
 // shifted the fields, so the updates were left out.
-func (s *DebianPublicTestSuite) TestUpdatesReadInC() {
+func (s *DebianPublicTestSuite) TestUpdates() {
 	tests := []struct {
 		name         string
 		validateFunc func()

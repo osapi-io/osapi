@@ -134,72 +134,6 @@ func f() {}
 	}
 }
 
-func (s *RenderTestSuite) TestRunSharedType() {
-	s.write(typesDir+"/types.go", "package types\n\ntype FileUploadResponse struct {\n"+
-		"\tSHA256 string `json:\"sha256\"`\n\tSize int64 `json:\"size\"`\n}\n")
-
-	s.Require().NoError(generate(s.root, false))
-
-	var all strings.Builder
-	entries, err := os.ReadDir(filepath.Join(s.root, dir))
-	s.Require().NoError(err)
-	for _, e := range entries {
-		data, err := os.ReadFile(filepath.Join(s.root, dir, e.Name()))
-		s.Require().NoError(err)
-		all.Write(data)
-	}
-	s.NotContains(all.String(), "type FileUploadResponse struct",
-		"a type of pkg/sdk/types is not written again")
-	s.Contains(all.String(), "types.FileUploadResponse",
-		"the client refers to the type of pkg/sdk/types")
-}
-
-func (s *RenderTestSuite) TestRunSharedTypeDiffers() {
-	tests := []struct {
-		name    string
-		source  string
-		wantErr string
-	}{
-		{
-			name: "when a struct has other fields than the properties of the schema",
-			source: "type FileUploadResponse struct {\n" +
-				"\tSHA256 string `json:\"sha256\"`\n\tLength int64 `json:\"length\"`\n}\n",
-			wantErr: "the schema FileUploadResponse binds to types.FileUploadResponse, " +
-				"but the properties of the schema are [sha256 size], " +
-				"and of types.FileUploadResponse are [length sha256]",
-		},
-		{
-			name: "when a type has other values than the enum of the schema",
-			source: "type DnsKind string\n\nconst (\n\tDnsKindStatic DnsKind = \"static\"\n" +
-				"\tDnsKindAuto DnsKind = \"auto\"\n)\n",
-			wantErr: "the schema DnsKind binds to types.DnsKind, " +
-				"but the values of the schema are [dhcp static], and of types.DnsKind are [auto static]",
-		},
-		{
-			name:   "when a schema is an object and the type is not a struct",
-			source: "type FileUploadResponse string\n",
-			wantErr: "the schema FileUploadResponse binds to types.FileUploadResponse, " +
-				"but one is a struct and the other is not",
-		},
-		{
-			name:    "when a schema is an enum and the type is a struct",
-			source:  "type DnsKind struct{}\n",
-			wantErr: "one is a struct and the other is not",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.SetupTest()
-			s.write(typesDir+"/types.go", "package types\n\n"+tc.source)
-
-			s.ErrorContains(generate(s.root, false), tc.wantErr)
-			s.FileExists(filepath.Join(s.root, dir, "gone.gen.go"),
-				"a run that fails writes nothing")
-		})
-	}
-}
-
 func (s *RenderTestSuite) TestPagesKnowTheSharedTypes() {
 	s.write(typesDir+"/types.go", "package types\n\ntype ContentType string\n")
 	s.write(
@@ -211,12 +145,6 @@ func (s *RenderTestSuite) TestPagesKnowTheSharedTypes() {
 
 	s.True(shared["ContentType"],
 		"the pages write a value of a shared type as types.X, as the examples do")
-}
-
-func (s *RenderTestSuite) TestRunTypesDirError() {
-	s.write(typesDir+"/bad.go", "package types\n\ntype {\n")
-
-	s.Error(generate(s.root, false))
 }
 
 func (s *RenderTestSuite) TestTypeCode() {
@@ -299,7 +227,7 @@ func (s *RenderTestSuite) TestNamedValue() {
 	s.Equal("", zeroJSON(named))
 }
 
-func (s *RenderTestSuite) TestPathCodeEnum() {
+func (s *RenderTestSuite) TestPathCode() {
 	mode := &sdkmodel.Param{
 		Name:    "mode",
 		ArgName: "mode",

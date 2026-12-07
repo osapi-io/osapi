@@ -604,9 +604,9 @@ func changedOnce(
 	}
 }
 
-// TestReadOfAnObjectChecksum: the record gives the checksum of the object
+// TestRead: the record gives the checksum of the object
 // that the file came from, so a caller that puts the file back keeps it.
-func (s *DebianPublicTestSuite) TestReadOfAnObjectChecksum() {
+func (s *DebianPublicTestSuite) TestRead() {
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -858,6 +858,8 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 		name         string
 		managed      bool
 		validateFunc func(managedfile.Record)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:    "when osapi manages the file, the record keeps it and shows the change as pending",
@@ -878,10 +880,26 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 				s.Equal(checksum("new\n"), r.PendingSHA256)
 			},
 		},
+		{
+			name: "when the record cannot be read, the pending write is an error",
+			check: func() {
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, errors.New("timeout")).AnyTimes()
+				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
+				_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
+					managedfile.File{Path: path, Content: []byte("new\n")})
+				s.ErrorContains(err, "read state: timeout")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			s.store()
 			fs := memfs.New()
 			p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
@@ -927,29 +945,6 @@ func (s *DebianPublicTestSuite) TestPendingRemove() {
 				r, _ := p.Read(context.Background(), path)
 				s.False(r.Undeployed)
 				s.True(r.PendingRemoval)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
-}
-
-func (s *DebianPublicTestSuite) TestPendingWriteStoreOutage() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the record cannot be read, the pending write is an error",
-			validateFunc: func() {
-				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
-					Return(nil, errors.New("timeout")).AnyTimes()
-				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
-				_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
-					managedfile.File{Path: path, Content: []byte("new\n")})
-				s.ErrorContains(err, "read state: timeout")
 			},
 		},
 	}

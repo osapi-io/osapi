@@ -87,6 +87,8 @@ func (s *ProcessPublicTestSuite) TestServe() {
 		// extra is a second method of the group.
 		extra        *command.LocalMethod
 		validateFunc func(err error, setupCtx context.Context, p *seen, cleaned context.Context)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:   "when the setup works, the parts run until the context ends, then stop and clean up",
@@ -156,10 +158,70 @@ func (s *ProcessPublicTestSuite) TestServe() {
 				s.ErrorContains(err, "is not given")
 			},
 		},
+		{
+			name: "when a component does not start, the process stops the components before it and fails at once",
+			check: func() {
+				first := &seen{}
+				ok := s.component(first)
+				failed := mocks.NewMockComponent(gomock.NewController(s.T()))
+				failed.EXPECT().Start().Return(errors.New("no machine ID"))
+				// No Stop: a Start that fails leaves nothing running.
+				after := mocks.NewMockComponent(gomock.NewController(s.T()))
+
+				cleaned := false
+				g := command.Define("zzprocfail", "Process", command.Uses[struct{}](),
+					command.Process("start").Short("Start it").
+						Setup(func(context.Context, struct{}) (command.Running, error) {
+							return command.Running{
+								Components: []command.Component{ok, failed, after},
+								Cleanup:    func(context.Context) { cleaned = true },
+							}, nil
+						}))
+				command.Provide(g, func() struct{} { return struct{}{} })
+
+				// The context never ends: Serve must return on the failed start.
+				cmd := &cobra.Command{}
+				cmd.SetContext(context.Background())
+
+				done := make(chan error, 1)
+				go func() { done <- command.Serve(cmd, g, "start") }()
+
+				select {
+				case err := <-done:
+					s.EqualError(err, "no machine ID")
+				case <-time.After(5 * time.Second):
+					s.Fail("Serve waited after a component did not start")
+				}
+				first.mu.Lock()
+				defer first.mu.Unlock()
+				s.True(first.started)
+				s.NotNil(first.stopCtx, "the component that started is stopped")
+				s.True(cleaned)
+			},
+		},
+		{
+			name: "when the command has no context, the setup gets a background context",
+			check: func() {
+				g := command.Define("zzproc", "Process", command.Uses[struct{}](),
+					command.Process("start").Short("Start it").
+						Setup(func(ctx context.Context, _ struct{}) (command.Running, error) {
+							s.NotNil(ctx)
+
+							return command.Running{}, errors.New("stop here")
+						}))
+
+				s.EqualError(command.Serve(&cobra.Command{}, g, "start"), "stop here")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			p := &seen{}
 			c := s.component(p)
 			var setupCtx, cleaned context.Context
@@ -199,66 +261,9 @@ func (s *ProcessPublicTestSuite) TestServe() {
 	}
 }
 
-// TestServeStartFails holds that a component that does not start ends the
-// process at once: Serve does not wait for the context, it stops the
-// components that started before it but not the one that failed, it runs the
-// cleanup, and the start's error is the command's.
-func (s *ProcessPublicTestSuite) TestServeStartFails() {
-	first := &seen{}
-	ok := s.component(first)
-	failed := mocks.NewMockComponent(gomock.NewController(s.T()))
-	failed.EXPECT().Start().Return(errors.New("no machine ID"))
-	// No Stop: a Start that fails leaves nothing running.
-	after := mocks.NewMockComponent(gomock.NewController(s.T()))
-
-	cleaned := false
-	g := command.Define("zzprocfail", "Process", command.Uses[struct{}](),
-		command.Process("start").Short("Start it").
-			Setup(func(context.Context, struct{}) (command.Running, error) {
-				return command.Running{
-					Components: []command.Component{ok, failed, after},
-					Cleanup:    func(context.Context) { cleaned = true },
-				}, nil
-			}))
-	command.Provide(g, func() struct{} { return struct{}{} })
-
-	// The context never ends: Serve must return on the failed start.
-	cmd := &cobra.Command{}
-	cmd.SetContext(context.Background())
-
-	done := make(chan error, 1)
-	go func() { done <- command.Serve(cmd, g, "start") }()
-
-	select {
-	case err := <-done:
-		s.EqualError(err, "no machine ID")
-	case <-time.After(5 * time.Second):
-		s.Fail("Serve waited after a component did not start")
-	}
-	first.mu.Lock()
-	defer first.mu.Unlock()
-	s.True(first.started)
-	s.NotNil(first.stopCtx, "the component that started is stopped")
-	s.True(cleaned)
-}
-
-// TestServeNoContext runs a process whose command has no context: Serve
-// gives the setup a background one.
-func (s *ProcessPublicTestSuite) TestServeNoContext() {
-	g := command.Define("zzproc", "Process", command.Uses[struct{}](),
-		command.Process("start").Short("Start it").
-			Setup(func(ctx context.Context, _ struct{}) (command.Running, error) {
-				s.NotNil(ctx)
-
-				return command.Running{}, errors.New("stop here")
-			}))
-
-	s.EqualError(command.Serve(&cobra.Command{}, g, "start"), "stop here")
-}
-
-// TestProcessOutput holds that a process, which prints nothing, breaks no
+// TestProcess holds that a process, which prints nothing, breaks no
 // rule of the output.
-func (s *ProcessPublicTestSuite) TestProcessOutput() {
+func (s *ProcessPublicTestSuite) TestProcess() {
 	g := command.Define("zzprocout", "Process", command.Uses[struct{}](),
 		command.Process("start").Short("Start it").
 			Setup(func(context.Context, struct{}) (command.Running, error) {

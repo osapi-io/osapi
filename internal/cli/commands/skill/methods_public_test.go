@@ -131,6 +131,8 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		deps         func() skill.Deps
 		in           skill.InstallInput
 		validateFunc func(skill.InstallOutput, error)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when no tool is given, it installs for claude into the current directory",
@@ -176,33 +178,42 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Error(err)
 			},
 		},
+		{
+			name: "when the skills are already installed, a second run changes no file",
+			check: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/repo", 0o755))
+				d := skill.Deps{
+					FS: fs,
+					Installed: fstest.MapFS{
+						"osapi/SKILL.md": {Data: []byte("---\nname: osapi\ndescription: x\n---\n")},
+					},
+					Version: func() string { return "v1" },
+				}
+				_, err := skill.Install(context.Background(), d, skill.InstallInput{Path: "/repo"})
+				s.Require().NoError(err)
+
+				got, err := skill.Install(
+					context.Background(),
+					d,
+					skill.InstallInput{Path: "/repo"},
+				)
+				s.Require().NoError(err)
+				s.Zero(got.Changed)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			tc.validateFunc(skill.Install(context.Background(), tc.deps(), tc.in))
 		})
 	}
-}
-
-// TestInstallAgain counts only the files that change: a second run on the same
-// repository changes none.
-func (s *MethodsPublicTestSuite) TestInstallAgain() {
-	fs := memfs.New()
-	s.Require().NoError(fs.MkdirAll("/repo", 0o755))
-	d := skill.Deps{
-		FS: fs,
-		Installed: fstest.MapFS{
-			"osapi/SKILL.md": {Data: []byte("---\nname: osapi\ndescription: x\n---\n")},
-		},
-		Version: func() string { return "v1" },
-	}
-	_, err := skill.Install(context.Background(), d, skill.InstallInput{Path: "/repo"})
-	s.Require().NoError(err)
-
-	got, err := skill.Install(context.Background(), d, skill.InstallInput{Path: "/repo"})
-	s.Require().NoError(err)
-	s.Zero(got.Changed)
 }
 
 func TestMethodsPublicTestSuite(

@@ -91,7 +91,7 @@ func (s *ProviderPublicTestSuite) build(
 	return p.(hostname.Provider)
 }
 
-func (s *ProviderPublicTestSuite) TestHostnameErrors() {
+func (s *ProviderPublicTestSuite) TestHostname() {
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
@@ -118,7 +118,7 @@ func (s *ProviderPublicTestSuite) TestHostnameErrors() {
 	}
 }
 
-func (s *ProviderPublicTestSuite) TestSetHostnameErrors() {
+func (s *ProviderPublicTestSuite) TestSetHostname() {
 	tests := []struct {
 		name      string
 		platform  behavior.PlatformName
