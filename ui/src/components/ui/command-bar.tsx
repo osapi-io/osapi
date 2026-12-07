@@ -55,7 +55,7 @@ export function CommandBar() {
     [filtered, close],
   );
 
-  // Open on : key (when not in an input) — vim command mode
+  // Open on the : key, when not in an input, as in the command mode of vim
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;

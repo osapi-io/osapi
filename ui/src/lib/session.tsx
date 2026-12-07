@@ -5,7 +5,7 @@ import { jwtClaimStrings } from "@/lib/jwt";
 
 const STORAGE_KEY_TOKEN = "osapi-token";
 
-// Token from env var (set in .env.local) — skips sign-in when present
+// Token from env var (set in .env.local). When it is set, sign-in is skipped.
 const ENV_TOKEN = import.meta.env.OSAPI_BEARER_TOKEN || "";
 
 /**

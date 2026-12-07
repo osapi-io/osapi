@@ -8,7 +8,7 @@ export const apiFetch = async <T>(
 ): Promise<T> => {
   const headers: Record<string, string> = {};
 
-  // Don't set Content-Type for FormData — browser sets it with boundary
+  // Do not set Content-Type for FormData. The browser sets it with the boundary.
   const isFormData = options?.body instanceof FormData;
   if (!isFormData) {
     headers["Content-Type"] = "application/json";

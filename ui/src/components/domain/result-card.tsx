@@ -104,7 +104,7 @@ export function ResultCard({
     return <FileUploadResult data={data as unknown as FileUploadResponse} />;
   }
 
-  // File stale — list of stale deployments
+  // File stale: a list of stale deployments
   if (run === "objectstore.stale" && Array.isArray(data.stale)) {
     type StaleEntry = {
       object_name: string;
@@ -145,6 +145,6 @@ export function ResultCard({
     );
   }
 
-  // Fallback — unknown type, show in shell with JSON toggle
+  // Fallback: an unknown type shows in the shell with a JSON toggle
   return <ResultShell label="result" summary={null} data={data} />;
 }

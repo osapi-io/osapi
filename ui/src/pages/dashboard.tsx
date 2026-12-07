@@ -46,7 +46,7 @@ export function Dashboard() {
   const pending = usePending();
   const expiry = certSummary(certs.certs);
 
-  // Filter out pending agents — they're managed in Admin > Admission.
+  // Remove the pending agents. Admin > Admission manages them.
   const activeAgents = useMemo(
     () => agents.filter((a) => a.state !== AgentState.Pending),
     [agents],
@@ -297,7 +297,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Agents — pending agents are managed in Admin > Admission */}
+          {/* Agents. Admin > Admission manages the pending agents. */}
           <section>
             <SectionLabel icon={Activity}>
               Agents ({activeAgents.length})

@@ -256,7 +256,7 @@ export function AgentCard({
         {!isPending && <AgentTimeline hostname={agent.hostname} />}
 
         <div className="mt-auto pt-2">
-          {/* Drain / Undrain — hidden when pending */}
+          {/* Drain / Undrain: hidden when pending */}
           {canWrite && !isPending && (
             <div className="mt-2 border-t border-border/30 pt-2">
               {(pending ? pending === "drain" : isDrained) ? (
