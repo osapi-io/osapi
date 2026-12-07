@@ -228,6 +228,18 @@ func (s *StorePublicTestSuite) TestJoin() {
 		s.ErrorIs(err, admission.ErrNoJoinTokens)
 	})
 
+	s.Run("when the records cannot be read, the join fails and takes no use", func() {
+		calls := 0
+		s.watcher.SetJoinTokens(countingTokens{calls: &calls})
+		s.kv.failGet = "rejected."
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.c2VjcmV0"))
+
+		s.ErrorContains(err, "read the admission record of m-1")
+		s.Equal(0, calls)
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+	})
+
 	s.Run("when the record cannot be written, it is the error", func() {
 		s.watcher.SetJoinTokens(fakeTokens{})
 		admission.SetMarshalFn(func(any) ([]byte, error) { return nil, errors.New("no marshal") })
