@@ -194,7 +194,7 @@ A `string`, one of `path`, `query`, `body`.
 
 FieldKind is how a form takes the value of a field.
 
-A `string`, one of `string`, `number`, `bool`, `list`, `object`.
+A `string`, one of `string`, `number`, `bool`, `list`, `object`, `text`.
 
 ### MethodKind
 

@@ -50,6 +50,7 @@ type itemIn struct {
 	Tags   []string          `json:"tags"   validate:"omitempty"      doc:"Tags"`
 	Labels map[string]string `json:"labels" validate:"omitempty"      doc:"Labels"`
 	Token  secret.Value      `json:"token"  validate:"omitempty"      doc:"A secret"`
+	Body   string            `json:"body"   validate:"omitempty"      doc:"A file"   form:"text"`
 	Skip   string            `json:"-"`
 	_      string
 }
@@ -173,12 +174,12 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 	s.Equal("/api/node/{hostname}/item", list.Path)
 	s.Equal(types.Permission("item:read"), list.Permission)
 	s.Equal([]string{"debian", "suse"}, list.Platforms)
-	s.Equal("itemIn { name*, mode, count, on, tags, labels, token }", list.Input)
+	s.Equal("itemIn { name*, mode, count, on, tags, labels, token, body }", list.Input)
 	s.Equal("[]row { name, changed, size, usage, disks, tags, ptr, hidden }", list.Output)
 	s.Equal([]catalog.Example{
 		{Doc: "Lists the items", Input: map[string]any{
 			"name": "a", "mode": "", "count": float64(0), "on": false, "tags": nil,
-			"labels": nil, "token": "[redacted]",
+			"labels": nil, "token": "[redacted]", "body": "",
 		}, Output: []row{{Name: "a"}}},
 	}, list.Examples, "an example's secret is redacted")
 	s.Equal(
@@ -194,6 +195,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 		{Name: "tags", In: "query", Kind: "list", Doc: "Tags"},
 		{Name: "labels", In: "query", Kind: "object", Doc: "Labels"},
 		{Name: "token", In: "query", Kind: "string", Doc: "A secret", Secret: true},
+		{Name: "body", In: "query", Kind: "text", Doc: "A file"},
 	}, list.Fields)
 	total := []catalog.Column{
 		{Name: "total", Label: "Total", Doc: "Total bytes", Render: "bytes", Kind: "value"},

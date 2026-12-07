@@ -11033,6 +11033,7 @@ components:
         - bool
         - list
         - object
+        - text
       type: string
     MethodKind:
       description: 'What a method does to a host, by the verb of its permission: read, write or action.'

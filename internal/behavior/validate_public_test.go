@@ -936,6 +936,20 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			wantRules: []string{behavior.RuleSecret},
 		},
 		{
+			name: "when an input field's form tag is not text, or is on a field that is not a string",
+			b: behavior.Define(
+				"sysctl",
+				"x",
+				behavior.Node,
+				onDebian,
+				behavior.Read("get", func(context.Context, fakeProvider, badFormIn) (entry, error) {
+					return entry{}, nil
+				}).
+					Describe("Get"),
+			),
+			wantRules: []string{behavior.RuleTag},
+		},
+		{
 			name: "when an input field's telemetry tag is not attr",
 			b: behavior.Define(
 				"sysctl",
@@ -1165,6 +1179,11 @@ type badSecretIn struct {
 
 type badTelemetryIn struct {
 	Key string `json:"key" validate:"required" doc:"The key" telemetry:"atr"`
+}
+
+type badFormIn struct {
+	Key   string `json:"key"   validate:"required"  doc:"The key"  form:"txt"`
+	Count int    `json:"count" validate:"omitempty" doc:"How many" form:"text"`
 }
 
 type badKeyOut struct {

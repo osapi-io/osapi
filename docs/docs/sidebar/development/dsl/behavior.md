@@ -955,6 +955,14 @@ recorded without it.
 Use: On the field that names the item, when the method has no key, and on other
 fields a trace must show.
 
+### `form:"text"`
+
+Marks a string input as text of several lines, such as the content of a file:
+the form of the UI takes it in a text area, which keeps its line breaks. The tag
+rule fails another value, and the tag on a field that is not a string.
+
+Use: On an input that holds a whole file or a document.
+
 ### `template:"vars"`
 
 Marks a string input as a Go template, whose .Vars are in the input field vars,
@@ -1872,7 +1880,7 @@ Valid in the package's types.go; validate refuses oneof.
 ### `types.FieldKind`
 
 FieldKind is how a form takes the value of a field. Values: string, number,
-bool, list, object.
+bool, list, object, text.
 
 Use: A field that takes one of these values: types.FieldKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

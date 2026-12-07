@@ -672,6 +672,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindTag,
+			Name: `form:"text"`,
+			Does: "Marks a string input as text of several lines, such as the content of a file: the form of the UI takes it in a text area, which keeps its line breaks. The tag rule fails another value, and the tag on a field that is not a string.",
+			When: "On an input that holds a whole file or a document.",
+		},
+		{
+			Kind: KindTag,
 			Name: `template:"vars"`,
 			Does: "Marks a string input as a Go template, whose .Vars are in the input field vars, a map[string]string. The API refuses a template that does not parse, that reads a field other than .Facts, .Vars and .Hostname, or that reads a var the request does not give. Each such method gets a generated 400 test.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",

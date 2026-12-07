@@ -60,11 +60,13 @@ const (
 	FieldList FieldKind = "list"
 	// FieldObject is an object.
 	FieldObject FieldKind = "object"
+	// FieldText is text of several lines, such as the content of a file.
+	FieldText FieldKind = "text"
 )
 
 // Values are the kinds of an input field.
 func (FieldKind) Values() []FieldKind {
-	return []FieldKind{FieldString, FieldNumber, FieldBool, FieldList, FieldObject}
+	return []FieldKind{FieldString, FieldNumber, FieldBool, FieldList, FieldObject, FieldText}
 }
 
 // Valid reports whether f is one of the values.

@@ -168,7 +168,7 @@ type Field struct {
 
 	Name     string          `json:"name"              doc:"The json name of the field."                                                         example:"servers"`
 	In       types.FieldIn   `json:"in"                doc:"Where the field goes in the request: path, query or body."                           example:"body"    validate:"enum"`
-	Kind     types.FieldKind `json:"kind"              doc:"How a form takes the value: string, number, bool, list or object."                   example:"list"    validate:"enum"`
+	Kind     types.FieldKind `json:"kind"              doc:"How a form takes the value: string, number, bool, list, object or text."             example:"list"    validate:"enum"`
 	Required bool            `json:"required"          doc:"The request needs the field."`
 	Doc      string          `json:"doc"               doc:"What the field is."`
 	Options  []string        `json:"options,omitempty" doc:"The values that the field takes: those of its type with enum, or of its oneof rule."`

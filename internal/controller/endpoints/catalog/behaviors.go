@@ -228,7 +228,7 @@ func fields(
 		field := Field{
 			Name:     name,
 			In:       in,
-			Kind:     kind(f.Type),
+			Kind:     kind(f),
 			Required: strings.Contains(","+rules+",", ",required,"),
 			Doc:      f.Tag.Get("doc"),
 			Secret:   behavior.Secret(f),
@@ -240,12 +240,16 @@ func fields(
 	return out
 }
 
-// kind is how the form takes a value of t: a string, a number, a flag, or
-// a list of strings.
+// kind is how the form takes a value of f: a string, text of several
+// lines for a string tagged form:"text", a number, a flag, or a list of
+// strings.
 func kind(
-	t reflect.Type,
+	f reflect.StructField,
 ) types.FieldKind {
-	switch t.Kind() {
+	if f.Tag.Get("form") == "text" {
+		return types.FieldText
+	}
+	switch f.Type.Kind() {
 	case reflect.Bool:
 		return types.FieldBool
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
