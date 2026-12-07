@@ -60,7 +60,7 @@ func installDeps() installcmd.Deps {
 		Binary:   os.Executable,
 		Provider: installProvider,
 		Exists: func(path string) bool {
-			_, err := os.Stat(path)
+			_, err := appFs.Stat(path)
 
 			return err == nil
 		},
@@ -176,7 +176,7 @@ func installUI() string {
 func applyGroups(
 	ctx context.Context,
 ) (bool, error) {
-	if _, err := os.Stat(install.AgentUnit); err != nil {
+	if _, err := appFs.Stat(install.AgentUnit); err != nil {
 		return false, nil
 	}
 	p, err := installProvider()
