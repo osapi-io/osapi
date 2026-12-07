@@ -108,6 +108,79 @@ type embedded struct {
 	Key secret.Value `json:"key,omitempty"`
 }
 
+// Meta is an exported struct with a method and no secret, which
+// reflect.StructOf cannot embed after the first field.
+type Meta struct {
+	Label string `json:"label"`
+}
+
+func (Meta) String() string { return "meta" }
+
+type withMeta struct {
+	Password secret.Value `json:"password"`
+	Meta
+}
+
+type withNamedMeta struct {
+	Password secret.Value `json:"password"`
+	Meta     `json:"meta"`
+}
+
+// Shadowed has a Name that the Name of shadows hides, as JSON hides it.
+type Shadowed struct {
+	Name  string       `json:"name"`
+	Token secret.Value `json:"token,omitempty"`
+}
+
+type shadows struct {
+	Name string `json:"name"`
+	Shadowed
+}
+
+// Left and Right each have a Label at the same depth of both, which JSON
+// leaves out.
+type Left struct {
+	Label string
+	Key   secret.Value `json:"key,omitempty"`
+}
+
+type Right struct {
+	Label string
+}
+
+type both struct {
+	Left
+	Right
+}
+
+// Labeled has a Label with the JSON name of the Name of renamed, which is
+// shallower and hides it.
+type Labeled struct {
+	Label string       `json:"name"`
+	Token secret.Value `json:"token,omitempty"`
+}
+
+type renamed struct {
+	Name string `json:"name"`
+	Labeled
+}
+
+// Untagged and Tagged each have a field that JSON names Title, at one depth:
+// the one with the tag is kept.
+type Untagged struct {
+	Title string
+	Key   secret.Value `json:"key,omitempty"`
+}
+
+type Tagged struct {
+	Heading string `json:"Title"`
+}
+
+type tagWins struct {
+	Untagged
+	Tagged
+}
+
 type input struct {
 	embedded
 	Password secret.Value            `json:"password,omitempty"`
@@ -152,6 +225,36 @@ func (s *SecretPublicTestSuite) TestPlain() {
 			name: "when the secrets are empty, omitempty leaves them out",
 			in:   &input{},
 			want: `{"pair":["",""],"inner":{"name":""}}`,
+		},
+		{
+			name: "when an exported struct with a method is embedded, its fields are promoted",
+			in:   withMeta{Password: "p", Meta: Meta{Label: "l"}},
+			want: `{"password":"p","label":"l"}`,
+		},
+		{
+			name: "when an outer field has the name of an embedded one, the outer one is kept",
+			in:   shadows{Name: "outer", Shadowed: Shadowed{Name: "inner", Token: "ref"}},
+			want: `{"name":"outer","token":"ref"}`,
+		},
+		{
+			name: "when two embedded fields have one name at one depth, neither is kept",
+			in:   both{Left: Left{Label: "l", Key: "k"}, Right: Right{Label: "r"}},
+			want: `{"key":"k"}`,
+		},
+		{
+			name: "when an outer field has the JSON name of an embedded one, the outer one is kept",
+			in:   renamed{Name: "outer", Labeled: Labeled{Label: "inner", Token: "ref"}},
+			want: `{"name":"outer","token":"ref"}`,
+		},
+		{
+			name: "when two fields have one JSON name at one depth, the one with the tag is kept",
+			in:   tagWins{Untagged: Untagged{Title: "u", Key: "k"}, Tagged: Tagged{Heading: "t"}},
+			want: `{"key":"k","Title":"t"}`,
+		},
+		{
+			name: "when an embedded struct has a JSON name, it stays under the name",
+			in:   withNamedMeta{Password: "p", Meta: Meta{Label: "l"}},
+			want: `{"password":"p","meta":{"label":"l"}}`,
 		},
 		{
 			name: "when the input has no secret",
