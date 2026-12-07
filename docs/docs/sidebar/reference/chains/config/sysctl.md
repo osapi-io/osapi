@@ -23,28 +23,28 @@ The behaviors that sysctl calls, and each call that its examples make.
 | CALL               | SENDS                                             | GETS                                                                                   |
 | ------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | sysctl list        |                                                   | \[&#123;"key":"kernel.panic","value":"0","managed":false&#125;,&#123;"key":"net.ipv4.… |
-| └─ managedfile get | path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf | metadata=&#123;"key":"net.ipv4.ip_forward","value":"1"&#125; path=/etc/sysctl.d…       |
+| └─ managedfile get | path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf | metadata=&#123;"key":"net.ipv4.ip_forward","value":"1"&#125; mode=0644 path=/et…       |
 
 ## One part of the tree (list)
 
 | CALL               | SENDS                                             | GETS                                                                                   |
 | ------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | sysctl list        | prefix=net.ipv4                                   | \[&#123;"key":"net.ipv4.ip_forward","value":"1","managed":true&#125;,&#123;"key":"net… |
-| └─ managedfile get | path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf | metadata=&#123;"key":"net.ipv4.ip_forward","value":"1"&#125; path=/etc/sysctl.d…       |
+| └─ managedfile get | path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf | metadata=&#123;"key":"net.ipv4.ip_forward","value":"1"&#125; mode=0644 path=/et…       |
 
 ## A managed parameter the kernel does not have right now (list)
 
 | CALL               | SENDS                                                            | GETS                                                                             |
 | ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | sysctl list        | prefix=net.bridge                                                | \[&#123;"key":"net.bridge.bridge-nf-call-iptables","value":"1","managed":tr…     |
-| └─ managedfile get | path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf | metadata=&#123;"key":"net.bridge.bridge-nf-call-iptables","value":"1"&#125; pat… |
+| └─ managedfile get | path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf | metadata=&#123;"key":"net.bridge.bridge-nf-call-iptables","value":"1"&#125; mod… |
 
 ## A parameter osapi manages (get)
 
 | CALL               | SENDS                                       | GETS                                                                             |
 | ------------------ | ------------------------------------------- | -------------------------------------------------------------------------------- |
 | sysctl get         | key=vm.swappiness                           | key=vm.swappiness managed=true value=10                                          |
-| └─ managedfile get | path=/etc/sysctl.d/osapi-vm.swappiness.conf | metadata=&#123;"key":"vm.swappiness","value":"10"&#125; path=/etc/sysctl.d/osap… |
+| └─ managedfile get | path=/etc/sysctl.d/osapi-vm.swappiness.conf | metadata=&#123;"key":"vm.swappiness","value":"10"&#125; mode=0644 path=/etc/sys… |
 
 ## A parameter osapi does not manage (get)
 
@@ -65,7 +65,7 @@ The behaviors that sysctl calls, and each call that its examples make.
 | CALL               | SENDS                                                            | GETS                                                                             |
 | ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | sysctl get         | key=net.bridge.bridge-nf-call-iptables                           | key=net.bridge.bridge-nf-call-iptables managed=true value=1                      |
-| └─ managedfile get | path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf | metadata=&#123;"key":"net.bridge.bridge-nf-call-iptables","value":"1"&#125; pat… |
+| └─ managedfile get | path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf | metadata=&#123;"key":"net.bridge.bridge-nf-call-iptables","value":"1"&#125; mod… |
 
 ## Turn on IP forwarding (create)
 

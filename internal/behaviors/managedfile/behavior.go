@@ -63,6 +63,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Path:     path,
 				SHA256:   "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
 				Metadata: map[string]string{"setting": "on"},
+				Mode:     "0644",
 			},
 			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
 		).
@@ -72,6 +73,7 @@ var Behavior = behavior.Register(behavior.Define(
 				SHA256:     "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
 				Metadata:   map[string]string{"setting": "on"},
 				Undeployed: true,
+				Mode:       "0644",
 			},
 			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
 			behavior.After(DeleteInput{Path: path}),

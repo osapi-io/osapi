@@ -272,6 +272,9 @@ func (d *debian) Read(
 		Metadata:     state.Metadata,
 		Undeployed:   state.UndeployedAt != "",
 		ObjectSHA256: state.ObjectSHA256,
+		Mode:         state.Mode,
+		Owner:        state.Owner,
+		Group:        state.Group,
 	}
 	if p := state.Pending; p != nil {
 		r.PendingJob = p.JobID

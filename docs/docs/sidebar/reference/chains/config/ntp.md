@@ -37,7 +37,7 @@ The behaviors that ntp calls, and each call that its examples make.
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
-| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb… |
+| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | mode=0644 path=/etc/chrony/sources.d/osapi-ntp.sources sha256=3152059… |
 | └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony/source… | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources              |
 
 ## The servers that the file has (update)
@@ -45,7 +45,7 @@ The behaviors that ntp calls, and each call that its examples make.
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | ntp update            | servers=\[0.pool.ntp.org]                                              | changed=false                                                          |
-| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb… |
+| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | mode=0644 path=/etc/chrony/sources.d/osapi-ntp.sources sha256=3152059… |
 | └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony/sources.d/o… | changed=false path=/etc/chrony/sources.d/osapi-ntp.sources             |
 
 ## Remove the servers (delete)

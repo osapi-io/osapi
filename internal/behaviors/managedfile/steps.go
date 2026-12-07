@@ -189,7 +189,7 @@ func own(
 		return false, nil
 	}
 	have := h.FS.ToSysStat(info)
-	uid, gid, err := ids(ctx, h, in.Owner, in.Group)
+	uid, gid, err := IDs(ctx, h, in.Owner, in.Group)
 	if err != nil {
 		return false, err
 	}
@@ -209,9 +209,10 @@ func own(
 	return true, nil
 }
 
-// ids are the uid of owner and the gid of group, as gohai reads the
-// accounts of the host as root, or -1 for an empty name.
-func ids(
+// IDs are the uid of owner and the gid of group, as gohai reads the
+// accounts of the host, or -1 for an empty name. The write step gives a file
+// its owner with them, and a reader of a file compares its owner with them.
+func IDs(
 	ctx context.Context,
 	h host.Host,
 	owner string,

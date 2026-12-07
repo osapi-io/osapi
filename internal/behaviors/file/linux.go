@@ -142,7 +142,9 @@ func (l *linux) Undeploy(
 // operator can call, so the hash of a file that osapi did not deploy, such
 // as /etc/shadow, never leaves the host. Nor does whether a path that osapi
 // did not deploy is a directory: it reads the record first. A deployed path
-// that is now a directory is refused: osapi deploys files.
+// that is now a directory is refused: osapi deploys files. A file whose
+// content, mode, owner or group is not what osapi gave it drifted, as the
+// next update would change it.
 func (l *linux) Status(
 	ctx context.Context,
 	path string,
@@ -171,11 +173,37 @@ func (l *linux) Status(
 		return Status{Path: path, State: Pending, SHA256: now.SHA256}, nil
 	case !now.Exists:
 		return Status{Path: path, State: Missing}, nil
-	case now.SHA256 == record.SHA256:
-		return Status{Path: path, State: InSync, SHA256: now.SHA256}, nil
+	case now.SHA256 != record.SHA256:
+		return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
+	}
+	owned, err := l.owned(ctx, record, now)
+	if err != nil {
+		return Status{}, fmt.Errorf("read the owner of %s: %w", path, err)
+	}
+	if !owned || (record.Mode != "" && now.Mode != record.Mode) {
+		return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
 	}
 
-	return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
+	return Status{Path: path, State: InSync, SHA256: now.SHA256}, nil
+}
+
+// owned reports whether now has the owner and the group of record. An empty
+// owner or group in the record is one that the write kept, which each file
+// has. The names resolve as the write step resolves them.
+func (l *linux) owned(
+	ctx context.Context,
+	record managedfile.Record,
+	now SumResult,
+) (bool, error) {
+	if record.Owner == "" && record.Group == "" {
+		return true, nil
+	}
+	uid, gid, err := managedfile.IDs(ctx, l.h, record.Owner, record.Group)
+	if err != nil {
+		return false, err
+	}
+
+	return (uid < 0 || uid == now.UID) && (gid < 0 || gid == now.GID), nil
 }
 
 // factsNow are the agent's facts now, or none when the host gives none.

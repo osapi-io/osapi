@@ -161,6 +161,12 @@ func (s *LinuxPublicTestSuite) TestUndeploy() {
 }
 
 func (s *LinuxPublicTestSuite) TestStatus() {
+	// changedSum is the SHA-256 of "changed by hand\n".
+	const changedSum = "8b1fe4acbee7d967e7d593909a3d51d1c11de1d41b87a2b6f2e06a898dfe364d"
+	const (
+		statusPasswd = "root:x:0:0:root:/root:/bin/bash\nalice:x:1000:1000::/home/alice:/bin/sh\n"
+		statusGroup  = "root:x:0:\nalice:x:1000:\n"
+	)
 	tests := []struct {
 		name      string
 		onDisk    string
@@ -178,6 +184,42 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
 			},
 			wantState: file.Drifted,
+		},
+		{
+			name:      "when the file has the content, the mode and the owner of the record it is in sync",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Mode: "0644", Owner: "root", Group: "root"},
+			wantState: file.InSync,
+		},
+		{
+			name:      "when the record kept the owner and the mode, the content decides",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum},
+			wantState: file.InSync,
+		},
+		{
+			name:      "when the mode of the file changed after the deploy it drifted",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Mode: "0600"},
+			wantState: file.Drifted,
+		},
+		{
+			name:      "when the owner of the file changed after the deploy it drifted",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Mode: "0644", Owner: "alice"},
+			wantState: file.Drifted,
+		},
+		{
+			name:      "when the group of the file changed after the deploy it drifted",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Mode: "0644", Group: "alice"},
+			wantState: file.Drifted,
+		},
+		{
+			name:    "when the host has no owner of the record it fails",
+			onDisk:  "changed by hand\n",
+			record:  managedfile.Record{SHA256: changedSum, Owner: "bob"},
+			wantErr: "read the owner of /etc/a: owner bob",
 		},
 		{
 			name:   "when a change of it waits for the confirm it is pending, not drifted",
@@ -244,8 +286,10 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/etc", 0o755))
+			s.Require().NoError(fs.WriteFile("/etc/passwd", []byte(statusPasswd), 0o644))
+			s.Require().NoError(fs.WriteFile("/etc/group", []byte(statusGroup), 0o644))
 			if tc.onDisk != "" {
-				s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 				s.Require().NoError(fs.WriteFile("/etc/a", []byte(tc.onDisk), 0o644))
 			}
 			if tc.dir {

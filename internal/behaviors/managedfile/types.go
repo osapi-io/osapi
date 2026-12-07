@@ -72,6 +72,11 @@ type Record struct {
 	// ObjectSHA256 is the checksum of the object that the content came from,
 	// so a caller that puts the file back keeps the stale check as it was.
 	ObjectSHA256 string `json:"object_sha256,omitempty" doc:"SHA-256 of the object that the content came from, in hex; empty for a secret or a file from no object"`
+	// Mode, Owner and Group are what osapi gave the file, so a reader finds
+	// a file whose mode or owner changed after the write.
+	Mode  string `json:"mode,omitempty"  doc:"Permissions that osapi gave the file, in octal, such as 0600"`
+	Owner string `json:"owner,omitempty" doc:"User that osapi gave the file; empty when the write kept the owner"`
+	Group string `json:"group,omitempty" doc:"Group that osapi gave the file; empty when the write kept the group"`
 	// The pending fields are a change of the file that the controller has
 	// not confirmed; the fields above are the managed version until then.
 	PendingJob      string `json:"pending_job,omitempty"       doc:"The job of a pending change of the file; empty when no change is pending"`
