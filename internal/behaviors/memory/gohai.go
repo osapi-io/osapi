@@ -47,11 +47,22 @@ func newReader(
 func (r *reader) Memory(
 	ctx context.Context,
 ) (Usage, error) {
-	got, err := gohai.NewWith(r.src).Collect(ctx, nil)
+	return usage(gohai.NewWith(r.src).Collect(ctx, nil))
+}
+
+// usage is the Usage of a result of the memory collector: an error for a
+// failed read, and for a result that is not a memory fact.
+func usage(
+	got any,
+	err error,
+) (Usage, error) {
 	if err != nil {
 		return Usage{}, fmt.Errorf("read memory: %w", err)
 	}
-	m := got.(*gohai.Info)
+	m, ok := got.(*gohai.Info)
+	if !ok || m == nil {
+		return Usage{}, fmt.Errorf("read memory: the result is %T, not a memory fact", got)
+	}
 
 	return Usage{Total: int(m.Total), Free: int(m.Free), Used: int(m.Used)}, nil
 }
