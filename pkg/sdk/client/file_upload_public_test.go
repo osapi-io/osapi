@@ -99,7 +99,7 @@ func (suite *FilePublicTestSuite) TestUpload() {
 					)
 					return
 				}
-				// POST should NOT be called — fail if it is.
+				// POST should NOT be called. Fail if it is.
 				w.WriteHeader(http.StatusInternalServerError)
 				_, _ = w.Write([]byte(`{"error":"unexpected POST"}`))
 			},

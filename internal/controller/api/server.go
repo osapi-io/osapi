@@ -184,7 +184,7 @@ var listenFn = func(
 //
 // Cancelling is what starts the drain; StartConfig.GracefulTimeout bounds how long
 // Echo waits, and the goroutine in Start logs the outcome. A caller must not
-// treat this returning as "every in-flight request finished" — the start
+// treat this returning as "every in-flight request finished". The start
 // command then runs the cleanups within one shutdown budget. That budget bounds
 // the process, not this call.
 //

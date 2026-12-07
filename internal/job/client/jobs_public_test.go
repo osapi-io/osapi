@@ -1633,7 +1633,7 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 					KVKeys(gomock.Any(), "jobs").
 					Return([]string{"jobs.job-bad", "jobs.job-good"}, nil)
 
-				// Reversed: job-good, job-bad — both match filter
+				// Reversed: job-good, job-bad. Both match filter.
 				// Pass 2: job-good Get fails, job-bad Get succeeds
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "jobs", "jobs.job-good").
@@ -2978,8 +2978,8 @@ func (s *JobsPublicTestSuite) TestComputeStatusFromKeyNames() {
 	}
 }
 
-// TestSetPKISigner verifies that wiring the signer after construction — the
-// path cmd/ uses once the controller or agent keypair finishes loading —
+// TestSetPKISigner verifies that wiring the signer after construction, the
+// path cmd/ uses once the controller or agent keypair finishes loading,
 // turns signing on or off exactly like passing it via Options at
 // construction time.
 func (s *JobsPublicTestSuite) TestSetPKISigner() {

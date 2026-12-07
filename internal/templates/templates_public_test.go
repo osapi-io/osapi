@@ -116,7 +116,7 @@ func (s *SeedPublicTestSuite) TestSeedSystemTemplates() {
 				_ *templateMocks.MockTemplateStore,
 				_ *[]string,
 			) {
-				// No ObjectGetBytes or ObjectPutBytes calls expected — .gitkeep is skipped.
+				// No ObjectGetBytes or ObjectPutBytes calls expected: .gitkeep is skipped.
 			},
 			validateFunc: func(err error, putNames *[]string) {
 				s.NoError(err)
@@ -190,7 +190,7 @@ func (s *SeedPublicTestSuite) TestSeedSystemTemplates() {
 				mockObj *templateMocks.MockTemplateStore,
 				_ *[]string,
 			) {
-				// Return same content as embedded — SHA will match, no ObjectPutBytes call.
+				// Return same content as embedded. SHA will match, no ObjectPutBytes call.
 				mockObj.EXPECT().
 					ObjectGetBytes(gomock.Any(), "templates", gomock.Any()).
 					Return(templateData, nil)
@@ -211,7 +211,7 @@ func (s *SeedPublicTestSuite) TestSeedSystemTemplates() {
 				mockObj *templateMocks.MockTemplateStore,
 				putNames *[]string,
 			) {
-				// Return different content — SHA will differ.
+				// Return different content. SHA will differ.
 				mockObj.EXPECT().
 					ObjectGetBytes(gomock.Any(), "templates", gomock.Any()).
 					Return([]byte("old content"), nil)

@@ -374,8 +374,8 @@ func matchesHostname(
 //
 // It derives the answer from the target it is given. The previous version
 // recorded it in a package-level variable during validation and read it back
-// when formatting the message, which two concurrent requests could overwrite —
-// telling one operator to accept the other's agent.
+// when formatting the message, which two concurrent requests could overwrite.
+// Then it told one operator to accept the other's agent.
 func PendingTarget(
 	ctx context.Context,
 	target string,

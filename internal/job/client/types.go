@@ -171,7 +171,7 @@ const (
 
 // JobClient defines the interface for interacting with the jobs system.
 type JobClient interface {
-	// Generic dispatch operations — used by API handlers to submit jobs
+	// Generic dispatch operations, which API handlers use to submit jobs
 	// without importing typed wrapper methods.
 	Query(
 		ctx context.Context,

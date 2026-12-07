@@ -228,7 +228,7 @@ func (s *ReferencesPublicTestSuite) TestResolveReferences() {
 				c.Controller.API.Security.SigningKeys[0].Key = "secret://default/short"
 			},
 			prefix:  "controller.api",
-			wantErr: `controller.api.security.signing_keys[0].key: the value of secret://default/short breaks its rule "signing_key": signing key must be at least 32 characters — generate one with: openssl rand -hex 32`,
+			wantErr: `controller.api.security.signing_keys[0].key: the value of secret://default/short breaks its rule "signing_key": signing key must be at least 32 characters; generate one with: openssl rand -hex 32`,
 		},
 		{
 			name: "when a NATS password is a reference refuses it",
