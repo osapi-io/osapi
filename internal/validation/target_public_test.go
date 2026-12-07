@@ -1250,6 +1250,7 @@ func (s *TargetPublicTestSuite) TestInScope() {
 			MachineID: "m-db1", Hostname: "db-01", Verified: true,
 			Labels: map[string]string{"group": "db"},
 		},
+		{MachineID: "m-app1", Hostname: "app-01"},
 	}
 	tests := []struct {
 		name    string
@@ -1257,6 +1258,7 @@ func (s *TargetPublicTestSuite) TestInScope() {
 		scope   []string
 		listErr error
 		noList  bool
+		enforce bool
 		want    bool
 	}{
 		{name: "when the scope is empty", target: "_all", want: true},
@@ -1318,6 +1320,10 @@ func (s *TargetPublicTestSuite) TestInScope() {
 			name:   "when no registry is registered",
 			target: "web-01", scope: []string{"group:web"}, noList: true,
 		},
+		{
+			name:   "when the machine ID is of a registration that is not verified",
+			target: "m-app1", scope: []string{"app-01"}, enforce: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -1331,8 +1337,59 @@ func (s *TargetPublicTestSuite) TestInScope() {
 				lister = nil
 			}
 			validation.RegisterTargetValidator(lister)
+			validation.SetEnforceVerifiedRegistrations(tt.enforce)
+			defer validation.SetEnforceVerifiedRegistrations(false)
 
 			s.Equal(tt.want, validation.InScope(context.Background(), tt.target, tt.scope))
+		})
+	}
+}
+
+func (s *TargetPublicTestSuite) TestTargetsOf() {
+	web1 := validation.AgentTarget{MachineID: "m-web1", Hostname: "web-01"}
+	web1Again := validation.AgentTarget{MachineID: "m-web2", Hostname: "web-01"}
+	db1 := validation.AgentTarget{MachineID: "m-db1", Hostname: "db-01"}
+	tests := []struct {
+		name          string
+		list          []validation.AgentTarget
+		wantHostname  map[string][]validation.AgentTarget
+		wantMachineID map[string][]validation.AgentTarget
+	}{
+		{
+			name:          "when the list is empty, it has no keys",
+			wantHostname:  map[string][]validation.AgentTarget{},
+			wantMachineID: map[string][]validation.AgentTarget{},
+		},
+		{
+			name: "when each agent has its own hostname, each key has one agent",
+			list: []validation.AgentTarget{web1, db1},
+			wantHostname: map[string][]validation.AgentTarget{
+				"web-01": {web1},
+				"db-01":  {db1},
+			},
+			wantMachineID: map[string][]validation.AgentTarget{
+				"m-web1": {web1},
+				"m-db1":  {db1},
+			},
+		},
+		{
+			name: "when two registrations claim a hostname, the key has both",
+			list: []validation.AgentTarget{web1, web1Again},
+			wantHostname: map[string][]validation.AgentTarget{
+				"web-01": {web1, web1Again},
+			},
+			wantMachineID: map[string][]validation.AgentTarget{
+				"m-web1": {web1},
+				"m-web2": {web1Again},
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			byHostname, byMachineID := validation.ExportTargetsOf(tc.list)
+
+			s.Equal(tc.wantHostname, byHostname)
+			s.Equal(tc.wantMachineID, byMachineID)
 		})
 	}
 }

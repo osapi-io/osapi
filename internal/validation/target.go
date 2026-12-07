@@ -94,6 +94,32 @@ func resolvable(
 	return a.Verified || !enforceVerified.Load()
 }
 
+// targets is the agent list of the cache, with each agent keyed by its
+// hostname and by its machine ID, so a check of a hostname or a machine
+// ID is a lookup by key, not a walk of each agent of the fleet.
+type targets struct {
+	list        []AgentTarget
+	byHostname  map[string][]AgentTarget
+	byMachineID map[string][]AgentTarget
+}
+
+// targetsOf is list with its keys.
+func targetsOf(
+	list []AgentTarget,
+) *targets {
+	t := &targets{
+		list:        list,
+		byHostname:  make(map[string][]AgentTarget, len(list)),
+		byMachineID: make(map[string][]AgentTarget, len(list)),
+	}
+	for _, a := range list {
+		t.byHostname[a.Hostname] = append(t.byHostname[a.Hostname], a)
+		t.byMachineID[a.MachineID] = append(t.byMachineID[a.MachineID], a)
+	}
+
+	return t
+}
+
 // labelSegmentRe matches a NATS subject-safe segment of a label key or value.
 var labelSegmentRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
@@ -104,7 +130,7 @@ var labelSegmentRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 var (
 	cacheMu      sync.Mutex
 	agentLister  AgentLister
-	cachedAgents []AgentTarget
+	cachedAgents *targets
 	cacheExpiry  time.Time
 	errCached    error
 	errExpiry    time.Time
@@ -153,7 +179,7 @@ func getAgents(
 	ctx context.Context,
 	purpose string,
 	target string,
-) ([]AgentTarget, error) {
+) (*targets, error) {
 	agents, _, err := agentsFor(ctx, purpose, target, false)
 
 	return agents, err
@@ -166,7 +192,7 @@ func agentsFor(
 	purpose string,
 	target string,
 	fresh bool,
-) ([]AgentTarget, bool, error) {
+) (*targets, bool, error) {
 	cacheMu.Lock()
 	now := time.Now()
 	if !fresh && now.Before(cacheExpiry) {
@@ -191,7 +217,7 @@ func agentsFor(
 	})
 	select {
 	case r := <-ch:
-		agents, _ := r.Val.([]AgentTarget)
+		agents, _ := r.Val.(*targets)
 
 		return agents, false, r.Err
 	case <-ctx.Done():
@@ -208,7 +234,7 @@ func readAgents(
 	gen uint64,
 	purpose string,
 	target string,
-) ([]AgentTarget, error) {
+) (*targets, error) {
 	// A refresh reads the registry, so it has a span that says why: the
 	// agent.list under it would otherwise look like any other.
 	ctx, span := opspan.Start(ctx, tracerName, purpose,
@@ -217,8 +243,9 @@ func readAgents(
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	agents, err := list(ctx)
+	read, err := list(ctx)
 	err = opspan.End(span, err)
+	agents := targetsOf(read)
 
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
@@ -244,7 +271,7 @@ func readAgents(
 func matchAgents(
 	ctx context.Context,
 	target string,
-	match func([]AgentTarget) bool,
+	match func(*targets) bool,
 ) bool {
 	agents, cached, err := agentsFor(ctx, spanValidate, target, false)
 	if err != nil {
@@ -311,8 +338,8 @@ func matchesLabel(
 	ctx context.Context,
 	key, value string,
 ) bool {
-	return matchAgents(ctx, key+":"+value, func(agents []AgentTarget) bool {
-		for _, a := range agents {
+	return matchAgents(ctx, key+":"+value, func(agents *targets) bool {
+		for _, a := range agents.list {
 			if !resolvable(a) {
 				continue
 			}
@@ -340,11 +367,11 @@ func allAgentsPending(
 	}
 
 	agents, err := getAgents(ctx, spanValidate, target)
-	if err != nil || len(agents) == 0 {
+	if err != nil || len(agents.list) == 0 {
 		return false
 	}
 
-	for _, a := range agents {
+	for _, a := range agents.list {
 		if a.State != types.AgentPending {
 			return false
 		}
@@ -360,7 +387,7 @@ func matchesHostname(
 	ctx context.Context,
 	target string,
 ) bool {
-	return matchAgents(ctx, target, func(agents []AgentTarget) bool {
+	return matchAgents(ctx, target, func(agents *targets) bool {
 		// A pending agent exists but cannot be dispatched to yet.
 		a, ok := claimant(agents, target)
 
@@ -385,12 +412,12 @@ func PendingTarget(
 	}
 
 	agents, err := getAgents(ctx, spanValidate, target)
-	if err != nil || len(agents) == 0 {
+	if err != nil || len(agents.list) == 0 {
 		return "", false
 	}
 
 	if target == types.TargetAny || target == types.TargetAll {
-		for _, a := range agents {
+		for _, a := range agents.list {
 			if a.State != types.AgentPending {
 				return "", false
 			}
@@ -466,23 +493,22 @@ func ResolveTarget(
 // it never enrolled under. A machine ID names its agent when no hostname
 // matches.
 func claimant(
-	agents []AgentTarget,
+	agents *targets,
 	target string,
 ) (AgentTarget, bool) {
-	var best AgentTarget
-	found := false
-	for _, byName := range []bool{true, false} {
-		for _, a := range agents {
-			if (byName && a.Hostname != target) || (!byName && a.MachineID != target) {
-				continue
-			}
-			if !found || before(a, best) {
-				best, found = a, true
+	for _, keyed := range []map[string][]AgentTarget{agents.byHostname, agents.byMachineID} {
+		claims := keyed[target]
+		if len(claims) == 0 {
+			continue
+		}
+		best := claims[0]
+		for _, a := range claims[1:] {
+			if before(a, best) {
+				best = a
 			}
 		}
-		if found {
-			return best, true
-		}
+
+		return best, true
 	}
 
 	return AgentTarget{}, false
@@ -562,8 +588,8 @@ func InScope(
 	}
 
 	machineID := ResolveTarget(ctx, target)
-	for _, a := range agents {
-		if a.MachineID != machineID || !resolvable(a) {
+	for _, a := range agents.byMachineID[machineID] {
+		if !resolvable(a) {
 			continue
 		}
 		if slices.Contains(scope, a.Hostname) {
