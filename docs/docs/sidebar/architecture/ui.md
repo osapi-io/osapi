@@ -166,7 +166,8 @@ admitted machine.
 
 The job queue and its history, with a status filter. You can retry or delete a
 job. `/admin/jobs/:id` shows the detail of one job above the list, such as the
-job of a step's result on the Plans page.
+job of a step's result on the Plans page. The detail shows the target of the
+job, such as `_all` or a label, and each host that answered.
 
 ### Roles (`/admin/roles`)
 
