@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.ea83942e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.c3306965.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.7f1ffc42.js" defer="defer"></script>
 </head>
 <body>
@@ -172,36 +172,38 @@ declares:</p>
 
 
 
-
-
-
-
-<table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody><tr><td><code>RuntimeMaxSec=</code></td><td>the runtime of the call or the step, 5 minutes by default</td></tr><tr><td><code>ProtectSystem=</code></td><td><code>strict</code>, or <code>no</code> when the behavior turns it off</td></tr><tr><td><code>ReadWritePaths=-&lt;dir&gt;</code></td><td>the directory of each path that the call or the step writes</td></tr><tr><td><code>CapabilityBoundingSet=</code></td><td>only the capabilities that the call or the step needs, else empty</td></tr><tr><td><code>NoNewPrivileges=</code></td><td><code>yes</code>, unless a root-equivalent behavior turns it off</td></tr><tr><td><code>PrivateTmp=yes</code></td><td>always</td></tr><tr><td><code>Environment=HOME=/tmp</code></td><td>always: the home of root is closed, so a program such as <code>docker</code> reads its config in the private <code>/tmp</code></td></tr><tr><td><code>ProtectHome=</code>, <code>ProtectKernel*</code>, <code>ProtectClock=</code>, <code>PrivateDevices=</code></td><td><code>yes</code>, unless the behavior or the step turns it off</td></tr><tr><td><code>ProtectControlGroups=yes</code></td><td>always</td></tr><tr><td><code>RestrictAddressFamilies=</code></td><td><code>AF_UNIX AF_NETLINK AF_INET AF_INET6</code></td></tr><tr><td><code>InaccessiblePaths=</code></td><td>for a call that is not root-equivalent: each of <code>/etc/shadow</code>, <code>/etc/gshadow</code>, <code>/etc/ssh</code> and <code>/root</code> that the call does not declare in <code>Writes</code> or <code>Reads</code></td></tr></tbody></table>
+<table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody><tr><td><code>RuntimeMaxSec=</code></td><td>the runtime of the call or the step, 5 minutes by default</td></tr><tr><td><code>ProtectSystem=</code></td><td><code>strict</code>, or <code>no</code> when the behavior turns it off</td></tr><tr><td><code>ReadWritePaths=-&lt;dir&gt;</code></td><td>the directory of each path that the call or the step writes</td></tr><tr><td><code>CapabilityBoundingSet=</code></td><td>only the capabilities that the call or the step needs, else empty</td></tr><tr><td><code>NoNewPrivileges=</code></td><td><code>yes</code>, unless a root-equivalent behavior turns it off</td></tr><tr><td><code>PrivateTmp=yes</code></td><td>always</td></tr><tr><td><code>Environment=HOME=/tmp</code></td><td>always: the home of root is closed, so a program such as <code>docker</code> reads its config in the private <code>/tmp</code></td></tr><tr><td><code>ProtectHome=</code>, <code>ProtectKernel*</code>, <code>ProtectClock=</code>, <code>PrivateDevices=</code></td><td><code>yes</code>, unless the behavior or the step turns it off</td></tr><tr><td><code>ProtectControlGroups=yes</code></td><td>always</td></tr><tr><td><code>RestrictAddressFamilies=</code></td><td><code>AF_UNIX AF_NETLINK AF_INET AF_INET6</code></td></tr></tbody></table>
+<p>For a call that is not root-equivalent, the unit also gets these properties:</p>
+<ul>
+<li class=""><code>TemporaryFileSystem=/etc:ro</code>. <code>/etc</code> in the unit is empty and read-only.</li>
+<li class=""><code>BindReadOnlyPaths=</code>. The unit binds into <code>/etc</code> the files that each program
+reads, such as <code>/etc/passwd</code>, <code>/etc/hosts</code>, <code>/etc/ld.so.cache</code> and the
+certificates of the CAs, the config files of the program of the call, such as
+<code>/etc/iproute2</code> for <code>ip</code>, and each path under <code>/etc</code> that the call declares in
+<code>Reads</code>.</li>
+<li class=""><code>BindPaths=</code>. The unit binds the directory of each path under <code>/etc</code> that the
+call declares in <code>Writes</code>, with write access.</li>
+<li class=""><code>InaccessiblePaths=-/root</code>. The home of root is hidden, unless the call
+declares it.</li>
+</ul>
 <p>The unit of a call runs as root, with no capability that it does not declare.
-Thus it can still read each file that root owns and that has the read bit of its
-owner. <code>InaccessiblePaths=</code> hides the secrets of the host from a call that is
-not root-equivalent: the password hashes, the host keys of SSH and the home of
-root. A step runs the code of osapi, not a program, so the broker does not hide
-these paths from a step. Some read steps must read them, such as the read of a
-locked user. The list does not name each secret. Other secrets that root owns,
-such as <code>/etc/ssl/private</code>, <code>/etc/wireguard</code> and the connections of
-NetworkManager, stay readable in the unit.
-<a href="https://github.com/osapi-io/osapi/issues/1960" target="_blank" rel="noopener noreferrer" class="">osapi#1960</a> tracks an allowlist
-of what each call may read, in place of the list.</p>
-<p>When SELinux enforces, it refuses a mount over a file of type <code>shadow_t</code>, and
-the unit would not start. Thus on Fedora and openSUSE the broker does not hide
-<code>/etc/shadow</code> and <code>/etc/gshadow</code>. On Fedora these files have mode 0000, so a
-call with no <code>CAP_DAC_OVERRIDE</code> or <code>CAP_DAC_READ_SEARCH</code> cannot read them. On
-openSUSE, <code>/etc/shadow</code> has mode 0640 and root owns it, so the unit of a call
-can read it. This gap stays open, and
-<a href="https://github.com/osapi-io/osapi/issues/1960" target="_blank" rel="noopener noreferrer" class="">osapi#1960</a> tracks it.</p>
+Thus it could read each file that root owns. The empty <code>/etc</code> holds back the
+secrets of the host from a call that is not root-equivalent. The password
+hashes, the host keys of SSH, the TLS keys in <code>/etc/ssl/private</code>, the keys of
+WireGuard and the connections of NetworkManager are not in the unit, unless the
+call declares them. A call that reads <code>/etc</code> itself, or that writes a file
+directly in <code>/etc</code>, such as <code>/etc/passwd</code>, sees each file of <code>/etc</code>. A step runs
+the code of osapi, not a program, so the broker does not limit the <code>/etc</code> of a
+step. Some read steps must read a secret, such as the read of a locked user.</p>
+<p>On Fedora and openSUSE, the SELinux module of osapi lets systemd make the files
+of the empty <code>/etc</code>. Without the module, the unit does not start.</p>
 <p>A call can run as a user of the host, not as root. <code>chronyc reload sources</code> runs
 as <code>_chrony</code>, the user of chrony, with no capability. chronyc makes its client
 socket in <code>/run/chrony</code>, which has mode 0700 and belongs to chrony, and chronyd
 takes commands on that socket from root and from its own user. Without the
 socket, chronyc uses UDP, and chronyd refuses the command with &quot;501 Not
 authorised&quot;. <code>CAP_DAC_OVERRIDE</code> would also let root make the socket, but it lets
-the unit read each file of root that the list above does not hide.</p>
+the unit read each file of root that is in the unit.</p>
 <p>For example, <code>sysctl</code> turns off <code>ProtectKernelTunables</code>, because it writes
 <code>/proc/sys</code>. Its <code>reload</code> step also turns off <code>PrivateDevices</code>: that setting
 removes <code>CAP_SYS_RAWIO</code> from the unit, and <code>sysctl --system</code> needs it to set
