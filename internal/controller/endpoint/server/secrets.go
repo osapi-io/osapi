@@ -135,6 +135,17 @@ func resolve[In any](
 	if errors.As(err, &r) {
 		return r
 	}
+	if err != nil {
+		// Any other error, such as secret.ErrInAny, is a mistake of the
+		// definition: the handler must not get a reference as a value.
+		s.logger.Error("the references of the request could not be resolved",
+			slog.String("request_id", requestID(c)),
+			slog.String("error", err.Error()))
+
+		return &refusal{http.StatusInternalServerError, endpoint.ErrorResponse{
+			Error: failed, Reason: types.ReasonServerError,
+		}}
+	}
 	if msg, ok := Valid(c, *in); !ok {
 		return invalid(errors.New(msg))
 	}
