@@ -498,7 +498,7 @@ func (s *StreamStorePublicTestSuite) TestList() {
 	}
 }
 
-func (s *StreamStorePublicTestSuite) TestListAll() {
+func (s *StreamStorePublicTestSuite) TestScan() {
 	data := func(id string) []byte {
 		b, _ := json.Marshal(s.newEntry(id))
 
@@ -506,12 +506,15 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 	}
 
 	tests := []struct {
-		name         string
+		name string
+		// stopAfter is the number of entries after which fn returns false;
+		// 0 takes each entry.
+		stopAfter    int
 		setupMock    func()
 		validateFunc func([]audit.Entry, error)
 	}{
 		{
-			name: "returns all entries newest-first",
+			name: "gives each entry newest-first",
 			setupMock: func() {
 				s.mockStream.EXPECT().
 					StreamInfo(gomock.Any(), "AUDIT").
@@ -533,62 +536,84 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 			},
 		},
 		{
-			name: "reads a stream larger than a page in pages",
+			name: "reads a stream larger than a page backward, one page at a time",
 			setupMock: func() {
 				const n = audit.ReadPage + 2
 				s.mockStream.EXPECT().
 					StreamInfo(gomock.Any(), "AUDIT").
 					Return(s.newStreamInfo(n, 1), nil)
 
-				first := make([]jetstream.Msg, 0, audit.ReadPage)
-				for seq := uint64(1); seq <= audit.ReadPage; seq++ {
-					first = append(first, s.msgAt(seq, data(fmt.Sprintf("e%d", seq))))
+				newest := make([]jetstream.Msg, 0, audit.ReadPage)
+				for seq := uint64(3); seq <= n; seq++ {
+					newest = append(newest, s.msgAt(seq, data(fmt.Sprintf("e%d", seq))))
 				}
 				gomock.InOrder(
 					s.mockStream.EXPECT().
-						StreamRead(gomock.Any(), "AUDIT", uint64(1), audit.ReadPage).
-						Return(first, nil),
+						StreamRead(gomock.Any(), "AUDIT", uint64(3), audit.ReadPage).
+						Return(newest, nil),
 					s.mockStream.EXPECT().
-						StreamRead(gomock.Any(), "AUDIT", uint64(audit.ReadPage+1), 2).
+						StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
 						Return([]jetstream.Msg{
-							s.msgAt(audit.ReadPage+1, data("next")),
-							s.msgAt(audit.ReadPage+2, data("newest")),
+							s.msgAt(1, data("oldest")),
+							s.msgAt(2, data("next")),
 						}, nil),
 				)
 			},
 			validateFunc: func(entries []audit.Entry, err error) {
 				s.NoError(err)
 				s.Len(entries, audit.ReadPage+2)
-				s.Equal("newest", entries[0].ID)
-				s.Equal("e1", entries[len(entries)-1].ID)
+				s.Equal(fmt.Sprintf("e%d", audit.ReadPage+2), entries[0].ID)
+				s.Equal("next", entries[len(entries)-2].ID)
+				s.Equal("oldest", entries[len(entries)-1].ID)
 			},
 		},
 		{
-			name: "returns error when a later page stops before the last entry",
+			name:      "stops when fn returns false, with no read of an older page",
+			stopAfter: 1,
 			setupMock: func() {
 				const n = audit.ReadPage + 2
 				s.mockStream.EXPECT().
 					StreamInfo(gomock.Any(), "AUDIT").
 					Return(s.newStreamInfo(n, 1), nil)
 
-				first := make([]jetstream.Msg, 0, audit.ReadPage)
-				for seq := uint64(1); seq <= audit.ReadPage; seq++ {
-					first = append(first, s.msgAt(seq, data("e")))
+				newest := make([]jetstream.Msg, 0, audit.ReadPage)
+				for seq := uint64(3); seq <= n; seq++ {
+					newest = append(newest, s.msgAt(seq, data(fmt.Sprintf("e%d", seq))))
+				}
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(3), audit.ReadPage).
+					Return(newest, nil)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 1)
+				s.Equal(fmt.Sprintf("e%d", audit.ReadPage+2), entries[0].ID)
+			},
+		},
+		{
+			name: "returns error when an older page stops before its last entry",
+			setupMock: func() {
+				const n = audit.ReadPage + 2
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(n, 1), nil)
+
+				newest := make([]jetstream.Msg, 0, audit.ReadPage)
+				for seq := uint64(3); seq <= n; seq++ {
+					newest = append(newest, s.msgAt(seq, data("e")))
 				}
 				gomock.InOrder(
 					s.mockStream.EXPECT().
-						StreamRead(gomock.Any(), "AUDIT", uint64(1), audit.ReadPage).
-						Return(first, nil),
+						StreamRead(gomock.Any(), "AUDIT", uint64(3), audit.ReadPage).
+						Return(newest, nil),
 					s.mockStream.EXPECT().
-						StreamRead(gomock.Any(), "AUDIT", uint64(audit.ReadPage+1), 2).
+						StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
 						Return(nil, nil),
 				)
 			},
 			validateFunc: func(entries []audit.Entry, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Contains(err.Error(),
-					fmt.Sprintf("stopped at sequence %d of %d", audit.ReadPage, audit.ReadPage+2))
+				s.Len(entries, audit.ReadPage)
+				s.ErrorContains(err, "stopped at sequence 0 of 2")
 			},
 		},
 		{
@@ -611,7 +636,7 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 			},
 		},
 		{
-			name: "returns empty for empty stream",
+			name: "gives nothing for an empty stream",
 			setupMock: func() {
 				s.mockStream.EXPECT().
 					StreamInfo(gomock.Any(), "AUDIT").
@@ -630,9 +655,8 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 					Return(nil, fmt.Errorf("connection error"))
 			},
 			validateFunc: func(entries []audit.Entry, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Contains(err.Error(), "get stream info")
+				s.Empty(entries)
+				s.ErrorContains(err, "get stream info")
 			},
 		},
 		{
@@ -646,9 +670,8 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 					Return(nil, fmt.Errorf("read error"))
 			},
 			validateFunc: func(entries []audit.Entry, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Contains(err.Error(), "fetch audit entries")
+				s.Empty(entries)
+				s.ErrorContains(err, "fetch audit entries")
 			},
 		},
 		{
@@ -675,7 +698,12 @@ func (s *StreamStorePublicTestSuite) TestListAll() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.setupMock()
-			entries, err := s.store.ListAll(context.Background())
+			var entries []audit.Entry
+			err := s.store.Scan(context.Background(), func(e audit.Entry) bool {
+				entries = append(entries, e)
+
+				return tt.stopAfter == 0 || len(entries) < tt.stopAfter
+			})
 			tt.validateFunc(entries, err)
 		})
 	}
@@ -713,11 +741,10 @@ func (s *StreamStorePublicTestSuite) TestReads() {
 			},
 		},
 		{
-			name: "when every entry is exported opens audit.export",
-			span: "audit.export",
+			name: "when the log is scanned opens audit.scan",
+			span: "audit.scan",
 			call: func(st *audit.StreamStore, ctx context.Context) error {
-				_, err := st.ListAll(ctx)
-				return err
+				return st.Scan(ctx, func(audit.Entry) bool { return true })
 			},
 		},
 	}

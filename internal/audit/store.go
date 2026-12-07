@@ -52,8 +52,11 @@ type Store interface {
 		offset int,
 	) ([]Entry, int, error)
 
-	// ListAll retrieves all audit entries without pagination.
-	ListAll(
+	// Scan gives each audit entry to fn, newest first, until fn returns
+	// false. It reads the log one page at a time, so a read of the whole
+	// log holds one page of it.
+	Scan(
 		ctx context.Context,
-	) ([]Entry, error)
+		fn func(Entry) bool,
+	) error
 }

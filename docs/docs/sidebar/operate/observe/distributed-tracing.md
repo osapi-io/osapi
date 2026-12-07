@@ -90,7 +90,7 @@ event.
 | `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it                          |
 | `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                                |
 | `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                                      |
-| `audit.list`, `audit.get`, `audit.export`                       | `osapi-controller` | `osapi.audit.count` or `osapi.audit.id`                                                                            |
+| `audit.list`, `audit.get`, `audit.scan`                         | `osapi-controller` | `osapi.audit.count` or `osapi.audit.id`                                                                            |
 | `traces.read`                                                   | `osapi-controller` | `osapi.trace.id`, `osapi.trace.spans`. The read of a trace from Jaeger                                             |
 | `job.process`                                                   | `osapi-agent`      | `osapi.agent.hostname`, `osapi.agent.machine_id`, `host.arch`, `job.status`, `job.changed`                         |
 | `behavior.<name>.<method>`                                      | `osapi-agent`      | `osapi.behavior.name`, `osapi.behavior.method`, `osapi.behavior.outcome`                                           |
