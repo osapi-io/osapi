@@ -205,7 +205,8 @@ func initConfig() error {
 	appConfig = config.TrustLocal(appConfig)
 
 	// Auto-enable tracing in debug mode so trace_id appears in log lines.
-	// No exporter is set — just log correlation, no span dumps.
+	// No exporter is set: the trace ID correlates the log lines, and no span
+	// is written.
 	if appConfig.Debug && !appConfig.Telemetry.Tracing.Enabled {
 		appConfig.Telemetry.Tracing.Enabled = true
 	}

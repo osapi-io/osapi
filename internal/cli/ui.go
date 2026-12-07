@@ -37,11 +37,12 @@ import (
 
 // Section represents a header with its corresponding rows.
 type Section struct {
-	Title    string
-	Headers  []string
-	Rows     [][]string
-	Errors   []ErrorEntry
-	Duration string // e.g. "286ms" — shown in summary line
+	Title   string
+	Headers []string
+	Rows    [][]string
+	Errors  []ErrorEntry
+	// Duration is the time of the call, such as "286ms", in the summary line.
+	Duration string
 	// Reference marks a table that is not per-host results, such as a
 	// behavior's methods, so no host summary line is printed under it.
 	Reference bool
@@ -80,8 +81,8 @@ type TableResult struct {
 func resolveStatus(
 	r ResultRow,
 ) string {
-	// Check skipped before error — skipped operations set an error
-	// message ("unsupported on this OS family") but are not failures.
+	// Check skipped before error. A skipped operation sets an error message,
+	// such as "unsupported on this OS family", but it is not a failure.
 	if r.Status == types.RowStatusSkipped {
 		return string(types.RowStatusSkipped)
 	}
