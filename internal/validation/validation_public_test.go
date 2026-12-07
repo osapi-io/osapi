@@ -60,6 +60,11 @@ type breaksInput struct {
 	Body breaksBody `validate:"omitempty"`
 }
 
+type breaksItems struct {
+	Names []string          `validate:"omitempty,dive,max=3"`
+	Vars  map[string]string `validate:"omitempty,dive,no_linebreak"`
+}
+
 type breaksUnknown struct {
 	Name string `validate:"breaks_not_registered"`
 }
@@ -81,6 +86,14 @@ func (s *ValidationPublicTestSuite) TestBreaks() {
 			name: "when fields break rules, each is named with its Go path",
 			in:   breaksInput{Name: "abcd", Body: breaksBody{Target: "abcd"}},
 			want: []string{"Name:max", "Body.Target:max"},
+		},
+		{
+			name: "when an item of a list or a map breaks a rule, the rule of the field is named",
+			in: breaksItems{
+				Names: []string{"abcd"},
+				Vars:  map[string]string{"target": "a\nb"},
+			},
+			want: []string{"Names:max", "Vars:no_linebreak"},
 		},
 		{
 			name: "when the input is not a struct, it breaks nothing",

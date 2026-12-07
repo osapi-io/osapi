@@ -54,7 +54,7 @@ type ScheduleCreateInput struct {
 	// The user the entry runs as.
 	User string `json:"user,omitempty"`
 
-	// The vars of a template, as key=value.
+	// The vars of a template, as key=value; a value has no line breaks.
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
@@ -114,7 +114,7 @@ type ScheduleUpdateInput struct {
 	// The user the entry runs as; the entry's own when empty.
 	User string `json:"user,omitempty"`
 
-	// The vars of a template, as key=value.
+	// The vars of a template, as key=value; a value has no line breaks.
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
