@@ -20,8 +20,11 @@
 
 package packages
 
-// ExportNewReader exposes newReader for testing.
-var ExportNewReader = newReader
+// ExportNewZypper exposes newZypper for testing.
+var ExportNewZypper = newZypper
+
+// ExportNewDNF exposes newDNF for testing.
+var ExportNewDNF = newDNF
 
 // ExportNewDebian exposes newDebian for testing.
 var ExportNewDebian = newDebian

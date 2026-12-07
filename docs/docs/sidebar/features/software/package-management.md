@@ -1,7 +1,7 @@
 # Package management
 
-osapi reads the packages installed on each host, and installs and removes them
-on the Debian family. It is two behaviors:
+osapi reads, installs and removes the packages of each Linux host. It is two
+behaviors:
 
 - [package](../../reference/behaviors/software/package/package.md): the
   installed packages.
@@ -19,14 +19,25 @@ one package from the same list. A package that is not installed is not found.
 
 ### Install and remove
 
-`apt-get install` and `apt-get remove` run on the Debian family only. Install
-takes an optional `version`, such as `--version 8.5.0-2ubuntu10`; with none, it
-installs the newest that the index has. On other hosts they report skipped. A
+The package manager of the family installs and removes a package as root:
+
+| Family          | Install                               | Remove                               |
+| --------------- | ------------------------------------- | ------------------------------------ |
+| Debian          | `apt-get install -y -- <name>`        | `apt-get remove -y -- <name>`        |
+| SUSE            | `zypper --non-interactive install --` | `zypper --non-interactive remove --` |
+| Fedora and RHEL | `dnf -y install <name>`               | `dnf -y remove <name>`               |
+
+Install takes an optional `version`, in the form that list gives, such as
+`--version 2.2.1-1.fc42`. With no version, it installs the newest that the index
+has. apt-get and zypper take `name=version`, and dnf takes `name-version`. A
 package that is installed does not install again, and a package that is not
 installed does not remove: each reports `changed: false`. A package that is
-installed at another version than the one asked for installs that version.
-Install does not refresh the index first. Run the index refresh for the newest
-version.
+installed at a different version than the requested version installs that
+version. Install does not refresh the index first. Run the index refresh for the
+newest version.
+
+dnf takes no `--` after its command. The name and the version cannot start with
+`-`, so dnf cannot read either as an option.
 
 ### The package index
 

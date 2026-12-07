@@ -145,6 +145,40 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"architecture":"x86_64","description":"A utility for getting files from remote servers","hostname":"server1","manager":"rpm","name":"curl","size":790000,"status":"ok","version":"8.6.0-7.fc40"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A SUSE host\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/package",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"package.list",
+				packages.ListInput{},
+				servertest.Completed("server1", `[{"name":"curl","version":"8.14.1-160000.9.1","architecture":"aarch64","manager":"rpm","description":"A Tool for Transferring Data from URLs","size":450000}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"architecture":"aarch64","description":"A Tool for Transferring Data from URLs","hostname":"server1","manager":"rpm","name":"curl","size":450000,"status":"ok","version":"8.14.1-160000.9.1"}]}`,
+		},
+		{
+			Name: "when the example \"A SUSE host\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/package",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"package.list",
+				packages.ListInput{},
+				servertest.Completed("server1", `[{"name":"curl","version":"8.14.1-160000.9.1","architecture":"aarch64","manager":"rpm","description":"A Tool for Transferring Data from URLs","size":450000}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"architecture":"aarch64","description":"A Tool for Transferring Data from URLs","hostname":"server1","manager":"rpm","name":"curl","size":450000,"status":"ok","version":"8.14.1-160000.9.1"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -361,6 +395,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"architecture":"x86_64","hostname":"server1","manager":"rpm","name":"curl","status":"ok","version":"8.6.0-7.fc40"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"An installed RPM on SUSE\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/package/curl",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"package.get",
+				packages.GetInput{Name: "curl"},
+				servertest.Completed("server1", `{"name":"curl","version":"8.14.1-160000.9.1","architecture":"aarch64","manager":"rpm"}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"architecture":"aarch64","hostname":"server1","manager":"rpm","name":"curl","status":"ok","version":"8.14.1-160000.9.1"}]}`,
+		},
+		{
+			Name: "when the example \"An installed RPM on SUSE\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/package/curl",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"package.get",
+				packages.GetInput{Name: "curl"},
+				servertest.Completed("server1", `{"name":"curl","version":"8.14.1-160000.9.1","architecture":"aarch64","manager":"rpm"}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"architecture":"aarch64","hostname":"server1","manager":"rpm","name":"curl","status":"ok","version":"8.14.1-160000.9.1"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -559,6 +627,78 @@ func (s *APIPublicTestSuite) TestCreate() {
 		},
 		{
 			Name: "when the example \"Install a package\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/package",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"package.create",
+				packages.CreateInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Install a package on SUSE\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/package",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"package.create",
+				packages.CreateInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Install a package on SUSE\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/package",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"package.create",
+				packages.CreateInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Install a package on the RHEL family\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/package",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"package.create",
+				packages.CreateInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Install a package on the RHEL family\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/package",
@@ -843,6 +983,78 @@ func (s *APIPublicTestSuite) TestDelete() {
 		},
 		{
 			Name: "when the example \"Remove a package\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/_all/package/tree",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"package.delete",
+				packages.DeleteInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Remove a package on SUSE\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/package/tree",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"package.delete",
+				packages.DeleteInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Remove a package on SUSE\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/_all/package/tree",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"package.delete",
+				packages.DeleteInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Remove a package on the RHEL family\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/package/tree",
+				Body:   `{"name":"tree"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"package.delete",
+				packages.DeleteInput{Name: "tree"},
+				servertest.Completed("server1", `{"name":"tree","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"tree","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Remove a package on the RHEL family\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/package/tree",
