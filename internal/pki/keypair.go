@@ -44,7 +44,7 @@ const (
 
 	keyDirMode     = 0o700
 	privateKeyMode = 0o600
-	publicKeyMode  = 0o644
+	publicKeyMode  = 0o640
 )
 
 // generateKeyPairFn is the function used to generate Ed25519 keypairs.
