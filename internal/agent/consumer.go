@@ -141,6 +141,11 @@ func (a *Agent) startConsumer(
 	if set != nil {
 		set.Add(1)
 	}
+	// first is nil for a consumer outside a set, such as in a test.
+	first := a.consumerFirstWg
+	if first != nil {
+		first.Add(1)
+	}
 	go func() {
 		defer a.consumerWg.Done()
 		if set != nil {
@@ -153,6 +158,9 @@ func (a *Agent) startConsumer(
 		err := a.createConsumer(ctx, streamName, c.name, c.filter)
 		if err != nil {
 			a.consumerFailed(c.name, gen, "failed to create "+string(kind)+" consumer", err)
+		}
+		if first != nil {
+			first.Done()
 		}
 		for {
 			if err == nil {
@@ -285,13 +293,45 @@ func (a *Agent) setState(
 	a.state = state
 }
 
+// consumerFirstWait is how long Start waits for the first create of each
+// job consumer before the first heartbeat. A NATS that is slow or down
+// does not stop the start: a consumer that is not made by then is
+// retried in its goroutine, and the ConsumersUnavailable condition shows it.
+var consumerFirstWait = 10 * time.Second
+
 // startConsumers starts the job consumers at startup, when the agent is
-// Ready. The heartbeat starts before it and can find the drain flag first:
-// then the agent is already Cordoned, and it must not take jobs. Starting
-// the consumers anyway left them running while cordoned, and the undrain
-// started a second set over them, whose cancel replaced the first's; the
-// next drain then waited for the first set forever (#876).
+// Ready, and waits up to consumerFirstWait for the first create of each.
+// The consumers deliver only the jobs sent after they exist, so they must
+// exist before the first heartbeat shows the agent Ready (#1560). The wait
+// is after lifecycleMu is released, so a slow NATS does not hold State.
+// A drain flag that the agent finds first makes it Cordoned: then it must
+// not take jobs. Starting the consumers anyway left them running while
+// cordoned, and the undrain started a second set over them, whose cancel
+// replaced the first's; the next drain then waited for the first set
+// forever (#876).
 func (a *Agent) startConsumers() {
+	first := a.startConsumersOnce()
+	if first == nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		first.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(consumerFirstWait):
+		a.logger.Warn(
+			"job consumers not created before the first heartbeat",
+			slog.Duration("waited", consumerFirstWait),
+		)
+	}
+}
+
+// startConsumersOnce is the locked part of startConsumers. It returns the
+// wait group of the first creates, or nil when it starts no consumer.
+func (a *Agent) startConsumersOnce() *sync.WaitGroup {
 	a.lifecycleMu.Lock()
 	defer a.lifecycleMu.Unlock()
 
@@ -301,9 +341,11 @@ func (a *Agent) startConsumers() {
 			slog.String("state", string(a.state)),
 		)
 
-		return
+		return nil
 	}
 	a.startConsumersLocked()
+
+	return a.consumerFirstWg
 }
 
 // startConsumersLocked is startConsumers for a caller that already holds
@@ -317,6 +359,7 @@ func (a *Agent) startConsumersLocked() {
 	}
 	a.consumerCtx, a.consumerCancel = context.WithCancel(a.ctx)
 	a.consumerSetWg = &sync.WaitGroup{}
+	a.consumerFirstWg = &sync.WaitGroup{}
 	a.consumerGen++
 	a.consumeJobs(a.consumerCtx, a.machineID, types.JobTypeQuery)
 	a.consumeJobs(a.consumerCtx, a.machineID, types.JobTypeModify)

@@ -1431,3 +1431,14 @@ func SetPendingReportInterval(
 func ResetPendingReportInterval() {
 	pendingReportInterval = 5 * time.Second
 }
+
+// SetConsumerFirstWait sets how long Start waits for the first create of
+// each job consumer, and returns a func that restores it.
+func SetConsumerFirstWait(
+	d time.Duration,
+) func() {
+	prev := consumerFirstWait
+	consumerFirstWait = d
+
+	return func() { consumerFirstWait = prev }
+}
