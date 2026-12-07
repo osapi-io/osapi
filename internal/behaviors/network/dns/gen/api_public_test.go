@@ -652,6 +652,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent an interface name that is the name of a routes file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0-routes",
+				Body:   `{"interface_name":"osapi0-routes","servers":["9.9.9.9"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a rescue delay that is not a duration, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,

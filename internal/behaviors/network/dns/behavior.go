@@ -208,6 +208,11 @@ var Behavior = behavior.Register(behavior.Define(
 				InterfaceName: "osapi0;reboot",
 				Servers:       []string{"9.9.9.9"},
 			}, "interface_name").
+		Fails("An interface name that is the name of a routes file",
+			UpdateInput{
+				InterfaceName: "osapi0-routes",
+				Servers:       []string{"9.9.9.9"},
+			}, "(rule interface_name)").
 		Fails("A rescue delay that is not a duration",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "soon"},
 			"rescue_after").

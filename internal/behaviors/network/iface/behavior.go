@@ -131,6 +131,8 @@ func refuse(
 		{"An MTU above 9000", Config{MTU: 9001}, "mtu"},
 		{"A MAC address netplan does not take", Config{MACAddress: "0000.5e00.5301"}, "mac_address"},
 		{"A name that is not an interface name", Config{Name: "eth0;reboot"}, "name"},
+		{"A name that is the name of a DNS file", Config{Name: "dns-osapi0"}, "(rule interface_name)"},
+		{"A name that is the name of a routes file", Config{Name: "osapi0-routes"}, "(rule interface_name)"},
 		{"A type osapi does not know", Config{Type: "vlan"}, "type"},
 	} {
 		if r.in.Name == "" {

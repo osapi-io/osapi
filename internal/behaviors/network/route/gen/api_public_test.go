@@ -654,6 +654,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is the name of a DNS file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/dns-osapi0/route",
+				Body:   `{"name":"dns-osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a rescue delay that is not a duration, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1002,6 +1012,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/eth0%3Breboot/route",
 				Body:   `{"name":"eth0;reboot","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is the name of a DNS file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/dns-osapi0/route",
+				Body:   `{"name":"dns-osapi0","destination":"198.51.100.0/24","via":"192.0.2.1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
