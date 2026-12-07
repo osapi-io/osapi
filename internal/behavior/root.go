@@ -214,7 +214,9 @@ func (c *RootCall) apply(
 
 // Reads declares the paths that the root program reads as input. The agent
 // must not write them, because a path that it writes lets it choose what
-// root does.
+// root does. A path under /etc needs its SELinux type in the etcLabels of
+// internal/securitypolicy, or go generate fails: the SELinux module of osapi
+// lets systemd bind it into the unit of the call.
 func (c *RootCall) Reads(
 	paths ...string,
 ) *RootCall {

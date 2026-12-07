@@ -26,6 +26,7 @@ import (
 
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
@@ -42,6 +43,7 @@ type Providers struct {
 	Files   file.Provider
 	Units   service.Provider
 	Sysctls sysctl.Provider
+	Exec    host.Exec
 }
 
 // NewLinux is the provider with p, fs and the clock now.
@@ -52,7 +54,7 @@ func NewLinux(
 ) Provider {
 	return &linux{
 		groups: p.Groups, users: p.Users, dirs: p.Dirs, files: p.Files, units: p.Units,
-		sysctls: p.Sysctls, fs: fs, now: now,
+		sysctls: p.Sysctls, exec: p.Exec, fs: fs, now: now,
 	}
 }
 
@@ -92,3 +94,18 @@ func NATSConfigBody(
 ) string {
 	return string(natsConfig(url).body)
 }
+
+// SetPolicyText sets the SELinux module of osapi, and returns a function
+// that puts it back.
+func SetPolicyText(
+	fn func() (string, error),
+) func() {
+	old := policyText
+	policyText = fn
+
+	return func() { policyText = old }
+}
+
+// StageDir is where the install puts the new SELinux module while semodule
+// loads it, for a test.
+var StageDir = stageDir

@@ -1,0 +1,128 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package securitypolicy_test
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/securitypolicy"
+)
+
+type HostPublicTestSuite struct {
+	suite.Suite
+}
+
+func TestHostPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(HostPublicTestSuite))
+}
+
+// host is a file system with files.
+func (s *HostPublicTestSuite) host(
+	files map[string]string,
+) avfs.VFS {
+	fs := memfs.New()
+	for path, body := range files {
+		s.Require().NoError(fs.MkdirAll(filepath.Dir(path), 0o755))
+		s.Require().NoError(avfs.WriteFile(fs, path, []byte(body), 0o644))
+	}
+
+	return fs
+}
+
+func (s *HostPublicTestSuite) TestMode() {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{name: "no selinuxfs", want: securitypolicy.Absent},
+		{
+			name:  "selinuxfs that enforces",
+			files: map[string]string{"/sys/fs/selinux/enforce": "1"},
+			want:  securitypolicy.Enforcing,
+		},
+		{
+			name:  "selinuxfs that does not enforce",
+			files: map[string]string{"/sys/fs/selinux/enforce": "0"},
+			want:  securitypolicy.Permissive,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, securitypolicy.Mode(s.host(tc.files)))
+		})
+	}
+}
+
+func (s *HostPublicTestSuite) TestLoaded() {
+	tests := []struct {
+		name    string
+		files   map[string]string
+		want    bool
+		wantErr string
+	}{
+		{
+			name: "the module in the store of the policy that the config names",
+			files: map[string]string{
+				"/etc/selinux/config":                               "SELINUX=enforcing\n  SELINUXTYPE=mls  \n",
+				"/var/lib/selinux/mls/active/modules/400/osapi/cil": "x",
+			},
+			want: true,
+		},
+		{
+			name: "a config with no type is the targeted policy",
+			files: map[string]string{
+				"/etc/selinux/config": "SELINUX=enforcing\n",
+				"/var/lib/selinux/targeted/active/modules/400/osapi/cil": "x",
+			},
+			want: true,
+		},
+		{
+			name: "the module in the store of a different policy",
+			files: map[string]string{
+				"/etc/selinux/config":                               "SELINUXTYPE=targeted\n",
+				"/var/lib/selinux/mls/active/modules/400/osapi/cil": "x",
+			},
+		},
+		{
+			name:    "no config",
+			wantErr: "read /etc/selinux/config",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := securitypolicy.Loaded(s.host(tc.files))
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
+}

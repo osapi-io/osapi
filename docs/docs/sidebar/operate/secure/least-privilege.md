@@ -194,6 +194,44 @@ link. It sets the owner and the mode on the open file, not on the path. It
 refuses a mode with the set-user-ID, set-group-ID or sticky bit, and a file with
 more than one link.
 
+### The SELinux module of osapi
+
+The unit of a call sees only some files of `/etc`. systemd makes an empty `/etc`
+in the unit, and binds each file that the call can read into it. Thus systemd
+must make a file or a directory in the empty `/etc` for each bind. The default
+policy of Fedora and openSUSE does not let systemd make a file of each type,
+such as `net_conf_t` for `/etc/hosts` and `ld_so_cache_t` for
+`/etc/ld.so.cache`. The policy does not log these refusals. The unit does not
+start, and the journal has `Failed to create destination mount point node`.
+
+`osapi install` loads the SELinux module of osapi with the agent, on a host
+where SELinux is enabled. It writes the module to
+`/var/lib/osapi/privileged/osapi.cil` and loads it with `semodule -i`. It loads
+the module when that file differs from the module of the binary, or when the
+store of the policy does not have it. It writes the file only after `semodule`
+loaded the module, so the next install tries a failed load again.
+`osapi uninstall` removes it with `semodule -r osapi`. The default policy of the
+host stays on, and the agent keeps its domain, `unconfined_service_t`. The
+module has two sets of rules:
+
+- **The mount points.** systemd, in `init_t`, can make and mount on the files
+  and the directories of `/etc` that a unit binds, for each type of each path.
+- **The domain transitions.** A program such as `dnf` or `chronyc` changes its
+  domain when it starts. `NoNewPrivileges=yes` stops that change unless the
+  policy allows it with `nnp_transition`. The module allows it for each program
+  that a behavior runs, from the domain that runs the program.
+
+osapi writes the module from the behaviors. A behavior that reads a new path of
+`/etc` changes the module in the same release. A path that has no type in osapi
+stops the build. After you upgrade osapi, run `osapi install` again to load the
+new module.
+
+`osapi agent policy get` prints the module that install loads.
+`osapi agent policy status` tells whether SELinux enforces on the host and
+whether the module is loaded. To read a refusal, run
+`ausearch -m AVC -ts recent` as root. A refusal that the policy does not log
+shows only in the journal of the unit.
+
 ## Enable a behavior
 
 The broker runs the work of a behavior only when the behavior is in the enabled

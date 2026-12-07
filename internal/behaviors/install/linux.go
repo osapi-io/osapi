@@ -84,6 +84,7 @@ type linux struct {
 	files   file.Provider
 	units   service.Provider
 	sysctls sysctl.Provider
+	exec    host.Exec
 	fs      avfs.VFS
 	now     func() time.Time
 }
@@ -99,6 +100,7 @@ func newLinux(
 		files:   host.Require[file.Provider](h, file.Behavior),
 		units:   host.Require[service.Provider](h, service.Behavior),
 		sysctls: host.Require[sysctl.Provider](h, sysctl.Behavior),
+		exec:    h.Exec,
 		fs:      h.FS,
 		now:     h.Time,
 	}, nil
@@ -400,6 +402,9 @@ func (r *run) agent(
 		return err
 	}
 	if err := r.ping(ctx); err != nil {
+		return err
+	}
+	if err := r.selinux(ctx); err != nil {
 		return err
 	}
 	cfg := agentConfig(in.Join.Reveal(), in.Labels)

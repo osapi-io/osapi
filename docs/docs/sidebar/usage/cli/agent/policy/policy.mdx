@@ -1,0 +1,16 @@
+# Policy
+
+Show the SELinux module of osapi, and whether this host loads it.
+
+The root broker runs each declared call in a transient unit that sees only some
+files of /etc. On a host where SELinux enforces, systemd needs the module of
+osapi to make those files in the unit. osapi install loads the module with the
+agent, and osapi uninstall removes it. osapi writes the module from its
+behaviors. Thus a behavior that reads a new path of /etc changes the module in
+the same release.
+[The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi)
+tells more.
+
+import DocCardList from '@theme/DocCardList';
+
+<DocCardList />
