@@ -129,6 +129,28 @@ func (s *JobsPublicTestSuite) TestNew() {
 
 func (s *JobsPublicTestSuite) TestGetJobStatus() {
 	now := time.Now().Format(time.RFC3339)
+	// responsesOf sets up job-p with no status events and the responses of
+	// agent1 at their keys, which KVKeys lists in the order of keys.
+	responsesOf := func(keys []string, values map[string]string) {
+		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return([]byte(
+			`{"id":"job-p","operation":{"type":"behavior.interface.create"},"created":"2024-01-01T00:00:00Z"}`,
+		))
+		s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", "jobs.job-p").Return(entry, nil)
+		s.mockNATSClient.EXPECT().
+			KVKeys(gomock.Any(), "jobs", "status.job-p.>").
+			Return([]string{}, nil)
+		s.mockNATSClient.EXPECT().
+			KVKeys(gomock.Any(), "jobs", "responses.job-p.>").
+			Return(keys, nil)
+		for _, key := range keys {
+			resp := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+			resp.EXPECT().Value().Return([]byte(values[key]))
+			s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", key).Return(resp, nil)
+		}
+	}
+	const pendingResp = `{"status":"pending","error":"pending: the rescue rolls it back",` +
+		`"steps":[{"behavior":"netplan","method":"update","changed":true,"duration_ms":4}]}`
 
 	tests := []struct {
 		name           string
@@ -981,6 +1003,120 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				s.NotNil(qj.Changed, "broadcast Changed should be set")
 				s.True(*qj.Changed, "broadcast Changed should be true when any host changed")
 			},
+		},
+		{
+			name:  "a confirmed pending change keeps its steps and has the confirm",
+			jobID: "job-p",
+			setupMocks: func() {
+				// The keys are not in the order of time: the final one is
+				// the later time.
+				responsesOf(
+					[]string{"responses.job-p.agent1.200", "responses.job-p.agent1.100"},
+					map[string]string{
+						"responses.job-p.agent1.100": pendingResp,
+						"responses.job-p.agent1.200": `{"status":"completed","changed":true}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				r := qj.Responses["agent1"]
+				s.Equal(types.AgentJobStatusCompleted, r.Status)
+				s.Equal(
+					"(netplan update (changed), pending confirm (changed))",
+					types.FormatSteps(r.Steps),
+				)
+			},
+		},
+		{
+			name:  "a confirmed repeat of a pending change has an unchanged confirm",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": `{"status":"pending","changed":false,` +
+							`"error":"pending: the rescue rolls it back"}`,
+						"responses.job-p.agent1.200": `{"status":"completed","changed":false}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				r := qj.Responses["agent1"]
+				s.Equal(types.AgentJobStatusCompleted, r.Status)
+				s.Equal("pending confirm", types.FormatSteps(r.Steps))
+			},
+		},
+		{
+			name:  "a pending change that the rescue rolled back has the rollback",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": pendingResp,
+						"responses.job-p.agent1.200": `{"status":"failed","error_code":"rolled_back",` +
+							`"error":"rolled back within 30s"}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				r := qj.Responses["agent1"]
+				s.Equal(types.AgentJobStatusFailed, r.Status)
+				s.Len(r.Steps, 2)
+				s.Equal("rollback", r.Steps[1].Method)
+				s.Equal("rolled back within 30s", r.Steps[1].Error)
+			},
+		},
+		{
+			name:  "a change that is still pending has the steps of its last answer",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": pendingResp,
+						"responses.job-p.agent1.200": pendingResp,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				r := qj.Responses["agent1"]
+				s.Equal(types.AgentJobStatusPending, r.Status)
+				s.Equal("netplan update (changed)", types.FormatSteps(r.Steps))
+			},
+		},
+		{
+			name:  "a failed response after a pending one keeps its own steps",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": pendingResp,
+						"responses.job-p.agent1.200": `{"status":"failed","error":"boom",` +
+							`"steps":[{"behavior":"dns","method":"update","error":"boom","duration_ms":1}]}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Equal("dns update (failed)", types.FormatSteps(qj.Responses["agent1"].Steps))
+			},
+		},
+		{
+			name:  "a response key with no time is read",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1"},
+					map[string]string{"responses.job-p.agent1": `{"status":"completed"}`},
+				)
+			},
+			responseCount: 1,
 		},
 	}
 

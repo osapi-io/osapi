@@ -77,13 +77,15 @@ pending change:
    stops the unit, the record of the file becomes managed, and the job gets its
    final result, `ok`. The agent keeps the snapshot until the records are
    settled and the result is written, so a confirm that fails or comes again
-   finishes.
+   finishes. The chain of the job keeps the calls of the change and ends with
+   `pending confirm (changed)`.
 5. If no confirm comes before the rescue time, the unit runs
    `osapi agent rescue --wait --job <job>`. It puts each file back and runs
    `netplan apply --state` with the config that the change tried. Thus netplan
    also deletes an interface that the change added. When the agent reaches the
    controller again, the job fails with `rolled back`, and the record keeps the
-   version that osapi managed before. Nothing applies the change again.
+   version that osapi managed before. The chain of the job ends with
+   `pending rollback (failed)`. Nothing applies the change again.
 
 The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
 `--rescue-after` on a write sets the time for that change, from 15s to 10m.
