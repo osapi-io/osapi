@@ -33,10 +33,10 @@ Reboot or shut down the host. `osapi dsl behavior get --name power` and
 
 ### Methods (2)
 
-| NAME                         | VERB  | HTTP | ROUTE                                         | PERMISSION  | ADMIN ONLY | DESCRIPTION        |
-| ---------------------------- | ----- | ---- | --------------------------------------------- | ----------- | ---------- | ------------------ |
-| [reboot](#method-reboot)     | write | POST | /api/node/&#123;hostname&#125;/power/reboot   | power:write | yes        | Reboot the host    |
-| [shutdown](#method-shutdown) | write | POST | /api/node/&#123;hostname&#125;/power/shutdown | power:write | yes        | Shut the host down |
+| NAME                         | VERB  | HTTP | ROUTE                                         | PERMISSION    | ADMIN ONLY | DESCRIPTION        |
+| ---------------------------- | ----- | ---- | --------------------------------------------- | ------------- | ---------- | ------------------ |
+| [reboot](#method-reboot)     | write | POST | /api/node/&#123;hostname&#125;/power/reboot   | power:execute | yes        | Reboot the host    |
+| [shutdown](#method-shutdown) | write | POST | /api/node/&#123;hostname&#125;/power/shutdown | power:execute | yes        | Shut the host down |
 
 ### Types (2)
 

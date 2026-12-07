@@ -159,7 +159,7 @@ func Get(
 			row.HTTPMethod, row.Route, row.Permission = m.HTTPMethod(), b.Path(
 				m,
 			), string(b.Permission(
-				m.Verb,
+				m.PermissionVerb(),
 			))
 		}
 		if b.CLI {

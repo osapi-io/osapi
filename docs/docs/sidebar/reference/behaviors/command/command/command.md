@@ -33,10 +33,10 @@ Run a command on target hosts. `osapi dsl behavior get --name command` and
 
 ### Methods (2)
 
-| NAME                   | VERB  | HTTP | ROUTE                                        | PERMISSION    | ADMIN ONLY | DESCRIPTION                           |
-| ---------------------- | ----- | ---- | -------------------------------------------- | ------------- | ---------- | ------------------------------------- |
-| [exec](#method-exec)   | write | POST | /api/node/&#123;hostname&#125;/command/exec  | command:write | yes        | Run a program with its arguments      |
-| [shell](#method-shell) | write | POST | /api/node/&#123;hostname&#125;/command/shell | command:write | yes        | Run a command line through /bin/sh -c |
+| NAME                   | VERB  | HTTP | ROUTE                                        | PERMISSION      | ADMIN ONLY | DESCRIPTION                           |
+| ---------------------- | ----- | ---- | -------------------------------------------- | --------------- | ---------- | ------------------------------------- |
+| [exec](#method-exec)   | write | POST | /api/node/&#123;hostname&#125;/command/exec  | command:execute | yes        | Run a program with its arguments      |
+| [shell](#method-shell) | write | POST | /api/node/&#123;hostname&#125;/command/shell | command:shell   | yes        | Run a command line through /bin/sh -c |
 
 ### Types (2)
 
