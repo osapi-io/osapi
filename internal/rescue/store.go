@@ -190,7 +190,7 @@ func (s *Store) Now() time.Time {
 }
 
 // TemplateUnit is the systemd template of the rescue of a job, which
-// osapi agent service install writes: its instance is the job. The unit
+// osapi install writes: its instance is the job. The unit
 // runs osapi agent rescue --wait --job <job>, so the command that root runs
 // is in a file that the agent cannot change.
 const TemplateUnit = "osapi-rescue@"
@@ -1293,7 +1293,7 @@ func withOutput(
 }
 
 // CheckTemplate is the systemd template of the check of a new config, which
-// osapi agent service install writes: its instance is the job. The unit runs
+// osapi install writes: its instance is the job. The unit runs
 // osapi agent rescue --check --job %i as root, because the config files are
 // root's and the agent cannot read them or make a tree in /run.
 const CheckTemplate = "osapi-netplan-check@"

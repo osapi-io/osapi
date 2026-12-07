@@ -5,11 +5,10 @@ sidebar_position: 2
 # Components
 
 osapi is one binary that runs three processes. The processes can be on one host
-or on many hosts. `osapi start` runs the three processes in one process. Use it
-on a single host, for a test. `osapi nats start`, `osapi controller start` and
-`osapi agent start` run each process alone. On a real host, each process is a
-service with its own user, which `osapi nats service install`,
-`osapi controller service install` and `osapi agent service install` make.
+or on many hosts. `osapi nats start`, `osapi controller start` and
+`osapi agent start` run each process. On a real host, each process is a service
+with its own user, which `osapi install` makes. `osapi install` installs the
+three on one Linux host, and `osapi install --agent` installs only the agent.
 
 ## NATS server
 

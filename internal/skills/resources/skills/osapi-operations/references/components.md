@@ -6,24 +6,23 @@
 | Controller  | `osapi controller start` | 8080 (`controller.api.port`) |
 | Agent       | `osapi agent start`      | no API port                  |
 
-`osapi start` runs all three in one process, as the user that starts it, for a
-test only. On a real host each component is a service with its own system user
-and its own config. Install them as root, in this order, on the host of NATS and
-the controller:
+On a real host each component is a service with its own system user and its own
+config. One command installs them as root, and the agent of the host joins its
+controller with a join token of one use:
 
 ```sh
-sudo osapi nats service install --json         # osapi-nats, /etc/osapi/nats.yaml
-sudo osapi controller service install --json   # osapi-controller, /etc/osapi/controller.yaml
-sudo osapi controller service uninstall --purge --json
-sudo osapi nats service uninstall --purge --json
+sudo osapi install --json              # osapi-nats, osapi-controller and osapi-agent
+sudo osapi install --dry-run --json    # each step that it would change
+sudo osapi uninstall --purge --json    # also the configs and the state
 ```
 
-`ready: false` means the component made no certificate in a minute: read its log
-(`journalctl -u osapi-nats` or `journalctl -u osapi-controller`). The controller
-install copies the NATS credentials that it uses from
-`/var/lib/osapi/nats/pki/nats-auth` into `/var/lib/osapi/controller/nats-auth`.
-Run it again after the operator of NATS changes. Then install each agent with a
-join string ([join.md](join.md)).
+The install writes a config only when the host does not have it, so a second run
+keeps an edit. It restarts a component only when its unit, its config or the
+binary changed; `--restart` restarts each one. When NATS makes no certificate in
+a minute, the install fails: read its log (`journalctl -u osapi-nats`). The
+install copies the NATS credentials that the controller uses from
+`/var/lib/osapi/nats/pki/nats-auth` into `/var/lib/osapi/controller/nats-auth`
+at each run. Install each other agent with a join string ([join.md](join.md)).
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

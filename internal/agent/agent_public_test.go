@@ -420,8 +420,8 @@ func (s *AgentPublicTestSuite) TestStart() {
 		{
 			name: "starts when preflight passes",
 			setupFunc: func() *agent.Agent {
-				// The agent runs as a different user, as osapi start runs
-				// it: each finding is a warning.
+				// The agent runs as a different user, as osapi agent start
+				// in a test runs it: each finding is a warning.
 				mockExecMgr := execmocks.NewMockManager(s.mockCtrl)
 				agent.SetPreflightHost(s.T().TempDir()+"/status",
 					func() (*user.User, error) { return &user.User{Username: "dev"}, nil },

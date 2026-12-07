@@ -57,8 +57,8 @@ func newCLI(
 
 // containers are the containers of the host. The agent is in no group that
 // reaches docker's socket, so it reads them as root through the read step
-// containers. A host with no escalator, such as osapi start as a person's
-// user, reads them through gohai itself. A host whose docker does not
+// containers. A host with no escalator, such as osapi agent start as a
+// person's user, reads them through gohai itself. A host whose docker does not
 // answer has no containers to read, which is skipped, not failed.
 func (c *cli) containers(
 	ctx context.Context,

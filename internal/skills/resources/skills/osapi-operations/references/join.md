@@ -11,14 +11,14 @@ osapi controller join token revoke --id <id>
 
 On the host, as root, one command makes the agent's user, writes the config with
 the join string, installs the agent and its root broker as services that start
-at boot under systemd, starts them, and waits up to a minute for the join.
-`--privileged` names the behaviors that may run work as root through the broker.
-The agent itself never runs as root:
+at boot under systemd, and starts them. `--privileged` names the behaviors that
+may run work as root through the broker. The agent itself never runs as root:
 
 ```sh
-sudo osapi agent service install --join '<join string>' --labels group=web --privileged sysctl,service --json
-sudo osapi agent service uninstall --json           # stop and remove the services
-sudo osapi agent service uninstall --purge --json   # also the config and the keys
+sudo osapi install --agent --join '<join string>' --labels group=web --privileged sysctl,service --json
+sudo osapi install --agent --dry-run --json   # each step that it would change
+sudo osapi uninstall --json                   # stop and remove the services
+sudo osapi uninstall --purge --json           # also the config and the keys
 ```
 
 Change the behaviors that the broker serves later, on the host, as root:
@@ -29,10 +29,10 @@ sudo osapi agent privileged enable --name docker --json
 sudo osapi agent privileged disable --name docker --json
 ```
 
-`joined: false` means the host did not join in a minute: read the service's log
-(`journalctl -u osapi-agent`). After the join, the host keeps its keys and its
-NATS user in `agent.pki.key_dir`, and each start reads them: the join string is
-used one time.
+When the host is not in `osapi client agent list` after a minute, read the log
+of the service (`journalctl -u osapi-agent`). After the join, the host keeps its
+keys and its NATS user in `agent.pki.key_dir`, and each start reads them: the
+join string is used one time.
 
 A host with no join string asks to be admitted, and waits as `pending`:
 

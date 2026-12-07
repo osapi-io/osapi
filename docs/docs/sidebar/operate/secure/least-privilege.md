@@ -206,15 +206,15 @@ sudo osapi agent privileged disable --name hostname
 sudo osapi agent privileged list
 ```
 
-`osapi agent service install --privileged sysctl,hostname` writes the list when
-it installs the agent. Enable each behavior that a caller uses, not the internal
-behaviors that it uses. A behavior gets the read steps of each behavior that it
-uses, and the calls and the write steps that it names from it. For example,
-`dns` gets the `apply` and `generate` calls of `netplan`, so enabling `dns` is
-enough. `osapi agent privileged list` shows the enabled behaviors and the
-behaviors that they reach. The broker reads the list at each request, so a
-change has an effect at once. When a behavior reads through a group, enabling it
-adds the group to the agent's unit, and the command restarts the agent.
+`osapi install --privileged sysctl,hostname` writes the list when it installs
+the agent. Enable each behavior that a caller uses, not the internal behaviors
+that it uses. A behavior gets the read steps of each behavior that it uses, and
+the calls and the write steps that it names from it. For example, `dns` gets the
+`apply` and `generate` calls of `netplan`, so enabling `dns` is enough.
+`osapi agent privileged list` shows the enabled behaviors and the behaviors that
+they reach. The broker reads the list at each request, so a change has an effect
+at once. When a behavior reads through a group, enabling it adds the group to
+the agent's unit, and the command restarts the agent.
 
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
@@ -233,9 +233,9 @@ a path that `file` deployed, from its own record. For each other path, such as
 
 ## The agent's unit
 
-`osapi agent service install` makes the `osapi` user, writes this unit, and
-writes the units of the broker. These are the lines of the `[Service]` section
-of `/etc/systemd/system/osapi-agent.service`:
+`osapi install` makes the `osapi` user, writes this unit, and writes the units
+of the broker. These are the lines of the `[Service]` section of
+`/etc/systemd/system/osapi-agent.service`:
 
 ```ini
 User=osapi
@@ -279,13 +279,14 @@ The NATS server and the controller need no root. Each runs as its own system
 user, with the same sandbox as the agent, and writes only its own state. Thus a
 bug in one of them cannot read the keys of the others.
 
-| Component  | Install                            | User               | Config                       | State                       |
-| ---------- | ---------------------------------- | ------------------ | ---------------------------- | --------------------------- |
-| NATS       | `osapi nats service install`       | `osapi-nats`       | `/etc/osapi/nats.yaml`       | `/var/lib/osapi/nats`       |
-| Controller | `osapi controller service install` | `osapi-controller` | `/etc/osapi/controller.yaml` | `/var/lib/osapi/controller` |
+| Component  | User               | Config                       | State                       |
+| ---------- | ------------------ | ---------------------------- | --------------------------- |
+| NATS       | `osapi-nats`       | `/etc/osapi/nats.yaml`       | `/var/lib/osapi/nats`       |
+| Controller | `osapi-controller` | `/etc/osapi/controller.yaml` | `/var/lib/osapi/controller` |
 
-Install NATS first. Each install makes the user and its group, and the group
-`osapi-admin`. It writes the config, which the user owns with mode 0600, and
+`osapi install` installs NATS first, then the controller. For each component it
+makes the user and its group, and the group `osapi-admin`. It writes the config,
+which the user owns with mode 0600, only when the host does not have it. It
 makes the state directory through descriptors. It refuses a link in the place of
 a directory. The unit has each line of the agent's unit, with its own user and
 `StateDirectory=osapi/nats` or `StateDirectory=osapi/controller`.
@@ -304,11 +305,11 @@ The controller cannot read the directory of NATS. Two things cross the two
 users:
 
 - **The credentials.** In operator mode, NATS makes the credentials of each role
-  at its first start. `osapi controller service install`, as root, copies the
+  at its first start. `osapi install` waits for them, then, as root, copies the
   files that the controller uses into `/var/lib/osapi/controller/nats-auth`, and
-  its config names them. The keys of the operator and of the account, and
-  `setup.creds`, stay with NATS. Run the install again after the operator
-  changes.
+  the config of the controller names them. The keys of the operator and of the
+  account, and `setup.creds`, stay with NATS. Run the install again after the
+  operator changes.
 - **The certificate.** The controller rotates the certificate of NATS
   ([2. NATS](../nats.md#osapis-nats)). Thus its unit has
   `SupplementaryGroups=osapi-nats` and
@@ -333,7 +334,7 @@ example, `osapi client node user sshkey list` reads the keys of each user in
 ## Pending changes and the rescue
 
 The rescue of a pending change runs as root from the unit
-`osapi-rescue@<job>.service`. `osapi agent service install` writes the template
+`osapi-rescue@<job>.service`. `osapi install` writes the template
 `/etc/systemd/system/osapi-rescue@.service`, which holds the command
 `osapi agent rescue --wait --job %i`, and the boot unit `osapi-rescue-boot`,
 which rolls back each pending change at boot. Root owns the templates. The agent
@@ -348,9 +349,9 @@ systemctl start osapi-netplan-check@<job>.service
 
 A job ID is a lowercase UUID, and the broker matches it exactly, so a call names
 one unit of the two templates and no other unit. dns, interface and route name
-the three calls with `UsesCalls`. On a host where `osapi agent service install`
-did not run, the templates do not exist, and a netplan change fails before it
-changes anything.
+the three calls with `UsesCalls`. On a host where `osapi install` did not run,
+the templates do not exist, and a netplan change fails before it changes
+anything.
 
 The rescue unit is `Type=notify`: it tells systemd that it is ready after it
 loaded the job, so `systemctl start` returns only for a rescue that waits, and a
@@ -433,8 +434,8 @@ These checks give a warning, and the agent starts:
   needs root fails until it answers. Restart the agent after an upgrade.
 - The agent is in a group that no enabled behavior declares.
 
-When the process does not run as the agent's user, as in `osapi start` on a
-workstation, each check gives only a warning.
+When the process does not run as the agent's user, as in `osapi agent start` in
+a test, each check gives only a warning.
 
 ## Ping
 
@@ -445,15 +446,16 @@ itself, on an ICMP datagram socket, as `osapi`. It runs no `ping` program. Thus
 Linux gives an ICMP datagram socket only to a group in
 `net.ipv4.ping_group_range`. The `50-default.conf` file of systemd sets it to
 `0 2147483647`, which is each group, on Debian, Fedora and openSUSE. Ubuntu
-keeps the kernel default, `1 0`, which is no group. Thus
-`osapi agent service install` checks the range. When the range does not hold the
-group of `osapi`, it writes `/etc/sysctl.d/60-osapi-ping.conf` with the smallest
-range that holds the range and the group, and applies it. It never makes a range
-smaller. `osapi agent service uninstall` removes the file and puts back the
-range from before with `sysctl -w`. It applies no other file of sysctl, so a
-value that the host set only at run time stays. When the kernel refuses the
-socket, the ping fails, and its error names `net.ipv4.ping_group_range`. osapi
-does not use root for a ping.
+keeps the kernel default, `1 0`, which is no group. Thus `osapi install` checks
+the range. When the range does not hold the group of `osapi`, it calls
+`sysctl create`, which writes
+`/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf` with the smallest range
+that holds the range and the group, and applies it. It never makes a range
+smaller. `osapi uninstall` calls `sysctl delete`, which removes the file and
+runs `sysctl --system`. Thus the range becomes the value of the other files of
+sysctl, not a value that the host set only at run time. When the kernel refuses
+the socket, the ping fails, and its error names `net.ipv4.ping_group_range`.
+osapi does not use root for a ping.
 
 ## What this page does not cover
 
