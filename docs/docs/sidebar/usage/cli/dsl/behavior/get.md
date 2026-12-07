@@ -40,7 +40,7 @@ $ osapi dsl behavior get --name sysctl
   [38;2;10;143;176mAPI:[0m              yes
   [38;2;10;143;176mCLI:[0m              yes
   [38;2;10;143;176mNext:[0m             no
-  [38;2;10;143;176mPlatforms:[0m        debian
+  [38;2;10;143;176mPlatforms:[0m        linux
   [38;2;10;143;176mRoot:[0m             none
   [38;2;10;143;176mPrivileged:[0m       write, remove, apply, reload
   [38;2;10;143;176mRoot equivalent:[0m  yes
@@ -83,7 +83,7 @@ With `--json`, the command prints:
   "api": true,
   "cli": true,
   "next": false,
-  "platforms": ["debian"],
+  "platforms": ["linux"],
   "root": null,
   "privileged": ["write", "remove", "apply", "reload"],
   "root_equivalent": true,

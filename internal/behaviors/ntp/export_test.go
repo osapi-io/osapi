@@ -46,4 +46,5 @@ func Confdir(
 const (
 	ChronyConf   = chronyConf
 	ConfdirLines = confdirLines
+	ConfDir      = confDir
 )

@@ -23,7 +23,7 @@ package motd
 import "context"
 
 // Provider is what each platform implements. A platform's implementation is
-// <platform>.go, such as debian.go, declared in the definition with
+// <platform>.go, such as linux.go, declared in the definition with
 // behavior.Platform; on a platform without one, the methods report skipped.
 // mocks/ generates its double for the methods' tests.
 type Provider interface {

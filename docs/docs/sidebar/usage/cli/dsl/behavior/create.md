@@ -47,7 +47,7 @@ $ osapi dsl behavior create --name motd --description "The message shown at logi
   [38;2;176;48;176mPATH[0m
   internal/behaviors/motd/behavior.go
   internal/behaviors/motd/behavior_public_test.go
-  internal/behaviors/motd/debian.go
+  internal/behaviors/motd/linux.go
   internal/behaviors/motd/methods.go
   internal/behaviors/motd/provider.go
   internal/behaviors/all/all.go
@@ -74,7 +74,7 @@ With `--json`, the command prints:
       "path": "internal/behaviors/motd/behavior_public_test.go"
     },
     {
-      "path": "internal/behaviors/motd/debian.go"
+      "path": "internal/behaviors/motd/linux.go"
     },
     {
       "path": "internal/behaviors/motd/methods.go"

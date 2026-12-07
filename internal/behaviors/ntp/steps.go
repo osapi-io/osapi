@@ -23,7 +23,9 @@ package ntp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -44,7 +46,7 @@ const confdirLines = "# osapi: read the servers of osapi in " + confDir + ".\n" 
 
 // StepResult is the output of the confdir step.
 type StepResult struct {
-	// Changed is true when the step added the line.
+	// Changed is true when the step added the line or made confDir.
 	Changed bool `json:"changed"`
 }
 
@@ -54,15 +56,20 @@ type StepResult struct {
 func confdirStep() *behavior.PrivilegedStep {
 	return behavior.Privileged("confdir", ConfdirStep).
 		Describe("Add the line confdir "+confDir+" to "+chronyConf+
-			", so chrony reads the servers of osapi").
-		Writes(chronyConf).
+			", and make "+confDir+", so chrony reads the servers of osapi").
+		Writes(chronyConf, confDir).
 		// CAP_CHOWN keeps an owner of the config that is not root.
 		// CAP_DAC_OVERRIDE writes a config that root does not own.
 		Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE")
 }
 
-// ConfdirStep adds confdirLines to the end of chronyConf, as root, when no
-// confdir line of it names confDir. It writes a new file and renames it
+// ConfdirStep makes confDir when the host does not have it, and adds
+// confdirLines to the end of chronyConf when chronyConf is there and no
+// confdir line of it names confDir. It runs as root. The unit of a write
+// opens only the directories that it writes, and a directory that is not
+// there is not opened, so the agent cannot make confDir under /etc in the
+// unit of the write of the servers. The step can, because it writes in /etc.
+// It writes a new file and renames it
 // over the config, so chrony never reads half a file, and the new file
 // keeps the mode, the owner and the SELinux label of the config. osapi does
 // not record the config: it owns only the file of the servers. Thus a
@@ -72,18 +79,28 @@ func ConfdirStep(
 	h host.Host,
 	_ struct{},
 ) (StepResult, error) {
-	data, err := h.FS.ReadFile(chronyConf)
-	if err != nil {
-		return StepResult{}, fmt.Errorf("read %s: %w", chronyConf, err)
+	made := false
+	if _, err := h.FS.Stat(confDir); errors.Is(err, fs.ErrNotExist) {
+		if err := h.FS.MkdirAll(confDir, 0o755); err != nil {
+			return StepResult{}, fmt.Errorf("make %s: %w", confDir, err)
+		}
+		made = true
 	}
-	if readsConfDir(data) {
-		return StepResult{}, nil
+	data, err := h.FS.ReadFile(chronyConf)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// The config is under /usr, which osapi does not change.
+		return StepResult{Changed: made}, nil
+	case err != nil:
+		return StepResult{}, fmt.Errorf("read %s: %w", chronyConf, err)
+	case readsConfDir(data):
+		return StepResult{Changed: made}, nil
 	}
 	content := bytes.Clone(data)
 	if len(content) > 0 && content[len(content)-1] != '\n' {
 		content = append(content, '\n')
 	}
-	content = append(content, confdirLines...)
+	content = append(content, []byte(confdirLines)...)
 	if err := atomicfile.Replace(ctx, h.FS, chronyConf, content); err != nil {
 		return StepResult{}, fmt.Errorf("write %s: %w", chronyConf, err)
 	}

@@ -385,7 +385,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	})
 	s.Require().NoError(err, "a required behavior is wired, and its call is a step")
 	s.Contains(got.Next[2].Step, "call managedfile with behavior.Call in "+
-		"internal/behaviors/ntpconf/debian.go")
+		"internal/behaviors/ntpconf/linux.go")
 
 	_, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
 		Name: "chrony", Description: "x", Requires: []string{"nosuch"},

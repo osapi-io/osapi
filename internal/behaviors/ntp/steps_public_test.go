@@ -39,17 +39,41 @@ type StepsPublicTestSuite struct {
 }
 
 // fsWith is a memory filesystem with the chrony config, when content is not
-// empty.
+// empty, and with /etc/chrony.d when dir is true.
 func fsWith(
 	content string,
+	dir bool,
 ) avfs.VFS {
 	vfs := memfs.New()
 	_ = vfs.MkdirAll("/etc", 0o755)
 	if content != "" {
 		_ = vfs.WriteFile(ntp.ChronyConf, []byte(content), 0o644)
 	}
+	if dir {
+		_ = vfs.MkdirAll(ntp.ConfDir, 0o755)
+	}
 
 	return vfs
+}
+
+// failOn is fsWith, with fn failing.
+func failOn(
+	fn avfs.FnVFS,
+	content string,
+	dir bool,
+) func() avfs.VFS {
+	return func() avfs.VFS {
+		vfs := failfs.New(fsWith(content, dir))
+		_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
+			if got == fn {
+				return fmt.Errorf("injected %v error", got)
+			}
+
+			return nil
+		})
+
+		return vfs
+	}
 }
 
 func (s *StepsPublicTestSuite) TestConfdirStep() {
@@ -57,39 +81,56 @@ func (s *StepsPublicTestSuite) TestConfdirStep() {
 		name        string
 		fs          func() avfs.VFS
 		wantChanged bool
+		// wantContent is the config after the step, or empty when the
+		// host has no config.
 		wantContent string
 		wantErr     string
 	}{
 		{
 			name:        "when the config has no line break at its end, the line goes on a new line",
-			fs:          func() avfs.VFS { return fsWith("pool x iburst") },
+			fs:          func() avfs.VFS { return fsWith("pool x iburst", true) },
 			wantChanged: true,
 			wantContent: "pool x iburst\n" + ntp.ConfdirLines,
 		},
 		{
 			name:        "when the config reads the directory already, it does not change",
-			fs:          func() avfs.VFS { return fsWith("confdir /etc/chrony.d\n") },
+			fs:          func() avfs.VFS { return fsWith("confdir /etc/chrony.d\n", true) },
 			wantContent: "confdir /etc/chrony.d\n",
 		},
 		{
-			name:    "when the host has no config",
-			fs:      func() avfs.VFS { return fsWith("") },
+			name:        "when the host has no directory, it makes it and adds the line",
+			fs:          func() avfs.VFS { return fsWith("pool x\n", false) },
+			wantChanged: true,
+			wantContent: "pool x\n" + ntp.ConfdirLines,
+		},
+		{
+			name:        "when the config reads the directory and the host has none, it makes it",
+			fs:          func() avfs.VFS { return fsWith("confdir /etc/chrony.d\n", false) },
+			wantChanged: true,
+			wantContent: "confdir /etc/chrony.d\n",
+		},
+		{
+			name:        "when the config is under /usr, it makes only the directory",
+			fs:          func() avfs.VFS { return fsWith("", false) },
+			wantChanged: true,
+		},
+		{
+			name: "when the config is under /usr and the host has the directory, it does not change",
+			fs:   func() avfs.VFS { return fsWith("", true) },
+		},
+		{
+			name:    "when the directory cannot be made",
+			fs:      failOn(avfs.FnMkdirAll, "pool x\n", false),
+			wantErr: "make /etc/chrony.d",
+		},
+		{
+			name:    "when the config cannot be read",
+			fs:      failOn(avfs.FnReadFile, "pool x\n", true),
 			wantErr: "read /etc/chrony.conf",
 		},
 		{
-			name: "when the config cannot be written",
-			fs: func() avfs.VFS {
-				vfs := failfs.New(fsWith("pool x\n"))
-				_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
-					if fn == avfs.FnFileChown {
-						return fmt.Errorf("injected %v error", fn)
-					}
-
-					return nil
-				})
-
-				return vfs
-			},
+			name:    "when the config cannot be written",
+			fs:      failOn(avfs.FnFileChown, "pool x\n", true),
 			wantErr: "write /etc/chrony.conf",
 		},
 	}
@@ -105,6 +146,12 @@ func (s *StepsPublicTestSuite) TestConfdirStep() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tt.wantChanged, out.Changed)
+			info, err := vfs.Stat(ntp.ConfDir)
+			s.Require().NoError(err)
+			s.True(info.IsDir())
+			if tt.wantContent == "" {
+				return
+			}
 			data, err := vfs.ReadFile(ntp.ChronyConf)
 			s.Require().NoError(err)
 			s.Equal(tt.wantContent, string(data))
@@ -123,7 +170,7 @@ func (s *StepsPublicTestSuite) TestConfdir() {
 			// A host with no root broker, such as the host of osapi
 			// install, which runs as root, adds the line in the process.
 			name:        "when the host has no root broker, it adds the line in the process",
-			fs:          func() avfs.VFS { return fsWith("pool x\n") },
+			fs:          func() avfs.VFS { return fsWith("pool x\n", true) },
 			wantChanged: true,
 			wantContent: "pool x\n" + ntp.ConfdirLines,
 		},

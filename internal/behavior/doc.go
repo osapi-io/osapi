@@ -36,7 +36,7 @@
 //	types.go         the input and output types, with their tags
 //	methods.go       one function per method, calling the provider
 //	provider.go      the Provider interface each platform implements
-//	<platform>.go    a platform's provider and its builder, such as debian.go
+//	<platform>.go    a platform's provider and its builder, such as linux.go
 //	settings.go      optional: the behavior's own config, see Config
 //	mocks/           the Provider's double, by mockgen
 //	gen/             written by go generate ./internal/behaviors/all: api.go, the

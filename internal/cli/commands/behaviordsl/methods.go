@@ -275,7 +275,7 @@ func Create(
 		// The scaffold wires each required behavior; the calls are the
 		// author's, and the tests fail until an example makes one.
 		steps = append(steps, "call "+strings.Join(in.Requires, " and ")+
-			" with behavior.Call in internal/behaviors/"+path+"/debian.go, from an example:"+
+			" with behavior.Call in internal/behaviors/"+path+"/linux.go, from an example:"+
 			" until then, go test fails the rule used")
 	}
 	steps = append(steps,

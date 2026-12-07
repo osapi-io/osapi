@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package motd_test
+package ntpconf_test
 
 import (
 	"context"
@@ -26,27 +26,43 @@ import (
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/motd"
+	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/ntpconf"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 
-	provider motd.Provider
+	provider ntpconf.Provider
 }
 
-func (s *DebianPublicTestSuite) SetupSubTest() {
-	p, err := motd.Behavior.Provider("debian", host.Host{
+func (s *LinuxPublicTestSuite) SetupSubTest() {
+	ctrl := gomock.NewController(s.T())
+	p, err := ntpconf.Behavior.Provider(behavior.PlatformLinux, host.Host{
 		FS:       memfs.New(),
-		Settings: motd.Settings{Path: "/var/lib/osapi/agent/motd"},
+		Settings: ntpconf.Settings{Path: "/var/lib/osapi/agent/ntpconf"},
+		Required: map[string]any{
+			managedfile.Behavior.Name: managedfilemocks.NewMockProvider(ctrl),
+		},
 	})
 	s.Require().NoError(err)
-	s.provider = p.(motd.Provider)
+	s.provider = p.(ntpconf.Provider)
 }
 
-func (s *DebianPublicTestSuite) TestGet() {
+// TestNewLinux: the provider requires managedfile, so on a host where
+// one has no provider it declines, and the methods report skipped.
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	_, err := ntpconf.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+
+	s.ErrorIs(err, behavior.ErrUnsupported)
+}
+
+func (s *LinuxPublicTestSuite) TestGet() {
 	tests := []struct {
 		name  string
 		setup func()
@@ -78,7 +94,7 @@ func (s *DebianPublicTestSuite) TestGet() {
 	}
 }
 
-func (s *DebianPublicTestSuite) TestSet() {
+func (s *LinuxPublicTestSuite) TestSet() {
 	tests := []struct {
 		name        string
 		setup       func()
@@ -110,8 +126,8 @@ func (s *DebianPublicTestSuite) TestSet() {
 	}
 }
 
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

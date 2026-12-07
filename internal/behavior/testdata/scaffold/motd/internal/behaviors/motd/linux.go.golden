@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package ntpconf
+package motd
 
 import (
 	"context"
@@ -29,45 +29,27 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 )
 
-// debian keeps the value in a file. debian_public_test.go tests it on an
+// linux keeps the value in a file. linux_public_test.go tests it on an
 // in-memory filesystem, and the examples in behavior.go run it on a fake
 // host.
-type debian struct {
+type linux struct {
 	fs   avfs.VFS
 	path string
-	// managedfile is the provider of the managedfile behavior, which this one
-	// requires. Call its methods with behavior.Call, so the trace shows each call
-	// as a step:
-	//
-	//	behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.managedfile, in)
-	managedfile managedfile.Provider
 }
 
-// newDebian is the provider on Debian and its family, built by the agent at
-// startup with the host and the behavior's settings. It declines a host where a
-// behavior it requires has no provider, and the methods report skipped there.
-func newDebian(
+// newLinux is the provider on each Linux family, built by the agent at startup
+// with the host and the behavior's settings.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	managedfileProvider := host.Require[managedfile.Provider](h, managedfile.Behavior)
-	if managedfileProvider == nil {
-		return nil, behavior.ErrUnsupported
-	}
-
-	return &debian{
-		fs:          h.FS,
-		path:        host.Settings[Settings](h).Path,
-		managedfile: managedfileProvider,
-	}, nil
+	return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
 }
 
 // Get reads the value; a value never set reads as empty.
-func (d *debian) Get(
+func (d *linux) Get(
 	_ context.Context,
 ) (string, error) {
 	data, err := d.fs.ReadFile(d.path)
@@ -79,7 +61,7 @@ func (d *debian) Get(
 }
 
 // Set writes the value, and reports whether it changed.
-func (d *debian) Set(
+func (d *linux) Set(
 	ctx context.Context,
 	value string,
 ) (bool, error) {

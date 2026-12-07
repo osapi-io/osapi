@@ -36,7 +36,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Config),
 	behavior.CLI,
 	behavior.Config(defaults),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(defaultPath),
 	behavior.Read("get", Get).
 		Describe("Get the motd value").
