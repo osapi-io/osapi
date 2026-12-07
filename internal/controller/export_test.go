@@ -35,7 +35,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/api"
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
-	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
@@ -122,12 +121,12 @@ func ExportSecretDeps(
 	return secretDeps(handlerDeps{vaults: vaults})
 }
 
-// ExportPKIDeps calls pkiDeps with cfg, and the health of status.
+// ExportPKIDeps calls pkiDeps with cfg and the job client jobs.
 func ExportPKIDeps(
 	cfg config.Config,
-	status func(ctx context.Context) healthEndpoint.StatusResponse,
+	jobs jobclient.JobClient,
 ) pkiEndpoint.Deps {
-	return pkiDeps(handlerDeps{cfg: cfg}, status)
+	return pkiDeps(handlerDeps{cfg: cfg, jobs: jobs})
 }
 
 // ExportMakeVaultKeys calls makeVaultKeys.

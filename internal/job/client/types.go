@@ -221,6 +221,11 @@ type JobClient interface {
 		ctx context.Context,
 		hostname string,
 	) (*job.AgentInfo, error)
+	// ListComponents is the registration of each controller and NATS
+	// server in the registry.
+	ListComponents(
+		ctx context.Context,
+	) ([]job.ComponentRegistration, error)
 
 	// Agent config, which the controller holds for each agent.
 	GetAgentConfig(ctx context.Context, machineID string) (job.AgentConfig, error)
