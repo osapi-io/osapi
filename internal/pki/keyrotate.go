@@ -33,8 +33,8 @@ import (
 )
 
 // nextSuffix follows the prefix of the keys that a rotation makes before
-// the controller takes them: agent.next.key, agent.next.pub and
-// agent.next.ekey.
+// the controller takes them: agent.next.key, agent.next.pub,
+// agent.next.ekey and agent.next.epub.
 const nextSuffix = ".next"
 
 // ErrNoKeys is a Load of keys that are not on the host.
@@ -190,6 +190,27 @@ func (m *Manager) Promote(
 	}
 	m.set(next.PublicKey(), next.PrivateKey(), next.EncryptionKey())
 
+	return m.promotePublicEncryptionKey()
+}
+
+// promotePublicEncryptionKey writes the public part of the manager's
+// encryption key to {prefix}.epub, and removes the {prefix}.next.epub of
+// the rotation. The renames of a Promote move only the private keys and the
+// public signing key, and the fingerprint of the agent covers the public
+// encryption key too: a stale epub gives a fingerprint that the controller
+// does not have.
+func (m *Manager) promotePublicEncryptionKey() error {
+	if !m.withEncryption {
+		return nil
+	}
+	if err := m.writeEncryptionPublicKey(); err != nil {
+		return err
+	}
+	next := filepath.Join(m.keyDir, m.keyPrefix+nextSuffix+EncryptionPublicKeySuffix)
+	if err := m.fs.Remove(next); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", next, err)
+	}
+
 	return nil
 }
 
@@ -246,8 +267,11 @@ func (m *Manager) Resume(
 			return false, fmt.Errorf("move %s to %s: %w", mv[0], mv[1], err)
 		}
 	}
+	if err := m.Load(); err != nil {
+		return true, err
+	}
 
-	return true, m.Load()
+	return true, m.promotePublicEncryptionKey()
 }
 
 // ResumeNext is Resume for a host that keeps the next public key itself, as
@@ -298,7 +322,8 @@ func (m *Manager) pairOf(
 // that the controller refused.
 func (m *Manager) Drop() error {
 	privPath, pubPath, ekeyPath := m.paths()
-	for _, p := range []string{privPath, pubPath, ekeyPath} {
+	epubPath := filepath.Join(m.keyDir, m.keyPrefix+EncryptionPublicKeySuffix)
+	for _, p := range []string{privPath, pubPath, ekeyPath, epubPath} {
 		if err := m.fs.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove %s: %w", p, err)
 		}

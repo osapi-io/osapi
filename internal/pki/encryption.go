@@ -37,6 +37,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 )
@@ -51,6 +52,16 @@ var EncryptionKeyEncoding = base64.RawURLEncoding
 
 // encryptionKeySuffix is the file of the encryption key, after the prefix.
 const encryptionKeySuffix = ".ekey"
+
+// EncryptionPublicKeySuffix is the file of the public part of the
+// encryption key alone, after the prefix: EncryptionKeyEncoding of the
+// key, which the agent writes with mode 0640. A person in the group of the
+// key directory reads the fingerprint of the agent from it, without the
+// private key.
+const EncryptionPublicKeySuffix = ".epub"
+
+// encryptionPublicKeyMode is the mode of the {prefix}.epub file.
+const encryptionPublicKeyMode = 0o640
 
 // oldEncryptionKeySuffix is the file of the X25519 key that an agent had
 // before. Its admission does not hold the new key, so the agent joins again.
@@ -165,7 +176,11 @@ func (m *Manager) loadOrGenerateEncryptionKey() error {
 	data, err := m.fs.ReadFile(path)
 	switch {
 	case err == nil:
-		return m.setEncryptionKey(path, data)
+		if err := m.setEncryptionKey(path, data); err != nil {
+			return err
+		}
+
+		return m.writeEncryptionPublicKey()
 	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf(
 			"read key %s: %w; the agent does not replace a key it cannot read",
@@ -200,7 +215,38 @@ func (m *Manager) loadOrGenerateEncryptionKey() error {
 	m.encryptionKey = key
 	m.encryptionPublicKey = EncodeEncryptionKey(key.PublicKey())
 
+	return m.writeEncryptionPublicKey()
+}
+
+// writeEncryptionPublicKey writes the public part of the encryption key to
+// {prefix}.epub, with mode 0640. The agent writes it at each start, so an
+// agent that made its key before the file existed writes it too.
+func (m *Manager) writeEncryptionPublicKey() error {
+	path := filepath.Join(m.keyDir, m.keyPrefix+EncryptionPublicKeySuffix)
+	if err := atomicfile.Write(
+		context.Background(),
+		m.fs,
+		path,
+		[]byte(m.encryptionPublicKey+"\n"),
+		encryptionPublicKeyMode,
+	); err != nil {
+		return fmt.Errorf("write the public encryption key %s: %w", path, err)
+	}
+
 	return nil
+}
+
+// ParseEncryptionPublicKeyFile is the public P-256 key in data, the text of
+// an {prefix}.epub file, in EncryptionKeyEncoding.
+func ParseEncryptionPublicKeyFile(
+	data []byte,
+) (string, error) {
+	key := strings.TrimSpace(string(data))
+	if _, err := ParseEncryptionKey(key); err != nil {
+		return "", err
+	}
+
+	return key, nil
 }
 
 // ParseEncryptionKeyFile is the P-256 key in data, the PKCS #8 PEM block of
