@@ -60,21 +60,26 @@ func ResetDialFn() {
 // SetNatsauthOperator swaps how the server makes its operator.
 func SetNatsauthOperator(
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
-) func() {
-	was := natsauthOperator
+) {
 	natsauthOperator = fn
+}
 
-	return func() { natsauthOperator = was }
+// ResetNatsauthOperator puts back how the server makes its operator.
+func ResetNatsauthOperator() {
+	natsauthOperator = natsauth.Operator
 }
 
 // SetNatsauthUpdateOperator swaps how the server signs its operator again.
 func SetNatsauthUpdateOperator(
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
-) func() {
-	was := natsauthUpdateOperator
+) {
 	natsauthUpdateOperator = fn
+}
 
-	return func() { natsauthUpdateOperator = was }
+// ResetNatsauthUpdateOperator puts back how the server signs its operator
+// again.
+func ResetNatsauthUpdateOperator() {
+	natsauthUpdateOperator = natsauth.UpdateOperator
 }
 
 // ExportWait exposes wait, on a Server that logs to log, for testing.
