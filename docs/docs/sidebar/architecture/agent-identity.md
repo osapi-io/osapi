@@ -90,7 +90,7 @@ with no administrator. A join token also admits at once
    | File         | Mode | Key                                                      |
    | ------------ | ---- | -------------------------------------------------------- |
    | `agent.key`  | 0600 | Ed25519 signing key. It signs results.                   |
-   | `agent.pub`  | 0644 | The public half of the signing key.                      |
+   | `agent.pub`  | 0640 | The public half of the signing key.                      |
    | `agent.ekey` | 0600 | P-256 ECDH encryption key, as a PKCS #8 PEM private key. |
    | `agent.epub` | 0640 | The public part of the encryption key, as text.          |
 
