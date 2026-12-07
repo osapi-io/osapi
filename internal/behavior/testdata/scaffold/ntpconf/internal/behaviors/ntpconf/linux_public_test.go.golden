@@ -24,6 +24,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -38,13 +39,15 @@ import (
 type LinuxPublicTestSuite struct {
 	suite.Suite
 
+	fs       avfs.VFS
 	provider ntpconf.Provider
 }
 
 func (s *LinuxPublicTestSuite) SetupSubTest() {
 	ctrl := gomock.NewController(s.T())
+	s.fs = memfs.New()
 	p, err := ntpconf.Behavior.Provider(behavior.PlatformLinux, host.Host{
-		FS:       memfs.New(),
+		FS:       s.fs,
 		Settings: ntpconf.Settings{Path: "/var/lib/osapi/agent/ntpconf"},
 		Required: map[string]any{
 			managedfile.Behavior.Name: managedfilemocks.NewMockProvider(ctrl),
@@ -99,6 +102,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 		name        string
 		setup       func()
 		wantChanged bool
+		wantErr     bool
 	}{
 		{
 			name:        "when the value is new, it is written",
@@ -112,6 +116,21 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				s.Require().NoError(err)
 			},
 		},
+		{
+			name: "when the directory cannot be made, it is the error, and nothing changed",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/var/lib/osapi", 0o755))
+				s.Require().NoError(s.fs.WriteFile("/var/lib/osapi/agent", nil, 0o644))
+			},
+			wantErr: true,
+		},
+		{
+			name: "when the file cannot be written, it is the error, and nothing changed",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll("/var/lib/osapi/agent/ntpconf", 0o755))
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -120,7 +139,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 
 			changed, err := s.provider.Set(context.Background(), "hello")
 
-			s.Require().NoError(err)
+			s.Equal(tc.wantErr, err != nil)
 			s.Equal(tc.wantChanged, changed)
 		})
 	}
