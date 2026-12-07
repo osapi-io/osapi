@@ -82,7 +82,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Write a file and keep a record of it").
 		Explain("Leaves a file already holding the content alone and reports changed: false "+
 			"when its record has the same metadata and object. A file edited by hand is put "+
-			"back. New metadata, or a new object or object checksum, changes only the record.").
+			"back. New metadata, or a new object or object checksum, changes only the record. "+
+			"A path with no record, or an undeployed one, gets its record before the file, "+
+			"so a write that stops between the two is finished by the next write.").
 		Example("A new file", UpdateInput{Path: path, Content: "on\n"},
 			Result{Path: path, Changed: true},
 			behavior.Wrote(path, "on\n"),

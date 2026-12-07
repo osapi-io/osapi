@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -40,6 +41,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/internal/provider/localstate"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 )
 
 const (
@@ -472,6 +475,67 @@ func (s *LinuxPublicTestSuite) TestRemoveWithoutTheUnitFile() {
 				return
 			}
 			s.NoError(err)
+		})
+	}
+}
+
+// TestRetryAfterAFailedRecord: managedfile writes the record of a new unit
+// file before the file, so a deploy whose last record failed leaves a
+// record that the retry accepts as osapi's own. The retry records the unit
+// file and reloads systemd, and does not refuse the file.
+func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
+	tests := []struct {
+		name         string
+		validateFunc func(first error, changed bool, retry error)
+	}{
+		{
+			name: "when the record after the unit file fails, a retry deploys it",
+			validateFunc: func(first error, changed bool, retry error) {
+				s.ErrorContains(first, "update state: store down")
+				s.Require().NoError(retry)
+				s.True(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			local := localstate.New(s.fs, "/var/lib/osapi/state")
+			state := providermocks.NewMockFileState(gomock.NewController(s.T()))
+			failed := false
+			state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(local.KVGet).AnyTimes()
+			state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, b, k string, v []byte) (uint64, error) {
+					// The record after the file fails one time.
+					if !failed && !strings.Contains(string(v), managedfile.Unapplied) {
+						failed = true
+
+						return 0, errors.New("store down")
+					}
+
+					return local.KVPut(ctx, b, k, v)
+				}).AnyTimes()
+			files, err := host.Build(managedfile.Behavior, host.Host{
+				Platform: "debian", FS: s.fs, FileState: state,
+				FileStateBucket: "file-state", Hostname: "web-01",
+			})
+			s.Require().NoError(err)
+			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
+				FS:   s.fs,
+				Exec: s.exec,
+				Required: map[string]any{
+					managedfile.Behavior.Name: files,
+					object.Behavior.Name:      s.objects,
+				},
+			})
+			s.Require().NoError(err)
+			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"})
+			unit := service.Unit{Name: "app", Content: unitText}
+
+			_, first := p.(service.Provider).Deploy(context.Background(), unit, true)
+			changed, retry := p.(service.Provider).Deploy(context.Background(), unit, true)
+
+			tc.validateFunc(first, changed, retry)
 		})
 	}
 }

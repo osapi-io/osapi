@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -39,6 +40,8 @@ import (
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
+	"github.com/osapi-io/osapi/internal/provider/localstate"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 )
 
 const (
@@ -220,6 +223,79 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRemove() {
 
 			s.False(changed)
 			s.EqualError(err, tc.wantError)
+		})
+	}
+}
+
+// TestRetryAfterAFailedRecord: managedfile writes the record of a new CA
+// before its file, so a create whose last record failed leaves a record that
+// the retry accepts as osapi's own. The retry records the CA and rebuilds
+// the trust store, and does not refuse the file.
+func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
+	tests := []struct {
+		name         string
+		validateFunc func(first error, changed bool, retry error)
+	}{
+		{
+			name: "when the record after the CA file fails, a retry deploys it",
+			validateFunc: func(first error, changed bool, retry error) {
+				s.ErrorContains(first, "update state: store down")
+				s.Require().NoError(retry)
+				s.True(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			local := localstate.New(s.fs, "/var/lib/osapi/state")
+			state := providermocks.NewMockFileState(gomock.NewController(s.T()))
+			failed := false
+			state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(local.KVGet).AnyTimes()
+			state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, b, k string, v []byte) (uint64, error) {
+					// The record after the file fails one time.
+					if !failed && !strings.Contains(string(v), managedfile.Unapplied) {
+						failed = true
+
+						return 0, errors.New("store down")
+					}
+
+					return local.KVPut(ctx, b, k, v)
+				}).AnyTimes()
+			// Root writes the CA file, as the write step of managedfile does.
+			s.esc.EXPECT().Escalate(gomock.Any(), "certificate", "write", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
+					w := in.(managedfile.WriteInput)
+					old, _ := s.fs.ReadFile(w.Path)
+					if string(old) == string(w.Content) {
+						return []byte(`{"changed":false}`), nil
+					}
+
+					return []byte(`{"changed":true}`), s.fs.WriteFile(w.Path, w.Content, 0o644)
+				}).Times(2)
+			s.esc.EXPECT().Escalate(gomock.Any(), "certificate", "update", gomock.Any()).
+				Return([]byte("{}"), nil)
+			s.objects.EXPECT().Object(gomock.Any(), "internal-ca.pem").
+				Return(object.Object{Content: caPEM, SHA256: "abc"}, nil).
+				Times(2)
+			h := host.Host{
+				Platform: behavior.PlatformDebian, FS: s.fs, Exec: s.exec, Escalator: s.esc,
+				FileState: state, FileStateBucket: "file-state", Hostname: "web-01",
+			}
+			files, err := host.Build(managedfile.Behavior, h)
+			s.Require().NoError(err)
+			h.Required = map[string]any{
+				managedfile.Behavior.Name: files,
+				object.Behavior.Name:      s.objects,
+			}
+			p, err := certificate.NewWriter(h)
+			s.Require().NoError(err)
+
+			_, first := p.Deploy(context.Background(), "internal-ca", "internal-ca.pem", true)
+			changed, retry := p.Deploy(context.Background(), "internal-ca", "internal-ca.pem", true)
+
+			tc.validateFunc(first, changed, retry)
 		})
 	}
 }

@@ -26,6 +26,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -105,8 +106,9 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 // TestWrite: a file that has the content changes only when osapi deployed
 // it with other metadata, from another object or from the object as it was,
 // or when a caller marked its record because its step after the write did
-// not finish. A path with no record, an unreadable one or an undeployed one
-// stays as it is. A record keeps the object's checksum, which the stale
+// not finish, or when the path has no record: the write of the record
+// failed, or the agent stopped before it. A path with an unreadable record
+// or an undeployed one stays as it is. A record keeps the object's checksum, which the stale
 // check compares, and a secret's record keeps none.
 func (s *DebianPublicTestSuite) TestWrite() {
 	record := func(st managedfile.State) []byte {
@@ -136,6 +138,33 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				return 1, nil
 			})
 	}
+	// flaky is a store on fs whose write number fail fails; 0 fails none.
+	flaky := func(fs avfs.VFS, fail int) provider.FileState {
+		local := localstate.New(fs, "/var/lib/osapi/state")
+		puts := 0
+		s.state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(local.KVGet).AnyTimes()
+		s.state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(ctx context.Context, b, k string, v []byte) (uint64, error) {
+				puts++
+				if puts == fail {
+					return 0, errors.New("store down")
+				}
+
+				return local.KVPut(ctx, b, k, v)
+			}).AnyTimes()
+
+		return s.state
+	}
+	// saved is the record of path in st.
+	saved := func(st provider.FileState) managedfile.State {
+		e, err := st.KVGet(context.Background(), "file-state", managedfile.StateKey("web-01", path))
+		s.Require().NoError(err)
+		var got managedfile.State
+		s.Require().NoError(json.Unmarshal(e.Value(), &got))
+
+		return got
+	}
 	object := managedfile.File{
 		Path:         path,
 		Content:      []byte("on\n"),
@@ -164,6 +193,8 @@ func (s *DebianPublicTestSuite) TestWrite() {
 		file         managedfile.File
 		onDisk       bool
 		times        int
+		now          func() time.Time
+		retry        bool
 		setup        func(fs avfs.VFS) provider.FileState
 		expect       func()
 		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
@@ -174,7 +205,19 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			setup: func(avfs.VFS) provider.FileState {
 				managedfile.SetMarshalJSON(failMarshal)
 
-				return s.state
+				return stored(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.EqualError(err, "marshal state: cannot encode")
+			},
+		},
+		{
+			name: "when the record of a managed path cannot be encoded",
+			file: managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
+			setup: func(avfs.VFS) provider.FileState {
+				managedfile.SetMarshalJSON(failMarshal)
+
+				return stored(record(managedfile.State{Path: path}), nil)
 			},
 			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
 				s.EqualError(err, "marshal state: cannot encode")
@@ -203,13 +246,119 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			},
 		},
 		{
-			name:   "when the content is the same and the path has no record, it does not change",
+			name:   "when the content is the same and the path has no record, it writes the record",
 			file:   sameContent,
 			onDisk: true,
-			setup: func(avfs.VFS) provider.FileState {
-				return stored(nil, jetstream.ErrKeyNotFound)
+			setup: func(fs avfs.VFS) provider.FileState {
+				return flaky(fs, 0)
 			},
-			validateFunc: unchanged(s),
+			validateFunc: func(_ avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				s.Equal(map[string]string{"a": "b"}, saved(st).Metadata)
+			},
+		},
+		{
+			name: "when the path has no record, the record is written before the file, marked",
+			file: sameContent,
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+				gomock.InOrder(
+					s.state.EXPECT().
+						KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+						DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
+							_, err := fs.Stat(path)
+							s.ErrorIs(err, os.ErrNotExist)
+							s.Contains(string(v), managedfile.Unapplied)
+
+							return 1, nil
+						}),
+					s.state.EXPECT().
+						KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+						DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
+							_, err := fs.Stat(path)
+							s.NoError(err)
+							s.NotContains(string(v), managedfile.Unapplied)
+
+							return 2, nil
+						}),
+				)
+
+				return s.state
+			},
+			validateFunc: changedOnce(s),
+		},
+		{
+			name: "when the file cannot be written, a path with no record gets an undeployed one",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			setup: func(fs avfs.VFS) provider.FileState {
+				// A directory at the path cannot be written as a file.
+				s.Require().NoError(fs.MkdirAll(path, 0o755))
+				return flaky(fs, 0)
+			},
+			validateFunc: func(_ avfs.VFS, st provider.FileState, _ []bool, err error) {
+				s.Error(err)
+				e, err := st.KVGet(context.Background(), "file-state",
+					managedfile.StateKey("web-01", path))
+				s.Require().NoError(err)
+				var got managedfile.State
+				s.Require().NoError(json.Unmarshal(e.Value(), &got))
+				s.NotEmpty(got.UndeployedAt)
+				s.Empty(got.Metadata)
+			},
+		},
+		{
+			name: "when the file cannot be written, an undeployed record is put back as it was",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			setup: func(fs avfs.VFS) provider.FileState {
+				// A directory at the path cannot be written as a file.
+				s.Require().NoError(fs.MkdirAll(path, 0o755))
+				st := flaky(fs, 0)
+				_, err := st.KVPut(context.Background(), "file-state",
+					managedfile.StateKey("web-01", path),
+					record(managedfile.State{
+						Path: path, UndeployedAt: "2026-11-22T00:00:00Z",
+						Metadata: map[string]string{"a": "b"},
+					}))
+				s.Require().NoError(err)
+
+				return st
+			},
+			validateFunc: func(_ avfs.VFS, st provider.FileState, _ []bool, err error) {
+				s.Error(err)
+				e, err := st.KVGet(context.Background(), "file-state",
+					managedfile.StateKey("web-01", path))
+				s.Require().NoError(err)
+				var got managedfile.State
+				s.Require().NoError(json.Unmarshal(e.Value(), &got))
+				s.Equal("2026-11-22T00:00:00Z", got.UndeployedAt)
+				s.Equal(map[string]string{"a": "b"}, got.Metadata)
+			},
+		},
+		{
+			name: "when the file cannot be written and the record cannot be put back, it says so",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			setup: func(fs avfs.VFS) provider.FileState {
+				// A directory at the path cannot be written as a file.
+				s.Require().NoError(fs.MkdirAll(path, 0o755))
+				return flaky(fs, 2)
+			},
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorContains(err, "put back the record of "+path+": store down")
+			},
+		},
+		{
+			name: "when the record of a path with no record cannot be written, the file is not written",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			setup: func(fs avfs.VFS) provider.FileState {
+				return flaky(fs, 1)
+			},
+			validateFunc: func(fs avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.EqualError(err, "update state: store down")
+				_, statErr := fs.Stat(path)
+				s.ErrorIs(statErr, os.ErrNotExist)
+			},
 		},
 		{
 			name:   "when the content is the same and the record cannot be read, it does not change",
@@ -221,15 +370,25 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			validateFunc: unchanged(s),
 		},
 		{
-			name:   "when the content is the same and the record is undeployed, it does not change",
+			name:   "when the content is the same and the record is undeployed, it records the file",
 			file:   sameContent,
 			onDisk: true,
-			setup: func(avfs.VFS) provider.FileState {
-				return stored(record(managedfile.State{
-					Path: path, UndeployedAt: "2026-11-22T00:00:00Z",
-				}), nil)
+			setup: func(fs avfs.VFS) provider.FileState {
+				st := flaky(fs, 0)
+				_, err := st.KVPut(context.Background(), "file-state",
+					managedfile.StateKey("web-01", path),
+					record(managedfile.State{Path: path, UndeployedAt: "2026-11-22T00:00:00Z"}))
+				s.Require().NoError(err)
+
+				return st
 			},
-			validateFunc: unchanged(s),
+			validateFunc: func(_ avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				got := saved(st)
+				s.Empty(got.UndeployedAt)
+				s.Equal(map[string]string{"a": "b"}, got.Metadata)
+			},
 		},
 		{
 			name:   "when the record has the object as it is, it does not change",
@@ -319,6 +478,46 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			},
 			validateFunc: changedOnce(s),
 		},
+		{
+			name: "when the host gives a clock, the record has its time",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			now:  func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
+			setup: func(fs avfs.VFS) provider.FileState {
+				return localstate.New(fs, "/var/lib/osapi/state")
+			},
+			validateFunc: func(_ avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				e, err := st.KVGet(
+					context.Background(),
+					"file-state",
+					managedfile.StateKey("web-01", path),
+				)
+				s.Require().NoError(err)
+				var got managedfile.State
+				s.Require().NoError(json.Unmarshal(e.Value(), &got))
+				s.Equal("2026-01-02T03:04:05Z", got.DeployedAt)
+			},
+		},
+		{
+			name:  "when the record fails, a second call writes the record",
+			file:  managedfile.File{Path: path, Content: []byte("on\n")},
+			times: 2,
+			setup: func(fs avfs.VFS) provider.FileState {
+				// The record before the file is written, and the record after
+				// it fails.
+				return flaky(fs, 2)
+			},
+			retry: true,
+			validateFunc: func(fs avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				data, err := fs.ReadFile(path)
+				s.Require().NoError(err)
+				s.Equal("on\n", string(data))
+				s.NotContains(saved(st).Metadata, managedfile.Unapplied)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -333,14 +532,30 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				tc.expect()
 			}
 			p := managedfile.NewDebian(fs, st, "file-state", nil, "web-01")
+			if tc.now != nil {
+				built, err := host.Build(managedfile.Behavior, host.Host{
+					Platform:        "debian",
+					FS:              fs,
+					FileState:       st,
+					FileStateBucket: "file-state",
+					Hostname:        "web-01",
+					Now:             tc.now,
+				})
+				s.Require().NoError(err)
+				p = built.(managedfile.Provider)
+			}
 
 			changed := make([]bool, 0, 2)
 			var err error
 			for range max(tc.times, 1) {
 				var c bool
 				c, err = p.Write(context.Background(), tc.file)
-				if err != nil {
+				if err != nil && !tc.retry {
 					break
+				}
+				if err != nil {
+					// A retry after the failed call runs the same write.
+					continue
 				}
 				changed = append(changed, c)
 			}

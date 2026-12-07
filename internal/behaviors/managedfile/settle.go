@@ -36,6 +36,7 @@ import (
 // becomes the managed version: its content and metadata, or the file's
 // removal. A change that is not confirmed is dropped, and the managed version
 // stays as it was. A record with no pending change of job is left as it is.
+// The times of the record are now, the time of the host's clock.
 func Settle(
 	ctx context.Context,
 	state provider.FileState,
@@ -44,6 +45,7 @@ func Settle(
 	path string,
 	job string,
 	confirmed bool,
+	now time.Time,
 ) error {
 	key := StateKey(hostname, path)
 	entry, err := state.KVGet(ctx, bucket, key)
@@ -61,13 +63,13 @@ func Settle(
 		return nil
 	}
 	if confirmed {
-		now := time.Now().UTC().Format(time.RFC3339)
+		at := now.UTC().Format(time.RFC3339)
 		if s.Pending.Removal {
-			s.UndeployedAt = now
+			s.UndeployedAt = at
 		} else {
 			s.SHA256 = s.Pending.SHA256
 			s.Metadata = s.Pending.Metadata
-			s.DeployedAt = now
+			s.DeployedAt = at
 			s.UndeployedAt = ""
 		}
 	}

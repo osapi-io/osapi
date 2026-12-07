@@ -104,6 +104,14 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			wantErr: "invalid mode",
 		},
 		{
+			name: "when the owner is a machine account, it reaches the provider",
+			in:   managedfile.UpdateInput{Path: "/etc/motd", Content: "x", Owner: "build$"},
+			wantFile: &managedfile.File{
+				Path: "/etc/motd", Content: []byte("x"), Owner: "build$",
+			},
+			want: managedfile.Result{Path: "/etc/motd"},
+		},
+		{
 			name:    "when the group is not a group name, nothing is written",
 			in:      managedfile.UpdateInput{Path: "/etc/motd", Content: "x", Group: "-g"},
 			wantErr: "invalid owner or group",

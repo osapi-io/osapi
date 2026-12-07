@@ -22,6 +22,8 @@ package schedule_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
@@ -35,6 +37,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
+	"github.com/osapi-io/osapi/internal/provider/localstate"
+	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -174,6 +178,70 @@ func (s *LinuxPublicTestSuite) TestCreateRendersTheFacts() {
 	}).Create(context.Background(), schedule.CreateInput{Name: "arch", Object: "arch.tmpl", Schedule: "0 2 * * *"})
 	s.Require().NoError(err)
 	s.True(changed)
+}
+
+// TestRetryAfterAFailedRecord: managedfile writes the record of a new entry
+// before its file, so a create whose last record failed leaves a record that
+// the retry accepts as osapi's own. The retry records the entry, and does
+// not refuse the file.
+func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
+	tests := []struct {
+		name         string
+		validateFunc func(first error, changed bool, retry error)
+	}{
+		{
+			name: "when the record after the cron file fails, a retry creates it",
+			validateFunc: func(first error, changed bool, retry error) {
+				s.ErrorContains(first, "update state: store down")
+				s.Require().NoError(retry)
+				s.True(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			local := localstate.New(fs, "/var/lib/osapi/state")
+			state := providermocks.NewMockFileState(s.ctrl)
+			failed := false
+			state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(local.KVGet).AnyTimes()
+			state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, b, k string, v []byte) (uint64, error) {
+					// The record after the file fails one time.
+					if !failed && !strings.Contains(string(v), managedfile.Unapplied) {
+						failed = true
+
+						return 0, errors.New("store down")
+					}
+
+					return local.KVPut(ctx, b, k, v)
+				}).AnyTimes()
+			files, err := host.Build(managedfile.Behavior, host.Host{
+				Platform: "debian", FS: fs, FileState: state,
+				FileStateBucket: "file-state", Hostname: "web-01",
+			})
+			s.Require().NoError(err)
+			s.objects.EXPECT().Object(gomock.Any(), "backup.cron").
+				Return(object.Object{Name: "backup.cron", Content: "0 2 * * * root /usr/local/bin/backup\n"}, nil).
+				Times(2)
+			p, err := schedule.NewLinux(host.Host{
+				FS:       fs,
+				Hostname: "web-01",
+				Required: map[string]any{
+					managedfile.Behavior.Name: files,
+					object.Behavior.Name:      s.objects,
+				},
+			})
+			s.Require().NoError(err)
+			in := schedule.CreateInput{Name: "backup", Object: "backup.cron", Schedule: "0 2 * * *"}
+
+			_, first := p.Create(context.Background(), in)
+			changed, retry := p.Create(context.Background(), in)
+
+			tc.validateFunc(first, changed, retry)
+		})
+	}
 }
 
 func TestLinuxPublicTestSuite(

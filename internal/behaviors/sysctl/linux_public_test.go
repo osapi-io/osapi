@@ -107,6 +107,24 @@ func (suite *LinuxPublicTestSuite) SetupSubTest() {
 func (suite *LinuxPublicTestSuite) TearDownSubTest() {
 }
 
+// firstWrite expects the write of a drop-in that has no record: managedfile
+// finds none, and writes the record before the file.
+func (suite *LinuxPublicTestSuite) firstWrite() {
+	suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+		Return(nil, jetstream.ErrKeyNotFound)
+	suite.recordFirst()
+}
+
+// recordFirst expects the record that managedfile writes before the file of
+// a path that it does not manage, marked unapplied until the file is there.
+func (suite *LinuxPublicTestSuite) recordFirst() {
+	suite.mockStateKV.EXPECT().
+		KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Cond(func(v []byte) bool {
+			return strings.Contains(string(v), managedfile.Unapplied)
+		})).
+		Return(uint64(1), nil)
+}
+
 func (suite *LinuxPublicTestSuite) TestWithFiles() {
 	tests := []struct {
 		name string
@@ -119,9 +137,13 @@ func (suite *LinuxPublicTestSuite) TestWithFiles() {
 			otherKV := providermocks.NewMockFileState(suite.ctrl)
 			files := managedfile.NewDebian(suite.memFs, otherKV, "file-state", nil, testHostname)
 			p := suite.provider.WithFiles(files)
+			otherKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+				Return(nil, jetstream.ErrKeyNotFound)
+			// The record before the file, and the record after it.
 			otherKV.EXPECT().
 				KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
-				Return(uint64(1), nil)
+				Return(uint64(1), nil).
+				Times(2)
 			suite.mockEsc.EXPECT().
 				Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
 				Return([]byte("{}"), nil)
@@ -160,6 +182,7 @@ func (suite *LinuxPublicTestSuite) TestWithDir() {
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
 			p := suite.provider.WithDir(tc.dir)
+			suite.firstWrite()
 			suite.mockStateKV.EXPECT().
 				KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 				Return(uint64(1), nil)
@@ -194,6 +217,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -221,6 +245,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			name:  "when the kernel holds a value before the first create, the file keeps it",
 			entry: sysctl.Entry{Key: "vm.swappiness", Value: "10"},
 			setup: func() {
+				suite.firstWrite()
 				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "60\n"})
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
@@ -244,6 +269,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			name:  "when the file keeps a value from before, a new value keeps it",
 			entry: sysctl.Entry{Key: "vm.swappiness", Value: "10"},
 			setup: func() {
+				suite.firstWrite()
 				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "5\n"})
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
@@ -272,6 +298,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			name:  "when the kernel gives a value that apply does not allow, the file keeps none",
 			entry: sysctl.Entry{Key: "kernel.domainname", Value: "lab"},
 			setup: func() {
+				suite.firstWrite()
 				suite.kernel(map[string]string{"/proc/sys/kernel/domainname": "(none)\n"})
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
@@ -294,14 +321,23 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "when the drop-in already holds what was asked for",
+			name: "when the drop-in already holds what was asked for and has no record, it records it",
 			entry: sysctl.Entry{
 				Key:   "net.ipv4.ip_forward",
 				Value: "1",
 			},
 			setup: func() {
+				suite.recordFirst()
 				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound)
+				// The drop-in has no record, so the write records it.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				// The write changed the record, so the value is applied.
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 				suite.NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -316,7 +352,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				suite.NoError(err)
 				suite.NotNil(result)
 				suite.Equal("net.ipv4.ip_forward", result.Key)
-				suite.False(result.Changed)
+				suite.True(result.Changed)
 			},
 		},
 		{
@@ -329,6 +365,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -365,6 +402,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -401,6 +439,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -589,6 +628,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -605,12 +645,14 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "when state put fails",
+			name: "when the record before the drop-in fails, the drop-in is not written",
 			entry: sysctl.Entry{
 				Key:   "net.ipv4.ip_forward",
 				Value: "1",
 			},
 			setup: func() {
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(0), errors.New("kv put error"))
@@ -622,6 +664,8 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				suite.Error(err)
 				suite.Nil(result)
 				suite.Contains(err.Error(), "update state")
+				_, statErr := suite.memFs.Stat("/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf")
+				suite.ErrorIs(statErr, os.ErrNotExist)
 			},
 		},
 		{
@@ -631,6 +675,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -657,8 +702,13 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.recordFirst()
 				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound)
+				// The drop-in has no record, so the write records it.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
 					[]byte("net.ipv4.ip_forward = 1\n"),
@@ -681,14 +731,44 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "when the drop-in is unchanged and the kernel holds the value",
+			name: "when the managed drop-in is unchanged and the kernel holds the value",
 			entry: sysctl.Entry{
 				Key:   "net.ipv4.ping_group_range",
 				Value: "0 2147483647",
 			},
 			setup: func() {
+				suite.manage("net.ipv4.ping_group_range", "0 2147483647")
+				suite.NoError(suite.memFs.MkdirAll("/proc/sys/net/ipv4", 0o755))
+				suite.NoError(suite.memFs.WriteFile(
+					"/proc/sys/net/ipv4/ping_group_range", []byte("0\t2147483647\n"), 0o644,
+				))
+			},
+			validateFunc: func(
+				result *sysctl.CreateResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.False(result.Changed)
+			},
+		},
+		{
+			name: "when the drop-in is unchanged and has no record, it records and applies it",
+			entry: sysctl.Entry{
+				Key:   "net.ipv4.ping_group_range",
+				Value: "0 2147483647",
+			},
+			setup: func() {
+				suite.recordFirst()
 				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound)
+				// The drop-in has no record, so the write records it.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				// The write changed the record, so the value is applied.
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
 				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf",
 					[]byte("net.ipv4.ping_group_range = 0 2147483647\n"),
@@ -704,7 +784,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				err error,
 			) {
 				suite.NoError(err)
-				suite.False(result.Changed)
+				suite.True(result.Changed)
 			},
 		},
 	}
@@ -734,6 +814,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -879,23 +960,28 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 			},
 		},
 		{
-			name: "when content unchanged returns not changed",
+			name: "when the content is unchanged and has no record, it records it",
 			entry: sysctl.Entry{
 				Key:   "net.ipv4.ip_forward",
 				Value: "1",
 			},
 			setup: func() {
+				suite.recordFirst()
 				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound)
-				// Write the file to disk so Stat succeeds.
-				content := []byte("net.ipv4.ip_forward = 1\n")
-				_ = suite.memFs.WriteFile(
+				// The drop-in has no record, so the write records it.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				// The write changed the record, so the value is applied.
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
+				suite.NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
-					content,
+					[]byte("net.ipv4.ip_forward = 1\n"),
 					0o644,
-				)
-
-				// Create state with matching SHA.
+				))
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -903,7 +989,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 			) {
 				suite.NoError(err)
 				suite.Equal("net.ipv4.ip_forward", result.Key)
-				suite.False(result.Changed)
+				suite.True(result.Changed)
 			},
 		},
 		{
@@ -913,6 +999,14 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				suite.firstWrite()
+				// The write of the file fails, so the record is put back as
+				// undeployed.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Cond(func(v []byte) bool {
+						return strings.Contains(string(v), "undeployed_at")
+					})).
+					Return(uint64(1), nil)
 				baseFs := memfs.New()
 				vfs := failfs.New(baseFs)
 				_ = vfs.SetFailFunc(func(
@@ -950,6 +1044,14 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				suite.firstWrite()
+				// The write of the file fails, so the record is put back as
+				// undeployed.
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Cond(func(v []byte) bool {
+						return strings.Contains(string(v), "undeployed_at")
+					})).
+					Return(uint64(1), nil)
 				baseFs := memfs.New()
 				_ = baseFs.MkdirAll("/etc/sysctl.d", 0o755)
 				vfs := failfs.New(baseFs)

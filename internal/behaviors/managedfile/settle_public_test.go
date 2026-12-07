@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -76,7 +77,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 				s.Equal("new", got.SHA256)
 				s.Equal(map[string]string{"k": "v"}, got.Metadata)
 				s.Empty(got.UndeployedAt)
-				s.NotEmpty(got.DeployedAt)
+				s.Equal("2026-01-02T03:04:05Z", got.DeployedAt)
 				s.Nil(got.Pending)
 			},
 		},
@@ -91,7 +92,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 			validateFunc: func(got *managedfile.State, err error) {
 				s.Require().NoError(err)
 				s.Equal("old", got.SHA256)
-				s.NotEmpty(got.UndeployedAt)
+				s.Equal("2026-01-02T03:04:05Z", got.UndeployedAt)
 			},
 		},
 		{
@@ -174,7 +175,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 					return 1, tc.putErr
 				})
 			err := managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
-				path, "job-1", tc.confirmed)
+				path, "job-1", tc.confirmed, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 			tc.validateFunc(written, err)
 		})
 	}
@@ -191,7 +192,7 @@ func (s *SettlePublicTestSuite) TestSettleMarshal() {
 		e.EXPECT().Value().Return(b)
 		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
 		s.ErrorContains(managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
-			path, "job-1", true), "marshal state")
+			path, "job-1", true, time.Now()), "marshal state")
 	})
 }
 
