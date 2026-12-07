@@ -50,7 +50,7 @@ func (s *VaultsPublicTestSuite) TestMakeVaultKeys() {
 	ctx := context.Background()
 	vfs := osfs.NewWithNoIdm()
 
-	s.Run("when the key file is not there, it makes it with mode 0600 and logs it", func() {
+	s.Run("when the key file is not there, it makes it with mode 0640 and logs it", func() {
 		file := filepath.Join(s.T().TempDir(), "osapi", "secrets.key")
 		var log bytes.Buffer
 		err := controller.ExportMakeVaultKeys(ctx, slog.New(slog.NewTextHandler(&log, nil)), vfs,
@@ -58,7 +58,7 @@ func (s *VaultsPublicTestSuite) TestMakeVaultKeys() {
 		s.Require().NoError(err)
 		info, err := os.Stat(file)
 		s.Require().NoError(err)
-		s.Equal(os.FileMode(0o600), info.Mode().Perm())
+		s.Equal(os.FileMode(0o640), info.Mode().Perm())
 		s.Contains(log.String(), "vault key created")
 		s.Contains(log.String(), file)
 	})
