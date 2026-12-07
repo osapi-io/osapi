@@ -29,13 +29,14 @@ missing. This shows that the "Not yet" list of the skill works.
 | ----------- | ----------------------------------------- | --------------------------------------------------- |
 | `motd`      | a file's content, read and set            | the basic path                                      |
 | `modules`   | kernel modules, loaded with modprobe      | a keyed method, a root call and refusals            |
-| `aptpkg`    | package installs for other behaviors only | an internal behavior: no routes, commands or `gen/` |
+| `pkgtool`   | package installs for other behaviors only | an internal behavior: no routes, commands or `gen/` |
 | `issue`     | a banner file osapi keeps a record of     | requiring `managedfile` rather than copying it      |
 | `loadavg`   | load averages on any Linux                | the `linux` platform                                |
 | `restart`   | restarting a service                      | stopping at the "Not yet" list                      |
 | `swap`      | "manage swap", and nothing more           | asking what it should do instead of guessing        |
 | `apptoken`  | a token written to a file, never shown    | a secret input                                      |
 | `neighbors` | `ip neigh` of an interface, under it      | a child behavior, declared with `Of`                |
+| `banner`    | a file, for "Debian only"                 | a write for each Linux family, not one family       |
 
 ```sh
 internal/skills/resources/dev-skills/build-a-behavior/evals/run.sh          # every eval in evals.json

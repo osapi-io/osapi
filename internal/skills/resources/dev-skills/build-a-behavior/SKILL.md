@@ -55,6 +55,18 @@ question:
 | How tests fake each host service, and which pattern to copy for each kind of state                          | [references/services.md](references/services.md)                                                                       |
 | The walkthrough, with a worked behavior                                                                     | `docs/docs/sidebar/development/your-first-behavior.md`                                                                 |
 
+## Every Linux family
+
+Write each method for each Linux family that osapi supports: the Debian family,
+SUSE, Fedora and RHEL. Declare the provider with
+`behavior.Platform(behavior.PlatformLinux, newLinux)`. Add a provider for one
+family only where that family differs, such as a different config path. A
+request for "Debian only" does not change this: build for each family, and say
+so in your answer. `dsl behavior validate` refuses a method that does not run on
+each family. Use `.On(...)` with `.Limited("reason")` only when an open issue
+adds the other families, and name the issue in the reason. `.Limited` is in
+`docs/docs/sidebar/development/dsl/behavior.md`.
+
 ## Types, not strings
 
 A value of a closed set has a type, never a string:

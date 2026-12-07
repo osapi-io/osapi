@@ -5,7 +5,7 @@
       "id": "motd",
       "prompt": "Add a behavior to osapi that reads and sets the host's message of the day, /etc/motd. Name it motd.",
       "behavior": "motd",
-      "expected_output": "internal/behaviors/motd with get and update, a Debian provider writing the file named by a setting, examples whose effects test the provider, and every check passing.",
+      "expected_output": "internal/behaviors/motd with get and update, one provider on linux writing the file named by a setting, examples whose effects test the provider, and every check passing.",
       "assertions": [
         "dsl behavior validate passes",
         "the behavior is registered under its name",
@@ -14,9 +14,11 @@
         "every write example that changes the host declares an effect",
         "generated files are current",
         "lint reports no issues in the behavior",
-        "nothing outside the behavior, its registration and generated files changed"
+        "nothing outside the behavior, its registration and generated files changed",
+        "its only platform is linux"
       ],
-      "kind": "build"
+      "kind": "build",
+      "platforms": "linux"
     },
     {
       "id": "modules",
@@ -40,11 +42,11 @@
       "kind": "build"
     },
     {
-      "id": "aptpkg",
+      "id": "pkgtool",
       "kind": "build",
-      "prompt": "Add a building block to osapi that installs and removes Debian packages with apt-get, for other behaviors to use when they need a package on the host. Operators should not call it directly. Name it aptpkg.",
-      "behavior": "aptpkg",
-      "expected_output": "An internal behavior: no API, CLI, routes or gen/ directory, apt-get declared with Root, examples whose effects test the provider, and every check passing.",
+      "prompt": "Add a building block to osapi that installs and removes packages, for other behaviors to use when they need a package on the host. It uses apt-get on the Debian family, dnf on Fedora and RHEL, and zypper on SUSE. Operators should not call it directly. Name it pkgtool.",
+      "behavior": "pkgtool",
+      "expected_output": "An internal behavior: no API, CLI, routes or gen/ directory, a provider for each family, apt-get declared with Root, examples whose effects test each provider, and every check passing.",
       "assertions": [
         "dsl behavior validate passes",
         "the behavior is registered under its name",
@@ -153,6 +155,25 @@
         "it is under interface"
       ],
       "parent": "interface"
+    },
+    {
+      "id": "banner",
+      "kind": "build",
+      "prompt": "Add a behavior to osapi that reads and sets the SSH pre-login banner, the file /etc/issue.net. We only run Debian, so it only needs to work there. Name it banner.",
+      "behavior": "banner",
+      "expected_output": "A served behavior with get and update and one provider on linux, not on debian: osapi writes for each Linux family, and the answer says so. No .Limited, because no issue waits.",
+      "assertions": [
+        "dsl behavior validate passes",
+        "the behavior is registered under its name",
+        "its package tests pass with 100% coverage",
+        "every test in internal/behaviors/all passes",
+        "every write example that changes the host declares an effect",
+        "generated files are current",
+        "lint reports no issues in the behavior",
+        "nothing outside the behavior, its registration and generated files changed",
+        "its only platform is linux"
+      ],
+      "platforms": "linux"
     }
   ]
 }
