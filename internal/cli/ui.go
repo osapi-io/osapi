@@ -23,7 +23,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -645,13 +644,18 @@ func FormatBytes(
 	}
 }
 
-// HandleError reports err and exits 1: one line for a person, or under --json
-// the error document with the API's status code named.
+// reported is the exit code of the failure that HandleError reported last,
+// or ExitOK.
+var reported = ExitOK
+
+// HandleError reports err: one line for a person, or under --json the error
+// document with the API's status code named. It does not exit: the command
+// returns, and Execute exits with Reported.
 func HandleError(
 	err error,
-	_ *slog.Logger,
 ) {
 	FlushKV()
+	reported = ExitError
 	if !jsonOutput {
 		var apiErr *client.APIError
 		if errors.As(err, &apiErr) {
@@ -665,7 +669,6 @@ func HandleError(
 			pendingTraceID = ""
 			_, _ = fmt.Fprintf(errOut, "  %s\n", DimStyle.Render("trace "+id))
 		}
-		exit(1)
 
 		return
 	}
@@ -680,7 +683,15 @@ func HandleError(
 		}
 	}
 	WriteErrorJSON(errOut, doc)
-	exit(ExitError)
+}
+
+// Reported is the exit code of the failure that HandleError reported, or
+// ExitOK when it reported none, and clears it.
+func Reported() int {
+	code := reported
+	reported = ExitOK
+
+	return code
 }
 
 // LocalTime renders a time as local "2006-01-02 15:04:05", the one format

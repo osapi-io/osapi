@@ -27,18 +27,6 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 )
 
-// SetOsExit overrides the osExit variable for testing.
-func SetOsExit(
-	fn func(int),
-) {
-	osExit = fn
-}
-
-// ResetOsExit restores the osExit variable to its default.
-func ResetOsExit() {
-	osExit = os.Exit
-}
-
 // SetPlatformFn overrides how the host's platform is read, for testing.
 func SetPlatformFn(
 	fn func() (*platform.Info, error),
