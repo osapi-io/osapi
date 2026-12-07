@@ -59,69 +59,6 @@ type ServerPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestNewOperatorFails: a server whose operator cannot be made does not
-// start.
-func (s *ServerPublicTestSuite) TestNewOperatorFails() {
-	defer server.SetNatsauthOperator(func(
-		context.Context, avfs.VFS, string, string, config.NATS,
-	) (natsauth.Result, error) {
-		return natsauth.Result{}, errors.New("no entropy")
-	})()
-	c := serverNATS(s.T())
-	c.Server.Auth = config.NATSServerAuth{Type: "operator"}
-	c.Server.KeyDir = s.T().TempDir()
-	_, err := server.New(context.Background(), slog.Default(), c, nil)
-	s.ErrorContains(err, "make the operator: no entropy")
-}
-
-// TestNewOperatorFromBefore: credentials that the server made before the
-// revocation of an agent's NATS user get its files at the next start, with
-// the keys that they have.
-func (s *ServerPublicTestSuite) TestNewOperatorFromBefore() {
-	setup := func() (config.NATS, string) {
-		c := serverNATS(s.T())
-		c.Server.Auth = config.NATSServerAuth{Type: "operator"}
-		c.Server.KeyDir = s.T().TempDir()
-		dir := config.NATSAuthDir(c.Server.KeyDir)
-		s.Require().NoError(os.MkdirAll(dir, 0o700))
-		_, err := natsauth.Operator(context.Background(), osfs.New(), dir, c.Server.Namespace, c)
-		s.Require().NoError(err)
-		for _, f := range []string{
-			natsauth.AccountJWTFile, natsauth.OperatorSigningKeyFile,
-			natsauth.SystemSigningKeyFile, natsauth.SystemCredsFile,
-		} {
-			s.Require().NoError(os.Remove(filepath.Join(dir, f)))
-		}
-
-		return c, dir
-	}
-
-	s.Run("gets the files of the revocation, with the same keys", func() {
-		c, dir := setup()
-		before, err := os.ReadFile(filepath.Join(dir, "account.nk"))
-		s.Require().NoError(err)
-		srv, err := server.New(context.Background(), slog.Default(), c, nil)
-		s.Require().NoError(err)
-		defer srv.Stop(context.Background())
-		s.FileExists(filepath.Join(dir, natsauth.AccountJWTFile))
-		s.FileExists(filepath.Join(dir, natsauth.SystemCredsFile))
-		after, err := os.ReadFile(filepath.Join(dir, "account.nk"))
-		s.Require().NoError(err)
-		s.Equal(before, after, "the account keeps its key")
-	})
-
-	s.Run("an update that fails is the error", func() {
-		defer server.SetNatsauthUpdateOperator(func(
-			context.Context, avfs.VFS, string, string, config.NATS,
-		) (natsauth.Result, error) {
-			return natsauth.Result{}, errors.New("read only")
-		})()
-		c, _ := setup()
-		_, err := server.New(context.Background(), slog.Default(), c, nil)
-		s.ErrorContains(err, "add the revocation to the operator: read only")
-	})
-}
-
 func TestServerPublicTestSuite(
 	t *testing.T,
 ) {
@@ -170,52 +107,201 @@ func serverNATS(
 	}
 }
 
+// newResult is what a row of TestNew checks: the server and the error of
+// New, the config and the directory of the row, and the log of the server.
+type newResult struct {
+	srv *server.Server
+	err error
+	cfg config.NATS
+	dir string
+	log *lockedBuffer
+}
+
+// operatorNATS is serverNATS in operator mode, with its keys in dir.
+func operatorNATS(
+	t *testing.T,
+	dir string,
+) config.NATS {
+	c := serverNATS(t)
+	c.Server.Auth = config.NATSServerAuth{Type: "operator"}
+	c.Server.KeyDir = dir
+
+	return c
+}
+
+// operatorFromBefore writes the operator credentials of a server with its
+// keys in dir, as a server made them before the revocation of an agent's
+// NATS user: with no account JWT, signing keys or system creds.
+func (s *ServerPublicTestSuite) operatorFromBefore(
+	dir string,
+) {
+	c := operatorNATS(s.T(), dir)
+	auth := config.NATSAuthDir(dir)
+	s.Require().NoError(os.MkdirAll(auth, 0o700))
+	_, err := natsauth.Operator(context.Background(), osfs.New(), auth, c.Server.Namespace, c)
+	s.Require().NoError(err)
+	for _, f := range []string{
+		natsauth.AccountJWTFile, natsauth.OperatorSigningKeyFile,
+		natsauth.SystemSigningKeyFile, natsauth.SystemCredsFile,
+	} {
+		s.Require().NoError(os.Remove(filepath.Join(auth, f)))
+	}
+}
+
+// jsKey writes a JetStream key in dir, and returns its path.
+func (s *ServerPublicTestSuite) jsKey(
+	dir string,
+	name string,
+	key string,
+) string {
+	path := filepath.Join(dir, name)
+	s.Require().NoError(os.WriteFile(path, []byte(key+"\n"), 0o600))
+
+	return path
+}
+
+// encrypted is fileNATS with its store in dir, and the JetStream key in
+// keyFile, or no key when keyFile is "".
+func encrypted(
+	t *testing.T,
+	dir string,
+	keyFile string,
+) config.NATS {
+	c := fileNATS(t, filepath.Join(dir, "store"))
+	c.Server.JetStream = config.NATSServerJetStream{KeyFile: keyFile}
+
+	return c
+}
+
+// The two JetStream keys of the encryption rows.
+const (
+	jsKeyGood  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	jsKeyWrong = "cccccccccccccccccccccccccccccccc"
+)
+
+func (s *ServerPublicTestSuite) TearDownSubTest() {
+	server.ResetDialFn()
+	server.ResetNatsauthOperator()
+	server.ResetNatsauthUpdateOperator()
+}
+
 func (s *ServerPublicTestSuite) TestNew() {
+	// accountKey is the key of the account in the credentials of a row that
+	// writes them before New, so that the row can compare it after.
+	var accountKey []byte
+	failingOperator := func(err error) func(
+		context.Context, avfs.VFS, string, string, config.NATS,
+	) (natsauth.Result, error) {
+		return func(
+			context.Context, avfs.VFS, string, string, config.NATS,
+		) (natsauth.Result, error) {
+			return natsauth.Result{}, err
+		}
+	}
+	started := func(r newResult) {
+		s.Require().NoError(r.err)
+		s.Require().NoError(r.srv.Start())
+	}
+
 	tests := []struct {
-		name    string
-		cfg     func() config.NATS
-		dial    func(context.Context, *slog.Logger, *natsclient.Options) (*natsclient.Client, error)
-		wantErr string
+		name string
+		// before runs before New, with the directory of the row, such as
+		// a server that leaves its store there.
+		before         func(dir string)
+		cfg            func(dir string) config.NATS
+		level          slog.Level
+		dial           func(context.Context, *slog.Logger, *natsclient.Options) (*natsclient.Client, error)
+		operator       func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error)
+		updateOperator func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error)
+		validateFunc   func(r newResult)
 	}{
 		{
-			name: "when the server starts makes the streams and buckets",
-			cfg:  func() config.NATS { return serverNATS(s.T()) },
+			name:         "when the server starts makes the streams and buckets",
+			cfg:          func(string) config.NATS { return serverNATS(s.T()) },
+			validateFunc: started,
 		},
 		{
 			name: "when the auth is not valid returns the error",
-			cfg: func() config.NATS {
+			cfg: func(string) config.NATS {
 				c := serverNATS(s.T())
 				c.Server.Auth = config.NATSServerAuth{
 					Type: "operator", ResolverFile: "/no/such/resolver.conf",
 				}
 				return c
 			},
-			wantErr: "NATS server: ",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "NATS server: ")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when operator mode has no resolver_file, it makes the operator at its first start",
-			cfg: func() config.NATS {
-				c := serverNATS(s.T())
-				c.Server.Auth = config.NATSServerAuth{Type: "operator"}
-				c.Server.KeyDir = s.T().TempDir()
-				return c
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			validateFunc: started,
+		},
+		{
+			name: "when the key directory is a file, the operator cannot be made",
+			cfg: func(dir string) config.NATS {
+				blocked := filepath.Join(dir, "file")
+				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
+				return operatorNATS(s.T(), blocked)
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "NATS server: make")
+				s.Nil(r.srv)
 			},
 		},
 		{
-			name: "when the operator cannot be made returns the error",
-			cfg: func() config.NATS {
-				c := serverNATS(s.T())
-				blocked := filepath.Join(s.T().TempDir(), "file")
-				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-				c.Server.Auth = config.NATSServerAuth{Type: "operator"}
-				c.Server.KeyDir = blocked
-				return c
+			name: "when the operator cannot be made, the server does not start",
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
 			},
-			wantErr: "NATS server: make",
+			operator: failingOperator(errors.New("no entropy")),
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "make the operator: no entropy")
+				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when the credentials are from before a revocation, they get its files with the same keys",
+			before: func(dir string) {
+				s.operatorFromBefore(dir)
+				var err error
+				accountKey, err = os.ReadFile(
+					filepath.Join(config.NATSAuthDir(dir), "account.nk"),
+				)
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				auth := config.NATSAuthDir(r.dir)
+				s.FileExists(filepath.Join(auth, natsauth.AccountJWTFile))
+				s.FileExists(filepath.Join(auth, natsauth.SystemCredsFile))
+				after, err := os.ReadFile(filepath.Join(auth, "account.nk"))
+				s.Require().NoError(err)
+				s.Equal(accountKey, after)
+			},
+		},
+		{
+			name:   "when the credentials from before a revocation cannot be updated returns the error",
+			before: s.operatorFromBefore,
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			updateOperator: failingOperator(errors.New("read only")),
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "add the revocation to the operator: read only")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when a user has a role that osapi does not have returns the error",
-			cfg: func() config.NATS {
+			cfg: func(string) config.NATS {
 				c := serverNATS(s.T())
 				c.Server.Auth = config.NATSServerAuth{
 					Type:  "user_pass",
@@ -223,41 +309,91 @@ func (s *ServerPublicTestSuite) TestNew() {
 				}
 				return c
 			},
-			wantErr: "NATS server: user x: no such role",
-		},
-		{
-			name: "when TLS is on with no certificate, it makes nats.crt in key_dir and serves it",
-			cfg: func() config.NATS {
-				c := serverNATS(s.T())
-				c.Server.TLS = config.ServerTLS{Enabled: true}
-				c.Server.KeyDir = s.T().TempDir()
-				return c
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "NATS server: user x: no such role")
+				s.Nil(r.srv)
 			},
 		},
 		{
-			name: "when TLS is on and key_dir cannot hold a certificate returns the error",
-			cfg: func() config.NATS {
+			name: "when TLS is on with no certificate, it makes nats.crt in key_dir and serves it",
+			cfg: func(dir string) config.NATS {
 				c := serverNATS(s.T())
-				blocked := filepath.Join(s.T().TempDir(), "file")
+				c.Server.TLS = config.ServerTLS{Enabled: true}
+				c.Server.KeyDir = dir
+				return c
+			},
+			validateFunc: started,
+		},
+		{
+			name: "when TLS is on and key_dir cannot hold a certificate returns the error",
+			cfg: func(dir string) config.NATS {
+				c := serverNATS(s.T())
+				blocked := filepath.Join(dir, "file")
 				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
 				c.Server.TLS = config.ServerTLS{Enabled: true}
 				c.Server.KeyDir = filepath.Join(blocked, "pki")
 				return c
 			},
-			wantErr: "make the key directory",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "make the key directory")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when TLS is on with a certificate, it sets itself up over TLS",
-			cfg: func() config.NATS {
+			cfg: func(string) config.NATS {
 				c := serverNATS(s.T())
 				cert, key := writeCert(s.T())
 				c.Server.TLS = config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}
 				return c
 			},
+			validateFunc: started,
+		},
+		{
+			name: "when TLS is on, a client that trusts the certificate connects",
+			cfg: func(string) config.NATS {
+				c := serverNATS(s.T())
+				cert, key := writeCert(s.T())
+				c.Server.TLS = config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}
+				return c
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				opts, err := bus.ConnectionOptions(config.NATSConnection{
+					Host: "127.0.0.1",
+					Port: r.cfg.Server.Port,
+					Auth: config.NATSAuth{Type: "none"},
+					TLS:  config.ClientTLS{Enabled: true, CAFile: r.cfg.Server.TLS.CertFile},
+				}, "test")
+				s.Require().NoError(err)
+				nc, err := bus.Dial(context.Background(), slog.Default(), opts)
+				s.Require().NoError(err)
+				bus.Close(nc)
+			},
+		},
+		{
+			name: "when TLS is on, a client in plain text is refused",
+			cfg: func(string) config.NATS {
+				c := serverNATS(s.T())
+				cert, key := writeCert(s.T())
+				c.Server.TLS = config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}
+				return c
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				opts, err := bus.ConnectionOptions(config.NATSConnection{
+					Host: "127.0.0.1",
+					Port: r.cfg.Server.Port,
+					Auth: config.NATSAuth{Type: "none"},
+				}, "test")
+				s.Require().NoError(err)
+				_, err = bus.Dial(context.Background(), slog.Default(), opts)
+				s.Error(err)
+			},
 		},
 		{
 			name: "when the port is in use returns the error",
-			cfg: func() config.NATS {
+			cfg: func(string) config.NATS {
 				c := serverNATS(s.T())
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				s.Require().NoError(err)
@@ -265,53 +401,168 @@ func (s *ServerPublicTestSuite) TestNew() {
 				c.Server.Port = l.Addr().(*net.TCPAddr).Port
 				return c
 			},
-			wantErr: "start embedded NATS server: ",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "start embedded NATS server: ")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when the connection fails stops the server and returns the error",
-			cfg:  func() config.NATS { return serverNATS(s.T()) },
+			cfg:  func(string) config.NATS { return serverNATS(s.T()) },
 			dial: func(context.Context, *slog.Logger, *natsclient.Options) (*natsclient.Client, error) {
 				return nil, errors.New("connect to NATS: refused")
 			},
-			wantErr: "connect to NATS: refused",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "connect to NATS: refused")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when the key file cannot be read returns the error",
-			cfg: func() config.NATS {
+			cfg: func(dir string) config.NATS {
 				c := serverNATS(s.T())
-				c.Server.JetStream.KeyFile = filepath.Join(s.T().TempDir(), "missing.key")
+				c.Server.JetStream.KeyFile = filepath.Join(dir, "missing.key")
 				return c
 			},
-			wantErr: "read the JetStream key",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "read the JetStream key")
+				s.Nil(r.srv)
+			},
 		},
 		{
 			name: "when the setup fails stops the server and returns the error",
-			cfg: func() config.NATS {
+			cfg: func(string) config.NATS {
 				c := serverNATS(s.T())
 				c.Stream.Name = "bad name"
 				return c
 			},
-			wantErr: "set up JetStream: ",
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "set up JetStream: ")
+				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when there is no JetStream key, the store has the plain value",
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, "")
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				s.Equal("PLAIN-MARK-1", kvPutGet(s.T(), r.cfg, "plain", "PLAIN-MARK-1"))
+				r.srv.Stop(context.Background())
+				s.True(storeHas(s.T(), r.cfg.Server.StoreDir, "PLAIN-MARK-1"))
+			},
+		},
+		{
+			name: "when a key is set on a plain store, the store is encrypted and stays readable",
+			before: func(dir string) {
+				_, err := putAndGet(s.T(), encrypted(s.T(), dir, ""), "plain", "PLAIN-MARK-1")
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				s.Equal("PLAIN-MARK-1", kvPutGet(s.T(), r.cfg, "plain", ""))
+				s.Equal("SECRET-MARK-2", kvPutGet(s.T(), r.cfg, "secret", "SECRET-MARK-2"))
+				r.srv.Stop(context.Background())
+				s.False(storeHas(s.T(), r.cfg.Server.StoreDir, "PLAIN-MARK-1"))
+				s.False(storeHas(s.T(), r.cfg.Server.StoreDir, "SECRET-MARK-2"))
+			},
+		},
+		{
+			name: "when the key of an encrypted store is wrong, the server does not start",
+			before: func(dir string) {
+				c := encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+				_, err := putAndGet(s.T(), c, "secret", "SECRET-MARK-2")
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, s.jsKey(dir, "wrong.key", jsKeyWrong))
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "set up JetStream: ")
+			},
+		},
+		{
+			name: "when an encrypted store has no key, the server does not start",
+			before: func(dir string) {
+				c := encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+				_, err := putAndGet(s.T(), c, "secret", "SECRET-MARK-2")
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, "")
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "set up JetStream: ")
+			},
+		},
+		{
+			name: "when an encrypted store starts again with its key, it is readable",
+			before: func(dir string) {
+				c := encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+				_, err := putAndGet(s.T(), c, "secret", "SECRET-MARK-2")
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, filepath.Join(dir, "js.key"))
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				s.Equal("SECRET-MARK-2", kvPutGet(s.T(), r.cfg, "secret", ""))
+			},
+		},
+		{
+			// The server's own debug lines, such as the one of each client
+			// connection, reach the log when osapi logs at debug.
+			name:  "when osapi logs at debug, the server logs its debug lines",
+			cfg:   func(string) config.NATS { return serverNATS(s.T()) },
+			level: slog.LevelDebug,
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				s.Eventually(func() bool {
+					return strings.Contains(r.log.String(), "Client connection created")
+				}, 5*time.Second, 10*time.Millisecond)
+			},
+		},
+		{
+			name:  "when osapi logs at info, the server logs no debug line",
+			cfg:   func(string) config.NATS { return serverNATS(s.T()) },
+			level: slog.LevelInfo,
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				r.srv.Stop(context.Background())
+				s.NotContains(r.log.String(), "Client connection created")
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			dir := s.T().TempDir()
+			if tc.before != nil {
+				tc.before(dir)
+			}
 			if tc.dial != nil {
 				server.SetDialFn(tc.dial)
-				defer server.ResetDialFn()
 			}
-
-			srv, err := server.New(context.Background(), slog.Default(), tc.cfg(), nil)
-
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-				s.Nil(srv)
-				return
+			if tc.operator != nil {
+				server.SetNatsauthOperator(tc.operator)
 			}
-			s.Require().NoError(err)
-			s.Require().NoError(srv.Start())
-			srv.Stop(context.Background())
+			if tc.updateOperator != nil {
+				server.SetNatsauthUpdateOperator(tc.updateOperator)
+			}
+			cfg := tc.cfg(dir)
+			// The server's goroutines write the log while the test reads
+			// it, also as their connections close after Stop.
+			var buf lockedBuffer
+			log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: tc.level}))
+
+			srv, err := server.New(context.Background(), log, cfg, nil)
+			s.T().Cleanup(func() { stop(srv) })
+			tc.validateFunc(newResult{srv: srv, err: err, cfg: cfg, dir: dir, log: &buf})
 		})
 	}
 }
@@ -405,6 +656,42 @@ func (s *ServerPublicTestSuite) TestWait() {
 	}
 }
 
+// stop stops srv, when New made one. Stop can run more than once.
+func stop(
+	srv *server.Server,
+) {
+	if srv != nil {
+		srv.Stop(context.Background())
+	}
+}
+
+// kvPutGet writes value to key in the registry bucket of the running server
+// of cfg, when value is not "", then reads key back.
+func kvPutGet(
+	t *testing.T,
+	cfg config.NATS,
+	key string,
+	value string,
+) string {
+	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
+		Host: cfg.Server.Host,
+		Port: cfg.Server.Port,
+		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+		Name: "test",
+	})
+	require.NoError(t, err)
+	defer nc.Close()
+	bucket := bus.RegistryKV(cfg.Server.Namespace, cfg.Registry).Bucket
+	if value != "" {
+		_, err = nc.KVPut(context.Background(), bucket, key, []byte(value))
+		require.NoError(t, err)
+	}
+	entry, err := nc.KVGet(context.Background(), bucket, key)
+	require.NoError(t, err)
+
+	return string(entry.Value())
+}
+
 // startServer runs an embedded server for one test.
 func startServer(
 	t *testing.T,
@@ -480,8 +767,9 @@ func fileNATS(
 	return c
 }
 
-// putAndGet writes value to key in the registry bucket of a server with cfg,
-// when value is not "", then reads key back. The server stops at the end.
+// putAndGet runs a server with cfg, writes value to key in its registry
+// bucket when value is not "", then reads key back. The server stops at the
+// end.
 func putAndGet(
 	t *testing.T,
 	cfg config.NATS,
@@ -494,23 +782,7 @@ func putAndGet(
 	}
 	defer srv.Stop(context.Background())
 
-	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		Host: cfg.Server.Host,
-		Port: cfg.Server.Port,
-		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
-		Name: "test",
-	})
-	require.NoError(t, err)
-	defer nc.Close()
-	bucket := bus.RegistryKV(cfg.Server.Namespace, cfg.Registry).Bucket
-	if value != "" {
-		_, err = nc.KVPut(context.Background(), bucket, key, []byte(value))
-		require.NoError(t, err)
-	}
-	entry, err := nc.KVGet(context.Background(), bucket, key)
-	require.NoError(t, err)
-
-	return string(entry.Value()), nil
+	return kvPutGet(t, cfg, key, value), nil
 }
 
 // storeHas reports whether a file under dir has text in it.
@@ -539,100 +811,6 @@ func storeHas(
 	return found
 }
 
-func (s *ServerPublicTestSuite) TestJetStreamEncryption() {
-	keyDir := s.T().TempDir()
-	keyFile := func(name, key string) string {
-		path := filepath.Join(keyDir, name)
-		s.Require().NoError(os.WriteFile(path, []byte(key+"\n"), 0o600))
-
-		return path
-	}
-	key := keyFile("js.key", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-	wrong := keyFile("wrong.key", "cccccccccccccccccccccccccccccccc")
-	store := s.T().TempDir()
-	cfg := func(keyFile string) config.NATS {
-		c := fileNATS(s.T(), store)
-		c.Server.JetStream = config.NATSServerJetStream{KeyFile: keyFile}
-		return c
-	}
-
-	s.Run("with no key, the store has the plain value", func() {
-		got, err := putAndGet(s.T(), cfg(""), "plain", "PLAIN-MARK-1")
-		s.Require().NoError(err)
-		s.Equal("PLAIN-MARK-1", got)
-		s.True(storeHas(s.T(), store, "PLAIN-MARK-1"))
-	})
-
-	s.Run("with a key, the plain store becomes encrypted and stays readable", func() {
-		got, err := putAndGet(s.T(), cfg(key), "plain", "")
-		s.Require().NoError(err)
-		s.Equal("PLAIN-MARK-1", got)
-
-		got, err = putAndGet(s.T(), cfg(key), "secret", "SECRET-MARK-2")
-		s.Require().NoError(err)
-		s.Equal("SECRET-MARK-2", got)
-		s.False(storeHas(s.T(), store, "PLAIN-MARK-1"))
-		s.False(storeHas(s.T(), store, "SECRET-MARK-2"))
-	})
-
-	s.Run("with a wrong key, the server does not start", func() {
-		_, err := putAndGet(s.T(), cfg(wrong), "secret", "")
-		s.ErrorContains(err, "set up JetStream: ")
-	})
-
-	s.Run("with no key, the server does not start", func() {
-		_, err := putAndGet(s.T(), cfg(""), "secret", "")
-		s.ErrorContains(err, "set up JetStream: ")
-	})
-
-	s.Run("with the key again, the store is readable", func() {
-		got, err := putAndGet(s.T(), cfg(key), "secret", "")
-		s.Require().NoError(err)
-		s.Equal("SECRET-MARK-2", got)
-	})
-}
-
-// TestDebugLog is the server's own debug lines, such as the one of each
-// client connection: they reach the log when osapi logs at debug, and not
-// at info.
-func (s *ServerPublicTestSuite) TestDebugLog() {
-	tests := []struct {
-		name  string
-		level slog.Level
-		want  bool
-	}{
-		{name: "at debug, the server logs its debug lines", level: slog.LevelDebug, want: true},
-		{name: "at info, it logs none", level: slog.LevelInfo, want: false},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			// The server's goroutines write the log while the test reads
-			// it, also as their connections close after Stop.
-			var buf lockedBuffer
-			log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: tt.level}))
-
-			srv, err := server.New(context.Background(), log, serverNATS(s.T()), nil)
-			s.Require().NoError(err)
-
-			created := func() bool { return strings.Contains(buf.String(), "Client connection created") }
-			if tt.want {
-				s.Eventually(
-					created,
-					5*time.Second,
-					10*time.Millisecond,
-					"no connection line in:\n%s",
-					buf.String(),
-				)
-			}
-			srv.Stop(context.Background())
-			if !tt.want {
-				s.False(created(), buf.String())
-			}
-		})
-	}
-}
-
 // lockedBuffer is a bytes.Buffer that the server's goroutines and the test
 // can use at the same time.
 type lockedBuffer struct {
@@ -654,35 +832,6 @@ func (b *lockedBuffer) String() string {
 	defer b.mu.Unlock()
 
 	return b.buf.String()
-}
-
-// TestTLS is a client of a server that serves TLS: one that trusts the
-// certificate connects, and one without TLS is refused.
-func (s *ServerPublicTestSuite) TestTLS() {
-	cfg := serverNATS(s.T())
-	cert, key := writeCert(s.T())
-	cfg.Server.TLS = config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}
-	srv, err := server.New(context.Background(), slog.Default(), cfg, nil)
-	s.Require().NoError(err)
-	defer srv.Stop(context.Background())
-
-	conn := config.NATSConnection{
-		Host: "127.0.0.1",
-		Port: cfg.Server.Port,
-		Auth: config.NATSAuth{Type: "none"},
-		TLS:  config.ClientTLS{Enabled: true, CAFile: cert},
-	}
-	opts, err := bus.ConnectionOptions(conn, "test")
-	s.Require().NoError(err)
-	nc, err := bus.Dial(context.Background(), slog.Default(), opts)
-	s.Require().NoError(err)
-	bus.Close(nc)
-
-	conn.TLS = config.ClientTLS{}
-	opts, err = bus.ConnectionOptions(conn, "test")
-	s.Require().NoError(err)
-	_, err = bus.Dial(context.Background(), slog.Default(), opts)
-	s.Error(err, "plain text is refused")
 }
 
 // writeCert writes a self-signed certificate for localhost and its key, and

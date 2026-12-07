@@ -32,6 +32,8 @@ import (
 	"log/slog"
 	"net"
 	"os/user"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -39,6 +41,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -79,6 +82,100 @@ type AgentPublicTestSuite struct {
 	startLog  *bytes.Buffer
 	mockKV    *agentMocks.MockNATSClient
 	testAgent *agent.Agent
+	// calls is the order of the consumer and heartbeat writes of Start.
+	callsMu sync.Mutex
+	calls   []string
+}
+
+func (s *AgentPublicTestSuite) record(call string) {
+	s.callsMu.Lock()
+	defer s.callsMu.Unlock()
+	s.calls = append(s.calls, call)
+}
+
+// consumersBefore checks the count of consumers that Start created before
+// the first heartbeat.
+func (s *AgentPublicTestSuite) consumersBefore(
+	want int,
+) {
+	s.callsMu.Lock()
+	defer s.callsMu.Unlock()
+	first := slices.Index(s.calls, "heartbeat")
+	s.Require().NotEqual(-1, first)
+	s.Equal(want, strings.Count(strings.Join(s.calls[:first], ","), "consumer"))
+}
+
+// registryMocks are the mocks of one row that registers. A row has its
+// own controller: an expectation with no upper bound, as the registration
+// has, takes the calls of each later row on a shared controller.
+type registryMocks struct {
+	ctrl      *gomock.Controller
+	jobClient *mocks.MockJobClient
+	kv        *agentMocks.MockNATSClient
+}
+
+// newRegistryMocks allows the reads and writes of each heartbeat tick
+// other than the registration.
+func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
+	ctrl := gomock.NewController(s.T())
+	m := registryMocks{
+		ctrl:      ctrl,
+		jobClient: mocks.NewMockJobClient(ctrl),
+		kv:        agentMocks.NewMockNATSClient(ctrl),
+	}
+	enroll(s.appFs, m.jobClient)
+	m.jobClient.EXPECT().
+		CheckDrainFlag(gomock.Any(), gomock.Any()).
+		Return(false, nil).
+		AnyTimes()
+	m.jobClient.EXPECT().
+		GetAgentConfig(gomock.Any(), gomock.Any()).
+		Return(job.AgentConfig{}, nil).
+		AnyTimes()
+	m.jobClient.EXPECT().
+		ControllerKey(gomock.Any()).
+		Return(pki.ControllerKeyRecord{}, false, nil).
+		AnyTimes()
+	m.jobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Start and Stop write started and stopped to the timeline.
+	m.jobClient.EXPECT().
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil).
+		AnyTimes()
+	// The agent reads its previous registration and facts once, for
+	// the timeline; there is none.
+	m.kv.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
+
+	return m
+}
+
+// registryAgent builds an agent that registers in the registry bucket.
+func (s *AgentPublicTestSuite) registryAgent(
+	m registryMocks,
+) *agent.Agent {
+	cfg := s.appConfig
+	cfg.NATS.Registry = config.NATSRegistry{
+		Bucket:   "agent-registry",
+		TTL:      "30s",
+		Storage:  "file",
+		Replicas: 1,
+	}
+
+	return newTestAgent(newTestAgentParams{
+		appFs:           s.appFs,
+		appConfig:       cfg,
+		logger:          s.logger,
+		jobClient:       m.jobClient,
+		streamName:      "test-stream",
+		hostProvider:    hostMocks.NewDefaultMockProvider(m.ctrl),
+		diskProvider:    diskMocks.NewDefaultMockProvider(m.ctrl),
+		memoryProvider:  memoryMocks.NewDefaultMockProvider(m.ctrl),
+		loadProvider:    loadMocks.NewDefaultMockProvider(m.ctrl),
+		processProvider: processMocks.NewDefaultMockProvider(m.ctrl),
+		registryBucket:  "registry",
+		natsClient:      m.kv,
+	})
 }
 
 func (s *AgentPublicTestSuite) getFreePort() int {
@@ -209,7 +306,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 		stopFunc  func(a *agent.Agent)
 	}{
 		{
-			name: "starts and stops gracefully",
+			name: "when the registry is not set, starts with no heartbeat and stops",
 			setupFunc: func() *agent.Agent {
 				// Start and Stop write started and stopped to the timeline.
 				s.mockJobClient.EXPECT().
@@ -233,6 +330,123 @@ func (s *AgentPublicTestSuite) TestStart() {
 				defer cancel()
 
 				a.Stop(stopCtx)
+			},
+		},
+		{
+			name: "when the registry is set, registers and deregisters",
+			setupFunc: func() *agent.Agent {
+				m := s.newRegistryMocks()
+				m.kv.EXPECT().
+					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).
+					MinTimes(1)
+				m.kv.EXPECT().
+					KVDelete(gomock.Any(), "registry", gomock.Any()).
+					Return(nil).
+					Times(1)
+				m.jobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(6)
+				m.jobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+
+				return s.registryAgent(m)
+			},
+			stopFunc: func(a *agent.Agent) {
+				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				a.Stop(stopCtx)
+			},
+		},
+		{
+			// The consumers deliver only the jobs sent after they exist, so
+			// Start creates each one before the first heartbeat makes the
+			// agent Ready (osapi-io/osapi#1560).
+			name: "when the registry is set, creates each job consumer before the first heartbeat",
+			setupFunc: func() *agent.Agent {
+				s.calls = nil
+				m := s.newRegistryMocks()
+				m.kv.EXPECT().
+					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+						s.record("heartbeat")
+
+						return 1, nil
+					}).
+					MinTimes(1)
+				m.kv.EXPECT().
+					KVDelete(gomock.Any(), "registry", gomock.Any()).
+					Return(nil).
+					Times(1)
+				m.jobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					DoAndReturn(func(context.Context, string, jetstream.ConsumerConfig) error {
+						s.record("consumer")
+
+						return nil
+					}).
+					Times(6)
+				m.jobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+
+				return s.registryAgent(m)
+			},
+			stopFunc: func(a *agent.Agent) {
+				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				a.Stop(stopCtx)
+
+				s.consumersBefore(6)
+			},
+		},
+		{
+			name: "when the consumers are slow to create, the heartbeat starts after the wait",
+			setupFunc: func() *agent.Agent {
+				s.calls = nil
+				s.T().Cleanup(agent.SetConsumerFirstWait(20 * time.Millisecond))
+				m := s.newRegistryMocks()
+				m.kv.EXPECT().
+					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+						s.record("heartbeat")
+
+						return 1, nil
+					}).
+					MinTimes(1)
+				m.kv.EXPECT().
+					KVDelete(gomock.Any(), "registry", gomock.Any()).
+					Return(nil).
+					Times(1)
+				m.jobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _ string, _ jetstream.ConsumerConfig) error {
+						<-ctx.Done()
+						s.record("consumer")
+
+						return ctx.Err()
+					}).
+					Times(6)
+				m.jobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					MaxTimes(6)
+
+				return s.registryAgent(m)
+			},
+			stopFunc: func(a *agent.Agent) {
+				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				a.Stop(stopCtx)
+
+				s.consumersBefore(0)
 			},
 		},
 		{
