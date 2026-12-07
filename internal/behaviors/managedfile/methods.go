@@ -26,8 +26,9 @@ import (
 	"io/fs"
 	"maps"
 	"path/filepath"
-	"regexp"
 	"strconv"
+
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // Unapplied is the key of the metadata that marks a file whose write landed
@@ -115,9 +116,6 @@ func absolute(
 	return nil
 }
 
-// account is a user or group name chown can be given safely.
-var account = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
-
 // file is in as a File: its mode parsed, and its owner and group checked,
 // since they reach chown.
 func file(
@@ -142,7 +140,8 @@ func file(
 		f.Mode = fs.FileMode(mode)
 	}
 	for _, name := range []string{in.Owner, in.Group} {
-		if name != "" && !account.MatchString(name) {
+		// The rule of the account_name tag of UpdateInput: one rule.
+		if _, ok := validation.Var(context.Background(), name, "omitempty,account_name"); !ok {
 			return File{}, fmt.Errorf("invalid owner or group %q", name)
 		}
 	}

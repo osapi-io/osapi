@@ -42,8 +42,9 @@ const Name = "managedfile"
 // MaxContent is the longest file that the write step takes, in bytes.
 const MaxContent = 48 << 10
 
-// namePattern is a user or a group name, or none.
-const namePattern = `([a-z_][a-z0-9_.-]{0,31})?`
+// namePattern is a user or a group name, or none. A machine account ends in
+// $, as the account_name tag allows.
+const namePattern = `([a-z_][a-z0-9_.-]{0,31}\$?)?`
 
 // pathPattern is an absolute path. The write guard of the step holds it to
 // the paths of Writes.

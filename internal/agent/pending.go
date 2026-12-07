@@ -114,6 +114,7 @@ func (a *Agent) settle(
 	for _, f := range files {
 		if err := managedfile.Settle(
 			ctx, a.fileState, a.fileStateBucket, a.currentHostname(), f.Path, job, confirmed,
+			time.Now(),
 		); err != nil {
 			errs = append(errs, err)
 		}

@@ -28,6 +28,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -212,8 +213,11 @@ func (s *StepsPublicTestSuite) TestThrough() {
 			esc.EXPECT().
 				Escalate(gomock.Any(), "sysctl", "write", gomock.Any()).
 				Return([]byte(`{"changed":true}`), nil)
+			state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, jetstream.ErrKeyNotFound)
+			// The record before the file, and the record after it.
 			state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(uint64(1), nil)
+				Return(uint64(1), nil).Times(2)
 			bound := managedfile.Through(p.(managedfile.Provider), h, "sysctl")
 			changed, err := bound.Write(context.Background(),
 				managedfile.File{Path: "/etc/sysctl.d/osapi-a.conf", Content: []byte("a = 1\n")})
