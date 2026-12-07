@@ -56,8 +56,8 @@ func WithJobIDSink(
 }
 
 // RecordJobID notes the job a request created. Called by the job client for every
-// dispatch; a context with no sink — a background task, an agent, a test — is
-// left alone.
+// dispatch. A context with no sink, such as that of a background task, an
+// agent or a test, is left alone.
 //
 // The first job wins. A broadcast is one job across many agents, and a request
 // that somehow dispatches twice is better described by the job it started with

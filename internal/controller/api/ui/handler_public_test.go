@@ -34,7 +34,7 @@ import (
 )
 
 // populatedFS returns an in-memory filesystem shaped like the output of
-// fs.Sub(embeddedAssets, "dist") — callers pass it directly to Register or
+// fs.Sub(embeddedAssets, "dist"). Callers pass it directly to Register or
 // Handler with no "dist/" prefix.
 func populatedFS() fstest.MapFS {
 	return fstest.MapFS{

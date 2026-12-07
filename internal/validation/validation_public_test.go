@@ -917,7 +917,7 @@ func (s *ValidationPublicTestSuite) TestGoDuration() {
 					validation.Struct(context.Background(), durationReq{MaxAge: tt.field}),
 				)
 			} else if tt.field == "" {
-				// Test empty string with omitempty: validation should pass.
+				// Test empty string with omitempty. Validation should pass.
 				tt.validateFunc(
 					validation.Var(context.Background(), tt.field, "omitempty,go_duration"),
 				)

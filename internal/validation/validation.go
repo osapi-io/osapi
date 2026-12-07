@@ -593,7 +593,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	"signing_key": func(_ context.Context, _ validator.FieldError) string {
 		return fmt.Sprintf(
-			"signing key must be at least %d characters — generate one with: openssl rand -hex 32",
+			"signing key must be at least %d characters; generate one with: openssl rand -hex 32",
 			MinSigningKeyLen,
 		)
 	},
