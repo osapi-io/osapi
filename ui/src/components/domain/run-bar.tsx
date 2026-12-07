@@ -18,7 +18,7 @@ interface RunBarProps {
  * RunBar is the bar under the plan, pinned to the bottom of the window, so
  * Run is in reach however long the plan is. After a run it keeps the steps
  * and their results, says what the run did, and offers Clear to start over
- * and Run again, which makes the plan ready to run again.
+ * and Run again, which clears the results and runs the plan again.
  */
 export function RunBar({
   summary,
@@ -41,7 +41,15 @@ export function RunBar({
         </Button>
       )}
       {hasRun && (
-        <Button variant="ghost" size="md" onClick={onReset}>
+        <Button
+          variant="ghost"
+          size="md"
+          disabled={!ready || running}
+          onClick={() => {
+            onReset();
+            onRun();
+          }}
+        >
           <RotateCcw className="h-4 w-4" />
           Run again
         </Button>
