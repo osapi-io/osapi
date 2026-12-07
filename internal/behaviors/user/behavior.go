@@ -209,7 +209,8 @@ var Behavior = behavior.Register(behavior.Define(
 		On(behavior.PlatformDebian).
 		Before(hashCreate).
 		Describe("Add a user").
-		Explain("Adds the user with useradd, with its home directory, and sets its "+
+		Explain("Adds the user with useradd, with its home directory unless no_home is "+
+			"set, and sets its "+
 			"password with chpasswd when one is given, in a privileged step that runs as "+
 			"root. The step refuses the user root, a group that gives root to its members, "+
 			"such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the "+
@@ -261,6 +262,22 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.Ran("useradd", "--create-home", "-u", "1999", "-g", "100",
 					"-d", "/home/osapitest", "-r", "--", "osapitest"),
 				behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", UID: 1999, GID: 100, Home: "/home/osapitest"}),
+			)...,
+		).
+		Example("Add the user of a service, with no home and no login shell",
+			CreateInput{
+				Name: "osapitest", Shell: "/usr/sbin/nologin", System: true, NoHome: true,
+			},
+			Result{Name: "osapitest", Changed: true},
+			withHost(
+				behavior.ExistsAfter(
+					"useradd --no-create-home -s /usr/sbin/nologin -r -- osapitest", "/etc/passwd",
+					etcPasswd+"osapitest:x:999:999::/home/osapitest:/usr/sbin/nologin\n"),
+				ran("add"),
+				behavior.Ran("useradd", "--no-create-home", "-s", "/usr/sbin/nologin", "-r", "--",
+					"osapitest"),
+				behavior.Reads(GetInput{Name: "osapitest"},
+					Account{Name: "osapitest", Shell: "/usr/sbin/nologin"}),
 			)...,
 		).
 		Example("A user that the host has", CreateInput{Name: "osapitest"},

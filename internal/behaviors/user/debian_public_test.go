@@ -63,6 +63,7 @@ func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 	tests := []struct {
 		name        string
 		home        string
+		noHome      bool
 		homeExists  bool
 		statFails   bool
 		userdelErr  error
@@ -92,6 +93,13 @@ func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 			home:        "/home/svc",
 			statFails:   true,
 			wantUseradd: []string{"--create-home", "-d", "/home/svc", "--", "osapitest"},
+			wantUserdel: []string{"--", "osapitest"},
+		},
+		{
+			name:        "a user with no home goes with no -r, so no home goes with it",
+			home:        "/home/svc",
+			noHome:      true,
+			wantUseradd: []string{"--no-create-home", "-d", "/home/svc", "--", "osapitest"},
 			wantUserdel: []string{"--", "osapitest"},
 		},
 		{
@@ -141,6 +149,7 @@ func (s *DebianPublicTestSuite) TestAddWhenThePasswordFails() {
 				host.Host{FS: fs, Exec: exec, Platform: "debian"}, user.AddInput{
 					Name:         "osapitest",
 					Home:         tc.home,
+					NoHome:       tc.noHome,
 					PasswordHash: "$6$salt$hash",
 				})
 

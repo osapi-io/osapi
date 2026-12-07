@@ -60,15 +60,16 @@ func (s *UserService) Create(
 
 Add a user.
 
-Adds the user with useradd, with its home directory, and sets its password with
-chpasswd when one is given, in a privileged step that runs as root. The step
-refuses the user root, a group that gives root to its members, such as sudo or
-docker, the ID 0 and a home outside /home. The controller hashes the password,
-so the job and NATS have only the hash. A user that the host has already does
-not change and reports changed: false. When chpasswd fails, the user is removed
-again with userdel, so a second run adds it with its password. Its home
-directory goes with it only when useradd made it, so a home that was there
-before stays. It runs on the Debian family only, and elsewhere reports skipped.
+Adds the user with useradd, with its home directory unless no_home is set, and
+sets its password with chpasswd when one is given, in a privileged step that
+runs as root. The step refuses the user root, a group that gives root to its
+members, such as sudo or docker, the ID 0 and a home outside /home. The
+controller hashes the password, so the job and NATS have only the hash. A user
+that the host has already does not change and reports changed: false. When
+chpasswd fails, the user is removed again with userdel, so a second run adds it
+with its password. Its home directory goes with it only when useradd made it, so
+a home that was there before stays. It runs on the Debian family only, and
+elsewhere reports skipped.
 
 It sends `POST /api/node/{hostname}/user`, and needs the permission
 `user:write`.
@@ -101,6 +102,18 @@ resp, err := c.User.Create(ctx, target, client.UserCreateInput{
 	Name:   "osapitest",
 	System: true,
 	UID:    1999,
+})
+```
+
+Add the user of a service, with no home and no login shell,
+`go run user.go create-4`:
+
+```go
+resp, err := c.User.Create(ctx, target, client.UserCreateInput{
+	Name:   "osapitest",
+	NoHome: true,
+	Shell:  "/usr/sbin/nologin",
+	System: true,
 })
 ```
 
@@ -254,6 +267,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | `Groups`   | `[]string` | The groups it is a member of, besides its primary group.                                                                          |
 | `Home`     | `string`   | Its home directory; /home/<name> when empty.                                                                                      |
 | `Name`     | `string`   | The user to add, such as alice.                                                                                                   |
+| `NoHome`   | `bool`     | Do not make its home directory, such as for the user of a service.                                                                |
 | `Password` | `string`   | Its password, which osapi hashes on the controller; none when empty. A secret: a reference, secret://<vault>/<key>, or the value. |
 | `Shell`    | `string`   | Its login shell, such as /bin/bash; the system's default when empty.                                                              |
 | `System`   | `bool`     | Add it as a system user, with an ID from the system range.                                                                        |

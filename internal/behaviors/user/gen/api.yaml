@@ -151,6 +151,11 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,max=32,account_name
+        no_home:
+          description: Do not make its home directory, such as for the user of a service
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
         password:
           description: 'Its password, which osapi hashes on the controller; none when empty. A secret: a reference, secret://<vault>/<key>, or the value.'
           format: password
@@ -363,7 +368,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the user with useradd, with its home directory unless no_home is set, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -444,6 +449,13 @@ paths:
             name: osapitest
             system: true
             uid: 1999
+        - doc: Add the user of a service, with no home and no login shell
+          input:
+            hostname: web-01
+            name: osapitest
+            no_home: true
+            shell: /usr/sbin/nologin
+            system: true
       x-osapi-method: create
   /api/node/{hostname}/user/{name}:
     delete:

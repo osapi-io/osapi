@@ -12,10 +12,11 @@ The rules:
 - `requires`: Each required behavior is registered, and no behavior requires
   itself through others. Fix: Import the required behavior in
   internal/behaviors/all, or remove the requirement that makes the cycle.
-- `internal`: Another behavior requires each internal behavior. Nothing else can
-  call it, because it has no API and no CLI. Fix: Add behavior.Requires(it) to
-  the behavior that uses it, or remove behavior.Internal if an operator calls
-  it.
+- `internal`: Another behavior requires each internal behavior, or it is
+  behavior.Local and a local command runs it. Nothing else can call it, because
+  it has no API and no CLI. Fix: Add behavior.Requires(it) to the behavior that
+  uses it, mark it behavior.Local if a local command runs it, or remove
+  behavior.Internal if an operator calls it.
 - `called`: A provider calls only the behaviors that its behavior requires. The
   agent builds the provider of each required behavior, and no other. Fix: Add
   the behavior that it calls to behavior.Requires, and read its provider with
