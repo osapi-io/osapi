@@ -255,12 +255,17 @@ func (s *ChainPublicTestSuite) TestSecretLeaks() {
 func (s *ChainPublicTestSuite) TestChainProblems() {
 	missing := behavior.Define("missing", "x", behavior.Node)
 	behavior.Register(behavior.Define("orphan", "x", behavior.Node, behavior.Internal))
+	// A local behavior has no behavior that requires it, and no problem.
+	behavior.Register(behavior.Define("setup", "x", behavior.Node, behavior.Local))
 	behavior.Register(behavior.Define("user", "x", behavior.Node, behavior.Requires(missing),
 		behavior.Writes("relative")))
 
 	rules := map[string]bool{}
 	for _, p := range behavior.ChainProblems() {
 		rules[p.Rule] = true
+	}
+	for _, p := range behavior.ChainProblems() {
+		s.NotEqual("setup", p.Behavior)
 	}
 	s.Equal(map[string]bool{behavior.RuleRequires: true, behavior.RuleInternal: true}, rules,
 		"only the chain rules: the writes rule is dsl behavior validate's")
@@ -357,6 +362,9 @@ func (s *ChainPublicTestSuite) TestFunc() {
 func (s *ChainPublicTestSuite) TestInternal() {
 	s.True(behavior.Define("files", "x", behavior.Internal).Internal)
 	s.False(behavior.Define("sysctl", "x").Internal)
+	local := behavior.Define("setup", "x", behavior.Local)
+	s.True(local.Internal)
+	s.True(local.Local)
 }
 
 func (s *ChainPublicTestSuite) TestRequiredBy() {

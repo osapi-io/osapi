@@ -124,6 +124,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
+			Name: "Local",
+			Does: "Makes the behavior internal, and tells the internal rule that a local command of the binary runs it in its own process, so no behavior needs to require it.",
+			When: "For a chain that a command runs on a host before the agent exists, such as install, which osapi install runs.",
+		},
+		{
+			Kind: KindOption,
 			Name: "Requires(behaviors...)",
 			Does: "Builds the providers of those behaviors first. The builder gets them with host.Require.",
 			When: "When the behavior uses the methods of another behavior.",
