@@ -1740,7 +1740,6 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 	tests := []struct {
 		name         string
 		inProgressFn func() error
-		cancelCtx    bool
 		validateFunc func(calls *atomic.Int32)
 	}{
 		{
@@ -1754,12 +1753,9 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			name:         "when stopped no further InProgress calls are made",
 			inProgressFn: func() error { return nil },
 			validateFunc: func(calls *atomic.Int32) {
+				// stop() returned after the goroutine exited, so no call
+				// can come after this point.
 				afterStop := calls.Load()
-				time.Sleep(30 * time.Millisecond)
-				// stop() has already returned by the time validateFunc
-				// runs, which blocks until the keepalive goroutine exits —
-				// so no call arrives after this point and no goroutine
-				// leaks past the test.
 				s.Equal(afterStop, calls.Load())
 			},
 		},
@@ -1770,16 +1766,6 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 				s.GreaterOrEqual(calls.Load(), int32(1))
 			},
 		},
-		{
-			name:         "when the context is already canceled the keepalive exits immediately",
-			cancelCtx:    true,
-			inProgressFn: func() error { return nil },
-			validateFunc: func(_ *atomic.Int32) {
-				// No assertion beyond reaching here without hanging: stop()
-				// returning proves the goroutine exited via ctx.Done()
-				// rather than waiting for a tick.
-			},
-		},
 	}
 
 	for _, tt := range tests {
@@ -1788,31 +1774,55 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			defer agent.ResetInProgressInterval()
 
 			var calls atomic.Int32
+			first := make(chan struct{})
+			var once sync.Once
 			mockMsg := agentmocks.NewMockMsg(s.mockCtrl)
 			mockMsg.EXPECT().InProgress().DoAndReturn(func() error {
 				calls.Add(1)
+				once.Do(func() { close(first) })
+
 				return tt.inProgressFn()
 			}).AnyTimes()
 
+			stop := agent.ExportStartInProgressKeepAlive(context.Background(), s.testAgent, mockMsg)
+			select {
+			case <-first:
+			case <-time.After(5 * time.Second):
+				s.Fail("the keepalive made no InProgress call")
+			}
+			stop()
+
+			tt.validateFunc(&calls)
+		})
+	}
+}
+
+func (s *HandlerPublicTestSuite) TestKeepAlive() {
+	tests := []struct {
+		name      string
+		cancelCtx bool
+		closeStop bool
+	}{
+		{name: "when the context is canceled it returns with no call", cancelCtx: true},
+		{name: "when stop is closed it returns with no call", closeStop: true},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			// No InProgress call is expected: the mock fails on one.
+			mockMsg := agentmocks.NewMockMsg(s.mockCtrl)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tt.cancelCtx {
 				cancel()
 			}
+			stop := make(chan struct{})
+			if tt.closeStop {
+				close(stop)
+			}
 
-			stop := agent.ExportStartInProgressKeepAlive(ctx, s.testAgent, mockMsg)
-
-			// Always let the keepalive goroutine reach its select before
-			// stop() closes the stop channel. Without this, a canceled
-			// context and a closed stop channel are both ready and select
-			// picks at random, so the ctx.Done() path is only sometimes
-
-			// taken -- which made its coverage flap between runs.
-			time.Sleep(30 * time.Millisecond)
-
-			stop()
-
-			tt.validateFunc(&calls)
+			// Only one of the two is ready, so the loop takes that case.
+			agent.ExportKeepAlive(ctx, s.testAgent, mockMsg, time.Hour, stop)
 		})
 	}
 }

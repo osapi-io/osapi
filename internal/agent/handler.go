@@ -189,31 +189,41 @@ func (a *Agent) startInProgressKeepAlive(
 
 	go func() {
 		defer close(done)
-
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := msg.InProgress(); err != nil {
-					a.logger.WarnContext(
-						ctx,
-						"failed to extend job ack deadline",
-						slog.String("error", err.Error()),
-					)
-				}
-			}
-		}
+		a.keepAlive(ctx, msg, interval, stop)
 	}()
 
 	return func() {
 		close(stop)
 		<-done
+	}
+}
+
+// keepAlive extends the ack deadline of msg each interval, until stop
+// closes or ctx ends.
+func (a *Agent) keepAlive(
+	ctx context.Context,
+	msg jetstream.Msg,
+	interval time.Duration,
+	stop <-chan struct{},
+) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := msg.InProgress(); err != nil {
+				a.logger.WarnContext(
+					ctx,
+					"failed to extend job ack deadline",
+					slog.String("error", err.Error()),
+				)
+			}
+		}
 	}
 }
 
