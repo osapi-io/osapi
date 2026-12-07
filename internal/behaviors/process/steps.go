@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"syscall"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -66,7 +67,8 @@ func step() *behavior.PrivilegedStep {
 
 // signalStep sends the signal as root. It refuses each PID below 2 on each
 // platform: kill(2) reads 0 as the group of the caller, a negative PID as
-// a group or as each process, and 1 is init.
+// a group or as each process, and 1 is init. It refuses a PID above the
+// largest pid_t too, which the kernel would cut to a different process.
 func signalStep(
 	_ context.Context,
 	_ host.Host,
@@ -74,7 +76,7 @@ func signalStep(
 ) (struct{}, error) {
 	// The Arg of signal holds the name to a key of signals.
 	sig := signals[in.Signal]
-	if in.PID < 2 {
+	if in.PID < 2 || in.PID > math.MaxInt32 {
 		return struct{}{}, fmt.Errorf("process %d: %w", in.PID, ErrRefused)
 	}
 

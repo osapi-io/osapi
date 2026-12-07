@@ -39,7 +39,8 @@ func TestStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StepsPublicTestSuite))
 }
 
-// TestSignal: root refuses each PID below 2 and each signal that osapi does
+// TestSignal: root refuses each PID below 2 or above the largest pid_t,
+// and each signal that osapi does
 // not send, also when the agent that asked skipped its own checks.
 func (s *StepsPublicTestSuite) TestSignal() {
 	tests := []struct {
@@ -58,6 +59,11 @@ func (s *StepsPublicTestSuite) TestSignal() {
 		},
 		{
 			name: "when the PID is 0", in: process.StepInput{PID: 0, Signal: "TERM"},
+			wantErr: "refuses this process",
+		},
+		{
+			name:    "when the PID is above the largest pid_t",
+			in:      process.StepInput{PID: 4294967297, Signal: "TERM"},
 			wantErr: "refuses this process",
 		},
 		{
