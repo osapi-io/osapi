@@ -109,6 +109,9 @@ type run struct {
 	l       *linux
 	result  Result
 	changed map[string]bool
+	// configs is the content of each config that the run wrote or kept,
+	// by its path.
+	configs map[string][]byte
 }
 
 // step records a step, and whether it changed the host.
@@ -134,7 +137,10 @@ func (l *linux) Install(
 	ctx context.Context,
 	in UpdateInput,
 ) (Result, error) {
-	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
+	r := &run{
+		l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{},
+		configs: map[string][]byte{},
+	}
 	if has(in.Components, Agent) {
 		if err := l.checkJoin(in); err != nil {
 			return r.result, err
@@ -144,13 +150,11 @@ func (l *linux) Install(
 	if err != nil {
 		return r.result, err
 	}
-	newBinary, err := r.file(ctx, fileItem{
-		path: BinarySum, body: []byte(sum + "\n"), mode: "0644",
-		owner: "root", group: "root",
-	})
-	if err != nil {
-		return r.result, err
-	}
+	// The binary is new when the sum of the last install differs. The run
+	// writes the sum only at its end, so a run that failed before it, or
+	// the next run of an upgrade, still restarts each component.
+	last, _ := l.fs.ReadFile(BinarySum)
+	newBinary := strings.TrimSpace(string(last)) != sum
 	for _, c := range []Component{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
@@ -176,6 +180,12 @@ func (l *linux) Install(
 		}
 		r.step("service", "restart", name, res.Changed)
 		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
+	}
+	if _, err := r.file(ctx, fileItem{
+		path: BinarySum, body: []byte(sum + "\n"), mode: "0644",
+		owner: "root", group: "root",
+	}); err != nil {
+		return r.result, err
 	}
 
 	return r.result, nil
@@ -248,10 +258,10 @@ func (r *run) nats(
 	if err := r.dirs(ctx, natsDirs()); err != nil {
 		return err
 	}
-	if err := r.component(ctx, natsUnit, natsConfig(), natsUnits(in.Binary)); err != nil {
+	if err := r.component(ctx, natsUnit, natsConfig(in.URL), natsUnits(in.Binary)); err != nil {
 		return err
 	}
-	files, err := r.l.natsFiles()
+	files, err := natsFiles(r.configs[NATSConfig])
 	if err != nil {
 		return err
 	}
@@ -284,11 +294,9 @@ type natsServer struct {
 // credentials of the controller. Each is the default. A config that an
 // admin changed to static users, or to a certificate of its own, makes
 // fewer.
-func (l *linux) natsFiles() ([]string, error) {
-	data, err := l.fs.ReadFile(NATSConfig)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", NATSConfig, err)
-	}
+func natsFiles(
+	data []byte,
+) ([]string, error) {
 	var c natsServer
 	if err := yaml.Unmarshal(data, &c); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", NATSConfig, err)
@@ -421,12 +429,18 @@ func (r *run) file(
 	ctx context.Context,
 	f fileItem,
 ) (bool, error) {
+	// A config that the host has keeps its content: the admin may have
+	// changed it. The deploy still sets its owner and its mode, as the
+	// service cannot read it otherwise.
 	if f.config {
-		if _, err := r.l.fs.Stat(f.path); err == nil {
-			r.step("file", "update", f.path, false)
-
-			return false, nil
+		data, err := r.l.fs.ReadFile(f.path)
+		switch {
+		case err == nil:
+			f.body = data
+		case !errors.Is(err, fs.ErrNotExist):
+			return false, fmt.Errorf("read %s: %w", f.path, err)
 		}
+		r.configs[f.path] = f.body
 	}
 	res, err := behavior.Call(ctx, file.Behavior, file.Update, r.l.files, file.UpdateInput{
 		Path: f.path, Content: string(f.body), Mode: f.mode, Owner: f.owner, Group: f.group,

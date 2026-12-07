@@ -52,6 +52,9 @@ const (
 	bin       = "/usr/local/bin/osapi"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
+	// binSum is the content of install.BinarySum for the binary of the
+	// tests, whose content is "osapi".
+	binSum = "9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
 )
 
 var errBoom = errors.New("boom")
@@ -65,6 +68,11 @@ type host struct {
 	// fail is the error of each call, by its name, or by its name and its
 	// item, such as "group.create:osapi-admin".
 	fail map[string]error
+	// deployed, when set, gets the content of each file that the install
+	// deploys, by its path, and its owner and mode, by its path and #owner.
+	deployed map[string]string
+	// failOnce is the error of the first of each call, by its name.
+	failOnce map[string]error
 	// ping is the range of ping that the host has.
 	ping string
 	// state is the state of each service.
@@ -89,7 +97,10 @@ type (
 		name string
 		host host
 		// readFile, when set, replaces the read of the NATS files.
-		readFile     func(context.Context, string, string) ([]byte, error)
+		readFile func(context.Context, string, string) ([]byte, error)
+		// retry runs the install a second time, after a first run that
+		// fails; validateFunc gets the second.
+		retry        bool
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -123,6 +134,11 @@ func (s *LinuxPublicTestSuite) provider(
 	got := &calls{}
 	call := func(name string, item string) error {
 		*got = append(*got, name+":"+item)
+		if err, ok := h.failOnce[name]; ok {
+			delete(h.failOnce, name)
+
+			return err
+		}
 		if err, ok := h.fail[name+":"+item]; ok {
 			return err
 		}
@@ -187,6 +203,10 @@ func (s *LinuxPublicTestSuite) provider(
 			// reads it.
 			s.Require().NoError(fs.MkdirAll(dirOf(in.Path), 0o755))
 			s.Require().NoError(fs.WriteFile(in.Path, []byte(in.Content), 0o600))
+			if h.deployed != nil {
+				h.deployed[in.Path] = in.Content
+				h.deployed[in.Path+"#owner"] = in.Owner + ":" + in.Group + " " + in.Mode
+			}
 
 			return file.UpdateResult{Path: in.Path, Changed: h.changed["file.deploy"]}, nil
 		})
@@ -292,6 +312,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
 	agent := []install.Component{install.Agent}
 	withConfig := map[string]string{install.AgentConfig: "agent: {}\n"}
+	deployed := map[string]string{}
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -326,7 +347,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c",
-					install.BinarySum: "x", install.AgentConfig: "agent: {}\n",
+					install.BinarySum: binSum, install.AgentConfig: "agent: {}\n",
 					privileged.EnabledPath: "dns\n",
 				},
 				ping: "0 2147483647", state: "running", enabled: true,
@@ -338,7 +359,20 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Empty(r.Restarted)
 				s.has(got, "unit.update:agent")
 				s.NotContains([]string(*got), "sysctl.create:0 2147483647")
-				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when the host has a config, it keeps its content and sets its owner",
+			host: host{
+				files: map[string]string{install.AgentConfig: "agent: {mine: true}\n"},
+				ping:  "0 2147483647", deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "file.deploy:"+install.AgentConfig)
+				s.Equal("agent: {mine: true}\n", deployed[install.AgentConfig])
+				s.Equal("osapi:osapi 0600", deployed[install.AgentConfig+"#owner"])
 			},
 		},
 		{
@@ -352,6 +386,41 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Require().NoError(err)
 				s.Equal([]string{"osapi-nats", "osapi-controller", "osapi-agent"}, r.Restarted)
 				s.has(got, "unit.restart:nats", "unit.restart:controller", "unit.restart:agent")
+			},
+		},
+		{
+			name: "when an earlier run wrote the sum of an older binary, it restarts each component",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "c",
+					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					privileged.EnabledPath: "dns\n",
+				},
+				ping: "0 2147483647", state: "running", enabled: true,
+			},
+			in: install.UpdateInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-nats", "osapi-controller", "osapi-agent"}, r.Restarted)
+				s.Equal("file.deploy:"+install.BinarySum, (*got)[len(*got)-1])
+			},
+		},
+		{
+			name: "when a run with a new binary fails before its end, the next run restarts each component",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "c",
+					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					privileged.EnabledPath: "dns\n",
+				},
+				ping: "0 2147483647", state: "running", enabled: true,
+				failOnce: map[string]error{"unit.restart": errBoom},
+			},
+			retry: true,
+			in:    install.UpdateInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-nats", "osapi-controller", "osapi-agent"}, r.Restarted)
 			},
 		},
 		{
@@ -578,6 +647,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{"file.deploy:" + install.NATSConfig, install.NATS},
 		{"unit.enable:nats", install.NATS},
 		{"dir.set:/var/lib/osapi/agent", install.Agent},
+		{"file.deploy:" + install.BinarySum, install.Agent},
 	} {
 		fails = append(fails, updateRow{
 			name: "when " + tc.fail + " fails, it is the error",
@@ -626,6 +696,12 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
 				tc.in)
+			if tc.retry {
+				s.Require().ErrorIs(err, errBoom)
+				*got = nil
+				r, err = behavior.Call(context.Background(), install.Behavior, install.Update, p,
+					tc.in)
+			}
 			tc.validateFunc(r, got, err)
 		})
 	}
@@ -741,7 +817,9 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 					"file.undeploy:/var/lib/osapi/controller/nats-auth/account.jwt",
 					"dir.remove:/var/lib/osapi/controller", "unit.remove:nats",
 					"dir.remove:/var/lib/osapi/nats", "file.undeploy:"+install.BinarySum,
+					"dir.remove:/var/lib/osapi/privileged", "dir.remove:/etc/osapi/privileged",
 				)
+				s.Equal("dir.remove:"+install.StateDir, (*got)[len(*got)-1])
 			},
 		},
 		{
@@ -778,6 +856,13 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 	fails = append(fails, deleteRow{
 		name: "when the sum of the binary cannot be removed, it is the error",
 		host: host{fail: map[string]error{"file.undeploy:" + install.BinarySum: errBoom}},
+		in:   install.DeleteInput{Components: all, Purge: true},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	}, deleteRow{
+		name: "when the state cannot be removed, it is the error",
+		host: host{fail: map[string]error{"dir.remove:" + install.StateDir: errBoom}},
 		in:   install.DeleteInput{Components: all, Purge: true},
 		validateFunc: func(_ install.Result, _ *calls, err error) {
 			s.ErrorIs(err, errBoom)

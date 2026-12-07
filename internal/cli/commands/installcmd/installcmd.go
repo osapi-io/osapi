@@ -45,7 +45,8 @@ var Group = command.Register(command.Define(
 			"--url is where a person reaches the controller: its API and its UI. An\n"+
 			"https URL turns on TLS, with a certificate that names its host. With\n"+
 			"--agent it installs only the agent, with the join string of --join. It\n"+
-			"writes a config only when the host does not have it. A second run\n"+
+			"writes the content of a config only when the host does not have it,\n"+
+			"and sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
 			"and run it again. --dry-run prints each step that it would change, and\n"+
@@ -75,9 +76,10 @@ var Group = command.Register(command.Define(
 		Short("Stop each component of osapi on this host, and remove it").
 		Long("Run this as root on the host. It stops and removes the units of the\n"+
 			"agent, the controller and NATS, and the range of ping that the install\n"+
-			"set. With --purge it also removes the configs and the state of each\n"+
-			"component: the keys, the store of NATS and the key of the default vault.\n"+
-			"Then the host is new to osapi. To join an agent again, delete its\n"+
+			"set. With --purge it also removes the configs and all of /var/lib/osapi:\n"+
+			"the keys, the store of NATS, the key of the default vault, the state of\n"+
+			"the broker and the local state of the install. Then the host is new to\n"+
+			"osapi. To join an agent again, delete its\n"+
 			"admission with osapi client admission delete. It does not remove the\n"+
 			"users and the groups.").
 		Example("--purge").

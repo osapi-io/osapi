@@ -74,11 +74,26 @@ func installDeps() installcmd.Deps {
 // privileged step in this process, which runs as root. The state of each
 // file that it writes goes in the local state, as no NATS runs yet.
 func installProvider() (install.Provider, error) {
+	h := installHost()
+	p, err := host.NewBuilder(h).Build(install.Behavior)
+	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
+		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",
+			h.Platform, behavior.ErrUnsupported)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return p.(install.Provider), nil
+}
+
+// installHost is the host of the install: this host, with the Escalator
+// that runs each privileged step in this process.
+func installHost() host.Host {
 	hostname, _ := os.Hostname()
 	fs := osfs.NewWithNoIdm()
-	platform := behavior.PlatformName(family.Detect())
 	h := host.Host{
-		Platform:        platform,
+		Platform:        behavior.PlatformName(family.Detect()),
 		Hostname:        hostname,
 		Logger:          logger,
 		FS:              fs,
@@ -88,16 +103,8 @@ func installProvider() (install.Provider, error) {
 		Now:             time.Now,
 	}
 	h.Escalator = privileged.Local{Host: h}
-	p, err := host.NewBuilder(h).Build(install.Behavior)
-	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
-		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",
-			platform, behavior.ErrUnsupported)
-	}
-	if err != nil {
-		return nil, err
-	}
 
-	return p.(install.Provider), nil
+	return h
 }
 
 // installConfig is the config of the controller that the install wrote.

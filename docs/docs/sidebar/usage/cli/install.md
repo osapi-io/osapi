@@ -9,9 +9,10 @@ the controller and the agent, and the agent joins the controller of this host
 with a join token of one use. --url is where a person reaches the controller:
 its API and its UI. An https URL turns on TLS, with a certificate that names its
 host. With --agent it installs only the agent, with the join string of --join.
-It writes a config only when the host does not have it. A second run changes
-only what drifted, and restarts a component only when its unit, its config or
-this binary changed. To upgrade, replace the binary and run it again. --dry-run
+It writes the content of a config only when the host does not have it, and sets
+the owner and the mode of each config on each run. A second run changes only
+what drifted, and restarts a component only when its unit, its config or this
+binary changed. To upgrade, replace the binary and run it again. --dry-run
 prints each step that it would change, and changes nothing.
 
 ```bash

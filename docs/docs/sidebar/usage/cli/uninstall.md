@@ -4,10 +4,11 @@ Stop and remove osapi on this host.
 
 Run this as root on the host. It stops and removes the units of the agent, the
 controller and NATS, and the range of ping that the install set. With --purge it
-also removes the configs and the state of each component: the keys, the store of
-NATS and the key of the default vault. Then the host is new to osapi. To join an
-agent again, delete its admission with osapi client admission delete. It does
-not remove the users and the groups.
+also removes the configs and all of /var/lib/osapi: the keys, the store of NATS,
+the key of the default vault, the state of the broker and the local state of the
+install. Then the host is new to osapi. To join an agent again, delete its
+admission with osapi client admission delete. It does not remove the users and
+the groups.
 
 ```bash
 osapi uninstall [flags]

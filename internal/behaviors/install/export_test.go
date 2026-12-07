@@ -85,3 +85,10 @@ func ControllerConfigBody(
 ) string {
 	return string(controllerConfig(creds, url).body)
 }
+
+// NATSConfigBody is the body of the config of NATS, for a test.
+func NATSConfigBody(
+	url string,
+) string {
+	return string(natsConfig(url).body)
+}

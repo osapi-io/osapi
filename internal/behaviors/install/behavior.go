@@ -145,7 +145,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Remove osapi from the host").
 		Explain("Stops and removes the units of each component, the agent first, and the "+
 			"range of ping of the agent. With purge it also removes the config files and the "+
-			"state directories. It keeps the users and the groups: a file that a user owns "+
+			"state directories, and when it removes each component, all of /var/lib/osapi, "+
+			"so the host is new to osapi. It keeps the users and the groups: a file that a user owns "+
 			"can stay on the host, and a new user with its ID would get it.").
 		Example("Remove an agent that the host does not have",
 			DeleteInput{Components: []Component{Agent}, Purge: true},
@@ -160,6 +161,8 @@ var Behavior = behavior.Register(behavior.Define(
 				{"file", "delete", AgentConfig, false},
 				{"file", "delete", "/etc/osapi/privileged/enabled", false},
 				{"directory", "delete", AgentDir, false},
+				{"directory", "delete", "/var/lib/osapi/privileged", false},
+				{"directory", "delete", "/etc/osapi/privileged", false},
 			}}, exampleHost...).
 		Fails("No component", DeleteInput{}, "Components").
 		Fails("An empty list of components", DeleteInput{Components: []Component{}}, "min").

@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // Plan reads each item of the install of in, and reports each step that
@@ -57,7 +58,7 @@ func (l *linux) Plan(
 		switch c {
 		case NATS:
 			err = r.planComponent(ctx, []string{initsys.NATSUser}, natsDirs(), natsUnit,
-				natsConfig(), natsUnits(in.Binary))
+				natsConfig(in.URL), natsUnits(in.Binary))
 		case Controller:
 			_, statErr := l.fs.Stat(natsTLS)
 			err = r.planComponent(ctx, []string{initsys.ControllerUser, Admin},
@@ -184,8 +185,14 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
+	// With each component gone, the purge removes the sum of the binary and
+	// then the rest of the state, the local state of each file included.
+	// The host is then new to osapi.
 	if in.Purge && len(in.Components) == len(Component("").Values()) {
 		if err := r.removeFile(ctx, BinarySum); err != nil {
+			return r.result, err
+		}
+		if err := r.removeDir(ctx, StateDir); err != nil {
 			return r.result, err
 		}
 	}
@@ -200,16 +207,19 @@ func (r *run) remove(
 	purge bool,
 ) error {
 	var units []unit
-	var files []string
-	var state string
+	var files, states []string
 	switch c {
 	case NATS:
-		units, files, state = natsUnits(""), []string{NATSConfig}, NATSStoreDir
+		units, files, states = natsUnits(""), []string{NATSConfig}, []string{NATSStoreDir}
 	case Controller:
-		units, files, state = controllerUnits("", false), []string{ControllerConfig}, ControllerDir
+		units, files = controllerUnits("", false), []string{ControllerConfig}
+		states = []string{ControllerDir}
 	case Agent:
 		units = agentUnits("", nil)
-		files, state = []string{AgentConfig, privileged.EnabledPath}, AgentDir
+		files = []string{AgentConfig, privileged.EnabledPath}
+		states = []string{
+			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),
+		}
 	}
 	// The service first: a unit that it needs stays until it stops.
 	for i := len(units) - 1; i >= 0; i-- {
@@ -240,12 +250,26 @@ func (r *run) remove(
 			}
 		}
 	}
+	for _, d := range states {
+		if err := r.removeDir(ctx, d); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// removeDir removes the directory at path and each file in it.
+func (r *run) removeDir(
+	ctx context.Context,
+	path string,
+) error {
 	res, err := behavior.Call(ctx, directory.Behavior, directory.Delete, r.l.dirs,
-		directory.DeleteInput{Path: state, Recursive: true})
+		directory.DeleteInput{Path: path, Recursive: true})
 	if err != nil {
 		return err
 	}
-	r.step("directory", "delete", state, res.Changed)
+	r.step("directory", "delete", path, res.Changed)
 
 	return nil
 }

@@ -61,3 +61,5 @@ The behaviors that install calls, and each call that its examples make.
 | └─ file delete          | path=/etc/osapi/privileged/enabled                      | changed=false path=/etc/osapi/privileged/enabled                             |
 | · └─ managedfile delete | path=/etc/osapi/privileged/enabled                      | changed=false path=/etc/osapi/privileged/enabled                             |
 | └─ directory delete     | path=/var/lib/osapi/agent recursive=true                | changed=false path=/var/lib/osapi/agent                                      |
+| └─ directory delete     | path=/var/lib/osapi/privileged recursive=true           | changed=false path=/var/lib/osapi/privileged                                 |
+| └─ directory delete     | path=/etc/osapi/privileged recursive=true               | changed=false path=/etc/osapi/privileged                                     |

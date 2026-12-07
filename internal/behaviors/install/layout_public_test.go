@@ -48,6 +48,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 				s.Contains(got, "url: https://ops.example.com\n")
 				s.Contains(got, "tls:\n            enabled: true\n")
 				s.Contains(got, "ui:\n        url: https://ops.example.com\n")
+				s.Contains(got, "join:\n        url: tls://ops.example.com:4222\n")
 			},
 		},
 		{
@@ -55,7 +56,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 			url:  "http://ops.example.com",
 			validateFunc: func(got string) {
 				s.Contains(got, "ui:\n        url: http://ops.example.com\n")
-				s.NotContains(got, "tls:")
+				s.NotContains(got, "enabled: true")
 			},
 		},
 		{
@@ -76,6 +77,41 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 // TestDefaults checks that the install makes the directories that each
 // component reads by default: a command of the admin, as root, finds each
 // with no config.
+func (s *LayoutPublicTestSuite) TestNATSConfig() {
+	tests := []struct {
+		name         string
+		url          string
+		validateFunc func(got string)
+	}{
+		{
+			name: "when a URL is given, NATS has its host on the port of NATS",
+			url:  "https://ops.example.com",
+			validateFunc: func(got string) {
+				s.Contains(got, "url: tls://ops.example.com:4222\n")
+			},
+		},
+		{
+			name: "when no URL is given, NATS has none",
+			validateFunc: func(got string) {
+				s.NotContains(got, "url:")
+			},
+		},
+		{
+			name: "when the URL does not parse, NATS has none",
+			url:  ":bad",
+			validateFunc: func(got string) {
+				s.NotContains(got, "url:")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(install.NATSConfigBody(tc.url))
+		})
+	}
+}
+
 func (s *LayoutPublicTestSuite) TestDefaults() {
 	tests := []struct {
 		name string

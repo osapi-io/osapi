@@ -21,6 +21,8 @@
 package install
 
 import (
+	"net"
+	neturl "net/url"
 	"path/filepath"
 	"strings"
 
@@ -99,8 +101,9 @@ type dir struct {
 	group string
 }
 
-// fileItem is a file of the install. A config is written only when the host
-// does not have it: after that it is the file of the admin.
+// fileItem is a file of the install. The content of a config is written
+// only when the host does not have it: after that it is the file of the
+// admin. Its owner and its mode are set on each run.
 type fileItem struct {
 	path   string
 	body   []byte
@@ -196,16 +199,37 @@ func agentDirs() []dir {
 
 // natsConfig is the config of NATS: the directories of its store and of
 // its keys. Each other key has its default.
-func natsConfig() fileItem {
+func natsConfig(
+	url string,
+) fileItem {
+	server := map[string]any{"store_dir": NATSStoreDir, "key_dir": NATSKeyDir}
+	if u := natsURL(url); u != "" {
+		server["url"] = u
+	}
 	// Maps of strings marshal with no error.
-	out, _ := yaml.Marshal(map[string]any{"nats": map[string]any{"server": map[string]any{
-		"store_dir": NATSStoreDir, "key_dir": NATSKeyDir,
-	}}})
+	out, _ := yaml.Marshal(map[string]any{"nats": map[string]any{"server": server}})
 
 	return fileItem{
 		path: NATSConfig, body: comment(out), mode: "0600",
 		owner: initsys.NATSUser, group: initsys.NATSUser, config: true,
 	}
+}
+
+// natsPort is the port of NATS, the default of osapi nats start.
+const natsPort = "4222"
+
+// natsURL is where an agent reaches the NATS of this host, with TLS: the host
+// of url, the URL of the controller, on the port of NATS. It is empty for no
+// url.
+func natsURL(
+	url string,
+) string {
+	u, err := neturl.Parse(url)
+	if url == "" || err != nil {
+		return ""
+	}
+
+	return "tls://" + net.JoinHostPort(u.Hostname(), natsPort)
 }
 
 // controllerConfig is the config of the controller: its key directory, the
@@ -225,6 +249,9 @@ func controllerConfig(
 		}
 		controller["api"] = api
 		controller["ui"] = map[string]any{"url": url}
+		// The join string of each agent carries where it reaches NATS:
+		// the host of the URL, on the port of NATS.
+		controller["join"] = map[string]any{"url": natsURL(url)}
 	}
 	if creds {
 		path := func(name string) string { return filepath.Join(controllerAuth, name) }

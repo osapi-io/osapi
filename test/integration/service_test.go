@@ -203,6 +203,10 @@ func writeServerConfig(
 	}
 	server["port"], ctlNATS["port"], api["port"] = natsPort, natsPort, apiPort
 	server["store_dir"], server["key_dir"] = install.NATSStoreDir, install.NATSKeyDir
+	// The join token that the install makes carries this URL, as the suite's
+	// own commands take it from OSAPI_NATS_SERVER_URL; the install runs with
+	// no OSAPI_ environment.
+	server["url"] = fmt.Sprintf("tls://localhost:%d", natsPort)
 	controller["pki"] = mergeMap(controller["pki"],
 		map[string]any{"key_dir": install.ControllerKeyDir})
 	out, err := yaml.Marshal(cfg)
