@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -374,6 +375,23 @@ func (d *debian) Read(
 	}
 
 	return r, nil
+}
+
+// Exists is whether anything is at path, as the agent sees it. A path that
+// the agent cannot look at is an error, not a path with nothing at it.
+func (d *debian) Exists(
+	_ context.Context,
+	path string,
+) (bool, error) {
+	_, err := d.fs.Lstat(path)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	}
+
+	return false, fmt.Errorf("stat %s: %w", path, err)
 }
 
 // pendingWrite is the record of a write in a pending change: the managed

@@ -256,12 +256,19 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Pending,
 		},
 		{
-			name:      "when osapi undeployed it it is unmanaged",
+			name:      "when osapi undeployed it and it is gone it is missing",
 			record:    managedfile.Record{Undeployed: true},
-			wantState: file.Unmanaged,
+			wantState: file.Missing,
 		},
 		{
-			name:      "when osapi has no record of it it is unmanaged",
+			name:      "when osapi has no record of it and nothing is there it is missing",
+			recordErr: managedfile.ErrNotManaged,
+			wantState: file.Missing,
+		},
+		{
+			name:      "when osapi has no record of a file that is there it is unmanaged",
+			onDisk:    "by hand\n",
+			noRead:    true,
 			recordErr: managedfile.ErrNotManaged,
 			wantState: file.Unmanaged,
 		},
@@ -298,6 +305,14 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Missing,
 		},
 		{
+			name:   "when a deployed file is under a directory that only root searches, it is read as root",
+			onDisk: "changed by hand\n",
+			record: managedfile.Record{
+				SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
+			},
+			wantState: file.Drifted,
+		},
+		{
 			name:      "when the record cannot be read it fails",
 			recordErr: managedfile.ErrUnreadable,
 			wantErr:   "record unreadable",
@@ -315,6 +330,14 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				s.Require().NoError(fs.MkdirAll("/etc/a", 0o755))
 			}
 			s.files.EXPECT().Read(gomock.Any(), "/etc/a").Return(tc.record, tc.recordErr)
+			// Only a path that osapi does not manage is looked at as the
+			// agent. A deployed path goes to the sum step, which reads as root.
+			if (tc.recordErr == nil && tc.record.Undeployed) ||
+				errors.Is(tc.recordErr, managedfile.ErrNotManaged) {
+				s.files.EXPECT().
+					Exists(gomock.Any(), "/etc/a").
+					Return(tc.onDisk != "" || tc.dir, nil)
+			}
 			var vfs avfs.VFS = fs
 			if tc.noRead {
 				// A read of the file fails the test: the sum step reads as

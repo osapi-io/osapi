@@ -53,6 +53,9 @@ type LinuxPublicTestSuite struct {
 func (s *LinuxPublicTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.files = filemocks.NewMockProvider(s.ctrl)
+	// Whether a file is at a path changes no answer that schedule reads: it
+	// reads only whether osapi deployed it.
+	s.files.EXPECT().Exists(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	s.objects = objectmocks.NewMockProvider(s.ctrl)
 }
 

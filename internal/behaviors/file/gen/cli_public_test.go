@@ -33,7 +33,16 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A path that osapi did not deploy\" is run",
+			name: "when the example \"A file that osapi did not deploy\" is run",
+			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+				Body:   "",
+			},
+		},
+		{
+			name: "when the example \"A path with no file\" is run",
 			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
 			want: commandtest.Request{
 				Method: "GET",

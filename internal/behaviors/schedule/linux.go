@@ -190,11 +190,12 @@ func (d *linux) Update(
 	if err != nil {
 		return false, err
 	}
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
 	if err != nil {
 		return false, err
 	}
+	rec := st.Record
 	meta := map[string]string{
 		"schedule": rec.Metadata["schedule"],
 		"interval": rec.Metadata["interval"],
@@ -314,17 +315,12 @@ func (d *linux) entry(
 	name string,
 	path string,
 ) (Entry, bool, error) {
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
-	if errors.Is(err, managedfile.ErrNotManaged) {
-		return Entry{}, false, nil
-	}
-	if err != nil {
+	if err != nil || !st.Deployed {
 		return Entry{}, false, err
 	}
-	if rec.Undeployed {
-		return Entry{}, false, nil
-	}
+	rec := st.Record
 	source := "cron.d"
 	if !strings.HasPrefix(path, cronDir+"/") {
 		source = rec.Metadata["interval"]
@@ -346,13 +342,10 @@ func (d *linux) owned(
 	ctx context.Context,
 	path string,
 ) (bool, error) {
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
-	if errors.Is(err, managedfile.ErrNotManaged) {
-		return false, nil
-	}
 
-	return err == nil && !rec.Undeployed, err
+	return err == nil && st.Deployed, err
 }
 
 // intervalDirs are the directories of the intervals.

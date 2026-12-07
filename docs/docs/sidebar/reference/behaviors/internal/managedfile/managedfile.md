@@ -31,19 +31,21 @@ show the same.
 | Uses            | none                                                                                                                                                                                                                                                                                                            |
 | Used by         | [certificate](../../security/certificate/certificate.md), [file](../../config/file/file.md), [netplan](../../internal/netplan/netplan.md), [ntp](../../config/ntp/ntp.md), [schedule](../../config/schedule/schedule.md), [service](../../services/service/service.md), [sysctl](../../config/sysctl/sysctl.md) |
 
-### Methods (3)
+### Methods (4)
 
-| NAME                     | VERB  | ROUTE | PERMISSION | ADMIN ONLY | DESCRIPTION                                    |
-| ------------------------ | ----- | ----- | ---------- | ---------- | ---------------------------------------------- |
-| [get](#method-get)       | read  | -     | -          | no         | Read the record of a file osapi wrote          |
-| [update](#method-update) | write | -     | -          | no         | Write a file and keep a record of it           |
-| [delete](#method-delete) | write | -     | -          | no         | Remove a file osapi wrote and stop managing it |
+| NAME                     | VERB  | ROUTE | PERMISSION | ADMIN ONLY | DESCRIPTION                                               |
+| ------------------------ | ----- | ----- | ---------- | ---------- | --------------------------------------------------------- |
+| [get](#method-get)       | read  | -     | -          | no         | Read the record of a file osapi wrote                     |
+| [status](#method-status) | read  | -     | -          | no         | Read the state of a path and the record osapi keeps of it |
+| [update](#method-update) | write | -     | -          | no         | Write a file and keep a record of it                      |
+| [delete](#method-delete) | write | -     | -          | no         | Remove a file osapi wrote and stop managing it            |
 
-### Types (3)
+### Types (4)
 
 | NAME                     | INPUT                                                                                                                  | OUTPUT                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [get](#method-get)       | GetInput &#123; path\* &#125;                                                                                          | Record &#123; path, sha256, metadata, undeployed, object_sha256, pending_job, pending_sha256, pending_removal, pending_rescue_at &#125; |
+| [status](#method-status) | GetInput &#123; path\* &#125;                                                                                          | StatusResult &#123; state, deployed, record &#125;                                                                                      |
 | [update](#method-update) | UpdateInput &#123; path\*, content\*, mode, owner, group, secret, metadata, object, content_type, object_sha256 &#125; | Result &#123; path, changed &#125;                                                                                                      |
 | [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                       | Result &#123; path, changed &#125;                                                                                                      |
 
@@ -59,7 +61,7 @@ None. Declare them with behavior.Config.
 | Child spans     | file.write, file.remove, file.chmod, kv.get, kv.put                                                             |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
-| Recorded inputs | path (get, update, delete)                                                                                      |
+| Recorded inputs | path (get, status, update, delete)                                                                              |
 
 ## Method get
 
@@ -98,6 +100,40 @@ None. Declare them with behavior.Config.
 | ----------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A file osapi wrote            | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=false |
 | A file osapi stopped managing | path=/etc/osapi/example.conf | path=/etc/osapi/example.conf, sha256=b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8, metadata=map\[setting:on], undeployed=true  |
+
+## Method status
+
+|             |                                                           |
+| ----------- | --------------------------------------------------------- |
+| Name        | status                                                    |
+| Verb        | read                                                      |
+| Description | Read the state of a path and the record osapi keeps of it |
+| Route       | other behaviors only; it is not served                    |
+| Input type  | GetInput                                                  |
+| Output type | StatusResult                                              |
+
+### Input (1)
+
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS | DESCRIPTION               |
+| ----- | ------ | -------- | ----------- | ------------------------- |
+| path  | string | yes      | pattern ^/  | Absolute path of the file |
+
+### Output (3)
+
+| FIELD    | TYPE    | DESCRIPTION                                                                                                                                                                                        |
+| -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| state    | string  | managed: osapi deployed the path, which is not looked at; unmanaged: a file is there that osapi did not deploy, or stopped managing; missing: osapi does not manage the path, and nothing is there |
+| deployed | boolean | Whether osapi keeps a record of the file and still manages it, also when the file is gone                                                                                                          |
+| record   | object  | The record osapi keeps of the file; only its path when osapi keeps none                                                                                                                            |
+
+### Examples (4)
+
+| EXAMPLE                           | INPUT                        | OUTPUT                                                                                                                                                                                     |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A file osapi wrote                | path=/etc/osapi/example.conf | state=managed, deployed=true, record=map\[metadata:map\[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:false] |
+| A file osapi did not write        | path=/etc/osapi/example.conf | state=unmanaged, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                   |
+| A path with no file and no record | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:&lt;nil&gt; path:/etc/osapi/example.conf sha256: undeployed:false]                                                                     |
+| A file osapi stopped managing     | path=/etc/osapi/example.conf | state=missing, deployed=false, record=map\[metadata:map\[setting:on] path:/etc/osapi/example.conf sha256:b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8 undeployed:true] |
 
 ## Method update
 

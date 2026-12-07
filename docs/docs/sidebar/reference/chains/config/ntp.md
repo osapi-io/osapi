@@ -55,35 +55,35 @@ The behaviors that ntp calls, and each call that its examples make.
 
 ## Replace the servers (update)
 
-| CALL                  | SENDS                                                                  | GETS                                                                   |
-| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
-| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb… |
-| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony/source… | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources              |
+| CALL                  | SENDS                                                                  | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                                |
+| └─ managedfile status | path=/etc/chrony/sources.d/osapi-ntp.sources                           | deployed=true record=&#123;"metadata":null,"path":"/etc/chrony/sources.d/o… |
+| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony/source… | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources                   |
 
 ## Replace the servers on SUSE (update)
 
-| CALL                  | SENDS                                                                  | GETS                                                                   |
-| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
-| └─ managedfile get    | path=/etc/chrony.d/osapi-ntp.conf                                      | path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086… |
-| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                         |
+| CALL                  | SENDS                                                                  | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                                |
+| └─ managedfile status | path=/etc/chrony.d/osapi-ntp.conf                                      | deployed=true record=&#123;"metadata":null,"path":"/etc/chrony.d/osapi-ntp… |
+| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                              |
 
 ## Replace the servers on the RHEL family (update)
 
-| CALL                  | SENDS                                                                  | GETS                                                                   |
-| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
-| └─ managedfile get    | path=/etc/chrony.d/osapi-ntp.conf                                      | path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086… |
-| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                         |
+| CALL                  | SENDS                                                                  | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                                |
+| └─ managedfile status | path=/etc/chrony.d/osapi-ntp.conf                                      | deployed=true record=&#123;"metadata":null,"path":"/etc/chrony.d/osapi-ntp… |
+| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                              |
 
 ## The servers that the file has (update)
 
-| CALL                  | SENDS                                                                  | GETS                                                                   |
-| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ntp update            | servers=\[0.pool.ntp.org]                                              | changed=false                                                          |
-| └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb… |
-| └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony/sources.d/o… | changed=false path=/etc/chrony/sources.d/osapi-ntp.sources             |
+| CALL                  | SENDS                                                                  | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ntp update            | servers=\[0.pool.ntp.org]                                              | changed=false                                                               |
+| └─ managedfile status | path=/etc/chrony/sources.d/osapi-ntp.sources                           | deployed=true record=&#123;"metadata":null,"path":"/etc/chrony/sources.d/o… |
+| └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony/sources.d/o… | changed=false path=/etc/chrony/sources.d/osapi-ntp.sources                  |
 
 ## Remove the servers (delete)
 

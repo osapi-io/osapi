@@ -20,58 +20,58 @@ The behaviors that schedule calls, and each call that its examples make.
 
 ## An entry that osapi deployed (list)
 
-| CALL               | SENDS                      | GETS                                                                            |
-| ------------------ | -------------------------- | ------------------------------------------------------------------------------- |
-| schedule list      |                            | \[&#123;"name":"osapitest","object":"osapitest.cron","schedule":"0 2 \* \* \*"… |
-| └─ managedfile get | path=/etc/cron.d/osapitest | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro…  |
+| CALL                  | SENDS                      | GETS                                                                             |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| schedule list         |                            | \[&#123;"name":"osapitest","object":"osapitest.cron","schedule":"0 2 \* \* \*"…  |
+| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
 
 ## A daily script that osapi deployed (list)
 
-| CALL               | SENDS                          | GETS                                                                             |
-| ------------------ | ------------------------------ | -------------------------------------------------------------------------------- |
-| schedule list      |                                | \[&#123;"name":"osapitest","object":"osapitest.sh","interval":"daily","sour…     |
-| └─ managedfile get | path=/etc/cron.daily/osapitest | metadata=&#123;"interval":"daily","object":"osapitest.sh"&#125; object_sha256=b… |
+| CALL                  | SENDS                          | GETS                                                                             |
+| --------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| schedule list         |                                | \[&#123;"name":"osapitest","object":"osapitest.sh","interval":"daily","sour…     |
+| └─ managedfile status | path=/etc/cron.daily/osapitest | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
 
 ## A host where osapi deployed none (list)
 
-| CALL               | SENDS                      | GETS                                      |
-| ------------------ | -------------------------- | ----------------------------------------- |
-| schedule list      |                            | \[]                                       |
-| └─ managedfile get | path=/etc/cron.d/osapitest | error: /etc/cron.d/osapitest: not managed |
+| CALL                  | SENDS                      | GETS                                                                        |
+| --------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| schedule list         |                            | \[]                                                                         |
+| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
 
 ## An entry that osapi deployed (get)
 
-| CALL               | SENDS                      | GETS                                                                           |
-| ------------------ | -------------------------- | ------------------------------------------------------------------------------ |
-| schedule get       | name=osapitest             | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" source=cron…      |
-| └─ managedfile get | path=/etc/cron.d/osapitest | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile get | path=/etc/cron.d/osapitest | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
+| CALL                  | SENDS                      | GETS                                                                             |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| schedule get          | name=osapitest             | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" source=cron…        |
+| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
 
 ## An entry with a cron expression (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                      |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=true name=osapitest                                               |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | error: /etc/cron.d/osapitest: not managed                                 |
-| └─ managedfile get    | path=/etc/cron.hourly/osapitest                                           | error: /etc/cron.hourly/osapitest: not managed                            |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                            | error: /etc/cron.daily/osapitest: not managed                             |
-| └─ managedfile get    | path=/etc/cron.weekly/osapitest                                           | error: /etc/cron.weekly/osapitest: not managed                            |
-| └─ managedfile get    | path=/etc/cron.monthly/osapitest                                          | error: /etc/cron.monthly/osapitest: not managed                           |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | error: /etc/cron.d/osapitest: not managed                                 |
-| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam… |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=true path=/etc/cron.d/osapitest                                   |
+| CALL                  | SENDS                                                                     | GETS                                                                        |
+| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=true name=osapitest                                                 |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
+| └─ managedfile status | path=/etc/cron.hourly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi… |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit… |
+| └─ managedfile status | path=/etc/cron.weekly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi… |
+| └─ managedfile status | path=/etc/cron.monthly/osapitest                                          | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
+| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam…   |
+| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=true path=/etc/cron.d/osapitest                                     |
 
 ## A script that runs daily (create)
 
 | CALL                  | SENDS                                                                             | GETS                                                                         |
 | --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | schedule create       | interval=daily name=osapitest object=osapitest.sh                                 | changed=true name=osapitest                                                  |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                        | error: /etc/cron.d/osapitest: not managed                                    |
-| └─ managedfile get    | path=/etc/cron.hourly/osapitest                                                   | error: /etc/cron.hourly/osapitest: not managed                               |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                                    | error: /etc/cron.daily/osapitest: not managed                                |
-| └─ managedfile get    | path=/etc/cron.weekly/osapitest                                                   | error: /etc/cron.weekly/osapitest: not managed                               |
-| └─ managedfile get    | path=/etc/cron.monthly/osapitest                                                  | error: /etc/cron.monthly/osapitest: not managed                              |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                                    | error: /etc/cron.daily/osapitest: not managed                                |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                        | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…  |
+| └─ managedfile status | path=/etc/cron.hourly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…  |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…  |
+| └─ managedfile status | path=/etc/cron.weekly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi…  |
+| └─ managedfile status | path=/etc/cron.monthly/osapitest                                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap…  |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…  |
 | └─ object get         | name=osapitest.sh                                                                 | content=&lt;2 lines&gt; content_type=raw name=osapitest.sh sha256=b0f49e4f6… |
 | └─ managedfile update | content=&lt;2 lines&gt; content_type=raw metadata=&#123;"interval":"daily","obje… | changed=true path=/etc/cron.daily/osapitest                                  |
 
@@ -80,89 +80,89 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                  | SENDS                                                                     | GETS                                                                                          |
 | --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | schedule create       | content_type=template name=osapitest object=osapitest.tmpl schedule="…    | changed=true name=osapitest                                                                   |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | error: /etc/cron.d/osapitest: not managed                                                     |
-| └─ managedfile get    | path=/etc/cron.hourly/osapitest                                           | error: /etc/cron.hourly/osapitest: not managed                                                |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                            | error: /etc/cron.daily/osapitest: not managed                                                 |
-| └─ managedfile get    | path=/etc/cron.weekly/osapitest                                           | error: /etc/cron.weekly/osapitest: not managed                                                |
-| └─ managedfile get    | path=/etc/cron.monthly/osapitest                                          | error: /etc/cron.monthly/osapitest: not managed                                               |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | error: /etc/cron.d/osapitest: not managed                                                     |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…                   |
+| └─ managedfile status | path=/etc/cron.hourly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…                   |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…                   |
+| └─ managedfile status | path=/etc/cron.weekly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi…                   |
+| └─ managedfile status | path=/etc/cron.monthly/osapitest                                          | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap…                   |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…                   |
 | └─ object get         | name=osapitest.tmpl                                                       | content="0 2 \* \* \* root /usr/local/bin/backup &#123;&#123; .Vars.target &#125;&#125;\n" c… |
 | └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup /srv\n" content_type=te… | changed=true path=/etc/cron.d/osapitest                                                       |
 
 ## An entry that has the content (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                           |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=false name=osapitest                                                   |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam…      |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=false path=/etc/cron.d/osapitest                                       |
+| CALL                  | SENDS                                                                     | GETS                                                                             |
+| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=false name=osapitest                                                     |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam…        |
+| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=false path=/etc/cron.d/osapitest                                         |
 
 ## An entry of the name in a different directory (create)
 
-| CALL               | SENDS                                             | GETS                                                                           |
-| ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| schedule create    | interval=daily name=osapitest object=osapitest.sh | changed=false name=osapitest                                                   |
-| └─ managedfile get | path=/etc/cron.d/osapitest                        | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
+| CALL                  | SENDS                                             | GETS                                                                             |
+| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create       | interval=daily name=osapitest object=osapitest.sh | changed=false name=osapitest                                                     |
+| └─ managedfile status | path=/etc/cron.d/osapitest                        | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
 
 ## A new object (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                           |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| schedule update       | name=osapitest object=osapitest-v2.cron                                   | changed=true name=osapitest                                                    |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ object get         | name=osapitest-v2.cron                                                    | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type…      |
-| └─ managedfile update | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type… | changed=true path=/etc/cron.d/osapitest                                        |
+| CALL                  | SENDS                                                                     | GETS                                                                             |
+| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update       | name=osapitest object=osapitest-v2.cron                                   | changed=true name=osapitest                                                      |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ object get         | name=osapitest-v2.cron                                                    | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type…        |
+| └─ managedfile update | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type… | changed=true path=/etc/cron.d/osapitest                                          |
 
 ## A new cron expression, with the same object (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                           |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| schedule update       | name=osapitest schedule="30 2 \* \* \*"                                   | changed=true name=osapitest                                                    |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam…      |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=true path=/etc/cron.d/osapitest                                        |
+| CALL                  | SENDS                                                                     | GETS                                                                             |
+| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update       | name=osapitest schedule="30 2 \* \* \*"                                   | changed=true name=osapitest                                                      |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ object get         | name=osapitest.cron                                                       | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw nam…        |
+| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=true path=/etc/cron.d/osapitest                                          |
 
 ## A new object, cron expression and user (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                           |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| schedule update       | name=osapitest object=osapitest-v2.cron schedule="30 2 \* \* \*" user=no… | changed=true name=osapitest                                                    |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ object get         | name=osapitest-v2.cron                                                    | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type…      |
-| └─ managedfile update | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type… | changed=true path=/etc/cron.d/osapitest                                        |
+| CALL                  | SENDS                                                                     | GETS                                                                             |
+| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update       | name=osapitest object=osapitest-v2.cron schedule="30 2 \* \* \*" user=no… | changed=true name=osapitest                                                      |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ object get         | name=osapitest-v2.cron                                                    | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type…        |
+| └─ managedfile update | content="30 2 \* \* \* root /usr/local/bin/backup --full\n" content_type… | changed=true path=/etc/cron.d/osapitest                                          |
 
 ## A daily script with a new object (update)
 
 | CALL                  | SENDS                                                                             | GETS                                                                             |
 | --------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule update       | name=osapitest object=osapitest-v2.sh                                             | changed=true name=osapitest                                                      |
-| └─ managedfile get    | path=/etc/cron.d/osapitest                                                        | error: /etc/cron.d/osapitest: not managed                                        |
-| └─ managedfile get    | path=/etc/cron.hourly/osapitest                                                   | error: /etc/cron.hourly/osapitest: not managed                                   |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                                    | metadata=&#123;"interval":"daily","object":"osapitest.sh"&#125; object_sha256=b… |
-| └─ managedfile get    | path=/etc/cron.daily/osapitest                                                    | metadata=&#123;"interval":"daily","object":"osapitest.sh"&#125; object_sha256=b… |
+| └─ managedfile status | path=/etc/cron.d/osapitest                                                        | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…      |
+| └─ managedfile status | path=/etc/cron.hourly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…      |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
+| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
 | └─ object get         | name=osapitest-v2.sh                                                              | content=&lt;3 lines&gt; content_type=raw name=osapitest-v2.sh sha256=176e1c…     |
 | └─ managedfile update | content=&lt;3 lines&gt; content_type=raw metadata=&#123;"interval":"daily","obje… | changed=true path=/etc/cron.daily/osapitest                                      |
 
 ## Remove an entry (delete)
 
-| CALL                  | SENDS                      | GETS                                                                           |
-| --------------------- | -------------------------- | ------------------------------------------------------------------------------ |
-| schedule delete       | name=osapitest             | changed=true name=osapitest                                                    |
-| └─ managedfile get    | path=/etc/cron.d/osapitest | metadata=&#123;"object":"osapitest.cron","schedule":"0 2 \* \* \*","user":"ro… |
-| └─ managedfile delete | path=/etc/cron.d/osapitest | changed=true path=/etc/cron.d/osapitest                                        |
+| CALL                  | SENDS                      | GETS                                                                             |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| schedule delete       | name=osapitest             | changed=true name=osapitest                                                      |
+| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| └─ managedfile delete | path=/etc/cron.d/osapitest | changed=true path=/etc/cron.d/osapitest                                          |
 
 ## An entry that osapi did not deploy (delete)
 
-| CALL               | SENDS                            | GETS                                            |
-| ------------------ | -------------------------------- | ----------------------------------------------- |
-| schedule delete    | name=osapitest                   | changed=false name=osapitest                    |
-| └─ managedfile get | path=/etc/cron.d/osapitest       | error: /etc/cron.d/osapitest: not managed       |
-| └─ managedfile get | path=/etc/cron.hourly/osapitest  | error: /etc/cron.hourly/osapitest: not managed  |
-| └─ managedfile get | path=/etc/cron.daily/osapitest   | error: /etc/cron.daily/osapitest: not managed   |
-| └─ managedfile get | path=/etc/cron.weekly/osapitest  | error: /etc/cron.weekly/osapitest: not managed  |
-| └─ managedfile get | path=/etc/cron.monthly/osapitest | error: /etc/cron.monthly/osapitest: not managed |
+| CALL                  | SENDS                            | GETS                                                                        |
+| --------------------- | -------------------------------- | --------------------------------------------------------------------------- |
+| schedule delete       | name=osapitest                   | changed=false name=osapitest                                                |
+| └─ managedfile status | path=/etc/cron.d/osapitest       | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
+| └─ managedfile status | path=/etc/cron.hourly/osapitest  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi… |
+| └─ managedfile status | path=/etc/cron.daily/osapitest   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit… |
+| └─ managedfile status | path=/etc/cron.weekly/osapitest  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi… |
+| └─ managedfile status | path=/etc/cron.monthly/osapitest | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap… |

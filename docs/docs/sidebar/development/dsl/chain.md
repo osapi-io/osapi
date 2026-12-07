@@ -115,8 +115,8 @@ install shows its inputs.
 
 ### `managedfile`
 
-Files osapi writes on a host and keeps a record of. Methods: get, update,
-delete.
+Files osapi writes on a host and keeps a record of. Methods: get, status,
+update, delete.
 
 Use: Require it, and call its methods with Call. osapi dsl behavior get --name
 managedfile shows its inputs.

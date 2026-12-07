@@ -78,18 +78,22 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Explain("Compares the file on the host with the record that osapi keeps of what it "+
 			"deployed: in-sync when they agree, drifted when something changed the file, "+
-			"missing when osapi deployed the file and it is gone, and unmanaged when osapi "+
-			"did not deploy the path or undeployed it. A path that is a directory is refused.").
+			"missing when no file is at the path, and unmanaged when a file is there that "+
+			"osapi did not deploy or undeployed. A deployed path that is a directory is refused.").
 		Example("A deployed file", StatusInput{Path: path},
 			Status{Path: path, State: InSync, SHA256: rawSHA},
 			stored,
 			behavior.After(deployed),
 		).
-		Example("A path that osapi did not deploy", StatusInput{Path: path},
+		Example("A file that osapi did not deploy", StatusInput{Path: path},
 			Status{Path: path, State: Unmanaged},
+			behavior.Exists(path, "by hand\n"),
+		).
+		Example("A path with no file", StatusInput{Path: path},
+			Status{Path: path, State: Missing},
 		).
 		Example("A file that osapi undeployed", StatusInput{Path: path},
-			Status{Path: path, State: Unmanaged},
+			Status{Path: path, State: Missing},
 			stored,
 			behavior.After(deployed),
 			behavior.After(DeleteInput{Path: path}),
@@ -158,14 +162,14 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("delete", Delete).AdminOnly().
 		Describe("Remove a file that osapi deployed").
 		Explain("Removes the file and keeps its record, marked undeployed, so status reports "+
-			"unmanaged. A path that osapi did not deploy, or deleted already, does not "+
+			"missing. A path that osapi did not deploy, or deleted already, does not "+
 			"change and reports changed: false. The object stays in the object store.").
 		Example("Remove a deployed file", DeleteInput{Path: path},
 			DeleteResult{Path: path, Changed: true},
 			stored,
 			behavior.After(deployed),
 			behavior.Removed(path),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "unmanaged"}, "path", "state"),
+			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "missing"}, "path", "state"),
 		).
 		Example("A path that osapi did not deploy", DeleteInput{Path: path},
 			DeleteResult{Path: path},

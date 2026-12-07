@@ -64,9 +64,10 @@ const (
 	InSync = "in-sync"
 	// Drifted is a file that something changed after osapi deployed it.
 	Drifted = "drifted"
-	// Missing is a file that osapi deployed and that is gone.
+	// Missing is a path with no file: osapi deployed the file and it is
+	// gone, or nothing is there.
 	Missing = "missing"
-	// Unmanaged is a path that osapi did not deploy, or that it undeployed.
+	// Unmanaged is a file that osapi did not deploy, or that it undeployed.
 	Unmanaged = "unmanaged"
 	// Pending is a file whose change waits for the controller's confirm.
 	Pending = "pending"
