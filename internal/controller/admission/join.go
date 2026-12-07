@@ -118,7 +118,11 @@ func (w *Watcher) join(
 	// A join that admitted the machine, whose reply did not reach the
 	// agent, is answered again: the same machine, key and token take no
 	// second use of the token.
-	if labels, ok := w.joinedBefore(ctx, req); ok {
+	labels, joined, err := w.joinedBefore(ctx, req)
+	if err != nil {
+		return nil, nil, err
+	}
+	if joined {
 		w.logger.Info(
 			"answered a join again",
 			slog.String("machine_id", req.MachineID),
@@ -166,22 +170,30 @@ func (w *Watcher) join(
 }
 
 // joinedBefore reports whether the token of req already admitted its
-// machine with its keys, and the labels that the token gave it.
+// machine with its keys, and the labels that the token gave it. A read that
+// fails is an error, not "not joined before": an outage does not take a
+// second use of the token.
 func (w *Watcher) joinedBefore(
 	ctx context.Context,
 	req pki.JoinRequest,
-) (map[string]string, bool) {
+) (map[string]string, bool, error) {
 	id, ok := jointoken.ID(req.Token)
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 	r, err := w.Get(ctx, req.MachineID)
-	if err != nil || r.State != types.AdmissionAdmitted || r.JoinToken != id ||
+	if errors.Is(err, ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read the admission record of %s: %w", req.MachineID, err)
+	}
+	if r.State != types.AdmissionAdmitted || r.JoinToken != id ||
 		r.Fingerprint != pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey) {
-		return nil, false
+		return nil, false, nil
 	}
 
-	return r.JoinLabels, true
+	return r.JoinLabels, true, nil
 }
 
 // refuseOtherKey is ErrMachineAdmitted when machineID has an accepted record
