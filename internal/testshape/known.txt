@@ -206,7 +206,7 @@ message pkg/sdk/client/errors_public_test.go 12
 message pkg/sdk/client/file_upload_public_test.go 4
 message pkg/sdk/client/spec_public_test.go 5
 message pkg/sdk/types/spec_public_test.go 3
-message test/integration/authz_allow_test.go 12
+message test/integration/authz_allow_test.go 6
 message test/integration/authz_test.go 5
 message test/integration/behavior_test.go 17
 message test/integration/behaviorlive_test.go 4

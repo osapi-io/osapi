@@ -23,8 +23,6 @@
 package integration_test
 
 import (
-	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -104,6 +102,10 @@ func (s *AuthorizationSuite) token(
 
 // TestBadTokens: the controller refuses each token that is not a good
 // token of its keys with a 401, also one with the admin role.
+//
+// It and TestPermissionsToken are test methods, not scenarios: each sends a
+// token that the CLI cannot make, such as an expired one or one that another
+// key signed, over raw HTTP. A scenario step is an osapi command.
 func (s *AuthorizationSuite) TestBadTokens() {
 	read := route{method: http.MethodGet, path: "/api/agent", permission: "agent:read"}
 	later := time.Now().Add(time.Hour)
@@ -168,53 +170,4 @@ func (s *AuthorizationSuite) TestPermissionsToken() {
 			s.Equal(tt.want, code, "%s", data)
 		})
 	}
-}
-
-// TestAuditOfAWrite: a write is in the audit log with the user and the
-// route, and the log has no secret value that the write sent.
-func (s *AuthorizationSuite) TestAuditOfAWrite() {
-	if !runWrites {
-		s.T().Skip("a write: set OSAPI_INTEGRATION_WRITES=1")
-	}
-	user := fmt.Sprintf("authz-audit-%d@test", time.Now().UnixNano())
-	admin, err := authtoken.New(slog.New(slog.DiscardHandler)).
-		Generate(signingKey, []types.Role{types.RoleAdmin}, user, nil, nil)
-	s.Require().NoError(err)
-	key := fmt.Sprintf("authz-%d", time.Now().UnixNano())
-	value := "authz-value-" + key
-	put := route{method: http.MethodPost, path: "/api/secret/default"}
-	code, data := s.sendBody(put, admin, `{"key":"`+key+`","value":"`+value+`"}`)
-	s.Require().Less(code, 300, "%s", data)
-	defer func() {
-		_, _ = s.sendBody(
-			route{method: http.MethodDelete, path: put.path + "/" + key},
-			admin,
-			"",
-		)
-	}()
-
-	var log struct {
-		Items []map[string]any `json:"items"`
-	}
-	list := route{method: http.MethodGet, path: "/api/audit?user=" + user}
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		code, data = s.send(list, admin)
-		s.Require().Equal(http.StatusOK, code, "%s", data)
-		s.Require().NoError(json.Unmarshal(data, &log), "%s", data)
-		if len(log.Items) > 0 || time.Now().After(deadline) {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	s.Require().NotEmpty(log.Items, "the write is in the audit log")
-	found := false
-	for _, e := range log.Items {
-		if e["method"] == http.MethodPost && e["path"] == put.path {
-			found = true
-			s.Equal(user, e["user"])
-		}
-	}
-	s.True(found, "an entry has POST %s", put.path)
-	s.NotContains(string(data), value, "the audit log has no secret value")
 }
