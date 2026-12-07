@@ -34,27 +34,44 @@ type GuidePublicTestSuite struct {
 }
 
 func (s *GuidePublicTestSuite) TestPrintBlock() {
-	got := captureStdout(func() {
-		cli.PrintHeading("Options")
-		cli.PrintBlock("Flat()", "", "Adds no word.", "Use", "Alone.")
-		cli.PrintBlock("Long()", "", "Help.")
-	})
-	s.Equal(
-		"\nOptions:\n  Flat()\n    Adds no word.\n    Use: Alone.\n\n  Long()\n    Help.\n",
-		got,
-	)
-}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a block prints its name, its help and its fields under the heading",
+			validateFunc: func() {
+				got := captureStdout(func() {
+					cli.PrintHeading("Options")
+					cli.PrintBlock("Flat()", "", "Adds no word.", "Use", "Alone.")
+					cli.PrintBlock("Long()", "", "Help.")
+				})
+				s.Equal(
+					"\nOptions:\n  Flat()\n    Adds no word.\n    Use: Alone.\n\n  Long()\n    Help.\n",
+					got,
+				)
+			},
+		},
+		{
+			name: "when a paragraph is long, it breaks at spaces under the title",
+			validateFunc: func() {
+				got := captureStdout(func() {
+					cli.PrintHeading("Keys")
+					cli.PrintBlock("Key", "", strings.TrimSpace(strings.Repeat("word ", 16)))
+				})
+				s.Equal(
+					"\nKeys:\n  Key\n    "+strings.TrimSpace(
+						strings.Repeat("word ", 14),
+					)+"\n    word word\n",
+					got,
+				)
+			},
+		},
+	}
 
-// TestPrintBlockWraps breaks a long paragraph at spaces, under the title.
-func (s *GuidePublicTestSuite) TestPrintBlockWraps() {
-	got := captureStdout(func() {
-		cli.PrintHeading("Keys")
-		cli.PrintBlock("Key", "", strings.TrimSpace(strings.Repeat("word ", 16)))
-	})
-	s.Equal(
-		"\nKeys:\n  Key\n    "+strings.TrimSpace(strings.Repeat("word ", 14))+"\n    word word\n",
-		got,
-	)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestGuidePublicTestSuite(

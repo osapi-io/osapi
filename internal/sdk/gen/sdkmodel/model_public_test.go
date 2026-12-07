@@ -64,9 +64,22 @@ func (s *ModelPublicTestSuite) TestNew() {
 		names = append(names, svc.Name)
 	}
 
+	// newErrorsRow is a case of new errors.
+	type newErrorsRow struct {
+		name string
+		edit func(string) string
+		want string
+	}
+	newErrors := func(tc newErrorsRow) {
+		_, err := sdkmodel.New(s.load(tc.edit))
+		s.ErrorContains(err, tc.want)
+	}
+
 	tests := []struct {
 		name         string
 		validateFunc func()
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name: "when the services are named from the paths of their groups",
@@ -261,176 +274,260 @@ func (s *ModelPublicTestSuite) TestNew() {
 				}
 			},
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc()
-		})
-	}
-}
-
-func (s *ModelPublicTestSuite) TestNewErrors() {
-	tests := []struct {
-		name string
-		edit func(string) string
-		want string
-	}{
 		{
 			name: "when the spec has no x-osapi-areas",
-			edit: func(text string) string {
-				i := strings.Index(text, "x-osapi-areas:")
-				j := strings.Index(text, "paths:\n")
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the spec has no x-osapi-areas",
+					edit: func(text string) string {
+						i := strings.Index(text, "x-osapi-areas:")
+						j := strings.Index(text, "paths:\n")
 
-				return text[:i] + text[j:]
+						return text[:i] + text[j:]
+					},
+					want: "the spec has no x-osapi-areas",
+				})
 			},
-			want: "the spec has no x-osapi-areas",
 		},
 		{
 			name: "when x-osapi-areas is not a list",
-			edit: func(text string) string {
-				i := strings.Index(text, "x-osapi-areas:")
-				j := strings.Index(text, "paths:\n")
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when x-osapi-areas is not a list",
+					edit: func(text string) string {
+						i := strings.Index(text, "x-osapi-areas:")
+						j := strings.Index(text, "paths:\n")
 
-				return text[:i] + "x-osapi-areas: many\n" + text[j:]
+						return text[:i] + "x-osapi-areas: many\n" + text[j:]
+					},
+					want: "x-osapi-areas: json",
+				})
 			},
-			want: "x-osapi-areas: json",
 		},
 		{
 			name: "when an operation has no x-osapi-area",
-			edit: func(text string) string {
-				return strings.Replace(text, "      x-osapi-area: fleet\n", "", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when an operation has no x-osapi-area",
+					edit: func(text string) string {
+						return strings.Replace(text, "      x-osapi-area: fleet\n", "", 1)
+					},
+					want: `GetJobs: the x-osapi-area "" is not one of the spec's x-osapi-areas`,
+				})
 			},
-			want: `GetJobs: the x-osapi-area "" is not one of the spec's x-osapi-areas`,
 		},
 		{
 			name: "when the operations of a tag are in two areas",
-			edit: func(text string) string {
-				i := strings.LastIndex(text, "      x-osapi-area: fleet\n")
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the operations of a tag are in two areas",
+					edit: func(text string) string {
+						i := strings.LastIndex(text, "      x-osapi-area: fleet\n")
 
-				return text[:i] + "      x-osapi-area: files\n" + text[i+len("      x-osapi-area: fleet\n"):]
+						return text[:i] + "      x-osapi-area: files\n" + text[i+len("      x-osapi-area: fleet\n"):]
+					},
+					want: "the operations of tag Job_API are in the areas fleet and files",
+				})
 			},
-			want: "the operations of tag Job_API are in the areas fleet and files",
 		},
 		{
 			name: "when an operation has no x-osapi-method",
-			edit: func(text string) string {
-				return strings.Replace(text, "      x-osapi-method: list\n", "", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when an operation has no x-osapi-method",
+					edit: func(text string) string {
+						return strings.Replace(text, "      x-osapi-method: list\n", "", 1)
+					},
+					want: "GetJobs: the operation has no x-osapi-method",
+				})
 			},
-			want: "GetJobs: the operation has no x-osapi-method",
 		},
 		{
 			name: "when the examples of an operation are not a list",
-			edit: func(text string) string {
-				return strings.Replace(text, `      x-osapi-examples:
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the examples of an operation are not a list",
+					edit: func(text string) string {
+						return strings.Replace(text, `      x-osapi-examples:
         - doc: A job
           input: {id: 550e8400-e29b-41d4-a716-446655440000}
 `, "      x-osapi-examples: many\n", 1)
+					},
+					want: "DeleteJobByID: x-osapi-examples",
+				})
 			},
-			want: "DeleteJobByID: x-osapi-examples",
 		},
 		{
 			name: "when an operation has no tag of the spec",
-			edit: func(text string) string {
-				return strings.Replace(text, "tags: [Job_API]", "tags: [Other]", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when an operation has no tag of the spec",
+					edit: func(text string) string {
+						return strings.Replace(text, "tags: [Job_API]", "tags: [Other]", 1)
+					},
+					want: "GetJobs: the operation has no tag of the spec",
+				})
 			},
-			want: "GetJobs: the operation has no tag of the spec",
 		},
 		{
 			name: "when a tag has no x-osapi-group",
-			edit: func(text string) string {
-				return strings.Replace(text, "    x-osapi-group: job\n", "", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a tag has no x-osapi-group",
+					edit: func(text string) string {
+						return strings.Replace(text, "    x-osapi-group: job\n", "", 1)
+					},
+					want: "tag Job_API has no x-osapi-group",
+				})
 			},
-			want: "tag Job_API has no x-osapi-group",
 		},
 		{
 			name: "when a path has no segment of its group",
-			edit: func(text string) string {
-				return strings.Replace(text, "x-osapi-group: job\n", "x-osapi-group: work\n", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a path has no segment of its group",
+					edit: func(text string) string {
+						return strings.Replace(
+							text,
+							"x-osapi-group: job\n",
+							"x-osapi-group: work\n",
+							1,
+						)
+					},
+					want: "has no segment work",
+				})
 			},
-			want: "has no segment work",
 		},
 		{
 			name: "when two methods of a service have one name",
-			edit: func(text string) string {
-				return strings.Replace(text, "x-osapi-method: delete", "x-osapi-method: list", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when two methods of a service have one name",
+					edit: func(text string) string {
+						return strings.Replace(
+							text,
+							"x-osapi-method: delete",
+							"x-osapi-method: list",
+							1,
+						)
+					},
+					want: "Job has two methods with the name List",
+				})
 			},
-			want: "Job has two methods with the name List",
 		},
 		{
 			name: "when the successes of an operation have different bodies",
-			edit: func(text string) string {
-				return strings.Replace(text, `        "201":
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the successes of an operation have different bodies",
+					edit: func(text string) string {
+						return strings.Replace(text, `        "201":
           description: created
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileUploadResponse'}`, `        "201":
           description: created`, 1)
+					},
+					want: "PostFile: its successes have different bodies",
+				})
 			},
-			want: "PostFile: its successes have different bodies",
 		},
 		{
 			name: "when a parameter is not a scalar",
-			edit: func(text string) string {
-				return strings.Replace(
-					text,
-					"schema: {type: boolean}",
-					"schema: {type: array, items: {type: string}}",
-					1,
-				)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a parameter is not a scalar",
+					edit: func(text string) string {
+						return strings.Replace(
+							text,
+							"schema: {type: boolean}",
+							"schema: {type: array, items: {type: string}}",
+							1,
+						)
+					},
+					want: "parameter all is a []string",
+				})
 			},
-			want: "parameter all is a []string",
 		},
 		{
 			name: "when a parameter is an object of the components",
-			edit: func(text string) string {
-				return strings.Replace(
-					text,
-					"schema: {type: boolean}",
-					"schema: {$ref: '#/components/schemas/FileUploadResponse'}",
-					1,
-				)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a parameter is an object of the components",
+					edit: func(text string) string {
+						return strings.Replace(
+							text,
+							"schema: {type: boolean}",
+							"schema: {$ref: '#/components/schemas/FileUploadResponse'}",
+							1,
+						)
+					},
+					want: "parameter all is a FileUploadResponse",
+				})
 			},
-			want: "parameter all is a FileUploadResponse",
 		},
 		{
 			name: "when the body is not a schema of the components",
-			edit: func(text string) string {
-				return strings.Replace(text,
-					"schema: {$ref: '#/components/schemas/DnsUpdateRequest'}",
-					"schema: {type: object}", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the body is not a schema of the components",
+					edit: func(text string) string {
+						return strings.Replace(text,
+							"schema: {$ref: '#/components/schemas/DnsUpdateRequest'}",
+							"schema: {type: object}", 1)
+					},
+					want: "the body is not a schema of the components",
+				})
 			},
-			want: "the body is not a schema of the components",
 		},
 		{
 			name: "when the body and the path have one field",
-			edit: func(text string) string {
-				return strings.Replace(text, "override_dhcp: {type: boolean}",
-					"interface_name: {type: string}", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when the body and the path have one field",
+					edit: func(text string) string {
+						return strings.Replace(text, "override_dhcp: {type: boolean}",
+							"interface_name: {type: string}", 1)
+					},
+					want: "the body and the path both have interface_name",
+				})
 			},
-			want: "the body and the path both have interface_name",
 		},
 		{
 			name: "when a body is not JSON and not a form",
-			edit: func(text string) string {
-				return strings.Replace(text, "multipart/form-data:", "text/plain:", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a body is not JSON and not a form",
+					edit: func(text string) string {
+						return strings.Replace(text, "multipart/form-data:", "text/plain:", 1)
+					},
+					want: "the body is not JSON and not a multipart form",
+				})
 			},
-			want: "the body is not JSON and not a multipart form",
 		},
 		{
 			name: "when a field of a form has a type with no Go type",
-			edit: func(text string) string {
-				return strings.Replace(text, "content_type: {type: string, default: raw}",
-					"content_type: {type: \"null\"}", 1)
+			check: func() {
+				newErrors(newErrorsRow{
+					name: "when a field of a form has a type with no Go type",
+					edit: func(text string) string {
+						return strings.Replace(text, "content_type: {type: string, default: raw}",
+							"content_type: {type: \"null\"}", 1)
+					},
+					want: "form: UploadForm.content_type: a schema of type [null]",
+				})
 			},
-			want: "form: UploadForm.content_type: a schema of type [null]",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, err := sdkmodel.New(s.load(tc.edit))
-			s.ErrorContains(err, tc.want)
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
+			tc.validateFunc()
 		})
 	}
 }

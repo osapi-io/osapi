@@ -285,23 +285,45 @@ func (suite *ThemePublicTestSuite) TestRenderCell() {
 }
 
 func (suite *ThemePublicTestSuite) TestCapture() {
-	cli.SetPipe(func() (*os.File, *os.File, error) { return nil, nil, errors.New("no pipe") })
-	defer cli.ResetPipe()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when no pipe can be made, nothing is captured",
+			validateFunc: func() {
+				cli.SetPipe(
+					func() (*os.File, *os.File, error) { return nil, nil, errors.New("no pipe") },
+				)
+				defer cli.ResetPipe()
 
-	suite.Empty(cli.Capture(func() {}))
+				suite.Empty(cli.Capture(func() {}))
+			},
+		},
+		{
+			name: "when a status line prints to stdout, the capture has its color",
+			validateFunc: func() {
+				out := cli.Capture(func() {
+					fmt.Fprintln(os.Stdout, cli.Success(os.Stdout, "web-01 deleted"))
+				})
+
+				suite.Contains(
+					out,
+					"\x1b[",
+					"a status line printed to stdout has color in a capture",
+				)
+				suite.Contains(out, "✓\x1b[0m web-01 deleted", "a green check, then the message")
+				suite.NotContains(out, "[ok]")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
-func (suite *ThemePublicTestSuite) TestCaptureColorsWhatIsPrintedToStdout() {
-	out := cli.Capture(func() {
-		fmt.Fprintln(os.Stdout, cli.Success(os.Stdout, "web-01 deleted"))
-	})
-
-	suite.Contains(out, "\x1b[", "a status line printed to stdout has color in a capture")
-	suite.Contains(out, "✓\x1b[0m web-01 deleted", "a green check, then the message")
-	suite.NotContains(out, "[ok]")
-}
-
-func (suite *ThemePublicTestSuite) TestStatusCellStyledInParts() {
+func (suite *ThemePublicTestSuite) TestStatus() {
 	const url = "http://hub.example.ts.net:8080/"
 
 	tests := []struct {

@@ -262,6 +262,29 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 // run, so its file is removed. A unit with a link that systemctl enable
 // made, or a unit that still runs because its stop failed, keeps its file.
 func (s *LinuxPublicTestSuite) TestRemove() {
+	// removeWithoutTheUnitFileRow is a case of a record of a unit whose file is not on the host, such as the record that a VM built again with the same name keeps, is dropped, and the remove changes nothing.
+	type removeWithoutTheUnitFileRow struct {
+		name      string
+		remove    error
+		wantError string
+	}
+	removeWithoutTheUnitFile := func(tc removeWithoutTheUnitFileRow) {
+		s.files.EXPECT().Read(gomock.Any(), unitPath).Return(managedfile.Record{
+			Path: unitPath, Metadata: map[string]string{"object": "app.service"},
+		}, nil)
+		s.files.EXPECT().Remove(gomock.Any(), unitPath).Return(false, tc.remove)
+
+		changed, err := s.provider().Remove(context.Background(), "app")
+
+		s.False(changed)
+		if tc.wantError != "" {
+			s.EqualError(err, tc.wantError)
+
+			return
+		}
+		s.NoError(err)
+	}
+
 	tests := []struct {
 		name         string
 		disable      error
@@ -271,6 +294,8 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 		unitsErr     error
 		removes      bool
 		validateFunc func(bool, error)
+		// check, when set, is the whole check of the row.
+		check func()
 	}{
 		{
 			name:    "when the disable works, the unit is removed",
@@ -329,9 +354,32 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 				s.False(changed)
 			},
 		},
+		{
+			name: "when the unit file is not there, the record is dropped",
+			check: func() {
+				removeWithoutTheUnitFile(removeWithoutTheUnitFileRow{
+					name: "when the unit file is not there, the record is dropped",
+				})
+			},
+		},
+		{
+			name: "when the record cannot be dropped, it fails",
+			check: func() {
+				removeWithoutTheUnitFile(removeWithoutTheUnitFileRow{
+					name:      "when the record cannot be dropped, it fails",
+					remove:    errors.New("update state: kv is down"),
+					wantError: "update state: kv is down",
+				})
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.check != nil {
+				tc.check()
+
+				return
+			}
 			s.Require().NoError(s.fs.WriteFile(unitPath, []byte(unitText), 0o644))
 			for _, l := range tc.links {
 				s.Require().NoError(s.fs.MkdirAll(s.fs.Join("/etc/systemd/system", l), 0o755))
@@ -439,45 +487,6 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRemove() {
 
 			s.False(changed)
 			s.EqualError(err, tc.wantError)
-		})
-	}
-}
-
-// TestRemoveWithoutTheUnitFile: a record of a unit whose file is not on the
-// host, such as the record that a VM built again with the same name keeps,
-// is dropped, and the remove changes nothing. systemctl is not run, because
-// it fails on a unit file that is not there.
-func (s *LinuxPublicTestSuite) TestRemoveWithoutTheUnitFile() {
-	tests := []struct {
-		name      string
-		remove    error
-		wantError string
-	}{
-		{
-			name: "when the unit file is not there, the record is dropped",
-		},
-		{
-			name:      "when the record cannot be dropped, it fails",
-			remove:    errors.New("update state: kv is down"),
-			wantError: "update state: kv is down",
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.files.EXPECT().Read(gomock.Any(), unitPath).Return(managedfile.Record{
-				Path: unitPath, Metadata: map[string]string{"object": "app.service"},
-			}, nil)
-			s.files.EXPECT().Remove(gomock.Any(), unitPath).Return(false, tc.remove)
-
-			changed, err := s.provider().Remove(context.Background(), "app")
-
-			s.False(changed)
-			if tc.wantError != "" {
-				s.EqualError(err, tc.wantError)
-
-				return
-			}
-			s.NoError(err)
 		})
 	}
 }

@@ -302,7 +302,7 @@ func (suite *HelpPublicTestSuite) TestHelpJSON() {
 	}
 }
 
-func (suite *HelpPublicTestSuite) TestExitCodeAndAPIReason() {
+func (suite *HelpPublicTestSuite) TestExitCode() {
 	root, _ := newRoot()
 	root.SetArgs([]string{"get", "--nope"})
 	_, err := root.ExecuteC()

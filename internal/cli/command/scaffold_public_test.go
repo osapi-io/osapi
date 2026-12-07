@@ -166,7 +166,7 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 	}
 }
 
-func (s *ScaffoldPublicTestSuite) TestScaffoldErrors() {
+func (s *ScaffoldPublicTestSuite) TestScaffold() {
 	tests := []struct {
 		name    string
 		setup   func() string

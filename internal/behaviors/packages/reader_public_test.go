@@ -64,13 +64,13 @@ func (s *ReaderPublicTestSuite) TestList() {
 	}
 }
 
-// TestInstallAVersion: a version that is not the installed one installs,
+// TestInstall: a version that is not the installed one installs,
 // also when it is lower, and the installed one does not; an install that
 // leaves no package of the name fails; the examples
 // install the newest, which a live runner can. Each package manager takes a
 // version in its own form: name=version for apt-get and zypper, and
 // name-version for dnf.
-func (s *ReaderPublicTestSuite) TestInstallAVersion() {
+func (s *ReaderPublicTestSuite) TestInstall() {
 	const (
 		dpkg = "tree\t2.1.1-2\tamd64\tinstalled\ttree\t100\n"
 		rpm  = "tree\t2.2.1-1\taarch64\ttree\t100\n"

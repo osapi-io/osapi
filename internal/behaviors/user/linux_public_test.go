@@ -161,9 +161,9 @@ func (s *LinuxPublicTestSuite) TestAddWhenThePasswordFails() {
 	}
 }
 
-// TestCreateWhenTheStepFails: when the add step fails, changed says
+// TestCreate: when the add step fails, changed says
 // whether the step left the user on the host.
-func (s *LinuxPublicTestSuite) TestCreateWhenTheStepFails() {
+func (s *LinuxPublicTestSuite) TestCreate() {
 	stepErr := errors.New("add: chpasswd failed")
 	tests := []struct {
 		name        string
