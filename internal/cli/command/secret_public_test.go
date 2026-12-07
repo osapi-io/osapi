@@ -39,6 +39,7 @@ type SecretPublicTestSuite struct {
 }
 
 func (s *SecretPublicTestSuite) SetupTest() {
+	command.ResetRegistry()
 	s.reported = nil
 	s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
 		JSON:  func() bool { return false },
