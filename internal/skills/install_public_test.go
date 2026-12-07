@@ -242,6 +242,39 @@ func (s *InstallPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the instructions file has only the begin marker it is an error",
+			setup: func(vfs avfs.VFS) {
+				_ = vfs.MkdirAll("/repo", 0o755)
+				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+					"before\n<!-- osapi:begin -->\nold\n",
+				), 0o644)
+			},
+			tools:   []skills.Tool{claude},
+			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
+		},
+		{
+			name: "when the instructions file has only the end marker it is an error",
+			setup: func(vfs avfs.VFS) {
+				_ = vfs.MkdirAll("/repo", 0o755)
+				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+					"before\nold\n<!-- osapi:end -->\n",
+				), 0o644)
+			},
+			tools:   []skills.Tool{claude},
+			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
+		},
+		{
+			name: "when the instructions file has the end marker before the begin marker it is an error",
+			setup: func(vfs avfs.VFS) {
+				_ = vfs.MkdirAll("/repo", 0o755)
+				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+					"<!-- osapi:end -->\nold\n<!-- osapi:begin -->\n",
+				), 0o644)
+			},
+			tools:   []skills.Tool{claude},
+			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
+		},
+		{
 			name:    "when the source cannot be read",
 			tools:   []skills.Tool{claude},
 			src:     brokenFS{source()},

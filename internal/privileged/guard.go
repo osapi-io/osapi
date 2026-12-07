@@ -288,6 +288,31 @@ func (g *guard) OpenFile(
 	return checkSize(name, f)
 }
 
+// SyncDir syncs the entries of the directory dir, as atomicfile does after it
+// renames a file into dir. dir must be a declared directory or a parent of
+// one. On the host it opens dir by the walk, with no link, as each change
+// does, because a read of the guard opens no directory.
+func (g *guard) SyncDir(
+	dir string,
+) error {
+	if err := g.checkDirs(dir); err != nil {
+		return err
+	}
+	if g.host {
+		return changeHost(dir, os.O_RDONLY, true, unix.Fsync)
+	}
+	if err := g.lstatPath(dir, true, true); err != nil {
+		return err
+	}
+	d, err := g.VFS.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = d.Close() }()
+
+	return d.Sync()
+}
+
 // OpenStream opens name to read, as OpenFile does, with no limit on its
 // size. A step that returns a digest of a file, not its content, such as
 // the sum step of file, reads the file through it.
