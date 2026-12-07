@@ -341,8 +341,20 @@ func (s *BehaviorPublicTestSuite) TestMethod() {
 }
 
 func (s *BehaviorPublicTestSuite) TestOperation() {
-	b := top()
-	assert.Equal(s.T(), "sysctl.get", b.Operation(b.Method("get")))
+	tests := []struct {
+		name   string
+		method string
+		want   string
+	}{
+		{name: "an operation is the behavior and the method", method: "get", want: "sysctl.get"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := top()
+			s.Equal(tc.want, b.Operation(b.Method(tc.method)))
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestPath() {
@@ -544,8 +556,18 @@ func (s *BehaviorPublicTestSuite) TestParentKey() {
 }
 
 func (s *BehaviorPublicTestSuite) TestExplain() {
-	m := behavior.Read("get", get).Explain("Reads the value.")
-	s.Equal("Reads the value.", m.Long)
+	tests := []struct {
+		name string
+		long string
+	}{
+		{name: "the explanation is the long text of the method", long: "Reads the value."},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.long, behavior.Read("get", get).Explain(tc.long).Long)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestCommand() {
@@ -630,23 +652,75 @@ func (s *BehaviorPublicTestSuite) TestAction() {
 }
 
 func (s *BehaviorPublicTestSuite) TestNotAFact() {
-	s.Equal("not a fact", behavior.Read("list", set).NotAFact("not a fact").NonFact)
-	s.Empty(behavior.Read("list", set).NonFact, "a read goes through gohai unless it says why")
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want string
+	}{
+		{
+			name: "a read that is not a fact says why",
+			m:    behavior.Read("list", set).NotAFact("not a fact"),
+			want: "not a fact",
+		},
+		{name: "a read goes through gohai unless it says why", m: behavior.Read("list", set)},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.NonFact)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestKey() {
-	m := behavior.Read("get", get).Key("key")
-	assert.Equal(s.T(), "key", m.KeyField)
+	tests := []struct {
+		name string
+		key  string
+	}{
+		{name: "the key is the key field of the method", key: "key"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.key, behavior.Read("get", get).Key(tc.key).KeyField)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestDescribe() {
-	m := behavior.Read("get", get).Describe("Get one")
-	assert.Equal(s.T(), "Get one", m.Doc)
+	tests := []struct {
+		name string
+		doc  string
+	}{
+		{name: "the description is the doc of the method", doc: "Get one"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.doc, behavior.Read("get", get).Describe(tc.doc).Doc)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestAdminOnly() {
-	assert.False(s.T(), behavior.Write("update", set).Admin)
-	assert.True(s.T(), behavior.Write("update", set).AdminOnly().Admin)
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want bool
+	}{
+		{name: "a write is not admin only", m: behavior.Write("update", set)},
+		{
+			name: "a write marked admin only is",
+			m:    behavior.Write("update", set).AdminOnly(),
+			want: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.Admin)
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestAdminRole() {
@@ -682,7 +756,23 @@ func (s *BehaviorPublicTestSuite) TestAdminRole() {
 }
 
 func (s *BehaviorPublicTestSuite) TestProviderType() {
-	assert.Equal(s.T(), "testProvider", behavior.Read("get", get).ProviderType().Name())
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want string
+	}{
+		{
+			name: "the provider type is the first argument of the function",
+			m:    behavior.Read("get", get),
+			want: "testProvider",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.ProviderType().Name())
+		})
+	}
 }
 
 func (s *BehaviorPublicTestSuite) TestRead() {

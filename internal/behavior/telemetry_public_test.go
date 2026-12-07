@@ -547,8 +547,24 @@ func (s *TelemetryPublicTestSuite) TestSpanRecordsKey() {
 }
 
 func (s *TelemetryPublicTestSuite) TestSpanName() {
-	b := top()
-	s.Equal("behavior.sysctl.get", b.SpanName(b.Method("get")))
+	tests := []struct {
+		name   string
+		method string
+		want   string
+	}{
+		{
+			name:   "a span is named for the behavior and the method",
+			method: "get",
+			want:   "behavior.sysctl.get",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := top()
+			s.Equal(tc.want, b.SpanName(b.Method(tc.method)))
+		})
+	}
 }
 
 func TestTelemetryPublicTestSuite(

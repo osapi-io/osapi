@@ -121,12 +121,18 @@ func (s *AllPublicTestSuite) TestOperationsAgreeWithTheSpec() {
 	}
 }
 
-// TestPermissionsAreDeclared checks the permissions of every registered
-// endpoint group and behavior: a method that names a permission that nothing
-// declares answers 403 to every caller, and a permission that is admin only
-// on one method must be on each.
 func (s *AllPublicTestSuite) TestPermissionsAreDeclared() {
-	s.Empty(authtoken.Check())
+	tests := []struct {
+		name string
+	}{
+		{name: "each permission that a behavior uses is declared"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Empty(authtoken.Check())
+		})
+	}
 }
 
 // TestSDKPermissionsAreCurrent checks that the SDK's permission constants,

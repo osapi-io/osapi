@@ -706,11 +706,25 @@ func (s *BehaviorcmdPublicTestSuite) TestSettingFlags() {
 	s.Equal([]string{"a"}, got.Tags)
 }
 
-// TestExampleFlags is an example's flags as the help writes them: the
-// target, then each field the input sets.
 func (s *BehaviorcmdPublicTestSuite) TestExampleFlags() {
-	s.Equal("--target web-01", command.ExampleFlags(input{}))
-	s.Equal("--target web-01 --key k", command.ExampleFlags(input{Key: "k"}))
+	tests := []struct {
+		name string
+		in   input
+		want string
+	}{
+		{name: "an input with no field set has the target only", want: "--target web-01"},
+		{
+			name: "a field that is set is its flag",
+			in:   input{Key: "k"},
+			want: "--target web-01 --key k",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, command.ExampleFlags(tc.in))
+		})
+	}
 }
 
 func TestBehaviorcmdPublicTestSuite(

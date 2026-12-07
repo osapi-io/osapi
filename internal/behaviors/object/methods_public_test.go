@@ -60,8 +60,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 }
 
 func (s *MethodsPublicTestSuite) TestNoObjectStore() {
-	_, err := object.Behavior.Provider(behavior.PlatformDebian, host.Host{})
-	s.ErrorIs(err, behavior.ErrUnsupported, "an agent with no object store reads none")
+	tests := []struct {
+		name string
+		h    host.Host
+	}{
+		{name: "an agent with no object store reads none"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := object.Behavior.Provider(behavior.PlatformDebian, tc.h)
+			s.ErrorIs(err, behavior.ErrUnsupported)
+		})
+	}
 }
 
 func TestMethodsPublicTestSuite(

@@ -110,9 +110,20 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 	}
 }
 
-func (s *LinuxPublicTestSuite) TestContainer() {
-	_, err := entry.ExportNewLinux(host.Host{Container: true})
-	s.ErrorIs(err, behavior.ErrUnsupported, "a container has no journald of its own")
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	tests := []struct {
+		name string
+		h    host.Host
+	}{
+		{name: "a container has no journald of its own", h: host.Host{Container: true}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := entry.ExportNewLinux(tc.h)
+			s.ErrorIs(err, behavior.ErrUnsupported)
+		})
+	}
 }
 
 func TestLinuxPublicTestSuite(
