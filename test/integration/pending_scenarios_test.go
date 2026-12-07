@@ -166,15 +166,17 @@ func pendingScenarios() []scenario {
 					anyExit: true,
 				},
 				// The controller stops waiting before the agent answers, so the
-				// step above prints no job_id. The job list has the job: the
-				// newest interface create is the one that this scenario sent.
+				// step above prints no job_id. The job list has the job. It is
+				// found by the name of its interface: a different client, or
+				// the restore of a behavior test, can create an interface
+				// after it (osapi-io/osapi#1983).
 				{
 					name: "read the job of the change",
 					cli: []string{
 						"client", "job", "list", "--limit", "20", "--json",
 					},
 					capture: map[string]string{
-						"tried": "items[operation.type=behavior.interface.create].id",
+						"tried": "items[operation.data.name=osapi8].id",
 					},
 				},
 				{

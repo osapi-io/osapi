@@ -514,8 +514,15 @@ func (s *ScenarioTestSuite) checkStep(
 		append(append(append([]string{}, st.cli...), st.exec...), st.keyDir, st.join, st.stdin)...)
 	// A step's captures come before its checks, so a check can name a file
 	// that the same step's output gives.
-	for name := range st.capture {
+	for name, path := range st.capture {
 		captured[name] = true
+		// The job list of a shared controller has the jobs of each run and of
+		// each other client. Thus a job is found by its own input, not as the
+		// newest job of a type. A fixture has a controller of its own.
+		if st.on != onFixture && len(st.cli) > 2 &&
+			slices.Equal(st.cli[:3], []string{"client", "job", "list"}) {
+			s.Contains(path, "[operation.data.")
+		}
 	}
 	for _, c := range all {
 		s.Contains(checkOps, c.op, "%s: %s: an unknown check", sc.name, st.name)
