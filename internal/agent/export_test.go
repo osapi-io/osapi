@@ -73,17 +73,6 @@ func ExportProcessJobOperation(
 	return a.processJobOperation(context.Background(), req)
 }
 
-// ExportWriteStatusEvent exposes the private writeStatusEvent method for testing.
-func ExportWriteStatusEvent(
-	ctx context.Context,
-	a *Agent,
-	jobID string,
-	event types.AgentJobStatus,
-	data map[string]interface{},
-) error {
-	return a.writeStatusEvent(ctx, jobID, event, data)
-}
-
 // ExportHandleJobMessage exposes the private handleJobMessage method for testing.
 func ExportHandleJobMessage(
 	ctx context.Context,
@@ -204,15 +193,6 @@ func ExportStartConsumers(
 	a.startConsumers()
 }
 
-// ExportCheckDrainFlag exposes the private checkDrainFlag method for testing.
-func ExportCheckDrainFlag(
-	ctx context.Context,
-	a *Agent,
-	machineID string,
-) (bool, error) {
-	return a.checkDrainFlag(ctx, machineID)
-}
-
 // ExportHandleDrainDetection exposes the private handleDrainDetection method for testing.
 func ExportHandleDrainDetection(
 	ctx context.Context,
@@ -241,13 +221,6 @@ func ExportStartFacts(
 	a.startFacts(ctx, machineID)
 }
 
-// ExportFactsKey exposes the private factsKey function for testing.
-func ExportFactsKey(
-	machineID string,
-) string {
-	return factsKey(machineID)
-}
-
 // ExportWriteRegistration exposes the private writeRegistration method for testing.
 func ExportWriteRegistration(
 	ctx context.Context,
@@ -274,13 +247,6 @@ func ExportStartHeartbeat(
 	hostname string,
 ) {
 	a.startHeartbeat(ctx, machineID, hostname)
-}
-
-// ExportRegistryKey exposes the private registryKey function for testing.
-func ExportRegistryKey(
-	machineID string,
-) string {
-	return registryKey(machineID)
 }
 
 // SetAgentMachineID sets the agent's machineID field for testing.
@@ -953,14 +919,6 @@ func HoldConsumers(
 	var once sync.Once
 
 	return func() { once.Do(wg.Done) }
-}
-
-// ExportVerifyPin calls verifyPin.
-func ExportVerifyPin(
-	fingerprint string,
-	certs []*x509.Certificate,
-) error {
-	return verifyPin(fingerprint, certs)
 }
 
 // AnswerRename does what the heartbeat does with a rename: it takes the

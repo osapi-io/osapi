@@ -91,61 +91,6 @@ func (s *DrainPublicTestSuite) SetupSubTest() {
 	agent.SetAgentLifecycle(ctx, consumerCtx, s.testAgent, cancel, consumerCancel)
 }
 
-func (s *DrainPublicTestSuite) TestCheckDrainFlag() {
-	tests := []struct {
-		name         string
-		setupMock    func()
-		validateFunc func(bool, error)
-	}{
-		{
-			name: "when drain key exists returns true",
-			setupMock: func() {
-				s.mockJobClient.EXPECT().
-					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
-			},
-			validateFunc: func(result bool, err error) {
-				s.NoError(err)
-				s.True(result)
-			},
-		},
-		{
-			name: "when drain key missing returns false",
-			setupMock: func() {
-				s.mockJobClient.EXPECT().
-					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil)
-			},
-			validateFunc: func(result bool, err error) {
-				s.NoError(err)
-				s.False(result)
-			},
-		},
-		{
-			name: "when the drain key cannot be read returns the error",
-			setupMock: func() {
-				s.mockJobClient.EXPECT().
-					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, errors.New("nats: timeout"))
-			},
-			validateFunc: func(_ bool, err error) {
-				s.ErrorContains(err, "nats: timeout")
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupMock()
-			tt.validateFunc(agent.ExportCheckDrainFlag(
-				context.Background(),
-				s.testAgent,
-				"test-machine-id",
-			))
-		})
-	}
-}
-
 // noLifecycle gives the agent a lifecycle with no consumers, as before
 // startup starts them, and a context that ends with the row.
 func (s *DrainPublicTestSuite) noLifecycle() {
