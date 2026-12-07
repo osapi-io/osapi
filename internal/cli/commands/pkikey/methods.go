@@ -510,8 +510,9 @@ func state(
 }
 
 // createJetStream writes a new random key to file, with mode 0640, so the
-// group of the file reads it, and its directory with mode 0700. Create refuses a file that is there before it
-// calls this, because a different key makes the store unreadable.
+// group of the file reads it, and its directory with mode 0700. Create
+// refuses a file that is there before it calls this, because a different
+// key makes the store unreadable.
 func createJetStream(
 	ctx context.Context,
 	d Deps,
