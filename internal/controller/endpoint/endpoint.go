@@ -486,6 +486,9 @@ type Method struct {
 	says          string
 	errors        []Error
 	answers       []Answered
+	// pageIn and pageOut are the cursor fields of a method that answers a
+	// page at a time, which Pages sets.
+	pageIn, pageOut string
 }
 
 func (m *Method) apply(
@@ -543,6 +546,25 @@ func (m *Method) Sub(
 	m.sub = segment
 
 	return m
+}
+
+// Pages makes the method answer a page at a time, by a cursor: after is the
+// query field of the input that names where a page starts, and next is
+// the field of the output that names where the page after it starts, empty
+// on the last page. The command of the method reads each page, and prints
+// each as it reads it.
+func (m *Method) Pages(
+	after string,
+	next string,
+) *Method {
+	m.pageIn, m.pageOut = after, next
+
+	return m
+}
+
+// Paging is the cursor fields that Pages set, and whether it set them.
+func (m *Method) Paging() (string, string, bool) {
+	return m.pageIn, m.pageOut, m.pageIn != ""
 }
 
 // Key names the path fields of the key, in the order of the path, such as

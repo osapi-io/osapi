@@ -72,6 +72,7 @@ var notDSL = map[string]bool{
 	"PageNotes":         true,
 	"PageResult":        true,
 	"SubPath":           true,
+	"Paging":            true,
 	"Keys":              true,
 	"KeyField":          true,
 	"CommandName":       true,

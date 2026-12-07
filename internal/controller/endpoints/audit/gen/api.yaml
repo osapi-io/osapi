@@ -144,6 +144,19 @@ components:
           example: not_found
           type: string
       type: object
+    ExportAuditResponse:
+      properties:
+        items:
+          description: The audit entries of this page, newest first.
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+        next:
+          description: The after of the next page. Empty on the last page.
+          type: string
+      required:
+        - items
+      type: object
     ListAuditResponse:
       properties:
         items:
@@ -384,15 +397,41 @@ paths:
       x-osapi-method: get
   /api/audit/export:
     get:
-      description: Returns all audit log entries without pagination for export. A token with a target scope gets only the entries of requests to a target in its scope.
+      description: 'Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope.'
       operationId: GetAuditExport
+      parameters:
+        - description: 'The next of the page before: the page has the entries after it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 20
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=20
+        - description: The most entries of the page.
+          in: query
+          name: limit
+          schema:
+            default: 1000
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListAuditResponse'
-          description: All audit entries.
+                $ref: '#/components/schemas/ExportAuditResponse'
+          description: A page of the audit entries.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
         "401":
           content:
             application/json:
@@ -420,13 +459,16 @@ paths:
       security:
         - BearerAuth:
             - audit:read
-      summary: Export all audit log entries
+      summary: Export the audit log, a page at a time
       tags:
         - audit
       x-osapi-area: audit
       x-osapi-examples:
-        - doc: Export all audit log entries
+        - doc: Export the audit log, a page at a time
           input: {}
+        - doc: Export the audit log, a page at a time, with --limit 100
+          input:
+            limit: 100
       x-osapi-method: export
 tags:
   - description: Audit log endpoints for viewing API activity.

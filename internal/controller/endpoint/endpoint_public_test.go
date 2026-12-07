@@ -186,6 +186,15 @@ type vaultIn struct {
 	Vault string `json:"vault" in:"path" validate:"required"`
 }
 
+type pageIn struct {
+	After string `json:"after" in:"query" validate:"omitempty"`
+	Limit int    `json:"limit" in:"query" validate:"omitempty"`
+}
+
+type pageOut struct {
+	Next string `json:"next"`
+}
+
 type secretKeyIn struct {
 	Vault string       `json:"vault" in:"path" validate:"required"`
 	Token secret.Value `json:"token" in:"path" validate:"required"`
@@ -1041,6 +1050,20 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 				"path field vault is not in Key or the prefix.",
 				"input field token is a secret in the path; a URL goes in logs.",
 				"Key names {token}, which is a secret; a URL goes in logs.",
+			},
+		},
+		{
+			name: "when Pages names fields that are not the cursors",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Get[pageIn, pageOut]("list").Pages("after", "next"),
+				endpoint.Get[pageIn, pageOut]("get").Sub("one").Pages("limit", "next"),
+				endpoint.Get[pageIn, pageOut]("all").Sub("all").Pages("after", "nxt"),
+				endpoint.SubDoc("one", "One node"),
+				endpoint.SubDoc("all", "All nodes"),
+			),
+			want: []string{
+				"Pages names limit and next, which are not a string query field of the input and a string field of the output.",
+				"Pages names after and nxt, which are not a string query field of the input and a string field of the output.",
 			},
 		},
 		{

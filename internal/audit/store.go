@@ -52,11 +52,13 @@ type Store interface {
 		offset int,
 	) ([]Entry, int, error)
 
-	// Scan gives each audit entry to fn, newest first, until fn returns
-	// false. It reads the log one page at a time, so a read of the whole
-	// log holds one page of it.
+	// Scan gives each audit entry older than the sequence before to fn,
+	// newest first, until fn returns false. A before of 0 starts at the
+	// newest entry. It reads the log one page at a time, so a read of the
+	// whole log holds one page of it.
 	Scan(
 		ctx context.Context,
+		before uint64,
 		fn func(Entry) bool,
 	) error
 }

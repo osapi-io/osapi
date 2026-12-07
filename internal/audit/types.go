@@ -74,6 +74,9 @@ type Entry struct {
 	// replaced. Recorded for methods that change something, because "who ran
 	// command/shell against which host" without the command is not an answer.
 	RequestSummary string `json:"request_summary,omitempty"`
+	// Seq is the sequence of the entry in the audit stream, which a read
+	// sets. It is not stored: an export pages the log by it.
+	Seq uint64 `json:"-"`
 }
 
 // HostSteps are the calls of other behaviors that the job's method made on one

@@ -11,11 +11,11 @@ activity.
 
 ## Methods
 
-| Method                       | Returns                         | Permission   | Description                   |
-| ---------------------------- | ------------------------------- | ------------ | ----------------------------- |
-| [`List(ctx, params)`](#list) | `*Response[ListAuditResponse]`  | `audit:read` | List audit log entries.       |
-| [`Export(ctx)`](#export)     | `*Response[ListAuditResponse]`  | `audit:read` | Export all audit log entries. |
-| [`Get(ctx, id)`](#get)       | `*Response[AuditEntryResponse]` | `audit:read` | Get a single audit log entry. |
+| Method                           | Returns                          | Permission   | Description                             |
+| -------------------------------- | -------------------------------- | ------------ | --------------------------------------- |
+| [`List(ctx, params)`](#list)     | `*Response[ListAuditResponse]`   | `audit:read` | List audit log entries.                 |
+| [`Export(ctx, params)`](#export) | `*Response[ExportAuditResponse]` | `audit:read` | Export the audit log, a page at a time. |
+| [`Get(ctx, id)`](#get)           | `*Response[AuditEntryResponse]`  | `audit:read` | Get a single audit log entry.           |
 
 ### List
 
@@ -76,22 +76,33 @@ resp, err := c.Audit.List(ctx, client.AuditListParams{
 ```go
 func (s *AuditService) Export(
 	ctx context.Context,
-) (*Response[ListAuditResponse], error)
+	params AuditExportParams,
+) (*Response[ExportAuditResponse], error)
 ```
 
-Export all audit log entries.
+Export the audit log, a page at a time.
 
-Returns all audit log entries without pagination for export. A token with a
-target scope gets only the entries of requests to a target in its scope.
+Returns a page of the audit log, newest first: at most limit entries, 1000 when
+the request names none. next is the after of the page that follows, and it is
+empty on the last page. A page holds only its own entries, so an export of a
+large log does not hold all of it. A token with a target scope gets only the
+entries of requests to a target in its scope.
 
 It sends `GET /api/audit/export`, and needs the permission `audit:read`.
 
 The examples of the method's definition:
 
-Export all audit log entries, `go run audit.go export`:
+Export the audit log, a page at a time, `go run audit.go export`:
 
 ```go
-resp, err := c.Audit.Export(ctx)
+resp, err := c.Audit.Export(ctx, client.AuditExportParams{})
+```
+
+Export the audit log, a page at a time, with --limit 100,
+`go run audit.go export-2`:
+
+```go
+resp, err := c.Audit.Export(ctx, client.AuditExportParams{Limit: 100})
 ```
 
 ### Get
@@ -158,6 +169,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | ---------- | -------- | -------------------------------------------------- |
 | `Hostname` | `string` | The host that answered the job.                    |
 | `Steps`    | `[]Step` | The calls, in the order that the method made them. |
+
+### ExportAuditResponse
+
+| Field   | Type           | Description                                         |
+| ------- | -------------- | --------------------------------------------------- |
+| `Items` | `[]AuditEntry` | The audit entries of this page, newest first.       |
+| `Next`  | `string`       | The after of the next page. Empty on the last page. |
 
 ### ListAuditResponse
 

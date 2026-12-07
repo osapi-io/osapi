@@ -509,7 +509,10 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 		name string
 		// stopAfter is the number of entries after which fn returns false;
 		// 0 takes each entry.
-		stopAfter    int
+		stopAfter int
+		// before is the sequence that the scan starts below; 0 is the
+		// newest entry.
+		before       uint64
 		setupMock    func()
 		validateFunc func([]audit.Entry, error)
 	}{
@@ -533,6 +536,61 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 				s.Equal("ccc", entries[0].ID)
 				s.Equal("bbb", entries[1].ID)
 				s.Equal("aaa", entries[2].ID)
+				s.Equal(uint64(3), entries[0].Seq)
+				s.Equal(uint64(1), entries[2].Seq)
+			},
+		},
+		{
+			name:   "when before is set, gives each entry older than it",
+			before: 3,
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(3, 1), nil)
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+					Return([]jetstream.Msg{
+						s.msgAt(1, data("aaa")),
+						s.msgAt(2, data("bbb")),
+					}, nil)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 2)
+				s.Equal("bbb", entries[0].ID)
+				s.Equal("aaa", entries[1].ID)
+			},
+		},
+		{
+			name:   "when before is past the newest entry, starts at the newest",
+			before: 9,
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(2, 1), nil)
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+					Return([]jetstream.Msg{
+						s.msgAt(1, data("aaa")),
+						s.msgAt(2, data("bbb")),
+					}, nil)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 2)
+			},
+		},
+		{
+			name:   "when before is the oldest entry, gives nothing",
+			before: 1,
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(3, 1), nil)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Empty(entries)
 			},
 		},
 		{
@@ -699,7 +757,7 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 		s.Run(tt.name, func() {
 			tt.setupMock()
 			var entries []audit.Entry
-			err := s.store.Scan(context.Background(), func(e audit.Entry) bool {
+			err := s.store.Scan(context.Background(), tt.before, func(e audit.Entry) bool {
 				entries = append(entries, e)
 
 				return tt.stopAfter == 0 || len(entries) < tt.stopAfter
@@ -744,7 +802,7 @@ func (s *StreamStorePublicTestSuite) TestReads() {
 			name: "when the log is scanned opens audit.scan",
 			span: "audit.scan",
 			call: func(st *audit.StreamStore, ctx context.Context) error {
-				return st.Scan(ctx, func(audit.Entry) bool { return true })
+				return st.Scan(ctx, 0, func(audit.Entry) bool { return true })
 			},
 		},
 	}
