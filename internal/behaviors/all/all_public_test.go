@@ -60,9 +60,6 @@ func (s *AllPublicTestSuite) TestEveryBehaviorIsValid() {
 	}
 }
 
-// TestOperationsAgreeWithTheSpec checks that the permission of each
-// operation, which the catalog endpoint serves from the definitions, is
-// what the full spec says.
 // TestEveryFamilyHasAnExample checks that each method of a served behavior
 // has an example that runs on each Linux family where the method runs, by
 // the rule of the agent: the integration run on that family runs it, and a
@@ -88,6 +85,9 @@ func (s *AllPublicTestSuite) TestEveryFamilyHasAnExample() {
 	}
 }
 
+// TestOperationsAgreeWithTheSpec checks that the permission of each
+// operation, which the catalog endpoint serves from the definitions, is
+// what the full spec says.
 func (s *AllPublicTestSuite) TestOperationsAgreeWithTheSpec() {
 	spec, err := os.ReadFile(
 		filepath.Join("..", "..", "..", "internal", "controller", "api", "gen", "api.yaml"),
