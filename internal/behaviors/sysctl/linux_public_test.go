@@ -218,6 +218,82 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 			},
 		},
 		{
+			name:  "when the kernel holds a value before the first create, the file keeps it",
+			entry: sysctl.Entry{Key: "vm.swappiness", Value: "10"},
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "60\n"})
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.CreateResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+				content, readErr := suite.memFs.ReadFile("/etc/sysctl.d/osapi-vm.swappiness.conf")
+				suite.NoError(readErr)
+				suite.Equal("# Before: 60\nvm.swappiness = 10\n", string(content))
+			},
+		},
+		{
+			name:  "when the file keeps a value from before, a new value keeps it",
+			entry: sysctl.Entry{Key: "vm.swappiness", Value: "10"},
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "5\n"})
+				suite.NoError(suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 5\n"),
+					0o644,
+				))
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.CreateResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+				content, readErr := suite.memFs.ReadFile("/etc/sysctl.d/osapi-vm.swappiness.conf")
+				suite.NoError(readErr)
+				suite.Equal("# Before: 60\nvm.swappiness = 10\n", string(content))
+			},
+		},
+		{
+			name:  "when the kernel gives a value that apply does not allow, the file keeps none",
+			entry: sysctl.Entry{Key: "kernel.domainname", Value: "lab"},
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/kernel/domainname": "(none)\n"})
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.CreateResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+				content, readErr := suite.memFs.ReadFile(
+					"/etc/sysctl.d/osapi-kernel.domainname.conf",
+				)
+				suite.NoError(readErr)
+				suite.Equal("kernel.domainname = lab\n", string(content))
+			},
+		},
+		{
 			name: "when the drop-in already holds what was asked for",
 			entry: sysctl.Entry{
 				Key:   "net.ipv4.ip_forward",
@@ -958,6 +1034,225 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 				suite.NoError(err)
 				suite.Equal("net.ipv4.ip_forward", result.Key)
 				suite.True(result.Changed)
+			},
+		},
+		{
+			name: "when nothing else sets the key, the value from before comes back",
+			key:  "vm.swappiness",
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "10\n"})
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				mockEntry.EXPECT().Value().Return(managedStateJSON(
+					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
+				)).AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(mockEntry, nil).
+					AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "reload", gomock.Any()).
+					Return([]byte("{}"), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply",
+						sysctl.ApplyInput{Key: "vm.swappiness", Value: "60"}).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+			},
+		},
+		{
+			name: "when another file sets the key, its value stays",
+			key:  "vm.swappiness",
+			setup: func() {
+				suite.kernel(
+					map[string]string{
+						"/etc/sysctl.d/99-other.conf": "vm.swappiness = 30\n",
+						"/proc/sys/vm/swappiness":     "10\n",
+					},
+				)
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				mockEntry.EXPECT().Value().Return(managedStateJSON(
+					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
+				)).AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(mockEntry, nil).
+					AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "reload", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+			},
+		},
+		{
+			name: "when another file sets the key to the value of osapi, its value stays",
+			key:  "vm.swappiness",
+			setup: func() {
+				suite.kernel(
+					map[string]string{
+						"/usr/lib/sysctl.d/50-vendor.conf": "-vm/swappiness=10\n",
+						"/proc/sys/vm/swappiness":          "10\n",
+					},
+				)
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				mockEntry.EXPECT().Value().Return(managedStateJSON(
+					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
+				)).AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(mockEntry, nil).
+					AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "reload", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.True(result.Changed)
+			},
+		},
+		{
+			name: "when osapi does not manage the file, nothing is put back",
+			key:  "vm.swappiness",
+			setup: func() {
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound).
+					AnyTimes()
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.False(result.Changed)
+			},
+		},
+		{
+			name: "when osapi already stopped managing the file, nothing is put back",
+			key:  "vm.swappiness",
+			setup: func() {
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				state, _ := json.Marshal(managedfile.State{
+					Path:         "/etc/sysctl.d/osapi-vm.swappiness.conf",
+					SHA256:       "abc123",
+					UndeployedAt: "2026-01-02T00:00:00Z",
+				})
+				entry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				entry.EXPECT().Value().Return(state).AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(entry, nil).
+					AnyTimes()
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.NoError(err)
+				suite.False(result.Changed)
+			},
+		},
+		{
+			name: "when the record of the file cannot be read",
+			key:  "vm.swappiness",
+			setup: func() {
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				entry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				entry.EXPECT().Value().Return([]byte("not json"))
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(entry, nil)
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.ErrorContains(err, "sysctl delete: restore vm.swappiness: read state: ")
+				suite.Nil(result)
+			},
+		},
+		{
+			name: "when the value from before cannot be set, the file stays for a retry",
+			key:  "vm.swappiness",
+			setup: func() {
+				_ = suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("# Before: 60\nvm.swappiness = 10\n"),
+					0o644,
+				)
+				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
+				mockEntry.EXPECT().Value().Return(managedStateJSON(
+					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
+				)).AnyTimes()
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(mockEntry, nil).
+					AnyTimes()
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return(nil, errors.New("permission denied"))
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.EqualError(err,
+					"sysctl delete: restore vm.swappiness to 60: permission denied")
+				suite.Nil(result)
+				_, statErr := suite.memFs.Stat("/etc/sysctl.d/osapi-vm.swappiness.conf")
+				suite.NoError(statErr)
 			},
 		},
 		{
