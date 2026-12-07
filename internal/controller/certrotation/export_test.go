@@ -20,7 +20,10 @@
 
 package certrotation
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // SetInterval sets how often Run steps, and returns the one before.
 func SetInterval(
@@ -35,10 +38,21 @@ func SetInterval(
 // SetMakeCert sets how the next certificate is made, and returns the one
 // before.
 func SetMakeCert(
-	f func(certFile string, keyFile string) error,
-) func(string, string) error {
+	f func(ctx context.Context, certFile string, keyFile string) error,
+) func(context.Context, string, string) error {
 	old := makeCert
 	makeCert = f
 
 	return old
+}
+
+// SetNewSelfSigned sets how the PEMs of the next certificate are made, and
+// returns a func that puts it back.
+func SetNewSelfSigned(
+	f func() ([]byte, []byte, error),
+) func() {
+	old := newSelfSigned
+	newSelfSigned = f
+
+	return func() { newSelfSigned = old }
 }
