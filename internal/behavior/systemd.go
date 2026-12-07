@@ -237,13 +237,18 @@ func (b *Behavior) Unit(
 // The unit runs as root, or as the User of c. A unit of another user cannot relax
 // NoNewPrivileges: systemd sets it for such a unit when the unit has a
 // sandbox setting, such as ProtectSystem. Thus a call that is not
-// RootEquivalent cannot open the secrets of the host, secretPaths, except
-// one that it declares with Writes or Reads.
+// RootEquivalent runs as uid 0 or as its user, and the unit holds back the
+// secrets of the host from it with an allowlist: /etc is an empty
+// read-only tmpfs, and the unit binds into it only the files that each
+// program reads (etcBase), the config of its program (programEtc), and the
+// paths that c declares with Reads and Writes. A secret in /etc, such as the
+// hashes of the passwords, a TLS key or a WireGuard key, is thus not there
+// unless c declares it. The unit also hides hiddenPaths, the secrets outside
+// /etc, except one that c declares.
 //
 // unmountable reports a path that systemd cannot hide on the host: SELinux
-// refuses a mount over a file of type shadow_t, such as /etc/shadow on
-// Fedora and openSUSE, and the unit would fail. The unit leaves such a path
-// open. Nil is no such path.
+// refuses a mount over a file of some types, and the unit would fail. The
+// unit leaves such a path open. Nil is no such path.
 func (b *Behavior) CallUnit(
 	c *RootCall,
 	unmountable func(path string) bool,
@@ -255,8 +260,11 @@ func (b *Behavior) CallUnit(
 	if c.RootEq {
 		return lines
 	}
+	if !opensEtc(c) {
+		lines = append(lines, etcAllowlist(c)...)
+	}
 	var hidden []string
-	for _, p := range secretPaths {
+	for _, p := range hiddenPaths {
 		if !declares(p, c.WritePaths, c.ReadPaths) && (unmountable == nil || !unmountable(p)) {
 			hidden = append(hidden, "-"+p)
 		}
@@ -268,9 +276,123 @@ func (b *Behavior) CallUnit(
 	return lines
 }
 
-// secretPaths are the files and directories of the host that hold a secret:
-// the hashes of the passwords, the host keys of SSH, and the home of root.
-var secretPaths = []string{"/etc/shadow", "/etc/gshadow", "/etc/ssh", "/root"}
+// etcAllowlist are the properties that make /etc an empty read-only tmpfs
+// with only the files that the program of c reads bound into it.
+func etcAllowlist(
+	c *RootCall,
+) []string {
+	reads := slices.Clone(etcBase)
+	reads = append(reads, programEtc[path.Base(c.Program)]...)
+	for _, p := range c.ReadPaths {
+		reads = append(reads, bindPath(p))
+	}
+	writes := make([]string, 0, len(c.WritePaths))
+	for _, p := range c.WritePaths {
+		writes = append(writes, writeDir(p))
+	}
+	lines := []string{
+		"TemporaryFileSystem=/etc:ro",
+		"BindReadOnlyPaths=" + strings.Join(underEtc(reads), " "),
+	}
+	if rw := underEtc(writes); len(rw) > 0 {
+		lines = append(lines, "BindPaths="+strings.Join(rw, " "))
+	}
+
+	return lines
+}
+
+// etcBase are the files of /etc that each program of a call reads: the
+// users and the groups by name, the libraries, the time zone, the names of
+// hosts, and the certificates of the CAs. None holds a secret.
+var etcBase = []string{
+	"/etc/alternatives",
+	"/etc/ca-certificates",
+	"/etc/crypto-policies",
+	"/etc/default/locale",
+	"/etc/gai.conf",
+	"/etc/group",
+	"/etc/host.conf",
+	"/etc/hostname",
+	"/etc/hosts",
+	"/etc/ld.so.cache",
+	"/etc/ld.so.conf",
+	"/etc/ld.so.conf.d",
+	"/etc/locale.conf",
+	"/etc/localtime",
+	"/etc/login.defs",
+	"/etc/machine-id",
+	"/etc/nsswitch.conf",
+	"/etc/os-release",
+	"/etc/passwd",
+	"/etc/pki/ca-trust",
+	"/etc/pki/tls/certs",
+	"/etc/protocols",
+	"/etc/resolv.conf",
+	"/etc/selinux",
+	"/etc/services",
+	"/etc/ssl/certs",
+	"/etc/ssl/openssl.cnf",
+	"/etc/timezone",
+}
+
+// programEtc are the config files in /etc that a program of a call reads,
+// by the name of the program. None holds a secret.
+var programEtc = map[string][]string{
+	"ip":      {"/etc/iproute2"},
+	"netplan": {"/etc/netplan", "/etc/systemd/network", "/etc/udev"},
+}
+
+// hiddenPaths are the secrets of the host outside /etc that a call that is
+// not RootEquivalent cannot open: the home of root.
+var hiddenPaths = []string{"/root"}
+
+// opensEtc is whether c opens each file of /etc: it reads /etc or each
+// path, or it writes a file in /etc itself, such as /etc/passwd, which a
+// program writes by a rename in /etc.
+func opensEtc(
+	c *RootCall,
+) bool {
+	for _, d := range c.ReadPaths {
+		if ok, _ := path.Match(d, "/etc"); ok || d == "*" {
+			return true
+		}
+	}
+	for _, d := range c.WritePaths {
+		if w := writeDir(d); w == "/etc" || w == "/" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// bindPath is the path that the unit binds for the declared path p: p, or
+// the directory before its first glob character.
+func bindPath(
+	p string,
+) string {
+	if strings.ContainsAny(p, `*?[\`) {
+		return writeDir(p)
+	}
+
+	return p
+}
+
+// underEtc are the paths of ps under /etc, each once, sorted, with the "-"
+// that lets the unit start when one is not on the host.
+func underEtc(
+	ps []string,
+) []string {
+	var out []string
+	for _, p := range ps {
+		if strings.HasPrefix(p, "/etc/") && !slices.Contains(out, "-"+p) {
+			out = append(out, "-"+p)
+		}
+	}
+	slices.Sort(out)
+
+	return out
+}
 
 // declares is whether a path in lists is p, is under p, is a pattern that
 // p matches, or is *, each path.
