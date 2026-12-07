@@ -32,13 +32,13 @@ import (
 // writes the job's result, and the controller answers, before it does.
 const minDelayMinutes = 1
 
-// debian runs shutdown on the Debian family.
-type debian struct {
+// linux runs shutdown on each Linux family.
+type linux struct {
 	h host.Host
 }
 
-// newDebian is the provider on the Debian family.
-func newDebian(
+// newLinux is the provider on each Linux family.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	// A container shares its host's kernel, and stopping it is not the
@@ -47,11 +47,11 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &debian{h: h}, nil
+	return &linux{h: h}, nil
 }
 
 // Reboot runs shutdown -r +N, as root in the step shutdown.
-func (d *debian) Reboot(
+func (d *linux) Reboot(
 	ctx context.Context,
 	in Input,
 ) (Result, error) {
@@ -59,7 +59,7 @@ func (d *debian) Reboot(
 }
 
 // Shutdown runs shutdown -h +N, as root in the step shutdown.
-func (d *debian) Shutdown(
+func (d *linux) Shutdown(
 	ctx context.Context,
 	in Input,
 ) (Result, error) {
@@ -68,7 +68,7 @@ func (d *debian) Shutdown(
 
 // run runs the step shutdown for action after the delay in whole minutes,
 // at least one, with the message.
-func (d *debian) run(
+func (d *linux) run(
 	ctx context.Context,
 	action string,
 	in Input,

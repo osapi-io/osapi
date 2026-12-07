@@ -20,11 +20,6 @@
 
 package group
 
-import "github.com/osapi-io/osapi/internal/behavior/host"
-
-// NewReader is newReader, for the tests of what the reader refuses.
-var NewReader = func(h host.Host) (Provider, error) { return newReader(h) }
-
 // IgnoreNotFound is ignoreNotFound, for its test.
 var IgnoreNotFound = ignoreNotFound
 

@@ -40,7 +40,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 	assert.Empty(s.T(), behavior.ValidateBehavior(sysctl.Behavior))
 }
 
-// TestExamples runs every example and refusal on a fake host with the Debian
+// TestExamples runs every example and refusal on a fake host with the Linux
 // provider and checks its output and effects.
 func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), sysctl.Behavior)

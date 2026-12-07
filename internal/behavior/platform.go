@@ -168,6 +168,16 @@ const (
 	PlatformSUSE PlatformName = family.SUSE
 )
 
+// LinuxFamilies are the Linux families that osapi runs each behavior on, and
+// that the lab has: the Debian family, SUSE, Fedora and the RHEL family.
+// Fedora and RHEL have no platform of their own, and get the provider of
+// PlatformLinux.
+func LinuxFamilies() []PlatformName {
+	return []PlatformName{
+		PlatformDebian, PlatformSUSE, PlatformName(family.Fedora), PlatformName(family.RHEL),
+	}
+}
+
 // Provider builds b's provider for platform with h, the host.Host the agent
 // passes: the provider declared for platform itself, or else the one
 // declared for PlatformLinux. The agent runs on Linux only, so every

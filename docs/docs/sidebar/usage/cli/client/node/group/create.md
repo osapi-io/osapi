@@ -4,9 +4,9 @@ Add a group.
 
 Adds the group with groupadd, with the ID when one is given, in a privileged
 step that runs as root. The step refuses a group that gives root to its members,
-such as sudo or docker, and the ID 0 or the ID of such a group. A group that the
-host has already does not change and reports changed: false, whatever its ID. It
-runs on the Debian family only, and elsewhere reports skipped.
+such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group
+that the host has already does not change and reports changed: false, whatever
+its ID.
 
 ```bash
 osapi client node group create [flags]

@@ -69,7 +69,7 @@ func hashStep(
 func withPassword(
 	step any,
 ) (*behavior.Behavior, *behavior.Method) {
-	b := behavior.Define("account", "Accounts", behavior.Node, onDebian,
+	b := behavior.Define("account", "Accounts", behavior.Node, onLinux,
 		behavior.API, behavior.Area(area.Config),
 		behavior.Write("update", setPassword).Describe("Update").Before(step),
 	)

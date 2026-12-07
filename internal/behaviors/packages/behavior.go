@@ -132,6 +132,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
+		Limited("It uses apt, which only the Debian family has. "+
+			"osapi-io/osapi#2001 adds dnf and zypper.").
 		On(behavior.PlatformDebian).
 		RootCall(aptGet("install")).
 		Describe("Install a package").
@@ -159,6 +161,8 @@ var Behavior = behavior.Register(behavior.Define(
 				Version: strings.Repeat("1", 256),
 			}, "not a valid package version"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
+		Limited("It uses apt, which only the Debian family has. "+
+			"osapi-io/osapi#2001 adds dnf and zypper.").
 		On(behavior.PlatformDebian).
 		RootCall(aptGet("remove")).
 		Describe("Remove a package").

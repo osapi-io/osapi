@@ -41,21 +41,6 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestWrites: off the Debian family the reader changes nothing. The
-// definition limits the writes with On, so this is the reader's own answer.
-func (s *ReaderPublicTestSuite) TestWrites() {
-	p, err := user.NewReader(host.Host{})
-	s.Require().NoError(err)
-	ctx := context.Background()
-
-	_, err = p.Create(ctx, user.CreateInput{Name: "alice"})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Update(ctx, user.UpdateInput{Name: "alice"})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	_, err = p.Delete(ctx, "alice")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
 func (s *ReaderPublicTestSuite) TestIgnoreNotFound() {
 	tests := []struct {
 		name string
@@ -129,7 +114,7 @@ func (s *ReaderPublicTestSuite) TestListLocked() {
 			esc := hostmocks.NewMockEscalator(ctrl)
 			esc.EXPECT().Escalate(gomock.Any(), "user", "locked", user.LockedInput{}).
 				Return([]byte(`{"users":[{"name":"alice","locked":true}]}`), tc.escalate)
-			p, err := user.NewReader(host.Host{
+			p, err := user.NewLinux(host.Host{
 				FS: fs, Exec: exec, Platform: behavior.PlatformLinux, Escalator: esc,
 			})
 			s.Require().NoError(err)

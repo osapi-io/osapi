@@ -180,12 +180,15 @@ management API after you remove the scheduled entry.
 
 ## Supported platforms
 
-| OS family | List, Get | Create, Update, Delete |
-| --------- | --------- | ---------------------- |
-| Debian    | Full      | Full                   |
+| OS family | Support |
+| --------- | ------- |
+| Debian    | Full    |
+| Fedora    | Full    |
+| RHEL      | Full    |
+| SUSE      | Full    |
 
-On a platform that is not supported, schedule operations return
-`status: skipped`. They do not fail. Refer to
+The behavior writes the files of cron. The host needs a cron daemon to run them:
+`cron` on the Debian family, and `cronie` on Fedora, RHEL and SUSE. Refer to
 [Platform Detection](../../sdk/library/platform-detection.md) for how osapi
 finds the OS family.
 

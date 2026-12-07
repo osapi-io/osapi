@@ -37,21 +37,21 @@ const (
 	fileMode = 0o600
 )
 
-// debian is the provider on the Debian family: it reads as the reader
+// linux is the provider on each Linux family: it reads as the reader
 // does, and root writes ~/.ssh/authorized_keys of the user through the
 // privileged steps of sshkey.
-type debian struct {
+type linux struct {
 	*reader
 	h host.Host
 }
 
-// newDebian is the provider on the Debian family.
-func newDebian(
+// newLinux is the provider on each Linux family. The Debian family, SUSE
+// and the RHEL family keep the keys of a user in ~/.ssh/authorized_keys,
+// the default AuthorizedKeysFile of sshd.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	r, _ := newReader(h)
-
-	return &debian{reader: r.(*reader), h: h}, nil
+	return &linux{reader: newReader(h), h: h}, nil
 }
 
 // homeUser is the name of a user whose keys the step keys reads.
@@ -61,18 +61,18 @@ var homeUser = regexp.MustCompile(`^` + userPattern + `$`)
 // the privileged step keys, so a file that only the user can read has its
 // keys here. The agent reads the file of each other user, such as root,
 // through gohai.
-func (d *debian) Keys(
+func (l *linux) Keys(
 	ctx context.Context,
 	name string,
 ) ([]Key, error) {
-	u, err := d.user(ctx, name)
+	u, err := l.user(ctx, name)
 	if err != nil {
 		return nil, err
 	}
 	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
-		return keysOf(ctx, d.src, name, d.warnings)
+		return keysOf(ctx, l.src, name, l.warnings)
 	}
-	res, err := host.Escalate[KeysResult](ctx, d.h, Name, "keys", KeysInput{User: name})
+	res, err := host.Escalate[KeysResult](ctx, l.h, Name, "keys", KeysInput{User: name})
 	if res.Keys == nil {
 		res.Keys = []Key{}
 	}
@@ -83,7 +83,7 @@ func (d *debian) Keys(
 // Add appends the line, after the user's other keys, as root in the
 // privileged step add. The directory and the file belong to the user, so
 // that sshd reads them.
-func (d *debian) Add(
+func (l *linux) Add(
 	ctx context.Context,
 	name string,
 	line string,
@@ -92,11 +92,11 @@ func (d *debian) Add(
 	if err != nil {
 		return "", false, err
 	}
-	u, err := d.user(ctx, name)
+	u, err := l.user(ctx, name)
 	if err != nil {
 		return fp, false, err
 	}
-	res, err := host.Escalate[StepResult](ctx, d.h, Name, "add", StepInput{
+	res, err := host.Escalate[StepResult](ctx, l.h, Name, "add", StepInput{
 		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
 		Line: line,
 	})
@@ -107,12 +107,12 @@ func (d *debian) Add(
 // Remove drops each line of the key with the fingerprint, as root in the
 // privileged step remove, and keeps the others as they are. A user that the
 // host does not have has no key to remove.
-func (d *debian) Remove(
+func (l *linux) Remove(
 	ctx context.Context,
 	name string,
 	fp string,
 ) (bool, error) {
-	u, err := d.user(ctx, name)
+	u, err := l.user(ctx, name)
 	if errors.Is(err, behavior.ErrNotFound) {
 		return false, nil
 	}
@@ -122,9 +122,9 @@ func (d *debian) Remove(
 	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
 		// The step changes only the file of a user in /home. A user outside
 		// it, such as a system user, with no such key has none to remove.
-		return false, d.outsideHome(ctx, name, fp)
+		return false, l.outsideHome(ctx, name, fp)
 	}
-	res, err := host.Escalate[StepResult](ctx, d.h, Name, "remove", StepInput{
+	res, err := host.Escalate[StepResult](ctx, l.h, Name, "remove", StepInput{
 		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
 		Fingerprint: fp,
 	})
@@ -138,12 +138,12 @@ var errOutsideHome = errors.New("osapi changes only the authorized_keys of a use
 
 // outsideHome is nil when the user, outside /home, has no key with the
 // fingerprint fp, and errOutsideHome when it has one.
-func (d *debian) outsideHome(
+func (l *linux) outsideHome(
 	ctx context.Context,
 	name string,
 	fp string,
 ) error {
-	keys, err := keysOf(ctx, d.src, name, d.warnings)
+	keys, err := keysOf(ctx, l.src, name, l.warnings)
 	if err != nil {
 		return err
 	}

@@ -30,20 +30,12 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
 // reader reads the groups through gohai's users collector, which reads
 // /etc/group. It changes nothing.
 type reader struct {
 	src source.Sources
-}
-
-// newReader is the provider on each platform but the Debian family.
-func newReader(
-	h host.Host,
-) (Provider, error) {
-	return &reader{src: h.Sources()}, nil
 }
 
 // List reads every group of the host, by name.
@@ -86,29 +78,4 @@ func (r *reader) Get(
 	}
 
 	return Account{}, err
-}
-
-// Create is not supported off the Debian family.
-func (r *reader) Create(
-	context.Context,
-	CreateInput,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Update is not supported off the Debian family.
-func (r *reader) Update(
-	context.Context,
-	string,
-	[]string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Delete is not supported off the Debian family.
-func (r *reader) Delete(
-	context.Context,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }

@@ -35,10 +35,10 @@ type MethodsPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestReadOnly: a Linux host that is not of the Debian family reads the
-// services, and refuses each write as unsupported.
-func (s *MethodsPublicTestSuite) TestReadOnly() {
-	p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+// TestContainer: an agent in a container reads the services, and refuses
+// each write as unsupported.
+func (s *MethodsPublicTestSuite) TestContainer() {
+	p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{Container: true})
 	s.Require().NoError(err)
 	r := p.(service.Provider)
 	ctx := context.Background()
@@ -48,16 +48,6 @@ func (s *MethodsPublicTestSuite) TestReadOnly() {
 	_, err = r.Remove(ctx, "app")
 	s.ErrorIs(err, behavior.ErrUnsupported)
 	_, err = r.Act(ctx, "start", "app")
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
-// TestContainer: an agent in a container reads the services, and does not
-// write.
-func (s *MethodsPublicTestSuite) TestContainer() {
-	p, err := service.Behavior.Provider(behavior.PlatformDebian, host.Host{Container: true})
-	s.Require().NoError(err)
-
-	_, err = p.(service.Provider).Act(context.Background(), "start", "app")
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }
 

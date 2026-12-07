@@ -56,6 +56,18 @@ var osapitest = []behavior.HostOption{
 	behavior.Exists("/etc/shadow", "root:*:19000:0:99999:7:::\nosapitest:!:19000:0:99999:7:::\n"),
 }
 
+// outsideHome is a host where the home of osapitest is not in /home, as the
+// home of a system user is not, so the agent reads its keys through gohai.
+var outsideHome = []behavior.HostOption{
+	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n"+
+		"osapitest:x:999:999::/var/lib/osapitest:/usr/sbin/nologin\n"),
+	behavior.Exists("/etc/group", "root:x:0:\nosapitest:x:999:\n"),
+	behavior.Exists("/etc/shadow", "root:*:19000:0:99999:7:::\nosapitest:!:19000:0:99999:7:::\n"),
+}
+
+// outsideKeys is the file of osapitest on the host outsideHome.
+const outsideKeys = "/var/lib/osapitest/.ssh/authorized_keys"
+
 // with is the host of osapitest and more, for a write: the user behavior
 // adds osapitest first, as a live host needs. This host has it already.
 func with(
@@ -76,8 +88,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Of(user.Behavior),
 	behavior.Requires(user.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// gohai reads the key files from sshd -T, and the users from getent
 	// passwd. It falls back to ~/.ssh/authorized_keys and
 	// /etc/passwd when a host does not have them.
@@ -92,12 +103,12 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("List the authorized SSH keys of a user").
 		Explain("Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 "+
 			"fingerprint, the comment and the options of each key, with the value of a "+
-			"command= or an environment= option removed. On the Debian family, root reads "+
+			"command= or an environment= option removed. Root reads "+
 			"the file of a user whose home is in /home, such as /home/osapitest, in the "+
 			"privileged step keys, "+
 			"which gives only the public keys, so a file that only the user can read has "+
-			"its keys here. The step refuses root and each user with uid 0. Elsewhere, "+
-			"and for each other user, the agent reads the file through gohai, not as "+
+			"its keys here. The step refuses root and each user with uid 0. For each "+
+			"other user, the agent reads the file through gohai, not as "+
 			"root, so a file that only the user can read has no keys there, and each key "+
 			"it reads carries a warning that says so. A user with "+
 			"no file has no keys. A user that the host does not have is not found.").
@@ -111,19 +122,18 @@ var Behavior = behavior.Register(behavior.Define(
 					Options:     `from="10.0.0.0/8"`,
 				},
 			},
-			append(slices.Clone(osapitest), behavior.OnPlatform(behavior.PlatformDebian),
+			append(slices.Clone(osapitest),
 				behavior.Exists(
 					authorizedKeys,
 					key1+"\n# a comment\n"+`from="10.0.0.0/8" `+key2+"\n",
 				), behavior.Live("name", behavior.FactUser))...).
-		Example("A user with keys, read as the agent", ListInput{Name: "osapitest"},
+		Example("A user outside /home with keys, read as the agent", ListInput{Name: "osapitest"},
 			[]Key{{
 				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
 				Warnings: agentWarnings,
 			}},
-			append(slices.Clone(osapitest),
-				behavior.OnPlatform(behavior.PlatformLinux),
-				behavior.Exists(authorizedKeys, key1+"\n"),
+			append(slices.Clone(outsideHome),
+				behavior.Exists(outsideKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
 		Example("A user with no keys", ListInput{Name: "osapitest"}, []Key{},
 			append(slices.Clone(osapitest), behavior.Live("name", behavior.FactUser))...).
@@ -134,23 +144,21 @@ var Behavior = behavior.Register(behavior.Define(
 				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
 				Warnings: agentWarnings,
 			}},
-			append(slices.Clone(osapitest),
-				behavior.OnPlatform(behavior.PlatformLinux),
+			append(slices.Clone(outsideHome),
 				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519"),
-				behavior.Exists(authorizedKeys, key1+"\n"),
+				behavior.Exists(outsideKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
 		Fails("A name that is not a user name", ListInput{Name: "Bad;name"}, "Name").
 		Fails("A name over 32 characters", ListInput{Name: strings.Repeat("a", 33)}, "max"),
 	behavior.Write("create", Create).
 		AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Add an authorized SSH key to a user").
 		Explain("Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in "+
 			"the privileged step add, and makes "+
 			"the directory and the file if they are missing, with modes 700 and 600, owned by "+
 			"the user. A key that the file has already, by its fingerprint, does not change "+
 			"it. A line with no public key is refused. A user that the host does not have is "+
-			"not found. It runs on the Debian family only, and elsewhere reports skipped.").
+			"not found.").
 		Example("Add a key", CreateInput{Name: "osapitest", Key: key1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(
@@ -193,7 +201,6 @@ var Behavior = behavior.Register(behavior.Define(
 			"no_linebreak"),
 	behavior.Write("delete", Delete).
 		AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Remove an authorized SSH key of a user").
 		Explain("Root removes each line of the key with the fingerprint, in the privileged "+
 			"step remove, from ~/.ssh/authorized_keys "+
@@ -202,8 +209,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"nothing. The step writes only the file of a user in /home: a user outside it, "+
 			"such as a system user, with no such key changes nothing, and one with the key "+
 			"is an error. The file that it writes is owned by the user again, so that sshd "+
-			"reads it. It runs on the Debian family only, and elsewhere reports "+
-			"skipped.").
+			"reads it.").
 		Example("Remove a key", DeleteInput{Name: "osapitest", Fingerprint: fp1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(

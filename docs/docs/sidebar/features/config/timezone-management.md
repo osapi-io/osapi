@@ -1,6 +1,6 @@
 # Timezone management
 
-osapi reads the system timezone of each host, and sets it on the Debian family.
+osapi reads and sets the system timezone of each Linux host.
 It is the
 [timezone behavior](../../reference/behaviors/config/timezone/timezone.md). The
 update is idempotent. If the host already has the timezone, the agent changes
@@ -20,7 +20,7 @@ from UTC now, such as `-05:00`.
 Runs `timedatectl show -p Timezone --value` to read the current timezone. If it
 is the requested value, the update returns `changed: false`. Otherwise it runs
 `timedatectl set-timezone <timezone>` and returns `changed: true`. The update
-runs on the Debian family only. On other hosts it reports skipped. The name must
+runs on each Linux family that osapi supports. The name must
 be an IANA name, such as `UTC` or `America/Argentina/Buenos_Aires`.
 
 ## Permissions and platforms

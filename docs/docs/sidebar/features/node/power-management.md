@@ -76,13 +76,14 @@ Skipped and failed hosts appear with their error in the output.
 
 ## Supported platforms
 
-| OS Family | Support |
+| OS family | Support |
 | --------- | ------- |
 | Debian    | Full    |
-| Linux     | Skipped |
+| Fedora    | Full    |
+| RHEL      | Full    |
+| SUSE      | Full    |
 
-On a platform that is not supported, power operations return `status: skipped`.
-They do not fail. Refer to
+In a container, power operations return `status: skipped`. They do not fail. Refer to
 [Platform Detection](../../sdk/library/platform-detection.md) for how osapi
 finds the OS family.
 

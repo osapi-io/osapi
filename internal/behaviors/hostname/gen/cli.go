@@ -34,7 +34,7 @@ var hostnameUpdateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Rename a host\n  osapi client node hostname update --target web-01 --name web-02\n\n  # A host that already has the name\n  osapi client node hostname update --target web-01 --name web-01",
-	Long:    "Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped.",
+	Long:    "Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. In a container the runtime owns the hostname, so there it reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostnameFlag, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")

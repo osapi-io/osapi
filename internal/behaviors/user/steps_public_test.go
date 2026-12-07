@@ -71,7 +71,7 @@ func (s *StepsPublicTestSuite) stepHost(
 	behaviortest.ReadsThroughRunCmd(exec)
 	exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("0", nil).AnyTimes()
 
-	return host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformDebian}, exec
+	return host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, exec
 }
 
 // accountFiles are the account files of a host with root, alice and toor.

@@ -504,11 +504,11 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 }
 
 func (s *SystemdPublicTestSuite) TestAdminProblems() {
-	rooted := behavior.Define("rooted", "Rooted", behavior.Node, onDebian,
+	rooted := behavior.Define("rooted", "Rooted", behavior.Node, onLinux,
 		behavior.Root("netplan", "apply"))
 	user := func(opts ...behavior.Option) *behavior.Behavior {
 		return behavior.Define("user", "User", append([]behavior.Option{
-			behavior.Node, onDebian, behavior.Requires(rooted),
+			behavior.Node, onLinux, behavior.Requires(rooted),
 		}, opts...)...)
 	}
 	tests := []struct {
@@ -546,7 +546,7 @@ func (s *SystemdPublicTestSuite) TestAdminProblems() {
 		},
 		{
 			name: "when the behavior is internal, the behaviors that use it carry the mark",
-			b: behavior.Define("inner", "Inner", behavior.Node, behavior.Internal, onDebian,
+			b: behavior.Define("inner", "Inner", behavior.Node, behavior.Internal, onLinux,
 				behavior.Root("netplan", "apply"),
 				behavior.Write("update", set).Describe("Set")),
 		},
@@ -575,9 +575,9 @@ func (s *SystemdPublicTestSuite) TestAdminProblems() {
 // cycle is a behavior that uses a behavior that uses it, and that has no
 // call of its own.
 func cycle() *behavior.Behavior {
-	a := behavior.Define("a", "A", behavior.Node, onDebian,
+	a := behavior.Define("a", "A", behavior.Node, onLinux,
 		behavior.Write("update", set).Describe("Set"))
-	b := behavior.Define("b", "B", behavior.Node, onDebian, behavior.Requires(a))
+	b := behavior.Define("b", "B", behavior.Node, onLinux, behavior.Requires(a))
 	a.Requires = append(a.Requires, b)
 
 	return a
@@ -589,20 +589,20 @@ func cycle() *behavior.Behavior {
 // rootSteps is a behavior with a root-equivalent write step, set, and a
 // root-equivalent call, run, which a behavior can use.
 var rootSteps = behavior.Define("rootsteps", "Root steps", behavior.Node, behavior.Internal,
-	onDebian,
+	onLinux,
 	behavior.Privileged("set", signal).RootEquivalent(),
 	behavior.Root("docker", "ps").Named("run").RootEquivalent())
 
 // rootRead is a behavior with a root-equivalent read step, which each
 // behavior that requires it is granted.
 var rootRead = behavior.Define("rootread", "Root read", behavior.Node, behavior.Internal,
-	onDebian,
+	onLinux,
 	behavior.Privileged("list", signal).Read().RootEquivalent())
 
 // usedFiles is a behavior with a write step and a read step, which a
 // behavior can use with UsesSteps.
 var usedFiles = behavior.Define("usedfiles", "Used files", behavior.Node, behavior.Internal,
-	onDebian,
+	onLinux,
 	behavior.Privileged("write", signal).Writes("/etc/x"),
 	behavior.Privileged("list", signal).Read(),
 	behavior.Root("netplan", "apply").Named("apply"))
@@ -631,19 +631,19 @@ func (s *SystemdPublicTestSuite) TestRequester() {
 // grants is the fixture of the Granted tests: dns requires nets, which
 // requires files, and dns uses the write step and the call apply of nets.
 func grants() (files, nets, dns *behavior.Behavior) {
-	files = behavior.Define("files", "Files", behavior.Node, behavior.Internal, onDebian,
+	files = behavior.Define("files", "Files", behavior.Node, behavior.Internal, onLinux,
 		behavior.Privileged("write", signal).Writes("*"),
 		behavior.Privileged("remove", signal).Writes("*"),
 		behavior.Privileged("list", signal).Read(),
 		behavior.Groups("adm"))
-	nets = behavior.Define("nets", "Nets", behavior.Node, behavior.Internal, onDebian,
+	nets = behavior.Define("nets", "Nets", behavior.Node, behavior.Internal, onLinux,
 		behavior.Requires(files),
 		behavior.Root("netplan", "apply").Named("apply").Writes("/run/netplan/*").
 			Needs("CAP_NET_ADMIN"),
 		behavior.Root("netplan", "generate").Named("generate"),
 		behavior.Privileged("write", signal).Writes("/etc/netplan/osapi-*.yaml"),
 		behavior.Relaxes(behavior.ProtectClock))
-	dns = behavior.Define("dns", "DNS", behavior.Node, onDebian,
+	dns = behavior.Define("dns", "DNS", behavior.Node, onLinux,
 		behavior.Requires(nets), behavior.Requires(nets),
 		behavior.UsesSteps(nets, "write"),
 		behavior.UsesCalls(nets, "apply"))
@@ -659,7 +659,7 @@ func registerGrants() {
 	behavior.Register(files)
 	behavior.Register(nets)
 	behavior.Register(dns)
-	behavior.Register(behavior.Define("other", "Other", behavior.Node, onDebian,
+	behavior.Register(behavior.Define("other", "Other", behavior.Node, onLinux,
 		behavior.Groups("systemd-journal")))
 }
 
@@ -677,7 +677,7 @@ func (s *SystemdPublicTestSuite) TestGrantedCalls() {
 		},
 		{
 			name: "when the behavior names no call of a required behavior",
-			b: behavior.Define("quiet", "Quiet", behavior.Node, onDebian,
+			b: behavior.Define("quiet", "Quiet", behavior.Node, onLinux,
 				behavior.Requires(nets)),
 			want: []string{},
 		},

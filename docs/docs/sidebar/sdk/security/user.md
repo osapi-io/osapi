@@ -62,13 +62,13 @@ Add a user.
 
 Adds the user with useradd, with its home directory, and sets its password with
 chpasswd when one is given, in a privileged step that runs as root. The step
-refuses the user root, a group that gives root to its members, such as sudo or
-docker, the ID 0 and a home outside /home. The controller hashes the password,
-so the job and NATS have only the hash. A user that the host has already does
-not change and reports changed: false. When chpasswd fails, the user is removed
-again with userdel, so a second run adds it with its password. Its home
-directory goes with it only when useradd made it, so a home that was there
-before stays. It runs on the Debian family only, and elsewhere reports skipped.
+refuses the user root, a group that gives root to its members, such as sudo,
+wheel or docker, the ID 0 and a home outside /home. The controller hashes the
+password, so the job and NATS have only the hash. A user that the host has
+already does not change and reports changed: false. When chpasswd fails, the
+user is removed again with userdel, so a second run adds it with its password.
+Its home directory goes with it only when useradd made it, so a home that was
+there before stays.
 
 It sends `POST /api/node/{hostname}/user`, and needs the permission
 `user:write`.
@@ -147,8 +147,7 @@ its shell, its home, which usermod moves the files to, its groups, which replace
 the groups it has, and whether it is locked. A privileged step runs usermod as
 root, and refuses the user root, each user whose ID is 0, a group that gives
 root to its members and a home outside /home. The same values report changed:
-false. A user that the host does not have is not found. It runs on the Debian
-family only, and elsewhere reports skipped.
+false. A user that the host does not have is not found.
 
 It sends `PUT /api/node/{hostname}/user/{name}`, and needs the permission
 `user:write`.
@@ -198,8 +197,7 @@ Remove a user.
 
 Removes the user and its home directory with userdel -r, in a privileged step
 that runs as root. The step refuses the user root and each user whose ID is 0. A
-user that the host does not have does not change and reports changed: false. It
-runs on the Debian family only, and elsewhere reports skipped.
+user that the host does not have does not change and reports changed: false.
 
 It sends `DELETE /api/node/{hostname}/user/{name}`, and needs the permission
 `user:write`.

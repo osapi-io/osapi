@@ -118,6 +118,10 @@ const (
 	// the live host says what a read answers after it, with Reads or
 	// ReadsNone, or says why no read can, with NoReadBack or ReadsNothing.
 	RuleReadBack = "readback"
+	// RuleLinux: each method runs on each Linux family of LinuxFamilies, or
+	// gives the reason with Limited. A reason on a method that runs on each
+	// is stale.
+	RuleLinux = "linux"
 	// RuleRoot: each call that a behavior runs as root follows the rule of
 	// the Root field of osapi dsl behavior spec get, and each probe of its
 	// rendered rules passes.
@@ -741,6 +745,7 @@ func ValidateBehavior(
 	}
 
 	problems = append(problems, rootProblems(b)...)
+	problems = append(problems, linuxProblems(b)...)
 	for _, platform := range probePlatforms {
 		problems = append(problems, probeProblems(b, platform)...)
 	}
@@ -1016,4 +1021,43 @@ func knownPlatformList() string {
 	}
 
 	return strings.Join(names, ", ")
+}
+
+// linuxProblems are the methods of b that do not run on each Linux family
+// and give no reason, and the reasons of methods that run on each. A
+// behavior with no provider breaks RulePlatform, and gets no more.
+func linuxProblems(
+	b *Behavior,
+) []Problem {
+	if len(b.Platforms) == 0 {
+		return nil
+	}
+	var problems []Problem
+	for _, m := range b.Methods {
+		var missing []string
+		for _, f := range LinuxFamilies() {
+			if !b.RunsOnHost(m, f) {
+				missing = append(missing, string(f))
+			}
+		}
+		switch {
+		case len(missing) > 0 && m.LimitReason == "":
+			problems = append(problems, Problem{
+				Behavior: b.Name, Method: m.Name, Rule: RuleLinux,
+				Message: fmt.Sprintf(
+					"it does not run on %s: run it on each Linux family with a provider "+
+						"there, or give the reason with .Limited(reason)",
+					strings.Join(missing, ", "),
+				),
+			})
+		case len(missing) == 0 && m.LimitReason != "":
+			problems = append(problems, Problem{
+				Behavior: b.Name, Method: m.Name, Rule: RuleLinux,
+				Message: "it runs on each Linux family, so its .Limited reason is stale: " +
+					"remove it",
+			})
+		}
+	}
+
+	return problems
 }

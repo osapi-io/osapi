@@ -34,12 +34,12 @@ type ProviderPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestNewDebian: the Debian provider writes through managedfile, so on a host
+// TestNewLinux: the Linux provider writes through managedfile, so on a host
 // without the file-state store, where managedfile has no provider, it
 // declines and the methods report skipped. The examples in
 // behavior_public_test.go build it on a host that has one.
-func (s *ProviderPublicTestSuite) TestNewDebian() {
-	_, err := sysctl.Behavior.Provider("debian", host.Host{})
+func (s *ProviderPublicTestSuite) TestNewLinux() {
+	_, err := sysctl.Behavior.Provider(behavior.PlatformLinux, host.Host{})
 
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }

@@ -101,6 +101,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"UTC","utc_offset":"+00:00"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A host with no /etc/timezone\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/timezone",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"timezone.get",
+				timezone.GetInput{},
+				servertest.Completed("server1", `{"timezone":"Etc/UTC","utc_offset":"+00:00"}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"Etc/UTC","utc_offset":"+00:00"}]}`,
+		},
+		{
+			Name: "when the example \"A host with no /etc/timezone\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/timezone",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"timezone.get",
+				timezone.GetInput{},
+				servertest.Completed("server1", `{"timezone":"Etc/UTC","utc_offset":"+00:00"}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok","timezone":"Etc/UTC","utc_offset":"+00:00"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,

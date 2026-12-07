@@ -56,14 +56,14 @@ const DefaultDir = "/etc/sysctl.d"
 var validKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 // Compile-time check.
-var _ Provider = (*Debian)(nil)
+var _ Provider = (*Linux)(nil)
 
-// Debian implements the Provider interface for Debian-family systems.
+// Linux implements the Provider interface on each Linux family.
 // It writes sysctl conf files directly to its directory, /etc/sysctl.d/ by
 // default, and tracks state in the file-state KV for idempotency. Unlike the
 // cron meta-provider, sysctl generates trivial content inline rather than
 // fetching from the NATS Object Store.
-type Debian struct {
+type Linux struct {
 	logger      *slog.Logger
 	fs          avfs.VFS
 	execManager host.Exec
@@ -76,16 +76,16 @@ type Debian struct {
 	h host.Host
 }
 
-// NewDebianProvider factory to create a new Debian instance.
-func NewDebianProvider(
+// NewLinuxProvider makes a new Linux provider.
+func NewLinuxProvider(
 	logger *slog.Logger,
 	fs avfs.VFS,
 	stateKV provider.FileState,
 	stateBucket string,
 	execManager host.Exec,
 	hostname string,
-) *Debian {
-	return &Debian{
+) *Linux {
+	return &Linux{
 		logger:      logger.With(slog.String("subsystem", "provider.sysctl")),
 		fs:          fs,
 		execManager: execManager,
@@ -97,18 +97,18 @@ func NewDebianProvider(
 // WithFiles sets the managed file provider the conf files are written
 // through. The sysctl behavior passes the one the agent built for the
 // managedfile behavior it requires.
-func (d *Debian) WithFiles(
+func (d *Linux) WithFiles(
 	files managedfile.Provider,
-) *Debian {
+) *Linux {
 	d.files = files
 
 	return d
 }
 
 // WithHost sets the host whose Escalator runs the privileged steps.
-func (d *Debian) WithHost(
+func (d *Linux) WithHost(
 	h host.Host,
-) *Debian {
+) *Linux {
 	d.h = h
 
 	return d
@@ -116,9 +116,9 @@ func (d *Debian) WithHost(
 
 // WithDir sets the directory the conf files are written to, from
 // behaviors.sysctl.dir. An empty dir keeps DefaultDir.
-func (d *Debian) WithDir(
+func (d *Linux) WithDir(
 	dir string,
-) *Debian {
+) *Linux {
 	if dir != "" {
 		d.dir = dir
 	}
@@ -131,7 +131,7 @@ func (d *Debian) WithDir(
 // reports Changed: false, and one that has been edited, deleted, or holds a
 // different value is rewritten, because the operation's job is to make the
 // setting true.
-func (d *Debian) Create(
+func (d *Linux) Create(
 	ctx context.Context,
 	entry Entry,
 ) (*CreateResult, error) {
@@ -160,7 +160,7 @@ func (d *Debian) Create(
 // Update sets a parameter and manages it, whether or not osapi managed it
 // before, as Create does. Idempotent: if the content hasn't changed, Changed
 // is false.
-func (d *Debian) Update(
+func (d *Linux) Update(
 	ctx context.Context,
 	entry Entry,
 ) (*UpdateResult, error) {
@@ -189,7 +189,7 @@ func (d *Debian) Update(
 }
 
 // deploy is the shared implementation for Create and Update.
-func (d *Debian) deploy(
+func (d *Linux) deploy(
 	ctx context.Context,
 	entry Entry,
 	opName string,
@@ -255,7 +255,7 @@ func (d *Debian) deploy(
 }
 
 // Delete removes a managed sysctl conf file and reloads defaults.
-func (d *Debian) Delete(
+func (d *Linux) Delete(
 	ctx context.Context,
 	key string,
 ) (*DeleteResult, error) {
@@ -309,7 +309,7 @@ func (d *Debian) Delete(
 // kernel does not have right now, such as one whose module is not loaded, is
 // listed with the value osapi wrote. A parameter whose file cannot be read,
 // such as one only root may read, is left out, as sysctl -a leaves it out.
-func (d *Debian) List(
+func (d *Linux) List(
 	ctx context.Context,
 	prefix string,
 ) ([]Entry, error) {
@@ -366,7 +366,7 @@ func (d *Debian) List(
 // Get returns one kernel parameter's current value, and whether osapi manages
 // it. It is not found only when the kernel has no such parameter and osapi
 // does not manage it.
-func (d *Debian) Get(
+func (d *Linux) Get(
 	ctx context.Context,
 	key string,
 ) (*Entry, error) {
@@ -406,7 +406,7 @@ func (d *Debian) Get(
 // differs reports whether the kernel holds a value other than entry's. A
 // parameter the kernel does not have, or cannot be read, does not differ:
 // applying it again would fail the same way.
-func (d *Debian) differs(
+func (d *Linux) differs(
 	entry Entry,
 ) bool {
 	data, err := d.fs.ReadFile(ProcDir + "/" + strings.ReplaceAll(entry.Key, ".", "/"))
@@ -419,7 +419,7 @@ func (d *Debian) differs(
 
 // managed is every parameter osapi manages, with the value it wrote: one
 // osapi-<key>.conf file each in the directory, whose record is deployed.
-func (d *Debian) managed(
+func (d *Linux) managed(
 	ctx context.Context,
 ) (map[string]string, error) {
 	managed := map[string]string{}
@@ -463,7 +463,7 @@ func value(
 
 // buildEntryFromState creates an Entry from file-state KV metadata.
 // Returns nil if the entry is not managed or has been undeployed.
-func (d *Debian) buildEntryFromState(
+func (d *Linux) buildEntryFromState(
 	ctx context.Context,
 	path string,
 ) *Entry {
@@ -491,7 +491,7 @@ func (d *Debian) buildEntryFromState(
 
 // confPath returns the conf file path for a sysctl key, such as
 // /etc/sysctl.d/osapi-net.ipv4.ip_forward.conf.
-func (d *Debian) confPath(
+func (d *Linux) confPath(
 	key string,
 ) string {
 	return d.dir + "/osapi-" + key + ".conf"

@@ -31,14 +31,14 @@ List the authorized SSH keys of a user.
 
 Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256
 fingerprint, the comment and the options of each key, with the value of a
-command= or an environment= option removed. On the Debian family, root reads the
-file of a user whose home is in /home, such as /home/osapitest, in the
-privileged step keys, which gives only the public keys, so a file that only the
-user can read has its keys here. The step refuses root and each user with uid 0.
-Elsewhere, and for each other user, the agent reads the file through gohai, not
-as root, so a file that only the user can read has no keys there, and each key
-it reads carries a warning that says so. A user with no file has no keys. A user
-that the host does not have is not found.
+command= or an environment= option removed. Root reads the file of a user whose
+home is in /home, such as /home/osapitest, in the privileged step keys, which
+gives only the public keys, so a file that only the user can read has its keys
+here. The step refuses root and each user with uid 0. For each other user, the
+agent reads the file through gohai, not as root, so a file that only the user
+can read has no keys there, and each key it reads carries a warning that says
+so. A user with no file has no keys. A user that the host does not have is not
+found.
 
 It sends `GET /api/node/{hostname}/user/{name}/sshkey`, and needs the permission
 `user:read`.
@@ -67,8 +67,7 @@ Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the
 privileged step add, and makes the directory and the file if they are missing,
 with modes 700 and 600, owned by the user. A key that the file has already, by
 its fingerprint, does not change it. A line with no public key is refused. A
-user that the host does not have is not found. It runs on the Debian family
-only, and elsewhere reports skipped.
+user that the host does not have is not found.
 
 It sends `POST /api/node/{hostname}/user/{name}/sshkey`, and needs the
 permission `user:write`.
@@ -111,8 +110,7 @@ they are. A key that the file does not have, a user with no file, or a user that
 the host does not have, changes nothing. The step writes only the file of a user
 in /home: a user outside it, such as a system user, with no such key changes
 nothing, and one with the key is an error. The file that it writes is owned by
-the user again, so that sshd reads it. It runs on the Debian family only, and
-elsewhere reports skipped.
+the user again, so that sshd reads it.
 
 It sends `DELETE /api/node/{hostname}/user/{name}/sshkey`, and needs the
 permission `user:write`.

@@ -31,34 +31,35 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// debian changes the groups in the privileged steps of group, which run
+// linux changes the groups in the privileged steps of group, which run
 // groupadd, gpasswd and groupdel as root, and reads them as reader does.
 // Each write reads first, so a second run reports changed: false.
-type debian struct {
+type linux struct {
 	*reader
 	h host.Host
 }
 
-// newDebian is the provider on the Debian family.
-func newDebian(
+// newLinux is the provider on each Linux family. groupadd, gpasswd and
+// groupdel take the same flags on the Debian family, SUSE and the RHEL family.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{reader: &reader{src: h.Sources()}, h: h}, nil
+	return &linux{reader: &reader{src: h.Sources()}, h: h}, nil
 }
 
 // Create adds the group. A group that the host has already does not change.
-func (d *debian) Create(
+func (l *linux) Create(
 	ctx context.Context,
 	in CreateInput,
 ) (bool, error) {
-	if _, err := d.Get(ctx, in.Name); err == nil || !errors.Is(err, behavior.ErrNotFound) {
+	if _, err := l.Get(ctx, in.Name); err == nil || !errors.Is(err, behavior.ErrNotFound) {
 		return false, err
 	}
 	add := AddInput{Name: in.Name, System: in.System}
 	if in.GID != 0 {
 		add.GID = strconv.Itoa(in.GID)
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "add", add); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
 		return false, fmt.Errorf("add group %s: %w", in.Name, err)
 	}
 
@@ -67,12 +68,12 @@ func (d *debian) Create(
 
 // Update sets the members of the group. Members that it has already, in any
 // order, do not change it.
-func (d *debian) Update(
+func (l *linux) Update(
 	ctx context.Context,
 	name string,
 	members []string,
 ) (bool, error) {
-	g, err := d.Get(ctx, name)
+	g, err := l.Get(ctx, name)
 	if err != nil {
 		return false, err
 	}
@@ -80,7 +81,7 @@ func (d *debian) Update(
 		return false, nil
 	}
 	if _, err := host.Escalate[struct{}](
-		ctx, d.h, Name, "members", MembersInput{Name: name, Members: members},
+		ctx, l.h, Name, "members", MembersInput{Name: name, Members: members},
 	); err != nil {
 		return false, fmt.Errorf("set the members of group %s: %w", name, err)
 	}
@@ -90,16 +91,16 @@ func (d *debian) Update(
 
 // Delete removes the group. A group that the host does not have does not
 // change it.
-func (d *debian) Delete(
+func (l *linux) Delete(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if _, err := d.Get(ctx, name); err != nil {
+	if _, err := l.Get(ctx, name); err != nil {
 		return false, ignoreNotFound(err)
 	}
 	if _, err := host.Escalate[struct{}](
 		ctx,
-		d.h,
+		l.h,
 		Name,
 		"remove",
 		RemoveInput{Name: name},

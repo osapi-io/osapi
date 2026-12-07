@@ -226,7 +226,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 	}{
 		{
 			name: "when the definition is complete",
-			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onLinux,
 				behavior.Read("list", readList).Describe("List"),
 				behavior.Read("status", readPointer).Key("key").Describe("One"),
 				behavior.Write("create", set).Key("key").Describe("Create"),
@@ -240,7 +240,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				behavior.API,
 				behavior.Area("config"),
-				onDebian,
+				onLinux,
 				behavior.Write("create", setSentEmpty).Key("name").Describe("Install").
 					Fails("too long", sentEmptyIn{Name: "a", Version: "0123456789"}, "x").
 					Fails("too long", sentEmptyIn{Name: "a", Note: "0123456789"}, "x"),
@@ -249,14 +249,14 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a served behavior has no area of the UI",
-			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onDebian, behavior.API,
+			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onLinux, behavior.API,
 				behavior.Read("list", readList).Describe("List"),
 			),
 			wantRules: []string{behavior.RuleSurface},
 		},
 		{
 			name: "when a served behavior's area is not one of Areas",
-			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onDebian, behavior.API,
+			b: behavior.Define("sysctl", "Kernel parameters", behavior.Node, onLinux, behavior.API,
 				behavior.Area("kitchen"),
 				behavior.Read("list", readList).Describe("List"),
 			),
@@ -264,7 +264,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when the optional field is on a behavior with no API",
-			b: behavior.Define("pkg", "Packages", behavior.Node, behavior.Internal, onDebian,
+			b: behavior.Define("pkg", "Packages", behavior.Node, behavior.Internal, onLinux,
 				behavior.Write("create", setSentEmpty).Key("name").Describe("Install").
 					Fails("too long", sentEmptyIn{Name: "a", Version: "0123456789"}, "x").
 					Fails("too long", sentEmptyIn{Name: "a", Note: "0123456789"}, "x"),
@@ -272,14 +272,14 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when names are not lowercase",
-			b: behavior.Define("Sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("Sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("Get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleName, behavior.RuleName},
 		},
 		{
 			name: "when a behavior is named all",
-			b: behavior.Define("all", "x", behavior.Node, onDebian,
+			b: behavior.Define("all", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleName},
@@ -296,14 +296,14 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a description or explanation has markup",
-			b: behavior.Define("sysctl", "a <key>", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "a <key>", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get {key}").Explain("Writes osapi-<key>.conf"),
 			),
 			wantRules: []string{behavior.RuleDoc, behavior.RuleDoc, behavior.RuleDoc},
 		},
 		{
 			name: "when a method is declared twice without a description",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -311,49 +311,49 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when the key is not an input field",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Key("nope").Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleKey},
 		},
 		{
 			name: "when the input has no schema",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readBadTag).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleSchema},
 		},
 		{
 			name: "when the output has no schema",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readBadOut).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleSchema},
 		},
 		{
 			name: "when the output is not a struct",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readString).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleOutputShape},
 		},
 		{
 			name: "when the output declares a per-host field",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readReserved).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleOutputShape},
 		},
 		{
 			name: "when a write has no changed field",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("create", writeNoChanged).Key("key").Describe("Create"),
 			),
 			wantRules: []string{behavior.RuleChanged},
 		},
 		{
 			name: "when a behavior has a CLI without an API",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian, behavior.CLI,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux, behavior.CLI,
 				behavior.Read("get", get).Describe("Get").
 					Example("One", getIn{Key: "k"}, entry{Key: "k"}),
 			),
@@ -365,7 +365,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area("config"),
 				behavior.CLI,
@@ -375,7 +375,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when an example has no description and the wrong types",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get").
 					Example("", result{}, getIn{}),
 			),
@@ -383,7 +383,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when two methods share a route",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("list", readList).Describe("List"),
 				behavior.Read("status", readList).Describe("Status"),
 			),
@@ -391,49 +391,49 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a method is named with a synonym",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("remove", set).Key("key").Describe("Remove"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when a read is not list, get or status",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("fetch", get).Describe("Fetch"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when a write is named for an action",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("restart", set).Key("key").Describe("Restart"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when an action is not one of the CLI's actions",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Action("bounce", set).Key("key").Describe("Bounce"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when an action is named with a standard verb",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Action("update", set).Key("key").Describe("Update"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when an action is named with a read verb that is also a CLI action",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Action("status", set).Key("key").Describe("Status"),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when a key's name in the spec is a row type's",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", getResult).Key("result").Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleKey},
@@ -444,7 +444,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"reboot",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Under(
 					behavior.Define(
 						"item",
@@ -463,7 +463,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"part",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Under(
 					behavior.Define("item", "x", behavior.Node, behavior.Read("list", get)),
 				),
@@ -477,7 +477,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"part",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Of(
 					behavior.Define("item", "x", behavior.Node, behavior.Read("list", get)),
 				),
@@ -491,7 +491,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"part",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Of(
 					behavior.Define(
 						"item",
@@ -506,41 +506,41 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a delete always changes",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("delete", set).Key("key").Describe("Delete").Always(),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when an update always changes, as a password does",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("update", set).Key("key").Describe("Update").Always(),
 			),
 		},
 		{
 			name: "when a method disrupts the host with no reason",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("update", set).Key("key").Describe("Update").Disrupts(" "),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when a write that is not an action runs a shell",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("update", set).Key("key").Describe("Update").Shell(),
 			),
 			wantRules: []string{behavior.RuleVerb},
 		},
 		{
 			name: "when an action takes a permission verb that only the admin role gets",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Action("exec", set).Key("key").Describe("Exec").
 					PermitAs(types.VerbExec),
 			),
 		},
 		{
 			name: "when an action takes a permission verb that other roles get",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Action("exec", set).Key("key").Describe("Exec").
 					PermitAs(types.VerbWrite),
 			),
@@ -548,27 +548,27 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a write records nothing on its span",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("create", set).Describe("Create"),
 			),
 			wantRules: []string{behavior.RuleSpan},
 		},
 		{
 			name: "when a write without a key tags the field that names the item",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("create", setTagged).Describe("Create"),
 			),
 		},
 		{
 			name: "when a write has no field that a span can record",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("create", setNoFields).Describe("Create"),
 				behavior.Write("update", setOnlySecret).Describe("Update"),
 			),
 		},
 		{
 			name: "when a write's changed is not a boolean",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Write("create", writeStringChanged).Key("key").Describe("Create"),
 			),
 			wantRules: []string{behavior.RuleChanged},
@@ -579,7 +579,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area("config"),
 				behavior.CLI,
@@ -594,7 +594,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area("config"),
 				behavior.CLI,
@@ -605,14 +605,14 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when every setting is named and documented",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Config(goodSettings{}),
 				behavior.Read("get", get).Describe("Get"),
 			),
 		},
 		{
 			name: "when settings are not a struct",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Config("dir"),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -621,7 +621,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when settings fields lack a name or a doc",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Config(badSettings{}),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -638,7 +638,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a refusal declares effects",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get").
 					Fails("Unmanaged", getIn{Key: "k"}, "not managed", behavior.Wrote("/etc/k", "x")),
 			),
@@ -646,7 +646,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a refusal has no text and the wrong input",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get").
 					Fails("", entry{}, ""),
 			),
@@ -654,28 +654,28 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when no .Fails input breaks a rule",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readLimited).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleFails},
 		},
 		{
 			name: "when a .Fails input breaks each rule",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readLimited).Describe("Get").
 					Fails("a name over 3 characters", limitedIn{Name: "abcd"}, "too long"),
 			),
 		},
 		{
 			name: "when an input field has no validate tag",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readUntagged).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleValidate},
 		},
 		{
 			name: "when a secret is also recorded on the span",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readLeaky).Describe("Get"),
 			),
 			wantRules: []string{behavior.RuleSecret},
@@ -686,7 +686,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Internal,
 				behavior.API, behavior.Area("config"),
 				behavior.Read("get", get).Describe("Get"),
@@ -696,13 +696,13 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when On names a platform the behavior has no provider for",
 			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
-				behavior.Read("get", get).Describe("Get").On(behavior.PlatformSUSE),
+				behavior.Read("get", get).Describe("Get").On(behavior.PlatformSUSE).Limited("x"),
 			),
 			wantRules: []string{behavior.RulePlatform},
 		},
 		{
 			name: "when a .Before step has the method's input in and out, it breaks no rule",
-			b: behavior.Define("account", "Accounts", behavior.Node, onDebian,
+			b: behavior.Define("account", "Accounts", behavior.Node, onLinux,
 				behavior.API, behavior.Area(area.Config),
 				behavior.Write("update", setPassword).Describe("Update").Before(hashStep).
 					Fails("no name", pwIn{}, "name"),
@@ -717,7 +717,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.API,
 				behavior.CLI,
 				behavior.Area(area.Config),
-				onDebian,
+				onLinux,
 				behavior.Read("get", get).Key("key").Describe("Get").
 					Example("A key", getIn{Key: "a"}, entry{Key: "a"}).
 					Fails("no key", getIn{}, "key"),
@@ -744,7 +744,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.API,
 				behavior.CLI,
 				behavior.Area(area.Config),
-				onDebian,
+				onLinux,
 				behavior.Read("list", readList).Describe("List").
 					Example("Each key", getIn{Key: "a"}, []entry{{Key: "a"}}).
 					Fails("no key", getIn{}, "key"),
@@ -763,7 +763,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.API,
 				behavior.CLI,
 				behavior.Area(area.Config),
-				onDebian,
+				onLinux,
 				behavior.Read("get", get).Key("key").Describe("Get").
 					Example("A key", getIn{Key: "a"}, entry{Key: "a"},
 						behavior.Reads(getIn{Key: "a"}, entry{Key: "a"})).
@@ -794,7 +794,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.API,
 				behavior.CLI,
 				behavior.Area(area.Config),
-				onDebian,
+				onLinux,
 				behavior.Read("list", readNames).Describe("List").
 					Example("Each name", getIn{Key: "a"}, []string{"a"}).
 					Fails("no key", getIn{}, "key"),
@@ -807,7 +807,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a .Before step is not func(context.Context, In) (In, error)",
-			b: behavior.Define("account", "Accounts", behavior.Node, onDebian,
+			b: behavior.Define("account", "Accounts", behavior.Node, onLinux,
 				behavior.API, behavior.Area(area.Config),
 				behavior.Write("update", setPassword).Describe("Update").
 					Before(func(pwIn) pwIn { return pwIn{} }).
@@ -817,7 +817,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a .Before step is on a behavior that is not served",
-			b: behavior.Define("account", "Accounts", behavior.Node, onDebian,
+			b: behavior.Define("account", "Accounts", behavior.Node, onLinux,
 				behavior.Write("update", setPassword).Describe("Update").Before(hashStep).
 					Fails("no name", pwIn{}, "name"),
 			),
@@ -825,7 +825,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a .Before step has no secret field to keep out of the job",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.API, behavior.Area(area.Config),
 				behavior.Write("update", set).Describe("Update").Key("key").
 					Before(func(_ context.Context, in getIn) (getIn, error) { return in, nil }).
@@ -839,7 +839,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"account",
 				"Accounts",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
 				behavior.Write("update", func(context.Context, fakeProvider, badBeforeIn) (result, error) {
@@ -856,7 +856,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, badSecretIn) (entry, error) {
 					return entry{}, nil
 				}).
@@ -866,7 +866,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when an input field has a tag key that nothing reads",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, badKeyIn) (entry, error) {
 					return entry{}, nil
 				}).Describe("Get"),
@@ -879,7 +879,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badSecretOut, error) {
 					return badSecretOut{}, nil
 				}).
@@ -893,7 +893,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badTelemetryOut, error) {
 					return badTelemetryOut{}, nil
 				}).
@@ -907,7 +907,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
 				behavior.Read("list", func(context.Context, fakeProvider, onlySecret) ([]entry, error) {
@@ -923,7 +923,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area(area.Config),
 				behavior.Write("update", func(context.Context, fakeProvider, secretKeyIn) (result, error) {
@@ -941,7 +941,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, badFormIn) (entry, error) {
 					return entry{}, nil
 				}).
@@ -955,7 +955,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				"sysctl",
 				"x",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, badTelemetryIn) (entry, error) {
 					return entry{}, nil
 				}).
@@ -965,7 +965,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a field of the output, in a slice, has a tag key that nothing reads",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", func(context.Context, fakeProvider, getIn) (badKeyOut, error) {
 					return badKeyOut{}, nil
 				}).Describe("Get"),
@@ -974,7 +974,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when Platform names a platform that is not known",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Platform("debain", func(host.Host) (fakeProvider, error) {
 					return fakeProvider{}, nil
 				}),
@@ -988,13 +988,13 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Platform(behavior.PlatformLinux, func(host.Host) (fakeProvider, error) {
 					return fakeProvider{}, nil
 				}),
-				behavior.Read("get", get).Describe("Get").On("debain"),
+				behavior.Read("get", get).Describe("Get").On("debain").Limited("x"),
 			),
 			wantRules: []string{behavior.RulePlatform},
 		},
 		{
 			name: "when RunsOnPlatform names a platform that is not known",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.RunsOnPlatform("susse", "zypper"),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -1002,7 +1002,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when RootOnPlatform names a platform that is not known",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.RootOnPlatform("debain", "update-ca-certificates", behavior.NoArgs),
 				behavior.Read("get", get).Describe("Get"),
 			),
@@ -1010,7 +1010,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when an example or a refusal names a platform that is not known",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", get).Describe("Get").
 					Example("A read", getIn{Key: "a"}, entry{}, behavior.OnPlatform("debain")).
 					Fails("A refusal", getIn{Key: "b"}, "no", behavior.OnPlatform("debain")),
@@ -1019,7 +1019,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when a platform is declared twice",
-			b: behavior.Define("sysctl", "x", behavior.Node, onDebian, onDebian,
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux, onLinux,
 				behavior.Read("get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RulePlatform},
@@ -1028,9 +1028,38 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			name: "when a platform's provider does not fit a method",
 			b: behavior.Define("sysctl", "x", behavior.Node,
 				behavior.Platform("suse", func(host.Host) (string, error) { return "", nil }),
-				behavior.Read("get", get).Describe("Get"),
+				behavior.Read("get", get).Describe("Get").Limited("x"),
 			),
 			wantRules: []string{behavior.RulePlatform},
+		},
+		{
+			name: "when a method runs on one Linux family and gives no reason",
+			b: behavior.Define("sysctl", "x", behavior.Node, onDebian,
+				behavior.Read("get", get).Describe("Get"),
+			),
+			wantRules: []string{behavior.RuleLinux},
+		},
+		{
+			name: "when a method is limited to one Linux family and gives no reason",
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
+				behavior.Read("get", get).Describe("Get").On(behavior.PlatformDebian),
+			),
+			wantRules: []string{behavior.RuleLinux},
+		},
+		{
+			name: "when a method limited to one Linux family gives the reason",
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
+				behavior.Read("get", get).Describe("Get").On(behavior.PlatformDebian).
+					Limited("it waits on osapi-io/osapi#1"),
+			),
+			wantRules: []string{},
+		},
+		{
+			name: "when a method runs on each Linux family and gives a reason",
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
+				behavior.Read("get", get).Describe("Get").Limited("stale"),
+			),
+			wantRules: []string{behavior.RuleLinux},
 		},
 	}
 
@@ -1064,7 +1093,7 @@ func complete(
 	opts ...behavior.Option,
 ) *behavior.Behavior {
 	return behavior.Define(name, "x", append([]behavior.Option{
-		behavior.Node, onDebian, behavior.Read("get", get).Describe("Get"),
+		behavior.Node, onLinux, behavior.Read("get", get).Describe("Get"),
 	}, opts...)...)
 }
 
@@ -1082,7 +1111,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 		{
 			name: "when a registered behavior breaks a rule",
 			setup: func() {
-				behavior.Register(behavior.Define("bare", "x", behavior.Node, onDebian))
+				behavior.Register(behavior.Define("bare", "x", behavior.Node, onLinux))
 			},
 			wantRules: []string{behavior.RuleMethods},
 		},

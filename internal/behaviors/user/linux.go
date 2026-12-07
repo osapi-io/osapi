@@ -36,30 +36,32 @@ import (
 // ships it.
 const defaultHome = "/home"
 
-// debian changes the users in the privileged steps of user, which run
+// linux changes the users in the privileged steps of user, which run
 // useradd, usermod, userdel and chpasswd as root, and reads them as reader
 // does. Each write reads first, so a second run reports changed: false.
-type debian struct {
+type linux struct {
 	*reader
 	h host.Host
 }
 
-// newDebian is the provider on the Debian family.
-func newDebian(
+// newLinux is the provider on each Linux family. useradd, usermod, userdel
+// and chpasswd take the same flags on the Debian family, SUSE and the RHEL
+// family.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{reader: &reader{h: h}, h: h}, nil
+	return &linux{reader: &reader{h: h}, h: h}, nil
 }
 
 // Create adds the user, with its home directory, and sets its password when
 // in has its hash. A user that the host has already does not change. When
 // the step fails, the user is there or not as the step left it, and changed
 // says which.
-func (d *debian) Create(
+func (l *linux) Create(
 	ctx context.Context,
 	in CreateInput,
 ) (bool, error) {
-	if _, err := d.Get(ctx, in.Name); err == nil || !errors.Is(err, behavior.ErrNotFound) {
+	if _, err := l.Get(ctx, in.Name); err == nil || !errors.Is(err, behavior.ErrNotFound) {
 		return false, err
 	}
 	if in.PasswordHash != "" {
@@ -81,8 +83,8 @@ func (d *debian) Create(
 	if in.GID != 0 {
 		add.GID = strconv.Itoa(in.GID)
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "add", add); err != nil {
-		_, getErr := d.Get(ctx, in.Name)
+	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
+		_, getErr := l.Get(ctx, in.Name)
 
 		return getErr == nil, err
 	}
@@ -92,11 +94,11 @@ func (d *debian) Create(
 
 // Update changes what in gives and the user does not have already: its
 // shell, its home, its groups and whether it is locked.
-func (d *debian) Update(
+func (l *linux) Update(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
-	u, err := d.Get(ctx, in.Name)
+	u, err := l.Get(ctx, in.Name)
 	if err != nil {
 		return false, err
 	}
@@ -119,7 +121,7 @@ func (d *debian) Update(
 	if change.Shell == "" && change.Home == "" && change.Groups == nil && change.Lock == "" {
 		return false, nil
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "change", change); err != nil {
+	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "change", change); err != nil {
 		return false, err
 	}
 
@@ -134,14 +136,14 @@ const (
 
 // Delete removes the user and its home directory. A user that the host does
 // not have does not change it.
-func (d *debian) Delete(
+func (l *linux) Delete(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if _, err := d.Get(ctx, name); err != nil {
+	if _, err := l.Get(ctx, name); err != nil {
 		return false, ignoreNotFound(err)
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "remove",
+	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "remove",
 		RemoveInput{Name: name}); err != nil {
 		return false, err
 	}

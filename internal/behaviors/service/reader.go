@@ -32,11 +32,11 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// errReadOnly is what a platform with no writer returns for a write.
-var errReadOnly = fmt.Errorf("services on this platform: %w", behavior.ErrUnsupported)
+// errReadOnly is what the reader returns for a write.
+var errReadOnly = fmt.Errorf("services in a container: %w", behavior.ErrUnsupported)
 
 // reader reads the services through gohai, from systemctl. It does not
-// write: a platform with no writer reports skipped.
+// write: an agent in a container reports skipped.
 type reader struct {
 	src source.Sources
 }

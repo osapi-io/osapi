@@ -33,6 +33,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A host with no /etc/timezone\" is run",
+			args: []string{"node", "timezone", "get", "--target", "server1"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/timezone",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"Set a new timezone\" is run",
 			args: []string{"node", "timezone", "update", "--target", "server1", "--timezone", "America/New_York"},
 			want: commandtest.Request{

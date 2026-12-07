@@ -22,5 +22,5 @@ package power
 
 import "github.com/osapi-io/osapi/internal/behavior/host"
 
-// NewDebian is newDebian, for its test of a container.
-var NewDebian = func(h host.Host) (Provider, error) { return newDebian(h) }
+// NewLinux is newLinux, for its test of a container.
+var NewLinux = func(h host.Host) (Provider, error) { return newLinux(h) }

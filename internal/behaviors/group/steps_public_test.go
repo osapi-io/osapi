@@ -145,7 +145,7 @@ func (s *StepsPublicTestSuite) TestRefusals() {
 				Return("", nil).AnyTimes()
 
 			_, err := group.Behavior.PrivilegedStep(tc.step).Run(context.Background(),
-				host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformDebian}, tc.in)
+				host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, tc.in)
 
 			s.ErrorContains(err, tc.wantErr)
 		})

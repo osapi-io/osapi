@@ -18,8 +18,8 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package hostname is the hostname behavior: the name of the host, and on
-// Debian, setting it.
+// Package hostname is the hostname behavior: the name of the host, and
+// setting it.
 package hostname
 
 import (
@@ -50,14 +50,12 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints("hostname -s", "web-01\n"),
 		),
 	behavior.Write("update", Update).AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Set the hostname of the host").
 		Explain("Sets the static hostname with hostnamectl set-hostname, as root in the "+
 			"privileged step set, which keeps it "+
 			"after a reboot. A host that already has the name does not change and "+
-			"reports changed: false. It runs on the Debian family only, and elsewhere "+
-			"reports skipped. In a container the runtime owns the hostname, so there "+
-			"it also reports skipped.").
+			"reports changed: false. In a container the runtime owns the hostname, so "+
+			"there it reports skipped.").
 		// Each example names its host with After, as a live host can run it:
 		// the integration test runs these on CI's runner and puts its name
 		// back. Prints and PrintsAfter are the fake host's hostname.

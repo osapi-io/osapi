@@ -89,7 +89,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(cronPaths...),
 	// Root writes the cron files, through these steps. An entry runs as
 	// each user that it names, root too.

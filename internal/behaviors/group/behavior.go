@@ -19,8 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package group is the group behavior: the groups of the host. It reads them
-// through gohai on every platform, and adds, changes and removes them on the
-// Debian family.
+// through gohai, and adds, changes and removes them, on each Linux family.
 package group
 
 import (
@@ -64,8 +63,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Security),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.RunsIfPresent("id"),
 	// Root adds, changes and removes the groups, through these steps. To
 	// change the groups of the host is root equivalent.
@@ -108,15 +106,13 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 32 characters",
 			GetInput{Name: strings.Repeat("a", 33)}, "max"),
 	behavior.Write("create", Create).AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Add a group").
 		Explain("Adds the group with groupadd, with the ID when one is given, in a "+
 			"privileged step that runs as root. The step refuses a group that gives root "+
-			"to its members, such as sudo or docker, and the ID 0 or the ID of such a "+
+			"to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a "+
 			"group. A group "+
 			"that the host has already does not change and reports changed: false, "+
-			"whatever its ID. It runs on the Debian family only, and elsewhere reports "+
-			"skipped.").
+			"whatever its ID.").
 		Example("Add a group", CreateInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
@@ -151,13 +147,11 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Name: "osapitest", GID: 27}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")),
 	behavior.Write("update", Update).AdminOnly().Key("name").
-		On(behavior.PlatformDebian).
 		Describe("Set the members of a group").
 		Explain("Sets the members with gpasswd -M, in place of the members that the group "+
 			"has, in a privileged step that runs as root. The step refuses a group that "+
 			"gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: "+
-			"false. A group that the host does not have is not found. It runs on the "+
-			"Debian family only, and elsewhere reports skipped.").
+			"false. A group that the host does not have is not found.").
 		Example("Set the members", UpdateInput{Name: "osapitest", Members: []string{"nobody"}},
 			Result{Name: "osapitest", Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
@@ -190,6 +184,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A group that gives root to its members",
 			UpdateInput{Name: "sudo", Members: []string{"alice"}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")).
+		Fails("The group wheel, which gives root on the RHEL family and SUSE",
+			UpdateInput{Name: "wheel", Members: []string{"alice"}}, "refuses",
+			behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
+			behavior.Exists("/etc/group", etcGroup+"wheel:x:10:\n")).
 		Fails("A group with the ID 0",
 			UpdateInput{Name: "toor", Members: []string{"alice"}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"toor:x:0:\n")).
@@ -197,12 +195,10 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Name: "developers", Members: []string{"docker"}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup)),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		On(behavior.PlatformDebian).
 		Describe("Remove a group").
 		Explain("Removes the group with groupdel, in a privileged step that runs as root. "+
 			"The step refuses a group that gives root to its members. A group that the host does not have "+
-			"does not change and reports changed: false. It runs on the Debian family "+
-			"only, and elsewhere reports skipped.").
+			"does not change and reports changed: false.").
 		Example("Remove a group", DeleteInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
@@ -223,6 +219,10 @@ var Behavior = behavior.Register(behavior.Define(
 			DeleteInput{Name: strings.Repeat("a", 33)}, "max").
 		Fails("A group that gives root to its members", DeleteInput{Name: "sudo"}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")).
+		Fails("The group wheel, which gives root on the RHEL family and SUSE",
+			DeleteInput{Name: "wheel"}, "refuses",
+			behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
+			behavior.Exists("/etc/group", etcGroup+"wheel:x:10:\n")).
 		Fails("A group with the ID 0", DeleteInput{Name: "toor"}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"toor:x:0:\n")),
 ))

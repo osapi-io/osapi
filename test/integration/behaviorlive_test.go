@@ -118,6 +118,9 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 			if m.Verb != types.VerbRead || (len(m.PathKeys()) == 0 && !needsInput(m)) {
 				continue
 			}
+			if !s.served(b, m) {
+				continue
+			}
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {

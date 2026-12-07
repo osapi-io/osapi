@@ -69,7 +69,7 @@ func managedStateJSON(
 	return b
 }
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 
 	ctrl        *gomock.Controller
@@ -78,10 +78,10 @@ type DebianPublicTestSuite struct {
 	mockStateKV *providermocks.MockFileState
 	mockExec    *execmocks.MockManager
 	mockEsc     *hostmocks.MockEscalator
-	provider    *sysctl.Debian
+	provider    *sysctl.Linux
 }
 
-func (suite *DebianPublicTestSuite) SetupTest() {
+func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.ctrl = gomock.NewController(suite.T())
 	suite.logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
 	suite.memFs = memfs.New()
@@ -91,7 +91,7 @@ func (suite *DebianPublicTestSuite) SetupTest() {
 
 	_ = suite.memFs.MkdirAll("/etc/sysctl.d", 0o755)
 
-	suite.provider = sysctl.NewDebianProvider(
+	suite.provider = sysctl.NewLinuxProvider(
 		suite.logger,
 		suite.memFs,
 		suite.mockStateKV, "file-state",
@@ -100,14 +100,14 @@ func (suite *DebianPublicTestSuite) SetupTest() {
 	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 
-func (suite *DebianPublicTestSuite) SetupSubTest() {
+func (suite *LinuxPublicTestSuite) SetupSubTest() {
 	suite.SetupTest()
 }
 
-func (suite *DebianPublicTestSuite) TearDownSubTest() {
+func (suite *LinuxPublicTestSuite) TearDownSubTest() {
 }
 
-func (suite *DebianPublicTestSuite) TestWithFiles() {
+func (suite *LinuxPublicTestSuite) TestWithFiles() {
 	tests := []struct {
 		name string
 	}{
@@ -140,7 +140,7 @@ func (suite *DebianPublicTestSuite) TestWithFiles() {
 	}
 }
 
-func (suite *DebianPublicTestSuite) TestWithDir() {
+func (suite *LinuxPublicTestSuite) TestWithDir() {
 	tests := []struct {
 		name     string
 		dir      string
@@ -180,7 +180,7 @@ func (suite *DebianPublicTestSuite) TestWithDir() {
 	}
 }
 
-func (suite *DebianPublicTestSuite) TestCreate() {
+func (suite *LinuxPublicTestSuite) TestCreate() {
 	tests := []struct {
 		name         string
 		entry        sysctl.Entry
@@ -644,7 +644,7 @@ func (suite *DebianPublicTestSuite) TestCreate() {
 	}
 }
 
-func (suite *DebianPublicTestSuite) TestUpdate() {
+func (suite *LinuxPublicTestSuite) TestUpdate() {
 	tests := []struct {
 		name         string
 		entry        sysctl.Entry
@@ -850,7 +850,7 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 
 					return nil
 				})
-				suite.provider = sysctl.NewDebianProvider(
+				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
 					suite.mockStateKV, "file-state",
@@ -888,7 +888,7 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 
 					return nil
 				})
-				suite.provider = sysctl.NewDebianProvider(
+				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
 					suite.mockStateKV, "file-state",
@@ -918,7 +918,7 @@ func (suite *DebianPublicTestSuite) TestUpdate() {
 	}
 }
 
-func (suite *DebianPublicTestSuite) TestDelete() {
+func (suite *LinuxPublicTestSuite) TestDelete() {
 	tests := []struct {
 		name         string
 		key          string
@@ -1140,7 +1140,7 @@ func (suite *DebianPublicTestSuite) TestDelete() {
 
 					return nil
 				})
-				suite.provider = sysctl.NewDebianProvider(
+				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
 					suite.mockStateKV, "file-state",
@@ -1248,10 +1248,10 @@ func (suite *DebianPublicTestSuite) TestDelete() {
 
 // failing is the provider on suite.memFs with every call fn makes on a path
 // failing, so a test reaches the error it cannot set up on a real filesystem.
-func (suite *DebianPublicTestSuite) failing(
+func (suite *LinuxPublicTestSuite) failing(
 	fn avfs.FnVFS,
 	path string,
-) *sysctl.Debian {
+) *sysctl.Linux {
 	vfs := failfs.New(suite.memFs)
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, p *failfs.FailParam) error {
 		if f == fn && p.Path == path {
@@ -1261,7 +1261,7 @@ func (suite *DebianPublicTestSuite) failing(
 		return nil
 	})
 
-	return sysctl.NewDebianProvider(
+	return sysctl.NewLinuxProvider(
 		suite.logger,
 		vfs,
 		suite.mockStateKV, "file-state",
@@ -1271,7 +1271,7 @@ func (suite *DebianPublicTestSuite) failing(
 }
 
 // kernel gives the fake /proc/sys the parameters and values given.
-func (suite *DebianPublicTestSuite) kernel(
+func (suite *LinuxPublicTestSuite) kernel(
 	params map[string]string,
 ) {
 	for path, v := range params {
@@ -1282,7 +1282,7 @@ func (suite *DebianPublicTestSuite) kernel(
 
 // manage records key as managed with value: its file in /etc/sysctl.d and
 // a deployed record in the state store.
-func (suite *DebianPublicTestSuite) manage(
+func (suite *LinuxPublicTestSuite) manage(
 	key string,
 	value string,
 ) {
@@ -1296,7 +1296,7 @@ func (suite *DebianPublicTestSuite) manage(
 		AnyTimes()
 }
 
-func (suite *DebianPublicTestSuite) TestList() {
+func (suite *LinuxPublicTestSuite) TestList() {
 	tests := []struct {
 		name    string
 		setup   func()
@@ -1402,7 +1402,7 @@ func (suite *DebianPublicTestSuite) TestList() {
 	}
 }
 
-func (suite *DebianPublicTestSuite) TestGet() {
+func (suite *LinuxPublicTestSuite) TestGet() {
 	tests := []struct {
 		name    string
 		setup   func()
@@ -1463,8 +1463,8 @@ func (suite *DebianPublicTestSuite) TestGet() {
 	}
 }
 
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

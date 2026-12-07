@@ -25,6 +25,20 @@ The behaviors that ntp calls, and each call that its examples make.
 | ntp create            | servers=\[0.pool.ntp.org, 1.pool.ntp.org]                                    | changed=true                                              |
 | └─ managedfile update | content=&lt;2 lines&gt; path=/etc/chrony/sources.d/osapi-ntp.sources secret… | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources |
 
+## Set a server on SUSE (create)
+
+| CALL                  | SENDS                                                                  | GETS                                           |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| ntp create            | servers=\[0.pool.ntp.org]                                              | changed=true                                   |
+| └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony.d/osapi-ntp… | changed=true path=/etc/chrony.d/osapi-ntp.conf |
+
+## Set a server on the RHEL family (create)
+
+| CALL                  | SENDS                                                                  | GETS                                           |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| ntp create            | servers=\[0.pool.ntp.org]                                              | changed=true                                   |
+| └─ managedfile update | content="server 0.pool.ntp.org iburst\n" path=/etc/chrony.d/osapi-ntp… | changed=true path=/etc/chrony.d/osapi-ntp.conf |
+
 ## The servers that the host has (create)
 
 | CALL                  | SENDS                                                                  | GETS                                                       |
@@ -40,6 +54,22 @@ The behaviors that ntp calls, and each call that its examples make.
 | └─ managedfile get    | path=/etc/chrony/sources.d/osapi-ntp.sources                           | path=/etc/chrony/sources.d/osapi-ntp.sources sha256=31520593e9ed4e5bb… |
 | └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony/source… | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources              |
 
+## Replace the servers on SUSE (update)
+
+| CALL                  | SENDS                                                                  | GETS                                                                   |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
+| └─ managedfile get    | path=/etc/chrony.d/osapi-ntp.conf                                      | path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086… |
+| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                         |
+
+## Replace the servers on the RHEL family (update)
+
+| CALL                  | SENDS                                                                  | GETS                                                                   |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ntp update            | servers=\[time.cloudflare.com]                                         | changed=true                                                           |
+| └─ managedfile get    | path=/etc/chrony.d/osapi-ntp.conf                                      | path=/etc/chrony.d/osapi-ntp.conf sha256=31520593e9ed4e5bb6a44559c086… |
+| └─ managedfile update | content="server time.cloudflare.com iburst\n" path=/etc/chrony.d/osap… | changed=true path=/etc/chrony.d/osapi-ntp.conf                         |
+
 ## The servers that the file has (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                   |
@@ -54,6 +84,20 @@ The behaviors that ntp calls, and each call that its examples make.
 | --------------------- | -------------------------------------------- | --------------------------------------------------------- |
 | ntp delete            |                                              | changed=true                                              |
 | └─ managedfile delete | path=/etc/chrony/sources.d/osapi-ntp.sources | changed=true path=/etc/chrony/sources.d/osapi-ntp.sources |
+
+## Remove the servers on SUSE (delete)
+
+| CALL                  | SENDS                             | GETS                                           |
+| --------------------- | --------------------------------- | ---------------------------------------------- |
+| ntp delete            |                                   | changed=true                                   |
+| └─ managedfile delete | path=/etc/chrony.d/osapi-ntp.conf | changed=true path=/etc/chrony.d/osapi-ntp.conf |
+
+## Remove the servers on the RHEL family (delete)
+
+| CALL                  | SENDS                             | GETS                                           |
+| --------------------- | --------------------------------- | ---------------------------------------------- |
+| ntp delete            |                                   | changed=true                                   |
+| └─ managedfile delete | path=/etc/chrony.d/osapi-ntp.conf | changed=true path=/etc/chrony.d/osapi-ntp.conf |
 
 ## When osapi set no servers (delete)
 

@@ -89,7 +89,7 @@ export const getDeleteNodeNtpUrl = (hostname: string,) => {
 }
 
 /**
- * Removes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources, so chrony uses its other sources. When osapi set no servers, it reports changed: false.
+ * Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.
  * @summary Remove the NTP servers that osapi set
  */
 export const deleteNodeNtp = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeNtpResponse> => {
@@ -225,7 +225,7 @@ export const getPostNodeNtpUrl = (hostname: string,) => {
 }
 
 /**
- * Writes a server line for each server to /etc/chrony/sources.d/osapi-ntp.sources, and reloads the sources with chronyc reload sources. A file that has the same servers does not change, and reports changed: false.
+ * Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. The config of chrony must have the line confdir /etc/chrony.d: the stock config of openSUSE has it, and the stock config of the RHEL family does not. Without it, the write fails and names the line to add. A file that has the same servers does not change, and reports changed: false.
  * @summary Set the NTP servers that chrony uses
  */
 export const postNodeNtp = async (hostname: string,

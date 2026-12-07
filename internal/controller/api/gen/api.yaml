@@ -5044,7 +5044,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.'
       operationId: PostNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5118,7 +5118,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/group/{name}:
     delete:
-      description: 'Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false.'
       operationId: DeleteNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5242,7 +5242,7 @@ paths:
             name: developers
       x-osapi-method: get
     put:
-      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.'
       operationId: PutNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5373,7 +5373,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     put:
-      description: 'Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped. In a container the runtime owns the hostname, so there it also reports skipped.'
+      description: 'Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. In a container the runtime owns the hostname, so there it reports skipped.'
       operationId: PutNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6558,7 +6558,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/ntp:
     delete:
-      description: 'Removes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources, so chrony uses its other sources. When osapi set no servers, it reports changed: false.'
+      description: 'Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.'
       operationId: DeleteNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6678,7 +6678,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     post:
-      description: 'Writes a server line for each server to /etc/chrony/sources.d/osapi-ntp.sources, and reloads the sources with chronyc reload sources. A file that has the same servers does not change, and reports changed: false.'
+      description: 'Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. The config of chrony must have the line confdir /etc/chrony.d: the stock config of openSUSE has it, and the stock config of the RHEL family does not. Without it, the write fails and names the line to add. A file that has the same servers does not change, and reports changed: false.'
       operationId: PostNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6745,7 +6745,7 @@ paths:
             servers:
               - 0.pool.ntp.org
               - 1.pool.ntp.org
-        - doc: The servers that the host has
+        - doc: Set a server on SUSE
           input:
             hostname: web-01
             servers:
@@ -9232,7 +9232,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     put:
-      description: 'Sets the timezone with timedatectl set-timezone. A host that already has the timezone, as gohai reads it, does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the timezone with timedatectl set-timezone. A host that already has the timezone, as gohai reads it, does not change and reports changed: false.'
       operationId: PutNodeTimezone
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9425,7 +9425,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Adds the user with useradd, with its home directory, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo, wheel or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays.'
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9509,7 +9509,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/user/{name}:
     delete:
-      description: 'Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false.'
       operationId: DeleteNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9633,7 +9633,7 @@ paths:
             name: alice
       x-osapi-method: get
     put:
-      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user whose ID is 0, a group that gives root to its members and a home outside /home. The same values report changed: false. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user whose ID is 0, a group that gives root to its members and a home outside /home. The same values report changed: false. A user that the host does not have is not found.'
       operationId: PutNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9716,7 +9716,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/user/{name}/password:
     put:
-      description: 'Sets the password with chpasswd -e, from its hash on standard input, in the privileged step password of the user behavior, which runs as root. The step refuses the user root and each user whose ID is 0. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Sets the password with chpasswd -e, from its hash on standard input, in the privileged step password of the user behavior, which runs as root. The step refuses the user root and each user whose ID is 0. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found.'
       operationId: PutNodeUserPassword
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9786,7 +9786,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/user/{name}/sshkey:
     delete:
-      description: 'Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it. It runs on the Debian family only, and elsewhere reports skipped.'
+      description: 'Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it.'
       operationId: DeleteNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9865,7 +9865,7 @@ paths:
             name: nobody
       x-osapi-method: delete
     get:
-      description: Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. On the Debian family, root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. Elsewhere, and for each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.
+      description: Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. Root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. For each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.
       operationId: GetNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9927,7 +9927,7 @@ paths:
             name: osapitest
       x-osapi-method: list
     post:
-      description: Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found. It runs on the Debian family only, and elsewhere reports skipped.
+      description: Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found.
       operationId: PostNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'

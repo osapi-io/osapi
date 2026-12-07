@@ -259,6 +259,9 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 			if m.Verb != types.VerbWrite || m.Disruptive {
 				continue
 			}
+			if !s.served(b, m) {
+				continue
+			}
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
@@ -504,6 +507,43 @@ func (s *BehaviorSmokeSuite) platform() behavior.PlatformName {
 	s.FailNow("no agent matches the target " + target)
 
 	return ""
+}
+
+// served reports whether m of b runs on the target. osapi runs each
+// behavior on each Linux family (osapi-io/osapi#2000), so a method that does
+// not run there fails the run, unless it gives the reason with Limited. A
+// method that runs there fails when none of its examples runs there,
+// because then nothing tests it on the target.
+func (s *BehaviorSmokeSuite) served(
+	b *behavior.Behavior,
+	m *behavior.Method,
+) bool {
+	platform := s.platform()
+	if !b.RunsOnHost(m, platform) {
+		s.Run(b.Name+" "+m.Name+" on "+string(platform), func() {
+			if m.LimitReason == "" {
+				s.Failf("it does not run on the target", "%s %s gives no reason: "+
+					"give it a provider for %s, or a reason with Limited", b.Name, m.Name, platform)
+
+				return
+			}
+			s.T().Skip("limited: " + m.LimitReason)
+		})
+
+		return false
+	}
+	for _, ex := range m.Examples {
+		if runsOn(ex, platform) {
+			return true
+		}
+	}
+	s.Run(b.Name+" "+m.Name+" on "+string(platform), func() {
+		s.Failf("no example runs on the target", "%s %s runs on %s, and none of its "+
+			"examples does: add one with no OnPlatform, or one for %s", b.Name, m.Name,
+			platform, platform)
+	})
+
+	return false
 }
 
 // runsOn reports whether ex runs on a host of platform: an example of no

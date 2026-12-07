@@ -43,9 +43,11 @@ type Provider interface {
 	Delete(ctx context.Context) (bool, error)
 }
 
-// newDebian is the provider on Debian and its family. It writes through the
-// managedfile building block.
-func newDebian(
+// newLinux is the provider of each Linux family. It writes through the
+// managedfile building block, to the file of the host's family: the
+// Debian family reads a directory of sources, and SUSE and the RHEL family
+// read a confdir when their config has the directive.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
 	// A container's clock is its host's, so a container has nothing to set.
@@ -60,6 +62,16 @@ func newDebian(
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}
+	p := &linux{logger: h.Logger, exec: h.Exec, files: files, fs: h.FS}
+	switch h.Platform {
+	case behavior.PlatformDebian:
+		p.file = debSourcesFile
+		p.apply = []string{"chronyc", "reload", "sources"}
+	default:
+		p.file = confFile
+		p.apply = []string{"systemctl", "restart", "chronyd"}
+		p.check = true
+	}
 
-	return &debian{logger: h.Logger, exec: h.Exec, files: files}, nil
+	return p, nil
 }

@@ -4,14 +4,14 @@ List the authorized SSH keys of a user.
 
 Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256
 fingerprint, the comment and the options of each key, with the value of a
-command= or an environment= option removed. On the Debian family, root reads the
-file of a user whose home is in /home, such as /home/osapitest, in the
-privileged step keys, which gives only the public keys, so a file that only the
-user can read has its keys here. The step refuses root and each user with uid 0.
-Elsewhere, and for each other user, the agent reads the file through gohai, not
-as root, so a file that only the user can read has no keys there, and each key
-it reads carries a warning that says so. A user with no file has no keys. A user
-that the host does not have is not found.
+command= or an environment= option removed. Root reads the file of a user whose
+home is in /home, such as /home/osapitest, in the privileged step keys, which
+gives only the public keys, so a file that only the user can read has its keys
+here. The step refuses root and each user with uid 0. For each other user, the
+agent reads the file through gohai, not as root, so a file that only the user
+can read has no keys there, and each key it reads carries a warning that says
+so. A user with no file has no keys. A user that the host does not have is not
+found.
 
 ```bash
 osapi client node user sshkey list [flags]
@@ -23,7 +23,7 @@ osapi client node user sshkey list [flags]
 # A user with keys
 osapi client node user sshkey list --target web-01 --name osapitest
 
-# A user with keys, read as the agent
+# A user outside /home with keys, read as the agent
 osapi client node user sshkey list --target web-01 --name osapitest
 
 # A user with no keys
@@ -89,7 +89,7 @@ With `--json`, the API's response:
 }
 ```
 
-A user with keys, read as the agent, on one host:
+A user outside /home with keys, read as the agent, on one host:
 
 ```ansi
 $ osapi client node user sshkey list --target web-01 --name osapitest

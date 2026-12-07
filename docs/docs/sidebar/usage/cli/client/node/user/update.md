@@ -7,8 +7,7 @@ its shell, its home, which usermod moves the files to, its groups, which replace
 the groups it has, and whether it is locked. A privileged step runs usermod as
 root, and refuses the user root, each user whose ID is 0, a group that gives
 root to its members and a home outside /home. The same values report changed:
-false. A user that the host does not have is not found. It runs on the Debian
-family only, and elsewhere reports skipped.
+false. A user that the host does not have is not found.
 
 ```bash
 osapi client node user update [flags]

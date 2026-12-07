@@ -20,9 +20,9 @@
 
 package ntp
 
-// The parsers and the builder, for the tests of debian.go.
+// The parsers and the builder, for the tests of linux.go.
 var (
 	ParseTracking = parseTracking
 	ParseSources  = parseSources
-	NewDebian     = newDebian
+	NewLinux      = newLinux
 )

@@ -31,7 +31,7 @@ var examples = []struct {
 }{
 	{"get", "A host synchronized to time.cloudflare.com", runGet},
 	{"create", "Set two servers", runCreate},
-	{"create-2", "The servers that the host has", runCreate2},
+	{"create-2", "Set a server on SUSE", runCreate2},
 	{"update", "Replace the servers", runUpdate},
 	{"update-2", "The servers that the file has", runUpdate2},
 	{"delete", "Remove the servers", runDelete},
@@ -65,7 +65,7 @@ func runCreate(
 	return show(resp.Data)
 }
 
-// runCreate2 runs the example create-2: the servers that the host has.
+// runCreate2 runs the example create-2: set a server on SUSE.
 func runCreate2(
 	ctx context.Context,
 	c *client.Client,

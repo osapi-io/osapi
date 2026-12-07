@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package password is the password behavior: the password of a user, under
-// the user. It sets the password on the Debian family. The controller
+// the user. It sets the password on each Linux family. The controller
 // hashes the password, so the job data and NATS have only its hash.
 package password
 
@@ -76,7 +76,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Of(user.Behavior),
 	behavior.Requires(user.Behavior),
 	behavior.UsesSteps(user.Behavior, "password"),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Write("update", Update).
 		ReadsNothing("no read shows a password or its hash: the host keeps them, and osapi never reads them back").
 		AdminOnly().
@@ -88,8 +88,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"step refuses the user root and each user whose ID is 0. "+
 			"The controller hashes the password, so the job and NATS have only the "+
 			"hash. Each call makes a new hash, so it always reports changed: true. A "+
-			"user that the host does not have is not found. It runs on the Debian "+
-			"family only, and elsewhere reports skipped.").
+			"user that the host does not have is not found.").
 		Example("Set a password",
 			UpdateInput{
 				Name:         "osapitest",

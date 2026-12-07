@@ -91,6 +91,8 @@ var Behavior = behavior.Register(behavior.Define(
 	// The agent reads them through this step: netplan keeps them 0600.
 	readStep(),
 	behavior.Write("update", Update).
+		Limited("The network writes use netplan, which only the Debian family has. "+
+			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
 		Describe("Write a netplan file, validate it and apply it").
 		Explain("Writes the file with mode 0600, validates the whole config with netplan "+
 			"generate, and applies it with netplan apply. When netplan generate refuses "+
@@ -111,6 +113,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is not YAML", UpdateInput{Path: Dir + "/osapi-dns.conf", Content: dnsYAML},
 			"not one of osapi's netplan files"),
 	behavior.Write("delete", Delete).
+		Limited("The network writes use netplan, which only the Debian family has. "+
+			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
 		Describe("Remove a netplan file and apply what is left").
 		Example("A file osapi wrote", DeleteInput{Path: dnsFile},
 			Result{Path: dnsFile, Changed: true},
@@ -124,6 +128,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that leaves the directory", DeleteInput{Path: Dir + "/osapi-../../shadow.yaml"},
 			"not one of osapi's netplan files"),
 	behavior.Read("get", Get).Key("name").
+		Limited("The network writes use netplan, which only the Debian family has. "+
+			"osapi-io/osapi#2002 adds NetworkManager for the other families.").
 		NotAFact("the definition that netplan has of an interface is the configuration of netplan, not a fact of the host").
 		Describe("Get what netplan status reports for an interface").
 		Explain("Reads netplan status: the interface's type, its section and the ID of the "+

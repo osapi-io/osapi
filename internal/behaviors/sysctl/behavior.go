@@ -52,7 +52,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Node,
 	behavior.Config(defaults),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// Root writes the conf files and sets the parameters, through these
 	// steps. To set a kernel parameter is root equivalent.
 	behavior.Options(steps()...),

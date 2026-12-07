@@ -80,10 +80,6 @@ var (
 // agent's own.
 var agentUnit = behavior.Exists("/etc/systemd/system/osapi-agent.service", unitText)
 
-// debianOnly is the host of an example that writes: only the Debian writer
-// deploys a service.
-var debianOnly = behavior.OnPlatform(behavior.PlatformDebian)
-
 // actionReadBack is what a read of the service answers on the live host
 // after each action: start and restart leave it running, stop leaves it not
 // running, enable and disable set whether it starts at boot.
@@ -124,8 +120,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(unitPaths...),
 	// Root writes the unit, through these steps. A service runs as root.
 	behavior.Options(managedfile.Steps(true, unitPaths...)...),
@@ -133,11 +128,9 @@ var Behavior = behavior.Register(behavior.Define(
 	// Each call acts on a service that osapi deployed only: a unit named
 	// osapi-<name>.service. A service runs as root, so each call is root
 	// equivalent.
-	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "daemon-reload").
-		RootEquivalent(),
-	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "disable", "--now",
-		unitArg).RootEquivalent(),
-	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl",
+	behavior.Root("systemctl", "daemon-reload").RootEquivalent(),
+	behavior.Root("systemctl", "disable", "--now", unitArg).RootEquivalent(),
+	behavior.Root("systemctl",
 		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
 		RootEquivalent(),
 	behavior.Read("list", List).
@@ -148,8 +141,6 @@ var Behavior = behavior.Register(behavior.Define(
 			"name, and is managed.").
 		Example("A service that osapi deployed reads by its name", ListInput{},
 			[]Entry{ssh, appEntry},
-			// Only the Debian writer deploys a service.
-			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
 			booted,
 			behavior.Prints(units, sshUnit+appDead),
@@ -181,8 +172,6 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A service that osapi deployed, by the name it was deployed with",
 			GetInput{Name: "app"}, appEntry,
-			// Only the Debian writer deploys a service.
-			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
 			booted,
 			behavior.Prints(units, appDead),
@@ -190,8 +179,6 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A service that osapi deployed, by its unit's name",
 			GetInput{Name: "osapi-app"}, appEntry,
-			// Only the Debian writer deploys a service.
-			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
 			booted,
 			behavior.Prints(units, appDead),
@@ -200,7 +187,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A service that systemd has not loaded", GetInput{Name: "nosuch"}, "not found").
 		Fails("A name with a space", GetInput{Name: "a b"}, "Name"),
 	behavior.Write("create", Create).AdminOnly().
-		On(behavior.PlatformDebian).
 		Describe("Deploy a service").
 		Explain("Gets the object from the object store, or takes the content of the "+
 			"input, and writes it as the unit file "+
@@ -213,7 +199,6 @@ var Behavior = behavior.Register(behavior.Define(
 			"start and enable are their own actions.").
 		Example("Deploy a unit file", CreateInput{Name: "app", Object: "app.service"},
 			Result{Name: "app", Changed: true},
-			debianOnly,
 			behavior.Stored("app.service", unitText, types.ContentRaw),
 			behavior.Wrote(appPath, unitText),
 			behavior.Ran("systemctl", "daemon-reload"),
@@ -221,7 +206,6 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A unit file that has the content", CreateInput{Name: "app", Object: "app.service"},
 			Result{Name: "app"},
-			debianOnly,
 			behavior.Stored("app.service", unitText, types.ContentRaw),
 			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
 			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
@@ -229,7 +213,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Deploy a unit file from content, with no object",
 			CreateInput{Name: "app", Content: unitText},
 			Result{Name: "app", Changed: true},
-			debianOnly,
 			behavior.Wrote(appPath, unitText),
 			behavior.Ran("systemctl", "daemon-reload"),
 			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
@@ -251,7 +234,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is an option", CreateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
 	behavior.Write("update", Update).AdminOnly().Key("name").
-		On(behavior.PlatformDebian).
 		Describe("Deploy a new unit file for a service").
 		Explain("Writes the object, or the content of the input, as the unit file of a "+
 			"service that osapi deployed, "+
@@ -259,7 +241,6 @@ var Behavior = behavior.Register(behavior.Define(
 			"deploy is not found.").
 		Example("A new unit file", UpdateInput{Name: "app", Object: "app-v2.service"},
 			Result{Name: "app", Changed: true},
-			debianOnly,
 			stored,
 			deployed,
 			behavior.Stored("app-v2.service", unitText+"Restart=always\n", types.ContentRaw),
@@ -270,7 +251,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A new unit file from content, with no object",
 			UpdateInput{Name: "app", Content: unitText + "Restart=always\n"},
 			Result{Name: "app", Changed: true},
-			debianOnly,
 			stored,
 			deployed,
 			behavior.Wrote(appPath, unitText+"Restart=always\n"),
@@ -293,13 +273,11 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is an option", UpdateInput{Name: "--now", Object: "app.service"},
 			"not a valid service name"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		On(behavior.PlatformDebian).
 		Describe("Remove a service that osapi deployed").
 		Explain("Stops and disables the service, removes its unit file and reloads "+
 			"systemd. A service with no unit file does not change.").
 		Example("Remove a service", DeleteInput{Name: "app"},
 			Result{Name: "app", Changed: true},
-			debianOnly,
 			behavior.Stored("app.service", unitText, types.ContentRaw),
 			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
 			behavior.Removed(appPath),
@@ -313,7 +291,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A unit file that osapi did not deploy", DeleteInput{Name: "agent"},
 			Result{Name: "agent"},
-			debianOnly, agentUnit,
+			agentUnit,
 			behavior.ReadsNone(GetInput{Name: "agent"}, Entry{Name: "agent", Managed: true}, "name", "managed"),
 		).
 		Fails("A name with a space", DeleteInput{Name: "a b"}, "Name").
@@ -394,7 +372,6 @@ var Behavior = behavior.Register(behavior.Define(
 	).
 		Example("A unit with no [Install] section", EnableInput{Name: "static"},
 			Result{Name: "static"},
-			debianOnly,
 			behavior.Stored("static.service", staticText, types.ContentRaw),
 			behavior.After(CreateInput{Name: "static", Object: "static.service"}),
 			booted,
@@ -445,7 +422,7 @@ func action[In any](
 	ran := "systemctl " + name + " osapi-app.service"
 	// A live host starts each example from a unit that create deployed: dead
 	// and disabled. stop and disable need it running or enabled first.
-	host := []behavior.HostOption{debianOnly, stored, deployed}
+	host := []behavior.HostOption{stored, deployed}
 	switch name {
 	case "stop":
 		host = append(host, behavior.After(StartInput{Name: "app"}))
@@ -462,7 +439,6 @@ func action[In any](
 	)
 	host = append(host, actionReadBack[name])
 	m := behavior.Action(name, fn).AdminOnly().Key("name").
-		On(behavior.PlatformDebian).
 		Describe(describe).
 		Explain(explain+" A service that osapi did not deploy is not found.").
 		Example(strings.ToUpper(name[:1])+name[1:]+" the service", in,

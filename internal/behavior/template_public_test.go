@@ -304,7 +304,7 @@ func (s *TemplatePublicTestSuite) TestTemplateRule() {
 				"files",
 				"Files",
 				behavior.Node,
-				onDebian,
+				onLinux,
 				behavior.API,
 				behavior.Area("config"),
 				behavior.CLI,

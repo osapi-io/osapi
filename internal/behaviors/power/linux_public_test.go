@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package ntp_test
+package power_test
 
 import (
 	"testing"
@@ -27,68 +27,44 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/ntp"
+	"github.com/osapi-io/osapi/internal/behaviors/power"
 )
 
-type DebianPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *DebianPublicTestSuite) TestParseTracking() {
+func (s *LinuxPublicTestSuite) TestNewLinux() {
 	tests := []struct {
-		name   string
-		output string
-		want   ntp.Status
+		name      string
+		container bool
+		wantErr   error
 	}{
+		{name: "when the agent runs on a host, a provider"},
 		{
-			name: "when a line has no colon or its fields are short, it is skipped",
-			output: "no colon here\n" +
-				"System time     : 0.1\n" +
-				"Reference ID    : 7F7F0101\n" +
-				"Stratum         : not a number\n",
-			want: ntp.Status{},
+			name:      "when the agent runs in a container, unsupported",
+			container: true,
+			wantErr:   behavior.ErrUnsupported,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, ntp.ParseTracking(tc.output))
+			p, err := power.NewLinux(host.Host{Container: tc.container})
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+				s.Nil(p)
+
+				return
+			}
+			s.NoError(err)
+			s.NotNil(p)
 		})
 	}
 }
 
-func (s *DebianPublicTestSuite) TestParseSources() {
-	tests := []struct {
-		name   string
-		output string
-		want   []string
-	}{
-		{
-			name:   "when a line has fewer than three fields or no name, it is skipped",
-			output: "^,*\n\n^,*, ,3\n^,*,time.cloudflare.com,3\n",
-			want:   []string{"time.cloudflare.com"},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, ntp.ParseSources(tc.output))
-		})
-	}
-}
-
-func (s *DebianPublicTestSuite) TestNewDebian() {
-	// Without the managedfile provider that the agent builds first, the
-	// methods report skipped.
-	_, err := ntp.NewDebian(host.Host{})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-	// A container's clock is its host's, so it has nothing to set.
-	_, err = ntp.NewDebian(host.Host{Container: true})
-	s.ErrorIs(err, behavior.ErrUnsupported)
-}
-
-func TestDebianPublicTestSuite(
+func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(LinuxPublicTestSuite))
 }

@@ -76,8 +76,13 @@ func readBare(
 	return entry{}, nil
 }
 
-// onDebian gives a fixture behavior the provider every rule needs.
+// onDebian gives a fixture behavior a provider on the Debian family only.
 var onDebian = behavior.Platform("debian", func(host.Host) (fakeProvider, error) {
+	return fakeProvider{}, nil
+})
+
+// onLinux gives a fixture behavior the provider every rule needs.
+var onLinux = behavior.Platform(behavior.PlatformLinux, func(host.Host) (fakeProvider, error) {
 	return fakeProvider{}, nil
 })
 
