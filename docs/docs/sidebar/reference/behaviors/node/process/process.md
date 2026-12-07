@@ -33,11 +33,11 @@ The processes of the host. `osapi dsl behavior get --name process` and
 
 ### Methods (3)
 
-| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION    | ADMIN ONLY | DESCRIPTION                    |
-| ------------------------ | ----- | ---- | ------------------------------------------------------------- | ------------- | ---------- | ------------------------------ |
-| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/process                        | process:read  | no         | List the processes of the host |
-| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;        | process:read  | no         | Get one process                |
-| [signal](#method-signal) | write | POST | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal | process:write | yes        | Send a signal to a process     |
+| NAME                     | VERB  | HTTP | ROUTE                                                         | PERMISSION      | ADMIN ONLY | DESCRIPTION                    |
+| ------------------------ | ----- | ---- | ------------------------------------------------------------- | --------------- | ---------- | ------------------------------ |
+| [list](#method-list)     | read  | GET  | /api/node/&#123;hostname&#125;/process                        | process:read    | no         | List the processes of the host |
+| [get](#method-get)       | read  | GET  | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;        | process:read    | no         | Get one process                |
+| [signal](#method-signal) | write | POST | /api/node/&#123;hostname&#125;/process/&#123;pid&#125;/signal | process:execute | yes        | Send a signal to a process     |
 
 ### Types (3)
 

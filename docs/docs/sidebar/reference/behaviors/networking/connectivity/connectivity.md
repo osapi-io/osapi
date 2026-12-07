@@ -34,9 +34,9 @@ show the same.
 
 ### Methods (1)
 
-| NAME                 | VERB  | HTTP | ROUTE                                            | PERMISSION         | ADMIN ONLY | DESCRIPTION                   |
-| -------------------- | ----- | ---- | ------------------------------------------------ | ------------------ | ---------- | ----------------------------- |
-| [ping](#method-ping) | write | POST | /api/node/&#123;hostname&#125;/connectivity/ping | connectivity:write | no         | Ping an address from the host |
+| NAME                 | VERB  | HTTP | ROUTE                                            | PERMISSION           | ADMIN ONLY | DESCRIPTION                   |
+| -------------------- | ----- | ---- | ------------------------------------------------ | -------------------- | ---------- | ----------------------------- |
+| [ping](#method-ping) | write | POST | /api/node/&#123;hostname&#125;/connectivity/ping | connectivity:execute | no         | Ping an address from the host |
 
 ### Types (1)
 
