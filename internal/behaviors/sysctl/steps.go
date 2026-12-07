@@ -54,6 +54,11 @@ const stepKey = `[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}`
 // root. It holds no slash, so a value cannot name a path.
 const stepValue = `[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}`
 
+// BeforePrefix starts the line of a conf file that keeps the value of the
+// kernel from before osapi first set the key. sysctl reads the line as a
+// comment.
+const BeforePrefix = "# Before: "
+
 // confKey and confValue are stepKey and stepValue, for the check of a conf
 // file.
 var (
@@ -125,13 +130,36 @@ func checkRefused(
 	return nil
 }
 
+// parseBefore is the value of the "# Before:" line of a conf file of osapi,
+// with its fields joined by one space. A file with no such line gives "".
+func parseBefore(
+	conf []byte,
+) string {
+	for _, line := range strings.Split(string(conf), "\n") {
+		if v, ok := strings.CutPrefix(line, BeforePrefix); ok {
+			return strings.Join(strings.Fields(v), " ")
+		}
+	}
+
+	return ""
+}
+
 // checkConf checks, as root, the parameter of a conf file that the write
 // step writes: one key = value line, with the key and the value that the
-// apply step allows, and a key that the steps do not refuse.
+// apply step allows, and a key that the steps do not refuse. A "# Before:"
+// line with a value that the apply step allows can come first.
 func checkConf(
 	in managedfile.WriteInput,
 ) error {
 	line := strings.TrimSuffix(string(in.Content), "\n")
+	if first, rest, ok := strings.Cut(line, "\n"); ok {
+		before, isBefore := strings.CutPrefix(first, BeforePrefix)
+		if !isBefore || !confValue.MatchString(before) {
+			return errors.New("a conf file of sysctl is one key = value line, " +
+				"after one # Before: line")
+		}
+		line = rest
+	}
 	key, value, ok := strings.Cut(line, " = ")
 	if !ok || strings.Contains(line, "\n") {
 		return errors.New("a conf file of sysctl is one key = value line")
