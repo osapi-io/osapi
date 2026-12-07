@@ -21,36 +21,17 @@
 package client_test
 
 import (
-	"fmt"
+	"errors"
 	"log/slog"
 	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/client/mocks"
 )
-
-type failingRoundTripper struct{}
-
-func (f *failingRoundTripper) RoundTrip(
-	_ *http.Request,
-) (*http.Response, error) {
-	return nil, fmt.Errorf("transport error")
-}
-
-// recordingRoundTripper keeps the request that it was sent.
-type recordingRoundTripper struct {
-	got *http.Request
-}
-
-func (r *recordingRoundTripper) RoundTrip(
-	req *http.Request,
-) (*http.Response, error) {
-	r.got = req
-
-	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: req}, nil
-}
 
 type TransportPublicTestSuite struct {
 	suite.Suite
@@ -73,11 +54,9 @@ func (s *TransportPublicTestSuite) TestRoundTripError() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			transport := client.ExportNewAuthTransport(
-				&failingRoundTripper{},
-				"Bearer test-token",
-				slog.Default(),
-			)
+			base := mocks.NewMockRoundTripper(gomock.NewController(s.T()))
+			base.EXPECT().RoundTrip(gomock.Any()).Return(nil, errors.New("transport error"))
+			transport := client.ExportNewAuthTransport(base, "Bearer test-token", slog.Default())
 
 			req, err := http.NewRequest(http.MethodGet, "http://example.com/test", nil)
 			s.Require().NoError(err)
@@ -107,7 +86,19 @@ func (s *TransportPublicTestSuite) TestRoundTripLeavesTheRequest() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			base := &recordingRoundTripper{}
+			var got *http.Request
+			base := mocks.NewMockRoundTripper(gomock.NewController(s.T()))
+			base.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(
+				func(req *http.Request) (*http.Response, error) {
+					got = req
+
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				},
+			)
 			transport := client.ExportNewAuthTransport(base, "Bearer test-token", slog.Default())
 
 			req, err := http.NewRequest(http.MethodGet, "http://example.com/test", nil)
@@ -117,7 +108,7 @@ func (s *TransportPublicTestSuite) TestRoundTripLeavesTheRequest() {
 			s.Require().NoError(err)
 			_ = resp.Body.Close()
 
-			tt.validateFunc(req, base.got)
+			tt.validateFunc(req, got)
 		})
 	}
 }
