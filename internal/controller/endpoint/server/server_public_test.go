@@ -382,6 +382,8 @@ func (fakeVault) Put(context.Context, string, []byte) (vault.Meta, error) {
 
 func (fakeVault) Delete(context.Context, string) error { return nil }
 
+func (fakeVault) Meta(context.Context, string) (vault.Meta, error) { return vault.Meta{}, nil }
+
 func (fakeVault) List(context.Context) ([]vault.Meta, error) { return nil, nil }
 
 // fakeVaults are vaults by name, each with its spec.

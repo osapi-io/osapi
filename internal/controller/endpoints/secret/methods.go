@@ -29,8 +29,13 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 )
 
+// probeKey is the key that VaultList reads to see that a vault answers.
+// A key that is not there answers too.
+const probeKey = "osapi-probe"
+
 // VaultList is each vault of the controller, with its type, its targets
-// and whether it answers a list of its keys.
+// and whether it answers: one read of the metadata of a key, not a list
+// of the vault.
 func VaultList(
 	ctx context.Context,
 	d Deps,
@@ -41,7 +46,7 @@ func VaultList(
 		for _, name := range d.Vaults.Names() {
 			spec, _ := d.Vaults.Spec(name)
 			v, _ := d.Vaults.Get(name)
-			_, err := v.List(ctx)
+			_, err := v.Meta(ctx, probeKey)
 			targets := spec.Targets
 			if targets == nil {
 				targets = []string{}
@@ -50,7 +55,7 @@ func VaultList(
 				Name:    name,
 				Type:    spec.Type,
 				Targets: targets,
-				Answers: err == nil,
+				Answers: err == nil || errors.Is(err, vault.ErrNotFound),
 			})
 		}
 	}
@@ -124,7 +129,7 @@ func Reveal(
 // Create writes the value as version 1 of a new key, and records the
 // subject of the token as who wrote it. A key that exists is ErrExists,
 // whatever its value: update changes it. Create checks only that the key
-// exists, from the list of the vault, and never reads a value. The answer
+// exists, from its metadata, and never reads a value. The answer
 // is the metadata.
 func Create(
 	ctx context.Context,
@@ -218,25 +223,24 @@ func open(
 		"no vault named %s: controller.secrets.vaults names each vault", name)
 }
 
-// find is the metadata of key from the list of the vault, so that Get
-// never reads a value. A key that is not there is ErrNoKey.
+// find is the metadata of key, from one read of its record, so that Get
+// never reads a value or the other keys. A key that is not there is
+// ErrNoKey.
 func find(
 	ctx context.Context,
 	v vault.Vault,
 	vaultName string,
 	key string,
 ) (vault.Meta, error) {
-	metas, err := v.List(ctx)
-	if err != nil {
-		return vault.Meta{}, endpoint.Internal("failed to list the keys of the vault", err)
+	m, err := v.Meta(ctx, key)
+	if errors.Is(err, vault.ErrNotFound) {
+		return vault.Meta{}, endpoint.Errorf(ErrNoKey, "vault %s has no key %s", vaultName, key)
 	}
-	for _, m := range metas {
-		if m.Key == key {
-			return m, nil
-		}
+	if err != nil {
+		return vault.Meta{}, endpoint.Internal("failed to read the key", err)
 	}
 
-	return vault.Meta{}, endpoint.Errorf(ErrNoKey, "vault %s has no key %s", vaultName, key)
+	return m, nil
 }
 
 // info is the metadata of a key, as the API gives it.

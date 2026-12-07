@@ -253,7 +253,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field     | Type       | Description                                                 |
 | --------- | ---------- | ----------------------------------------------------------- |
-| `Answers` | `bool`     | Whether the vault answered a list of its keys.              |
+| `Answers` | `bool`     | Whether the vault answered a read of the metadata of a key. |
 | `Name`    | `string`   | The name of the vault, as a reference gives it.             |
 | `Targets` | `[]string` | The targets that its secrets can go to. Empty is each host. |
 | `Type`    | `string`   | The type of the vault, such as nats.                        |
