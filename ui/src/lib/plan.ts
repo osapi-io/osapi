@@ -8,6 +8,8 @@ import { secretScheme } from "@/lib/secret-ref";
 import type { AgentInfo, Permission } from "@/sdk/gen/schemas";
 import { MethodKind, methodInput, methodReady } from "@/lib/catalog";
 import type { StepDef } from "@/lib/catalog-index";
+import { hostOutcomes } from "@/lib/outcome";
+import { resultsOf } from "@/lib/result-format";
 
 /** What the last run of a step did. */
 export type StepOutcome = "running" | "done" | "error";
@@ -66,6 +68,43 @@ export function stepRunnable(def: StepDef, step: PlanStep): boolean {
 export function stepStatus(def: StepDef, step: PlanStep): StepStatus {
   if (step.outcome) return step.outcome;
   return stepRunnable(def, step) ? "ready" : "pending";
+}
+
+/**
+ * runSummary is the line under the plan: the number of steps before a run,
+ * and after a run what each host of each step did, counted as the CLI's
+ * summary counts them: "1 ran: 1 host: 1 failed". A step that ran is not ok
+ * because it ran: a host of it can fail. A step whose call failed, such as
+ * a refusal of the controller, failed to run. order is the order of the
+ * outcomes, from the catalog.
+ */
+export function runSummary(
+  steps: readonly PlanStep[],
+  order: readonly string[],
+): string {
+  const ran = steps.filter(
+    (s) => s.outcome === "done" || s.outcome === "error",
+  );
+  if (ran.length === 0) {
+    return `${steps.length} ${steps.length === 1 ? "step" : "steps"}`;
+  }
+  const hosts = ran.flatMap((s) =>
+    s.outcome === "done" ? hostOutcomes(resultsOf(s.result)) : [],
+  );
+  const counts = order
+    .map((o) => [o, hosts.filter((h) => h === o).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([o, n]) => `${n} ${o}`);
+  const failed = ran.filter((s) => s.outcome === "error").length;
+  const parts = [
+    ...(hosts.length > 0
+      ? [
+          `${hosts.length} ${hosts.length === 1 ? "host" : "hosts"}: ${counts.join(", ")}`,
+        ]
+      : []),
+    ...(failed > 0 ? [`${failed} failed to run`] : []),
+  ];
+  return `${ran.length} ran${parts.length > 0 ? `: ${parts.join("; ")}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------

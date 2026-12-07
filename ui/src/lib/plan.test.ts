@@ -11,6 +11,7 @@ import {
   planSecret,
   planYAML,
   preflight,
+  runSummary,
   runsOnHost,
   stepStatus,
   targetHosts,
@@ -271,5 +272,61 @@ describe("planYAML", () => {
 
   test("an empty plan has no steps", () => {
     expect(planYAML([], catalogIndex.step)).toBe("name: new-plan\nsteps: []\n");
+  });
+});
+
+describe("the summary of a run", () => {
+  const order = ["ok", "changed", "skipped", "timeout", "failed"];
+  const step = (extra: Partial<PlanStep>): PlanStep => ({
+    id: "s-1",
+    run: "dns.update",
+    target: "_all",
+    with: {},
+    ...extra,
+  });
+
+  test("before a run it counts the steps", () => {
+    expect(runSummary([step({}), step({ id: "s-2" })], order)).toBe("2 steps");
+    expect(runSummary([step({})], order)).toBe("1 step");
+  });
+
+  test("a step whose one host failed counts the host as failed, not ok", () => {
+    const failed = step({
+      outcome: "done",
+      result: {
+        results: [{ hostname: "web-01", status: "failed", error: "no" }],
+      },
+    });
+    expect(runSummary([failed], order)).toBe("1 ran: 1 host: 1 failed");
+  });
+
+  test("it counts each host of each step by its outcome", () => {
+    const steps = [
+      step({
+        outcome: "done",
+        result: {
+          results: [
+            { hostname: "web-01", status: "ok", changed: true },
+            { hostname: "web-02", status: "skipped", error: "not here" },
+          ],
+        },
+      }),
+      step({
+        id: "s-2",
+        outcome: "done",
+        result: { results: [{ hostname: "web-01", status: "ok" }] },
+      }),
+    ];
+    expect(runSummary(steps, order)).toBe(
+      "2 ran: 3 hosts: 1 ok, 1 changed, 1 skipped",
+    );
+  });
+
+  test("a step whose call failed failed to run", () => {
+    const steps = [
+      step({ outcome: "error", error: "403" }),
+      step({ id: "s-2", outcome: "done", result: { name: "a.conf" } }),
+    ];
+    expect(runSummary(steps, order)).toBe("2 ran: 1 failed to run");
   });
 });
