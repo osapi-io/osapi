@@ -17,10 +17,11 @@ components:
       name: pid
       required: true
       schema:
+        maximum: 4194304
         minimum: 1
         type: integer
       x-oapi-codegen-extra-tags:
-        validate: required,min=1
+        validate: required,min=1,max=4194304
   schemas:
     ErrorResponse:
       properties:

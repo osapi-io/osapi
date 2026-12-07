@@ -69,10 +69,11 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call                                  | Flags         | Fails with |
-| ------------------------------------- | ------------- | ---------- |
-| A process that the host does not have | `--pid 99999` | not found  |
-| A process ID below 1                  | `--pid -1`    | min        |
+| Call                                    | Flags           | Fails with |
+| --------------------------------------- | --------------- | ---------- |
+| A process that the host does not have   | `--pid 99999`   | not found  |
+| A process ID below 1                    | `--pid -1`      | min        |
+| A process ID above the largest of Linux | `--pid 4194305` | max        |
 
 ## Permission
 

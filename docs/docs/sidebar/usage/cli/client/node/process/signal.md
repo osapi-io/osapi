@@ -76,11 +76,12 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                  | Flags                       | Fails with |
-| ------------------------------------- | --------------------------- | ---------- |
-| A process that the host does not have | `--pid 99999 --signal TERM` | not found  |
-| A process ID below 1                  | `--pid -1 --signal TERM`    | min        |
-| A signal that osapi does not send     | `--pid 1234 --signal STOP`  | enum       |
+| Call                                    | Flags                         | Fails with |
+| --------------------------------------- | ----------------------------- | ---------- |
+| A process that the host does not have   | `--pid 99999 --signal TERM`   | not found  |
+| A process ID below 1                    | `--pid -1 --signal TERM`      | min        |
+| A process ID above the largest of Linux | `--pid 4194305 --signal TERM` | max        |
+| A signal that osapi does not send       | `--pid 1234 --signal STOP`    | enum       |
 
 ## Permission
 
