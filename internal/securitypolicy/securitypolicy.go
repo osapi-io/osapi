@@ -1,0 +1,232 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+// Package securitypolicy writes the SELinux policy module of osapi from the
+// behaviors: the rules that let systemd make the units of the root broker,
+// and the domain transitions of the programs that osapi runs under
+// NoNewPrivileges. The default policy of the host stays on, and the agent
+// keeps its domain.
+package securitypolicy
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+)
+
+// Module is the name of the SELinux module of osapi.
+const Module = "osapi"
+
+// selinuxPlatforms are the platforms of the hosts where SELinux enforces by
+// default: Fedora, RHEL and openSUSE.
+var selinuxPlatforms = []behavior.PlatformName{
+	behavior.PlatformLinux, behavior.PlatformSUSE, "rhel", "fedora",
+}
+
+// class is the SELinux class of a path: a file or a directory.
+type class string
+
+const (
+	file class = "file"
+	dir  class = "dir"
+)
+
+// perms are the permissions that systemd needs on a mount point of the
+// class: to make it in the tmpfs of the unit, and to mount on it.
+var perms = map[class]string{
+	file: "create getattr setattr open read mounton",
+	dir:  "create getattr setattr search add_name write mounton",
+}
+
+// label is the class of a path and its types in the targeted policy of
+// each family: /etc/ld.so.cache is ld_so_cache_t on Fedora and etc_t on
+// openSUSE.
+type label struct {
+	class class
+	types []string
+}
+
+// etcLabels are the labels of each path of /etc that a unit can bind, and
+// of each directory above one. A path that has no label here is an error,
+// so a new path in the allowlist of the units comes with its label.
+var etcLabels = map[string]label{
+	"/etc/alternatives":    {dir, []string{"etc_t"}},
+	"/etc/ca-certificates": {dir, []string{"etc_t", "cert_t"}},
+	"/etc/crypto-policies": {dir, []string{"etc_t"}},
+	"/etc/default":         {dir, []string{"etc_t"}},
+	"/etc/default/locale":  {file, []string{"etc_t", "locale_t"}},
+	"/etc/gai.conf":        {file, []string{"etc_t"}},
+	"/etc/group":           {file, []string{"passwd_file_t"}},
+	"/etc/host.conf":       {file, []string{"etc_t", "net_conf_t"}},
+	"/etc/hostname":        {file, []string{"hostname_etc_t", "etc_t"}},
+	"/etc/hosts":           {file, []string{"net_conf_t"}},
+	"/etc/iproute2":        {dir, []string{"etc_t", "net_conf_t"}},
+	"/etc/ld.so.cache":     {file, []string{"ld_so_cache_t", "etc_t"}},
+	"/etc/ld.so.conf":      {file, []string{"etc_t"}},
+	"/etc/ld.so.conf.d":    {dir, []string{"etc_t"}},
+	"/etc/locale.conf":     {file, []string{"locale_t", "etc_t"}},
+	"/etc/localtime":       {file, []string{"locale_t"}},
+	"/etc/login.defs":      {file, []string{"etc_t"}},
+	"/etc/machine-id":      {file, []string{"machineid_t", "etc_t"}},
+	"/etc/netplan":         {dir, []string{"etc_t", "net_conf_t"}},
+	"/etc/nsswitch.conf":   {file, []string{"etc_t"}},
+	"/etc/os-release":      {file, []string{"etc_t"}},
+	"/etc/passwd":          {file, []string{"passwd_file_t"}},
+	"/etc/pki":             {dir, []string{"cert_t"}},
+	"/etc/pki/ca-trust":    {dir, []string{"cert_t"}},
+	"/etc/pki/tls":         {dir, []string{"cert_t"}},
+	"/etc/pki/tls/certs":   {dir, []string{"cert_t"}},
+	"/etc/pki/trust":       {dir, []string{"cert_t"}},
+	"/etc/protocols":       {file, []string{"etc_t", "net_conf_t"}},
+	"/etc/resolv.conf":     {file, []string{"net_conf_t"}},
+	"/etc/selinux":         {dir, []string{"selinux_config_t"}},
+	"/etc/services":        {file, []string{"etc_t", "net_conf_t"}},
+	"/etc/ssl":             {dir, []string{"cert_t"}},
+	"/etc/ssl/certs":       {dir, []string{"cert_t"}},
+	"/etc/ssl/openssl.cnf": {file, []string{"cert_t", "etc_t"}},
+	"/etc/systemd":         {dir, []string{"etc_t"}},
+	"/etc/systemd/network": {dir, []string{"etc_t", "systemd_networkd_unit_file_t"}},
+	"/etc/timezone":        {file, []string{"locale_t", "etc_t"}},
+	"/etc/udev":            {dir, []string{"etc_t", "udev_etc_t"}},
+}
+
+// transitions are the domains that a program enters when it runs, by the
+// name of the program. Under NoNewPrivileges SELinux refuses the change of
+// domain unless the policy allows it with nnp_transition.
+var transitions = map[string]string{
+	"chpasswd": "passwd_t",
+	"chronyc":  "chronyc_t",
+	"dnf":      "rpm_t",
+	"docker":   "container_runtime_t",
+	"passwd":   "passwd_t",
+	"rpm":      "rpm_t",
+	"zypper":   "rpm_t",
+}
+
+// The domains that run the programs of osapi: the agent runs as a service,
+// and a unit of the root broker runs in the domain of systemd.
+const (
+	agentDomain = "unconfined_service_t"
+	unitDomain  = "init_t"
+)
+
+// SELinux is the module of osapi for behaviors, in CIL, which semodule -i
+// loads with no compiler on the host. Each rule is in an optional block,
+// so a host whose policy has no such type, such as a host with no
+// container policy, loads the rest.
+func SELinux(
+	behaviors []*behavior.Behavior,
+) (string, error) {
+	var b strings.Builder
+	b.WriteString(";; The SELinux module of osapi, written by osapi from its behaviors.\n")
+	b.WriteString(";; Print it with: osapi agent policy get\n\n")
+
+	rules, err := mountRules(behavior.EtcPaths(behaviors, selinuxPlatforms...))
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(";; systemd makes the mount point of each path that a unit of the root\n")
+	b.WriteString(";; broker binds into its empty /etc, and mounts on it.\n")
+	for _, r := range rules {
+		b.WriteString(r)
+	}
+	b.WriteString("\n;; The programs that change domain under NoNewPrivileges.\n")
+	for _, r := range transitionRules(behaviors) {
+		b.WriteString(r)
+	}
+
+	return b.String(), nil
+}
+
+// mountRules are the rules of the mount points of paths and of each
+// directory above one, one for each type and class, sorted.
+func mountRules(
+	paths []string,
+) ([]string, error) {
+	var all []string
+	for _, p := range paths {
+		for ; p != "/etc"; p = path.Dir(p) {
+			if !slices.Contains(all, p) {
+				all = append(all, p)
+			}
+		}
+	}
+	var rules []string
+	for _, p := range all {
+		l, ok := etcLabels[p]
+		if !ok {
+			return nil, fmt.Errorf(
+				"%s has no SELinux label in securitypolicy: add it to etcLabels",
+				p,
+			)
+		}
+		for _, t := range l.types {
+			r := fmt.Sprintf(
+				"(optional osapi_mount_%s_%s (allow %s %s (%s (%s))))\n",
+				t, l.class, unitDomain, t, l.class, perms[l.class],
+			)
+			if !slices.Contains(rules, r) {
+				rules = append(rules, r)
+			}
+		}
+	}
+	slices.Sort(rules)
+
+	return rules, nil
+}
+
+// transitionRules are the nnp_transition rules of each program that
+// behaviors run, as the agent or as a unit, that changes domain, sorted.
+func transitionRules(
+	behaviors []*behavior.Behavior,
+) []string {
+	var rules []string
+	add := func(from string, programs []string) {
+		for _, p := range programs {
+			to, ok := transitions[path.Base(p)]
+			if !ok {
+				continue
+			}
+			r := fmt.Sprintf(
+				"(optional osapi_nnp_%s_%s (allow %s %s (process2 (nnp_transition nosuid_transition))))\n",
+				from,
+				to,
+				from,
+				to,
+			)
+			if !slices.Contains(rules, r) {
+				rules = append(rules, r)
+			}
+		}
+	}
+	for _, b := range behaviors {
+		for _, p := range selinuxPlatforms {
+			root, runs := b.Programs(p)
+			add(unitDomain, root)
+			add(agentDomain, runs)
+		}
+	}
+	slices.Sort(rules)
+
+	return rules
+}

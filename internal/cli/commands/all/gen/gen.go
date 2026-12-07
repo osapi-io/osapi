@@ -5,6 +5,7 @@ package gen
 
 import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/agentcmd/gen"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/agentpolicy/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/agentprivileged/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/behaviordsl/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/chain/gen"

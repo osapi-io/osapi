@@ -1,0 +1,23 @@
+;; The SELinux module of osapi, written by osapi from its behaviors.
+;; Print it with: osapi agent policy get
+
+;; systemd makes the mount point of each path that a unit of the root
+;; broker binds into its empty /etc, and mounts on it.
+(optional osapi_mount_cert_t_dir (allow init_t cert_t (dir (create getattr setattr search add_name write mounton))))
+(optional osapi_mount_cert_t_file (allow init_t cert_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_etc_t_dir (allow init_t etc_t (dir (create getattr setattr search add_name write mounton))))
+(optional osapi_mount_etc_t_file (allow init_t etc_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_hostname_etc_t_file (allow init_t hostname_etc_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_ld_so_cache_t_file (allow init_t ld_so_cache_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_locale_t_file (allow init_t locale_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_machineid_t_file (allow init_t machineid_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_passwd_file_t_file (allow init_t passwd_file_t (file (create getattr setattr open read mounton))))
+(optional osapi_mount_selinux_config_t_dir (allow init_t selinux_config_t (dir (create getattr setattr search add_name write mounton))))
+
+;; The programs that change domain under NoNewPrivileges.
+(optional osapi_nnp_init_t_container_runtime_t (allow init_t container_runtime_t (process2 (nnp_transition nosuid_transition))))
+(optional osapi_nnp_init_t_rpm_t (allow init_t rpm_t (process2 (nnp_transition nosuid_transition))))
+(optional osapi_nnp_unconfined_service_t_chronyc_t (allow unconfined_service_t chronyc_t (process2 (nnp_transition nosuid_transition))))
+(optional osapi_nnp_unconfined_service_t_container_runtime_t (allow unconfined_service_t container_runtime_t (process2 (nnp_transition nosuid_transition))))
+(optional osapi_nnp_unconfined_service_t_rpm_t (allow unconfined_service_t rpm_t (process2 (nnp_transition nosuid_transition))))

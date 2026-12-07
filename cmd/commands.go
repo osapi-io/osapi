@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/agentpolicy"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
 	// The generated command groups register themselves in their init.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all/gen"
@@ -148,6 +149,9 @@ func init() {
 		}
 	})
 	command.Provide(installcmd.Group, installDeps)
+	command.Provide(agentpolicy.Group, func() agentpolicy.Deps {
+		return agentpolicy.Deps{Behaviors: behavior.All, FS: osfs.NewWithNoIdm()}
+	})
 	command.Provide(agentprivileged.Group, func() agentprivileged.Deps {
 		return agentprivileged.Deps{
 			FS:      osfs.NewWithNoIdm(),

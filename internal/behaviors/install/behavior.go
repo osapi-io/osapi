@@ -56,6 +56,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(group.Behavior, user.Behavior, directory.Behavior, file.Behavior,
 		service.Behavior, sysctl.Behavior),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
+	// The install of the agent loads the SELinux module of osapi on a host
+	// where SELinux is enabled, which has semodule.
+	behavior.RunsIfPresent("semodule"),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+

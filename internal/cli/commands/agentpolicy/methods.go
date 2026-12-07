@@ -1,0 +1,61 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package agentpolicy
+
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/securitypolicy"
+)
+
+// Get is the SELinux module of osapi.
+func Get(
+	_ context.Context,
+	d Deps,
+	_ GetInput,
+) (GetOutput, error) {
+	text, err := securitypolicy.SELinux(d.Behaviors())
+	if err != nil {
+		return GetOutput{}, err
+	}
+
+	return GetOutput{Module: securitypolicy.Module, Policy: text}, nil
+}
+
+// Status is the mode of SELinux on this host, and whether the store of its
+// policy has the module of osapi.
+func Status(
+	_ context.Context,
+	d Deps,
+	_ StatusInput,
+) (StatusOutput, error) {
+	out := StatusOutput{SELinux: securitypolicy.Mode(d.FS), Module: securitypolicy.Module}
+	if out.SELinux == securitypolicy.Absent {
+		return out, nil
+	}
+	loaded, err := securitypolicy.Loaded(d.FS)
+	if err != nil {
+		return out, err
+	}
+	out.Loaded = loaded
+
+	return out, nil
+}

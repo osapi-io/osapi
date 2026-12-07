@@ -94,14 +94,14 @@ func (r *run) planAgent(
 		// With no group of the agent yet, the range is new too.
 		r.step("sysctl", "create", pingRange, true)
 
-		return nil
+		return r.planSELinux()
 	}
 	if err != nil {
 		return err
 	}
 	r.step("sysctl", "create", pingRange, value != "")
 
-	return nil
+	return r.planSELinux()
 }
 
 // planComponent is the plan of the accounts, the directories, the config
@@ -232,6 +232,9 @@ func (r *run) remove(
 	}
 	if c == Agent {
 		if err := r.unping(ctx); err != nil {
+			return err
+		}
+		if err := r.unselinux(ctx); err != nil {
 			return err
 		}
 	}

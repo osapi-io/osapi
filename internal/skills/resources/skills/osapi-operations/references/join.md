@@ -29,6 +29,15 @@ sudo osapi agent privileged enable --name docker --json
 sudo osapi agent privileged disable --name docker --json
 ```
 
+On a host where SELinux is enabled, the install of the agent loads the SELinux
+module of osapi, which lets systemd start the units of the broker. Read the
+module, and whether the host has it loaded:
+
+```sh
+osapi agent policy get
+sudo osapi agent policy status --json
+```
+
 When the host is not in `osapi client agent list` after a minute, read the log
 of the service (`journalctl -u osapi-agent`). After the join, the host keeps its
 keys and its NATS user in `agent.pki.key_dir`, and each start reads them: the

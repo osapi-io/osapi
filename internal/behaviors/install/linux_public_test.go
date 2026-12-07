@@ -31,6 +31,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	dirmocks "github.com/osapi-io/osapi/internal/behaviors/directory/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
@@ -85,6 +86,10 @@ type host struct {
 	dir directory.Entry
 	// missing are the accounts and the services that a read does not find.
 	missing map[string]bool
+	// selinux is SELinux on the host: "" is none, "on" is enabled with no
+	// module of osapi, "loaded" is enabled with it, and "noconfig" is
+	// enabled with no config of SELinux.
+	selinux string
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -103,13 +108,16 @@ type (
 		retry bool
 		// next, when set, is a second call on the same host, as osapi
 		// install makes for the agent; validateFunc gets the second.
-		next         *install.UpdateInput
+		next *install.UpdateInput
+		// policy, when set, replaces the SELinux module of osapi.
+		policy       func() (string, error)
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
 	getRow struct {
 		name         string
 		host         host
+		policy       func() (string, error)
 		in           install.GetInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -271,8 +279,28 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.WriteFile(path, []byte(body), 0o600))
 	}
 
+	exec := hostmocks.NewMockExec(ctrl)
+	exec.EXPECT().RunCmd(gomock.Any(), "semodule", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("semodule"+args[0], args[1])
+		})
+	if h.selinux != "" {
+		s.Require().NoError(fs.MkdirAll("/sys/fs/selinux", 0o755))
+		s.Require().NoError(fs.WriteFile("/sys/fs/selinux/enforce", []byte("1"), 0o644))
+	}
+	if h.selinux == "on" || h.selinux == "loaded" {
+		s.Require().NoError(fs.MkdirAll("/etc/selinux", 0o755))
+		s.Require().NoError(fs.WriteFile("/etc/selinux/config",
+			[]byte("SELINUX=enforcing\nSELINUXTYPE=minimum\n"), 0o644))
+	}
+	if h.selinux == "loaded" {
+		s.Require().NoError(fs.MkdirAll(
+			"/var/lib/selinux/minimum/active/modules/400/osapi", 0o755))
+	}
+
 	return install.NewLinux(install.Providers{
 		Groups: groups, Users: users, Dirs: dirs, Files: files, Units: units, Sysctls: sysctls,
+		Exec: exec,
 	}, fs, time.Now), got
 }
 
@@ -624,6 +652,138 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name:   "when SELinux is enabled and the module is not loaded, it writes and loads it",
+			host:   host{files: withConfig, ping: "0 10", selinux: "on"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(
+					got,
+					"file.deploy:"+install.PolicyFile,
+					"semodule-i:"+install.StageDir+"/osapi.cil",
+				)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "selinux", Method: "update", Item: "osapi", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the module is loaded and its file is the same, it does not load it again",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(module)\n",
+				},
+				ping: "0 10", selinux: "loaded",
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got), "semodule-i:"+install.StageDir+"/osapi.cil")
+				s.Contains(r.Steps, install.Step{
+					Behavior: "selinux", Method: "update", Item: "osapi",
+				})
+			},
+		},
+		{
+			name: "when the module is loaded and its file differs, it loads it again",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(old)\n",
+				},
+				ping: "0 10", selinux: "loaded",
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "semodule-i:"+install.StageDir+"/osapi.cil")
+			},
+		},
+		{
+			name: "when a load failed, the next install loads the module again",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(old)\n",
+				},
+				ping: "0 10", selinux: "loaded",
+				failOnce: map[string]error{"semodule-i": errBoom},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			retry:  true,
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "semodule-i:"+install.StageDir+"/osapi.cil")
+			},
+		},
+		{
+			name: "when the stage of the module cannot be made, it is an error",
+			host: host{
+				files: map[string]string{install.AgentConfig: "agent: {}\n", install.StageDir: "x"},
+				ping:  "0 10", selinux: "on",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "make "+install.StageDir)
+			},
+		},
+		{
+			name: "when the staged module cannot be written, it is an error",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.StageDir + "/osapi.cil" + "/x": "",
+				},
+				ping: "0 10", selinux: "on",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "write "+install.StageDir+"/osapi.cil")
+				s.NotContains([]string(*got), "file.deploy:"+install.PolicyFile)
+			},
+		},
+		{
+			name: "when SELinux has no config, it is an error",
+			host: host{files: withConfig, ping: "0 10", selinux: "noconfig"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /etc/selinux/config")
+			},
+		},
+		{
+			name:   "when the module cannot be made, it is the error",
+			host:   host{files: withConfig, ping: "0 10", selinux: "on"},
+			policy: func() (string, error) { return "", errBoom },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the file of the module cannot be written, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", selinux: "on",
+				fail: map[string]error{"file.deploy:" + install.PolicyFile: errBoom},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains([]string(*got), "semodule-i:"+install.PolicyFile)
+			},
+		},
+		{
+			name: "when semodule does not load the module, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", selinux: "on",
+				fail: map[string]error{"semodule-i": errBoom},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "semodule -i "+install.StageDir+"/osapi.cil"+": boom")
+			},
+		},
+		{
 			name: "when the range of ping is not two numbers, it is an error",
 			host: host{files: withConfig, ping: "x"},
 			in:   install.UpdateInput{Components: agent, Binary: bin},
@@ -712,6 +872,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
 			defer install.SetWaitFor(0)()
+			if tc.policy != nil {
+				defer install.SetPolicyText(tc.policy)()
+			}
 			if tc.readFile != nil {
 				defer install.SetReadFile(tc.readFile)()
 			}
@@ -786,6 +949,61 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name:   "when SELinux is enabled and the module is not loaded, the load would change it",
+			host:   host{ping: "0 10", selinux: "on"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.PolicyFile, Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "selinux", Method: "update", Item: "osapi", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the module is loaded from the same file, the load would not change it",
+			host: host{
+				ping: "0 10", selinux: "loaded",
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "selinux", Method: "update", Item: "osapi",
+				})
+			},
+		},
+		{
+			name: "when SELinux has no config, it is an error",
+			host: host{ping: "0 10", selinux: "noconfig"},
+			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /etc/selinux/config")
+			},
+		},
+		{
+			name:   "when the module cannot be made, it is the error",
+			host:   host{ping: "0 10", selinux: "on"},
+			policy: func() (string, error) { return "", errBoom },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the group of the agent is new and SELinux has no config, it is an error",
+			host: host{ping: "0 10", selinux: "noconfig", missing: map[string]bool{"osapi": true}},
+			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /etc/selinux/config")
+			},
+		},
+		{
 			name: "when the binary is not there, it is an error",
 			in: install.GetInput{
 				Components: []install.Component{install.NATS}, Binary: "/nosuch",
@@ -818,6 +1036,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
+			if tc.policy != nil {
+				defer install.SetPolicyText(tc.policy)()
+			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
 			tc.validateFunc(r, got, err)
@@ -856,6 +1077,44 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal(calls{"unit.remove:nats"}, *got)
+			},
+		},
+		{
+			name: "when the module of SELinux is loaded, it removes it and its file",
+			host: host{selinux: "loaded"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "semodule-r:osapi", "file.undeploy:"+install.PolicyFile)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "selinux", Method: "delete", Item: "osapi", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the module of SELinux is not loaded, it removes only its file",
+			host: host{selinux: "on"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got), "semodule-r:osapi")
+				s.has(got, "file.undeploy:"+install.PolicyFile)
+			},
+		},
+		{
+			name: "when SELinux has no config, it is an error",
+			host: host{selinux: "noconfig"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /etc/selinux/config")
+			},
+		},
+		{
+			name: "when semodule does not remove the module, it is the error",
+			host: host{selinux: "loaded", fail: map[string]error{"semodule-r": errBoom}},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "semodule -r osapi: boom")
 			},
 		},
 		{
