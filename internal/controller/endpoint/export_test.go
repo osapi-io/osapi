@@ -22,6 +22,8 @@ package endpoint
 import (
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/dave/jennifer/jen"
 )
 
@@ -55,4 +57,16 @@ func SetNowFn(
 // ResetNowFn puts the real clock of the scaffold back.
 func ResetNowFn() {
 	now = time.Now
+}
+
+// SetHostFS replaces the filesystem of the generator.
+func SetHostFS(
+	fs avfs.VFS,
+) {
+	hostFS = fs
+}
+
+// ResetHostFS puts back the filesystem of the host.
+func ResetHostFS() {
+	hostFS = osfs.NewWithNoIdm()
 }
