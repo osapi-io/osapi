@@ -234,6 +234,18 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name:    "when the components cannot be listed marks component.list as an error",
+			span:    "component.list",
+			keysErr: errKV,
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListComponents(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+		{
 			name: "when an agent is not found marks agent.get as an error",
 			span: "agent.get",
 			call: func(c *client.Client, ctx context.Context) error {

@@ -25,7 +25,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
@@ -119,7 +118,7 @@ func handlers(
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket),
 			secretsDeps(d),
 			secretDeps(d),
-			pkiDeps(d, reporter.Status),
+			pkiDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
 			dispatch.Deps{JobClient: d.jobs},
@@ -180,41 +179,52 @@ func agentDeps(
 
 // pkiDeps is what the pki group uses: the job client, whose agents
 // report their certificates, and the certificates of the controller and
-// the NATS server on this host, read from its files at each request.
+// the NATS server on this host, read from its files at each request. The
+// host has the name that the controller's heartbeat writes, so the
+// controller's section finds its certificates.
 func pkiDeps(
 	d handlerDeps,
-	status func(ctx context.Context) healthEndpoint.StatusResponse,
 ) pkiEndpoint.Deps {
-	host, _ := os.Hostname()
+	host, err := hostnameFn()
+	if err != nil {
+		host = "unknown"
+	}
 	fsys := osfs.NewWithNoIdm()
 	srcs := config.CertSourcesOf(d.cfg, "controller", "nats")
 
 	return pkiEndpoint.Deps{
-		Agents:       d.jobs,
-		Hostname:     host,
-		Local:        func() []pki.Cert { return pki.ReadCerts(fsys, srcs, time.Now()) },
-		Processes:    func(ctx context.Context) []pkiEndpoint.Process { return processes(ctx, status) },
+		Agents:   d.jobs,
+		Hostname: host,
+		Local:    func() []pki.Cert { return pki.ReadCerts(fsys, srcs, time.Now()) },
+		Processes: func(ctx context.Context) ([]pkiEndpoint.Process, error) {
+			return processes(ctx, d.jobs)
+		},
 		Rotation:     d.keyRotation,
 		CertRotation: d.certRotation,
 	}
 }
 
-// processes are the controller and the NATS server that the registry of
-// status, health status, has, each with its crypto, for the TLS sections of the pki group.
+// processes are the controller and the NATS server of the registry, each
+// with its crypto, for the TLS sections of the pki group. It reads only
+// their registrations, not the whole health status.
 func processes(
 	ctx context.Context,
-	status func(ctx context.Context) healthEndpoint.StatusResponse,
-) []pkiEndpoint.Process {
-	var out []pkiEndpoint.Process
-	for _, e := range status(ctx).Registry {
-		c := pkiEndpoint.Component(e.Type)
-		if c != pkiEndpoint.ComponentController && c != pkiEndpoint.ComponentNATS {
+	jobs jobclient.JobClient,
+) ([]pkiEndpoint.Process, error) {
+	regs, err := jobs.ListComponents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]pkiEndpoint.Process, 0, len(regs))
+	for _, r := range regs {
+		c := pkiEndpoint.Component(r.Type)
+		if !c.Valid() || c == pkiEndpoint.ComponentAgent {
 			continue
 		}
-		out = append(out, pkiEndpoint.Process{Component: c, Hostname: e.Hostname, Crypto: e.Crypto})
+		out = append(out, pkiEndpoint.Process{Component: c, Hostname: r.Hostname, Crypto: r.Crypto})
 	}
 
-	return out
+	return out, nil
 }
 
 // admissionDeps is what the admission group's handlers use: the watcher of

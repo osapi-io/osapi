@@ -93,11 +93,11 @@ func (s *TLSPublicTestSuite) deps() pkiEndpoint.Deps {
 		Local: func() []pki.Cert {
 			return []pki.Cert{cert("api", "controller", 62), cert("nats", "nats", 12)}
 		},
-		Processes: func(context.Context) []pkiEndpoint.Process {
+		Processes: func(context.Context) ([]pkiEndpoint.Process, error) {
 			return []pkiEndpoint.Process{
 				{Component: pkiEndpoint.ComponentNATS, Hostname: "hub", Crypto: off},
 				{Component: pkiEndpoint.ComponentController, Hostname: "hub", Crypto: off},
-			}
+			}, nil
 		},
 	}
 }
@@ -238,6 +238,21 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 			},
 			validateFunc: func(_ pkiEndpoint.TLSList, err error) {
 				s.ErrorContains(err, "list the agents: nats down")
+			},
+		},
+		{
+			name: "controllers and NATS servers that cannot be read are the error",
+			deps: func() pkiEndpoint.Deps {
+				d := s.deps()
+				d.Processes = func(context.Context) ([]pkiEndpoint.Process, error) {
+					return nil, errors.New("kv down")
+				}
+
+				return d
+			},
+			setup: s.fleet,
+			validateFunc: func(_ pkiEndpoint.TLSList, err error) {
+				s.ErrorContains(err, "list the controllers and the NATS servers: kv down")
 			},
 		},
 	}

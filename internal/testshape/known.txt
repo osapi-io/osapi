@@ -146,7 +146,7 @@ message internal/controller/endpoints/secret/methods_public_test.go 1
 message internal/controller/endpoints/telemetry/methods_public_test.go 2
 message internal/controller/endpoints/telemetry/tree_public_test.go 11
 message internal/controller/enrollment_public_test.go 4
-message internal/controller/handlers_public_test.go 7
+message internal/controller/handlers_public_test.go 5
 message internal/controller/health/metrics_refresh_public_test.go 1
 message internal/controller/health/status_public_test.go 1
 message internal/controller/heartbeat_public_test.go 4

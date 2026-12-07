@@ -40,7 +40,7 @@ type Deps struct {
 	Hostname string
 	// Processes are the controller and the NATS server, each with the
 	// crypto of its registration, for the TLS sections. Nil is none.
-	Processes func(ctx context.Context) []Process
+	Processes func(ctx context.Context) ([]Process, error)
 	// Rotation starts and shows the rotation of the controller's key.
 	Rotation Rotator
 	// CertRotation starts and shows the rotation of the NATS server's
