@@ -26,6 +26,7 @@ package main
 
 import (
 	_ "embed"
+	"io"
 	"os"
 )
 
@@ -37,6 +38,13 @@ import (
 //go:embed known.txt
 var knownList string
 
+// exit ends the process, and out is where the findings go. A test
+// replaces them.
+var (
+	exit           = os.Exit
+	out  io.Writer = os.Stdout
+)
+
 func main() {
-	os.Exit(run(".", knownList, os.Stdout))
+	exit(run(".", knownList, out))
 }

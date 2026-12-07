@@ -307,13 +307,13 @@ func checkFile(
 		}
 		pkgs[name] = true
 	}
-	fields := assertionFields(f, pkgs)
+	fields, others := assertionFields(f, pkgs)
 	// A first pass finds each field that a function sets to an asserter,
 	// such as s.r = s.Require() in SetupTest, which the other functions
 	// read.
 	for _, d := range f.Decls {
 		if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
-			messages(fd, pkgs, fields)
+			messages(fd, pkgs, fields, others)
 		}
 	}
 	out := warnings
@@ -333,7 +333,7 @@ func checkFile(
 		if allowed.covers(ruleMessage, fd) {
 			continue
 		}
-		for _, call := range messages(fd, pkgs, fields) {
+		for _, call := range messages(fd, pkgs, fields, others) {
 			out = append(out, finding{
 				pos:  fset.Position(call.Pos()),
 				rule: ruleMessage,
@@ -478,13 +478,17 @@ func methodName(
 
 // messages are the testify assertions in fd that have a custom message:
 // more arguments than the assertion takes, or its f form.
+//
+// others are the fields of the file whose type is not an asserter, so a
+// field of that name is not one.
 func messages(
 	fd *ast.FuncDecl,
 	pkgs map[string]bool,
 	fields map[string]bool,
+	others map[string]bool,
 ) []*ast.CallExpr {
-	asserters := suiteNames(fd)
-	isA := func(x ast.Expr) bool { return isAsserter(x, asserters, fields, pkgs) }
+	asserters := suiteNames(fd.Recv, fd.Type, pkgs)
+	isA := func(x ast.Expr) bool { return isAsserter(x, asserters, fields, others, pkgs) }
 	var out []*ast.CallExpr
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -507,6 +511,11 @@ func messages(
 				if isAssertions(n.Type, pkgs) || (i < len(n.Values) && isA(n.Values[i])) {
 					asserters[name.Name] = true
 				}
+			}
+		case *ast.FuncLit:
+			// func(r *require.Assertions) and func(s *PSuite).
+			for name := range suiteNames(nil, n.Type, pkgs) {
+				asserters[name] = true
 			}
 		case *ast.KeyValueExpr:
 			// helper{r: s.Require()}.
@@ -545,30 +554,22 @@ func messages(
 	return out
 }
 
-// suiteNames are the receiver and the parameters of fd whose type is a
-// suite: a type whose name ends in Suite.
+// suiteNames are the receiver recv and the parameters of ft whose type is
+// an asserter: a suite, whose type name ends in Suite, or the Assertions of
+// testify.
 func suiteNames(
-	fd *ast.FuncDecl,
+	recv *ast.FieldList,
+	ft *ast.FuncType,
+	pkgs map[string]bool,
 ) map[string]bool {
 	names := map[string]bool{}
 	var fields []*ast.Field
-	if fd.Recv != nil {
-		fields = append(fields, fd.Recv.List...)
+	if recv != nil {
+		fields = append(fields, recv.List...)
 	}
-	fields = append(fields, fd.Type.Params.List...)
+	fields = append(fields, ft.Params.List...)
 	for _, f := range fields {
-		t := f.Type
-		if star, ok := t.(*ast.StarExpr); ok {
-			t = star.X
-		}
-		var typeName string
-		switch t := t.(type) {
-		case *ast.Ident:
-			typeName = t.Name
-		case *ast.SelectorExpr:
-			typeName = t.Sel.Name
-		}
-		if !strings.HasSuffix(typeName, "Suite") {
+		if !isSuite(f.Type) && !isAssertions(f.Type, pkgs) {
 			continue
 		}
 		for _, n := range f.Names {
@@ -577,6 +578,25 @@ func suiteNames(
 	}
 
 	return names
+}
+
+// isSuite is whether t is a suite: a type, or a pointer to one, whose name
+// ends in Suite.
+func isSuite(
+	t ast.Expr,
+) bool {
+	if star, ok := t.(*ast.StarExpr); ok {
+		t = star.X
+	}
+	var typeName string
+	switch t := t.(type) {
+	case *ast.Ident:
+		typeName = t.Name
+	case *ast.SelectorExpr:
+		typeName = t.Sel.Name
+	}
+
+	return strings.HasSuffix(typeName, "Suite")
 }
 
 // isPkg is whether x names a package of testify whose functions take a
@@ -591,20 +611,24 @@ func isPkg(
 }
 
 // assertionFields are the fields of the structs of f whose type is the
-// Assertions of testify.
+// Assertions of testify, and the others: the fields whose type is neither
+// that nor a suite.
 func assertionFields(
 	f *ast.File,
 	pkgs map[string]bool,
-) map[string]bool {
+) (map[string]bool, map[string]bool) {
 	fields := map[string]bool{}
+	others := map[string]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		if st, ok := n.(*ast.StructType); ok {
 			for _, field := range st.Fields.List {
-				if !isAssertions(field.Type, pkgs) {
-					continue
-				}
 				for _, name := range field.Names {
-					fields[name.Name] = true
+					switch {
+					case isAssertions(field.Type, pkgs):
+						fields[name.Name] = true
+					case !isSuite(field.Type):
+						others[name.Name] = true
+					}
 				}
 			}
 		}
@@ -612,7 +636,7 @@ func assertionFields(
 		return true
 	})
 
-	return fields
+	return fields, others
 }
 
 // isAssertions is whether t is *assert.Assertions or *require.Assertions.
@@ -636,13 +660,14 @@ func isAsserter(
 	x ast.Expr,
 	asserters map[string]bool,
 	fields map[string]bool,
+	others map[string]bool,
 	pkgs map[string]bool,
 ) bool {
 	switch x := x.(type) {
 	case *ast.Ident:
 		return asserters[x.Name]
 	case *ast.SelectorExpr:
-		return fields[x.Sel.Name]
+		return fields[x.Sel.Name] && !others[x.Sel.Name]
 	case *ast.CallExpr:
 		sel, ok := x.Fun.(*ast.SelectorExpr)
 		if !ok {
@@ -650,7 +675,7 @@ func isAsserter(
 		}
 		switch sel.Sel.Name {
 		case "Require", "Assert":
-			return len(x.Args) == 0 && isAsserter(sel.X, asserters, fields, pkgs)
+			return len(x.Args) == 0 && isAsserter(sel.X, asserters, fields, others, pkgs)
 		case "New":
 			return isPkg(sel.X, pkgs)
 		}
