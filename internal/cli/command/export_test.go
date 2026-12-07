@@ -26,6 +26,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/dave/jennifer/jen"
 	"github.com/spf13/cobra"
 
@@ -105,4 +107,16 @@ func ResetRegistry() {
 	areas = maps.Clone(initial.areas)
 	placeholders = maps.Clone(initial.placeholders)
 	deps = initial.deps
+}
+
+// SetHostFS replaces the filesystem of the generator.
+func SetHostFS(
+	fs avfs.VFS,
+) {
+	hostFS = fs
+}
+
+// ResetHostFS puts back the filesystem of the host.
+func ResetHostFS() {
+	hostFS = osfs.NewWithNoIdm()
 }
