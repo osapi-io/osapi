@@ -38,6 +38,9 @@ type Vault interface {
 	// Get is the value of key and its metadata. A key that is not there
 	// is ErrNotFound.
 	Get(ctx context.Context, key string) ([]byte, Meta, error)
+	// Meta is the metadata of key, without its value: one read, which
+	// opens nothing. A key that is not there is ErrNotFound.
+	Meta(ctx context.Context, key string) (Meta, error)
 	// Put writes value as the next version of key. Actor(ctx) is who
 	// changed it.
 	Put(ctx context.Context, key string, value []byte) (Meta, error)

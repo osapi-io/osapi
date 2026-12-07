@@ -86,6 +86,21 @@ func (mr *MockVaultMockRecorder) List(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockVault)(nil).List), ctx)
 }
 
+// Meta mocks base method.
+func (m *MockVault) Meta(ctx context.Context, key string) (vault.Meta, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Meta", ctx, key)
+	ret0, _ := ret[0].(vault.Meta)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Meta indicates an expected call of Meta.
+func (mr *MockVaultMockRecorder) Meta(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Meta", reflect.TypeOf((*MockVault)(nil).Meta), ctx, key)
+}
+
 // Name mocks base method.
 func (m *MockVault) Name() string {
 	m.ctrl.T.Helper()

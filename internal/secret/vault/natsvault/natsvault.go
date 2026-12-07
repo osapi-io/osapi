@@ -131,6 +131,19 @@ func (v *Vault) get(
 	return value, rec.meta(key), nil
 }
 
+// meta is the metadata of key, from its record.
+func (v *Vault) meta(
+	ctx context.Context,
+	key string,
+) (vault.Meta, error) {
+	rec, _, err := v.read(ctx, key)
+	if err != nil {
+		return vault.Meta{}, err
+	}
+
+	return rec.meta(key), nil
+}
+
 // Put encrypts value under the current key and writes it as the next
 // version of key. A Put at the same time as a different one fails, and
 // does not overwrite it.
@@ -341,6 +354,18 @@ func (v *Vault) Get(
 	value, meta, err := v.get(ctx, key)
 
 	return value, meta, opspan.End(span, err)
+}
+
+// Meta is the metadata of key, in a vault.meta span that names the vault
+// and the key. It reads one record and opens no value.
+func (v *Vault) Meta(
+	ctx context.Context,
+	key string,
+) (vault.Meta, error) {
+	ctx, span := opspan.Start(ctx, tracerName, "vault.meta", v.attrs(key)...)
+	meta, err := v.meta(ctx, key)
+
+	return meta, opspan.End(span, err)
 }
 
 // Put stores value under key, in a vault.put span.
