@@ -139,7 +139,7 @@ func (r *Rotation) Load(
 	if err != nil {
 		return err
 	}
-	if err := r.resume(rec); err != nil {
+	if err := r.resume(ctx, rec); err != nil {
 		return err
 	}
 	pub := r.cfg.Keys.PublicKey()
@@ -160,12 +160,13 @@ func (r *Rotation) Load(
 // between them, as at a crash: until they finish, the controller signs with
 // one key and gives the other as its public key.
 func (r *Rotation) resume(
+	ctx context.Context,
 	rec pki.ControllerKeyRecord,
 ) error {
 	if !rec.Rotating() || !rec.SignedBy(rec.Current) {
 		return nil
 	}
-	moved, err := r.cfg.Keys.Resume(rec.Next)
+	moved, err := r.cfg.Keys.Resume(ctx, rec.Next)
 	if err != nil {
 		return fmt.Errorf("finish the switch to the next controller key: %w", err)
 	}
@@ -212,7 +213,7 @@ func (r *Rotation) Start(
 	if err != nil {
 		return Status{}, err
 	}
-	if err := r.resume(rec); err != nil {
+	if err := r.resume(ctx, rec); err != nil {
 		return Status{}, err
 	}
 	if r.unwritten(rec) {
@@ -227,7 +228,7 @@ func (r *Rotation) Start(
 	}
 	rec = r.trusted(rec)
 	if !rec.Rotating() {
-		next, err := r.cfg.Keys.Next()
+		next, err := r.cfg.Keys.Next(ctx)
 		if err != nil {
 			return Status{}, fmt.Errorf("make the next controller key: %w", err)
 		}
@@ -342,7 +343,7 @@ func (r *Rotation) Step(
 	if err != nil {
 		return false, err
 	}
-	if err := r.resume(rec); err != nil {
+	if err := r.resume(ctx, rec); err != nil {
 		return false, err
 	}
 	if r.unwritten(rec) {
@@ -370,7 +371,7 @@ func (r *Rotation) Step(
 			}
 		}
 	}
-	next, err := r.cfg.Keys.Next()
+	next, err := r.cfg.Keys.Next(ctx)
 	if err != nil {
 		return false, fmt.Errorf("read the next controller key: %w", err)
 	}
@@ -383,7 +384,7 @@ func (r *Rotation) Step(
 		)
 	}
 	old := r.cfg.Keys.PublicKey()
-	if err := r.cfg.Keys.Promote(next); err != nil {
+	if err := r.cfg.Keys.Promote(ctx, next); err != nil {
 		return false, fmt.Errorf("switch to the next controller key: %w", err)
 	}
 	r.cfg.Keys.RotateControllerKey(r.cfg.Keys.PublicKey())

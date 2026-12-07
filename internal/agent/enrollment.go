@@ -63,7 +63,12 @@ func (a *Agent) handlePKIEnrollment(
 
 	m := pki.New(a.appFs, keyDir, "agent", pki.WithEncryptionKey())
 
-	if err := loadAgentKeys(ctx, a.pkiLogger, m, m.LoadOrGenerate); err != nil {
+	if err := loadAgentKeys(
+		ctx,
+		a.pkiLogger,
+		m,
+		func() error { return m.LoadOrGenerate(ctx) },
+	); err != nil {
 		return err
 	}
 

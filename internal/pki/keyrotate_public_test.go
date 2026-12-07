@@ -21,6 +21,7 @@
 package pki_test
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -86,7 +87,7 @@ func made(
 ) (avfs.VFS, *pki.Manager) {
 	fs := memfs.New()
 	m := pki.New(fs, "/keys", "agent", opts...)
-	s.Require().NoError(m.LoadOrGenerate())
+	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 
 	return fs, m
 }
@@ -200,9 +201,9 @@ func (s *KeyRotatePublicTestSuite) TestReload() {
 			change: func(fs avfs.VFS) {
 				m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 				s.Require().NoError(m.Load())
-				next, err := m.Next()
+				next, err := m.Next(context.Background())
 				s.Require().NoError(err)
-				s.Require().NoError(m.Promote(next))
+				s.Require().NoError(m.Promote(context.Background(), next))
 			},
 			opts:        []pki.Option{pki.WithEncryptionKey()},
 			wantChanged: true,
@@ -213,9 +214,9 @@ func (s *KeyRotatePublicTestSuite) TestReload() {
 			change: func(fs avfs.VFS) {
 				m := pki.New(fs, "/keys", "agent")
 				s.Require().NoError(m.Load())
-				next, err := m.Next()
+				next, err := m.Next(context.Background())
 				s.Require().NoError(err)
-				s.Require().NoError(m.Promote(next))
+				s.Require().NoError(m.Promote(context.Background(), next))
 			},
 			wantChanged: true,
 		},
@@ -272,7 +273,7 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 			fs, _ := made(s, pki.WithEncryptionKey())
 			m := pki.New(tt.fs(fs), "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(m.Load())
-			next, err := m.Next()
+			next, err := m.Next(context.Background())
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -280,7 +281,7 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 			}
 			s.Require().NoError(err)
 			s.NotEqual(m.Fingerprint(), next.Fingerprint())
-			again, err := m.Next()
+			again, err := m.Next(context.Background())
 			s.Require().NoError(err)
 			s.Equal(next.Fingerprint(), again.Fingerprint())
 			_, err = fs.Stat("/keys/agent.next.ekey")
@@ -328,9 +329,9 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			}
 			m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(m.Load())
-			next, err := m.Next()
+			next, err := m.Next(context.Background())
 			s.Require().NoError(err)
-			err = m.Promote(next)
+			err = m.Promote(context.Background(), next)
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -426,7 +427,7 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 			base, m := made(s, pki.WithEncryptionKey())
 			want := m.PublicKey()
 			if !tt.noNext {
-				next, err := m.Next()
+				next, err := m.Next(context.Background())
 				s.Require().NoError(err)
 				want = next.PublicKey()
 			}
@@ -449,7 +450,7 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 				fs = failing(base, tt.fail, tt.suffix)
 			}
 			resumed := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
-			moved, err := resumed.Resume(want)
+			moved, err := resumed.Resume(context.Background(), want)
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -515,7 +516,7 @@ func (s *KeyRotatePublicTestSuite) TestResumeNext() {
 			base, m := made(s, pki.WithEncryptionKey())
 			want := m.PublicKey()
 			if !tt.noNext {
-				next, err := m.Next()
+				next, err := m.Next(context.Background())
 				s.Require().NoError(err)
 				want = next.PublicKey()
 			}
@@ -530,7 +531,7 @@ func (s *KeyRotatePublicTestSuite) TestResumeNext() {
 				fs = failing(base, avfs.FnReadFile, "agent.next.pub")
 			}
 			resumed := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
-			moved, err := resumed.ResumeNext()
+			moved, err := resumed.ResumeNext(context.Background())
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -565,7 +566,7 @@ func (s *KeyRotatePublicTestSuite) TestDrop() {
 			}
 			m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(m.Load())
-			next, err := m.Next()
+			next, err := m.Next(context.Background())
 			s.Require().NoError(err)
 			err = next.Drop()
 			if tt.wantErr != "" {

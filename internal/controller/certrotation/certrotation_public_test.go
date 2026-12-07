@@ -73,7 +73,7 @@ func (s *CertRotationPublicTestSuite) SetupTest() {
 	s.seen = mocks.NewMockSeen(s.ctrl)
 	dir := s.T().TempDir()
 	s.keys = pki.New(osfs.NewWithNoIdm(), dir, "controller")
-	s.Require().NoError(s.keys.LoadOrGenerate())
+	s.Require().NoError(s.keys.LoadOrGenerate(context.Background()))
 	_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(dir, "nats")
 	s.Require().NoError(err)
 	cert, key := config.SelfSignedFiles(dir, "nats")

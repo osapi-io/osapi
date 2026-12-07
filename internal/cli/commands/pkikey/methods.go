@@ -136,7 +136,7 @@ func Create(
 		if s.name == agentName {
 			opts = append(opts, pki.WithEncryptionKey())
 		}
-		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(); err != nil {
+		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
 			return Key{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
 		}
 	case typeJetStream:

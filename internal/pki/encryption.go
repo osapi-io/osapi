@@ -170,7 +170,9 @@ func FingerprintOfKeys(
 // X25519 key of an older agent, {prefix}.xkey. A file it cannot read or
 // parse is an error, as for the signing key: a new key is not the admitted
 // one.
-func (m *Manager) loadOrGenerateEncryptionKey() error {
+func (m *Manager) loadOrGenerateEncryptionKey(
+	ctx context.Context,
+) error {
 	path := filepath.Join(m.keyDir, m.keyPrefix+encryptionKeySuffix)
 
 	data, err := m.fs.ReadFile(path)
@@ -180,7 +182,7 @@ func (m *Manager) loadOrGenerateEncryptionKey() error {
 			return err
 		}
 
-		return m.writeEncryptionPublicKey()
+		return m.writeEncryptionPublicKey(ctx)
 	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf(
 			"read key %s: %w; the agent does not replace a key it cannot read",
@@ -200,7 +202,7 @@ func (m *Manager) loadOrGenerateEncryptionKey() error {
 		return fmt.Errorf("create key directory: %w", err)
 	}
 	if err := atomicfile.Write(
-		context.Background(),
+		ctx,
 		m.fs,
 		path,
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}),
@@ -215,16 +217,18 @@ func (m *Manager) loadOrGenerateEncryptionKey() error {
 	m.encryptionKey = key
 	m.encryptionPublicKey = EncodeEncryptionKey(key.PublicKey())
 
-	return m.writeEncryptionPublicKey()
+	return m.writeEncryptionPublicKey(ctx)
 }
 
 // writeEncryptionPublicKey writes the public part of the encryption key to
 // {prefix}.epub, with mode 0640. The agent writes it at each start, so an
 // agent that made its key before the file existed writes it too.
-func (m *Manager) writeEncryptionPublicKey() error {
+func (m *Manager) writeEncryptionPublicKey(
+	ctx context.Context,
+) error {
 	path := filepath.Join(m.keyDir, m.keyPrefix+EncryptionPublicKeySuffix)
 	if err := atomicfile.Write(
-		context.Background(),
+		ctx,
 		m.fs,
 		path,
 		[]byte(m.encryptionPublicKey+"\n"),
