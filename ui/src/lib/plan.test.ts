@@ -330,3 +330,32 @@ describe("the summary of a run", () => {
     expect(runSummary(steps, order)).toBe("2 ran: 1 failed to run");
   });
 });
+
+describe("settle", () => {
+  test("a step takes the later state of its job", () => {
+    const from = { results: [{ hostname: "web-01", status: "pending" }] };
+    const to = { results: [{ hostname: "web-01", status: "ok" }] };
+    const steps: PlanStep[] = [
+      { id: "s-1", run: "dns.update", target: "_all", with: {}, result: from },
+    ];
+    expect(
+      planReducer(steps, { type: "settle", id: "s-1", from, result: to })[0]
+        .result,
+    ).toBe(to);
+  });
+
+  test("a step whose result a reset or a new run replaced stays as it is", () => {
+    const from = { results: [{ hostname: "web-01", status: "pending" }] };
+    const steps: PlanStep[] = [
+      { id: "s-1", run: "dns.update", target: "_all", with: {} },
+    ];
+    expect(
+      planReducer(steps, {
+        type: "settle",
+        id: "s-1",
+        from,
+        result: { results: [] },
+      })[0].result,
+    ).toBeUndefined();
+  });
+});

@@ -50,6 +50,11 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     ) => dispatch({ type: "outcome", id, outcome, result, error, traceId }),
     [],
   );
+  const settleResult = useCallback(
+    (id: string, from: unknown, result: unknown) =>
+      dispatch({ type: "settle", id, from, result }),
+    [],
+  );
   const resetSteps = useCallback(() => dispatch({ type: "reset" }), []);
   const clearSteps = useCallback(() => dispatch({ type: "clear" }), []);
 
@@ -62,6 +67,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       setWith,
       setTarget,
       setOutcome,
+      settleResult,
       resetSteps,
       clearSteps,
     }),
@@ -73,6 +79,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       setWith,
       setTarget,
       setOutcome,
+      settleResult,
       resetSteps,
       clearSteps,
     ],

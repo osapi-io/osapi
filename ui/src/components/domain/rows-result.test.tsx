@@ -82,4 +82,37 @@ describe("GenericRowsResult", () => {
     expect(container.textContent).toContain("changed");
     expect(container.querySelectorAll(".pl-9").length).toBe(0);
   });
+
+  test("a pending host is pending, with its text, and not failed", () => {
+    const write: CatalogMethod = {
+      ...ping,
+      kind: "write",
+      columns: [col("changed", "Changed")],
+    };
+    const { container } = render(
+      <WithCatalog>
+        <GenericRowsResult
+          data={{
+            results: [
+              {
+                hostname: "web-01",
+                status: "pending",
+                changed: true,
+                error: "pending: the rescue rolls the change back at 10:00",
+              },
+            ],
+          }}
+          def={write}
+          noun="dns update"
+        />
+      </WithCatalog>,
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("1 host: 1 pending");
+    expect(text).toContain("web-01pending");
+    expect(text).toContain("the rescue rolls the change back");
+    expect(text).not.toContain("failed");
+    expect(container.querySelector(".text-status-error")).toBeNull();
+    expect(container.querySelector(".text-status-pending")).not.toBeNull();
+  });
 });
