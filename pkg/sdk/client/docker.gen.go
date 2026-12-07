@@ -56,7 +56,8 @@ type DockerCreateInput struct {
 	// The command, in place of the image's own.
 	Command []string `json:"command,omitempty"`
 
-	// The hostname inside the container.
+	// The hostname inside the container. Each label, between the dots, has 1 to 63
+	// letters, digits and dashes, and does not start or end with a dash.
 	ContainerHostname string `json:"container_hostname,omitempty"`
 
 	// The DNS servers of the container.

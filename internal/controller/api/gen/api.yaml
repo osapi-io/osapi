@@ -6345,6 +6345,7 @@ paths:
           in: query
           name: unit
           schema:
+            description: It does not start with a dash, except a root unit, such as -.mount.
             pattern: ^[a-zA-Z0-9:_.@-]+$
             type: string
           x-oapi-codegen-extra-tags:
@@ -13505,7 +13506,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
         container_hostname:
-          description: The hostname inside the container
+          description: The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
           maxLength: 253
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
           type: string
@@ -13548,6 +13549,7 @@ components:
         ports:
           description: The published ports, each host:container, such as 8080:80
           items:
+            description: Each port is from 1 to 65535.
             pattern: ^[0-9]{1,5}:[0-9]{1,5}$
             type: string
           type: array
@@ -13556,6 +13558,7 @@ components:
         volumes:
           description: The bind mounts, each host:container, such as /srv/data:/data
           items:
+            description: Each path is absolute, with no .. segment and no control character. It takes no options, such as :ro.
             pattern: ^/[^:]*:/[^:]*$
             type: string
           type: array
@@ -15985,7 +15988,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
         name:
-          description: The service, such as app for osapi-app.service
+          description: The service, such as app for osapi-app.service. It does not start with a dash.
           maxLength: 240
           pattern: ^[a-zA-Z0-9_@.-]+$
           type: string
@@ -17125,6 +17128,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17136,6 +17140,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17147,6 +17152,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17158,6 +17164,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
       x-oapi-codegen-extra-tags:
@@ -17168,6 +17175,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17179,6 +17187,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17190,6 +17199,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string
@@ -17201,6 +17211,7 @@ components:
       name: name
       required: true
       schema:
+        description: It does not start with a dash.
         maxLength: 240
         pattern: ^[a-zA-Z0-9_@.-]+$
         type: string

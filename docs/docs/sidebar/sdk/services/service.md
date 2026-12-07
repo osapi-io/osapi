@@ -382,7 +382,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | Field     | Type     | Description                                                                             |
 | --------- | -------- | --------------------------------------------------------------------------------------- |
 | `Content` | `string` | The whole unit file, at most 1 MiB, in place of an object; give it or object.           |
-| `Name`    | `string` | The service, such as app for osapi-app.service.                                         |
+| `Name`    | `string` | The service, such as app for osapi-app.service. It does not start with a dash.          |
 | `Object`  | `string` | The object that holds the unit file, from osapi client file upload; give it or content. |
 
 ### ServiceEntry
