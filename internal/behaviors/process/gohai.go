@@ -23,6 +23,7 @@ package process
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/process"
@@ -75,11 +76,16 @@ func entries(
 	return out, nil
 }
 
-// Get is the process with the PID, read through gohai.
+// Get is the process with the PID, read through gohai. A PID outside 1 to
+// the largest pid_t is invalid, so that the conversion cannot wrap it to
+// a different process.
 func (g *gohai) Get(
 	ctx context.Context,
 	pid int,
 ) (Entry, error) {
+	if pid < 1 || pid > math.MaxInt32 {
+		return Entry{}, fmt.Errorf("process %d: %w", pid, behavior.ErrInvalid)
+	}
 	p, err := process.Read(ctx, g.src, int32(pid))
 	if err != nil {
 		return Entry{}, fmt.Errorf("process %d: %w", pid, behavior.ErrNotFound)

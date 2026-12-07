@@ -20,7 +20,10 @@
 
 package process
 
-import "syscall"
+import (
+	"context"
+	"syscall"
+)
 
 // SetSend replaces the function that sends a signal, and returns a
 // function that puts it back. The examples signal no real process.
@@ -39,3 +42,12 @@ var SendSignal = sendSignal
 // ExportEntries exposes entries, which a host cannot reach with a result
 // that is not a process fact.
 var ExportEntries = entries
+
+// ExportGet is Get of a reader with no sources, which a PID out of range
+// never reaches.
+func ExportGet(
+	ctx context.Context,
+	pid int,
+) (Entry, error) {
+	return (&gohai{}).Get(ctx, pid)
+}
