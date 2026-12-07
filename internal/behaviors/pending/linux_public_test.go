@@ -37,14 +37,26 @@ type LinuxPublicTestSuite struct {
 }
 
 func (s *LinuxPublicTestSuite) TestNow() {
-	s.Run("when the host gives no clock, the provider reads the real one", func() {
-		p, err := pending.ExportNewLinux(host.Host{FS: memfs.New()})
-		s.Require().NoError(err)
-		s.WithinDuration(time.Now(), p.Now(), time.Minute)
-		changes, err := p.List(context.Background())
-		s.Require().NoError(err)
-		s.Empty(changes)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the host gives no clock, the provider reads the real one",
+			validateFunc: func() {
+				p, err := pending.ExportNewLinux(host.Host{FS: memfs.New()})
+				s.Require().NoError(err)
+				s.WithinDuration(time.Now(), p.Now(), time.Minute)
+				changes, err := p.List(context.Background())
+				s.Require().NoError(err)
+				s.Empty(changes)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestLinuxPublicTestSuite(

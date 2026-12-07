@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -188,10 +189,22 @@ func TestFakeHostPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FakeHostPublicTestSuite))
 }
 
-// TestClock holds the fake host's clock to Now, so an example that reads
-// the time has one answer.
 func (s *FakeHostPublicTestSuite) TestClock() {
-	s.Equal(behaviortest.Now, behaviortest.ExportClock())
+	tests := []struct {
+		name string
+		want time.Time
+	}{
+		{
+			name: "the clock of the fake host is the fixed time of the examples",
+			want: behaviortest.Now,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behaviortest.ExportClock())
+		})
+	}
 }
 
 func (s *FakeHostPublicTestSuite) TestReport() {

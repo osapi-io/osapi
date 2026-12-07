@@ -40,47 +40,129 @@ type MethodsPublicTestSuite struct {
 	mock *mocks.MockProvider
 }
 
-func (s *MethodsPublicTestSuite) SetupTest() {
+func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.mock = mocks.NewMockProvider(gomock.NewController(s.T()))
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	s.mock.EXPECT().Interfaces(gomock.Any()).Return([]iface.Entry{{Name: "eth0"}}, nil)
-	got, err := iface.List(context.Background(), s.mock, iface.ListInput{})
-	s.Require().NoError(err)
-	s.Equal([]iface.Entry{{Name: "eth0"}}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider has interfaces, they are the list",
+			validateFunc: func() {
+				s.mock.EXPECT().Interfaces(gomock.Any()).Return([]iface.Entry{{Name: "eth0"}}, nil)
+				got, err := iface.List(context.Background(), s.mock, iface.ListInput{})
+				s.Require().NoError(err)
+				s.Equal([]iface.Entry{{Name: "eth0"}}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
-	s.mock.EXPECT().Interface(gomock.Any(), "eth0").Return(iface.Entry{Name: "eth0"}, nil)
-	got, err := iface.Get(context.Background(), s.mock, iface.GetInput{Name: "eth0"})
-	s.Require().NoError(err)
-	s.Equal(iface.Entry{Name: "eth0"}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider has the interface, it is the answer",
+			validateFunc: func() {
+				s.mock.EXPECT().
+					Interface(gomock.Any(), "eth0").
+					Return(iface.Entry{Name: "eth0"}, nil)
+				got, err := iface.Get(context.Background(), s.mock, iface.GetInput{Name: "eth0"})
+				s.Require().NoError(err)
+				s.Equal(iface.Entry{Name: "eth0"}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestCreate() {
-	s.mock.EXPECT().Create(gomock.Any(), iface.Config{Name: "eth1", DHCP4: true}).Return(true, nil)
-	got, err := iface.Create(
-		context.Background(),
-		s.mock,
-		iface.CreateInput{Name: "eth1", DHCP4: true},
-	)
-	s.Require().NoError(err)
-	s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider writes the config, the interface changed",
+			validateFunc: func() {
+				s.mock.EXPECT().
+					Create(gomock.Any(), iface.Config{Name: "eth1", DHCP4: true}).
+					Return(true, nil)
+				got, err := iface.Create(
+					context.Background(),
+					s.mock,
+					iface.CreateInput{Name: "eth1", DHCP4: true},
+				)
+				s.Require().NoError(err)
+				s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestUpdate() {
-	boom := errors.New("boom")
-	s.mock.EXPECT().Update(gomock.Any(), iface.Config{Name: "eth1"}).Return(false, boom)
-	_, err := iface.Update(context.Background(), s.mock, iface.UpdateInput{Name: "eth1"})
-	s.ErrorIs(err, boom)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider fails, the update fails",
+			validateFunc: func() {
+				boom := errors.New("boom")
+				s.mock.EXPECT().Update(gomock.Any(), iface.Config{Name: "eth1"}).Return(false, boom)
+				_, err := iface.Update(
+					context.Background(),
+					s.mock,
+					iface.UpdateInput{Name: "eth1"},
+				)
+				s.ErrorIs(err, boom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestDelete() {
-	s.mock.EXPECT().Remove(gomock.Any(), "eth1").Return(true, nil)
-	got, err := iface.Delete(context.Background(), s.mock, iface.DeleteInput{Name: "eth1"})
-	s.Require().NoError(err)
-	s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider removes the config, the interface changed",
+			validateFunc: func() {
+				s.mock.EXPECT().Remove(gomock.Any(), "eth1").Return(true, nil)
+				got, err := iface.Delete(
+					context.Background(),
+					s.mock,
+					iface.DeleteInput{Name: "eth1"},
+				)
+				s.Require().NoError(err)
+				s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(

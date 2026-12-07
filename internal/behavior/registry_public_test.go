@@ -122,13 +122,27 @@ func (s *RegistryPublicTestSuite) TestAll() {
 }
 
 func (s *RegistryPublicTestSuite) TestSecretFields() {
-	behavior.Register(behavior.Define("vault", "x", behavior.Node,
-		behavior.Read("get", readSecret),
-		behavior.Read("status", readBare),
-	))
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+		want map[string]bool
+	}{
+		{
+			name: "only fields tagged secret, and an input that is not a struct has none",
+			b: behavior.Define("vault", "x", behavior.Node,
+				behavior.Read("get", readSecret),
+				behavior.Read("status", readBare),
+			),
+			want: map[string]bool{"passphrase": true},
+		},
+	}
 
-	assert.Equal(s.T(), map[string]bool{"passphrase": true}, behavior.SecretFields(),
-		"only fields tagged secret, and an input that is not a struct has none")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			behavior.Register(tc.b)
+			s.Equal(tc.want, behavior.SecretFields())
+		})
+	}
 }
 
 func (s *RegistryPublicTestSuite) TestLookup() {
@@ -150,11 +164,20 @@ func (s *RegistryPublicTestSuite) TestLookup() {
 }
 
 func (s *RegistryPublicTestSuite) TestReset() {
-	behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+	}{
+		{name: "a registered behavior is gone", b: behavior.Define("sysctl", "x", behavior.Node)},
+	}
 
-	behavior.Reset()
-
-	assert.Empty(s.T(), behavior.All())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			behavior.Register(tc.b)
+			behavior.Reset()
+			s.Empty(behavior.All())
+		})
+	}
 }
 
 func TestRegistryPublicTestSuite(

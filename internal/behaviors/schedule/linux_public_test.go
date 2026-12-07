@@ -161,26 +161,40 @@ func (s *LinuxPublicTestSuite) TestList() {
 // file deployer's did. The record keeps the object and its checksum, for the
 // stale check.
 func (s *LinuxPublicTestSuite) TestCreateRendersTheFacts() {
-	s.files.EXPECT().Read(gomock.Any(), gomock.Any()).
-		Return(managedfile.Record{}, managedfile.ErrNotManaged).AnyTimes()
-	s.objects.EXPECT().Object(gomock.Any(), "arch.tmpl").
-		Return(object.Object{Name: "arch.tmpl", Content: "/bin/echo {{ .Facts.architecture }}\n", ContentType: "template", SHA256: "object"}, nil)
-	s.files.EXPECT().Write(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, f managedfile.File) (bool, error) {
-			s.Equal("/etc/cron.d/arch", f.Path)
-			s.Equal("0 2 * * * root /bin/echo arm64\n", string(f.Content))
-			s.Equal("arch.tmpl", f.Object)
-			s.Equal(types.ContentTemplate, f.ContentType)
-			s.Equal("object", f.ObjectSHA256)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a template reads the facts of the host",
+			validateFunc: func() {
+				s.files.EXPECT().Read(gomock.Any(), gomock.Any()).
+					Return(managedfile.Record{}, managedfile.ErrNotManaged).AnyTimes()
+				s.objects.EXPECT().Object(gomock.Any(), "arch.tmpl").
+					Return(object.Object{Name: "arch.tmpl", Content: "/bin/echo {{ .Facts.architecture }}\n", ContentType: "template", SHA256: "object"}, nil)
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Equal("/etc/cron.d/arch", f.Path)
+						s.Equal("0 2 * * * root /bin/echo arm64\n", string(f.Content))
+						s.Equal("arch.tmpl", f.Object)
+						s.Equal(types.ContentTemplate, f.ContentType)
+						s.Equal("object", f.ObjectSHA256)
 
-			return true, nil
-		})
+						return true, nil
+					})
 
-	changed, err := s.provider(memfs.New(), func() map[string]any {
-		return map[string]any{"architecture": "arm64"}
-	}).Create(context.Background(), schedule.CreateInput{Name: "arch", Object: "arch.tmpl", Schedule: "0 2 * * *"})
-	s.Require().NoError(err)
-	s.True(changed)
+				changed, err := s.provider(memfs.New(), func() map[string]any {
+					return map[string]any{"architecture": "arm64"}
+				}).Create(context.Background(), schedule.CreateInput{Name: "arch", Object: "arch.tmpl", Schedule: "0 2 * * *"})
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestCronLine: the line takes the schedule and the user from the input or

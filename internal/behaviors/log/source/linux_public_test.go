@@ -39,19 +39,45 @@ type LinuxPublicTestSuite struct {
 }
 
 func (s *LinuxPublicTestSuite) TestSources() {
-	exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-	exec.EXPECT().RunCmd(gomock.Any(), "journalctl", []string{"--field=SYSLOG_IDENTIFIER"}).
-		Return("", errors.New("exit 1"))
-	p, err := source.ExportNewLinux(host.Host{Exec: exec})
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the journal cannot be read, it fails",
+			validateFunc: func() {
+				exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				exec.EXPECT().
+					RunCmd(gomock.Any(), "journalctl", []string{"--field=SYSLOG_IDENTIFIER"}).
+					Return("", errors.New("exit 1"))
+				p, err := source.ExportNewLinux(host.Host{Exec: exec})
+				s.Require().NoError(err)
 
-	_, err = p.Sources(context.Background())
-	s.EqualError(err, "read the journal's sources: exit 1")
+				_, err = p.Sources(context.Background())
+				s.EqualError(err, "read the journal's sources: exit 1")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
-func (s *LinuxPublicTestSuite) TestContainer() {
-	_, err := source.ExportNewLinux(host.Host{Container: true})
-	s.ErrorIs(err, behavior.ErrUnsupported, "a container has no journald of its own")
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	tests := []struct {
+		name string
+		h    host.Host
+	}{
+		{name: "a container has no journald of its own", h: host.Host{Container: true}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := source.ExportNewLinux(tc.h)
+			s.ErrorIs(err, behavior.ErrUnsupported)
+		})
+	}
 }
 
 func TestLinuxPublicTestSuite(

@@ -291,6 +291,17 @@ func (s *RootPublicTestSuite) TestRoot() {
 			},
 		},
 		{
+			name: "when a behavior names two calls, each keeps its words",
+			validateFunc: func() {
+				b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
+					behavior.Root("sysctl", "--system"), behavior.Root("modprobe", "-r", "dummy"),
+				)
+				s.Require().Len(b.RootCalls, 2)
+				s.Equal("sysctl --system", b.RootCalls[0].String())
+				s.Equal("modprobe -r dummy", b.RootCalls[1].String())
+			},
+		},
+		{
 			name: "when the call sets its runtime",
 			validateFunc: func() {
 				s.Equal(time.Minute,

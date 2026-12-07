@@ -223,6 +223,9 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		// wantMessages, when set, are the messages of the settings
 		// problems, in order.
 		wantMessages []string
+		// wantMessagesOf, when set, are the messages of each rule that it
+		// names, in order.
+		wantMessagesOf map[string][]string
 	}{
 		{
 			name: "when the definition is complete",
@@ -269,6 +272,56 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 					Fails("too long", sentEmptyIn{Name: "a", Version: "0123456789"}, "x").
 					Fails("too long", sentEmptyIn{Name: "a", Note: "0123456789"}, "x"),
 			),
+		},
+		{
+			name: "when a key is optional",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("get", readOptionalKey).Key("name").Describe("One")),
+			wantRules: []string{behavior.RuleKey},
+			wantMessagesOf: map[string][]string{behavior.RuleKey: {
+				`key "name" is optional, but a key is a path segment, which is never empty`,
+			}},
+		},
+		{
+			name: "when the input fields break the rules of an input",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.API, behavior.Area("config"), behavior.CLI,
+				behavior.Read("list", readBadInput).Describe("List")),
+			wantRules: []string{
+				behavior.RuleSurface, behavior.RuleExample,
+				behavior.RuleInput, behavior.RuleInput, behavior.RuleInput,
+				behavior.RuleInput, behavior.RuleInput, behavior.RuleInput,
+			},
+			wantMessagesOf: map[string][]string{behavior.RuleInput: {
+				"input field NoJSON has no json name",
+				"input field host is named like the target, which every request has",
+				"input field target is named like the target, which every request has",
+				"input field nodoc has no doc",
+				"input field def has a default, which the server does not apply",
+				"input field arr is an array; use a slice",
+			}},
+		},
+		{
+			name: "when the output fields break the rules of an output",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("get", readBadOutput).Describe("Get")),
+			wantRules: []string{
+				behavior.RuleOutputShape, behavior.RuleOutputShape, behavior.RuleOutputShape,
+			},
+			wantMessagesOf: map[string][]string{behavior.RuleOutputShape: {
+				"output field NoJSON has no json name",
+				"output field Arr is an array; use a slice",
+				`badOutput.Size has render:"furlongs", which the output does not know.`,
+			}},
+		},
+		{
+			name: "when a name has a dash",
+			b: behavior.Define("ip-forward", "x", behavior.Node, onLinux,
+				behavior.Read("list", readList).Describe("List")),
+			wantRules: []string{behavior.RuleName},
+			wantMessagesOf: map[string][]string{behavior.RuleName: {
+				`name "ip-forward" must be lowercase letters and digits, starting with a letter`,
+			}},
 		},
 		{
 			name: "when names are not lowercase",
@@ -1067,12 +1120,16 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		s.Run(tc.name, func() {
 			rules := []string{}
 			var messages []string
+			messagesOf := map[string][]string{}
 			for _, p := range behavior.ValidateBehavior(tc.b) {
 				assert.NotEmpty(s.T(), p.Message)
 				assert.NotEmpty(s.T(), p.Fix, "every rule has a fix")
 				rules = append(rules, p.Rule)
 				if p.Rule == behavior.RuleSettings {
 					messages = append(messages, p.Message)
+				}
+				if _, ok := tc.wantMessagesOf[p.Rule]; ok {
+					messagesOf[p.Rule] = append(messagesOf[p.Rule], p.Message)
 				}
 			}
 
@@ -1082,6 +1139,9 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			assert.Equal(s.T(), tc.wantRules, rules)
 			if tc.wantMessages != nil {
 				assert.Equal(s.T(), tc.wantMessages, messages)
+			}
+			if tc.wantMessagesOf != nil {
+				assert.Equal(s.T(), tc.wantMessagesOf, messagesOf)
 			}
 		})
 	}

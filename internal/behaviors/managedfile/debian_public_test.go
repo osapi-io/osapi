@@ -607,18 +607,32 @@ func changedOnce(
 // TestReadOfAnObjectChecksum: the record gives the checksum of the object
 // that the file came from, so a caller that puts the file back keeps it.
 func (s *DebianPublicTestSuite) TestReadOfAnObjectChecksum() {
-	record, _ := json.Marshal(managedfile.State{Path: path, ObjectSHA256: "abc"})
-	ctrl := gomock.NewController(s.T())
-	state := providermocks.NewMockFileState(ctrl)
-	entry := jobmocks.NewMockKeyValueEntry(ctrl)
-	entry.EXPECT().Value().Return(record)
-	state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, nil)
-	p := managedfile.NewDebian(memfs.New(), state, "file-state", nil, "web-01")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the record gives the checksum of the object",
+			validateFunc: func() {
+				record, _ := json.Marshal(managedfile.State{Path: path, ObjectSHA256: "abc"})
+				ctrl := gomock.NewController(s.T())
+				state := providermocks.NewMockFileState(ctrl)
+				entry := jobmocks.NewMockKeyValueEntry(ctrl)
+				entry.EXPECT().Value().Return(record)
+				state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, nil)
+				p := managedfile.NewDebian(memfs.New(), state, "file-state", nil, "web-01")
 
-	got, err := p.Read(context.Background(), path)
+				got, err := p.Read(context.Background(), path)
 
-	s.NoError(err)
-	s.Equal("abc", got.ObjectSHA256)
+				s.NoError(err)
+				s.Equal("abc", got.ObjectSHA256)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExists: a path that the agent cannot look at is an error, not a path
@@ -751,32 +765,45 @@ func (s *DebianPublicTestSuite) TestRemove() {
 // that osapi does not manage.
 func (s *DebianPublicTestSuite) TestStoreOutage() {
 	outage := errors.New("nats: timeout")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "Read fails and does not report the file as not managed",
+			validateFunc: func() {
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
+				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
 
-	s.Run("Read fails and does not report the file as not managed", func() {
-		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
-		p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
+				_, err := p.Read(context.Background(), path)
 
-		_, err := p.Read(context.Background(), path)
+				s.ErrorIs(err, outage)
+				s.NotErrorIs(err, managedfile.ErrNotManaged)
+			},
+		},
+		{
+			name: "Write of the same content fails",
+			validateFunc: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+				s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
+				p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
 
-		s.ErrorIs(err, outage)
-		s.NotErrorIs(err, managedfile.ErrNotManaged)
-	})
+				changed, err := p.Write(
+					context.Background(),
+					managedfile.File{Path: path, Content: []byte("on\n")},
+				)
 
-	s.Run("Write of the same content fails", func() {
-		fs := memfs.New()
-		s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
-		s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
-		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
-		p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
+				s.ErrorIs(err, outage)
+				s.False(changed)
+			},
+		},
+	}
 
-		changed, err := p.Write(
-			context.Background(),
-			managedfile.File{Path: path, Content: []byte("on\n")},
-		)
-
-		s.ErrorIs(err, outage)
-		s.False(changed)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestDebianPublicTestSuite(
@@ -879,33 +906,57 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 }
 
 func (s *DebianPublicTestSuite) TestPendingRemove() {
-	s.Run("when a removal is pending, the file goes and the record keeps it as managed", func() {
-		s.store()
-		fs := memfs.New()
-		p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
-		_, err := p.Write(
-			context.Background(),
-			managedfile.File{Path: path, Content: []byte("old\n")},
-		)
-		s.Require().NoError(err)
-		changed, err := p.Remove(rescue.WithJob(context.Background(), s.pendingJob()), path)
-		s.Require().NoError(err)
-		s.True(changed)
-		r, _ := p.Read(context.Background(), path)
-		s.False(r.Undeployed)
-		s.True(r.PendingRemoval)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a removal is pending, the file goes and the record keeps it as managed",
+			validateFunc: func() {
+				s.store()
+				fs := memfs.New()
+				p := managedfile.NewDebian(fs, s.state, "file-state", nil, "web-01")
+				_, err := p.Write(
+					context.Background(),
+					managedfile.File{Path: path, Content: []byte("old\n")},
+				)
+				s.Require().NoError(err)
+				changed, err := p.Remove(rescue.WithJob(context.Background(), s.pendingJob()), path)
+				s.Require().NoError(err)
+				s.True(changed)
+				r, _ := p.Read(context.Background(), path)
+				s.False(r.Undeployed)
+				s.True(r.PendingRemoval)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *DebianPublicTestSuite) TestPendingWriteStoreOutage() {
-	s.Run("when the record cannot be read, the pending write is an error", func() {
-		s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
-			Return(nil, errors.New("timeout")).AnyTimes()
-		p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
-		_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
-			managedfile.File{Path: path, Content: []byte("new\n")})
-		s.ErrorContains(err, "read state: timeout")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the record cannot be read, the pending write is an error",
+			validateFunc: func() {
+				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, errors.New("timeout")).AnyTimes()
+				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, "web-01")
+				_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
+					managedfile.File{Path: path, Content: []byte("new\n")})
+				s.ErrorContains(err, "read state: timeout")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func checksum(

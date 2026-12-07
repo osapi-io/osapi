@@ -38,8 +38,12 @@ type CommandtestPublicTestSuite struct {
 func (s *CommandtestPublicTestSuite) TestSent() {
 	tests := []struct {
 		name string
-		args []string
-		want commandtest.Request
+		// before is a command line that runs first, on the same commands.
+		before []string
+		// beforeBody is the body that before sends.
+		beforeBody string
+		args       []string
+		want       commandtest.Request
 	}{
 		{
 			name: "when a command runs, the request it sends is returned",
@@ -57,46 +61,50 @@ func (s *CommandtestPublicTestSuite) TestSent() {
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 			},
 		},
+		{
+			name: "when a command line set a list, a bool and a string, the next one does not have them",
+			before: []string{
+				"node", "dns", "update", "--target", "server1", "--interface-name", "eth0",
+				"--servers", "9.9.9.9", "--override-dhcp",
+			},
+			beforeBody: `{"servers":["9.9.9.9"],"override_dhcp":true}`,
+			args: []string{
+				"node", "dns", "update", "--target", "server1", "--interface-name", "eth1",
+				"--search-domains", "corp.example",
+			},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/dns/eth1",
+				Body:   `{"search_domains":["corp.example"]}`,
+			},
+		},
+		{
+			name: "when a command line set a map, the next one does not have it",
+			before: []string{
+				"node", "schedule", "update", "--target", "server1", "--name", "backup",
+				"--vars", "env=prod",
+			},
+			beforeBody: `{"vars":{"env":"prod"}}`,
+			args: []string{
+				"node", "schedule", "update", "--target", "server1", "--name", "backup",
+				"--schedule", "0 3 * * *",
+			},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/schedule/backup",
+				Body:   `{"schedule":"0 3 * * *"}`,
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.before != nil {
+				s.Equal(tc.beforeBody, commandtest.Sent(s.T(), tc.before).Body)
+			}
 			s.Equal(tc.want, commandtest.Sent(s.T(), tc.args))
 		})
 	}
-}
-
-// TestFlagsDoNotCarryOver runs two command lines on the same commands: the
-// list, the bool and the string that the first sets are not in the second.
-func (s *CommandtestPublicTestSuite) TestFlagsDoNotCarryOver() {
-	first := commandtest.Sent(s.T(), []string{
-		"node", "dns", "update", "--target", "server1", "--interface-name", "eth0",
-		"--servers", "9.9.9.9", "--override-dhcp",
-	})
-	s.Equal(`{"servers":["9.9.9.9"],"override_dhcp":true}`, first.Body)
-
-	second := commandtest.Sent(s.T(), []string{
-		"node", "dns", "update", "--target", "server1", "--interface-name", "eth1",
-		"--search-domains", "corp.example",
-	})
-	s.Equal("/api/node/server1/dns/eth1", second.Path)
-	s.Equal(`{"search_domains":["corp.example"]}`, second.Body)
-}
-
-// TestMapFlagsDoNotCarryOver: a map flag adds each value to what it holds,
-// so the vars of the first command line are not in the second.
-func (s *CommandtestPublicTestSuite) TestMapFlagsDoNotCarryOver() {
-	first := commandtest.Sent(s.T(), []string{
-		"node", "schedule", "update", "--target", "server1", "--name", "backup",
-		"--vars", "env=prod",
-	})
-	s.Equal(`{"vars":{"env":"prod"}}`, first.Body)
-
-	second := commandtest.Sent(s.T(), []string{
-		"node", "schedule", "update", "--target", "server1", "--name", "backup",
-		"--schedule", "0 3 * * *",
-	})
-	s.Equal(`{"schedule":"0 3 * * *"}`, second.Body)
 }
 
 func TestCommandtestPublicTestSuite(

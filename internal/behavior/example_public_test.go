@@ -37,44 +37,90 @@ type ExamplePublicTestSuite struct {
 }
 
 func (s *ExamplePublicTestSuite) TestExample() {
-	m := behavior.Write("create", set).
-		Example("One", getIn{Key: "a"}, result{Key: "a"},
-			behavior.After(getIn{Key: "b"}),
-			behavior.Wrote("/etc/a", "a = 1\n"),
-		).
-		Example("Two", getIn{Key: "c"}, result{Key: "c"})
-
-	s.Equal([]behavior.Example{
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want []behavior.Example
+	}{
 		{
-			Doc: "One", Input: getIn{Key: "a"}, Output: result{Key: "a"},
-			Given: []behavior.Given{{Kind: behavior.GivenCall, Input: getIn{Key: "b"}}},
-			Effects: []behavior.Effect{
-				{Kind: behavior.EffectWrote, Path: "/etc/a", Content: "a = 1\n"},
+			name: "each example keeps its input, output, givens and effects, in order",
+			m: behavior.Write("create", set).
+				Example("One", getIn{Key: "a"}, result{Key: "a"},
+					behavior.After(getIn{Key: "b"}),
+					behavior.Wrote("/etc/a", "a = 1\n"),
+				).
+				Example("Two", getIn{Key: "c"}, result{Key: "c"}),
+			want: []behavior.Example{
+				{
+					Doc: "One", Input: getIn{Key: "a"}, Output: result{Key: "a"},
+					Given: []behavior.Given{{Kind: behavior.GivenCall, Input: getIn{Key: "b"}}},
+					Effects: []behavior.Effect{
+						{Kind: behavior.EffectWrote, Path: "/etc/a", Content: "a = 1\n"},
+					},
+				},
+				{Doc: "Two", Input: getIn{Key: "c"}, Output: result{Key: "c"}},
 			},
 		},
-		{Doc: "Two", Input: getIn{Key: "c"}, Output: result{Key: "c"}},
-	}, m.Examples)
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.Examples)
+		})
+	}
 }
 
 func (s *ExamplePublicTestSuite) TestFails() {
-	m := behavior.Read("get", get).
-		Fails("An unmanaged key", getIn{Key: "a"}, "not managed", behavior.After(getIn{Key: "b"}))
-
-	s.Equal([]behavior.Refusal{{
-		Example: behavior.Example{
-			Doc:   "An unmanaged key",
-			Input: getIn{Key: "a"},
-			Given: []behavior.Given{{Kind: behavior.GivenCall, Input: getIn{Key: "b"}}},
+	tests := []struct {
+		name string
+		m    *behavior.Method
+		want []behavior.Refusal
+	}{
+		{
+			name: "a refusal keeps its input, its givens and its error",
+			m: behavior.Read("get", get).
+				Fails("An unmanaged key", getIn{Key: "a"}, "not managed", behavior.After(getIn{Key: "b"})),
+			want: []behavior.Refusal{{
+				Example: behavior.Example{
+					Doc:   "An unmanaged key",
+					Input: getIn{Key: "a"},
+					Given: []behavior.Given{{Kind: behavior.GivenCall, Input: getIn{Key: "b"}}},
+				},
+				Error: "not managed",
+			}},
 		},
-		Error: "not managed",
-	}}, m.Refusals)
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.m.Refusals)
+		})
+	}
 }
 
 func (s *ExamplePublicTestSuite) TestRunsOn() {
-	s.True(behavior.Example{}.RunsOn("debian"), "an example with no platforms runs on each")
 	limited := behavior.Example{Platforms: []behavior.PlatformName{behavior.PlatformSUSE}}
-	s.True(limited.RunsOn(behavior.PlatformSUSE))
-	s.False(limited.RunsOn("debian"))
+	tests := []struct {
+		name     string
+		ex       behavior.Example
+		platform behavior.PlatformName
+		want     bool
+	}{
+		{name: "an example with no platforms runs on each", platform: "debian", want: true},
+		{
+			name:     "an example runs on a platform that it names",
+			ex:       limited,
+			platform: behavior.PlatformSUSE,
+			want:     true,
+		},
+		{name: "an example does not run on another platform", ex: limited, platform: "debian"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.ex.RunsOn(tc.platform))
+		})
+	}
 }
 
 func (s *ExamplePublicTestSuite) TestHostOptions() {

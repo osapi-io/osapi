@@ -126,59 +126,81 @@ func (s *ChainPublicTestSuite) TearDownTest() {
 }
 
 func (s *ChainPublicTestSuite) TestChains() {
-	b := behavior.Register(caller("user", true, behavior.Requires(echo)))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "only the example that runs on a platform it serves, and that sets up, runs, with its call",
+			validateFunc: func() {
+				b := behavior.Register(caller("user", true, behavior.Requires(echo)))
 
-	runs := behaviortest.Chains(b)
+				runs := behaviortest.Chains(b)
 
-	s.Require().Len(runs, 1, "only the example that runs on a platform it serves, and that sets up")
-	s.Equal("get", runs[0].Method)
-	s.Equal("A text", runs[0].Example)
-	s.Equal(behavior.PlatformDebian, runs[0].Platform)
-	root := runs[0].Root
-	s.Equal("user", root.Behavior)
-	s.Equal(echoIn{Text: "hi"}, root.Input)
-	s.Equal(echoOut{Text: "hi"}, root.Output)
-	s.Require().Len(root.Steps, 1)
-	s.Equal("echo", root.Steps[0].Behavior)
-	s.Equal("get", root.Steps[0].Method)
-	s.Empty(behaviortest.ChainProblems(b))
-}
+				s.Require().
+					Len(runs, 1, "only the example that runs on a platform it serves, and that sets up")
+				s.Equal("get", runs[0].Method)
+				s.Equal("A text", runs[0].Example)
+				s.Equal(behavior.PlatformDebian, runs[0].Platform)
+				root := runs[0].Root
+				s.Equal("user", root.Behavior)
+				s.Equal(echoIn{Text: "hi"}, root.Input)
+				s.Equal(echoOut{Text: "hi"}, root.Output)
+				s.Require().Len(root.Steps, 1)
+				s.Equal("echo", root.Steps[0].Behavior)
+				s.Equal("get", root.Steps[0].Method)
+				s.Empty(behaviortest.ChainProblems(b))
+			},
+		},
+		{
+			// A run of the examples runs on no host, so it makes no span, also
+			// for the calls that it makes.
+			name: "a run records the call and no span",
+			validateFunc: func() {
+				spans := tracetest.NewSpanRecorder()
+				prev := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)),
+				)
+				defer otel.SetTracerProvider(prev)
+				b := behavior.Register(caller("user", true, behavior.Requires(echo)))
 
-// TestChainsRecordNoTelemetry: a run of the examples runs on no host, so it
-// makes no span, also for the calls that it makes.
-func (s *ChainPublicTestSuite) TestChainsRecordNoTelemetry() {
-	spans := tracetest.NewSpanRecorder()
-	prev := otel.GetTracerProvider()
-	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
-	defer otel.SetTracerProvider(prev)
-	b := behavior.Register(caller("user", true, behavior.Requires(echo)))
+				runs := behaviortest.Chains(b)
 
-	runs := behaviortest.Chains(b)
+				s.Require().Len(runs, 1)
+				s.Require().Len(runs[0].Root.Steps, 1, "the call is still recorded")
+				s.Empty(spans.Ended(), "no span for the method or for its call")
+			},
+		},
+		{
+			name: "a call that fails is the error of the run and of its step",
+			validateFunc: func() {
+				b := behavior.Register(behavior.Define(
+					"user",
+					"Calls echo",
+					behavior.Node,
+					behavior.Requires(echo),
+					behavior.Platform(
+						"debian",
+						func(host.Host) (callerP, error) { return callerP{calls: true}, nil },
+					),
+					behavior.Read("get", callerGet).
+						Example("A refused text", echoIn{Text: "fail"}, echoOut{}),
+				))
 
-	s.Require().Len(runs, 1)
-	s.Require().Len(runs[0].Root.Steps, 1, "the call is still recorded")
-	s.Empty(spans.Ended(), "no span for the method or for its call")
-}
+				runs := behaviortest.Chains(b)
 
-func (s *ChainPublicTestSuite) TestChainFails() {
-	b := behavior.Register(behavior.Define(
-		"user",
-		"Calls echo",
-		behavior.Node,
-		behavior.Requires(echo),
-		behavior.Platform(
-			"debian",
-			func(host.Host) (callerP, error) { return callerP{calls: true}, nil },
-		),
-		behavior.Read("get", callerGet).Example("A refused text", echoIn{Text: "fail"}, echoOut{}),
-	))
+				s.Require().Len(runs, 1)
+				s.Equal("refused", runs[0].Root.Error)
+				s.Nil(runs[0].Root.Output)
+				s.Equal("refused", runs[0].Root.Steps[0].Error)
+			},
+		},
+	}
 
-	runs := behaviortest.Chains(b)
-
-	s.Require().Len(runs, 1)
-	s.Equal("refused", runs[0].Root.Error)
-	s.Nil(runs[0].Root.Output)
-	s.Equal("refused", runs[0].Root.Steps[0].Error)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ChainPublicTestSuite) TestChainProblems() {

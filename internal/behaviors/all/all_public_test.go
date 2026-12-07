@@ -89,31 +89,74 @@ func (s *AllPublicTestSuite) TestEveryFamilyHasAnExample() {
 // operation, which the catalog endpoint serves from the definitions, is
 // what the full spec says.
 func (s *AllPublicTestSuite) TestOperationsAgreeWithTheSpec() {
-	spec, err := os.ReadFile(
-		filepath.Join("..", "..", "..", "internal", "controller", "api", "gen", "api.yaml"),
-	)
-	s.Require().NoError(err)
-	full, err := authtoken.OperationPermissions(spec)
-	s.Require().NoError(err)
-	s.Equal(full, authtoken.Operations(), "the definitions agree with the full spec")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the definitions agree with the full spec",
+			validateFunc: func() {
+				spec, err := os.ReadFile(
+					filepath.Join(
+						"..",
+						"..",
+						"..",
+						"internal",
+						"controller",
+						"api",
+						"gen",
+						"api.yaml",
+					),
+				)
+				s.Require().NoError(err)
+				full, err := authtoken.OperationPermissions(spec)
+				s.Require().NoError(err)
+				s.Equal(full, authtoken.Operations(), "the definitions agree with the full spec")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
-// TestPermissionsAreDeclared checks the permissions of every registered
-// endpoint group and behavior: a method that names a permission that nothing
-// declares answers 403 to every caller, and a permission that is admin only
-// on one method must be on each.
 func (s *AllPublicTestSuite) TestPermissionsAreDeclared() {
-	s.Empty(authtoken.Check())
+	tests := []struct {
+		name string
+	}{
+		{name: "each permission that a behavior uses is declared"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Empty(authtoken.Check())
+		})
+	}
 }
 
 // TestSDKPermissionsAreCurrent checks that the SDK's permission constants,
 // which go generate writes from internal/authtoken, are each permission a
 // token can have now, a behavior's included.
 func (s *AllPublicTestSuite) TestSDKPermissionsAreCurrent() {
-	got, err := os.ReadFile(filepath.Join("..", "..", "..", authtoken.GoFile))
-	s.Require().NoError(err)
-	s.Equal(authtoken.Go(), string(got),
-		"%s is stale: run go generate ./internal/behaviors/all", authtoken.GoFile)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the generated permissions of the SDK are current",
+			validateFunc: func() {
+				got, err := os.ReadFile(filepath.Join("..", "..", "..", authtoken.GoFile))
+				s.Require().NoError(err)
+				s.Equal(authtoken.Go(), string(got),
+					"%s is stale: run go generate ./internal/behaviors/all", authtoken.GoFile)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *AllPublicTestSuite) TestEveryRouteIsMounted() {

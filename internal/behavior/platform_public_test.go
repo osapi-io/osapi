@@ -410,22 +410,28 @@ func (s *PlatformPublicTestSuite) TestProviderSudo() {
 	}
 }
 
-func (s *PlatformPublicTestSuite) TestSudo() {
-	b := behavior.Define("sysctl", "Kernel parameters", behavior.Node,
-		behavior.Root("sysctl", "--system"), behavior.Root("modprobe", "-r", "dummy"),
-	)
-
-	s.Len(b.RootCalls, 2)
-	s.Equal("sysctl --system", b.RootCalls[0].String())
-	s.Equal("modprobe -r dummy", b.RootCalls[1].String())
-}
-
 func (s *PlatformPublicTestSuite) TestRuns() {
-	b := behavior.Define("neighbors", "Neighbor table", behavior.Node,
-		behavior.Runs("ip"), behavior.Runs("ss", "awk"),
-	)
+	tests := []struct {
+		name string
+		opts []behavior.Option
+		want []string
+	}{
+		{
+			name: "each Runs adds its programs, in order",
+			opts: []behavior.Option{behavior.Runs("ip"), behavior.Runs("ss", "awk")},
+			want: []string{"ip", "ss", "awk"},
+		},
+	}
 
-	s.Equal([]string{"ip", "ss", "awk"}, b.Runs)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define(
+				"neighbors",
+				"Neighbor table",
+				append([]behavior.Option{behavior.Node}, tc.opts...)...)
+			s.Equal(tc.want, b.Runs)
+		})
+	}
 }
 
 func TestPlatformPublicTestSuite(t *testing.T) {

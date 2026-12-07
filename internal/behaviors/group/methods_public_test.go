@@ -39,7 +39,7 @@ type MethodsPublicTestSuite struct {
 	mock *mocks.MockProvider
 }
 
-func (s *MethodsPublicTestSuite) SetupTest() {
+func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.mock = mocks.NewMockProvider(s.ctrl)
 }
@@ -52,32 +52,65 @@ func (s *MethodsPublicTestSuite) TestMethods() {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	dev := group.Account{Name: "dev", GID: 1}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "list returns the groups",
+			validateFunc: func() {
+				s.mock.EXPECT().List(gomock.Any()).Return([]group.Account{dev}, nil)
+				list, err := group.List(ctx, s.mock, group.ListInput{})
+				s.NoError(err)
+				s.Equal([]group.Account{dev}, list)
+			},
+		},
+		{
+			name: "get returns the group",
+			validateFunc: func() {
+				s.mock.EXPECT().Get(gomock.Any(), "dev").Return(dev, nil)
+				got, err := group.Get(ctx, s.mock, group.GetInput{Name: "dev"})
+				s.NoError(err)
+				s.Equal(dev, got)
+			},
+		},
+		{
+			name: "create returns the change",
+			validateFunc: func() {
+				in := group.CreateInput{Name: "dev", GID: 1}
+				s.mock.EXPECT().Create(gomock.Any(), in).Return(true, nil)
+				res, err := group.Create(ctx, s.mock, in)
+				s.NoError(err)
+				s.Equal(group.Result{Name: "dev", Changed: true}, res)
+			},
+		},
+		{
+			name: "update returns the error and no change",
+			validateFunc: func() {
+				s.mock.EXPECT().Update(gomock.Any(), "dev", []string{"a"}).Return(false, boom)
+				res, err := group.Update(
+					ctx,
+					s.mock,
+					group.UpdateInput{Name: "dev", Members: []string{"a"}},
+				)
+				s.ErrorIs(err, boom)
+				s.Equal(group.Result{Name: "dev"}, res)
+			},
+		},
+		{
+			name: "delete returns the change",
+			validateFunc: func() {
+				s.mock.EXPECT().Delete(gomock.Any(), "dev").Return(true, nil)
+				res, err := group.Delete(ctx, s.mock, group.DeleteInput{Name: "dev"})
+				s.NoError(err)
+				s.Equal(group.Result{Name: "dev", Changed: true}, res)
+			},
+		},
+	}
 
-	s.mock.EXPECT().List(gomock.Any()).Return([]group.Account{dev}, nil)
-	list, err := group.List(ctx, s.mock, group.ListInput{})
-	s.NoError(err)
-	s.Equal([]group.Account{dev}, list)
-
-	s.mock.EXPECT().Get(gomock.Any(), "dev").Return(dev, nil)
-	got, err := group.Get(ctx, s.mock, group.GetInput{Name: "dev"})
-	s.NoError(err)
-	s.Equal(dev, got)
-
-	in := group.CreateInput{Name: "dev", GID: 1}
-	s.mock.EXPECT().Create(gomock.Any(), in).Return(true, nil)
-	res, err := group.Create(ctx, s.mock, in)
-	s.NoError(err)
-	s.Equal(group.Result{Name: "dev", Changed: true}, res)
-
-	s.mock.EXPECT().Update(gomock.Any(), "dev", []string{"a"}).Return(false, boom)
-	res, err = group.Update(ctx, s.mock, group.UpdateInput{Name: "dev", Members: []string{"a"}})
-	s.ErrorIs(err, boom)
-	s.Equal(group.Result{Name: "dev"}, res)
-
-	s.mock.EXPECT().Delete(gomock.Any(), "dev").Return(true, nil)
-	res, err = group.Delete(ctx, s.mock, group.DeleteInput{Name: "dev"})
-	s.NoError(err)
-	s.Equal(group.Result{Name: "dev", Changed: true}, res)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(

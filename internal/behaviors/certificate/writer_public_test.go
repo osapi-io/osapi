@@ -106,22 +106,34 @@ func marked() gomock.Matcher {
 // A deploy is unsupported, not a call on a nil object provider, which
 // panicked.
 func (s *WriterPublicTestSuite) TestNoObjectStore() {
-	s.Run("a deploy is unsupported", func() {
-		p, err := certificate.NewWriter(host.Host{
-			Platform:  behavior.PlatformDebian,
-			FS:        s.fs,
-			Exec:      s.exec,
-			Escalator: s.esc,
-			Required:  map[string]any{managedfile.Behavior.Name: s.files},
-		})
-		s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a deploy is unsupported",
+			validateFunc: func() {
+				p, err := certificate.NewWriter(host.Host{
+					Platform:  behavior.PlatformDebian,
+					FS:        s.fs,
+					Exec:      s.exec,
+					Escalator: s.esc,
+					Required:  map[string]any{managedfile.Behavior.Name: s.files},
+				})
+				s.Require().NoError(err)
 
-		s.NotPanics(func() {
-			_, err = certificate.Create(context.Background(), p,
-				certificate.CreateInput{Name: "internal-ca", Object: "internal-ca.pem"})
-		})
-		s.ErrorIs(err, behavior.ErrUnsupported)
-	})
+				s.NotPanics(func() {
+					_, err = certificate.Create(context.Background(), p,
+						certificate.CreateInput{Name: "internal-ca", Object: "internal-ca.pem"})
+				})
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRetryAfterAFailedDeploy: a CA whose file landed and whose rebuild of

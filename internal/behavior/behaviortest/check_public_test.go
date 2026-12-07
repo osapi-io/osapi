@@ -314,6 +314,14 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 
 func (s *CheckPublicTestSuite) TestCheck() {
 	wrote := behavior.Wrote(notePath, "hello")
+	readObject := func(ctx context.Context, p pkg, in pkgIn) (pkgOut, error) {
+		content, contentType, err := p.h.Objects.Object(ctx, in.Name)
+		if err != nil {
+			return pkgOut{}, err
+		}
+
+		return pkgOut{Changed: string(content) == "x" && contentType == "raw"}, nil
+	}
 	tests := []struct {
 		name     string
 		platform behavior.Option
@@ -323,6 +331,23 @@ func (s *CheckPublicTestSuite) TestCheck() {
 		methods  []behavior.Option
 		want     []string
 	}{
+		{
+			name: "when an example reads a stored object, and another one the store does not have",
+			platform: behavior.Platform("debian", func(h host.Host) (pkg, error) {
+				if h.Objects == nil {
+					return pkg{}, behavior.ErrUnsupported
+				}
+
+				return pkg{h: h}, nil
+			}),
+			programs: []behavior.Option{},
+			methods: []behavior.Option{
+				behavior.Read("get", readObject).Describe("Get one").
+					Example("A stored object", pkgIn{Name: "a"}, pkgOut{Changed: true},
+						behavior.Stored("a", "x", "raw")).
+					Fails("An object the store does not have", pkgIn{Name: "b"}, "not found"),
+			},
+		},
 		{
 			name:     "when every example holds",
 			platform: onDebian(nil),
@@ -750,16 +775,35 @@ func (r *recorder) Error(args ...any) {
 }
 
 func (s *CheckPublicTestSuite) TestRun() {
-	b := behavior.Define("note", "A note", behavior.Node, onDebian(nil), behavior.Runs("cat"),
-		behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{Text: "x"},
-			behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
-	)
-	r := &recorder{}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when an example's output is wrong, the run reports it",
+			validateFunc: func() {
+				b := behavior.Define(
+					"note",
+					"A note",
+					behavior.Node,
+					onDebian(nil),
+					behavior.Runs("cat"),
+					behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{Text: "x"},
+						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
+				)
+				r := &recorder{}
 
-	behaviortest.Run(r, b)
+				behaviortest.Run(r, b)
 
-	s.Len(r.errs, 1)
-	s.Contains(r.errs[0], "output")
+				s.Len(r.errs, 1)
+				s.Contains(r.errs[0], "output")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestCheckGohai: a read that runs a command outside gohai fails, unless it
@@ -798,37 +842,6 @@ func (s *CheckPublicTestSuite) TestCheckGohai() {
 			}
 		})
 	}
-}
-
-// TestCheckObjects: a provider reads the objects that the example stores,
-// and an object the example does not store is not found.
-func (s *CheckPublicTestSuite) TestCheckObjects() {
-	read := func(ctx context.Context, p pkg, in pkgIn) (pkgOut, error) {
-		content, contentType, err := p.h.Objects.Object(ctx, in.Name)
-		if err != nil {
-			return pkgOut{}, err
-		}
-
-		return pkgOut{Changed: string(content) == "x" && contentType == "raw"}, nil
-	}
-	b := behavior.Define(
-		"obj",
-		"Objects",
-		behavior.Node,
-		behavior.Platform("debian", func(h host.Host) (pkg, error) {
-			if h.Objects == nil {
-				return pkg{}, behavior.ErrUnsupported
-			}
-
-			return pkg{h: h}, nil
-		}),
-		behavior.Read("get", read).Describe("Get one").
-			Example("A stored object", pkgIn{Name: "a"}, pkgOut{Changed: true},
-				behavior.Stored("a", "x", "raw")).
-			Fails("An object the store does not have", pkgIn{Name: "b"}, "not found"),
-	)
-
-	s.Empty(behaviortest.Check(b))
 }
 
 // TestCheckProgramState: a write whose state a program keeps passes the
