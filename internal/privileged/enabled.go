@@ -31,6 +31,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/avfs/avfs"
 )
 
 // ErrUnsafeEnabled is the error of an enabled list that a user other than
@@ -63,7 +65,7 @@ func ReadEnabled(
 			return nil, err
 		}
 	}
-	data, err := os.ReadFile(path)
+	data, err := avfs.ReadFile(hostFS, path)
 	if err != nil {
 		return nil, err
 	}
