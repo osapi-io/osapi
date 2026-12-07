@@ -330,7 +330,7 @@ func (c *Client) listJobs(
 		return nil, fmt.Errorf("error fetching jobs: %w", err)
 	}
 
-	// Pass 1: light, key names only, no kv.Get()
+	// Pass 1: Light. Key names only, no kv.Get()
 	orderedJobIDs, jobStatuses := computeStatusFromKeyNames(allKeys)
 	if keep != nil {
 		orderedJobIDs = c.keepJobs(ctx, orderedJobIDs, keep)
@@ -391,7 +391,7 @@ func (c *Client) listJobs(
 		slog.Int("all_keys", len(allKeys)),
 	)
 
-	// Pass 2: heavy, kv.Get() only for the page
+	// Pass 2: Heavy. kv.Get() only for the page
 	jobs := make([]*job.QueuedJob, 0, len(matchingIDs))
 	for _, id := range matchingIDs {
 		jobKey := "jobs." + id

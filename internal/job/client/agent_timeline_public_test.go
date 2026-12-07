@@ -153,7 +153,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 			useState:   true,
 			marshalErr: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
-				// No KV expectations: marshal fails before Put
+				// No KV expectations: marshal fails before Put.
 			},
 			validateFunc: func(err error) {
 				s.Error(err)

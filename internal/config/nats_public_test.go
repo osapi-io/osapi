@@ -111,7 +111,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 			},
 		},
 		{
-			name: "partial config — only KV buckets set",
+			name: "partial config, with only KV buckets set",
 			nats: config.NATS{
 				KV: config.NATSKV{
 					Bucket: "job-queue",

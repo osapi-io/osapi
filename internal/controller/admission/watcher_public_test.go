@@ -270,7 +270,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(mockEntry, nil)
 
-				// AcceptAgent: Publish response — verify the acceptance payload.
+				// AcceptAgent: Publish response. Verify the acceptance payload.
 				s.mockPKI.EXPECT().PublicKey().Return(s.pubKey)
 				s.mockNC.EXPECT().
 					PublishCore(gomock.Any(), "osapi.enroll.response.machine-001", gomock.Any()).
