@@ -660,11 +660,12 @@ full name. It does not fail the `HTTP` and `RBACHTTP` suffixes of the test
 layers. It also fails a testify assertion with a custom message, or its `f`
 form. A test file states an exception with `//testshape:allow <rule> <reason>`,
 where the rule is `method` or `message`. In the doc or the body of a function,
-the exception covers that function. Elsewhere, it covers the file.
-`internal/testshape/known.txt` holds the breaks that the repository had when the
-check came. osapi-io/osapi#2021 and osapi-io/osapi#2022 remove them. Remove or
-change the line of each break that you fix, because the check fails for a line
-that does not match.
+the exception covers that function. Put an exception for the whole file before
+the package clause. The check warns for one after it, because a blank line can
+cut the doc of a function off its function. `internal/testshape/known.txt` holds
+the breaks that the repository had when the check came. osapi-io/osapi#2021 and
+osapi-io/osapi#2022 remove them. Remove or change the line of each break that
+you fix, because the check fails for a line that does not match.
 
 ### Test layers
 

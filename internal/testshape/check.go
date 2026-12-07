@@ -43,6 +43,8 @@ const directive = "//testshape:allow "
 const (
 	ruleMethod  = "method"
 	ruleMessage = "message"
+	// ruleWarning is a finding that does not fail the check.
+	ruleWarning = "warning"
 )
 
 // httpSuffixes are the suffixes of a test method that tests a function
@@ -53,21 +55,80 @@ var httpSuffixes = []string{"HTTP", "RBACHTTP"}
 // message, with no testing.T: a call with more has a custom message. Fail
 // and FailNow take a message as their argument, so they are not here.
 var arity = map[string]int{
-	"Condition": 1, "Contains": 2, "DirExists": 1, "ElementsMatch": 2, "Empty": 1,
-	"Equal": 2, "EqualError": 2, "EqualExportedValues": 2, "EqualValues": 2,
-	"Error": 1, "ErrorAs": 2, "ErrorContains": 2, "ErrorIs": 2, "Eventually": 3,
-	"EventuallyWithT": 3, "Exactly": 2, "False": 1, "FileExists": 1, "Greater": 2,
-	"GreaterOrEqual": 2, "Implements": 2, "InDelta": 3, "InDeltaMapValues": 3,
-	"InDeltaSlice": 3, "InEpsilon": 3, "InEpsilonSlice": 3, "IsDecreasing": 1,
-	"IsIncreasing": 1, "IsNonDecreasing": 1, "IsNonIncreasing": 1, "IsType": 2,
-	"JSONEq": 2, "Len": 2, "Less": 2, "LessOrEqual": 2, "Negative": 1, "Never": 3,
-	"Nil": 1, "NoDirExists": 1, "NoError": 1, "NoFileExists": 1, "NotContains": 2,
-	"NotElementsMatch": 2, "NotEmpty": 1, "NotEqual": 2, "NotEqualValues": 2,
-	"NotErrorAs": 2, "NotErrorIs": 2, "NotImplements": 2, "NotNil": 1,
-	"NotPanics": 1, "NotRegexp": 2, "NotSame": 2, "NotSubset": 2, "NotZero": 1,
-	"Panics": 1, "PanicsWithError": 2, "PanicsWithValue": 2, "Positive": 1,
-	"Regexp": 2, "Same": 2, "Subset": 2, "True": 1, "WithinDuration": 3,
-	"WithinRange": 3, "YAMLEq": 2, "Zero": 1,
+	"Condition":           1,
+	"Contains":            2,
+	"DirExists":           1,
+	"ElementsMatch":       2,
+	"Empty":               1,
+	"Equal":               2,
+	"EqualError":          2,
+	"EqualExportedValues": 2,
+	"EqualValues":         2,
+	"Error":               1,
+	"ErrorAs":             2,
+	"ErrorContains":       2,
+	"ErrorIs":             2,
+	"Eventually":          3,
+	"EventuallyWithT":     3,
+	"Exactly":             2,
+	"False":               1,
+	"FileExists":          1,
+	"Greater":             2,
+	"GreaterOrEqual":      2,
+	"Implements":          2,
+	"InDelta":             3,
+	"InDeltaMapValues":    3,
+	"HTTPBodyContains":    5,
+	"HTTPBodyNotContains": 5,
+	"HTTPError":           4,
+	"HTTPRedirect":        4,
+	"HTTPStatusCode":      5,
+	"HTTPSuccess":         4,
+	"InDeltaSlice":        3,
+	"InEpsilon":           3,
+	"InEpsilonSlice":      3,
+	"IsDecreasing":        1,
+	"IsIncreasing":        1,
+	"IsNonDecreasing":     1,
+	"IsNonIncreasing":     1,
+	"IsNotType":           2,
+	"IsType":              2,
+	"JSONEq":              2,
+	"Len":                 2,
+	"Less":                2,
+	"LessOrEqual":         2,
+	"Negative":            1,
+	"Never":               3,
+	"Nil":                 1,
+	"NoDirExists":         1,
+	"NoError":             1,
+	"NoFileExists":        1,
+	"NotContains":         2,
+	"NotElementsMatch":    2,
+	"NotEmpty":            1,
+	"NotEqual":            2,
+	"NotEqualValues":      2,
+	"NotErrorAs":          2,
+	"NotErrorIs":          2,
+	"NotImplements":       2,
+	"NotNil":              1,
+	"NotPanics":           1,
+	"NotRegexp":           2,
+	"NotSame":             2,
+	"NotSubset":           2,
+	"NotZero":             1,
+	"Panics":              1,
+	"PanicsWithError":     2,
+	"PanicsWithValue":     2,
+	"Positive":            1,
+	"Regexp":              2,
+	"Same":                2,
+	"Subset":              2,
+	"True":                1,
+	"WithinDuration":      3,
+	"WithinRange":         3,
+	"YAMLEq":              2,
+	"Zero":                1,
 }
 
 // testify is the import path of the packages of testify whose functions
@@ -233,7 +294,7 @@ func checkFile(
 	f *ast.File,
 	funcs map[string]bool,
 ) []finding {
-	allowed := exceptions(f)
+	allowed, warnings := exceptions(fset, f)
 	pkgs := map[string]bool{}
 	for _, imp := range f.Imports {
 		path := strings.Trim(imp.Path.Value, `"`)
@@ -246,7 +307,16 @@ func checkFile(
 		}
 		pkgs[name] = true
 	}
-	var out []finding
+	fields := assertionFields(f, pkgs)
+	// A first pass finds each field that a function sets to an asserter,
+	// such as s.r = s.Require() in SetupTest, which the other functions
+	// read.
+	for _, d := range f.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
+			messages(fd, pkgs, fields)
+		}
+	}
+	out := warnings
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
 		if !ok || fd.Body == nil {
@@ -263,7 +333,7 @@ func checkFile(
 		if allowed.covers(ruleMessage, fd) {
 			continue
 		}
-		for _, call := range messages(fd, pkgs) {
+		for _, call := range messages(fd, pkgs, fields) {
 			out = append(out, finding{
 				pos:  fset.Position(call.Pos()),
 				rule: ruleMessage,
@@ -307,9 +377,11 @@ func (a allowed) covers(
 // exceptions reads each directive of f. A directive with no rule that it
 // knows, or with no reason, states no exception.
 func exceptions(
+	fset *token.FileSet,
 	f *ast.File,
-) allowed {
+) (allowed, []finding) {
 	a := allowed{file: map[string]bool{}}
+	var warnings []finding
 	for _, g := range f.Comments {
 		for _, c := range g.List {
 			rest, ok := strings.CutPrefix(c.Text, directive)
@@ -322,13 +394,25 @@ func exceptions(
 			}
 			if fd := enclosing(f, c.Pos()); fd != nil {
 				a.funcs = append(a.funcs, span{rule: rule, pos: fd.Pos()})
-			} else {
-				a.file[rule] = true
+				continue
+			}
+			a.file[rule] = true
+			// A directive for the whole file is before the package clause.
+			// One after it is most often the doc of a function that a blank
+			// line cut off.
+			if c.Pos() > f.Package {
+				warnings = append(warnings, finding{
+					pos:  fset.Position(c.Pos()),
+					rule: ruleWarning,
+					text: "the exception covers the whole file: to cover one function, " +
+						"put it in the doc of the function, with no blank line; to cover " +
+						"the file, put it before the package clause",
+				})
 			}
 		}
 	}
 
-	return a
+	return a, warnings
 }
 
 // enclosing is the function whose doc or body holds pos, or nil.
@@ -397,19 +481,37 @@ func methodName(
 func messages(
 	fd *ast.FuncDecl,
 	pkgs map[string]bool,
+	fields map[string]bool,
 ) []*ast.CallExpr {
 	asserters := suiteNames(fd)
+	isA := func(x ast.Expr) bool { return isAsserter(x, asserters, fields, pkgs) }
 	var out []*ast.CallExpr
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.AssignStmt:
-			// r := s.Require(), and r := require.New(t).
+			// r := s.Require(), r := require.New(t), and h.r = s.Require().
 			for i, rhs := range n.Rhs {
-				if isAsserter(rhs, asserters, pkgs) {
-					if id, ok := n.Lhs[i].(*ast.Ident); ok {
-						asserters[id.Name] = true
-					}
+				if !isA(rhs) {
+					continue
 				}
+				switch lhs := n.Lhs[i].(type) {
+				case *ast.Ident:
+					asserters[lhs.Name] = true
+				case *ast.SelectorExpr:
+					fields[lhs.Sel.Name] = true
+				}
+			}
+		case *ast.ValueSpec:
+			// var r = s.Require(), and var r *require.Assertions.
+			for i, name := range n.Names {
+				if isAssertions(n.Type, pkgs) || (i < len(n.Values) && isA(n.Values[i])) {
+					asserters[name.Name] = true
+				}
+			}
+		case *ast.KeyValueExpr:
+			// helper{r: s.Require()}.
+			if key, ok := n.Key.(*ast.Ident); ok && isA(n.Value) {
+				fields[key.Name] = true
 			}
 		case *ast.CallExpr:
 			sel, ok := n.Fun.(*ast.SelectorExpr)
@@ -428,7 +530,7 @@ func messages(
 			switch {
 			case isPkg(sel.X, pkgs):
 				want++
-			case isAsserter(sel.X, asserters, pkgs):
+			case isA(sel.X):
 			default:
 				return true
 			}
@@ -488,16 +590,59 @@ func isPkg(
 	return ok && pkgs[id.Name]
 }
 
+// assertionFields are the fields of the structs of f whose type is the
+// Assertions of testify.
+func assertionFields(
+	f *ast.File,
+	pkgs map[string]bool,
+) map[string]bool {
+	fields := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if st, ok := n.(*ast.StructType); ok {
+			for _, field := range st.Fields.List {
+				if !isAssertions(field.Type, pkgs) {
+					continue
+				}
+				for _, name := range field.Names {
+					fields[name.Name] = true
+				}
+			}
+		}
+
+		return true
+	})
+
+	return fields
+}
+
+// isAssertions is whether t is *assert.Assertions or *require.Assertions.
+func isAssertions(
+	t ast.Expr,
+	pkgs map[string]bool,
+) bool {
+	star, ok := t.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := star.X.(*ast.SelectorExpr)
+
+	return ok && sel.Sel.Name == "Assertions" && isPkg(sel.X, pkgs)
+}
+
 // isAsserter is whether x is a value whose methods are the assertions: a
-// suite, its Require or Assert, or what require.New or assert.New makes.
+// suite, its Require or Assert, what require.New or assert.New makes, or a
+// field that holds one of them.
 func isAsserter(
 	x ast.Expr,
 	asserters map[string]bool,
+	fields map[string]bool,
 	pkgs map[string]bool,
 ) bool {
 	switch x := x.(type) {
 	case *ast.Ident:
 		return asserters[x.Name]
+	case *ast.SelectorExpr:
+		return fields[x.Sel.Name]
 	case *ast.CallExpr:
 		sel, ok := x.Fun.(*ast.SelectorExpr)
 		if !ok {
@@ -505,7 +650,7 @@ func isAsserter(
 		}
 		switch sel.Sel.Name {
 		case "Require", "Assert":
-			return len(x.Args) == 0 && isAsserter(sel.X, asserters, pkgs)
+			return len(x.Args) == 0 && isAsserter(sel.X, asserters, fields, pkgs)
 		case "New":
 			return isPkg(sel.X, pkgs)
 		}
@@ -585,9 +730,11 @@ func run(
 	}
 	counts := map[string]int{}
 	seen := map[string]bool{}
-	var bad []string
+	var bad, warnings []string
 	for _, f := range found {
 		switch {
+		case f.rule == ruleWarning:
+			warnings = append(warnings, "warning: "+f.String())
 		case f.rule == ruleMessage && k.messages[f.pos.Filename] > 0:
 			counts[f.pos.Filename]++
 		case f.rule == ruleMethod && k.methods[f.pos.Filename+" "+methodOf(f)]:
@@ -597,10 +744,21 @@ func run(
 		}
 	}
 	for file, n := range k.messages {
-		if counts[file] != n {
+		switch m := counts[file]; {
+		case m > n:
 			bad = append(bad, fmt.Sprintf(
-				"known.txt has %d custom messages in %s, and the file has %d: change the count",
-				n, file, counts[file]))
+				"%s has %d custom messages, and known.txt holds %d: remove the message that you added",
+				file,
+				m,
+				n,
+			))
+		case m == 0:
+			bad = append(bad, fmt.Sprintf(
+				"%s has no custom message, and known.txt holds %d: remove its line", file, n))
+		case m < n:
+			bad = append(bad, fmt.Sprintf(
+				"%s has %d custom messages, and known.txt holds %d: lower the count to %d",
+				file, m, n, m))
 		}
 	}
 	for m := range k.methods {
@@ -610,6 +768,9 @@ func run(
 				m,
 			))
 		}
+	}
+	for _, wn := range warnings {
+		fmt.Fprintln(w, wn)
 	}
 	if len(bad) == 0 {
 		return 0

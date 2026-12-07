@@ -227,9 +227,10 @@ message test/integration/authz_allow_test.go 12
 message test/integration/authz_test.go 5
 message test/integration/behavior_test.go 18
 message test/integration/behaviorlive_test.go 5
-message test/integration/cli_test.go 4
+message test/integration/cli_test.go 13
 message test/integration/clicases_test.go 16
 message test/integration/inflight_test.go 7
+message test/integration/scenario_run_test.go 5
 message test/integration/scenario_test.go 10
 message test/integration/sdkcalls_test.go 6
 message test/integration/security_test.go 1
