@@ -5,6 +5,7 @@ export * from './catalog-api-catalog/catalog-api-catalog';
 export * from './certificate-api-certificate-operations/certificate-api-certificate-operations';
 export * from './command-api-command-operations/command-api-command-operations';
 export * from './connectivity-api-connectivity-operations/connectivity-api-connectivity-operations';
+export * from './directory-api-directory-operations/directory-api-directory-operations';
 export * from './disk-api-disk-operations/disk-api-disk-operations';
 export * from './dns-api-dns-operations/dns-api-dns-operations';
 export * from './docker-api-docker-operations/docker-api-docker-operations';

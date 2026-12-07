@@ -44,8 +44,9 @@ var ErrNotDeclared = errors.New("the step does not declare this path with Writes
 var ErrLink = errors.New("is a symbolic link, which root does not follow")
 
 // ErrRefused is the error of a change that the guard never makes: a
-// setuid, setgid or sticky bit, a file with more than one link, a file
-// that is not a regular file, a link, a temporary file or a tree.
+// setuid or sticky bit, a setgid bit on a file that is not a directory, a
+// file with more than one link, a file that is not a regular file, a link,
+// a temporary file or a tree.
 var ErrRefused = errors.New("the guard of the step refuses it")
 
 // writeFlags are the flags of OpenFile that change a file.
@@ -179,7 +180,8 @@ func checkMode(
 
 // target refuses a file that a change must not touch: one with a setuid,
 // setgid or sticky bit, one with more than one link, and one that is not
-// a regular file, or a directory where dirOK.
+// a regular file, or a directory where dirOK. A directory may have the
+// setgid bit, which gives each new file in it the group of the directory.
 func target(
 	p string,
 	mode fs.FileMode,
@@ -187,10 +189,12 @@ func target(
 	dirOK bool,
 ) error {
 	switch {
-	case mode&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky) != 0:
-		return fmt.Errorf("%s has a setuid, setgid or sticky bit: %w", p, ErrRefused)
+	case mode.IsDir() && dirOK && mode&(fs.ModeSetuid|fs.ModeSticky) != 0:
+		return fmt.Errorf("%s has a setuid or sticky bit: %w", p, ErrRefused)
 	case mode.IsDir() && dirOK:
 		return nil
+	case mode&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky) != 0:
+		return fmt.Errorf("%s has a setuid, setgid or sticky bit: %w", p, ErrRefused)
 	case !mode.IsRegular():
 		return fmt.Errorf("%s is not a regular file: %w", p, ErrRefused)
 	case nlink > 1:
@@ -402,18 +406,40 @@ func (g *guard) change(
 	return other()
 }
 
-// Chmod sets the mode of name, which has no setuid, setgid or sticky bit.
+// ErrSetgidFile is the error of a setgid bit on a file that is not a
+// directory.
+var ErrSetgidFile = fmt.Errorf("the setgid bit goes only on a directory: %w", ErrRefused)
+
+// Chmod sets the mode of name, which has no setuid or sticky bit. The mode
+// of a directory may have the setgid bit.
 func (g *guard) Chmod(
 	name string,
 	mode fs.FileMode,
 ) error {
-	if err := checkMode(name, mode); err != nil {
+	setgid := mode&fs.ModeSetgid != 0
+	if err := checkMode(name, mode&^fs.ModeSetgid); err != nil {
 		return err
 	}
 
 	return g.change(name, os.O_RDONLY, true,
-		func(fd int) error { return fchmod(fd, mode) },
-		func() error { return g.VFS.Chmod(name, mode) })
+		func(fd int) error {
+			if setgid {
+				if !isDirFd(fd) {
+					return ErrSetgidFile
+				}
+			}
+
+			return fchmod(fd, mode)
+		},
+		func() error {
+			if setgid {
+				if info, err := g.Lstat(name); err != nil || !info.IsDir() {
+					return errors.Join(err, fmt.Errorf("%s: %w", name, ErrSetgidFile))
+				}
+			}
+
+			return g.VFS.Chmod(name, mode)
+		})
 }
 
 // Chown sets the owner of name, which is never a link.

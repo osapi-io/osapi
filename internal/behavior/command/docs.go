@@ -391,6 +391,9 @@ func effectLine(
 			codeSpan(strings.TrimRight(e.Content, "\n")))
 	case behavior.EffectRemoved:
 		return "removes " + codeSpan(e.Path)
+	case behavior.EffectDir:
+		return fmt.Sprintf("makes the directory %s with mode %s", codeSpan(e.Path),
+			codeSpan(e.Content))
 	default:
 		return "runs " + codeSpan(e.Command)
 	}

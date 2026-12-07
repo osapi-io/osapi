@@ -1,0 +1,69 @@
+---
+id: put-node-directory
+title: "Make a directory, or give it its mode, owner and group"
+description: "Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused."
+sidebar_label: "Make a directory, or give it its mode, owner and group"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "put api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Make a directory, or give it its mode, owner and group"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"put"}
+  path={"/api/node/{hostname}/directory"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./put-node-directory.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./put-node-directory.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./put-node-directory.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

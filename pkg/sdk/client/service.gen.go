@@ -49,11 +49,12 @@ type ServiceCreateInput struct {
 //
 // Gets the object from the object store, or takes the content of the input,
 // and writes it as the unit file of the service, such as
-// /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit
-// file at that path that osapi did not write, such as the agent's own
-// osapi-agent.service, is refused. A unit file that already has the content
-// does not change. The service does not start: start and enable are their own
-// actions.
+// /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name
+// that ends in @, such as app@, is a template unit, osapi-app@.service, which
+// systemd starts only as an instance. A unit file at that path that osapi did
+// not write, such as the agent's own osapi-agent.service, is refused. A unit
+// file that already has the content does not change. The service does not
+// start: start and enable are their own actions.
 //
 // It sends POST /api/node/{hostname}/service, and needs the permission
 // service:write.

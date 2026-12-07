@@ -52,7 +52,7 @@ var serviceCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Deploy a unit file\n  osapi client node service create --target web-01 --name app --object app.service\n\n  # A unit file that has the content\n  osapi client node service create --target web-01 --name app --object app.service\n\n  # Deploy a unit file from content, with no object\n  osapi client node service create --target web-01 --name app --content $'[Unit]\\nDescription=Example app\\n\\n[Service]\\nExecStart=/bin/sleep infinity\\n\\n[Install]\\nWantedBy=multi-user.target\\n'",
-	Long:    "Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.",
+	Long:    "Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")

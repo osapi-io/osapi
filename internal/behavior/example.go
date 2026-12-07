@@ -21,6 +21,8 @@
 package behavior
 
 import (
+	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -339,14 +341,18 @@ const (
 	EffectRemoved EffectKind = "removed"
 	// EffectRan checks a command ran.
 	EffectRan EffectKind = "ran"
+	// EffectDir checks a directory is there with a mode.
+	EffectDir EffectKind = "dir"
 )
 
 // Effect is one change an example makes on the host.
 type Effect struct {
 	Kind EffectKind `json:"kind"`
-	// Path is the file, for EffectWrote and EffectRemoved.
+	// Path is the file, for EffectWrote and EffectRemoved, or the
+	// directory, for EffectDir.
 	Path string `json:"path,omitempty"`
-	// Content is the file's whole content, for EffectWrote.
+	// Content is the file's whole content, for EffectWrote, or the mode of
+	// the directory in octal, with the setgid bit, for EffectDir.
 	Content string `json:"content,omitempty"`
 	// Command is the command line, for EffectRan.
 	Command string `json:"command,omitempty"`
@@ -445,6 +451,28 @@ func Wrote(
 	content string,
 ) Effect {
 	return Effect{Kind: EffectWrote, Path: path, Content: content}
+}
+
+// MadeDir says the call leaves path a directory with mode, in octal with
+// four digits, such as 2750: its permission bits and its setgid bit.
+func MadeDir(
+	path string,
+	mode string,
+) Effect {
+	return Effect{Kind: EffectDir, Path: path, Content: mode}
+}
+
+// OctalMode is mode in octal with four digits, as MadeDir takes it: its
+// permission bits, and 2000 for its setgid bit.
+func OctalMode(
+	mode fs.FileMode,
+) string {
+	bits := uint32(mode.Perm())
+	if mode&fs.ModeSetgid != 0 {
+		bits |= 0o2000
+	}
+
+	return fmt.Sprintf("%04o", bits)
 }
 
 // Removed says the call leaves path absent.

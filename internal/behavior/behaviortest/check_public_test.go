@@ -530,6 +530,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						behavior.Wrote(notePath, "bye"),
 						behavior.Wrote("/var/lib/osapi/agent/missing", "x"),
 						behavior.Removed(notePath),
+						behavior.MadeDir("/var/lib/osapi/agent", "0700"),
+						behavior.MadeDir(notePath, "0700"),
 						behavior.Ran("reload")),
 			},
 			want: []string{
@@ -537,6 +539,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				"wrote /var/lib/osapi/agent/note as",
 				"did not write /var/lib/osapi/agent/missing",
 				"did not remove /var/lib/osapi/agent/note",
+				"left /var/lib/osapi/agent as a directory with mode \"0755\", want \"0700\"",
+				"left /var/lib/osapi/agent/note as a directory with mode \"\", want \"0700\"",
 				"did not run \"reload\"",
 				"running it again reports changed: true",
 			},

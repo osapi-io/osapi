@@ -1,0 +1,69 @@
+---
+id: delete-node-directory
+title: "Remove a directory"
+description: "Removes the directory at the path. Without recursive, a directory that holds something is refused. With recursive, it removes each entry first, by its own path: a link in the directory is removed, not the file that it names. A path with no directory reports changed: false. A directory of the system, such as /etc or /var/lib, is refused."
+sidebar_label: "Remove a directory"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "delete api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Remove a directory"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/api/node/{hostname}/directory"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Removes the directory at the path. Without recursive, a directory that holds something is refused. With recursive, it removes each entry first, by its own path: a link in the directory is removed, not the file that it names. A path with no directory reports changed: false. A directory of the system, such as /etc or /var/lib, is refused.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./delete-node-directory.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./delete-node-directory.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./delete-node-directory.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

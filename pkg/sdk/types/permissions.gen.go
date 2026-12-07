@@ -16,6 +16,8 @@ const (
 	PermCommandExecute      Permission = "command:execute"
 	PermCommandShell        Permission = "command:shell"
 	PermConnectivityExecute Permission = "connectivity:execute"
+	PermDirectoryRead       Permission = "directory:read"
+	PermDirectoryWrite      Permission = "directory:write"
 	PermDiskRead            Permission = "disk:read"
 	PermDnsRead             Permission = "dns:read"
 	PermDnsWrite            Permission = "dns:write"
@@ -85,6 +87,8 @@ func (Permission) Values() []Permission {
 		PermCommandExecute,
 		PermCommandShell,
 		PermConnectivityExecute,
+		PermDirectoryRead,
+		PermDirectoryWrite,
 		PermDiskRead,
 		PermDnsRead,
 		PermDnsWrite,

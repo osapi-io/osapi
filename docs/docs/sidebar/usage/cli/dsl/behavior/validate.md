@@ -168,8 +168,8 @@ checks these. Each failure ends with its fix:
   declares. Fix: Correct the output of the example, or the provider that returns
   a different one.
 - `effects`: An example of a write that changes the host declares its effects,
-  and the host has each one after the call. Fix: Add Wrote, Removed or Ran to
-  the example, or correct the effect that the provider did not make.
+  and the host has each one after the call. Fix: Add Wrote, MadeDir, Removed or
+  Ran to the example, or correct the effect that the provider did not make.
 - `idempotent`: A second call with the same input reports changed: false. Fix:
   Compare the host with the input before the provider acts, and change nothing
   when they agree.
