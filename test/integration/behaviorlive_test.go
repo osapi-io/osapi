@@ -84,7 +84,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 					c := commandLine(b, m, r.Input)
 					code, stderr, rows := s.rawResults(c)
 					s.T().Logf("%s: it failed for its connection, not its input",
-						strings.Join(c.args, " "))
+						clip(strings.Join(c.args, " ")))
 					s.NotRegexp(
 						connectionError,
 						stderr,
