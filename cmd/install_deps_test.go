@@ -24,6 +24,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -40,6 +41,39 @@ func TestInstallDepsTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(InstallDepsTestSuite))
+}
+
+// TestInstallDeps: osapi install looks for a file through the file system
+// of the process, so a test gives it one in memory (osapi-io/osapi#1739).
+func (s *InstallDepsTestSuite) TestInstallDeps() {
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{
+			name: "when the file system has the file it exists",
+			path: "/etc/osapi/osapi.yaml",
+			want: true,
+		},
+		{
+			name: "when the file system does not have the file it does not exist",
+			path: "/etc/osapi/nosuch.yaml",
+			want: false,
+		},
+	}
+	was := appFs
+	defer func() { appFs = was }()
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+			s.Require().NoError(fs.WriteFile("/etc/osapi/osapi.yaml", []byte("{}"), 0o600))
+			appFs = fs
+
+			s.Equal(tc.want, installDeps().Exists(tc.path))
+		})
+	}
 }
 
 func (s *InstallDepsTestSuite) TestInstallHost() {
