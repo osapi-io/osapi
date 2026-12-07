@@ -257,10 +257,6 @@ func startEnrollment(
 	return enrollment{watcher: watcher, rotation: rotation, certs: certs}, nil
 }
 
-// errNoUserKey is a join in operator mode from an agent that sent no NATS
-// user key: an agent older than the controller.
-var errNoUserKey = errors.New("the agent sent no NATS user key: upgrade it")
-
 // joinAgentUser is the NATS user that a join gives an agent: in operator
 // mode, a JWT for the agent's own user key, with the agent's permissions,
 // signed with controller.join.signing_key_file; else the static agent user.
@@ -272,11 +268,7 @@ func joinAgentUser(
 	// With auth callout, the agent connects with its own user key, which
 	// the callout admits as the machine: the join gives it no user.
 	if j.Callout.IssuerKeyFile != "" {
-		return func(req pki.JoinRequest) (pki.JoinNATS, error) {
-			if req.NATSUserKey == "" {
-				return pki.JoinNATS{}, errNoUserKey
-			}
-
+		return func(pki.JoinRequest) (pki.JoinNATS, error) {
 			return pki.JoinNATS{Callout: true}, nil
 		}, nil, nil
 	}
@@ -310,9 +302,6 @@ func joinAgentUser(
 	}
 
 	return func(req pki.JoinRequest) (pki.JoinNATS, error) {
-		if req.NATSUserKey == "" {
-			return pki.JoinNATS{}, errNoUserKey
-		}
 		token, err := mint(req.NATSUserKey, req.MachineID)
 		if err != nil {
 			return pki.JoinNATS{}, err
