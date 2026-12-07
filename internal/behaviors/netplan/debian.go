@@ -56,19 +56,23 @@ type debian struct {
 	src    source.Sources
 }
 
+// newDebian writes each file through the managedfile behavior that it
+// requires, so it declines a host where managedfile has no provider, such as
+// an agent with no file state store.
 func newDebian(
 	h host.Host,
 ) (Provider, error) {
+	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	if files == nil {
+		return nil, behavior.ErrUnsupported
+	}
+
 	return &debian{
 		logger: h.Logger.With(slog.String("subsystem", "provider.netplan")),
-		files: managedfile.Through(
-			host.Require[managedfile.Provider](h, managedfile.Behavior),
-			h,
-			"netplan",
-		),
-		exec: h.Exec,
-		h:    h,
-		src:  h.Sources(),
+		files:  managedfile.Through(files, h, "netplan"),
+		exec:   h.Exec,
+		h:      h,
+		src:    h.Sources(),
 	}, nil
 }
 
