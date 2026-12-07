@@ -50,7 +50,7 @@ func (s *ChainPublicTestSuite) TestRecord() {
 		s.Require().NoError(err)
 		s.Require().Len(root.Steps, 1)
 		s.Equal("sysctl", root.Steps[0].Behavior)
-		s.Equal("list", root.Steps[0].Method, "the first method declared with get")
+		s.Equal("list", root.Steps[0].Method)
 		s.Equal(getIn{Key: "k"}, root.Steps[0].Input)
 		s.Equal(out, root.Steps[0].Output)
 		s.Empty(root.Steps[0].Error)
@@ -85,15 +85,15 @@ func (s *ChainPublicTestSuite) TestRecord() {
 		s.Require().Len(wire, 3)
 		s.Equal("sysctl", wire[0].Behavior)
 		s.Equal("list", wire[0].Method)
-		s.Nil(wire[0].Changed, "an output with no changed field")
+		s.Nil(wire[0].Changed)
 		s.GreaterOrEqual(wire[0].DurationMS, int64(0))
 		s.Require().Len(wire[0].Steps, 1)
 		s.Require().NotNil(wire[0].Steps[0].Changed)
 		s.True(*wire[0].Steps[0].Changed)
 		s.Equal("boom", wire[1].Error)
-		s.Nil(wire[1].Changed, "an output that is not an object")
-		s.Nil(wire[2].Changed, "an output that is not JSON")
-		s.Nil((&behavior.Step{}).Wire(), "a method that called none")
+		s.Nil(wire[1].Changed)
+		s.Nil(wire[2].Changed)
+		s.Nil((&behavior.Step{}).Wire())
 	})
 
 	s.Run("a call without Record records nothing", func() {
@@ -222,7 +222,7 @@ func (s *ChainPublicTestSuite) TestSecretLeaks() {
 		Key: "PRIVATE-KEY", Token: "secret://default/token", Name: "web",
 	})
 	s.Equal(map[string]any{"key": "[redacted]", "token": "secret://default/token", "name": "web"},
-		parent.Input, "the step records the reference, or [redacted]")
+		parent.Input)
 
 	tests := []struct {
 		name  string
@@ -281,8 +281,7 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	for _, p := range behavior.ChainProblems() {
 		s.NotEqual("setup", p.Behavior)
 	}
-	s.Equal(map[string]bool{behavior.RuleRequires: true, behavior.RuleInternal: true}, rules,
-		"only the chain rules: the writes rule is dsl behavior validate's")
+	s.Equal(map[string]bool{behavior.RuleRequires: true, behavior.RuleInternal: true}, rules)
 	for _, p := range behavior.ChainProblems() {
 		s.Equal(behavior.ChainChecks.Fix(p.Rule), p.Fix)
 	}

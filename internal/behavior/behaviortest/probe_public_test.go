@@ -215,7 +215,7 @@ func (s *ProbePublicTestSuite) TestProbes() {
 		s.Run(tc.name, func() {
 			got := probed(tc.b)
 
-			s.Require().Len(got, len(tc.want), strings.Join(got, "\n"))
+			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
 				s.Contains(got[i], want)
 			}

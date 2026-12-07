@@ -175,8 +175,7 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 					instruments.BehaviorDuration,
 					instruments.BehaviorChanges,
 				} {
-					s.ElementsMatch(i.Labels, got[i.Name],
-						"the labels that the metrics reference gives for %s", i.Name)
+					s.ElementsMatch(i.Labels, got[i.Name])
 				}
 			},
 		},
@@ -189,7 +188,7 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 				s.Equal(codes.Error, spans[0].Status().Code)
 				attrs := attribute.NewSet(spans[0].Attributes()...)
 				_, ok := attrs.Value(behavior.AttrChanged)
-				s.False(ok, "a read records no changed")
+				s.False(ok)
 				s.EqualValues(1, metrics[instruments.BehaviorCalls.Name])
 				s.Zero(metrics[instruments.BehaviorChanges.Name])
 			},
@@ -238,7 +237,6 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 				s.Equal(
 					"behavior.sysctl.list",
 					spans[0].Name(),
-					"the first method declared with get",
 				)
 				s.Equal(parent.SpanContext().SpanID(), spans[0].Parent().SpanID())
 				s.EqualValues(1, s.metrics()[instruments.BehaviorCalls.Name])
@@ -270,7 +268,7 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 
 				s.ErrorContains(err, "method list")
 				s.ErrorContains(err, "required")
-				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code, "the refusal is on the span")
+				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
 			},
 		},
 		{
@@ -318,7 +316,7 @@ func (s *TelemetryPublicTestSuite) TestQuiet() {
 				s.Empty(s.spans.Ended())
 				var rm metricdata.ResourceMetrics
 				s.Require().NoError(s.reader.Collect(context.Background(), &rm))
-				s.Empty(rm.ScopeMetrics, "no metric")
+				s.Empty(rm.ScopeMetrics)
 			},
 		},
 	}

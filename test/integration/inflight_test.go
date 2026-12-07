@@ -48,7 +48,8 @@ func (s *InFlightSuite) hostname() string {
 		} `json:"items"`
 	}
 	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 	s.Require().NoError(parseJSON(out, &resp))
 	for _, a := range resp.Items {
 		if target == "_any" || a.Hostname == target {
@@ -92,7 +93,8 @@ func (s *InFlightSuite) TestJobOutlivesNewLabels() {
 	host := s.hostname()
 	defer func() {
 		_, stderr, code := runCLI("client", "agent", "config", "update", "--hostname", host)
-		s.Zero(code, stderr)
+		s.T().Log(stderr)
+		s.Zero(code)
 		s.applied(host)
 	}()
 
@@ -111,18 +113,23 @@ func (s *InFlightSuite) TestJobOutlivesNewLabels() {
 	time.Sleep(time.Second)
 	_, stderr, code := runCLI("client", "agent", "config", "update", "--hostname", host,
 		"--labels", "inflight=1")
-	s.Require().Zero(code, stderr)
+	s.T().Log(stderr)
+	s.Require().Zero(code)
 
 	r := <-done
 	skipIfCommandOff(s.T(), r.out)
-	s.Require().Zero(r.code, "%s%s", r.stderr, r.out)
+	s.T().Logf("%s%s", r.stderr, r.out)
+	s.Require().Zero(r.code)
 	var body struct {
 		Results []map[string]any `json:"results"`
 	}
-	s.Require().NoError(parseJSON(r.out, &body), r.out)
+	s.T().Log(r.out)
+	s.Require().NoError(parseJSON(r.out, &body))
 	s.Require().NotEmpty(body.Results)
-	s.Equal("ok", body.Results[0]["status"], "the job sent its result: %v", body.Results[0])
-	s.False(strings.Contains(r.out, "timeout"), r.out)
+	s.T().Logf("the job sent its result: %v", body.Results[0])
+	s.Equal("ok", body.Results[0]["status"])
+	s.T().Log(r.out)
+	s.False(strings.Contains(r.out, "timeout"))
 }
 
 func TestInFlightSuite(

@@ -72,13 +72,11 @@ func (s *SettingsPublicTestSuite) TestSettings() {
 				s.Equal(
 					"/var/kv",
 					behavior.Settings[goodSettings](b).Dir,
-					"before loading, the defaults",
 				)
 				b.SetSettings(goodSettings{Dir: "/srv/kv"})
 				s.Equal(
 					"/srv/kv",
 					behavior.Settings[goodSettings](b).Dir,
-					"after loading, the decoded value",
 				)
 
 				plain := behavior.Define("plain", "No settings", behavior.Node)

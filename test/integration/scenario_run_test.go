@@ -234,16 +234,16 @@ func (r *run) step(
 		}
 		if st.exits {
 			code := p.exited(st.wait)
+			s.T().Logf("the agent still runs after %s: the controller admitted it",
+				st.wait)
 			s.NotEqual(
 				-1,
 				code,
-				"the agent still runs after %s: the controller admitted it",
-				st.wait,
 			)
+			s.T().Logf("the agent stopped with no error:\n%s",
+				redact(tail(p.out.String(), 20)))
 			s.NotZero(
 				code,
-				"the agent stopped with no error:\n%s",
-				redact(tail(p.out.String(), 20)),
 			)
 			r.f.stopProc(p)
 			delete(r.procs, st.start)
@@ -257,7 +257,8 @@ func (r *run) step(
 		return ""
 	case st.kill != "":
 		p := r.procs[st.kill]
-		s.Require().NotNil(p, "no agent %s to kill", st.kill)
+		s.T().Logf("no agent %s to kill", st.kill)
+		s.Require().NotNil(p)
 		_ = p.cmd.Process.Kill()
 		<-p.done
 		delete(r.procs, st.kill)
@@ -289,7 +290,8 @@ func (r *run) step(
 		var code int
 		if st.logs != "" {
 			p := r.procs[st.logs]
-			s.Require().NotNil(p, "no agent %s to read", st.logs)
+			s.T().Logf("no agent %s to read", st.logs)
+			s.Require().NotNil(p)
 			stdout = p.out.String()
 		} else {
 			stdout, stderr, code = r.command(st, args, keyDir, stdin)
@@ -306,7 +308,8 @@ func (r *run) step(
 		}
 		time.Sleep(max(st.pause, 500*time.Millisecond))
 	}
-	s.Require().Empty(why, "%s", strings.Join(append([]string{}, args...), " "))
+	s.T().Logf("%s", strings.Join(append([]string{}, args...), " "))
+	s.Require().Empty(why)
 	if st.wait == 0 && st.pause > 0 {
 		time.Sleep(st.pause)
 	}

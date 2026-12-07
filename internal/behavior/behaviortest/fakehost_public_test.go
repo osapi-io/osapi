@@ -24,7 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -180,7 +179,7 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 
 				return
 			}
-			s.Empty(problems, strings.Join(problems, "\n"))
+			s.Empty(problems)
 		})
 	}
 }

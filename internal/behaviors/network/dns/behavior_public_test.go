@@ -46,7 +46,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 // resolv.conf there (osapi-io/osapi#1496).
 func (s *BehaviorPublicTestSuite) TestPrograms() {
 	for _, p := range dns.Behavior.PlatformRuns {
-		s.NotContains(p.Programs, "resolvectl", "resolvectl is required on %s", p.Platform)
+		s.NotContains(p.Programs, "resolvectl")
 	}
 	s.Contains(dns.Behavior.RunsIfPresent, "resolvectl")
 }

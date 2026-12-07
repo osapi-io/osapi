@@ -304,7 +304,7 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 
 			got := behaviortest.Check(b)
 
-			s.Require().Len(got, len(tc.want), strings.Join(got, "\n"))
+			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
 				s.Contains(got[i], want)
 			}
@@ -752,7 +752,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 
 			problems := behaviortest.Check(b)
 
-			s.Len(problems, len(tc.want), strings.Join(problems, "\n"))
+			s.Len(problems, len(tc.want))
 			for i, want := range tc.want {
 				if i < len(problems) {
 					s.Contains(problems[i], want)
@@ -836,7 +836,7 @@ func (s *CheckPublicTestSuite) TestCheckGohai() {
 
 			got := behaviortest.Check(b)
 
-			s.Require().Len(got, len(tc.want), strings.Join(got, "\n"))
+			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
 				s.Contains(got[i], want)
 			}
@@ -907,7 +907,7 @@ func (s *CheckPublicTestSuite) TestCheckProgramState() {
 
 			got := behaviortest.Check(b)
 
-			s.Require().Len(got, len(tc.want), strings.Join(got, "\n"))
+			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
 				s.Contains(got[i], want)
 			}

@@ -99,11 +99,10 @@ func (s *GenfilePublicTestSuite) TestRun() {
 			},
 			wantErr: "pkg/gen/b.go: unsupported type for literal",
 			validateFunc: func() {
-				s.Equal(old, s.read("pkg/gen/old.go"), "the file of the last run stays")
+				s.Equal(old, s.read("pkg/gen/old.go"))
 				s.Equal(
 					old,
 					s.read("pkg/gen/a.go"),
-					"a file rendered before the failure is not written",
 				)
 				s.Equal("package gen\n", s.read("pkg/gen/hand.go"))
 			},
@@ -144,16 +143,15 @@ func (s *GenfilePublicTestSuite) TestRun() {
 				return w.Flush()
 			},
 			validateFunc: func() {
-				s.Empty(s.read("pkg/gen/old.go"), "a generated file that no run writes is removed")
+				s.Empty(s.read("pkg/gen/old.go"))
 				s.Contains(s.read("pkg/gen/a.go"), `const Value = "a"`)
 				s.Equal("# Code generated\nopenapi: 3.0.0\n", s.read("pkg/gen/api.yaml"))
-				s.Equal("package gen\n", s.read("pkg/gen/hand.go"), "a file a person wrote stays")
+				s.Equal("package gen\n", s.read("pkg/gen/hand.go"))
 				s.Empty(s.read("pkg/other.go"))
 				reg := s.read("pkg/all/gen/gen.go")
 				s.Less(
 					indexOf(reg, "osapi/pkg/a"),
 					indexOf(reg, "osapi/pkg/b"),
-					"the registry imports in order",
 				)
 			},
 		},
@@ -238,7 +236,7 @@ func (s *GenfilePublicTestSuite) TestRun() {
 				entries, err := os.ReadDir(filepath.Join(s.root, "pkg/gen"))
 				s.Require().NoError(err)
 				for _, e := range entries {
-					s.NotContains(e.Name(), ".dir.go.", "the temporary file is removed")
+					s.NotContains(e.Name(), ".dir.go.")
 				}
 			},
 		},

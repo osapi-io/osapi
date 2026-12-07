@@ -587,7 +587,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 			for _, p := range command.Validate(tc.group) {
 				got = append(got, p.Message)
 				seen[p.Rule] = true
-				s.Equal(command.Checks.Fix(p.Rule), p.Fix, "every rule has a check")
+				s.Equal(command.Checks.Fix(p.Rule), p.Fix)
 				s.NotEmpty(p.Fix)
 				s.Equal(p.Message+" Fix: "+p.Fix, p.String())
 				s.Equal(tc.group.Path(), p.Group)
@@ -623,7 +623,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 		}
 		got = append(got, p.Message)
 		seen[p.Rule] = true
-		s.Equal(command.Checks.Fix(p.Rule), p.Fix, "every rule has a check")
+		s.Equal(command.Checks.Fix(p.Rule), p.Fix)
 	}
 	s.Equal([]string{
 		`badTags.Size has render:"nope", which the output does not know.`,
@@ -641,7 +641,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 	checked := make([]string, 0, len(command.Checks))
 	for _, c := range command.Checks {
 		checked = append(checked, c.Rule)
-		s.NotEmpty(c.Requires, c.Rule)
+		s.NotEmpty(c.Requires)
 	}
 	triggered := make([]string, 0, len(seen))
 	for r := range seen {
@@ -650,7 +650,6 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 	s.ElementsMatch(
 		checked,
 		triggered,
-		"each check is triggered by a case, and each rule has a check",
 	)
 }
 
@@ -677,15 +676,15 @@ func (s *ValidatePublicTestSuite) TestGlobalFlag() {
 func (s *ValidatePublicTestSuite) TestRoot() {
 	seen := map[string]bool{}
 	for _, r := range command.RootGroups {
-		s.False(seen[r.Name], "%s is in RootGroups once", r.Name)
+		s.False(seen[r.Name])
 		seen[r.Name] = true
-		s.NotEmpty(r.Purpose, r.Name)
+		s.NotEmpty(r.Purpose)
 		got, ok := command.Root(r.Name)
 		s.True(ok)
 		s.Equal(r, got)
 	}
 	_, ok := command.Root("token")
-	s.False(ok, "a word that is not in RootGroups")
+	s.False(ok)
 
 	root := &cobra.Command{Use: "osapi"}
 	version := &cobra.Command{Use: "version", Short: "x"}
@@ -694,7 +693,7 @@ func (s *ValidatePublicTestSuite) TestRoot() {
 	command.DescribeRoot(root)
 	want, _ := command.Root("version")
 	s.Equal(want.Purpose, version.Short)
-	s.Equal("Help about any command", other.Short, "a word of cobra keeps its help")
+	s.Equal("Help about any command", other.Short)
 }
 
 // spanSecretIn records its secret on a span, which the secret rule refuses.
@@ -719,7 +718,7 @@ func (s *ValidatePublicTestSuite) TestFlaggable() {
 		reflect.TypeFor[float64]():           false,
 		reflect.TypeFor[[]int]():             false,
 	} {
-		s.Equal(want, command.Flaggable(t), t.String())
+		s.Equal(want, command.Flaggable(t))
 	}
 }
 
@@ -730,7 +729,7 @@ func (s *ValidatePublicTestSuite) TestNamedString() {
 		reflect.TypeFor[secret.Value]():   false,
 		reflect.TypeFor[int]():            false,
 	} {
-		s.Equal(want, command.NamedString(t), t.String())
+		s.Equal(want, command.NamedString(t))
 	}
 }
 

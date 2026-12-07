@@ -105,8 +105,8 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 						s.Require().NoError(os.WriteFile(golden, got, 0o644))
 					}
 					want, err := os.ReadFile(golden)
-					s.Require().NoError(err, "no golden file; run with -update")
-					s.Equal(string(want), string(got), rel)
+					s.Require().NoError(err)
+					s.Equal(string(want), string(got))
 				}
 			},
 		},

@@ -1123,7 +1123,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			messagesOf := map[string][]string{}
 			for _, p := range behavior.ValidateBehavior(tc.b) {
 				assert.NotEmpty(s.T(), p.Message)
-				assert.NotEmpty(s.T(), p.Fix, "every rule has a fix")
+				assert.NotEmpty(s.T(), p.Fix)
 				rules = append(rules, p.Rule)
 				if p.Rule == behavior.RuleSettings {
 					messages = append(messages, p.Message)

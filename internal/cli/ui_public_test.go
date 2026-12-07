@@ -231,7 +231,7 @@ func (suite *UIPublicTestSuite) TestShapes() {
 			}
 
 			want, err := os.ReadFile(path)
-			suite.Require().NoError(err, "no golden file; run with -update")
+			suite.Require().NoError(err)
 			suite.Equal(string(want), got)
 		})
 	}
@@ -267,7 +267,7 @@ func (suite *UIPublicTestSuite) TestFlushTraceID() {
 	cli.PrintTraceID(id)
 	out := captureStdout(cli.FlushTraceID)
 	suite.Contains(out, "trace "+id)
-	suite.Empty(captureStdout(cli.FlushTraceID), "printed once")
+	suite.Empty(captureStdout(cli.FlushTraceID))
 
 	cli.PrintTraceID(id)
 	captureStdout(func() {
@@ -280,14 +280,14 @@ func (suite *UIPublicTestSuite) TestFlushTraceID() {
 			[]cli.Section{{Headers: tr.Headers, Rows: tr.Rows, Errors: tr.Errors}},
 		)
 	})
-	suite.Empty(captureStdout(cli.FlushTraceID), "the summary line had it")
+	suite.Empty(captureStdout(cli.FlushTraceID))
 
-	suite.Empty(captureStdout(cli.FlushTraceID), "no trace, no line")
+	suite.Empty(captureStdout(cli.FlushTraceID))
 
 	cli.SetJSONOutput(true)
 	defer cli.SetJSONOutput(false)
 	cli.PrintTraceID(id)
-	suite.Empty(captureStdout(cli.FlushTraceID), "--json prints none")
+	suite.Empty(captureStdout(cli.FlushTraceID))
 }
 
 // TestTraceTransport: each answer's traceresponse is the command's trace,
@@ -311,13 +311,12 @@ func (suite *UIPublicTestSuite) TestTraceTransport() {
 	suite.Contains(
 		captureStdout(cli.FlushTraceID),
 		"trace "+id,
-		"a failed answer has its trace too",
 	)
 
 	_, err := cli.TraceTransport{Base: http.DefaultTransport}.RoundTrip(
 		httptest.NewRequest(http.MethodGet, "http://127.0.0.1:1/", nil),
 	)
-	suite.Error(err, "no answer, no trace")
+	suite.Error(err)
 	suite.Empty(captureStdout(cli.FlushTraceID))
 }
 
@@ -874,7 +873,7 @@ func (suite *UIPublicTestSuite) TestHandleError() {
 
 				suite.Contains(buf.String(), "not found")
 				suite.Contains(buf.String(), "trace 4bf92f3577b34da6a3ce929d0e0e4736")
-				suite.Empty(captureStdout(cli.FlushTraceID), "printed once")
+				suite.Empty(captureStdout(cli.FlushTraceID))
 			},
 		},
 	}

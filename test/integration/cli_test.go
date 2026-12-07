@@ -101,9 +101,11 @@ func (s *CommandSmokeSuite) TestRefusals() {
 			s.Run(fmt.Sprintf("%s %d", c.path, i+1), func() {
 				args := append(strings.Fields(c.path), refusalArgs(r)...)
 				stdout, stderr, code := runDirect(s.fx.dir, command.Stdin(r), args...)
-				s.NotZero(code, "%s: a refusal succeeded: %s", strings.Join(args, " "), stdout)
-				s.NotRegexp(connectionError, stderr,
-					"%s: it failed for its connection, not its input", strings.Join(args, " "))
+				s.T().Logf("%s: a refusal succeeded: %s", strings.Join(args, " "), stdout)
+				s.NotZero(code)
+				s.T().
+					Logf("%s: it failed for its connection, not its input", strings.Join(args, " "))
+				s.NotRegexp(connectionError, stderr)
 			})
 		}
 	}
@@ -142,11 +144,12 @@ func (s *CommandSmokeSuite) TestExamples() {
 				}
 				s.fx.before(c, i, args)
 				stdout, stderr, code := runRetried(s.fx.dir, stdin, p.env, args...)
-				s.Require().Zero(code, "%s: %s%s", strings.Join(args, " "), stderr, stdout)
+				s.T().Logf("%s: %s%s", strings.Join(args, " "), stderr, stdout)
+				s.Require().Zero(code)
 				var out any
 				if slices.Contains(args, "--json") {
-					s.True(json.Valid([]byte(strings.TrimSpace(stdout))),
-						"%s: --json printed no JSON: %s", strings.Join(args, " "), stdout)
+					s.T().Logf("%s: --json printed no JSON: %s", strings.Join(args, " "), stdout)
+					s.True(json.Valid([]byte(strings.TrimSpace(stdout))))
 					_ = parseJSON(stdout, &out)
 				}
 				s.fx.after(c)
@@ -345,8 +348,10 @@ func (f *fixtures) json(
 	args ...string,
 ) {
 	stdout, stderr, code := runCLI(append(args, "--json")...)
-	f.s.Require().Zero(code, "%s: %s", strings.Join(args, " "), stderr)
-	f.s.Require().NoError(parseJSON(stdout, v), stdout)
+	f.s.T().Logf("%s: %s", strings.Join(args, " "), stderr)
+	f.s.Require().Zero(code)
+	f.s.T().Log(stdout)
+	f.s.Require().NoError(parseJSON(stdout, v))
 }
 
 // agent is the hostname and the machine ID of the agent the suite targets.
@@ -409,7 +414,7 @@ func (f *fixtures) value(
 				} `json:"items"`
 			}
 			f.json(&resp, "client", "audit", "list", "--limit", "1")
-			f.s.Require().NotEmpty(resp.Items, "the audit log is empty")
+			f.s.Require().NotEmpty(resp.Items)
 
 			return resp.Items[0].ID
 		})
@@ -423,7 +428,8 @@ func (f *fixtures) value(
 				f.s.T().
 					Skip("the suite's server has no tracing backend: just int in the lab runs trace get")
 			}
-			f.s.Require().NotNil(m, "the CLI printed no trace: %s%s", stdout, stderr)
+			f.s.T().Logf("the CLI printed no trace: %s%s", stdout, stderr)
+			f.s.Require().NotNil(m)
 
 			return m[1]
 		})
@@ -533,7 +539,8 @@ func (f *fixtures) before(
 	name := args[slices.Index(args, "--name")+1]
 	_, stderr, code := runCLI("client", "file", "upload", "--name", name,
 		"--file", f.value(c, "/tmp/app.conf"))
-	f.s.Require().Zero(code, "upload %s again: %s", name, stderr)
+	f.s.T().Logf("upload %s again: %s", name, stderr)
+	f.s.Require().Zero(code)
 }
 
 // settled waits until the agent that the suite targets applied its newest
@@ -578,7 +585,8 @@ func (f *fixtures) after(
 		args := append(slices.Clone(u.args), "--hostname", host)
 		_, stderr, code := runCLI(args...)
 		if u.nothing == "" || !strings.Contains(stderr, u.nothing) {
-			f.s.Zero(code, "%s: %s", strings.Join(args, " "), stderr)
+			f.s.T().Logf("%s: %s", strings.Join(args, " "), stderr)
+			f.s.Zero(code)
 		}
 	})
 }
@@ -594,7 +602,8 @@ func (f *fixtures) readBack(
 ) {
 	fill := func(v string) string {
 		filled, err := fillOut(v, out)
-		f.s.Require().NoError(err, "%s: %s", rb.Command, v)
+		f.s.T().Logf("%s: %s", rb.Command, v)
+		f.s.Require().NoError(err)
 		if strings.Contains(filled, "[") {
 			return selectorValue.ReplaceAllStringFunc(filled, func(sel string) string {
 				m := selectorValue.FindStringSubmatch(sel)
@@ -606,7 +615,8 @@ func (f *fixtures) readBack(
 		return f.value(c, filled)
 	}
 	flags, err := fillOut(rb.Flags, out)
-	f.s.Require().NoError(err, "%s: %s", rb.Command, rb.Flags)
+	f.s.T().Logf("%s: %s", rb.Command, rb.Flags)
+	f.s.Require().NoError(err)
 	words, _ := f.example(c, flags)
 	args := append(append(strings.Fields(rb.Command), words...), "--json")
 	fields := make([]clicommand.Field, 0, len(rb.Fields))
@@ -647,7 +657,8 @@ func (f *fixtures) readBack(
 		}
 		time.Sleep(2 * time.Second)
 	}
-	f.s.Empty(problems, "%s: the read of the example's result: %s", c.path, strings.Join(args, " "))
+	f.s.T().Logf("%s: the read of the example's result: %s", c.path, strings.Join(args, " "))
+	f.s.Empty(problems)
 }
 
 // selectorValue is the value of a selector in a path, which the suite

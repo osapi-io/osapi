@@ -348,12 +348,11 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			wantErr: "permission denied",
 			validateFunc: func(root string, files []string) {
 				s.Nil(files)
-				s.NoDirExists(filepath.Join(root, "internal", "behaviors", "motd"),
-					"the behavior's files are removed")
+				s.NoDirExists(filepath.Join(root, "internal", "behaviors", "motd"))
 				all, err := s.fs.ReadFile(
 					filepath.Join(root, "internal", "behaviors", "all", "all.go"))
 				s.Require().NoError(err)
-				s.Equal(allGo, string(all), "all.go is as it was")
+				s.Equal(allGo, string(all))
 			},
 		},
 		{
@@ -429,8 +428,8 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 					s.Require().NoError(s.fs.WriteFile(golden, got, 0o644))
 				}
 				want, err := s.fs.ReadFile(golden)
-				s.Require().NoError(err, "no golden file; run with -update")
-				s.Equal(string(want), string(got), rel)
+				s.Require().NoError(err)
+				s.Equal(string(want), string(got))
 			}
 		}
 	}

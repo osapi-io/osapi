@@ -40,7 +40,7 @@ func (s *DocsPalettePublicTestSuite) TestDocsPaletteCSS() {
 
 	s.Contains(css, ":root {\n  --osapi-heading-1: #0a8fb0;")
 	s.Contains(css, "[data-theme='dark'] {\n  --osapi-heading-1: #00d5ff;")
-	s.NotContains(css, "--osapi-link", "a link is a heading color, not a color of its own")
+	s.NotContains(css, "--osapi-link")
 	s.Contains(css, "  --osapi-accent: #2300fd;")
 	s.Contains(css, "  --osapi-ok: #67ea94;")
 	s.Contains(css, "  --osapi-warn: #ffd787;")
@@ -65,7 +65,7 @@ func (s *DocsPalettePublicTestSuite) TestFilesAreCurrent() {
 	} {
 		got, err := os.ReadFile(filepath.Join("..", "..", file))
 		s.Require().NoError(err)
-		s.Equal(want, string(got), "%s is stale: run go generate ./internal/behaviors/all", file)
+		s.Equal(want, string(got))
 	}
 }
 

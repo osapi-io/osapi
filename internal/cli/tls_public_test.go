@@ -94,7 +94,7 @@ func (s *TLSPublicTestSuite) TestTLSTransport() {
 				t, ok := rt.(*http.Transport)
 				s.Require().True(ok)
 				s.True(tlspolicy.Approved(t.TLSClientConfig, false))
-				s.Nil(t.TLSClientConfig.RootCAs, "it trusts the system roots")
+				s.Nil(t.TLSClientConfig.RootCAs)
 			},
 		},
 		{

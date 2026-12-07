@@ -143,7 +143,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				if i == 0 {
 					want = sortedBody(data)
 				}
-				s.Require().JSONEq(want, string(data), "call %d", i)
+				s.Require().JSONEq(want, string(data))
 			}
 		})
 

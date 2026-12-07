@@ -82,7 +82,7 @@ func (s *ReaderPublicTestSuite) TestReadOnly() {
 		s.Require().NoError(err)
 
 		_, err = p.Remove(context.Background(), "internal-ca")
-		s.ErrorIs(err, behavior.ErrUnsupported, h.Platform)
+		s.ErrorIs(err, behavior.ErrUnsupported)
 	}
 }
 

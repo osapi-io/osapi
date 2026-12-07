@@ -146,7 +146,7 @@ func (s *AuthorizationSuite) sendBody(
 // the contract names, and its refusal is an ErrorResponse.
 func (s *AuthorizationSuite) TestEachRouteRefuses() {
 	routes := s.routes()
-	s.Require().Greater(len(routes), 50, "the contract has the routes")
+	s.Require().Greater(len(routes), 50)
 	for _, r := range routes {
 		// A permission that each built-in role grants, such as catalog:read,
 		// has no role to refuse: its route is checked for the 401 only.
@@ -158,17 +158,19 @@ func (s *AuthorizationSuite) TestEachRouteRefuses() {
 		}
 		s.Run(r.method+" "+r.path, func() {
 			code, _ := s.send(r, "")
-			s.Equal(http.StatusUnauthorized, code, "no token")
+			s.Equal(http.StatusUnauthorized, code)
 			if !refusable {
 				return
 			}
 			code, data := s.send(r, token)
-			s.Equal(http.StatusForbidden, code, "a token without %s: %s", r.permission, data)
+			s.T().Logf("a token without %s: %s", r.permission, data)
+			s.Equal(http.StatusForbidden, code)
 			var e struct {
 				Error string `json:"error"`
 			}
-			s.NoError(json.Unmarshal(data, &e), "the refusal is JSON: %s", data)
-			s.NotEmpty(e.Error, "the refusal says why")
+			s.T().Logf("the refusal is JSON: %s", data)
+			s.NoError(json.Unmarshal(data, &e))
+			s.NotEmpty(e.Error)
 		})
 	}
 }

@@ -155,7 +155,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			Behavior: "status", Chain: "status → (disk, netcfg → files)",
 			Calls: []string{"disk", "netcfg"}, UsedBy: []string{},
 		},
-	}, got.Items, "a behavior in no chain is left out")
+	}, got.Items)
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
@@ -171,19 +171,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Require().NoError(err)
 				s.Equal("dns → netcfg → files", got.Chain)
 				s.Len(got.Runs, 2)
-				s.Require().Len(got.Examples, 1, "an example with no call has no section")
+				s.Require().Len(got.Examples, 1)
 				s.Equal("A server (update)", got.Examples[0].Example)
 				calls := got.Examples[0].Calls
 				s.Require().Len(calls, 3)
 				s.Equal(chain.Call{
 					Call: "dns update", Sends: "server=9.9.9.9 tags=[a, b] text=\"two words\"",
 					Gets: "changed=true",
-				}, calls[0], "a field with no value is left out")
+				}, calls[0])
 				s.Equal("└─ netcfg update", calls[1].Call)
 				s.Equal("content=<3 lines> meta={\"k\":\"v\"}", calls[1].Sends)
 				s.Equal("· └─ files update", calls[2].Call)
 				s.Equal("error: disk full", calls[2].Gets)
-				s.Len([]rune(calls[2].Sends), 70, "a long value is cut for the table")
+				s.Len([]rune(calls[2].Sends), 70)
 				s.True(strings.HasSuffix(calls[2].Sends, "…"))
 			},
 		},

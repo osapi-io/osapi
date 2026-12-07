@@ -271,26 +271,31 @@ func (s *CLICasesTestSuite) TestEachCommandHasACase() {
 		seen[c.path] = true
 		p := cliPolicies[c.path]
 		if c.process {
-			s.NotEmpty(p.skip, "%s is a process: give it a skip in cliPolicies", c.path)
+			s.T().Logf("%s is a process: give it a skip in cliPolicies", c.path)
+			s.NotEmpty(p.skip)
 		}
 		if p.skip == "" {
-			s.True(len(c.examples) > 0 || len(c.refusals) > 0,
-				"%s has no example and no refusal for the integration suite to run: add an "+
-					"Example or a Fails to its definition, or a skip with the reason to cliPolicies",
+			s.T().Logf("%s has no example and no refusal for the integration suite to run: add an "+
+				"Example or a Fails to its definition, or a skip with the reason to cliPolicies",
 				c.path)
+			s.True(len(c.examples) > 0 || len(c.refusals) > 0)
 		}
 	}
 	s.eachWriteIsChecked(seen)
 	for path := range undoes {
-		s.True(seen[path], "undoes names %s, which no definition has", path)
+		s.T().Logf("undoes names %s, which no definition has", path)
+		s.True(seen[path])
 	}
 	for path, p := range cliPolicies {
-		s.True(seen[path], "cliPolicies names %s, which no definition has", path)
+		s.T().Logf("cliPolicies names %s, which no definition has", path)
+		s.True(seen[path])
 		if p.skip != "" {
-			s.GreaterOrEqual(len(p.skip), 40, "%s: say why the suite cannot run it", path)
-			s.True(issueRef.MatchString(p.issue) || p.elsewhere != "",
-				"%s: a skip names the open issue that makes it run, as osapi-io/<repo>#<n>, "+
+			s.T().Logf("%s: say why the suite cannot run it", path)
+			s.GreaterOrEqual(len(p.skip), 40)
+			s.T().
+				Logf("%s: a skip names the open issue that makes it run, as osapi-io/<repo>#<n>, "+
 					"or the check that runs it elsewhere", path)
+			s.True(issueRef.MatchString(p.issue) || p.elsewhere != "")
 		}
 	}
 }
@@ -311,28 +316,30 @@ func (s *CLICasesTestSuite) eachWriteIsChecked(
 		}
 		for _, e := range c.examples {
 			if c.writes() && c.noCheck == "" {
-				s.NotEmpty(e.Checks, "%s %s: a write with no read of its result: add a Check "+
+				s.T().Logf("%s %s: a write with no read of its result: add a Check "+
 					"or a CheckFails after the Example, or a NoCheck with the reason", c.path, e.Flags)
+				s.NotEmpty(e.Checks)
 			}
 			for _, rb := range e.Checks {
+				s.T().Logf("%s: its Check runs %s, which no definition has",
+					c.path,
+					rb.Command)
 				s.True(
 					seen[rb.Command],
-					"%s: its Check runs %s, which no definition has",
-					c.path,
-					rb.Command,
 				)
+				s.T().Logf("%s: its Check runs %s, which is not a read",
+					c.path,
+					rb.Command)
 				s.True(
 					reads[rb.Command],
-					"%s: its Check runs %s, which is not a read",
-					c.path,
-					rb.Command,
 				)
-				s.True(len(rb.Fields) > 0 || rb.Fails != "",
-					"%s: its Check of %s asserts nothing", c.path, rb.Command)
+				s.T().Logf("%s: its Check of %s asserts nothing", c.path, rb.Command)
+				s.True(len(rb.Fields) > 0 || rb.Fails != "")
 			}
 		}
 		if c.noCheck != "" {
-			s.GreaterOrEqual(len(c.noCheck), 40, "%s: say why no read shows its result", c.path)
+			s.T().Logf("%s: say why no read shows its result", c.path)
+			s.GreaterOrEqual(len(c.noCheck), 40)
 		}
 	}
 }
@@ -340,7 +347,8 @@ func (s *CLICasesTestSuite) eachWriteIsChecked(
 func (s *CLICasesTestSuite) TestRefusalsAreInputs() {
 	for _, c := range cliCases() {
 		for _, r := range c.refusals {
-			s.Equal(reflect.Struct, reflect.TypeOf(r).Kind(), "%s: a refusal is an input", c.path)
+			s.T().Logf("%s: a refusal is an input", c.path)
+			s.Equal(reflect.Struct, reflect.TypeOf(r).Kind())
 		}
 	}
 }
@@ -368,7 +376,8 @@ func (s *CLICasesTestSuite) TestEachLiveFieldIsAField() {
 				for _, l := range ex.Live {
 					count++
 					where := b.Name + " " + m.Name + " " + ex.Doc
-					s.Contains(known, l.Fact, "%s: no value for the fact %s", where, l.Fact)
+					s.T().Logf("%s: no value for the fact %s", where, l.Fact)
+					s.Contains(known, l.Fact)
 					t := reflect.TypeOf(ex.Input)
 					found := false
 					for i := range t.NumField() {
@@ -377,6 +386,9 @@ func (s *CLICasesTestSuite) TestEachLiveFieldIsAField() {
 							continue
 						}
 						found = true
+						s.T().Logf("%s: %s is not a string or an int",
+							where,
+							l.Field)
 						s.Contains(
 							[]reflect.Kind{
 								reflect.String,
@@ -385,15 +397,13 @@ func (s *CLICasesTestSuite) TestEachLiveFieldIsAField() {
 								reflect.Int64,
 							},
 							f.Type.Kind(),
-							"%s: %s is not a string or an int",
-							where,
-							l.Field,
 						)
 					}
-					s.True(found, "%s: %T has no field %s", where, ex.Input, l.Field)
+					s.T().Logf("%s: %T has no field %s", where, ex.Input, l.Field)
+					s.True(found)
 				}
 			}
 		}
 	}
-	s.NotZero(count, "no example marks a field Live")
+	s.NotZero(count)
 }

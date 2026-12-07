@@ -138,7 +138,7 @@ func (s *ChainPublicTestSuite) TestChains() {
 				runs := behaviortest.Chains(b)
 
 				s.Require().
-					Len(runs, 1, "only the example that runs on a platform it serves, and that sets up")
+					Len(runs, 1)
 				s.Equal("get", runs[0].Method)
 				s.Equal("A text", runs[0].Example)
 				s.Equal(behavior.PlatformDebian, runs[0].Platform)
@@ -168,8 +168,8 @@ func (s *ChainPublicTestSuite) TestChains() {
 				runs := behaviortest.Chains(b)
 
 				s.Require().Len(runs, 1)
-				s.Require().Len(runs[0].Root.Steps, 1, "the call is still recorded")
-				s.Empty(spans.Ended(), "no span for the method or for its call")
+				s.Require().Len(runs[0].Root.Steps, 1)
+				s.Empty(spans.Ended())
 			},
 		},
 		{

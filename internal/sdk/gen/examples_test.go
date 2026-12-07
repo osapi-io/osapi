@@ -124,8 +124,7 @@ func (s *ExamplesTestSuite) TestRun() {
 
 				s.Require().NoError(generate(s.root, false))
 
-				s.NoFileExists(filepath.Join(s.root, exampleDir, "file.go"),
-					"a service with no example has no program, and the old one goes")
+				s.NoFileExists(filepath.Join(s.root, exampleDir, "file.go"))
 			},
 		},
 		{

@@ -154,10 +154,10 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.Equal(s.T(), `^x+$`, p["custom"].Pattern)
 				assert.Equal(s.T(), "A port. Each port is from 1 to 65535.", p["port"].Description)
 				assert.Equal(s.T(), "hostname", p["formatted"].Format)
-				assert.Equal(s.T(), "password", p["pass"].Format, "a secret is a password field")
-				assert.True(s.T(), p["pass"].WriteOnly, "a secret is never shown back")
+				assert.Equal(s.T(), "password", p["pass"].Format)
+				assert.True(s.T(), p["pass"].WriteOnly)
 				assert.False(s.T(), p["formatted"].WriteOnly)
-				assert.Equal(s.T(), `^/etc`, p["dir"].Pattern, "startswith is a prefix pattern")
+				assert.Equal(s.T(), `^/etc`, p["dir"].Pattern)
 				assert.Equal(s.T(), "string", p["labels"].AdditionalProperties.Type)
 				assert.Equal(s.T(), "object", p["child"].Type)
 				assert.Equal(s.T(), "string", p["items"].Items.Properties["name"].Type)
@@ -173,7 +173,7 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.Equal(s.T(), "array", kids.Type)
 				assert.Equal(s.T(), "object", kids.Items.Type)
 				assert.Equal(s.T(), "a treeNode, as above", kids.Items.Description)
-				assert.Nil(s.T(), kids.Items.Properties, "the type is expanded one time")
+				assert.Nil(s.T(), kids.Items.Properties)
 				assert.Equal(s.T(), "a treeNode, as above", sch.Properties["parent"].Description)
 			},
 		},

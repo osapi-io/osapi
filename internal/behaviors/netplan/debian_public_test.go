@@ -206,7 +206,7 @@ func (s *DebianPublicTestSuite) TestOneChangeAtATime() {
 	}
 	wg.Wait()
 
-	s.Equal(int32(1), peak.Load(), "one netplan command at a time")
+	s.Equal(int32(1), peak.Load())
 }
 
 // TestFailedStepIsInTheTree is a chain that fails after a step changed the
@@ -472,7 +472,7 @@ func (s *DebianPublicTestSuite) TestSection() {
 		"ethernet":     "ethernets",
 		"":             "ethernets",
 	} {
-		s.Equal(want, netplan.Section(t), t)
+		s.Equal(want, netplan.Section(t))
 	}
 }
 
@@ -545,7 +545,7 @@ func (s *DebianPublicTestSuite) generate(
 		[]string{"generate", "--root-dir", tree}).
 		DoAndReturn(func(context.Context, string, []string) (string, error) {
 			copied, _ := s.fs.ReadFile(tree + netplan.Dir + "/50-cloud-init.yaml")
-			s.Equal("cloud", string(copied), "the copy has the other files")
+			s.Equal("cloud", string(copied))
 			info, _ := s.fs.Stat(tree + netplan.Dir + "/50-cloud-init.yaml")
 			s.Equal("-rw-------", info.Mode().Perm().String())
 
@@ -693,7 +693,7 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 			s.False(changed)
 			s.Equal(tc.follows, j.Follows())
 			if tc.follows != "" {
-				s.False(j.Began(), "the repeat makes no change of its own")
+				s.False(j.Began())
 			}
 			if tc.want == "" {
 				s.NoError(err)
@@ -702,7 +702,7 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 			}
 			s.ErrorContains(err, tc.want)
 			content, _ := s.fs.ReadFile(path)
-			s.Equal(tc.onDisk, string(content), "the file is as it was")
+			s.Equal(tc.onDisk, string(content))
 		})
 	}
 }
@@ -729,12 +729,12 @@ func (s *DebianPublicTestSuite) TestApply() {
 				s.Require().NoError(err)
 				s.True(changed)
 				s.True(j.Began())
-				s.Equal(1, s.told, "the agent is told before the change")
+				s.Equal(1, s.told)
 				c, _ := j.Store.Get(pendingJob)
 				s.Equal([]rescue.File{{Path: path}}, c.Files)
 				s.Equal("update "+path, c.Summary)
 				_, statErr := s.fs.Stat(rescue.CheckDir + "/" + pendingJob)
-				s.Error(statErr, "the copy is removed")
+				s.Error(statErr)
 			},
 		},
 		{

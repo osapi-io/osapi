@@ -155,7 +155,7 @@ func (s *HostPublicTestSuite) TestReads() {
 				s.Equal([]string{"0.0.0.0:8443->443/tcp", "80/tcp"}, got[0].Ports)
 				got, err = s.provider("two", true, nil).List(context.Background(), "")
 				s.Require().NoError(err)
-				s.Equal([]string{"api", "web"}, []string{got[0].Name, got[1].Name}, "by name")
+				s.Equal([]string{"api", "web"}, []string{got[0].Name, got[1].Name})
 			},
 		},
 	}

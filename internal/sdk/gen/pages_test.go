@@ -190,7 +190,7 @@ func (s *PagesTestSuite) TestRunPages() {
 				s.Contains(index, "### Files\n\n")
 				s.Contains(index, "### Fleet\n\n| Service | Description |\n| --- | --- |\n"+
 					"| [Job](../fleet/job.md) | The job queue. |")
-				s.NotContains(index, "### Audit", "an area with no service has no table")
+				s.NotContains(index, "### Audit")
 				s.NotContains(index, "old")
 				s.Contains(index, "The end.")
 			},
@@ -202,8 +202,7 @@ func (s *PagesTestSuite) TestRunPages() {
 					s.page("config/"+categoryFile))
 				s.Equal("{\n  \"label\": \"Fleet\",\n  \"position\": 4\n}\n",
 					s.page("fleet/"+categoryFile))
-				s.NoDirExists(filepath.Join(s.root, pageDir, "audit"),
-					"an area with no service has no folder")
+				s.NoDirExists(filepath.Join(s.root, pageDir, "audit"))
 			},
 		},
 		{
@@ -215,10 +214,8 @@ func (s *PagesTestSuite) TestRunPages() {
 				s.NoFileExists(filepath.Join(s.root, pageDir, "kitchen", "sink.md"))
 				s.NoFileExists(filepath.Join(s.root, pageDir, "kitchen", categoryFile))
 				s.FileExists(filepath.Join(s.root, pageDir, "kitchen", "notes.md"))
-				s.FileExists(filepath.Join(s.root, pageDir, libraryDir, categoryFile),
-					"the library folder is not the generator's")
-				s.NoDirExists(filepath.Join(s.root, pageDir, "pantry"),
-					"the folder of an area that has no page now is removed")
+				s.FileExists(filepath.Join(s.root, pageDir, libraryDir, categoryFile))
+				s.NoDirExists(filepath.Join(s.root, pageDir, "pantry"))
 			},
 		},
 		{
