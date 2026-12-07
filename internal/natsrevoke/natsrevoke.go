@@ -117,6 +117,8 @@ func New(
 		cfg.Interval = time.Minute
 	}
 
+	cfg.Logger = cfg.Logger.With(slog.String("subsystem", "controller.revocation"))
+
 	return &Revoker{cfg: cfg}
 }
 

@@ -140,11 +140,12 @@ type Subscribe func(subject string, handler nats.MsgHandler) (*nats.Subscription
 
 // logger is the Logger, or the default logger when it is nil.
 func (s Service) logger() *slog.Logger {
-	if s.Logger == nil {
-		return slog.Default()
+	l := s.Logger
+	if l == nil {
+		l = slog.Default()
 	}
 
-	return s.Logger
+	return l.With(slog.String("subsystem", "controller.callout"))
 }
 
 // Serve answers each authorization request until ctx ends, at most
