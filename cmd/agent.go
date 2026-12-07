@@ -45,7 +45,7 @@ func init() {
 	// the same thing from the same code (osapi-io/osapi#1364).
 	agentCmd.AddCommand(collectors.NewCommand())
 	// They describe the build, not a host, so they read no config.
-	skipConfigCmds["collector"] = true
+	skipConfigCmds["osapi agent collector"] = true
 
 	// Each behavior's settings, as --<behavior>-<setting> flags bound to
 	// behaviors.<behavior>.<setting>. The agent runs the methods that read

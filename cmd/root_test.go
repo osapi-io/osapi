@@ -61,6 +61,7 @@ func TestSkipConfig(t *testing.T) {
 		"client agent config update":   false,
 		"client agent list":            false,
 		"controller join token create": false,
+		"agent collector list":         true,
 	} {
 		os.Args = append([]string{"osapi"}, strings.Fields(args)...)
 		if got := skipConfig(); got != want {
