@@ -17,9 +17,11 @@ type PackageUpdatesService struct {
 // List is the operation GetNodePackageUpdates: list the packages the index has
 // newer versions of.
 //
-// Runs apt list --upgradable: each package with its installed version and the
-// version the index has. Refresh the index first for what the repositories
-// have now.
+// Lists each package with its installed version and the version the index has:
+// with apt list --upgradable on the Debian family, with zypper list-updates on
+// SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It
+// reads the index that the host has. Refresh the index first for what the
+// repositories have now.
 //
 // It sends GET /api/node/{hostname}/package/updates, and needs the permission
 // package:read.
@@ -32,9 +34,12 @@ func (s *PackageUpdatesService) List(
 
 // Update is the operation PutNodePackageUpdates: refresh the package index.
 //
-// Runs apt-get update. It reports changed: true when the Release file of a
-// repository under /var/lib/apt/lists changed, and changed: false when each
-// repository was unchanged.
+// Gets the index again: with apt-get update on the Debian family, with zypper
+// refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL
+// family. It reports changed: true when the metadata of a repository changed:
+// a Release file under /var/lib/apt/lists, or a repomd.xml under
+// /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when
+// each repository was unchanged.
 //
 // It sends PUT /api/node/{hostname}/package/updates, and needs the permission
 // package:write.

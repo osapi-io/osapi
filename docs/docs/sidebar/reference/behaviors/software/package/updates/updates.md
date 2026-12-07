@@ -23,8 +23,8 @@ the same.
 | API             | yes                                            |
 | CLI             | yes                                            |
 | Next            | no                                             |
-| Platforms       | debian                                         |
-| Root            | apt-get                                        |
+| Platforms       | debian, suse, linux                            |
+| Root            | apt-get, zypper, dnf                           |
 | Privileged      | none                                           |
 | Root equivalent | yes                                            |
 | Runs            | none                                           |
@@ -56,25 +56,25 @@ None. Declare them with behavior.Config.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.updates.&lt;method&gt;                                                                                 |
-| Child spans     | exec apt-get, exec apt                                                                                          |
+| Child spans     | exec apt-get, exec zypper, exec dnf, exec apt                                                                   |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | none                                                                                                            |
 
 ## Method list
 
-|             |                                                                                                                                                                |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                           |
-| Verb        | read                                                                                                                                                           |
-| Description | List the packages the index has newer versions of                                                                                                              |
-| Detail      | Runs apt list --upgradable: each package with its installed version and the version the index has. Refresh the index first for what the repositories have now. |
-| HTTP        | GET                                                                                                                                                            |
-| Route       | /api/node/&#123;hostname&#125;/package/updates                                                                                                                 |
-| Permission  | package:read                                                                                                                                                   |
-| Command     | [osapi client node package updates list](../../../../../usage/cli/client/node/package/updates/list.md)                                                         |
-| Input type  | ListInput                                                                                                                                                      |
-| Output type | \[]Available                                                                                                                                                   |
+|             |                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | list                                                                                                                                                                                                                                                                                                                               |
+| Verb        | read                                                                                                                                                                                                                                                                                                                               |
+| Description | List the packages the index has newer versions of                                                                                                                                                                                                                                                                                  |
+| Detail      | Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                                |
+| Route       | /api/node/&#123;hostname&#125;/package/updates                                                                                                                                                                                                                                                                                     |
+| Permission  | package:read                                                                                                                                                                                                                                                                                                                       |
+| Command     | [osapi client node package updates list](../../../../../usage/cli/client/node/package/updates/list.md)                                                                                                                                                                                                                             |
+| Input type  | ListInput                                                                                                                                                                                                                                                                                                                          |
+| Output type | \[]Available                                                                                                                                                                                                                                                                                                                       |
 
 ### Input (0)
 
@@ -88,26 +88,28 @@ None. The method takes no input; its command needs only --target.
 | current_version | string | The installed version     |
 | new_version     | string | The version the index has |
 
-### Examples (1)
+### Examples (3)
 
-| EXAMPLE     | INPUT  | OUTPUT                                                                                                                                                       |
-| ----------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Two updates | (none) | \[current_version=8.5.0-2ubuntu10, name=curl, new_version=8.5.0-2ubuntu10.1] \[current_version=3.0.13-0ubuntu3, name=openssl, new_version=3.0.13-0ubuntu3.1] |
+| EXAMPLE                        | INPUT  | OUTPUT                                                                                                                                                            |
+| ------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two updates                    | (none) | \[current_version=8.5.0-2ubuntu10, name=curl, new_version=8.5.0-2ubuntu10.1] \[current_version=3.0.13-0ubuntu3, name=openssl, new_version=3.0.13-0ubuntu3.1]      |
+| Two updates on SUSE            | (none) | \[current_version=8.14.1-160000.9.1, name=curl, new_version=8.22.0-160000.1.1] \[current_version=8.14.1-160000.9.1, name=libcurl4, new_version=8.22.0-160000.1.1] |
+| Two updates on the RHEL family | (none) | \[current_version=1:1.52.0-1.fc42, name=NetworkManager, new_version=1:1.52.2-1.fc42] \[current_version=8.11.1-4.fc42, name=curl, new_version=8.11.1-6.fc42]       |
 
 ## Method update
 
-|             |                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                                                       |
-| Verb        | write                                                                                                                                                                        |
-| Description | Refresh the package index                                                                                                                                                    |
-| Detail      | Runs apt-get update. It reports changed: true when the Release file of a repository under /var/lib/apt/lists changed, and changed: false when each repository was unchanged. |
-| HTTP        | PUT                                                                                                                                                                          |
-| Route       | /api/node/&#123;hostname&#125;/package/updates                                                                                                                               |
-| Permission  | package:write                                                                                                                                                                |
-| Command     | [osapi client node package updates update](../../../../../usage/cli/client/node/package/updates/update.md)                                                                   |
-| Input type  | UpdateInput                                                                                                                                                                  |
-| Output type | Result                                                                                                                                                                       |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Description | Refresh the package index                                                                                                                                                                                                                                                                                                                                                                                |
+| Detail      | Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Route       | /api/node/&#123;hostname&#125;/package/updates                                                                                                                                                                                                                                                                                                                                                           |
+| Permission  | package:write                                                                                                                                                                                                                                                                                                                                                                                            |
+| Command     | [osapi client node package updates update](../../../../../usage/cli/client/node/package/updates/update.md)                                                                                                                                                                                                                                                                                               |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                              |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ### Input (0)
 
@@ -119,8 +121,10 @@ None. The method takes no input; its command needs only --target.
 | ------- | ------- | -------------------------------------- |
 | changed | boolean | Whether the refresh got new index data |
 
-### Examples (1)
+### Examples (3)
 
 | EXAMPLE                                               | INPUT  | OUTPUT        |
 | ----------------------------------------------------- | ------ | ------------- |
 | The repositories are unchanged since the last refresh | (none) | changed=false |
+| The repositories are unchanged on SUSE                | (none) | changed=false |
+| The repositories are unchanged on the RHEL family     | (none) | changed=false |

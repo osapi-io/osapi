@@ -30,19 +30,33 @@ version.
 
 ### The package index
 
-The index is not a fact about the host. It is what the repositories have, so
-`apt` reads it, not gohai. It runs on the Debian family. Its commands are under
-the packages, `osapi client node package updates`, at
+The index is not a fact about the host. It is what the repositories have, so the
+package manager of the host reads it, not gohai. The updates behavior runs on
+each Linux family that osapi supports:
+
+| Family          | List                       | Update                    |
+| --------------- | -------------------------- | ------------------------- |
+| Debian          | `apt list --upgradable`    | `apt-get update`          |
+| SUSE            | `zypper list-updates`      | `zypper refresh`          |
+| Fedora and RHEL | `dnf repoquery --upgrades` | `dnf makecache --refresh` |
+
+Its commands are under the packages, `osapi client node package updates`, at
 `/api/node/{hostname}/package/updates`, and they need `package:read` and
 `package:write`. The route of the updates comes before the route of one package.
 Thus `get` cannot read a package with the name `updates`.
 
-- The list runs `apt list --upgradable`: each package with its installed version
-  and the version that the index has.
-- The update runs `apt-get update`. It reports `changed: true` when the Release
-  file of a repository under `/var/lib/apt/lists` changed, and `changed: false`
-  when each repository was unchanged. apt-get prints `Get:` lines on some hosts
-  even when nothing changed, so its output does not tell.
+- The list gives each package with its installed version and the version that
+  the index has. It reads the index that the host has, and does not refresh it:
+  the agent is not root. zypper runs with `--no-refresh`, and dnf with `-C`, the
+  cache of the system. dnf has no installed version in its list of upgrades, so
+  the list reads the installed packages too and joins them by name and
+  architecture.
+- The update gets the index again, as root. It reports `changed: true` when the
+  metadata of a repository changed: a Release file under `/var/lib/apt/lists`,
+  or a `repomd.xml` under `/var/cache/zypp/raw` or `/var/cache/libdnf5`. It
+  reports `changed: false` when each repository was unchanged. Each package
+  manager prints the same lines when nothing changed, so its output does not
+  tell.
 
 ## Permissions and platforms
 
@@ -70,7 +84,7 @@ osapi client node package create --target web-01 --name nginx
 # Remove a package
 osapi client node package delete --target web-01 --name nginx
 
-# Refresh the package index (apt-get update)
+# Refresh the package index
 osapi client node package updates update --target web-01
 
 # List available updates

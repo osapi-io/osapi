@@ -101,6 +101,74 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"current_version":"8.5.0-2ubuntu10","hostname":"server1","name":"curl","new_version":"8.5.0-2ubuntu10.1","status":"ok"},{"current_version":"3.0.13-0ubuntu3","hostname":"server1","name":"openssl","new_version":"3.0.13-0ubuntu3.1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"Two updates on SUSE\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/package/updates",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"updates.list",
+				updatepackages.ListInput{},
+				servertest.Completed("server1", `[{"name":"curl","current_version":"8.14.1-160000.9.1","new_version":"8.22.0-160000.1.1"},{"name":"libcurl4","current_version":"8.14.1-160000.9.1","new_version":"8.22.0-160000.1.1"}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"current_version":"8.14.1-160000.9.1","hostname":"server1","name":"curl","new_version":"8.22.0-160000.1.1","status":"ok"},{"current_version":"8.14.1-160000.9.1","hostname":"server1","name":"libcurl4","new_version":"8.22.0-160000.1.1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Two updates on SUSE\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/package/updates",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"updates.list",
+				updatepackages.ListInput{},
+				servertest.Completed("server1", `[{"name":"curl","current_version":"8.14.1-160000.9.1","new_version":"8.22.0-160000.1.1"},{"name":"libcurl4","current_version":"8.14.1-160000.9.1","new_version":"8.22.0-160000.1.1"}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"current_version":"8.14.1-160000.9.1","hostname":"server1","name":"curl","new_version":"8.22.0-160000.1.1","status":"ok"},{"current_version":"8.14.1-160000.9.1","hostname":"server1","name":"libcurl4","new_version":"8.22.0-160000.1.1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Two updates on the RHEL family\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/package/updates",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"updates.list",
+				updatepackages.ListInput{},
+				servertest.Completed("server1", `[{"name":"NetworkManager","current_version":"1:1.52.0-1.fc42","new_version":"1:1.52.2-1.fc42"},{"name":"curl","current_version":"8.11.1-4.fc42","new_version":"8.11.1-6.fc42"}]`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"current_version":"1:1.52.0-1.fc42","hostname":"server1","name":"NetworkManager","new_version":"1:1.52.2-1.fc42","status":"ok"},{"current_version":"8.11.1-4.fc42","hostname":"server1","name":"curl","new_version":"8.11.1-6.fc42","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Two updates on the RHEL family\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/package/updates",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"updates.list",
+				updatepackages.ListInput{},
+				servertest.Completed("server1", `[{"name":"NetworkManager","current_version":"1:1.52.0-1.fc42","new_version":"1:1.52.2-1.fc42"},{"name":"curl","current_version":"8.11.1-4.fc42","new_version":"8.11.1-6.fc42"}]`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"current_version":"1:1.52.0-1.fc42","hostname":"server1","name":"NetworkManager","new_version":"1:1.52.2-1.fc42","status":"ok"},{"current_version":"8.11.1-4.fc42","hostname":"server1","name":"curl","new_version":"8.11.1-6.fc42","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -267,6 +335,78 @@ func (s *APIPublicTestSuite) TestUpdate() {
 		},
 		{
 			Name: "when the example \"The repositories are unchanged since the last refresh\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/package/updates",
+				Body:   `{}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"updates.update",
+				updatepackages.UpdateInput{},
+				servertest.Completed("server1", `{"changed":false}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"The repositories are unchanged on SUSE\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/package/updates",
+				Body:   `{}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"updates.update",
+				updatepackages.UpdateInput{},
+				servertest.Completed("server1", `{"changed":false}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"The repositories are unchanged on SUSE\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/package/updates",
+				Body:   `{}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"updates.update",
+				updatepackages.UpdateInput{},
+				servertest.Completed("server1", `{"changed":false}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"The repositories are unchanged on the RHEL family\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/package/updates",
+				Body:   `{}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"updates.update",
+				updatepackages.UpdateInput{},
+				servertest.Completed("server1", `{"changed":false}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"The repositories are unchanged on the RHEL family\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/package/updates",

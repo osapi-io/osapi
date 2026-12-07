@@ -68,25 +68,7 @@ func (d *debian) Updates(
 func (d *debian) Refresh(
 	ctx context.Context,
 ) (bool, error) {
-	before := d.releases()
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "apt-get", []string{"update"}); err != nil {
-		return false, fmt.Errorf("refresh the package index: %w", err)
-	}
-
-	return d.releases() != before, nil
-}
-
-// releases is each Release and InRelease file of the index, by name, with
-// its contents. A file it cannot read is left out.
-func (d *debian) releases() string {
-	var sb strings.Builder
-	names, _ := d.fs.Glob(lists + "/*Release")
-	for _, name := range names {
-		data, _ := d.fs.ReadFile(name)
-		sb.WriteString(name + "\n" + string(data) + "\n")
-	}
-
-	return sb.String()
+	return refresh(ctx, d.exec, d.fs, lists+"/*Release", "apt-get", "update")
 }
 
 // parse reads apt list --upgradable: a line per update, as
