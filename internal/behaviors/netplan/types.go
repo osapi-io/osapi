@@ -27,7 +27,7 @@ const Dir = "/etc/netplan"
 // UpdateInput is a netplan file to write and apply.
 type UpdateInput struct {
 	Path     string            `json:"path"               validate:"required,startswith=/etc/netplan/osapi-" doc:"The file, under /etc/netplan, named osapi-<something>.yaml" telemetry:"attr"`
-	Content  string            `json:"content"            validate:"required"                                doc:"The file's whole YAML"`
+	Content  string            `json:"content"            validate:"required"                                doc:"The file's whole YAML"                                                       form:"text"`
 	Metadata map[string]string `json:"metadata,omitempty" validate:"omitempty"                               doc:"What the caller keeps in the file's record"`
 }
 
