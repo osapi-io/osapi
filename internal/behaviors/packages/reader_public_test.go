@@ -64,75 +64,86 @@ func (s *ReaderPublicTestSuite) TestList() {
 	}
 }
 
-// TestInstallAVersion covers a version that is not the installed one, and
-// one that is: the examples install the newest, which a live runner can.
+// TestInstallAVersion: a version that is not the installed one installs,
+// and the installed one does not; the examples install the newest, which a
+// live runner can. Each package manager takes a version in its own form:
+// name=version for apt-get and zypper, and name-version for dnf.
 func (s *ReaderPublicTestSuite) TestInstallAVersion() {
-	ctrl := gomock.NewController(s.T())
-	exec := hostmocks.NewMockExec(ctrl)
-	behaviortest.ReadsThroughRunCmd(exec)
-	exec.EXPECT().RunCmd(gomock.Any(), "dpkg-query", gomock.Any()).
-		Return("tree\t2.1.1-2\tamd64\tinstalled\ttree\t100\n", nil).AnyTimes()
-	exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "apt-get",
-		[]string{
-			"install",
-			"-y",
-			"-o",
-			"DPkg::Lock::Timeout=300",
-			"--",
-			"tree=2.1.1-3",
-		}).
-		Return("", nil)
-	p, err := packages.ExportNewDebian(host.Host{Platform: behavior.PlatformDebian, Exec: exec})
-	s.Require().NoError(err)
-
-	changed, err := p.Install(context.Background(), "tree", "2.1.1-3")
-	s.NoError(err)
-	s.True(changed, "another version installs")
-
-	changed, err = p.Install(context.Background(), "tree", "2.1.1-2")
-	s.NoError(err)
-	s.False(changed, "the installed version does not")
-}
-
-// TestInstallAVersionByFamily: each package manager takes a version in its
-// own form: name=version for zypper, and name-version for dnf.
-func (s *ReaderPublicTestSuite) TestInstallAVersionByFamily() {
+	const (
+		dpkg = "tree\t2.1.1-2\tamd64\tinstalled\ttree\t100\n"
+		rpm  = "tree\t2.2.1-1\taarch64\ttree\t100\n"
+	)
 	tests := []struct {
-		name     string
-		platform behavior.PlatformName
-		build    func(host.Host) (packages.Provider, error)
-		program  string
-		args     []string
+		name        string
+		platform    behavior.PlatformName
+		build       func(host.Host) (packages.Provider, error)
+		query       string
+		installed   string
+		version     string
+		wantProgram string
+		wantArgs    []string
+		wantChanged bool
 	}{
 		{
-			name:     "when the family is SUSE",
-			platform: behavior.PlatformSUSE,
-			build:    packages.ExportNewZypper,
-			program:  "zypper",
-			args:     []string{"--non-interactive", "install", "--", "tree=2.2.1-2.1"},
+			name:        "when the version on the Debian family is not the installed one",
+			platform:    behavior.PlatformDebian,
+			build:       packages.ExportNewDebian,
+			query:       "dpkg-query",
+			installed:   dpkg,
+			version:     "2.1.1-3",
+			wantProgram: "apt-get",
+			wantArgs: []string{
+				"install", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree=2.1.1-3",
+			},
+			wantChanged: true,
 		},
 		{
-			name:     "when the family is the RHEL family",
-			platform: "rhel",
-			build:    packages.ExportNewDNF,
-			program:  "dnf",
-			args:     []string{"-y", "install", "tree-2.2.1-2.fc42"},
+			name:      "when the version on the Debian family is the installed one",
+			platform:  behavior.PlatformDebian,
+			build:     packages.ExportNewDebian,
+			query:     "dpkg-query",
+			installed: dpkg,
+			version:   "2.1.1-2",
+		},
+		{
+			name:        "when the family is SUSE",
+			platform:    behavior.PlatformSUSE,
+			build:       packages.ExportNewZypper,
+			query:       "rpm",
+			installed:   rpm,
+			version:     "2.2.1-2.1",
+			wantProgram: "zypper",
+			wantArgs:    []string{"--non-interactive", "install", "--", "tree=2.2.1-2.1"},
+			wantChanged: true,
+		},
+		{
+			name:        "when the family is the RHEL family",
+			platform:    "rhel",
+			build:       packages.ExportNewDNF,
+			query:       "rpm",
+			installed:   rpm,
+			version:     "2.2.1-2.fc42",
+			wantProgram: "dnf",
+			wantArgs:    []string{"-y", "install", "tree-2.2.1-2.fc42"},
+			wantChanged: true,
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			behaviortest.ReadsThroughRunCmd(exec)
-			exec.EXPECT().RunCmd(gomock.Any(), "rpm", gomock.Any()).
-				Return("tree\t2.2.1-1\taarch64\ttree\t100\n", nil).AnyTimes()
-			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), tc.program, tc.args).Return("", nil)
+			exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
+				Return(tc.installed, nil).AnyTimes()
+			if tc.wantProgram != "" {
+				exec.EXPECT().RunPrivilegedCmd(gomock.Any(), tc.wantProgram, tc.wantArgs).
+					Return("", nil)
+			}
 			p, err := tc.build(host.Host{Platform: tc.platform, Exec: exec})
 			s.Require().NoError(err)
 
-			version := tc.args[len(tc.args)-1][len("tree")+1:]
-			changed, err := p.Install(context.Background(), "tree", version)
+			changed, err := p.Install(context.Background(), "tree", tc.version)
 			s.NoError(err)
-			s.True(changed)
+			s.Equal(tc.wantChanged, changed)
 		})
 	}
 }
