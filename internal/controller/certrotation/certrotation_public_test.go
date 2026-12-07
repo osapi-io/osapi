@@ -412,22 +412,22 @@ func (s *CertRotationPublicTestSuite) TestStatus() {
 		_, err := s.rotation(true).Status(context.Background())
 		s.ErrorIs(err, errBoom)
 	})
-}
 
-func (s *CertRotationPublicTestSuite) TestWaitingForErrors() {
+	// While a rotation waits, its status reads the agents that it waits
+	// for.
 	for _, tc := range []struct {
 		name  string
 		setup func()
 	}{
 		{
-			name: "when the agents do not list",
+			name: "when the agents do not list, it is an error",
 			setup: func() {
 				s.admitted.EXPECT().List(gomock.Any()).Return(nil, nil)
 				s.seen.EXPECT().ListAgents(gomock.Any()).Return(nil, errBoom)
 			},
 		},
 		{
-			name: "when the last reports do not read",
+			name: "when the last reports do not read, it is an error",
 			setup: func() {
 				s.admitted.EXPECT().List(gomock.Any()).Return(nil, nil)
 				s.seen.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)

@@ -197,24 +197,12 @@ func (s *TracesPublicTestSuite) TestTrace() {
 				Trace(context.Background(), "0123456789abcdef0123456789abcdef"))
 		})
 	}
-}
 
-// spaces is an endless reader of spaces.
-type spaces struct{}
-
-func (spaces) Read(p []byte) (int, error) {
-	for i := range p {
-		p[i] = ' '
-	}
-
-	return len(p), nil
-}
-
-// TestReadSpan opens traces.read for the HTTP call to Jaeger, which no
-// other span shows: with the trace ID and the span count, and the error
-// status when the read fails.
-func (s *TracesPublicTestSuite) TestReadSpan() {
-	tests := []struct {
+	// Opens traces.read for the HTTP call to Jaeger, which no
+	// other span shows: with the trace ID and the span count, and the error
+	// status when the read fails.
+	// A read of a trace has its own span, traces.read.
+	spans := []struct {
 		name     string
 		status   int
 		validate func(span sdktrace.ReadOnlySpan)
@@ -236,7 +224,7 @@ func (s *TracesPublicTestSuite) TestReadSpan() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range spans {
 		s.Run(tc.name, func() {
 			recorder := tracetest.NewSpanRecorder()
 			previous := otel.GetTracerProvider()
@@ -269,9 +257,7 @@ func (s *TracesPublicTestSuite) TestReadSpan() {
 			tc.validate(read)
 		})
 	}
-}
 
-func (s *TracesPublicTestSuite) TestTraceTransport() {
 	s.Run("when the request cannot be made returns the error", func() {
 		_, err := traces.NewJaeger("http://bad host", nil).Trace(context.Background(), "x")
 		s.ErrorContains(err, "read trace x")
@@ -295,6 +281,17 @@ func (s *TracesPublicTestSuite) TestTraceTransport() {
 		_, err := traces.NewJaeger(srv.URL, nil).Trace(context.Background(), "x")
 		s.ErrorContains(err, "read trace x")
 	})
+}
+
+// spaces is an endless reader of spaces.
+type spaces struct{}
+
+func (spaces) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = ' '
+	}
+
+	return len(p), nil
 }
 
 func TestTracesPublicTestSuite(t *testing.T) {

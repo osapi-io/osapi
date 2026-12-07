@@ -417,29 +417,19 @@ func (s *MethodsPublicTestSuite) check(
 	}
 }
 
-func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
+func (s *MethodsPublicTestSuite) TestDrain() {
 	ready := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentReady}
 	draining := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentDraining}
 	cordoned := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentCordoned}
 
-	type call func(context.Context, agent.Deps, string) (struct{}, error)
-	drain := func(ctx context.Context, d agent.Deps, h string) (struct{}, error) {
-		return agent.Drain(ctx, d, agent.DrainInput{Hostname: h})
-	}
-	undrain := func(ctx context.Context, d agent.Deps, h string) (struct{}, error) {
-		return agent.Undrain(ctx, d, agent.UndrainInput{Hostname: h})
-	}
-
 	tests := []struct {
 		name       string
-		call       call
 		setup      func()
 		wantErr    error
 		wantErrMsg string
 	}{
 		{
 			name: "when a ready agent is drained, its flag and timeline are written",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(ready, nil)
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
@@ -451,7 +441,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the agent is not in the registry, it is ErrNotFound",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, missing())
 			},
@@ -460,7 +449,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the registry cannot be read, it is that error, a 500, not a 404 or a 409",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, errBoom)
 			},
@@ -468,7 +456,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the agent is already draining, it is ErrState",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(draining, nil)
 			},
@@ -477,7 +464,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the agent is cordoned, draining it is ErrState",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(cordoned, nil)
 			},
@@ -485,7 +471,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the drain flag cannot be written, it is that error, a 500",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(ready, nil)
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(errBoom)
@@ -495,7 +480,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the timeline cannot be written, it is that error, a 500",
-			call: drain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(ready, nil)
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
@@ -506,9 +490,32 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 			},
 			wantErr: errBoom,
 		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			_, err := agent.Drain(s.ctx, s.deps(), agent.DrainInput{Hostname: "server1"})
+
+			s.check(err, tc.wantErr, tc.wantErrMsg)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestUndrain() {
+	ready := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentReady}
+	draining := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentDraining}
+	cordoned := &job.AgentInfo{Hostname: "server1", MachineID: "m-1", State: types.AgentCordoned}
+
+	tests := []struct {
+		name       string
+		setup      func()
+		wantErr    error
+		wantErrMsg string
+	}{
 		{
 			name: "when a draining agent is undrained, its flag goes and the timeline is written",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(draining, nil)
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
@@ -520,7 +527,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when a cordoned agent is undrained, it is allowed",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(cordoned, nil)
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
@@ -532,7 +538,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when undrain finds no agent, it is ErrNotFound",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, missing())
 			},
@@ -540,7 +545,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when a ready agent is undrained, it is ErrState",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(ready, nil)
 			},
@@ -549,7 +553,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the drain flag cannot be deleted, it is that error, a 500",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(draining, nil)
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(errBoom)
@@ -559,7 +562,6 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		},
 		{
 			name: "when the undrain timeline cannot be written, it is that error, a 500",
-			call: undrain,
 			setup: func() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(draining, nil)
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
@@ -576,7 +578,7 @@ func (s *MethodsPublicTestSuite) TestDrainAndUndrain() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			_, err := tc.call(s.ctx, s.deps(), "server1")
+			_, err := agent.Undrain(s.ctx, s.deps(), agent.UndrainInput{Hostname: "server1"})
 
 			s.check(err, tc.wantErr, tc.wantErrMsg)
 		})

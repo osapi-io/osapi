@@ -385,10 +385,8 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			}
 		})
 	}
-}
 
-func (suite *KeypairPublicTestSuite) TestLoadOrGenerateRoundTrip() {
-	tests := []struct {
+	roundTripTests := []struct {
 		name         string
 		validateFunc func(original, loaded *pki.Manager)
 	}{
@@ -401,7 +399,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerateRoundTrip() {
 		},
 	}
 
-	for _, tc := range tests {
+	for _, tc := range roundTripTests {
 		suite.Run(tc.name, func() {
 			fs := memfs.New()
 
@@ -418,7 +416,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerateRoundTrip() {
 	}
 }
 
-func (suite *KeypairPublicTestSuite) TestSignAndVerify() {
+func (suite *KeypairPublicTestSuite) TestSign() {
 	tests := []struct {
 		name         string
 		data         []byte

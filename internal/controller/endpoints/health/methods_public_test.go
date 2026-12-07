@@ -65,53 +65,6 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 }
 
-func (s *MethodsPublicTestSuite) TestStatusComponent() {
-	tests := []struct {
-		name string
-		kind types.ComponentType
-		want []string
-	}{
-		{
-			name: "when components have the type, the registry has only those",
-			kind: "agent",
-			want: []string{"web-01", "web-02"},
-		},
-		{
-			name: "when none has the type, the registry is empty, not null",
-			kind: "nothing",
-			want: []string{},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.reporter.EXPECT().
-				Status(gomock.Any()).
-				Return(health.StatusResponse{Registry: []health.ComponentEntry{
-					{
-						Type:       "controller",
-						Hostname:   "hub",
-						Components: []health.ComponentEntry{{Type: "api", Status: "ok"}},
-					},
-					{Type: "nats", Hostname: "hub"},
-					{Type: "agent", Hostname: "web-01"},
-					{Type: "agent", Hostname: "web-02"},
-				}})
-
-			got, err := health.Status(context.Background(),
-				health.Deps{Health: s.reporter}, health.StatusInput{Component: tc.kind})
-			s.Require().NoError(err)
-
-			s.NotNil(got.Registry)
-			hosts := []string{}
-			for _, e := range got.Registry {
-				hosts = append(hosts, e.Hostname)
-			}
-			s.Equal(tc.want, hosts)
-		})
-	}
-}
-
 func (s *MethodsPublicTestSuite) TestLiveness() {
 	got, err := health.Liveness(context.Background(), health.Deps{}, health.LivenessInput{})
 	s.Require().NoError(err)
@@ -155,26 +108,72 @@ func (s *MethodsPublicTestSuite) TestReady() {
 }
 
 func (s *MethodsPublicTestSuite) TestStatus() {
+	// registry has a component of each type, with two agents.
+	registry := health.StatusResponse{Registry: []health.ComponentEntry{
+		{
+			Type:       "controller",
+			Hostname:   "hub",
+			Components: []health.ComponentEntry{{Type: "api", Status: "ok"}},
+		},
+		{Type: "nats", Hostname: "hub"},
+		{Type: "agent", Hostname: "web-01"},
+		{Type: "agent", Hostname: "web-02"},
+	}}
+	// hosts checks the hosts of the registry that Status answers.
+	hosts := func(want ...string) func(health.StatusResponse) {
+		return func(got health.StatusResponse) {
+			s.NotNil(got.Registry)
+			names := make([]string, 0, len(got.Registry))
+			for _, e := range got.Registry {
+				names = append(names, e.Hostname)
+			}
+			s.Equal(append([]string{}, want...), names)
+		}
+	}
+
 	tests := []struct {
-		name string
-		resp health.StatusResponse
+		name         string
+		resp         health.StatusResponse
+		component    types.ComponentType
+		validateFunc func(got health.StatusResponse)
 	}{
 		{
 			name: "when each component is healthy, it answers the status",
 			resp: health.StatusResponse{Status: "ok", Version: "0.1.0", Uptime: "1m0s"},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(health.StatusResponse{Status: "ok", Version: "0.1.0", Uptime: "1m0s"}, got)
+			},
 		},
 		{
 			name: "when a component is not healthy, it answers the degraded status, not an error",
 			resp: degraded,
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(degraded, got)
+			},
+		},
+		{
+			name:         "when components have the type, the registry has only those",
+			resp:         registry,
+			component:    "agent",
+			validateFunc: hosts("web-01", "web-02"),
+		},
+		{
+			name:         "when none has the type, the registry is empty, not null",
+			resp:         registry,
+			component:    "nothing",
+			validateFunc: hosts(),
 		},
 	}
+
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.reporter.EXPECT().Status(gomock.Any()).Return(tc.resp)
+
 			got, err := health.Status(context.Background(),
-				health.Deps{Health: s.reporter}, health.StatusInput{})
+				health.Deps{Health: s.reporter}, health.StatusInput{Component: tc.component})
+
 			s.Require().NoError(err)
-			s.Equal(tc.resp, got)
+			tc.validateFunc(got)
 		})
 	}
 }

@@ -43,6 +43,9 @@ import (
 
 type RootTestSuite struct {
 	suite.Suite
+
+	// args are the arguments of the process, which a subtest restores.
+	args []string
 }
 
 func TestRootTestSuite(
@@ -51,36 +54,87 @@ func TestRootTestSuite(
 	suite.Run(t, new(RootTestSuite))
 }
 
+func (s *RootTestSuite) SetupSubTest() {
+	s.args = os.Args
+}
+
+func (s *RootTestSuite) TearDownSubTest() {
+	os.Args = s.args
+}
+
 // TestSkipConfig: a command that reads no config is matched by its path,
 // so osapi client agent config, a command of the API, reads the config and
 // osapi config does not.
-func TestSkipConfig(t *testing.T) {
-	was := os.Args
-	defer func() { os.Args = was }()
-	for args, want := range map[string]bool{
-		"version":                      true,
-		"config list":                  true,
-		"controller role list":         true,
-		"client agent config update":   false,
-		"client agent list":            false,
-		"controller join token create": false,
-		"agent collector list":         true,
-		"dsl behavior list":            true,
-	} {
-		os.Args = append([]string{"osapi"}, strings.Fields(args)...)
-		if got := skipConfig(); got != want {
-			t.Errorf("osapi %s: skipConfig is %v, want %v", args, got, want)
+func (s *RootTestSuite) TestSkipConfig() {
+	// skips checks skipConfig for the command of args.
+	skips := func(args string, want bool) func() {
+		return func() {
+			os.Args = append([]string{"osapi"}, strings.Fields(args)...)
+			s.Equal(want, skipConfig())
 		}
 	}
-	// Each key is the path of a command: a bare name matches nothing.
-	// Cobra adds help and completion when the tree runs.
-	rootCmd.InitDefaultHelpCmd()
-	rootCmd.InitDefaultCompletionCmd()
-	for path := range skipConfigCmds {
-		c, _, err := rootCmd.Find(strings.Fields(path)[1:])
-		if err != nil || c.CommandPath() != path {
-			t.Errorf("skipConfigCmds[%q] is not the path of a command", path)
-		}
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name:         "when the command is version it skips the config",
+			validateFunc: skips("version", true),
+		},
+		{
+			name:         "when the command is config list it skips the config",
+			validateFunc: skips("config list", true),
+		},
+		{
+			name:         "when the command is controller role list it skips the config",
+			validateFunc: skips("controller role list", true),
+		},
+		{
+			name:         "when the command is client agent config update it reads the config",
+			validateFunc: skips("client agent config update", false),
+		},
+		{
+			name:         "when the command is client agent list it reads the config",
+			validateFunc: skips("client agent list", false),
+		},
+		{
+			name:         "when the command is controller join token create it reads the config",
+			validateFunc: skips("controller join token create", false),
+		},
+		{
+			name:         "when the command is agent collector list it skips the config",
+			validateFunc: skips("agent collector list", true),
+		},
+		{
+			name:         "when the command is dsl behavior list it skips the config",
+			validateFunc: skips("dsl behavior list", true),
+		},
+		{
+			// A bare name matches nothing. Cobra adds help and completion
+			// when the tree runs.
+			name: "when a command skips the config its key is the path of a command",
+			validateFunc: func() {
+				rootCmd.InitDefaultHelpCmd()
+				rootCmd.InitDefaultCompletionCmd()
+				for path := range skipConfigCmds {
+					c, _, err := rootCmd.Find(strings.Fields(path)[1:])
+					if err != nil || c.CommandPath() != path {
+						s.Failf(
+							"not a command",
+							"skipConfigCmds[%q] is not the path of a command",
+							path,
+						)
+					}
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc()
+		})
 	}
 }
 
@@ -365,8 +419,8 @@ var taughtAsASet = map[string]string{
 // TestSkillsTeachEachGroup: each command group is named by a skill that a
 // user installs, or is under a group that a catalog teaches, so a person with
 // only the binary can learn it (osapi-io/osapi#1473).
-func TestSkillsTeachEachGroup(t *testing.T) {
-	text := userSkillsText(t)
+func (s *RootTestSuite) TestSkillsTeachEachGroup() {
+	text := userSkillsText(s.T())
 	all := map[string]bool{}
 	groups(rootCmd, all)
 	var missing []string
@@ -378,12 +432,12 @@ func TestSkillsTeachEachGroup(t *testing.T) {
 	}
 	sort.Strings(missing)
 	for _, g := range missing {
-		t.Errorf("osapi %s: no skill that a user installs names it; add it to a reference of "+
-			"osapi-operations or osapi, with its --json use", g)
+		s.Failf("no skill names the group", "osapi %s: no skill that a user installs names it; "+
+			"add it to a reference of osapi-operations or osapi, with its --json use", g)
 	}
 	for set := range taughtAsASet {
 		if !strings.Contains(text, "osapi "+set) {
-			t.Errorf("osapi %s: a skill must teach the set", set)
+			s.Failf("no skill teaches the set", "osapi %s: a skill must teach the set", set)
 		}
 	}
 }
@@ -403,16 +457,21 @@ func inSet(
 
 // TestSkillsTeachTheSDK: the SDK skill teaches each service from the SDK's
 // catalog, and each service in it has a doc to teach.
-func TestSkillsTeachTheSDK(t *testing.T) {
-	text := userSkillsText(t)
+func (s *RootTestSuite) TestSkillsTeachTheSDK() {
+	text := userSkillsText(s.T())
 	for _, c := range []string{"osapi sdk list", "osapi sdk get"} {
 		if !strings.Contains(text, c) {
-			t.Errorf("the osapi-sdk skill must teach %s, the catalog of each service", c)
+			s.Failf("the SDK skill misses a command",
+				"the osapi-sdk skill must teach %s, the catalog of each service", c)
 		}
 	}
 	for _, svc := range sdkclient.Services() {
 		if strings.TrimSpace(svc.Doc) == "" {
-			t.Errorf("SDK service %s has no doc in the catalog", svc.Name)
+			s.Failf(
+				"an SDK service has no doc",
+				"SDK service %s has no doc in the catalog",
+				svc.Name,
+			)
 		}
 	}
 }
@@ -424,10 +483,10 @@ var repoPath = regexp.MustCompile(
 
 // TestSkillsPointAtNoSource: a skill that a user installs names no file of
 // the repository: a Go import path is the only path it has.
-func TestSkillsPointAtNoSource(t *testing.T) {
-	for _, line := range strings.Split(userSkillsText(t), "\n") {
+func (s *RootTestSuite) TestSkillsPointAtNoSource() {
+	for _, line := range strings.Split(userSkillsText(s.T()), "\n") {
 		if repoPath.MatchString(line) {
-			t.Errorf("a user skill points at the source: %q", strings.TrimSpace(line))
+			s.Failf("a user skill points at the source", "%q", strings.TrimSpace(line))
 		}
 	}
 }

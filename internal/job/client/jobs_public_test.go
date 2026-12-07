@@ -1150,6 +1150,124 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			}
 		})
 	}
+
+	// Covers the stored-response path:
+	// a recorded response is only reported once it verifies against the key held
+	// for the agent that claims to have written it.
+	jobID := "enforce-job-123"
+
+	setupJobAndKeys := func(responseKey string) {
+		jobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		jobEntry.EXPECT().Value().Return([]byte(fmt.Sprintf(
+			`{"id":"%s","status":"submitted","created":"2026-01-01T00:00:00Z","subject":"jobs.query.host.server1","operation":{"type":"node.hostname.get"}}`,
+			jobID,
+		)))
+		s.mockNATSClient.EXPECT().
+			KVGet(gomock.Any(), "jobs", "jobs."+jobID).
+			Return(jobEntry, nil)
+
+		statusLister := []string{}
+		s.mockNATSClient.EXPECT().
+			KVKeys(gomock.Any(), "jobs", "status."+jobID+".>").
+			Return(statusLister, nil)
+
+		responseLister := []string{responseKey}
+		s.mockNATSClient.EXPECT().
+			KVKeys(gomock.Any(), "jobs", "responses."+jobID+".>").
+			Return(responseLister, nil)
+	}
+
+	withAgentKeyStoreEnforcingTests := []struct {
+		name         string
+		setupMocks   func(store *jobmocks.MockAgentKeyStore)
+		validateFunc func(qj *job.QueuedJob)
+	}{
+		{
+			name: "a response verified against the stored key is reported",
+			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
+				responseKey := "responses." + jobID + ".server1.12345"
+				setupJobAndKeys(responseKey)
+
+				signer, pub := newSigner(s.mockCtrl)
+				store.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "server1",
+						PublicKey: pub,
+					}, nil)
+
+				inner := []byte(
+					`{"status":"completed","hostname":"server1","data":{"hostname":"web-01"}}`,
+				)
+				wrapped, _ := client.ExportWrapInSignedEnvelope(
+					signer, "machine-001", inner,
+				)
+
+				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				respEntry.EXPECT().Value().Return(wrapped)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", responseKey).
+					Return(respEntry, nil)
+			},
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Require().NotNil(qj)
+				s.Len(qj.Responses, 1)
+				resp, ok := qj.Responses["server1"]
+				s.True(ok)
+				s.Equal("completed", string(resp.Status))
+			},
+		},
+		{
+			name: "a response from an agent with no stored key is skipped",
+			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
+				responseKey := "responses." + jobID + ".server1.12345"
+				setupJobAndKeys(responseKey)
+
+				signer, _ := newSigner(s.mockCtrl)
+				store.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(nil, client.ErrResponseKeyUnknown)
+
+				inner := []byte(`{"status":"completed","hostname":"server1"}`)
+				wrapped, _ := client.ExportWrapInSignedEnvelope(
+					signer, "machine-001", inner,
+				)
+
+				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				respEntry.EXPECT().Value().Return(wrapped)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", responseKey).
+					Return(respEntry, nil)
+			},
+			validateFunc: func(qj *job.QueuedJob) {
+				// Not reported as a result: an unverified response is not
+				// this agent's answer.
+				s.Require().NotNil(qj)
+				s.Len(qj.Responses, 0)
+			},
+		},
+	}
+
+	for _, tt := range withAgentKeyStoreEnforcingTests {
+		s.Run(tt.name, func() {
+			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
+			tt.setupMocks(store)
+
+			opts := &client.Options{
+				Timeout:    30 * time.Second,
+				JobsBucket: "jobs",
+				StreamName: "JOBS",
+			}
+			c, err := newTrusted(s.mockNATSClient, opts)
+			s.Require().NoError(err)
+			c.SetAgentKeyStore(store)
+
+			qj, err := c.GetJobStatus(s.ctx, jobID)
+			s.NoError(err)
+			tt.validateFunc(qj)
+		})
+	}
 }
 
 func (s *JobsPublicTestSuite) TestListJobs() {
@@ -2047,6 +2165,78 @@ func (s *JobsPublicTestSuite) TestCreateJob() {
 			tt.validateFunc(result, audit.JobIDFrom(ctx), err)
 		})
 	}
+
+	signer, _ := newSigner(gomock.NewController(s.T()))
+
+	withPKISignerTests := []struct {
+		name         string
+		opData       map[string]interface{}
+		target       string
+		setupFn      func()
+		setupMocks   func()
+		validateFunc func(*client.CreateJobResult, error)
+	}{
+		{
+			name: "when PKI signs job data successfully",
+			opData: map[string]interface{}{
+				"type": "node.hostname.get",
+				"data": map[string]interface{}{},
+			},
+			target:  "_any",
+			setupFn: func() {},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).
+					Times(2)
+				s.mockNATSClient.EXPECT().
+					Publish(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(result *client.CreateJobResult, err error) {
+				s.NoError(err)
+				s.NotEmpty(result.JobID)
+				s.Equal(types.JobStatusSubmitted, result.Status)
+			},
+		},
+		{
+			name: "when PKI signing marshal fails returns error",
+			opData: map[string]interface{}{
+				"type": "node.hostname.get",
+				"data": map[string]interface{}{},
+			},
+			target: "_any",
+			setupFn: func() {
+				client.SetSigningMarshalFn(func(_ any) ([]byte, error) {
+					return nil, errors.New("marshal boom")
+				})
+			},
+			setupMocks: func() {
+			},
+			validateFunc: func(_ *client.CreateJobResult, err error) {
+				s.Error(err)
+				s.Contains(err.Error(), "failed to sign job data")
+			},
+		},
+	}
+
+	for _, tt := range withPKISignerTests {
+		s.Run(tt.name, func() {
+			tt.setupFn()
+			tt.setupMocks()
+
+			opts := &client.Options{
+				Timeout:    30 * time.Second,
+				JobsBucket: "jobs",
+				StreamName: "JOBS",
+				PKISigner:  signer,
+			}
+			c, err := newTrusted(s.mockNATSClient, opts)
+			s.Require().NoError(err)
+
+			tt.validateFunc(c.CreateJob(s.ctx, types.JobTypeModify, tt.opData, tt.target))
+		})
+	}
 }
 
 func (s *JobsPublicTestSuite) TestRetryJob() {
@@ -2788,80 +2978,6 @@ func (s *JobsPublicTestSuite) TestComputeStatusFromKeyNames() {
 	}
 }
 
-func (s *JobsPublicTestSuite) TestCreateJobWithPKISigner() {
-	signer, _ := newSigner(gomock.NewController(s.T()))
-
-	tests := []struct {
-		name         string
-		opData       map[string]interface{}
-		target       string
-		setupFn      func()
-		setupMocks   func()
-		validateFunc func(*client.CreateJobResult, error)
-	}{
-		{
-			name: "when PKI signs job data successfully",
-			opData: map[string]interface{}{
-				"type": "node.hostname.get",
-				"data": map[string]interface{}{},
-			},
-			target:  "_any",
-			setupFn: func() {},
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-					Return(uint64(1), nil).
-					Times(2)
-				s.mockNATSClient.EXPECT().
-					Publish(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil)
-			},
-			validateFunc: func(result *client.CreateJobResult, err error) {
-				s.NoError(err)
-				s.NotEmpty(result.JobID)
-				s.Equal(types.JobStatusSubmitted, result.Status)
-			},
-		},
-		{
-			name: "when PKI signing marshal fails returns error",
-			opData: map[string]interface{}{
-				"type": "node.hostname.get",
-				"data": map[string]interface{}{},
-			},
-			target: "_any",
-			setupFn: func() {
-				client.SetSigningMarshalFn(func(_ any) ([]byte, error) {
-					return nil, errors.New("marshal boom")
-				})
-			},
-			setupMocks: func() {
-			},
-			validateFunc: func(_ *client.CreateJobResult, err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "failed to sign job data")
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupFn()
-			tt.setupMocks()
-
-			opts := &client.Options{
-				Timeout:    30 * time.Second,
-				JobsBucket: "jobs",
-				StreamName: "JOBS",
-				PKISigner:  signer,
-			}
-			c, err := newTrusted(s.mockNATSClient, opts)
-			s.Require().NoError(err)
-
-			tt.validateFunc(c.CreateJob(s.ctx, types.JobTypeModify, tt.opData, tt.target))
-		})
-	}
-}
-
 // TestSetPKISigner verifies that wiring the signer after construction — the
 // path cmd/ uses once the controller or agent keypair finishes loading —
 // turns signing on or off exactly like passing it via Options at
@@ -3169,58 +3285,104 @@ func TestJobsPublicTestSuite(
 	suite.Run(t, new(JobsPublicTestSuite))
 }
 
-// TestSetAgentKeyStoreAndMachineID verifies the two wiring calls cmd/ makes
-// once identity is known: the controller hands the client the store that
-// verifies agent responses, and the agent stamps its machine ID on what it
-// signs so the controller knows which stored key to check it against.
-func (s *JobsPublicTestSuite) TestSetAgentKeyStoreAndMachineID() {
-	signer, _ := newSigner(gomock.NewController(s.T()))
+// createWired creates a job with a client that wire sets up, and returns
+// the record of the job that the client stored.
+func (s *JobsPublicTestSuite) createWired(
+	wire func(c *client.Client),
+) []byte {
+	opts := &client.Options{
+		Timeout:    30 * time.Second,
+		JobsBucket: "jobs",
+		StreamName: "JOBS",
+	}
+	c, err := newTrusted(s.mockNATSClient, opts)
+	s.Require().NoError(err)
+	wire(c)
 
-	opData := map[string]interface{}{
+	var stored []byte
+	s.mockNATSClient.EXPECT().
+		KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _ string, key string, data []byte) (uint64, error) {
+			if strings.HasPrefix(key, "jobs.") {
+				stored = data
+			}
+
+			return uint64(1), nil
+		}).
+		Times(2)
+	s.mockNATSClient.EXPECT().
+		Publish(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil)
+
+	_, err = c.CreateJob(s.ctx, types.JobTypeModify, map[string]interface{}{
 		"type": "node.hostname.get",
 		"data": map[string]interface{}{},
-	}
+	}, "_any")
+	s.Require().NoError(err)
+
+	return stored
+}
+
+// TestSetMachineID: the agent stamps its machine ID on what it signs, so
+// the controller knows which stored key to check it against.
+func (s *JobsPublicTestSuite) TestSetMachineID() {
+	signer, _ := newSigner(gomock.NewController(s.T()))
 
 	tests := []struct {
 		name         string
-		wireFn       func(c *client.Client)
-		validateFunc func(storedJobData []byte)
+		machineID    string
+		validateFunc func(envelope job.SignedEnvelope)
 	}{
 		{
-			name: "when a machine ID is set it is stamped on signed payloads",
-			wireFn: func(c *client.Client) {
-				c.SetPKISigner(signer)
-				c.SetMachineID("machine-001")
-			},
-			validateFunc: func(storedJobData []byte) {
-				var envelope job.SignedEnvelope
-				s.Require().NoError(json.Unmarshal(storedJobData, &envelope))
+			name:      "when a machine ID is set it is stamped on signed payloads",
+			machineID: "machine-001",
+			validateFunc: func(envelope job.SignedEnvelope) {
 				s.Equal("machine-001", envelope.MachineID)
 			},
 		},
 		{
 			name: "when no machine ID is set the envelope carries none",
-			wireFn: func(c *client.Client) {
-				c.SetPKISigner(signer)
-			},
-			validateFunc: func(storedJobData []byte) {
-				var envelope job.SignedEnvelope
-				s.Require().NoError(json.Unmarshal(storedJobData, &envelope))
+			validateFunc: func(envelope job.SignedEnvelope) {
 				s.Empty(envelope.MachineID)
 			},
 		},
-		{
-			name: "when the key store is cleared responses are not verified",
-			wireFn: func(c *client.Client) {
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			stored := s.createWired(func(c *client.Client) {
 				c.SetPKISigner(signer)
+				if tt.machineID != "" {
+					c.SetMachineID(tt.machineID)
+				}
+			})
+
+			var envelope job.SignedEnvelope
+			s.Require().NoError(json.Unmarshal(stored, &envelope))
+			tt.validateFunc(envelope)
+		})
+	}
+}
+
+// TestSetAgentKeyStore: the controller hands the client the store that
+// verifies agent responses.
+func (s *JobsPublicTestSuite) TestSetAgentKeyStore() {
+	signer, _ := newSigner(gomock.NewController(s.T()))
+
+	tests := []struct {
+		name         string
+		wire         func(c *client.Client)
+		validateFunc func(envelope job.SignedEnvelope)
+	}{
+		{
+			// Nothing to verify against: the job still signs as before,
+			// which is the pre-enforcement behaviour.
+			name: "when the key store is cleared responses are not verified",
+			wire: func(c *client.Client) {
 				c.SetAgentKeyStore(jobmocks.NewMockAgentKeyStore(s.mockCtrl))
 				c.SetAgentKeyStore(nil)
 			},
-			validateFunc: func(storedJobData []byte) {
-				// Nothing to verify against: the job still signs as before,
-				// which is the pre-enforcement behaviour.
-				var envelope job.SignedEnvelope
-				s.Require().NoError(json.Unmarshal(storedJobData, &envelope))
+			validateFunc: func(envelope job.SignedEnvelope) {
 				s.NotEmpty(envelope.Signature)
 			},
 		},
@@ -3228,154 +3390,14 @@ func (s *JobsPublicTestSuite) TestSetAgentKeyStoreAndMachineID() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			opts := &client.Options{
-				Timeout:    30 * time.Second,
-				JobsBucket: "jobs",
-				StreamName: "JOBS",
-			}
-			c, err := newTrusted(s.mockNATSClient, opts)
-			s.Require().NoError(err)
-			tt.wireFn(c)
+			stored := s.createWired(func(c *client.Client) {
+				c.SetPKISigner(signer)
+				tt.wire(c)
+			})
 
-			var storedJobData []byte
-			s.mockNATSClient.EXPECT().
-				KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, _ string, key string, data []byte) (uint64, error) {
-					if strings.HasPrefix(key, "jobs.") {
-						storedJobData = data
-					}
-
-					return uint64(1), nil
-				}).
-				Times(2)
-			s.mockNATSClient.EXPECT().
-				Publish(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(nil)
-
-			_, err = c.CreateJob(s.ctx, types.JobTypeModify, opData, "_any")
-			s.Require().NoError(err)
-
-			tt.validateFunc(storedJobData)
-		})
-	}
-}
-
-// TestGetJobStatusWithAgentKeyStoreEnforcing covers the stored-response path:
-// a recorded response is only reported once it verifies against the key held
-// for the agent that claims to have written it.
-func (s *JobsPublicTestSuite) TestGetJobStatusWithAgentKeyStoreEnforcing() {
-	jobID := "enforce-job-123"
-
-	setupJobAndKeys := func(responseKey string) {
-		jobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-		jobEntry.EXPECT().Value().Return([]byte(fmt.Sprintf(
-			`{"id":"%s","status":"submitted","created":"2026-01-01T00:00:00Z","subject":"jobs.query.host.server1","operation":{"type":"node.hostname.get"}}`,
-			jobID,
-		)))
-		s.mockNATSClient.EXPECT().
-			KVGet(gomock.Any(), "jobs", "jobs."+jobID).
-			Return(jobEntry, nil)
-
-		statusLister := []string{}
-		s.mockNATSClient.EXPECT().
-			KVKeys(gomock.Any(), "jobs", "status."+jobID+".>").
-			Return(statusLister, nil)
-
-		responseLister := []string{responseKey}
-		s.mockNATSClient.EXPECT().
-			KVKeys(gomock.Any(), "jobs", "responses."+jobID+".>").
-			Return(responseLister, nil)
-	}
-
-	tests := []struct {
-		name         string
-		setupMocks   func(store *jobmocks.MockAgentKeyStore)
-		validateFunc func(qj *job.QueuedJob)
-	}{
-		{
-			name: "a response verified against the stored key is reported",
-			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
-				responseKey := "responses." + jobID + ".server1.12345"
-				setupJobAndKeys(responseKey)
-
-				signer, pub := newSigner(s.mockCtrl)
-				store.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(&client.AgentKey{
-						MachineID: "machine-001",
-						Hostname:  "server1",
-						PublicKey: pub,
-					}, nil)
-
-				inner := []byte(
-					`{"status":"completed","hostname":"server1","data":{"hostname":"web-01"}}`,
-				)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-
-				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				respEntry.EXPECT().Value().Return(wrapped)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", responseKey).
-					Return(respEntry, nil)
-			},
-			validateFunc: func(qj *job.QueuedJob) {
-				s.Require().NotNil(qj)
-				s.Len(qj.Responses, 1)
-				resp, ok := qj.Responses["server1"]
-				s.True(ok)
-				s.Equal("completed", string(resp.Status))
-			},
-		},
-		{
-			name: "a response from an agent with no stored key is skipped",
-			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
-				responseKey := "responses." + jobID + ".server1.12345"
-				setupJobAndKeys(responseKey)
-
-				signer, _ := newSigner(s.mockCtrl)
-				store.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(nil, client.ErrResponseKeyUnknown)
-
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-
-				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				respEntry.EXPECT().Value().Return(wrapped)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", responseKey).
-					Return(respEntry, nil)
-			},
-			validateFunc: func(qj *job.QueuedJob) {
-				// Not reported as a result: an unverified response is not
-				// this agent's answer.
-				s.Require().NotNil(qj)
-				s.Len(qj.Responses, 0)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-			tt.setupMocks(store)
-
-			opts := &client.Options{
-				Timeout:    30 * time.Second,
-				JobsBucket: "jobs",
-				StreamName: "JOBS",
-			}
-			c, err := newTrusted(s.mockNATSClient, opts)
-			s.Require().NoError(err)
-			c.SetAgentKeyStore(store)
-
-			qj, err := c.GetJobStatus(s.ctx, jobID)
-			s.NoError(err)
-			tt.validateFunc(qj)
+			var envelope job.SignedEnvelope
+			s.Require().NoError(json.Unmarshal(stored, &envelope))
+			tt.validateFunc(envelope)
 		})
 	}
 }

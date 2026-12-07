@@ -261,40 +261,114 @@ type failingBody struct{}
 
 func (failingBody) Read([]byte) (int, error) { return 0, errors.New("broken body") }
 
-// TestReadErrors reports a body that cannot be read, and a path or query
-// value that is not the field's type.
-func (s *ServerPublicTestSuite) TestReadErrors() {
-	e := echo.New()
-	newContext := func(target string, body io.Reader) *echo.Context {
-		c := e.NewContext(httptest.NewRequest(http.MethodGet, target, body), httptest.NewRecorder())
-		c.SetPathValues(echo.PathValues{{Name: "key", Value: "seven"}})
+// newReadContext is a request to target with body, whose path has key
+// seven.
+func newReadContext(
+	target string,
+	body io.Reader,
+) *echo.Context {
+	c := echo.New().
+		NewContext(httptest.NewRequest(http.MethodGet, target, body), httptest.NewRecorder())
+	c.SetPathValues(echo.PathValues{{Name: "key", Value: "seven"}})
 
-		return c
+	return c
+}
+
+func (s *ServerPublicTestSuite) TestBody() {
+	tests := []struct {
+		name         string
+		body         io.Reader
+		validateFunc func(msg string, ok bool)
+	}{
+		{
+			name: "when the body cannot be read it says why",
+			body: failingBody{},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Equal("read body: broken body", msg)
+			},
+		},
 	}
 
-	var in struct{ Key string }
-	msg, ok := server.Body(newContext("/", failingBody{}), &in)
-	s.False(ok)
-	s.Equal("read body: broken body", msg)
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			var in struct{ Key string }
 
-	var key int
-	msg, ok = server.Param(newContext("/", http.NoBody), "key", &key)
-	s.False(ok)
-	s.Contains(msg, "invalid path parameter key")
+			msg, ok := server.Body(newReadContext("/", tt.body), &in)
 
-	var count int
-	msg, ok = server.Query(newContext("/?count=three", http.NoBody), "count", &count)
-	s.False(ok)
-	s.Contains(msg, "invalid query parameter count")
+			tt.validateFunc(msg, ok)
+		})
+	}
+}
 
-	msg, ok = server.Query(newContext("/?count=3", http.NoBody), "count", &count)
-	s.True(ok, msg)
-	s.Equal(3, count)
+func (s *ServerPublicTestSuite) TestParam() {
+	tests := []struct {
+		name         string
+		validateFunc func(msg string, ok bool, key int)
+	}{
+		{
+			name: "when the value is not the type of the field it says why",
+			validateFunc: func(msg string, ok bool, _ int) {
+				s.False(ok)
+				s.Contains(msg, "invalid path parameter key")
+			},
+		},
+	}
 
-	count = 9
-	msg, ok = server.Query(newContext("/", http.NoBody), "count", &count)
-	s.True(ok, msg)
-	s.Equal(9, count, "a value that the request does not have leaves the field as it is")
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			var key int
+
+			msg, ok := server.Param(newReadContext("/", http.NoBody), "key", &key)
+
+			tt.validateFunc(msg, ok, key)
+		})
+	}
+}
+
+func (s *ServerPublicTestSuite) TestQuery() {
+	tests := []struct {
+		name         string
+		target       string
+		count        int
+		validateFunc func(msg string, ok bool, count int)
+	}{
+		{
+			name:   "when the value is not the type of the field it says why",
+			target: "/?count=three",
+			validateFunc: func(msg string, ok bool, _ int) {
+				s.False(ok)
+				s.Contains(msg, "invalid query parameter count")
+			},
+		},
+		{
+			name:   "when the value is the type of the field it is read",
+			target: "/?count=3",
+			validateFunc: func(msg string, ok bool, count int) {
+				s.True(ok, msg)
+				s.Equal(3, count)
+			},
+		},
+		{
+			name:   "when the request does not have the value it leaves the field as it is",
+			target: "/",
+			count:  9,
+			validateFunc: func(msg string, ok bool, count int) {
+				s.True(ok, msg)
+				s.Equal(9, count)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			count := tt.count
+
+			msg, ok := server.Query(newReadContext(tt.target, http.NoBody), "count", &count)
+
+			tt.validateFunc(msg, ok, count)
+		})
+	}
 }
 
 // request is an echo context of a request, for a Valid outside a route.

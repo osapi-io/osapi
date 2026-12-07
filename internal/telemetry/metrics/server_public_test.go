@@ -82,6 +82,34 @@ func (s *ServerPublicTestSuite) TestNew() {
 			tc.validateFunc(srv)
 		})
 	}
+
+	prometheusErrorTests := []struct {
+		name         string
+		validateFunc func(*metrics.Server)
+	}{
+		{
+			name: "when the prometheus exporter fails, it is the error",
+			validateFunc: func(srv *metrics.Server) {
+				s.Nil(srv)
+			},
+		},
+	}
+
+	for _, tc := range prometheusErrorTests {
+		s.Run(tc.name, func() {
+			metrics.SetPrometheusNewFn(func(
+				_ ...prometheusExporter.Option,
+			) (*prometheusExporter.Exporter, error) {
+				return nil, errors.New("exporter error")
+			})
+			defer metrics.ResetPrometheusNewFn()
+
+			port := s.getFreePort()
+			srv, err := metrics.New("127.0.0.1", port, slog.Default())
+			s.ErrorContains(err, "create the prometheus exporter: exporter error")
+			tc.validateFunc(srv)
+		})
+	}
 }
 
 func (s *ServerPublicTestSuite) TestStart() {
@@ -164,6 +192,96 @@ func (s *ServerPublicTestSuite) TestStart() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			srv.Stop(ctx)
+		})
+	}
+
+	logsThroughLoggerTests := []struct {
+		name string
+		want []string
+	}{
+		{
+			name: "writes the server started line through the logger of the server",
+			want: []string{
+				"msg=\"http(s) server started\"",
+				"subsystem=metrics",
+			},
+		},
+	}
+
+	for _, tt := range logsThroughLoggerTests {
+		s.Run(tt.name, func() {
+			out := &lockedBuffer{}
+			logger := slog.New(slog.NewTextHandler(out, nil))
+
+			srv, err := metrics.New("127.0.0.1", s.getFreePort(), logger)
+
+			s.Require().NoError(err)
+			s.Require().NotNil(srv)
+			s.Require().NoError(srv.Start())
+
+			s.Eventually(func() bool {
+				return strings.Contains(out.String(), "http(s) server started")
+			}, 2*time.Second, 10*time.Millisecond)
+
+			for _, w := range tt.want {
+				s.Contains(out.String(), w)
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			srv.Stop(ctx)
+		})
+	}
+
+	servesTests := []struct {
+		name    string
+		tls     *tls.Config
+		closeLn bool
+		wantLog string
+	}{
+		{
+			name: "with TLS, it serves through a TLS listener",
+			tls:  &tls.Config{MinVersion: tls.VersionTLS12},
+		},
+		{
+			name:    "a listener that fails while it serves is logged",
+			closeLn: true,
+			wantLog: "metrics server error",
+		},
+	}
+	for _, tt := range servesTests {
+		s.Run(tt.name, func() {
+			var ln net.Listener
+			metrics.SetListenFn(func(ctx context.Context, network, _ string) (net.Listener, error) {
+				l, err := (&net.ListenConfig{}).Listen(ctx, network, "127.0.0.1:0")
+				ln = l
+
+				return l, err
+			})
+			defer metrics.ResetListenFn()
+
+			var buf lockedBuffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
+			logged := func(msg string) func() bool {
+				return func() bool { return strings.Contains(buf.String(), msg) }
+			}
+
+			srv, err := metrics.New("127.0.0.1", 0, log)
+
+			s.Require().NoError(err)
+			s.Require().NotNil(srv)
+			if tt.tls != nil {
+				metrics.SetServerTLS(srv, tt.tls)
+			}
+			s.Require().NoError(srv.Start())
+			s.Eventually(logged("metrics server started"), 2*time.Second, 10*time.Millisecond)
+			if tt.closeLn {
+				_ = ln.Close()
+			}
+			if tt.wantLog != "" {
+				s.Eventually(logged(tt.wantLog), 2*time.Second, 10*time.Millisecond)
+			}
+			srv.Stop(context.Background())
 		})
 	}
 }
@@ -501,36 +619,6 @@ func (s *ServerPublicTestSuite) TestBehaviorMetricNames() {
 	s.NotContains(string(body), "osapi_osapi_", "the namespace once")
 }
 
-func (s *ServerPublicTestSuite) TestNewPrometheusError() {
-	tests := []struct {
-		name         string
-		validateFunc func(*metrics.Server)
-	}{
-		{
-			name: "when the prometheus exporter fails, it is the error",
-			validateFunc: func(srv *metrics.Server) {
-				s.Nil(srv)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			metrics.SetPrometheusNewFn(func(
-				_ ...prometheusExporter.Option,
-			) (*prometheusExporter.Exporter, error) {
-				return nil, errors.New("exporter error")
-			})
-			defer metrics.ResetPrometheusNewFn()
-
-			port := s.getFreePort()
-			srv, err := metrics.New("127.0.0.1", port, slog.Default())
-			s.ErrorContains(err, "create the prometheus exporter: exporter error")
-			tc.validateFunc(srv)
-		})
-	}
-}
-
 func TestServerPublicTestSuite(
 	t *testing.T,
 ) {
@@ -558,98 +646,4 @@ func (b *lockedBuffer) String() string {
 	defer b.mu.Unlock()
 
 	return b.buf.String()
-}
-
-func (s *ServerPublicTestSuite) TestStartLogsThroughLogger() {
-	tests := []struct {
-		name string
-		want []string
-	}{
-		{
-			name: "writes the server started line through the logger of the server",
-			want: []string{
-				"msg=\"http(s) server started\"",
-				"subsystem=metrics",
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			out := &lockedBuffer{}
-			logger := slog.New(slog.NewTextHandler(out, nil))
-
-			srv, err := metrics.New("127.0.0.1", s.getFreePort(), logger)
-
-			s.Require().NoError(err)
-			s.Require().NotNil(srv)
-			s.Require().NoError(srv.Start())
-
-			s.Eventually(func() bool {
-				return strings.Contains(out.String(), "http(s) server started")
-			}, 2*time.Second, 10*time.Millisecond)
-
-			for _, w := range tt.want {
-				s.Contains(out.String(), w)
-			}
-
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			srv.Stop(ctx)
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestStartServes() {
-	tests := []struct {
-		name    string
-		tls     *tls.Config
-		closeLn bool
-		wantLog string
-	}{
-		{
-			name: "with TLS, it serves through a TLS listener",
-			tls:  &tls.Config{MinVersion: tls.VersionTLS12},
-		},
-		{
-			name:    "a listener that fails while it serves is logged",
-			closeLn: true,
-			wantLog: "metrics server error",
-		},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			var ln net.Listener
-			metrics.SetListenFn(func(ctx context.Context, network, _ string) (net.Listener, error) {
-				l, err := (&net.ListenConfig{}).Listen(ctx, network, "127.0.0.1:0")
-				ln = l
-
-				return l, err
-			})
-			defer metrics.ResetListenFn()
-
-			var buf lockedBuffer
-			log := slog.New(slog.NewTextHandler(&buf, nil))
-			logged := func(msg string) func() bool {
-				return func() bool { return strings.Contains(buf.String(), msg) }
-			}
-
-			srv, err := metrics.New("127.0.0.1", 0, log)
-
-			s.Require().NoError(err)
-			s.Require().NotNil(srv)
-			if tt.tls != nil {
-				metrics.SetServerTLS(srv, tt.tls)
-			}
-			s.Require().NoError(srv.Start())
-			s.Eventually(logged("metrics server started"), 2*time.Second, 10*time.Millisecond)
-			if tt.closeLn {
-				_ = ln.Close()
-			}
-			if tt.wantLog != "" {
-				s.Eventually(logged(tt.wantLog), 2*time.Second, 10*time.Millisecond)
-			}
-			srv.Stop(context.Background())
-		})
-	}
 }

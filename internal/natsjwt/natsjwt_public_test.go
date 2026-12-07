@@ -142,31 +142,48 @@ func (s *NatsJWTPublicTestSuite) TestNewSigner() {
 	s.Equal(s.account, uc.IssuerAccount)
 }
 
-func (s *NatsJWTPublicTestSuite) TestNewUserFails() {
-	defer natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
-		return nil, errors.New("no entropy")
-	})()
-	_, _, err := natsjwt.NewUser()
-	s.ErrorContains(err, "no entropy")
-}
+func (s *NatsJWTPublicTestSuite) TestNewUser() {
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(seed []byte, public string, err error)
+	}{
+		{
+			name: "when a key is made it returns its seed and its public key",
+			validateFunc: func(seed []byte, public string, err error) {
+				s.Require().NoError(err)
+				kp, err := nkeys.FromSeed(seed)
+				s.Require().NoError(err)
+				got, err := kp.PublicKey()
+				s.Require().NoError(err)
+				s.Equal(public, got)
+				s.True(nkeys.IsValidPublicUserKey(public))
+			},
+		},
+		{
+			name: "when the key cannot be made it is the error",
+			setup: func() {
+				s.T().Cleanup(natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
+					return nil, errors.New("no entropy")
+				}))
+			},
+			validateFunc: func(_ []byte, _ string, err error) {
+				s.ErrorContains(err, "no entropy")
+			},
+		},
+	}
 
-// TestLoadAccountPub: with no account, Load reads account.pub beside the
-// signing key, which osapi's NATS server writes at its first start.
-func (s *NatsJWTPublicTestSuite) TestLoadAccountPub() {
-	acct, _ := nkeys.CreateAccount()
-	seed, _ := acct.Seed()
-	pub, _ := acct.PublicKey()
-	dir := s.T().TempDir()
-	file := filepath.Join(dir, "agent-signing.nk")
-	s.Require().NoError(os.WriteFile(file, seed, 0o600))
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
 
-	_, err := natsjwt.Load(file, "")
-	s.ErrorContains(err, "no account.pub beside the signing key")
+			seed, public, err := natsjwt.NewUser()
 
-	s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.pub"), []byte(pub+"\n"), 0o600))
-	signer, err := natsjwt.Load(file, "")
-	s.Require().NoError(err)
-	s.NotNil(signer)
+			tt.validateFunc(seed, public, err)
+		})
+	}
 }
 
 func (s *NatsJWTPublicTestSuite) TestLoad() {
@@ -214,4 +231,21 @@ func (s *NatsJWTPublicTestSuite) TestLoad() {
 			s.ErrorContains(err, tt.wantErr)
 		})
 	}
+
+	// With no account, Load reads account.pub beside the
+	// signing key, which osapi's NATS server writes at its first start.
+	acct, _ := nkeys.CreateAccount()
+	seed, _ := acct.Seed()
+	pub, _ := acct.PublicKey()
+	dir := s.T().TempDir()
+	file := filepath.Join(dir, "agent-signing.nk")
+	s.Require().NoError(os.WriteFile(file, seed, 0o600))
+
+	_, err := natsjwt.Load(file, "")
+	s.ErrorContains(err, "no account.pub beside the signing key")
+
+	s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.pub"), []byte(pub+"\n"), 0o600))
+	signer, err := natsjwt.Load(file, "")
+	s.Require().NoError(err)
+	s.NotNil(signer)
 }

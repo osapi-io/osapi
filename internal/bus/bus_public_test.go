@@ -69,7 +69,7 @@ func (suite *BusPublicTestSuite) TearDownTest() {
 	suite.ctrl.Finish()
 }
 
-func (suite *BusPublicTestSuite) TestCloseNATSClient() {
+func (suite *BusPublicTestSuite) TestClose() {
 	tests := []struct {
 		name         string
 		setupFn      func() func()
@@ -218,10 +218,18 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 	resolver, sysAccount := suite.resolverFile()
 	noOperator := filepath.Join(suite.T().TempDir(), "empty.conf")
 	suite.Require().NoError(os.WriteFile(noOperator, []byte("port: 4222\n"), 0o600))
+	cert, key := writeCert(suite.T())
+	selfSigned := suite.T().TempDir()
+	blocked := filepath.Join(suite.T().TempDir(), "file")
+	suite.Require().NoError(os.WriteFile(blocked, nil, 0o600))
+	none := config.NATSServerAuth{Type: "none"}
 
 	tests := []struct {
-		name         string
-		auth         config.NATSServerAuth
+		name string
+		auth config.NATSServerAuth
+		tls  config.ServerTLS
+		// dataDir is the data directory of the server.
+		dataDir      string
 		wantErr      string
 		validateFunc func(*natsserver.Options)
 	}{
@@ -276,6 +284,41 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 				suite.Empty(o.TrustedOperators)
 			},
 		},
+		{
+			name: "when TLS has a cert_file, the server serves it",
+			auth: none,
+			tls:  config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key},
+			validateFunc: func(o *natsserver.Options) {
+				suite.NotNil(o.TLSConfig)
+			},
+		},
+		{
+			name:    "when TLS has no cert_file, the server makes its self-signed nats.crt",
+			auth:    none,
+			tls:     config.ServerTLS{Enabled: true},
+			dataDir: selfSigned,
+			validateFunc: func(o *natsserver.Options) {
+				suite.NotNil(o.TLSConfig)
+				suite.FileExists(filepath.Join(selfSigned, "tls", "nats.crt"))
+			},
+		},
+		{
+			name:    "when the key directory cannot be made, it is the error",
+			auth:    none,
+			tls:     config.ServerTLS{Enabled: true},
+			dataDir: filepath.Join(blocked, "pki"),
+			wantErr: "tls: make the key directory",
+		},
+		{
+			name: "when the cert_file does not load, it is the error",
+			auth: none,
+			tls: config.ServerTLS{
+				Enabled:  true,
+				CertFile: "/no/such.crt",
+				KeyFile:  "/no/such.key",
+			},
+			wantErr: "tls: load the server certificate",
+		},
 	}
 
 	for _, tc := range tests {
@@ -285,8 +328,8 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 				4222,
 				"/var/lib/nats",
 				tc.auth,
-				config.ServerTLS{},
-				"",
+				tc.tls,
+				tc.dataDir,
 			)
 
 			if tc.wantErr != "" {
@@ -934,36 +977,6 @@ func (suite *BusPublicTestSuite) TestBuildSecretsKVConfig() {
 			tc.validateFunc(got)
 		})
 	}
-}
-
-func (suite *BusPublicTestSuite) TestServerOptionsTLS() {
-	cert, key := writeCert(suite.T())
-	got, err := bus.ServerOptions("0.0.0.0", 4222, "/var/lib/nats",
-		config.NATSServerAuth{Type: "none"},
-		config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}, suite.T().TempDir())
-	suite.Require().NoError(err)
-	suite.NotNil(got.TLSConfig)
-
-	// With no cert_file, the server makes its self-signed nats.crt.
-	dir := suite.T().TempDir()
-	got, err = bus.ServerOptions("0.0.0.0", 4222, "/var/lib/nats",
-		config.NATSServerAuth{Type: "none"}, config.ServerTLS{Enabled: true}, dir)
-	suite.Require().NoError(err)
-	suite.NotNil(got.TLSConfig)
-	suite.FileExists(filepath.Join(dir, "tls", "nats.crt"))
-
-	blocked := filepath.Join(suite.T().TempDir(), "file")
-	suite.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-	_, err = bus.ServerOptions("0.0.0.0", 4222, "/var/lib/nats",
-		config.NATSServerAuth{Type: "none"}, config.ServerTLS{Enabled: true},
-		filepath.Join(blocked, "pki"))
-	suite.ErrorContains(err, "tls: make the key directory")
-
-	// A cert_file that does not load is the error.
-	_, err = bus.ServerOptions("0.0.0.0", 4222, "/var/lib/nats",
-		config.NATSServerAuth{Type: "none"},
-		config.ServerTLS{Enabled: true, CertFile: "/no/such.crt", KeyFile: "/no/such.key"}, "")
-	suite.ErrorContains(err, "tls: load the server certificate")
 }
 
 func (suite *BusPublicTestSuite) TestConnectionOptions() {

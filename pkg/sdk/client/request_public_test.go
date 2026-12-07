@@ -358,9 +358,7 @@ func (s *RequestPublicTestSuite) TestSend() {
 			tc.validateFunc(got, err, &seen, body)
 		})
 	}
-}
 
-func (s *RequestPublicTestSuite) TestSendJSONEncodeError() {
 	c := client.New("http://127.0.0.1:0", "token")
 
 	_, err := client.ExportSendJSON(s.ctx, c, http.MethodPut, "/api/x", nil, make(chan int))

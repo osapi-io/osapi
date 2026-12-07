@@ -434,39 +434,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			tt.validateFunc(config.Validate(&tt.config))
 		})
 	}
-}
 
-// validConfig returns a config that passes Validate, with nats replaced.
-func (s *ConfigPublicTestSuite) validConfig(
-	nats config.NATS,
-) config.Config {
-	return config.Config{
-		Controller: config.Controller{
-			Client: config.Client{
-				Security: config.ClientSecurity{BearerToken: "test-bearer-token"},
-			},
-			API: config.APIServer{
-				Port: 8080,
-				Security: config.ServerSecurity{
-					SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
-				},
-			},
-			NATS: config.NATSConnection{Port: 4222},
-		},
-		NATS: nats,
-		Agent: config.AgentConfig{
-			NATS:    config.NATSConnection{Port: 4222},
-			MaxJobs: 10,
-			Conditions: config.AgentConditions{
-				MemoryPressureThreshold: 90,
-				HighLoadMultiplier:      2.0,
-				DiskPressureThreshold:   90,
-			},
-		},
-	}
-}
-
-func (s *ConfigPublicTestSuite) TestValidateBuckets() {
 	base := func() config.NATS {
 		return config.NATS{
 			Stream:    config.NATSStream{Name: "JOBS", Subjects: "jobs.>"},
@@ -479,7 +447,7 @@ func (s *ConfigPublicTestSuite) TestValidateBuckets() {
 		}
 	}
 
-	tests := []struct {
+	bucketsTests := []struct {
 		name    string
 		change  func(*config.NATS)
 		wantErr string
@@ -520,7 +488,7 @@ func (s *ConfigPublicTestSuite) TestValidateBuckets() {
 		},
 	}
 
-	for _, tt := range tests {
+	for _, tt := range bucketsTests {
 		s.Run(tt.name, func() {
 			n := base()
 			tt.change(&n)
@@ -539,9 +507,7 @@ func (s *ConfigPublicTestSuite) TestValidateBuckets() {
 			s.Contains(msg, tt.wantErr)
 		})
 	}
-}
 
-func (s *ConfigPublicTestSuite) TestValidateObjectStoreBuckets() {
 	s.Run("when two Object Store settings name the same bucket fails", func() {
 		// There is one Object Store setting today, so the check runs on a
 		// list that has two.
@@ -554,9 +520,50 @@ func (s *ConfigPublicTestSuite) TestValidateObjectStoreBuckets() {
 			`nats.objects.bucket and nats.other.bucket are both "files": each needs its own bucket`,
 		)
 	})
-}
 
-func (s *ConfigPublicTestSuite) TestValidateURL() {
+	registerValidatorsErrorTests := []struct {
+		name         string
+		setupMock    func()
+		validateFunc func(err error)
+	}{
+		{
+			name: "when validator registration fails returns error",
+			setupMock: func() {
+				config.SetRegisterValidatorsFn(func(_ *validator.Validate) error {
+					return errors.New("validator registration failed")
+				})
+			},
+			validateFunc: func(err error) {
+				s.Error(err)
+				s.Contains(err.Error(), "validator registration failed")
+			},
+		},
+	}
+
+	for _, tt := range registerValidatorsErrorTests {
+		s.Run(tt.name, func() {
+			tt.setupMock()
+			defer config.ResetRegisterValidatorsFn()
+			c := &config.Config{
+				Controller: config.Controller{
+					Client: config.Client{
+						Security: config.ClientSecurity{
+							BearerToken: "test-token",
+						},
+					},
+					API: config.APIServer{
+						Security: config.ServerSecurity{
+							SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
+						},
+					},
+				},
+			}
+
+			err := config.Validate(c)
+			tt.validateFunc(err)
+		})
+	}
+
 	valid := func() config.Config {
 		return config.Config{
 			Controller: config.Controller{
@@ -588,7 +595,7 @@ func (s *ConfigPublicTestSuite) TestValidateURL() {
 		}
 	}
 
-	tests := []struct {
+	uRLTests := []struct {
 		name    string
 		set     func(c *config.Config)
 		wantErr string
@@ -663,7 +670,7 @@ func (s *ConfigPublicTestSuite) TestValidateURL() {
 		},
 	}
 
-	for _, tt := range tests {
+	for _, tt := range uRLTests {
 		s.Run(tt.name, func() {
 			c := valid()
 			tt.set(&c)
@@ -681,48 +688,33 @@ func (s *ConfigPublicTestSuite) TestValidateURL() {
 	}
 }
 
-func (s *ConfigPublicTestSuite) TestValidateRegisterValidatorsError() {
-	tests := []struct {
-		name         string
-		setupMock    func()
-		validateFunc func(err error)
-	}{
-		{
-			name: "when validator registration fails returns error",
-			setupMock: func() {
-				config.SetRegisterValidatorsFn(func(_ *validator.Validate) error {
-					return errors.New("validator registration failed")
-				})
+// validConfig returns a config that passes Validate, with nats replaced.
+func (s *ConfigPublicTestSuite) validConfig(
+	nats config.NATS,
+) config.Config {
+	return config.Config{
+		Controller: config.Controller{
+			Client: config.Client{
+				Security: config.ClientSecurity{BearerToken: "test-bearer-token"},
 			},
-			validateFunc: func(err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "validator registration failed")
+			API: config.APIServer{
+				Port: 8080,
+				Security: config.ServerSecurity{
+					SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
+				},
+			},
+			NATS: config.NATSConnection{Port: 4222},
+		},
+		NATS: nats,
+		Agent: config.AgentConfig{
+			NATS:    config.NATSConnection{Port: 4222},
+			MaxJobs: 10,
+			Conditions: config.AgentConditions{
+				MemoryPressureThreshold: 90,
+				HighLoadMultiplier:      2.0,
+				DiskPressureThreshold:   90,
 			},
 		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupMock()
-			defer config.ResetRegisterValidatorsFn()
-			c := &config.Config{
-				Controller: config.Controller{
-					Client: config.Client{
-						Security: config.ClientSecurity{
-							BearerToken: "test-token",
-						},
-					},
-					API: config.APIServer{
-						Security: config.ServerSecurity{
-							SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
-						},
-					},
-				},
-			}
-
-			err := config.Validate(c)
-			tt.validateFunc(err)
-		})
 	}
 }
 

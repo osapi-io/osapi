@@ -319,9 +319,13 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 	s.Require().NoError(err)
 
 	tests := []struct {
-		name    string
-		token   string
-		setup   func()
+		name  string
+		token string
+		setup func()
+		// uses makes the row its own token with that many uses.
+		uses int
+		// races is how many times a different join takes a use first.
+		races   int
 		wantErr error
 		errText string
 	}{
@@ -371,15 +375,55 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 			token:   token,
 			wantErr: jointoken.ErrUsed,
 		},
+		{
+			name:  "when a join loses the swap, it takes the next use",
+			uses:  2,
+			races: 1,
+		},
+		{
+			name:    "when a join loses the swap for the last use, it is ErrUsed",
+			uses:    1,
+			races:   1,
+			wantErr: jointoken.ErrUsed,
+		},
+		{
+			name:    "when a join loses the swap each time, it is an error",
+			uses:    100,
+			races:   100,
+			errText: "changed 5 times during the join",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			now := s.now
-			defer func() { s.kv.getErr, s.kv.updateErr, s.now = nil, nil, now }()
+			defer func() {
+				s.kv.getErr, s.kv.updateErr, s.kv.beforeUpdate, s.now = nil, nil, nil, now
+			}()
 			if tc.setup != nil {
 				tc.setup()
 			}
-			t, err := s.store.Consume(ctx, tc.token)
+			token := tc.token
+			if tc.uses > 0 {
+				made, created, createErr := s.store.Create(ctx, time.Hour, tc.uses, nil)
+				s.Require().NoError(createErr)
+				token = made
+				key := "jointoken." + created.ID
+				races := tc.races
+				s.kv.beforeUpdate = func() {
+					if races == 0 {
+						return
+					}
+					races--
+					// A different join takes a use first.
+					var t jointoken.Token
+					s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &t))
+					t.UsesLeft--
+					data, _ := json.Marshal(t)
+					s.kv.data[key] = entry{value: data, rev: s.kv.data[key].rev + 1}
+				}
+			}
+
+			t, err := s.store.Consume(ctx, token)
 			switch {
 			case tc.wantErr != nil:
 				s.ErrorIs(err, tc.wantErr)
@@ -395,66 +439,6 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 	s.kv.data["jointoken.bad"] = entry{value: []byte("not json"), rev: 1}
 	_, err = s.store.Consume(ctx, "osapi_jt_bad.c2VjcmV0")
 	s.ErrorContains(err, "read the join token")
-}
-
-// TestConsumeRace: a join that loses the swap to a different join takes the
-// next use, or gets ErrUsed when none is left.
-func (s *JoinTokenPublicTestSuite) TestConsumeRace() {
-	ctx := context.Background()
-
-	tests := []struct {
-		name     string
-		uses     int
-		races    int
-		wantErr  error
-		errText  string
-		wantLeft int
-	}{
-		{
-			name: "a join that loses the swap takes the next use",
-			uses: 2, races: 1, wantLeft: 0,
-		},
-		{
-			name: "a join that loses the swap for the last use gets ErrUsed",
-			uses: 1, races: 1, wantErr: jointoken.ErrUsed,
-		},
-		{
-			name: "a join that loses the swap each time is an error",
-			uses: 100, races: 100, errText: "changed 5 times during the join",
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			defer func() { s.kv.beforeUpdate = nil }()
-			token, made, err := s.store.Create(ctx, time.Hour, tc.uses, nil)
-			s.Require().NoError(err)
-			key := "jointoken." + made.ID
-			races := tc.races
-			s.kv.beforeUpdate = func() {
-				if races == 0 {
-					return
-				}
-				races--
-				// A different join takes a use first.
-				var t jointoken.Token
-				s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &t))
-				t.UsesLeft--
-				data, _ := json.Marshal(t)
-				s.kv.data[key] = entry{value: data, rev: s.kv.data[key].rev + 1}
-			}
-
-			t, err := s.store.Consume(ctx, token)
-			switch {
-			case tc.wantErr != nil:
-				s.ErrorIs(err, tc.wantErr)
-			case tc.errText != "":
-				s.ErrorContains(err, tc.errText)
-			default:
-				s.Require().NoError(err)
-				s.Equal(tc.wantLeft, t.UsesLeft)
-			}
-		})
-	}
 }
 
 func (s *JoinTokenPublicTestSuite) TestRelease() {

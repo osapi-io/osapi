@@ -35,19 +35,23 @@ import (
 
 type LogNotifierPublicTestSuite struct {
 	suite.Suite
-
-	notifier *notify.LogNotifier
-}
-
-func (s *LogNotifierPublicTestSuite) SetupTest() {
-	s.notifier = notify.NewLogNotifier(slog.Default())
 }
 
 func (s *LogNotifierPublicTestSuite) TestNotify() {
+	// sourced checks that the log line names the component of the
+	// condition as its source, and the controller as its component.
+	sourced := func(err error, log string) {
+		s.Require().NoError(err)
+		s.Equal(1, strings.Count(log, `"component":`))
+		s.Contains(log, `"component":"controller"`)
+		s.Contains(log, `"source":"agent"`)
+		s.Contains(log, `"subsystem":"controller.notify.log"`)
+	}
+
 	tests := []struct {
 		name         string
 		event        notify.ConditionEvent
-		validateFunc func(error)
+		validateFunc func(err error, log string)
 	}{
 		{
 			name: "logs fired event",
@@ -59,7 +63,7 @@ func (s *LogNotifierPublicTestSuite) TestNotify() {
 				Reason:        "memory usage above threshold",
 				Timestamp:     time.Now(),
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(err error, _ string) {
 				s.NoError(err)
 			},
 		},
@@ -73,31 +77,29 @@ func (s *LogNotifierPublicTestSuite) TestNotify() {
 				Reason:        "memory usage returned to normal",
 				Timestamp:     time.Now(),
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(err error, _ string) {
 				s.NoError(err)
 			},
 		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.validateFunc(s.notifier.Notify(context.Background(), tt.event))
-		})
-	}
-}
-
-func (s *LogNotifierPublicTestSuite) TestNotifyKeys() {
-	tests := []struct {
-		name   string
-		active bool
-	}{
 		{
-			name:   "fired event names the component of the condition as source",
-			active: true,
+			name: "when a fired event is logged it names the component of the condition as source",
+			event: notify.ConditionEvent{
+				ComponentType: "agent",
+				Hostname:      "web-01",
+				Condition:     "DiskPressure",
+				Active:        true,
+			},
+			validateFunc: sourced,
 		},
 		{
-			name:   "resolved event names the component of the condition as source",
-			active: false,
+			name: "when a resolved event is logged it names the component of the condition as source",
+			event: notify.ConditionEvent{
+				ComponentType: "agent",
+				Hostname:      "web-01",
+				Condition:     "DiskPressure",
+				Active:        false,
+			},
+			validateFunc: sourced,
 		},
 	}
 
@@ -108,21 +110,9 @@ func (s *LogNotifierPublicTestSuite) TestNotifyKeys() {
 			logger := slog.New(slog.NewJSONHandler(&out, nil)).
 				With(slog.String("component", "controller"))
 
-			err := notify.NewLogNotifier(logger).Notify(
-				context.Background(),
-				notify.ConditionEvent{
-					ComponentType: "agent",
-					Hostname:      "web-01",
-					Condition:     "DiskPressure",
-					Active:        tt.active,
-				},
-			)
-			s.Require().NoError(err)
+			err := notify.NewLogNotifier(logger).Notify(context.Background(), tt.event)
 
-			s.Equal(1, strings.Count(out.String(), `"component":`))
-			s.Contains(out.String(), `"component":"controller"`)
-			s.Contains(out.String(), `"source":"agent"`)
-			s.Contains(out.String(), `"subsystem":"controller.notify.log"`)
+			tt.validateFunc(err, out.String())
 		})
 	}
 }

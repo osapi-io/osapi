@@ -336,12 +336,10 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 			)
 		})
 	}
-}
 
-func (s *AgentPublicTestSuite) TestWriteJobResponseWithPKISigner() {
 	signer, _ := newSigner(gomock.NewController(s.T()))
 
-	tests := []struct {
+	withPKISignerTests := []struct {
 		name         string
 		jobID        string
 		hostname     string
@@ -401,7 +399,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponseWithPKISigner() {
 		},
 	}
 
-	for _, tt := range tests {
+	for _, tt := range withPKISignerTests {
 		s.Run(tt.name, func() {
 			mockNATS := jobmocks.NewMockNATSClient(s.mockCtrl)
 
@@ -1134,6 +1132,151 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			}
 		})
 	}
+
+	trustTests := []struct {
+		name         string
+		reg          func() job.AgentRegistration
+		setupStore   func(*jobmocks.MockAgentKeyStore)
+		noStore      bool
+		validateFunc func(job.AgentInfo)
+	}{
+		{
+			name: "a registration signed by the stored key is authoritative",
+			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: s.pub,
+					}, nil)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.True(a.Verified)
+				s.True(a.KeyStored)
+			},
+		},
+		{
+			name: "an unsigned registration is not authoritative",
+			reg:  func() job.AgentRegistration { return s.base() },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: s.pub,
+					}, nil)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+				s.True(a.KeyStored, "the key is stored; the registration just is not signed")
+			},
+		},
+		{
+			name: "a registration signed by another key is not authoritative",
+			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				other, _, _ := ed25519.GenerateKey(rand.Reader)
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: other,
+					}, nil)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+			},
+		},
+		{
+			name: "an agent with no stored key is visible but not authoritative",
+			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(nil, client.ErrResponseKeyUnknown)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+				s.False(a.KeyStored)
+				s.Equal("web-01", a.Hostname, "still listed, so a rollout can be staged")
+			},
+		},
+		{
+			name: "an unreadable store never yields an authoritative registration",
+			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(nil, client.ErrResponseStoreUnavailable)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+			},
+		},
+		{
+			name: "a signed registration with a new hostname is not authoritative, and a read renames nothing",
+			reg: func() job.AgentRegistration {
+				reg := s.base()
+				reg.Hostname = "web-02"
+
+				return s.signed(reg)
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: s.pub,
+					}, nil)
+				st.EXPECT().RenameAgentKey(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+				s.True(a.KeyStored)
+			},
+		},
+		{
+			name:    "with no store wired no registration is trusted",
+			reg:     func() job.AgentRegistration { return s.base() },
+			noStore: true,
+			validateFunc: func(a job.AgentInfo) {
+				s.False(a.Verified)
+				s.False(a.KeyStored)
+			},
+		},
+	}
+
+	for _, tt := range trustTests {
+		s.Run(tt.name, func() {
+			reg := tt.reg()
+			s.registry(reg)
+
+			c, err := client.New(slog.Default(), s.mockNC, &client.Options{
+				Timeout:        30 * time.Second,
+				JobsBucket:     "jobs",
+				RegistryBucket: "registry",
+				StreamName:     "JOBS",
+			})
+			s.Require().NoError(err)
+
+			if !tt.noStore {
+				store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
+				tt.setupStore(store)
+				c.SetAgentKeyStore(store)
+			}
+
+			agents, err := c.ListAgents(s.ctx)
+			s.Require().NoError(err)
+			s.Require().Len(agents, 1)
+
+			tt.validateFunc(agents[0])
+		})
+	}
 }
 
 func (s *AgentPublicTestSuite) TestGetAgent() {
@@ -1779,153 +1922,6 @@ func (s *AgentPublicTestSuite) base() job.AgentRegistration {
 		Hostname:     "web-01",
 		State:        "Ready",
 		RegisteredAt: time.Now(),
-	}
-}
-
-func (s *AgentPublicTestSuite) TestListAgentsTrust() {
-	tests := []struct {
-		name         string
-		reg          func() job.AgentRegistration
-		setupStore   func(*jobmocks.MockAgentKeyStore)
-		noStore      bool
-		validateFunc func(job.AgentInfo)
-	}{
-		{
-			name: "a registration signed by the stored key is authoritative",
-			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(&client.AgentKey{
-						MachineID: "machine-001",
-						Hostname:  "web-01",
-						PublicKey: s.pub,
-					}, nil)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.True(a.Verified)
-				s.True(a.KeyStored)
-			},
-		},
-		{
-			name: "an unsigned registration is not authoritative",
-			reg:  func() job.AgentRegistration { return s.base() },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(&client.AgentKey{
-						MachineID: "machine-001",
-						Hostname:  "web-01",
-						PublicKey: s.pub,
-					}, nil)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-				s.True(a.KeyStored, "the key is stored; the registration just is not signed")
-			},
-		},
-		{
-			name: "a registration signed by another key is not authoritative",
-			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				other, _, _ := ed25519.GenerateKey(rand.Reader)
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(&client.AgentKey{
-						MachineID: "machine-001",
-						Hostname:  "web-01",
-						PublicKey: other,
-					}, nil)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-			},
-		},
-		{
-			name: "an agent with no stored key is visible but not authoritative",
-			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(nil, client.ErrResponseKeyUnknown)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-				s.False(a.KeyStored)
-				s.Equal("web-01", a.Hostname, "still listed, so a rollout can be staged")
-			},
-		},
-		{
-			name: "an unreadable store never yields an authoritative registration",
-			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(nil, client.ErrResponseStoreUnavailable)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-			},
-		},
-		{
-			name: "a signed registration with a new hostname is not authoritative, and a read renames nothing",
-			reg: func() job.AgentRegistration {
-				reg := s.base()
-				reg.Hostname = "web-02"
-
-				return s.signed(reg)
-			},
-			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				st.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
-					Return(&client.AgentKey{
-						MachineID: "machine-001",
-						Hostname:  "web-01",
-						PublicKey: s.pub,
-					}, nil)
-				st.EXPECT().RenameAgentKey(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-				s.True(a.KeyStored)
-			},
-		},
-		{
-			name:    "with no store wired no registration is trusted",
-			reg:     func() job.AgentRegistration { return s.base() },
-			noStore: true,
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-				s.False(a.KeyStored)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			reg := tt.reg()
-			s.registry(reg)
-
-			c, err := client.New(slog.Default(), s.mockNC, &client.Options{
-				Timeout:        30 * time.Second,
-				JobsBucket:     "jobs",
-				RegistryBucket: "registry",
-				StreamName:     "JOBS",
-			})
-			s.Require().NoError(err)
-
-			if !tt.noStore {
-				store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-				tt.setupStore(store)
-				c.SetAgentKeyStore(store)
-			}
-
-			agents, err := c.ListAgents(s.ctx)
-			s.Require().NoError(err)
-			s.Require().Len(agents, 1)
-
-			tt.validateFunc(agents[0])
-		})
 	}
 }
 

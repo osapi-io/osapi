@@ -188,6 +188,108 @@ func (suite *SubjectsPublicTestSuite) TestParseSubject() {
 			tt.validateFunc(job.ParseSubject(tt.subject))
 		})
 	}
+
+	withNamespaceTests := []struct {
+		name         string
+		namespace    string
+		subject      string
+		validateFunc func(string, string, error)
+	}{
+		{
+			name:      "when parsing namespaced query subject",
+			namespace: "osapi",
+			subject:   "osapi.jobs.query.host.server-01",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				if false {
+					suite.Error(err)
+					return
+				}
+
+				suite.NoError(err)
+				suite.Equal("osapi.jobs.query", gotPrefix)
+				suite.Equal("server-01", gotHostname)
+			},
+		},
+		{
+			name:      "when parsing namespaced modify subject",
+			namespace: "osapi",
+			subject:   "osapi.jobs.modify._any",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				if false {
+					suite.Error(err)
+					return
+				}
+
+				suite.NoError(err)
+				suite.Equal("osapi.jobs.modify", gotPrefix)
+				suite.Equal("_any", gotHostname)
+			},
+		},
+		{
+			name:      "when parsing namespaced label subject",
+			namespace: "osapi",
+			subject:   "osapi.jobs.query.label.group.web.dev",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				if false {
+					suite.Error(err)
+					return
+				}
+
+				suite.NoError(err)
+				suite.Equal("osapi.jobs.query", gotPrefix)
+				suite.Equal("group:web.dev", gotHostname)
+			},
+		},
+		{
+			name:      "when the namespace holds a jobs token of its own",
+			namespace: "team.jobs",
+			subject:   "team.jobs.jobs.query._any",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				suite.NoError(err)
+				suite.Equal("team.jobs.jobs.query", gotPrefix)
+				suite.Equal("_any", gotHostname)
+			},
+		},
+		{
+			name:      "when parsing invalid namespaced subject with too few parts",
+			namespace: "osapi",
+			subject:   "osapi.jobs",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				if true {
+					suite.Error(err)
+					return
+				}
+
+				suite.NoError(err)
+				suite.Equal("", gotPrefix)
+				suite.Equal("", gotHostname)
+			},
+		},
+		{
+			name:      "when parsing namespaced subject without jobs token",
+			namespace: "osapi",
+			subject:   "osapi.other.query._any",
+			validateFunc: func(gotPrefix string, gotHostname string, err error) {
+				if true {
+					suite.Error(err)
+					return
+				}
+
+				suite.NoError(err)
+				suite.Equal("", gotPrefix)
+				suite.Equal("", gotHostname)
+			},
+		},
+	}
+
+	for _, tt := range withNamespaceTests {
+		suite.Run(tt.name, func() {
+			job.Init(tt.namespace)
+			defer job.Init("")
+
+			tt.validateFunc(job.ParseSubject(tt.subject))
+		})
+	}
 }
 
 func (suite *SubjectsPublicTestSuite) TestSanitizeHostname() {
@@ -477,110 +579,6 @@ func (suite *SubjectsPublicTestSuite) TestInit() {
 			suite.Equal(tt.wantQueryPrefix, job.JobsQueryPrefix)
 			suite.Equal(tt.wantModifyPrefix, job.JobsModifyPrefix)
 			suite.Equal(tt.wantBuildQuery, job.BuildSubjectFromTarget(job.JobsQueryPrefix, "_any"))
-		})
-	}
-}
-
-func (suite *SubjectsPublicTestSuite) TestParseSubjectWithNamespace() {
-	tests := []struct {
-		name         string
-		namespace    string
-		subject      string
-		validateFunc func(string, string, error)
-	}{
-		{
-			name:      "when parsing namespaced query subject",
-			namespace: "osapi",
-			subject:   "osapi.jobs.query.host.server-01",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				if false {
-					suite.Error(err)
-					return
-				}
-
-				suite.NoError(err)
-				suite.Equal("osapi.jobs.query", gotPrefix)
-				suite.Equal("server-01", gotHostname)
-			},
-		},
-		{
-			name:      "when parsing namespaced modify subject",
-			namespace: "osapi",
-			subject:   "osapi.jobs.modify._any",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				if false {
-					suite.Error(err)
-					return
-				}
-
-				suite.NoError(err)
-				suite.Equal("osapi.jobs.modify", gotPrefix)
-				suite.Equal("_any", gotHostname)
-			},
-		},
-		{
-			name:      "when parsing namespaced label subject",
-			namespace: "osapi",
-			subject:   "osapi.jobs.query.label.group.web.dev",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				if false {
-					suite.Error(err)
-					return
-				}
-
-				suite.NoError(err)
-				suite.Equal("osapi.jobs.query", gotPrefix)
-				suite.Equal("group:web.dev", gotHostname)
-			},
-		},
-		{
-			name:      "when the namespace holds a jobs token of its own",
-			namespace: "team.jobs",
-			subject:   "team.jobs.jobs.query._any",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				suite.NoError(err)
-				suite.Equal("team.jobs.jobs.query", gotPrefix)
-				suite.Equal("_any", gotHostname)
-			},
-		},
-		{
-			name:      "when parsing invalid namespaced subject with too few parts",
-			namespace: "osapi",
-			subject:   "osapi.jobs",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				if true {
-					suite.Error(err)
-					return
-				}
-
-				suite.NoError(err)
-				suite.Equal("", gotPrefix)
-				suite.Equal("", gotHostname)
-			},
-		},
-		{
-			name:      "when parsing namespaced subject without jobs token",
-			namespace: "osapi",
-			subject:   "osapi.other.query._any",
-			validateFunc: func(gotPrefix string, gotHostname string, err error) {
-				if true {
-					suite.Error(err)
-					return
-				}
-
-				suite.NoError(err)
-				suite.Equal("", gotPrefix)
-				suite.Equal("", gotHostname)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		suite.Run(tt.name, func() {
-			job.Init(tt.namespace)
-			defer job.Init("")
-
-			tt.validateFunc(job.ParseSubject(tt.subject))
 		})
 	}
 }
