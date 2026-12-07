@@ -23,6 +23,7 @@ package client_test
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -104,7 +105,9 @@ func (suite *ClientPublicTestSuite) TestNew() {
 				_, err := client.New(silent.URL, "test-token",
 					client.WithTimeout(client.ExportTimeout(c))).
 					Request(context.Background(), http.MethodGet, "/x", nil)
-				suite.ErrorContains(err, "Client.Timeout exceeded")
+				var netErr net.Error
+				suite.Require().ErrorAs(err, &netErr)
+				suite.True(netErr.Timeout())
 			},
 		},
 		{
