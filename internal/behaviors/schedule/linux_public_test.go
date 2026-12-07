@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	filemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
@@ -68,6 +69,52 @@ func (s *LinuxPublicTestSuite) provider(
 	s.Require().NoError(err)
 
 	return p
+}
+
+// TestNewLinux: each entry is an object that managedfile records, so an
+// agent with no object store or no file state has no schedule, and no
+// method calls a nil provider.
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	tests := []struct {
+		name         string
+		required     map[string]any
+		validateFunc func(schedule.Provider, error)
+	}{
+		{
+			name: "when both building blocks have a provider, it builds",
+			required: map[string]any{
+				managedfile.Behavior.Name: s.files,
+				object.Behavior.Name:      s.objects,
+			},
+			validateFunc: func(p schedule.Provider, err error) {
+				s.Require().NoError(err)
+				s.NotNil(p)
+			},
+		},
+		{
+			name:     "when there is no object store, it is unsupported",
+			required: map[string]any{managedfile.Behavior.Name: s.files},
+			validateFunc: func(p schedule.Provider, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Nil(p)
+			},
+		},
+		{
+			name:     "when managedfile has no provider, it is unsupported",
+			required: map[string]any{object.Behavior.Name: s.objects},
+			validateFunc: func(p schedule.Provider, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Nil(p)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: tc.required})
+			tc.validateFunc(p, err)
+		})
+	}
 }
 
 func (s *LinuxPublicTestSuite) TestList() {
