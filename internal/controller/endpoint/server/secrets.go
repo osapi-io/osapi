@@ -129,7 +129,7 @@ func resolve[In any](
 	}
 
 	err := secret.Resolve(in, func(ref string) (string, error) {
-		return read(ctx, s, vaults, ref)
+		return read(ctx, s, vaults, ref, requestID(c))
 	})
 	var r *refusal
 	if errors.As(err, &r) {
@@ -186,6 +186,7 @@ func read(
 	s *Server,
 	vaults Vaults,
 	ref string,
+	requestID string,
 ) (string, error) {
 	name, key, _ := secret.Parse(ref)
 	v, _ := vaults.Get(name)
@@ -196,6 +197,7 @@ func read(
 	case err != nil:
 		s.logger.Error("the vault could not be read",
 			slog.String("reference", ref),
+			slog.String("request_id", requestID),
 			slog.String("error", err.Error()))
 
 		return "", &refusal{http.StatusInternalServerError, endpoint.ErrorResponse{

@@ -43,7 +43,14 @@ const metricTimeout = 3 * time.Second
 func (h *Health) Ready(
 	ctx context.Context,
 ) error {
-	return h.Checker.CheckHealth(ctx)
+	err := h.Checker.CheckHealth(ctx)
+	if err != nil {
+		// The probe answers with no token, so it does not give the cause,
+		// such as the URL of NATS. The log has it.
+		h.logger.WarnContext(ctx, "the controller is not ready", slog.String("error", err.Error()))
+	}
+
+	return err
 }
 
 // Status is the health of each component, with the metrics of the system.
