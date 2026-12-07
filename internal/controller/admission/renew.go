@@ -120,6 +120,9 @@ func (w *Watcher) renewChecked(
 			Error: "the renewal is not signed by the admitted key",
 		}, http.StatusForbidden
 	}
+	if req.NATSUserKey == "" {
+		return pki.JoinReply{Error: ErrNoNATSUserKey.Error()}, http.StatusBadRequest
+	}
 	token, err := mint(req.NATSUserKey, req.MachineID)
 	if err != nil {
 		return pki.JoinReply{

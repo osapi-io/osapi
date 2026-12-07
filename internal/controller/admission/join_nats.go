@@ -23,6 +23,7 @@ package admission
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -59,6 +60,10 @@ var respond = func(
 // AgentUser is the NATS user that a join gives the agent of req: one user
 // for each agent, or in operator mode a JWT for the agent's own user key.
 type AgentUser func(req pki.JoinRequest) (pki.JoinNATS, error)
+
+// ErrNoNATSUserKey is a join or a renewal over NATS with no NATS user key
+// of the agent.
+var ErrNoNATSUserKey = errors.New("the request has no NATS user key")
 
 // StaticUser is the AgentUser that gives each agent user.
 func StaticUser(
@@ -170,6 +175,11 @@ func (w *Watcher) joinReply(
 	var req pki.JoinRequest
 	if err := json.Unmarshal(data, &req); err != nil {
 		return req, pki.JoinReply{Error: "the join request is not JSON"}
+	}
+	// The NATS user of the agent is its own key, so a join over NATS with
+	// no key admits nothing, and takes no use of the token.
+	if req.NATSUserKey == "" {
+		return req, pki.JoinReply{Error: ErrNoNATSUserKey.Error()}
 	}
 	key, labels, err := w.joinLabels(ctx, req)
 	if err != nil {
