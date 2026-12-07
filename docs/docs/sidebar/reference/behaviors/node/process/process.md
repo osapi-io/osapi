@@ -117,9 +117,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE    | REQUIRED | CONSTRAINTS | DESCRIPTION                  |
-| ----- | ------- | -------- | ----------- | ---------------------------- |
-| pid   | integer | yes      | min 1       | The process ID, such as 1234 |
+| FIELD | TYPE    | REQUIRED | CONSTRAINTS        | DESCRIPTION                  |
+| ----- | ------- | -------- | ------------------ | ---------------------------- |
+| pid   | integer | yes      | min 1, max 4194304 | The process ID, such as 1234 |
 
 ### Output (9)
 
@@ -160,7 +160,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD  | TYPE    | REQUIRED | CONSTRAINTS                        | DESCRIPTION                                    |
 | ------ | ------- | -------- | ---------------------------------- | ---------------------------------------------- |
-| pid    | integer | yes      | min 1                              | The process ID, such as 1234                   |
+| pid    | integer | yes      | min 1, max 4194304                 | The process ID, such as 1234                   |
 | signal | string  | yes      | one of TERM KILL HUP INT USR1 USR2 | The signal: TERM, KILL, HUP, INT, USR1 or USR2 |
 
 ### Output (3)

@@ -412,6 +412,15 @@ func (s *APIPublicTestSuite) TestGetValidationHTTP() {
 			Token:    servertest.Read,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a process ID above the largest of Linux, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/process/4194305",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -678,6 +687,16 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/process/-1/signal",
 				Body:   `{"pid":-1,"signal":"TERM"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a process ID above the largest of Linux, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/process/4194305/signal",
+				Body:   `{"pid":4194305,"signal":"TERM"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
