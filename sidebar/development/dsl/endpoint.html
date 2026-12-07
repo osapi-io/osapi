@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Endpoint DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/endpoint"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Endpoint DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of an endpoint group: a route of the controller, its spec and its"><meta data-rh="true" property="og:description" content="Each part of an endpoint group: a route of the controller, its spec and its"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/endpoint"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/endpoint" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/endpoint" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Endpoint DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/endpoint"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.ea6c17f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5a4771a1.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.9a08c6a2.js" defer="defer"></script>
 </head>
 <body>
@@ -283,7 +283,10 @@ error.</p>
 called with, such as no pending agent with hostname &quot;web-01&quot;.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="internalmsg-cause"><code>Internal(&quot;msg&quot;, cause)</code><a href="#internalmsg-cause" class="hash-link" aria-label="Direct link to internalmsg-cause" title="Direct link to internalmsg-cause" translate="no">​</a></h3>
 <p>Is a failure of the controller whose cause stays out of the answer: the caller
-gets msg and a 500, and the log gets the cause.</p>
+gets msg and a 500, and the log gets the cause. An error that no rule of Errors
+maps, and that is not an Internal, is also a 500: the caller gets a fixed
+message, and the log gets the error with the ID of the request, which the
+response gives in X-Request-Id.</p>
 <p>Use: When the cause has what a caller must not see, such as the address or the
 error of a backend.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="becausereason"><code>.Because(reason)</code><a href="#becausereason" class="hash-link" aria-label="Direct link to becausereason" title="Direct link to becausereason" translate="no">​</a></h3>
@@ -479,7 +482,9 @@ default itself.</p>
 <p>Use: For an optional query parameter, such as limit.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pattern"><code>pattern:&quot;^...$&quot;</code><a href="#pattern" class="hash-link" aria-label="Direct link to pattern" title="Direct link to pattern" translate="no">​</a></h3>
 <p>Gives a string field a regular expression, in the spec, and the generated route
-answers 400 for a value that does not match.</p>
+answers 400 for a value that does not match. The controller compiles it one
+time, when it makes the route: an expression that does not compile stops the
+controller before it serves.</p>
 <p>Use: For an ID of a fixed form, such as a trace ID of 32 hexadecimal characters.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="validate"><code>validate:&quot;...&quot;</code><a href="#validate" class="hash-link" aria-label="Direct link to validate" title="Direct link to validate" translate="no">​</a></h3>
 <p>The rules the server checks before the method runs: a value that breaks one is a

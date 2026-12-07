@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Command DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Command DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a local group: a command that runs in the CLI and calls no API."><meta data-rh="true" property="og:description" content="Each part of a local group: a command that runs in the CLI and calls no API."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Command DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/command"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.ea6c17f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5a4771a1.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.9a08c6a2.js" defer="defer"></script>
 </head>
 <body>
@@ -285,12 +285,13 @@ the group in sentence case, with s for a list.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="render-bytesagetimedurationdurationmsstatusshortnbody"><code>render:&quot;-|bytes|age|time|duration|duration=ms|status|short=N|body&quot;</code><a href="#render-bytesagetimedurationdurationmsstatusshortnbody" class="hash-link" aria-label="Direct link to render-bytesagetimedurationdurationmsstatusshortnbody" title="Direct link to render-bytesagetimedurationdurationmsstatusshortnbody" translate="no">​</a></h3>
 <p>Changes how a field prints: - leaves it out (--json has it), bytes is a size
 such as 3.4 GB, age is the time since a time or a number of seconds, time is a
-time as text in the one time format, duration is a Go duration, duration=ms is
-an integer of milliseconds as a duration, status is a status word in its color,
-short=N is the first N characters with ... after them, in a table only: a
-key-value block shows all of the value, and body makes the field the whole
-output, as it is, such as the text of a document; the other fields are only in
---json.</p>
+time as text in the one time format, duration is a Go duration, duration=ms is a
+number of milliseconds as a duration, with its fraction, status is a status word
+in its color, short=N is the first N columns of the value with ... after them,
+where a wide character such as 日 counts two and a cut never splits a character,
+in a table only: a key-value block shows all of the value, and body makes the
+field the whole output, as it is, such as the text of a document; the other
+fields are only in --json.</p>
 <p>Use: On an output field whose raw value a person cannot read at a glance.
 validate fails a value that is not one of these.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="label"><code>label:&quot;...&quot;</code><a href="#label" class="hash-link" aria-label="Direct link to label" title="Direct link to label" translate="no">​</a></h3>
