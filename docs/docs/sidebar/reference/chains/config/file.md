@@ -20,24 +20,31 @@ The behaviors that file calls, and each call that its examples make.
 
 ## A deployed file (get)
 
-| CALL               | SENDS                             | GETS                                                                   |
-| ------------------ | --------------------------------- | ---------------------------------------------------------------------- |
-| file get           | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf sha256=0083dacc561dfd01081d8554269e… |
-| └─ managedfile get | path=/etc/osapi/file-example.conf | object_sha256=0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde8… |
+| CALL                  | SENDS                             | GETS                                                                        |
+| --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf sha256=0083dacc561dfd01081d8554269e…      |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=true record=&#123;"metadata":null,"object_sha256":"0083dacc561dfd… |
 
-## A path that osapi did not deploy (get)
+## A file that osapi did not deploy (get)
 
-| CALL               | SENDS                             | GETS                                              |
-| ------------------ | --------------------------------- | ------------------------------------------------- |
-| file get           | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=unmanaged |
-| └─ managedfile get | path=/etc/osapi/file-example.conf | error: /etc/osapi/file-example.conf: not managed  |
+| CALL                  | SENDS                             | GETS                                                                        |
+| --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=unmanaged                           |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi/file-exampl… |
+
+## A path with no file (get)
+
+| CALL                  | SENDS                             | GETS                                                                        |
+| --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=missing                             |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi/file-exampl… |
 
 ## A file that osapi undeployed (get)
 
-| CALL               | SENDS                             | GETS                                                                   |
-| ------------------ | --------------------------------- | ---------------------------------------------------------------------- |
-| file get           | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=unmanaged                      |
-| └─ managedfile get | path=/etc/osapi/file-example.conf | object_sha256=0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde8… |
+| CALL                  | SENDS                             | GETS                                                                        |
+| --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=missing                             |
+| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"object_sha256":"0083dacc561df… |
 
 ## Deploy a file (update)
 

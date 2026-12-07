@@ -24,7 +24,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -151,22 +150,26 @@ func (l *linux) Undeploy(
 // deployed: the sum step reads as root, and file get is a read that an
 // operator can call, so the hash of a file that osapi did not deploy, such
 // as /etc/shadow, never leaves the host. Nor does whether a path that osapi
-// did not deploy is a directory: it reads the record first. A deployed path
-// that is now a directory is refused: osapi deploys files.
+// did not deploy is a directory. Of such a path, it reports only whether
+// anything is at it, as the agent sees it: unmanaged or missing. A deployed
+// path goes straight to the sum step, so a file that only root can reach,
+// such as one in /etc/ssl/private, is read. A deployed path that is now a
+// directory is refused: osapi deploys files.
 func (l *linux) Status(
 	ctx context.Context,
 	path string,
 ) (Status, error) {
-	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, l.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, l.files,
 		managedfile.GetInput{Path: path})
 	switch {
-	case errors.Is(err, managedfile.ErrNotManaged):
-		return Status{Path: path, State: Unmanaged}, nil
 	case err != nil:
 		return Status{}, err
-	case record.Undeployed:
+	case !st.Deployed && st.State == managedfile.StateMissing:
+		return Status{Path: path, State: Missing}, nil
+	case !st.Deployed:
 		return Status{Path: path, State: Unmanaged}, nil
 	}
+	record := st.Record
 
 	now, err := l.read(ctx, path)
 	if err != nil {

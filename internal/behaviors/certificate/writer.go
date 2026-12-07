@@ -22,7 +22,6 @@ package certificate
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -265,13 +264,13 @@ func (w *writer) owned(
 	ctx context.Context,
 	path string,
 ) (managedfile.Record, bool, error) {
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, w.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, w.files,
 		managedfile.GetInput{Path: path})
-	if errors.Is(err, managedfile.ErrNotManaged) {
-		return managedfile.Record{}, false, nil
+	if err != nil {
+		return managedfile.Record{}, false, err
 	}
 
-	return rec, err == nil && !rec.Undeployed, err
+	return st.Record, st.Deployed, nil
 }
 
 // rebuild runs the family's program that rebuilds the trust store, as root,

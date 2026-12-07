@@ -22,6 +22,7 @@ package managedfile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -102,6 +103,45 @@ func Get(
 	}
 
 	return p.Read(ctx, in.Path)
+}
+
+// Status is the state of a path, with its record: managed, unmanaged or
+// missing. A path that osapi keeps no record of is an answer, not an error,
+// so a chain records the read as a step that worked. A deployed path is
+// managed, and Status does not look at it: a deployed file can be one that
+// only root reads, and the caller reads it as root. Only a path that osapi
+// does not manage is looked at, as the agent, to tell unmanaged from
+// missing. A record that cannot be read, or a store that cannot be read,
+// is an error.
+func Status(
+	ctx context.Context,
+	p Provider,
+	in GetInput,
+) (StatusResult, error) {
+	if err := absolute(in.Path); err != nil {
+		return StatusResult{}, err
+	}
+	rec, err := p.Read(ctx, in.Path)
+	managed := err == nil && !rec.Undeployed
+	switch {
+	case errors.Is(err, ErrNotManaged):
+		rec = Record{Path: in.Path}
+	case err != nil:
+		return StatusResult{}, err
+	}
+	if managed {
+		return StatusResult{State: StateManaged, Deployed: true, Record: rec}, nil
+	}
+	exists, err := p.Exists(ctx, in.Path)
+	if err != nil {
+		return StatusResult{}, err
+	}
+	st := StatusResult{State: StateUnmanaged, Record: rec}
+	if !exists {
+		st.State = StateMissing
+	}
+
+	return st, nil
 }
 
 // absolute refuses a relative path, which would resolve against the agent's

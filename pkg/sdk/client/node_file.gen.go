@@ -21,9 +21,9 @@ type NodeFileService struct {
 //
 // Compares the file on the host with the record that osapi keeps of what it
 // deployed: in-sync when they agree, drifted when something changed the file,
-// missing when osapi deployed the file and it is gone, and unmanaged when
-// osapi did not deploy the path or undeployed it. A path that is a directory
-// is refused.
+// missing when no file is at the path, and unmanaged when a file is there that
+// osapi did not deploy or undeployed. A deployed path that is a directory is
+// refused.
 //
 // It sends GET /api/node/{hostname}/file, and needs the permission file:read.
 func (s *NodeFileService) Get(
@@ -99,7 +99,7 @@ type NodeFileDeleteInput struct {
 // Delete is the operation DeleteNodeFile: remove a file that osapi deployed.
 //
 // Removes the file and keeps its record, marked undeployed, so status reports
-// unmanaged. A path that osapi did not deploy, or deleted already, does not
+// missing. A path that osapi did not deploy, or deleted already, does not
 // change and reports changed: false. The object stays in the object store.
 //
 // It sends DELETE /api/node/{hostname}/file, and needs the permission
