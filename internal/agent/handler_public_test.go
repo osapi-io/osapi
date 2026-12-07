@@ -137,6 +137,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 
 func (s *HandlerPublicTestSuite) TearDownSubTest() {
 	agent.ResetJobTimeoutFn()
+	agent.ResetInProgressInterval()
 	agent.ResetAgentProcessorFn(s.testAgent)
 	agent.SetAgentPKIManager(s.testAgent, s.trusted)
 }
@@ -1849,7 +1850,6 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetInProgressInterval(5 * time.Millisecond)
-			defer agent.ResetInProgressInterval()
 
 			// The bubble has its own clock: a wait moves it on at once,
 			// and synctest.Wait returns when the keepalive goroutine waits
