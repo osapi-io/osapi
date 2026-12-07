@@ -23,6 +23,7 @@ package managedfile_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -86,7 +87,7 @@ func (s *StepsPublicTestSuite) TestStepsChecked() {
 	}
 }
 
-func (s *StepsPublicTestSuite) TestWriteStepOwner() {
+func (s *StepsPublicTestSuite) TestWriteStep() {
 	accounts := func() *memfs.MemFS {
 		fs := memfs.New()
 		s.Require().NoError(fs.MkdirAll("/etc/x", 0o755))
@@ -102,27 +103,72 @@ func (s *StepsPublicTestSuite) TestWriteStepOwner() {
 			Owner: owner, Group: group,
 		}
 	}
-	owner := func(fs *memfs.MemFS) (int, int) {
-		info, err := fs.Lstat("/etc/x/a.conf")
-		s.Require().NoError(err)
-		st := fs.ToSysStat(info)
-
-		return st.Uid(), st.Gid()
-	}
 	tests := []struct {
-		name    string
-		in      managedfile.WriteInput
-		want    [2]int
-		wantErr error
+		name string
+		in   managedfile.WriteInput
+		// onDisk is the file that is there before the step, with its mode;
+		// "" is no file.
+		onDisk     string
+		onDiskMode uint32
+		// fail is the filesystem call that fails, or "".
+		fail avfs.FnVFS
+		// users replaces gohai's read of the accounts, when it is set.
+		users       func(context.Context, source.Sources) (any, error)
+		wantChanged bool
+		wantOwner   [2]int
+		wantMode    uint32
+		wantErr     error
+		wantErrText string
 	}{
 		{
-			name: "when the owner and the group are set",
-			in:   in("app", "app"),
-			want: [2]int{1000, 1000},
+			name:        "when the file is not there, it is written with its mode",
+			in:          in("", ""),
+			wantChanged: true,
+			wantMode:    0o644,
 		},
-		{name: "when only the owner is set", in: in("app", ""), want: [2]int{1000, 0}},
-		{name: "when only the group is set", in: in("", "app"), want: [2]int{0, 1000}},
-		{name: "when the file has them already", in: in("root", "root")},
+		{
+			name:       "when the file has the content and the mode, nothing changes",
+			in:         in("", ""),
+			onDisk:     "on\n",
+			onDiskMode: 0o644,
+			wantMode:   0o644,
+		},
+		{
+			name:        "when the file has the content and another mode, the mode is set",
+			in:          in("", ""),
+			onDisk:      "on\n",
+			onDiskMode:  0o600,
+			wantChanged: true,
+			wantMode:    0o644,
+		},
+		{
+			name:        "when the owner and the group are set",
+			in:          in("app", "app"),
+			wantChanged: true,
+			wantOwner:   [2]int{1000, 1000},
+			wantMode:    0o644,
+		},
+		{
+			name:        "when only the owner is set",
+			in:          in("app", ""),
+			wantChanged: true,
+			wantOwner:   [2]int{1000, 0},
+			wantMode:    0o644,
+		},
+		{
+			name:        "when only the group is set",
+			in:          in("", "app"),
+			wantChanged: true,
+			wantOwner:   [2]int{0, 1000},
+			wantMode:    0o644,
+		},
+		{
+			name:       "when the file has them already",
+			in:         in("root", "root"),
+			onDisk:     "on\n",
+			onDiskMode: 0o644,
+			wantMode:   0o644,
+		},
 		{
 			name:    "when the owner is not a user",
 			in:      in("nobody", ""),
@@ -138,53 +184,99 @@ func (s *StepsPublicTestSuite) TestWriteStepOwner() {
 			in:      managedfile.WriteInput{Path: "/etc/x/a.conf", Mode: 0o4755},
 			wantErr: managedfile.ErrSpecialMode,
 		},
+		{
+			name: "when the accounts cannot be read",
+			in:   in("app", ""),
+			users: func(context.Context, source.Sources) (any, error) {
+				return nil, errors.New("boom")
+			},
+			wantErrText: "read the accounts: boom",
+		},
+		{
+			name:    "when gohai gives no accounts",
+			in:      in("app", ""),
+			users:   func(context.Context, source.Sources) (any, error) { return nil, nil },
+			wantErr: managedfile.ErrNoAccount,
+		},
+		{
+			name:        "when the directory cannot be made",
+			in:          in("", ""),
+			fail:        avfs.FnMkdirAll,
+			wantErrText: "create directory: refused",
+		},
+		{
+			name:        "when the file cannot be written",
+			in:          in("", ""),
+			fail:        avfs.FnOpenFile,
+			wantErrText: "write file:",
+		},
+		{
+			name:        "when the file cannot be read after the write",
+			in:          in("", ""),
+			fail:        avfs.FnLstat,
+			wantErrText: "stat file: refused",
+		},
+		{
+			name:        "when the mode cannot be set",
+			in:          in("", ""),
+			onDisk:      "on\n",
+			onDiskMode:  0o600,
+			fail:        avfs.FnChmod,
+			wantErrText: "set mode:",
+		},
+		{
+			name:        "when the filesystem refuses the owner",
+			in:          in("app", ""),
+			fail:        avfs.FnChown,
+			wantErrText: "set ownership: refused",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			fs := accounts()
-			_, err := managedfile.WriteStep(context.Background(),
-				host.Host{Platform: behavior.PlatformDebian, FS: fs}, tc.in)
-			if tc.wantErr != nil {
-				s.ErrorIs(err, tc.wantErr)
-
-				return
+			if tc.users != nil {
+				defer managedfile.SetCollectUsers(tc.users)()
 			}
-			s.Require().NoError(err)
-			uid, gid := owner(fs)
-			s.Equal(tc.want, [2]int{uid, gid})
+			base := accounts()
+			if tc.onDisk != "" {
+				s.Require().NoError(base.WriteFile("/etc/x/a.conf", []byte(tc.onDisk), 0o644))
+				s.Require().NoError(base.Chmod("/etc/x/a.conf", fs.FileMode(tc.onDiskMode)))
+			}
+			var vfs avfs.VFS = base
+			if tc.fail != 0 {
+				failing := failfs.New(base)
+				s.Require().NoError(failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == tc.fail {
+							return errors.New("refused")
+						}
+
+						return nil
+					}))
+				vfs = failing
+			}
+
+			got, err := managedfile.WriteStep(context.Background(),
+				host.Host{Platform: behavior.PlatformDebian, FS: vfs}, tc.in)
+
+			switch {
+			case tc.wantErr != nil:
+				s.ErrorIs(err, tc.wantErr)
+			case tc.wantErrText != "":
+				s.ErrorContains(err, tc.wantErrText)
+			default:
+				s.Require().NoError(err)
+				s.Equal(tc.wantChanged, got.Changed)
+				data, err := base.ReadFile("/etc/x/a.conf")
+				s.Require().NoError(err)
+				s.Equal(string(tc.in.Content), string(data))
+				info, err := base.Lstat("/etc/x/a.conf")
+				s.Require().NoError(err)
+				s.Equal(fs.FileMode(tc.wantMode), info.Mode().Perm())
+				st := base.ToSysStat(info)
+				s.Equal(tc.wantOwner, [2]int{st.Uid(), st.Gid()})
+			}
 		})
 	}
-
-	s.Run("when the accounts cannot be read", func() {
-		defer managedfile.SetCollectUsers(func(context.Context, source.Sources) (any, error) {
-			return nil, errors.New("boom")
-		})()
-		_, err := managedfile.WriteStep(context.Background(),
-			host.Host{Platform: behavior.PlatformDebian, FS: accounts()}, in("app", ""))
-		s.ErrorContains(err, "read the accounts: boom")
-	})
-	s.Run("when gohai gives no accounts", func() {
-		defer managedfile.SetCollectUsers(func(context.Context, source.Sources) (any, error) {
-			return nil, nil
-		})()
-		_, err := managedfile.WriteStep(context.Background(),
-			host.Host{Platform: behavior.PlatformDebian, FS: accounts()}, in("app", ""))
-		s.ErrorIs(err, managedfile.ErrNoAccount)
-	})
-	s.Run("when the filesystem refuses the owner", func() {
-		fs := failfs.New(accounts())
-		s.Require().NoError(fs.SetFailFunc(
-			func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
-				if fn == avfs.FnChown {
-					return errors.New("refused")
-				}
-
-				return nil
-			}))
-		_, err := managedfile.WriteStep(context.Background(),
-			host.Host{Platform: behavior.PlatformDebian, FS: fs}, in("app", ""))
-		s.ErrorContains(err, "set ownership: refused")
-	})
 }
 
 func (s *StepsPublicTestSuite) TestThrough() {

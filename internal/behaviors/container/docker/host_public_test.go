@@ -310,6 +310,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 		})
 		_, err := p.Create(ctx, docker.CreateInput{Name: "web", Image: "nginx"})
 		s.ErrorIs(err, boom)
+		s.ErrorContains(err, "docker create web")
 		s.ErrorContains(err, "no such image")
 	})
 	s.Run("a start after the create that fails is the error", func() {
