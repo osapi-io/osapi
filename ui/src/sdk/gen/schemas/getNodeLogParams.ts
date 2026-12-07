@@ -8,7 +8,7 @@ import type { Priority } from './priority';
 
 export type GetNodeLogParams = {
   /**
-   * Only the entries of this systemd unit, such as nginx.service
+   * It does not start with a dash, except a root unit, such as -.mount.
    * @pattern ^[a-zA-Z0-9:_.@-]+$
    */
   unit?: string;

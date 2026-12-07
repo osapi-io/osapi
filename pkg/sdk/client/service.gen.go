@@ -37,7 +37,8 @@ type ServiceCreateInput struct {
 	// object.
 	Content string `json:"content,omitempty"`
 
-	// The service, such as app for osapi-app.service.
+	// The service, such as app for osapi-app.service. It does not start with a
+	// dash.
 	Name string `json:"name"`
 
 	// The object that holds the unit file, from osapi client file upload; give it

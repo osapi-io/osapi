@@ -391,12 +391,29 @@ func init() {
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))
 	rule.Register("image_ref", rule.Pattern(imageRefPattern.String()))
-	rule.Register("dns_name", rule.Pattern(dnsNamePattern.String()))
-	rule.Register("port_mapping", rule.Pattern(portMappingPattern.String()))
-	rule.Register("volume_mapping", rule.Pattern(volumeMappingPattern.String()))
+	rule.Register("dns_name", rule.All(
+		rule.Pattern(dnsNamePattern.String()),
+		rule.Describe("Each label, between the dots, has 1 to 63 letters, digits and dashes, "+
+			"and does not start or end with a dash."),
+	))
+	rule.Register("port_mapping", rule.All(
+		rule.Pattern(portMappingPattern.String()),
+		rule.Describe("Each port is from 1 to 65535."),
+	))
+	rule.Register("volume_mapping", rule.All(
+		rule.Pattern(volumeMappingPattern.String()),
+		rule.Describe("Each path is absolute, with no .. segment and no control character. "+
+			"It takes no options, such as :ro."),
+	))
 	rule.Register("package_name", rule.Pattern(PackageNamePattern.String()))
-	rule.Register("service_name", rule.Pattern(serviceNamePattern.String()))
-	rule.Register("unit_name", rule.Pattern(unitNamePattern.String()))
+	rule.Register("service_name", rule.All(
+		rule.Pattern(serviceNamePattern.String()),
+		rule.Describe("It does not start with a dash."),
+	))
+	rule.Register("unit_name", rule.All(
+		rule.Pattern(unitNamePattern.String()),
+		rule.Describe("It does not start with a dash, except a root unit, such as -.mount."),
+	))
 	rule.Register("ssh_fingerprint", rule.Pattern(sshFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	// A pattern cannot say what these check: a target the controller

@@ -34,6 +34,7 @@ type got struct {
 	enum    []string
 	pattern string
 	format  string
+	text    string
 	bounds  map[string]float64
 	items   *got
 }
@@ -42,6 +43,7 @@ func (g *got) Enum(values []string)      { g.enum = values }
 func (g *got) Pattern(re string)         { g.pattern = re }
 func (g *got) Format(format string)      { g.format = format }
 func (g *got) Bound(r string, n float64) { g.bounds[r] = n }
+func (g *got) Describe(text string)      { g.text += text }
 func newGot() *got                       { return &got{bounds: map[string]float64{}} }
 
 func (g *got) Items() rule.Target {
@@ -79,6 +81,10 @@ func (s *RulePublicTestSuite) SetupSuite() {
 	rule.Register("test_pattern", rule.Pattern("^x+$"))
 	rule.Register("test_format", rule.Format("hostname"))
 	rule.Register("test_none", rule.None)
+	rule.Register("test_described", rule.All(
+		rule.Pattern("^y+$"),
+		rule.Describe("Each y is lowercase."),
+	))
 }
 
 func (s *RulePublicTestSuite) TestApply() {
@@ -127,6 +133,15 @@ func (s *RulePublicTestSuite) TestApply() {
 			validateFunc: func(g *got, _ bool, err error) {
 				s.NoError(err)
 				s.Equal("uri", g.format)
+			},
+		},
+		{
+			name: "when a registered rule has all of a pattern and a description, each is set",
+			tag:  "test_described",
+			validateFunc: func(g *got, _ bool, err error) {
+				s.NoError(err)
+				s.Equal("^y+$", g.pattern)
+				s.Equal("Each y is lowercase.", g.text)
 			},
 		},
 		{
@@ -233,6 +248,34 @@ func (s *RulePublicTestSuite) TestApply() {
 			}
 			required, err := rule.Apply(tc.tag, typ, g)
 			tc.validateFunc(g, required, err)
+		})
+	}
+}
+
+func (s *RulePublicTestSuite) TestSentence() {
+	tests := []struct {
+		name string
+		desc string
+		want string
+	}{
+		{
+			name: "when the description is empty, the text is all of it",
+			want: "Each y is lowercase.",
+		},
+		{
+			name: "when the description has no period, one goes before the text",
+			desc: "A word",
+			want: "A word. Each y is lowercase.",
+		},
+		{
+			name: "when the description ends with a period, a space goes before the text",
+			desc: "A word. ",
+			want: "A word. Each y is lowercase.",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, rule.Sentence(tc.desc, "Each y is lowercase."))
 		})
 	}
 }
