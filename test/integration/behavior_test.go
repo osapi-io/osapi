@@ -588,16 +588,17 @@ func madeBy(
 }
 
 // ownObjects is ex with each object that it stores renamed to a name of
-// this run: in the Given that stores it, and in each object field of its
-// input, its other Given calls and its read backs. The runs on the targets
-// of one controller share its Object Store. With one name, the remove of a
-// run deletes an object that a different run deploys
-// (osapi-io/osapi#1950).
+// this run, for TestWrites and TestKeyedReads: in the Given that stores it,
+// and in each object field of its input, its other Given calls and its read
+// backs. The runs on the targets of one controller share its Object Store.
+// With one name, the remove of a run deletes an object that a different run
+// deploys (osapi-io/osapi#1950).
 func (s *BehaviorSmokeSuite) ownObjects(
 	ex behavior.Example,
 ) behavior.Example {
 	if s.prefix == "" {
-		s.prefix = fmt.Sprintf("int-%06d-", time.Now().UnixNano()%1_000_000)
+		// The process ID makes two runs that start at once differ.
+		s.prefix = fmt.Sprintf("int-%d-%06d-", os.Getpid(), time.Now().UnixNano()%1_000_000)
 	}
 	names := map[string]string{}
 	for _, g := range ex.Given {
@@ -629,7 +630,10 @@ func (s *BehaviorSmokeSuite) ownObjects(
 // renameObjects is a copy of v, a struct, with each string field whose JSON
 // name is object or object_name, and whose value names has, renamed to
 // names' value. The other fields keep their values: a unit or a CA has a
-// name of its own, apart from its object.
+// name of its own, apart from its object. The name of an object get keeps
+// its value too: no example that runs live reads an object that it stored,
+// because TestWrites runs only writes, and TestKeyedReads stores objects
+// only for an example with a call.
 func renameObjects(
 	v any,
 	names map[string]string,

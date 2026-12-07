@@ -119,6 +119,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 				continue
 			}
 			for _, ex := range m.Examples {
+				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
 					switch {
 					case ex.NotLive != "":
