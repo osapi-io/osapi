@@ -124,8 +124,8 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleSecret,
-		Requires: "No secret.Value input field is tagged in:\"path\" or in:\"query\", or telemetry:\"attr\": a URL goes in logs, and a span is no place for a secret.",
-		Fix:      "Send the secret in the body: drop its in tag, or tag it in:\"body\" or in:\"form\". Remove telemetry:\"attr\" from it.",
+		Requires: "No secret.Value input field is tagged in:\"path\" or in:\"query\", or telemetry:\"attr\": a URL goes in logs, and a span is no place for a secret. No input field holds a value of type any, at any depth: the API seals a secret in it, but cannot resolve it there.",
+		Fix:      "Send the secret in the body: drop its in tag, or tag it in:\"body\" or in:\"form\". Remove telemetry:\"attr\" from it. Give a field of type any a declared type, and a field that holds a secret the type secret.Value.",
 	},
 	{
 		Rule:     RuleExample,
@@ -319,6 +319,12 @@ func Validate(
 				add(m.Name, RuleIn, fmt.Sprintf(
 					"input field %s is tagged in:%q; the values are path, query, form and body.",
 					jsonName(f), v))
+			}
+			if holdsAny(f.Type, map[reflect.Type]bool{}) {
+				add(m.Name, RuleSecret, fmt.Sprintf(
+					"input field %s holds a value of type any; a secret in it is sealed but never resolved.",
+					jsonName(f),
+				))
 			}
 			if !secret.Is(f.Type) {
 				continue
@@ -625,4 +631,32 @@ func stutters(
 	slices.Sort(out)
 
 	return out
+}
+
+// holdsAny reports whether a value of t can hold a value of type any: t is
+// an interface, or a pointer, a slice, an array, a map or a struct whose
+// elements or exported fields can. A secret in such a value is sealed, but
+// secret.Resolve cannot write its value back through the interface.
+func holdsAny(
+	t reflect.Type,
+	seen map[reflect.Type]bool,
+) bool {
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch t.Kind() {
+	case reflect.Interface:
+		return true
+	case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
+		return holdsAny(t.Elem(), seen)
+	case reflect.Struct:
+		for i := range t.NumField() {
+			if f := t.Field(i); f.IsExported() && holdsAny(f.Type, seen) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
