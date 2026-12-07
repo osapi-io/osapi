@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -66,13 +67,22 @@ func (s *FactsPublicTestSuite) SetupTest() {
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	s.mockHostProvider = hostMocks.NewDefaultMockProvider(s.mockCtrl)
 
+	s.testAgent = s.newAgent("")
+}
+
+// newAgent is an agent with mock providers and the facts bucket, and the
+// facts interval of its config file.
+func (s *FactsPublicTestSuite) newAgent(
+	interval string,
+) *agent.Agent {
 	appConfig := config.Config{
 		Agent: config.AgentConfig{
 			Labels: map[string]string{"group": "web"},
+			Facts:  config.AgentFacts{Interval: interval},
 		},
 	}
 
-	s.testAgent = newTestAgent(newTestAgentParams{
+	return newTestAgent(newTestAgentParams{
 		appConfig:       appConfig,
 		jobClient:       s.mockJobClient,
 		streamName:      "test-stream",
@@ -90,8 +100,11 @@ func (s *FactsPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 	agent.ResetMarshalJSON()
 	agent.ResetUnmarshalJSON()
-	agent.ResetDefaultFactsInterval()
 	agent.ResetCollectFactsFn()
+}
+
+func (s *FactsPublicTestSuite) TearDownSubTest() {
+	agent.ResetDefaultFactsInterval()
 }
 
 func (s *FactsPublicTestSuite) TestWriteFacts() {
@@ -293,124 +306,69 @@ func (s *FactsPublicTestSuite) TestCollectFacts() {
 	s.NotNil(f.Kernel)
 }
 
-func (s *FactsPublicTestSuite) TestStartFactsRefresh() {
+func (s *FactsPublicTestSuite) TestStartFacts() {
+	// puts counts the writes of the facts. Each row waits for the first
+	// write and one refresh: a row whose interval is not the one that its
+	// name says ticks once an hour, and fails.
+	var puts atomic.Int64
+	refreshed := func() {
+		s.Eventually(func() bool { return puts.Load() >= 2 }, 5*time.Second, 5*time.Millisecond)
+	}
+	s.mockFactsKV.EXPECT().
+		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+			puts.Add(1)
+			return 1, nil
+		}).
+		AnyTimes()
+
 	tests := []struct {
-		name      string
-		setupMock func()
+		name            string
+		interval        string
+		defaultInterval time.Duration
+		reset           time.Duration
+		validateFunc    func()
 	}{
 		{
-			name: "ticker fires and refreshes facts",
-			setupMock: func() {
-				// Initial write + at least 1 ticker refresh
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil).
-					MinTimes(2)
-			},
+			name:            "when the facts interval is configured, it uses the configured value",
+			interval:        "10ms",
+			defaultInterval: time.Hour,
+			validateFunc:    refreshed,
+		},
+		{
+			name:            "when the facts interval is empty, it uses the default",
+			defaultInterval: 10 * time.Millisecond,
+			validateFunc:    refreshed,
+		},
+		{
+			name:            "when the facts interval is not valid, it uses the default",
+			interval:        "7d",
+			defaultInterval: 10 * time.Millisecond,
+			validateFunc:    refreshed,
+		},
+		{
+			name:            "when the controller's config gives a new interval, it resets the ticker",
+			defaultInterval: time.Hour,
+			reset:           10 * time.Millisecond,
+			validateFunc:    refreshed,
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.setupMock()
-
-			agent.SetDefaultFactsInterval(10 * time.Millisecond)
-
-			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
-
-			// Wait for at least one ticker refresh
-			time.Sleep(50 * time.Millisecond)
-			cancel()
-
-			// Wait for goroutine to finish
-			agent.WaitAgentWG(s.testAgent)
-		})
-	}
-}
-
-func (s *FactsPublicTestSuite) TestStartFactsReset() {
-	s.Run("a new interval from the controller's config resets the loop's ticker", func() {
-		s.mockFactsKV.EXPECT().
-			KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-			Return(uint64(1), nil).
-			MinTimes(2)
-		agent.SetDefaultFactsInterval(time.Hour)
-
-		ctx, cancel := context.WithCancel(context.Background())
-		agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
-		agent.SendFactsReset(s.testAgent, 10*time.Millisecond)
-		time.Sleep(60 * time.Millisecond)
-		cancel()
-		agent.WaitAgentWG(s.testAgent)
-	})
-}
-
-func (s *FactsPublicTestSuite) TestStartFactsInterval() {
-	tests := []struct {
-		name         string
-		interval     string
-		setupMock    func()
-		validateFunc func()
-	}{
-		{
-			name:     "when facts interval is configured uses configured value",
-			interval: "20ms",
-			setupMock: func() {
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil).
-					AnyTimes()
-			},
-			validateFunc: func() {},
-		},
-		{
-			name:     "when facts interval is empty uses default",
-			interval: "",
-			setupMock: func() {
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil).
-					AnyTimes()
-			},
-			validateFunc: func() {},
-		},
-		{
-			name:     "when facts interval is invalid uses default",
-			interval: "7d",
-			setupMock: func() {
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil).
-					AnyTimes()
-			},
-			validateFunc: func() {},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupMock()
-
-			// Override the default to be very short so "empty" and "invalid"
-			// cases also tick quickly.
-			agent.SetDefaultFactsInterval(10 * time.Millisecond)
-
-			cfg := agent.GetAgentAppConfig(s.testAgent)
-			cfg.Agent.Facts.Interval = tt.interval
-			agent.SetAgentAppConfig(s.testAgent, cfg)
+			puts.Store(0)
+			agent.SetDefaultFactsInterval(tt.defaultInterval)
+			a := s.newAgent(tt.interval)
 
 			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartFacts(ctx, s.testAgent, "test-machine-id")
-
-			// Wait for at least one ticker refresh
-			time.Sleep(50 * time.Millisecond)
-			cancel()
-
-			// Wait for goroutine to finish
-			agent.WaitAgentWG(s.testAgent)
+			agent.ExportStartFacts(ctx, a, "test-machine-id")
+			if tt.reset > 0 {
+				agent.SendFactsReset(a, tt.reset)
+			}
 
 			tt.validateFunc()
+			cancel()
+			agent.WaitAgentWG(a)
 		})
 	}
 }

@@ -6,12 +6,10 @@
 # method <file> <name>: osapi-io/osapi#2022 removes these.
 message cmd/root_test.go 13
 message internal/agent/config_public_test.go 4
-message internal/agent/consumer_public_test.go 6
-message internal/agent/drain_public_test.go 4
+message internal/agent/consumer_public_test.go 4
 message internal/agent/enrollment_public_test.go 4
 message internal/agent/facts_public_test.go 3
-message internal/agent/handler_public_test.go 1
-message internal/agent/heartbeat_public_test.go 10
+message internal/agent/heartbeat_public_test.go 2
 message internal/agent/identity/identity_public_test.go 1
 message internal/agent/join_public_test.go 4
 message internal/agent/natsjoin_public_test.go 11
@@ -61,9 +59,7 @@ message internal/behaviors/power/behavior_public_test.go 2
 message internal/behaviors/sysctl/linux_public_test.go 1
 message internal/behaviors/user/reader_public_test.go 1
 message internal/bus/bus_public_test.go 1
-message internal/bus/permissions_public_test.go 11
 message internal/bus/server/heartbeat_public_test.go 1
-message internal/bus/server/server_public_test.go 4
 message internal/cli/command/command_public_test.go 18
 message internal/cli/command/gen/genfile/genfile_public_test.go 6
 message internal/cli/command/gen/outputs_public_test.go 2
@@ -231,23 +227,6 @@ message test/integration/scenario_test.go 10
 message test/integration/sdkcalls_test.go 6
 message test/integration/security_test.go 1
 method internal/agent/agent_public_test.go TestStateUnderConcurrentAccess
-method internal/agent/facts_public_test.go TestStartFactsInterval
-method internal/agent/facts_public_test.go TestStartFactsRefresh
-method internal/agent/facts_public_test.go TestStartFactsReset
-method internal/agent/handler_public_test.go TestHandleJobMessageConcurrently
-method internal/agent/handler_public_test.go TestHandleJobMessageModifyJobs
-method internal/agent/handler_public_test.go TestHandleJobMessageWithSealedSecrets
-method internal/agent/handler_public_test.go TestHandleJobMessageWithSignedEnvelope
-method internal/agent/heartbeat_public_test.go TestStartHeartbeatHostnameChange
-method internal/agent/heartbeat_public_test.go TestStartHeartbeatRefresh
-method internal/agent/heartbeat_public_test.go TestStartHeartbeatRenamed
-method internal/agent/heartbeat_public_test.go TestStartOrder
-method internal/agent/heartbeat_public_test.go TestStartWithHeartbeat
-method internal/agent/heartbeat_public_test.go TestWriteRegistrationFindsProgramsAgain
-method internal/agent/heartbeat_public_test.go TestWriteRegistrationHasFamily
-method internal/agent/heartbeat_public_test.go TestWriteRegistrationHasVersion
-method internal/agent/heartbeat_public_test.go TestWriteRegistrationSigning
-method internal/agent/heartbeat_public_test.go TestWriteRegistrationStoresHeartbeatTime
 method internal/atomicfile/atomic_public_test.go TestRemoveChmodAndChown
 method internal/atomicfile/atomic_public_test.go TestWriteSpan
 method internal/audit/summary_public_test.go TestSummarizeUnencodable
@@ -282,8 +261,6 @@ method internal/behaviors/user/linux_public_test.go TestCreateWhenTheStepFails
 method internal/behaviors/user/reader_public_test.go TestListLocked
 method internal/bus/bus_public_test.go TestCloseNATSClient
 method internal/bus/bus_public_test.go TestServerOptionsTLS
-method internal/bus/server/server_public_test.go TestNewOperatorFails
-method internal/bus/server/server_public_test.go TestNewOperatorFromBefore
 method internal/cli/command/command_public_test.go TestAttachHelp
 method internal/cli/command/command_public_test.go TestAttachLocalFlat
 method internal/cli/command/command_public_test.go TestAttachUnderPrefix

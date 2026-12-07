@@ -143,14 +143,6 @@ func ExportConsumerNamePrefix(
 	return a.consumerNamePrefix()
 }
 
-// ExportHandleJobMessageJS exposes the private handleJobMessageJS method for testing.
-func ExportHandleJobMessageJS(
-	a *Agent,
-	msg jetstream.Msg,
-) error {
-	return a.handleJobMessageJS(context.Background(), msg)
-}
-
 // SetDrainStuckAfter sets how long a drain waits before it reports the
 // DrainStuck condition, and returns a func that restores it.
 func SetDrainStuckAfter(

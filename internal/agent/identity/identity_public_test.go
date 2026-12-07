@@ -35,15 +35,18 @@ import (
 	"github.com/osapi-io/osapi/internal/agent/identity"
 )
 
-type GetIdentityPublicTestSuite struct {
+// IdentityPublicTestSuite tests the identity of the agent, and the read of
+// the machine ID through gohai.
+type IdentityPublicTestSuite struct {
 	suite.Suite
 }
 
-func (suite *GetIdentityPublicTestSuite) TearDownSubTest() {
+func (suite *IdentityPublicTestSuite) TearDownSubTest() {
 	identity.ResetGetMachineIDFn()
+	identity.ResetOSPlatform()
 }
 
-func (suite *GetIdentityPublicTestSuite) TestGetIdentity() {
+func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 	tests := []struct {
 		name           string
 		configHostname string
@@ -103,23 +106,7 @@ func (suite *GetIdentityPublicTestSuite) TestGetIdentity() {
 	}
 }
 
-func TestGetIdentityPublicTestSuite(
-	t *testing.T,
-) {
-	t.Parallel()
-	suite.Run(t, new(GetIdentityPublicTestSuite))
-}
-
-// PlatformPublicTestSuite tests the read of the machine ID through gohai.
-type PlatformPublicTestSuite struct {
-	suite.Suite
-}
-
-func (suite *PlatformPublicTestSuite) TearDownSubTest() {
-	identity.ResetOSPlatform()
-}
-
-func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
+func (suite *IdentityPublicTestSuite) TestDefaultGetMachineID() {
 	tests := []struct {
 		name     string
 		platform string
@@ -196,7 +183,7 @@ func (suite *PlatformPublicTestSuite) TestDefaultGetMachineID() {
 	}
 }
 
-func (suite *PlatformPublicTestSuite) TestThisHost() {
+func (suite *IdentityPublicTestSuite) TestThisHost() {
 	if runtime.GOOS != "linux" {
 		suite.T().Skipf("the agent runs on linux, not %s", runtime.GOOS)
 	}
@@ -207,8 +194,8 @@ func (suite *PlatformPublicTestSuite) TestThisHost() {
 	assert.NotEmpty(suite.T(), got)
 }
 
-func TestPlatformPublicTestSuite(
+func TestIdentityPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(PlatformPublicTestSuite))
+	suite.Run(t, new(IdentityPublicTestSuite))
 }

@@ -508,9 +508,12 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 
 func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 	tests := []struct {
-		name         string
-		msgData      []byte
-		msgSubject   string
+		name       string
+		msgData    []byte
+		msgSubject string
+		// setCancelled cancels the context of the consumer set before the
+		// message comes, as a config apply or a drain does.
+		setCancelled bool
 		setupMocks   func()
 		validateFunc func(error)
 	}{
@@ -592,6 +595,32 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 				s.Contains(err.Error(), "failed to parse subject")
 			},
 		},
+		{
+			// A job that started runs on a context that a cancel of its
+			// consumer set does not reach: a job in flight still reads its
+			// data and sends its result (osapi-io/osapi#1487).
+			name:         "when the consumer set is cancelled, the job keeps its own context",
+			msgData:      []byte("job-1"),
+			msgSubject:   "jobs.query.host.test",
+			setCancelled: true,
+			setupMocks: func() {
+				s.mockJobClient.EXPECT().
+					HasJobResponse(gomock.Any(), "job-1", gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _, _ string) (bool, error) {
+						s.NoError(ctx.Err())
+						return false, nil
+					})
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.job-1").
+					DoAndReturn(func(ctx context.Context, _ string) ([]byte, error) {
+						s.NoError(ctx.Err())
+						return nil, errors.New("stop here")
+					})
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "stop here")
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -605,37 +634,15 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			mockMsg.EXPECT().InProgress().Return(nil).AnyTimes()
 			mockMsg.EXPECT().TermWithReason(gomock.Any()).Return(nil).AnyTimes()
 
-			tt.validateFunc(agent.ExportHandleJobMessageJS(s.testAgent, mockMsg))
+			set, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.setCancelled {
+				cancel()
+			}
+
+			tt.validateFunc(agent.ExportHandleJobMessageJSWith(set, s.testAgent, mockMsg))
 		})
 	}
-}
-
-// TestJobOutlivesItsConsumerSet checks that a job that started runs on a
-// context that a cancel of its consumer set does not reach: a config apply
-// or a drain cancels the set, and a job in flight still reads its data and
-// sends its result (osapi-io/osapi#1487).
-func (s *ConsumerPublicTestSuite) TestJobOutlivesItsConsumerSet() {
-	set, cancel := context.WithCancel(context.Background())
-	cancel()
-	s.mockJobClient.EXPECT().
-		HasJobResponse(gomock.Any(), "job-1", gomock.Any()).
-		DoAndReturn(func(ctx context.Context, _, _ string) (bool, error) {
-			s.NoError(ctx.Err(), "the job's context is not the set's")
-			return false, nil
-		})
-	s.mockJobClient.EXPECT().
-		GetJobData(gomock.Any(), "jobs.job-1").
-		DoAndReturn(func(ctx context.Context, _ string) ([]byte, error) {
-			s.NoError(ctx.Err(), "the job's context is not the set's")
-			return nil, errors.New("stop here")
-		})
-	msg := agentmocks.NewMockMsg(s.mockCtrl)
-	msg.EXPECT().Subject().Return("jobs.query.host.test").AnyTimes()
-	msg.EXPECT().Data().Return([]byte("job-1")).AnyTimes()
-	msg.EXPECT().Headers().Return(nil).AnyTimes()
-	msg.EXPECT().InProgress().Return(nil).AnyTimes()
-
-	s.Error(agent.ExportHandleJobMessageJSWith(set, s.testAgent, msg))
 }
 
 // TestConsumersCondition checks that an agent whose job consumers cannot be
@@ -649,13 +656,20 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 	// endNoError makes the mock consume return nil at once, while its
 	// context still runs.
 	endNoError := errors.New("end with no error")
+	failed := errors.New("maximum consumers limit reached")
+	older := errors.New("an old set's error")
 
 	tests := []struct {
 		name string
 		// create and consume answer the n-th call, from 0, to the mocks.
 		create func(n int32) error
 		// consume blocks until ctx ends when it returns nil.
-		consume      func(n int32) error
+		consume func(n int32) error
+		// steps, when set, are the failures and the recoveries of the
+		// consumers of each set, from a set that stopped late and the
+		// set after it, which has the same consumer names: a config
+		// apply starts the new set at once. No consumer runs.
+		steps        func(a *agent.Agent)
 		wantHolds    bool
 		wantReason   []string
 		wantRecovers bool
@@ -698,6 +712,38 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 			consume:      func(int32) error { return nil },
 			wantRecovers: true,
 		},
+		{
+			name: "when the old set stops after the new set failed the condition holds",
+			steps: func(a *agent.Agent) {
+				agent.ExportConsumerFailed(a, "query_any", 2, failed)
+				agent.ExportConsumerRecovered(a, "query_any", 1)
+			},
+			wantHolds:  true,
+			wantReason: []string{"maximum consumers limit reached"},
+		},
+		{
+			name: "when the old set fails after the new set failed the new error stays",
+			steps: func(a *agent.Agent) {
+				agent.ExportConsumerFailed(a, "query_any", 2, failed)
+				agent.ExportConsumerFailed(a, "query_any", 1, older)
+			},
+			wantHolds:  true,
+			wantReason: []string{"maximum consumers limit reached"},
+		},
+		{
+			name: "when the set that failed recovers the condition clears",
+			steps: func(a *agent.Agent) {
+				agent.ExportConsumerFailed(a, "query_any", 2, failed)
+				agent.ExportConsumerRecovered(a, "query_any", 2)
+			},
+		},
+		{
+			name: "when a newer set recovers a name the old set failed the condition clears",
+			steps: func(a *agent.Agent) {
+				agent.ExportConsumerFailed(a, "query_any", 1, older)
+				agent.ExportConsumerRecovered(a, "query_any", 2)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -710,6 +756,17 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 			ctrl := gomock.NewController(s.T())
 			jobClient := mocks.NewMockJobClient(ctrl)
 			a := s.newAgent(ctrl, jobClient)
+			if tt.steps != nil {
+				tt.steps(a)
+				c := agent.ExportConsumersCondition(a)
+				s.Equal(tt.wantHolds, c.Status)
+				for _, want := range tt.wantReason {
+					s.Contains(c.Reason, want)
+				}
+				cancel()
+
+				return
+			}
 
 			var creates, consumes, running atomic.Int32
 			jobClient.EXPECT().
@@ -782,69 +839,6 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 				return !agent.ExportConsumersCondition(a).Status
 			}, 2*time.Second, 10*time.Millisecond, "the condition clears on cancel")
 			agent.ExportWaitConsumers(a)
-		})
-	}
-}
-
-// TestConsumerSetGenerations checks that a consumer of a set that stopped
-// late cannot clear or replace the failure of the set after it, which has
-// the same consumer names: a config apply starts the new set at once.
-func (s *ConsumerPublicTestSuite) TestConsumerSetGenerations() {
-	failed := errors.New("maximum consumers limit reached")
-	older := errors.New("an old set's error")
-
-	tests := []struct {
-		name       string
-		steps      func(a *agent.Agent)
-		wantHolds  bool
-		wantReason string
-	}{
-		{
-			name: "when the old set stops after the new set failed the condition holds",
-			steps: func(a *agent.Agent) {
-				agent.ExportConsumerFailed(a, "query_any", 2, failed)
-				agent.ExportConsumerRecovered(a, "query_any", 1)
-			},
-			wantHolds:  true,
-			wantReason: "maximum consumers limit reached",
-		},
-		{
-			name: "when the old set fails after the new set failed the new error stays",
-			steps: func(a *agent.Agent) {
-				agent.ExportConsumerFailed(a, "query_any", 2, failed)
-				agent.ExportConsumerFailed(a, "query_any", 1, older)
-			},
-			wantHolds:  true,
-			wantReason: "maximum consumers limit reached",
-		},
-		{
-			name: "when the set that failed recovers the condition clears",
-			steps: func(a *agent.Agent) {
-				agent.ExportConsumerFailed(a, "query_any", 2, failed)
-				agent.ExportConsumerRecovered(a, "query_any", 2)
-			},
-		},
-		{
-			name: "when a newer set recovers a name the old set failed the condition clears",
-			steps: func(a *agent.Agent) {
-				agent.ExportConsumerFailed(a, "query_any", 1, older)
-				agent.ExportConsumerRecovered(a, "query_any", 2)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			ctrl := gomock.NewController(s.T())
-			a := s.newAgent(ctrl, mocks.NewMockJobClient(ctrl))
-
-			tt.steps(a)
-
-			c := agent.ExportConsumersCondition(a)
-			s.Equal(tt.wantHolds, c.Status)
-			if tt.wantHolds {
-				s.Contains(c.Reason, tt.wantReason)
-			}
 		})
 	}
 }

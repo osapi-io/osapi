@@ -95,6 +95,10 @@ type HandlerPublicTestSuite struct {
 	mockCtrl      *gomock.Controller
 	mockJobClient *mocks.MockJobClient
 	testAgent     *agent.Agent
+	// trusted is the PKI manager of the test agent, which trusts the key
+	// that signedJob signs with. A row that gives the agent its own puts
+	// it back.
+	trusted *pki.Manager
 }
 
 func (s *HandlerPublicTestSuite) SetupTest() {
@@ -110,6 +114,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 		loadProvider:    loadMocks.NewDefaultMockProvider(s.mockCtrl),
 		processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
 	})
+	s.trusted = agent.GetAgentPKIManager(s.testAgent)
 
 	// Set up a real MeterProvider so the instrumentation nil-guards are exercised.
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -125,6 +130,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 func (s *HandlerPublicTestSuite) TearDownSubTest() {
 	agent.ResetJobTimeoutFn()
 	agent.ResetAgentProcessorFn(s.testAgent)
+	agent.SetAgentPKIManager(s.testAgent, s.trusted)
 }
 
 func (s *HandlerPublicTestSuite) TearDownTest() {
@@ -216,11 +222,99 @@ func (s *HandlerPublicTestSuite) TestWriteStatusEvent() {
 	}
 }
 
+// sealedJobs is a controller key pair, and an agent PKI manager with an
+// encryption key that the controller seals job keys to.
+type sealedJobs struct {
+	controllerPub  ed25519.PublicKey
+	controllerPriv ed25519.PrivateKey
+	agentPKI       *pki.Manager
+}
+
+// newSealedJobs makes the keys of sealedJobs.
+func (s *HandlerPublicTestSuite) newSealedJobs() sealedJobs {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	m := pki.New(memfs.New(), "/tmp/pki", "agent", pki.WithEncryptionKey())
+	s.Require().NoError(m.LoadOrGenerate())
+	m.SetControllerPublicKey(pub)
+
+	return sealedJobs{controllerPub: pub, controllerPriv: priv, agentPKI: m}
+}
+
+// jobData is the signed job jobID with its job key sealed to the agent of
+// k, as machine m-1.
+func (s *HandlerPublicTestSuite) sealedJobData(
+	k sealedJobs,
+	jobID string,
+) []byte {
+	sealer, err := seal.New(jobID)
+	s.Require().NoError(err)
+	key, err := sealer.KeyFor(k.agentPKI.EncryptionPublicKey())
+	s.Require().NoError(err)
+	payload, _ := json.Marshal(map[string]any{
+		"id": jobID,
+		"operation": map[string]any{
+			"type":        "network.ping.do",
+			"data":        map[string]any{"address": "1.1.1.1"},
+			"sealed_keys": map[string]string{"m-1": key},
+			"sealed_from": sealer.From(),
+		},
+	})
+	envelope, _ := json.Marshal(job.SignedEnvelope{
+		Payload:     payload,
+		Signature:   ed25519.Sign(k.controllerPriv, payload),
+		Fingerprint: "SHA256:ctrl",
+	})
+
+	return envelope
+}
+
+// expectSealedJob gives the agent the PKI of k as machine m-1, and expects
+// the job jobID, sealed to it, to end in status.
+func (s *HandlerPublicTestSuite) expectSealedJob(
+	k sealedJobs,
+	jobID string,
+	status types.AgentJobStatus,
+) {
+	agent.SetAgentPKIManager(s.testAgent, k.agentPKI)
+	agent.SetAgentMachineID(s.testAgent, "m-1")
+	s.expectNotAnswered(jobID)
+	s.mockJobClient.EXPECT().
+		GetJobData(gomock.Any(), "jobs."+jobID).
+		Return(s.sealedJobData(k, jobID), nil)
+	for _, event := range []types.AgentJobStatus{
+		types.AgentJobStatusAcknowledged, types.AgentJobStatusStarted, status,
+	} {
+		s.mockJobClient.EXPECT().
+			WriteStatusEvent(gomock.Any(), jobID, event, gomock.Any(), gomock.Any()).
+			Return(nil)
+	}
+	s.mockJobClient.EXPECT().
+		WriteJobResponse(gomock.Any(), jobID, gomock.Any(), gomock.Any(), status, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil)
+}
+
+// enrolled gives the agent a PKI manager that has the controller's public
+// key.
+func (s *HandlerPublicTestSuite) enrolled(
+	controllerPub ed25519.PublicKey,
+) {
+	m := pki.New(memfs.New(), "/tmp/pki", "agent")
+	s.Require().NoError(m.LoadOrGenerate())
+	m.SetControllerPublicKey(controllerPub)
+	agent.SetAgentPKIManager(s.testAgent, m)
+}
+
 func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
+	sealed := s.newSealedJobs()
+
 	tests := []struct {
-		name         string
-		setupMsg     func(ctrl *gomock.Controller) jetstream.Msg
-		setupMocks   func()
+		name       string
+		setupMsg   func(ctrl *gomock.Controller) jetstream.Msg
+		setupMocks func()
+		// handle, when set, handles the messages of the row in place of
+		// the one of setupMsg.
+		handle       func() error
 		validateFunc func(error)
 	}{
 		{
@@ -1048,87 +1142,13 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.NoError(err)
 			},
 		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupMocks()
-
-			msg := tt.setupMsg(s.mockCtrl)
-			tt.validateFunc(agent.ExportHandleJobMessage(context.Background(), s.testAgent, msg))
-		})
-	}
-}
-
-// TestHandleJobMessageConcurrently is the jobs of one consumer at once, as
-// MaxInFlight (agent.max_jobs) lets nats-client run them: each one answers,
-// and -race finds no state that the jobs share without a lock.
-func (s *HandlerPublicTestSuite) TestHandleJobMessageConcurrently() {
-	tests := []struct {
-		name string
-		jobs int
-	}{
-		{name: "when ten jobs run at once", jobs: 10},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			msgs := make([]jetstream.Msg, tt.jobs)
-			for i := range tt.jobs {
-				id := fmt.Sprintf("concurrent-job-%d", i)
-				msgs[i] = newTestMsg(s.mockCtrl, "jobs.query.host.test-agent", []byte(id))
-				s.expectNotAnswered(id)
-				s.mockJobClient.EXPECT().
-					GetJobData(gomock.Any(), "jobs."+id).
-					Return(signedJob(`{"id": "`+id+`", "operation": {"type": "node.unsupported.get", "data": {}}}`), nil)
-				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), id, gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil).
-					Times(3)
-				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil)
-			}
-
-			errs := make([]error, tt.jobs)
-			var wg sync.WaitGroup
-			for i, msg := range msgs {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					errs[i] = agent.ExportHandleJobMessage(context.Background(), s.testAgent, msg)
-				}()
-			}
-			wg.Wait()
-
-			for i, err := range errs {
-				s.NoError(err, "job %d", i)
-			}
-		})
-	}
-}
-
-func (s *HandlerPublicTestSuite) TestHandleJobMessageModifyJobs() {
-	tests := []struct {
-		name         string
-		subject      string
-		jobData      string
-		setupMocks   func()
-		validateFunc func(error)
-	}{
 		{
-			name:    "when modify job type identification",
-			subject: "jobs.modify.host.test-agent",
-			jobData: `{
-				"id": "modify-job-123",
-				"operation": {
-					"type": "network.ping.do",
-					"data": {"address": "1.1.1.1"}
-				}
-			}`,
+			name: "when a modify job runs it answers as completed",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.modify.host.test-agent", []byte("modify-job-123"))
+			},
 			setupMocks: func() {
 				s.expectNotAnswered("modify-job-123")
-
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.modify-job-123").
 					Return(signedJob(`{
@@ -1138,14 +1158,10 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessageModifyJobs() {
 							"data": {"address": "1.1.1.1"}
 						}
 					}`), nil)
-
-				// Mock status events with specific job ID.
 				s.mockJobClient.EXPECT().
 					WriteStatusEvent(gomock.Any(), "modify-job-123", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
-
-				// Mock response write — verify job ID and completed status.
 				s.mockJobClient.EXPECT().
 					WriteJobResponse(
 						gomock.Any(),
@@ -1164,14 +1180,215 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessageModifyJobs() {
 				s.NoError(err)
 			},
 		},
+		{
+			// The jobs of one consumer run at once, as MaxInFlight
+			// (agent.max_jobs) lets nats-client run them: each one
+			// answers, and -race finds no state that the jobs share
+			// without a lock.
+			name: "when ten jobs run at once each one answers",
+			setupMocks: func() {
+				for i := range 10 {
+					id := fmt.Sprintf("concurrent-job-%d", i)
+					s.expectNotAnswered(id)
+					s.mockJobClient.EXPECT().
+						GetJobData(gomock.Any(), "jobs."+id).
+						Return(signedJob(`{"id": "`+id+`", "operation": {"type": "node.unsupported.get", "data": {}}}`), nil)
+					s.mockJobClient.EXPECT().
+						WriteStatusEvent(gomock.Any(), id, gomock.Any(), gomock.Any(), gomock.Any()).
+						Return(nil).
+						Times(3)
+					s.mockJobClient.EXPECT().
+						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+						Return(nil)
+				}
+			},
+			handle: func() error {
+				errs := make([]error, 10)
+				var wg sync.WaitGroup
+				for i := range 10 {
+					msg := newTestMsg(
+						s.mockCtrl,
+						"jobs.query.host.test-agent",
+						[]byte(fmt.Sprintf("concurrent-job-%d", i)),
+					)
+					wg.Add(1)
+					go func() {
+						defer wg.Done()
+						errs[i] = agent.ExportHandleJobMessage(
+							context.Background(),
+							s.testAgent,
+							msg,
+						)
+					}()
+				}
+				wg.Wait()
+
+				return errors.Join(errs...)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the job key is sealed to this agent, the job runs",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("sealed-ok"))
+			},
+			setupMocks: func() {
+				s.expectSealedJob(sealed, "sealed-ok", types.AgentJobStatusCompleted)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the agent has no encryption key, the sealed job fails and does not run",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("sealed-none"))
+			},
+			setupMocks: func() {
+				s.expectSealedJob(sealed, "sealed-none", types.AgentJobStatusFailed)
+				// An enrolled agent with no P-256 encryption key.
+				noXKey := pki.New(memfs.New(), "/tmp/pki", "agent")
+				s.Require().NoError(noXKey.LoadOrGenerate())
+				noXKey.SetControllerPublicKey(sealed.controllerPub)
+				agent.SetAgentPKIManager(s.testAgent, noXKey)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when signed job data is processed it answers as completed",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("signed-job-ok"))
+			},
+			setupMocks: func() {
+				s.enrolled(sealed.controllerPub)
+				payload := []byte(
+					`{"id":"signed-job-ok","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+				)
+				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+					Payload:     payload,
+					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
+					Fingerprint: "SHA256:ctrl",
+				})
+
+				s.expectNotAnswered("signed-job-ok")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.signed-job-ok").
+					Return(envelopeJSON, nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "signed-job-ok", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when signed job data has a signature that is not valid it fails",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("bad-sig-job"))
+			},
+			setupMocks: func() {
+				s.enrolled(sealed.controllerPub)
+				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+					Payload: []byte(
+						`{"id":"bad-sig-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+					),
+					Signature: []byte(
+						"bad-signature-data-that-is-at-least-64-bytes-long-for-ed25519!!!",
+					),
+					Fingerprint: "SHA256:bad",
+				})
+
+				s.expectNotAnswered("bad-sig-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.bad-sig-job").
+					Return(envelopeJSON, nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "job signature verification failed")
+			},
+		},
+		{
+			name: "when the agent has not completed enrollment it refuses distinctly",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("not-enrolled-job"))
+			},
+			setupMocks: func() {
+				// No controller public key: the agent is pending, not
+				// enrolled.
+				m := pki.New(memfs.New(), "/tmp/pki", "agent")
+				s.Require().NoError(m.LoadOrGenerate())
+				agent.SetAgentPKIManager(s.testAgent, m)
+				payload := []byte(
+					`{"id":"not-enrolled-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+				)
+				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+					Payload:     payload,
+					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
+					Fingerprint: "SHA256:ctrl",
+				})
+
+				s.expectNotAnswered("not-enrolled-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.not-enrolled-job").
+					Return(envelopeJSON, nil)
+				// No WriteStatusEvent or WriteJobResponse: an agent that
+				// is not enrolled refuses before it touches the operation,
+				// distinctly from a bad signature.
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "no cached controller public key")
+			},
+		},
+		{
+			name: "when job data is not a signed envelope it refuses distinctly",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("unwrapped-job"))
+			},
+			setupMocks: func() {
+				// Plain job data with no signature: PKI is on, so the
+				// agent refuses it for its missing envelope, and does not
+				// parse it.
+				s.enrolled(sealed.controllerPub)
+				s.expectNotAnswered("unwrapped-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.unwrapped-job").
+					Return([]byte(`{"id":"unwrapped-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "job data is not a signed envelope")
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.setupMocks()
 
-			msg := newTestMsg(s.mockCtrl, tt.subject, []byte("modify-job-123"))
-			tt.validateFunc(agent.ExportHandleJobMessage(context.Background(), s.testAgent, msg))
+			handle := tt.handle
+			if handle == nil {
+				handle = func() error {
+					return agent.ExportHandleJobMessage(
+						context.Background(),
+						s.testAgent,
+						tt.setupMsg(s.mockCtrl),
+					)
+				}
+			}
+			tt.validateFunc(handle())
 		})
 	}
 }
@@ -1420,272 +1637,6 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 
 			s.NoError(err)
 			tt.validateFunc(string(result))
-		})
-	}
-}
-
-// TestHandleJobMessageWithSealedSecrets: an agent opens the job key that
-// the controller sealed to it, and fails a job that has no key for it.
-func (s *HandlerPublicTestSuite) TestHandleJobMessageWithSealedSecrets() {
-	controllerPub, controllerPriv, err := ed25519.GenerateKey(rand.Reader)
-	s.Require().NoError(err)
-	m := pki.New(memfs.New(), "/tmp/pki", "agent", pki.WithEncryptionKey())
-	s.Require().NoError(m.LoadOrGenerate())
-	m.SetControllerPublicKey(controllerPub)
-	// noXKey is an enrolled agent with no P-256 encryption key.
-	noXKey := pki.New(memfs.New(), "/tmp/pki", "agent")
-	s.Require().NoError(noXKey.LoadOrGenerate())
-	noXKey.SetControllerPublicKey(controllerPub)
-
-	// jobData is the job jobID with its job key sealed to the agent m.
-	jobData := func(jobID string) []byte {
-		sealer, err := seal.New(jobID)
-		s.Require().NoError(err)
-		key, err := sealer.KeyFor(m.EncryptionPublicKey())
-		s.Require().NoError(err)
-		payload, _ := json.Marshal(map[string]any{
-			"id": jobID,
-			"operation": map[string]any{
-				"type":        "network.ping.do",
-				"data":        map[string]any{"address": "1.1.1.1"},
-				"sealed_keys": map[string]string{"m-1": key},
-				"sealed_from": sealer.From(),
-			},
-		})
-		envelope, _ := json.Marshal(job.SignedEnvelope{
-			Payload:     payload,
-			Signature:   ed25519.Sign(controllerPriv, payload),
-			Fingerprint: "SHA256:ctrl",
-		})
-
-		return envelope
-	}
-
-	tests := []struct {
-		name       string
-		jobID      string
-		pki        *pki.Manager
-		wantStatus types.AgentJobStatus
-	}{
-		{
-			name:       "when the job key is sealed to this agent, the job runs",
-			jobID:      "sealed-ok",
-			pki:        m,
-			wantStatus: "completed",
-		},
-		{
-			name:       "when the agent has no encryption key, the job fails and does not run",
-			jobID:      "sealed-none",
-			pki:        noXKey,
-			wantStatus: "failed",
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			agent.SetAgentPKIManager(s.testAgent, tt.pki)
-			agent.SetAgentMachineID(s.testAgent, "m-1")
-			defer agent.SetAgentPKIManager(s.testAgent, nil)
-
-			s.expectNotAnswered(tt.jobID)
-			s.mockJobClient.EXPECT().
-				GetJobData(gomock.Any(), "jobs."+tt.jobID).
-				Return(jobData(tt.jobID), nil)
-			for _, event := range []types.AgentJobStatus{types.AgentJobStatusAcknowledged, types.AgentJobStatusStarted, tt.wantStatus} {
-				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), tt.jobID, event, gomock.Any(), gomock.Any()).
-					Return(nil)
-			}
-			s.mockJobClient.EXPECT().
-				WriteJobResponse(gomock.Any(), tt.jobID, gomock.Any(), gomock.Any(), tt.wantStatus, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(nil)
-
-			msg := newTestMsg(s.mockCtrl, "jobs.query.host.test-agent", []byte(tt.jobID))
-			s.NoError(agent.ExportHandleJobMessage(context.Background(), s.testAgent, msg))
-		})
-	}
-}
-
-func (s *HandlerPublicTestSuite) TestHandleJobMessageWithSignedEnvelope() {
-	// Generate controller keypair for signing job data.
-	controllerPub, controllerPriv, err := ed25519.GenerateKey(rand.Reader)
-	s.Require().NoError(err)
-
-	tests := []struct {
-		name         string
-		setupPKI     func()
-		cleanupPKI   func()
-		setupMsg     func(ctrl *gomock.Controller) jetstream.Msg
-		setupMocks   func()
-		validateFunc func(error)
-	}{
-		{
-			name: "when signed job data processed successfully",
-			setupPKI: func() {
-				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
-				m.SetControllerPublicKey(controllerPub)
-				agent.SetAgentPKIManager(s.testAgent, m)
-			},
-			cleanupPKI: func() {
-				agent.SetAgentPKIManager(s.testAgent, nil)
-			},
-			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
-				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("signed-job-ok"))
-			},
-			setupMocks: func() {
-				// Create signed job data.
-				payload := []byte(
-					`{"id":"signed-job-ok","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
-				)
-				sig := ed25519.Sign(controllerPriv, payload)
-				envelope := job.SignedEnvelope{
-					Payload:     payload,
-					Signature:   sig,
-					Fingerprint: "SHA256:ctrl",
-				}
-				envelopeJSON, _ := json.Marshal(envelope)
-
-				s.expectNotAnswered("signed-job-ok")
-				s.mockJobClient.EXPECT().
-					GetJobData(gomock.Any(), "jobs.signed-job-ok").
-					Return(envelopeJSON, nil)
-
-				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
-					Return(nil)
-				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
-					Return(nil)
-				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
-					Return(nil)
-				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "signed-job-ok", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil)
-			},
-			validateFunc: func(err error) {
-				s.NoError(err)
-			},
-		},
-		{
-			name: "when signed job data with invalid signature fails",
-			setupPKI: func() {
-				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
-				m.SetControllerPublicKey(controllerPub)
-				agent.SetAgentPKIManager(s.testAgent, m)
-			},
-			cleanupPKI: func() {
-				agent.SetAgentPKIManager(s.testAgent, nil)
-			},
-			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
-				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("bad-sig-job"))
-			},
-			setupMocks: func() {
-				// Create job data with invalid signature.
-				payload := []byte(
-					`{"id":"bad-sig-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
-				)
-				envelope := job.SignedEnvelope{
-					Payload: payload,
-					Signature: []byte(
-						"bad-signature-data-that-is-at-least-64-bytes-long-for-ed25519!!!",
-					),
-					Fingerprint: "SHA256:bad",
-				}
-				envelopeJSON, _ := json.Marshal(envelope)
-
-				s.expectNotAnswered("bad-sig-job")
-				s.mockJobClient.EXPECT().
-					GetJobData(gomock.Any(), "jobs.bad-sig-job").
-					Return(envelopeJSON, nil)
-			},
-			validateFunc: func(err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "job signature verification failed")
-			},
-		},
-		{
-			name: "when agent has not completed enrollment rejects distinctly",
-			setupPKI: func() {
-				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
-				// No controller public key — agent is pending, not enrolled.
-				agent.SetAgentPKIManager(s.testAgent, m)
-			},
-			cleanupPKI: func() {
-				agent.SetAgentPKIManager(s.testAgent, nil)
-			},
-			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
-				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("not-enrolled-job"))
-			},
-			setupMocks: func() {
-				payload := []byte(
-					`{"id":"not-enrolled-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
-				)
-				sig := ed25519.Sign(controllerPriv, payload)
-				envelope := job.SignedEnvelope{
-					Payload:     payload,
-					Signature:   sig,
-					Fingerprint: "SHA256:ctrl",
-				}
-				envelopeJSON, _ := json.Marshal(envelope)
-
-				s.expectNotAnswered("not-enrolled-job")
-				s.mockJobClient.EXPECT().
-					GetJobData(gomock.Any(), "jobs.not-enrolled-job").
-					Return(envelopeJSON, nil)
-				// No WriteStatusEvent/WriteJobResponse expectations: an
-				// unenrolled agent must refuse before touching the
-				// operation, distinctly from a bad-signature rejection.
-			},
-			validateFunc: func(err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "no cached controller public key")
-			},
-		},
-		{
-			name: "when job data is not a signed envelope rejects distinctly",
-			setupPKI: func() {
-				m := pki.New(memfs.New(), "/tmp/pki", "agent")
-				s.Require().NoError(m.LoadOrGenerate())
-				m.SetControllerPublicKey(controllerPub)
-				agent.SetAgentPKIManager(s.testAgent, m)
-			},
-			cleanupPKI: func() {
-				agent.SetAgentPKIManager(s.testAgent, nil)
-			},
-			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
-				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("unwrapped-job"))
-			},
-			setupMocks: func() {
-				// Plain, unsigned job data: PKI is enabled, so this is
-				// rejected for missing an envelope rather than parsed.
-				s.expectNotAnswered("unwrapped-job")
-				s.mockJobClient.EXPECT().
-					GetJobData(gomock.Any(), "jobs.unwrapped-job").
-					Return([]byte(`{"id":"unwrapped-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`), nil)
-
-				// No WriteStatusEvent/WriteJobResponse expectations: an
-				// unsigned envelope must be refused before touching the
-				// operation.
-			},
-			validateFunc: func(err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "job data is not a signed envelope")
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupPKI()
-			defer tt.cleanupPKI()
-			tt.setupMocks()
-
-			msg := tt.setupMsg(s.mockCtrl)
-			tt.validateFunc(agent.ExportHandleJobMessage(context.Background(), s.testAgent, msg))
 		})
 	}
 }

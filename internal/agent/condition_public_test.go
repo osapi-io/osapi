@@ -190,6 +190,8 @@ func (s *ConditionPublicTestSuite) TestTransitionTime() {
 }
 
 func (s *ConditionPublicTestSuite) TestEvaluateMemoryPressure() {
+	transitionPast := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
 	tests := []struct {
 		name         string
 		stats        *memory.Result
@@ -264,6 +266,64 @@ func (s *ConditionPublicTestSuite) TestEvaluateMemoryPressure() {
 				s.Equal(types.ConditionMemoryPressure, c.Type)
 				s.False(c.Status)
 				s.Empty(c.Reason)
+			},
+		},
+		{
+			name:      "when status flips from false to true transition time updates",
+			stats:     &memory.Result{Total: 100, Available: 10}, // 90% used
+			threshold: 80,
+			prev: []job.Condition{{
+				Type:               types.ConditionMemoryPressure,
+				Status:             false,
+				LastTransitionTime: transitionPast,
+			}},
+			validateFunc: func(c job.Condition) {
+				s.True(c.Status)
+				s.NotEqual(transitionPast, c.LastTransitionTime)
+				s.WithinDuration(time.Now(), c.LastTransitionTime, 2*time.Second)
+			},
+		},
+		{
+			name:      "when status stays true transition time is preserved",
+			stats:     &memory.Result{Total: 100, Available: 10}, // 90% used
+			threshold: 80,
+			prev: []job.Condition{{
+				Type:               types.ConditionMemoryPressure,
+				Status:             true,
+				LastTransitionTime: transitionPast,
+			}},
+			validateFunc: func(c job.Condition) {
+				s.True(c.Status)
+				s.Equal(transitionPast, c.LastTransitionTime)
+			},
+		},
+		{
+			name:      "when status flips from true to false transition time updates",
+			stats:     &memory.Result{Total: 100, Available: 80}, // 20% used
+			threshold: 80,
+			prev: []job.Condition{{
+				Type:               types.ConditionMemoryPressure,
+				Status:             true,
+				LastTransitionTime: transitionPast,
+			}},
+			validateFunc: func(c job.Condition) {
+				s.False(c.Status)
+				s.NotEqual(transitionPast, c.LastTransitionTime)
+				s.WithinDuration(time.Now(), c.LastTransitionTime, 2*time.Second)
+			},
+		},
+		{
+			name:      "when status stays false transition time is preserved",
+			stats:     &memory.Result{Total: 100, Available: 80}, // 20% used
+			threshold: 80,
+			prev: []job.Condition{{
+				Type:               types.ConditionMemoryPressure,
+				Status:             false,
+				LastTransitionTime: transitionPast,
+			}},
+			validateFunc: func(c job.Condition) {
+				s.False(c.Status)
+				s.Equal(transitionPast, c.LastTransitionTime)
 			},
 		},
 	}
@@ -494,123 +554,6 @@ func (s *ConditionPublicTestSuite) TestEvaluateDiskPressure() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			result := agent.ExportEvaluateDiskPressure(tt.disks, tt.threshold, tt.prev)
-			tt.validateFunc(result)
-		})
-	}
-}
-
-func (s *ConditionPublicTestSuite) TestLastTransitionTimeTracking() {
-	fixedPast := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-
-	tests := []struct {
-		name         string
-		evalFunc     func([]job.Condition) job.Condition
-		prev         []job.Condition
-		validateFunc func(job.Condition)
-	}{
-		{
-			name: "when status flips from false to true transition time updates",
-			evalFunc: func(prev []job.Condition) job.Condition {
-				return agent.ExportEvaluateMemoryPressure(
-					&memory.Result{
-						Total:     100,
-						Available: 10, // 90% used
-					},
-					80,
-					prev,
-				)
-			},
-			prev: []job.Condition{
-				{
-					Type:               types.ConditionMemoryPressure,
-					Status:             false,
-					LastTransitionTime: fixedPast,
-				},
-			},
-			validateFunc: func(c job.Condition) {
-				s.True(c.Status)
-				s.NotEqual(fixedPast, c.LastTransitionTime)
-				s.WithinDuration(time.Now(), c.LastTransitionTime, 2*time.Second)
-			},
-		},
-		{
-			name: "when status stays true transition time is preserved",
-			evalFunc: func(prev []job.Condition) job.Condition {
-				return agent.ExportEvaluateMemoryPressure(
-					&memory.Result{
-						Total:     100,
-						Available: 10, // 90% used
-					},
-					80,
-					prev,
-				)
-			},
-			prev: []job.Condition{
-				{
-					Type:               types.ConditionMemoryPressure,
-					Status:             true,
-					LastTransitionTime: fixedPast,
-				},
-			},
-			validateFunc: func(c job.Condition) {
-				s.True(c.Status)
-				s.Equal(fixedPast, c.LastTransitionTime)
-			},
-		},
-		{
-			name: "when status flips from true to false transition time updates",
-			evalFunc: func(prev []job.Condition) job.Condition {
-				return agent.ExportEvaluateMemoryPressure(
-					&memory.Result{
-						Total:     100,
-						Available: 80, // 20% used
-					},
-					80,
-					prev,
-				)
-			},
-			prev: []job.Condition{
-				{
-					Type:               types.ConditionMemoryPressure,
-					Status:             true,
-					LastTransitionTime: fixedPast,
-				},
-			},
-			validateFunc: func(c job.Condition) {
-				s.False(c.Status)
-				s.NotEqual(fixedPast, c.LastTransitionTime)
-				s.WithinDuration(time.Now(), c.LastTransitionTime, 2*time.Second)
-			},
-		},
-		{
-			name: "when status stays false transition time is preserved",
-			evalFunc: func(prev []job.Condition) job.Condition {
-				return agent.ExportEvaluateMemoryPressure(
-					&memory.Result{
-						Total:     100,
-						Available: 80, // 20% used
-					},
-					80,
-					prev,
-				)
-			},
-			prev: []job.Condition{
-				{
-					Type:               types.ConditionMemoryPressure,
-					Status:             false,
-					LastTransitionTime: fixedPast,
-				},
-			},
-			validateFunc: func(c job.Condition) {
-				s.False(c.Status)
-				s.Equal(fixedPast, c.LastTransitionTime)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			result := tt.evalFunc(tt.prev)
 			tt.validateFunc(result)
 		})
 	}

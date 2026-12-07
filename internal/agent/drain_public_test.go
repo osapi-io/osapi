@@ -56,7 +56,9 @@ type DrainPublicTestSuite struct {
 	cordoned chan struct{}
 }
 
-func (s *DrainPublicTestSuite) SetupTest() {
+// SetupSubTest gives each row its own mocks and agent, so that the
+// expectations of one row do not answer the calls of another.
+func (s *DrainPublicTestSuite) SetupSubTest() {
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockJobClient = mocks.NewMockJobClient(s.mockCtrl)
 	s.mockKV = agentMocks.NewMockNATSClient(s.mockCtrl)
@@ -86,10 +88,6 @@ func (s *DrainPublicTestSuite) SetupTest() {
 	ctx, cancel := context.WithCancel(context.Background())
 	consumerCtx, consumerCancel := context.WithCancel(ctx)
 	agent.SetAgentLifecycle(ctx, consumerCtx, s.testAgent, cancel, consumerCancel)
-}
-
-func (s *DrainPublicTestSuite) TearDownTest() {
-	s.mockCtrl.Finish()
 }
 
 func (s *DrainPublicTestSuite) TestCheckDrainFlag() {
@@ -147,139 +145,35 @@ func (s *DrainPublicTestSuite) TestCheckDrainFlag() {
 	}
 }
 
-// TestDrainAtStartupThenUndrainThenDrain replays the hang of #876. An
-// agent starts with its drain flag set: the heartbeat finds it before
-// startup starts the consumers. Startup must then start none, so that the
-// undrain starts the only set and the next drain stops it. Before the fix,
-// startup started a set while cordoned, the undrain started a second one
-// over it, and the drain waited for the first set forever.
-func (s *DrainPublicTestSuite) TestDrainAtStartupThenUndrainThenDrain() {
+// noLifecycle gives the agent a lifecycle with no consumers, as before
+// startup starts them, and a context that ends with the row.
+func (s *DrainPublicTestSuite) noLifecycle() {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	// No consumers yet: startup has not started them.
+	s.T().Cleanup(cancel)
 	agent.SetAgentLifecycle(ctx, nil, s.testAgent, cancel, nil)
-	agent.SetAgentState(s.testAgent, types.AgentReady)
+}
 
-	var started atomic.Int32
+// consumers expects the consumers of a set, and the timeline events of the
+// agent. Each consumer adds one to started and runs consume.
+func (s *DrainPublicTestSuite) consumers(
+	started *atomic.Int32,
+	consume func(ctx context.Context) error,
+) {
 	s.mockJobClient.EXPECT().
 		CreateOrUpdateConsumer(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil).
 		AnyTimes()
-	// A consumer runs until its context is cancelled, as nats-client's does.
 	s.mockJobClient.EXPECT().
 		ConsumeJobs(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, _, _ string, _ any, _ any) error {
 			started.Add(1)
-			<-ctx.Done()
-			return ctx.Err()
+			return consume(ctx)
 		}).
 		AnyTimes()
 	s.mockJobClient.EXPECT().
 		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil).
 		AnyTimes()
-
-	// The heartbeat finds the drain flag first.
-	s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "test-machine-id").Return(true, nil)
-	agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
-	s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
-		time.Second, 10*time.Millisecond)
-
-	// Startup then starts no consumers, because the agent is cordoned.
-	agent.ExportStartConsumers(s.testAgent)
-	s.Never(func() bool { return started.Load() > 0 }, 200*time.Millisecond, 20*time.Millisecond,
-		"a cordoned agent takes no jobs")
-
-	// The undrain starts the one set.
-	s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "test-machine-id").Return(false, nil)
-	agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
-	s.Equal(types.AgentReady, s.testAgent.State())
-	s.Eventually(func() bool { return started.Load() > 0 }, time.Second, 10*time.Millisecond)
-
-	// A set starts each consumer on its own goroutine: wait until all of
-	// them have started, so the count is the whole set.
-	n := settled(&started)
-
-	// A second start while it runs adds no second set.
-	agent.ExportStartConsumers(s.testAgent)
-	s.Never(func() bool { return started.Load() > n }, 200*time.Millisecond, 20*time.Millisecond)
-
-	// The next drain stops it, and returns.
-	s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "test-machine-id").Return(true, nil)
-	done := make(chan struct{})
-	go func() {
-		agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		s.FailNow("the drain did not return: a consumer set was left running")
-	}
-	s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
-		3*time.Second, 10*time.Millisecond, "a consumer set was left running")
-}
-
-// TestDrainWithAStuckConsumer checks that a consumer that does not stop
-// never holds the heartbeat: the drain returns at once in Draining, the
-// agent reports DrainStuck once the limit passes, and it reaches Cordoned
-// and clears the condition when the consumer stops at last.
-func (s *DrainPublicTestSuite) TestDrainWithAStuckConsumer() {
-	defer agent.SetDrainStuckAfter(100 * time.Millisecond)()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	agent.SetAgentLifecycle(ctx, nil, s.testAgent, cancel, nil)
-	agent.SetAgentState(s.testAgent, types.AgentReady)
-
-	release := make(chan struct{})
-	var started atomic.Int32
-	s.mockJobClient.EXPECT().
-		CreateOrUpdateConsumer(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil).
-		AnyTimes()
-	// A consumer that ignores its cancel until released.
-	s.mockJobClient.EXPECT().
-		ConsumeJobs(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(context.Context, string, string, any, any) error {
-			started.Add(1)
-			<-release
-			return nil
-		}).
-		AnyTimes()
-	s.mockJobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil).
-		AnyTimes()
-
-	agent.ExportStartConsumers(s.testAgent)
-	s.Eventually(func() bool { return started.Load() > 0 }, time.Second, 10*time.Millisecond)
-	settled(&started)
-
-	s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "test-machine-id").Return(true, nil)
-	done := make(chan struct{})
-	go func() {
-		agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		s.FailNow("the drain held the heartbeat while a consumer would not stop")
-	}
-	s.Equal(types.AgentDraining, s.testAgent.State())
-	s.False(agent.ExportDrainCondition(s.testAgent).Status)
-
-	s.Eventually(func() bool { return agent.ExportDrainCondition(s.testAgent).Status },
-		2*time.Second, 20*time.Millisecond, "the agent reports DrainStuck")
-	c := agent.ExportDrainCondition(s.testAgent)
-	s.Equal(types.ConditionDrainStuck, c.Type)
-	s.NotEmpty(c.Reason)
-	s.Equal(types.AgentDraining, s.testAgent.State())
-
-	close(release)
-	s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
-		2*time.Second, 10*time.Millisecond)
-	s.False(agent.ExportDrainCondition(s.testAgent).Status, "the condition clears")
 }
 
 func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
@@ -411,18 +305,136 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.Equal(types.AgentReady, got)
 			},
 		},
+		{
+			// The hang of #876: an agent starts with its drain flag set,
+			// and the heartbeat finds it before startup starts the
+			// consumers. Startup must then start none, so that the undrain
+			// starts the only set and the next drain stops it. Before the
+			// fix, startup started a set while cordoned, the undrain
+			// started a second one over it, and the drain waited for the
+			// first set forever.
+			name:         "when a drain follows a drain at startup and an undrain, it stops the one set",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.noLifecycle()
+				var started atomic.Int32
+				// A consumer runs until its context is cancelled, as
+				// nats-client's does.
+				s.consumers(&started, func(ctx context.Context) error {
+					<-ctx.Done()
+					return ctx.Err()
+				})
+				ctx := context.Background()
+
+				// The heartbeat finds the drain flag first.
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return(true, nil)
+				agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
+				s.Require().
+					Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
+						time.Second, 10*time.Millisecond)
+
+				// Startup then starts no consumers, because the agent is
+				// cordoned.
+				agent.ExportStartConsumers(s.testAgent)
+				s.Require().Never(func() bool { return started.Load() > 0 },
+					200*time.Millisecond, 20*time.Millisecond)
+
+				// The undrain starts the one set.
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return(false, nil)
+				agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
+				s.Require().Equal(types.AgentReady, s.testAgent.State())
+				s.Require().Eventually(func() bool { return started.Load() > 0 },
+					time.Second, 10*time.Millisecond)
+
+				// A set starts each consumer on its own goroutine: wait until
+				// all of them have started, so the count is the whole set. A
+				// second start while it runs adds no second set.
+				n := settled(&started)
+				agent.ExportStartConsumers(s.testAgent)
+				s.Require().Never(func() bool { return started.Load() > n },
+					200*time.Millisecond, 20*time.Millisecond)
+
+				// The next drain is the call of the row.
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return(true, nil)
+			},
+			validateFunc: func(types.AgentState) {
+				s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
+					3*time.Second, 10*time.Millisecond)
+			},
+		},
+		{
+			// A consumer that does not stop never holds the heartbeat: the
+			// drain returns at once in Draining, the agent reports
+			// DrainStuck once the limit passes, and it reaches Cordoned and
+			// clears the condition when the consumer stops at last.
+			name:         "when a consumer does not stop, the drain returns and reports DrainStuck",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.T().Cleanup(agent.SetDrainStuckAfter(100 * time.Millisecond))
+				s.noLifecycle()
+				release := make(chan struct{})
+				s.release = func() { close(release) }
+				var started atomic.Int32
+				// A consumer that ignores its cancel until released.
+				s.consumers(&started, func(context.Context) error {
+					<-release
+					return nil
+				})
+				agent.ExportStartConsumers(s.testAgent)
+				s.Require().Eventually(func() bool { return started.Load() > 0 },
+					time.Second, 10*time.Millisecond)
+				settled(&started)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return(true, nil)
+			},
+			validateFunc: func(got types.AgentState) {
+				s.Equal(types.AgentDraining, got)
+				s.False(agent.ExportDrainCondition(s.testAgent).Status)
+
+				s.Require().
+					Eventually(func() bool { return agent.ExportDrainCondition(s.testAgent).Status },
+						2*time.Second, 20*time.Millisecond)
+				c := agent.ExportDrainCondition(s.testAgent)
+				s.Equal(types.ConditionDrainStuck, c.Type)
+				s.NotEmpty(c.Reason)
+				s.Equal(types.AgentDraining, s.testAgent.State())
+
+				s.release()
+				s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
+					2*time.Second, 10*time.Millisecond)
+				s.False(agent.ExportDrainCondition(s.testAgent).Status)
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetAgentState(s.testAgent, tt.initialState)
 			tt.setupMock()
-			agent.ExportHandleDrainDetection(
-				context.Background(),
-				s.testAgent,
-				"test-machine-id",
-				"test-agent",
-			)
+			// The heartbeat calls it: a call that does not return holds
+			// the heartbeat.
+			done := make(chan struct{})
+			go func() {
+				agent.ExportHandleDrainDetection(
+					context.Background(),
+					s.testAgent,
+					"test-machine-id",
+					"test-agent",
+				)
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(3 * time.Second):
+				s.FailNow("the drain did not return")
+			}
 			tt.validateFunc(agent.GetAgentState(s.testAgent))
 		})
 	}
