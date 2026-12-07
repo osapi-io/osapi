@@ -54,6 +54,14 @@ var (
 	SelfSignedWrite    = writeAtomic
 )
 
+// generateKey, createCertificate and marshalPKCS8 make a self-signed
+// certificate and its key, for a test to replace.
+var (
+	generateKey       = ecdsa.GenerateKey
+	createCertificate = x509.CreateCertificate
+	marshalPKCS8      = x509.MarshalPKCS8PrivateKey
+)
+
 // writeAtomic writes data to name through a temporary file and a rename.
 func writeAtomic(
 	name string,
@@ -174,10 +182,11 @@ func writeSelfSigned(
 	mode os.FileMode,
 	urls []string,
 ) error {
-	// With crypto/rand, a P-256 key, a self-signed template and PKCS #8 of
-	// an ECDSA key do not fail. A host with no name has the loopback names
-	// only.
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := generateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return fmt.Errorf("make the key of %s: %w", certFile, err)
+	}
+	// A host with no name has the loopback names only.
 	host, _ := SelfSignedHostname()
 	tmpl := x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
@@ -207,8 +216,14 @@ func writeSelfSigned(
 			tmpl.DNSNames = append(tmpl.DNSNames, n)
 		}
 	}
-	der, _ := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
-	keyDER, _ := x509.MarshalPKCS8PrivateKey(key)
+	der, err := createCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
+	if err != nil {
+		return fmt.Errorf("make %s: %w", certFile, err)
+	}
+	keyDER, err := marshalPKCS8(key)
+	if err != nil {
+		return fmt.Errorf("encode the key of %s: %w", certFile, err)
+	}
 	if err := os.MkdirAll(filepath.Dir(certFile), 0o700); err != nil {
 		return fmt.Errorf("make the key directory: %w", err)
 	}
