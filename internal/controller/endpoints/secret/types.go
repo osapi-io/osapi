@@ -95,7 +95,7 @@ type VaultInfo struct {
 	Name    string   `json:"name"    doc:"The name of the vault, as a reference gives it."             example:"default"`
 	Type    string   `json:"type"    doc:"The type of the vault, such as nats."                        example:"nats"`
 	Targets []string `json:"targets" doc:"The targets that its secrets can go to. Empty is each host."                   empty:"each host"`
-	Answers bool     `json:"answers" doc:"Whether the vault answered a list of its keys."              example:"true"`
+	Answers bool     `json:"answers" doc:"Whether the vault answered a read of the metadata of a key." example:"true"`
 }
 
 // VaultListResponse is each vault of the controller.

@@ -139,8 +139,10 @@ func (s *MethodsPublicTestSuite) TestVaultList() {
 					Return(vault.Spec{Name: "prod", Type: "nats", Targets: []string{"group:prod"}}, true)
 				s.vaults.EXPECT().Get("default").Return(s.vault, true)
 				s.vaults.EXPECT().Get("prod").Return(other, true)
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, nil)
-				other.EXPECT().List(gomock.Any()).Return(nil, errBoom)
+				s.vault.EXPECT().
+					Meta(gomock.Any(), "osapi-probe").
+					Return(vault.Meta{}, vault.ErrNotFound)
+				other.EXPECT().Meta(gomock.Any(), "osapi-probe").Return(vault.Meta{}, errBoom)
 			},
 			want: []secret.VaultInfo{
 				{Name: "default", Type: "nats", Targets: []string{}, Answers: true},
@@ -228,18 +230,17 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		wantMsg string
 	}{
 		{
-			name: "when the key is there, the answer is its metadata, from the list",
+			name: "when the key is there, the answer is its metadata, from one read",
 			key:  "registry-token",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).
-					Return([]vault.Meta{{Key: "db-password"}, meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(meta, nil)
 			},
 		},
 		{
 			name: "when the key is not there, it is ErrNoKey",
 			key:  "nope",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return([]vault.Meta{meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "nope").Return(vault.Meta{}, vault.ErrNotFound)
 			},
 			wantErr: secret.ErrNoKey,
 			wantMsg: "vault default has no key nope",
@@ -248,9 +249,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			name: "when the vault fails, it is a failure of the controller",
 			key:  "registry-token",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, errBoom)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(vault.Meta{}, errBoom)
 			},
-			wantMsg: "failed to list the keys of the vault",
+			wantMsg: "failed to read the key",
 		},
 	}
 	for _, tc := range tests {
@@ -288,7 +289,9 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		{
 			name: "when the key is new, the vault writes version 1, with the subject as who",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, nil)
+				s.vault.EXPECT().
+					Meta(gomock.Any(), "registry-token").
+					Return(vault.Meta{}, vault.ErrNotFound)
 				s.vault.EXPECT().Put(gomock.Any(), "registry-token", []byte("s3cret")).
 					DoAndReturn(func(ctx context.Context, key string, _ []byte) (vault.Meta, error) {
 						return vault.Meta{
@@ -313,7 +316,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		{
 			name: "when the key exists with the same value, it is ErrExists, and no value is read or written",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return([]vault.Meta{meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(meta, nil)
 			},
 			validateFunc: func(_ secret.Info, err error) {
 				s.ErrorIs(err, secret.ErrExists)
@@ -324,7 +327,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		{
 			name: "when the key exists with a different value, it is ErrExists, and no value is read or written",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return([]vault.Meta{meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(meta, nil)
 			},
 			validateFunc: func(_ secret.Info, err error) {
 				s.ErrorIs(err, secret.ErrExists)
@@ -332,19 +335,21 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "when the vault cannot list its keys, it is a failure of the controller",
+			name: "when the vault cannot read the key, it is a failure of the controller",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, errBoom)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(vault.Meta{}, errBoom)
 			},
 			validateFunc: func(_ secret.Info, err error) {
-				s.ErrorContains(err, "failed to list the keys of the vault")
+				s.ErrorContains(err, "failed to read the key")
 				s.NotContains(err.Error(), "s3cret")
 			},
 		},
 		{
 			name: "when the vault cannot write, it is a failure of the controller",
 			setup: func() {
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, nil)
+				s.vault.EXPECT().
+					Meta(gomock.Any(), "registry-token").
+					Return(vault.Meta{}, vault.ErrNotFound)
 				s.vault.EXPECT().Put(gomock.Any(), "registry-token", gomock.Any()).
 					Return(vault.Meta{}, errBoom)
 			},
@@ -569,7 +574,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("secret:read"),
 			setup: func() {
 				s.hasDefault()
-				s.vault.EXPECT().List(gomock.Any()).Return([]vault.Meta{meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(meta, nil)
 			},
 			wantCode: http.StatusOK,
 			wantBody: `"version":3`,
@@ -581,7 +586,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("secret:read"),
 			setup: func() {
 				s.hasDefault()
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "nope").Return(vault.Meta{}, vault.ErrNotFound)
 			},
 			wantCode: http.StatusNotFound,
 		},
@@ -636,7 +641,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("secret:write"),
 			setup: func() {
 				s.hasDefault()
-				s.vault.EXPECT().List(gomock.Any()).Return(nil, nil)
+				s.vault.EXPECT().
+					Meta(gomock.Any(), "registry-token").
+					Return(vault.Meta{}, vault.ErrNotFound)
 				s.vault.EXPECT().Put(gomock.Any(), "registry-token", []byte("s3cret")).
 					Return(vault.Meta{Key: "registry-token", Version: 1, Changed: changed, By: "test"}, nil)
 			},
@@ -652,7 +659,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("secret:write"),
 			setup: func() {
 				s.hasDefault()
-				s.vault.EXPECT().List(gomock.Any()).Return([]vault.Meta{meta}, nil)
+				s.vault.EXPECT().Meta(gomock.Any(), "registry-token").Return(meta, nil)
 			},
 			wantCode: http.StatusConflict,
 			notBody:  "s3cret",
