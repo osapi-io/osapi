@@ -58,7 +58,11 @@ func TLSSections(
 	all := certsOf(d, agents)
 	var sections []TLS
 	if d.Processes != nil {
-		for _, p := range d.Processes(ctx) {
+		processes, err := d.Processes(ctx)
+		if err != nil {
+			return TLSList{}, fmt.Errorf("list the controllers and the NATS servers: %w", err)
+		}
+		for _, p := range processes {
 			sections = append(sections, section(p.Component, p.Hostname, p.Crypto, all))
 		}
 	}

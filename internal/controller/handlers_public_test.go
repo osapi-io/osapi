@@ -23,7 +23,9 @@ package controller_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -32,10 +34,11 @@ import (
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
-	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/job"
+	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -67,31 +70,70 @@ func (s *HandlersPublicTestSuite) TestSecretDeps() {
 }
 
 func (s *HandlersPublicTestSuite) TestPKIDeps() {
-	var cfg config.Config
-	cfg.Controller.PKI.KeyDir = s.T().TempDir()
-	cfg.NATS.Server.KeyDir = s.T().TempDir()
 	report := &cryptoreport.Report{Mode: types.FIPSOff}
-	d := controller.ExportPKIDeps(cfg, func(context.Context) healthEndpoint.StatusResponse {
-		return healthEndpoint.StatusResponse{Registry: []healthEndpoint.ComponentEntry{
-			{Type: "controller", Hostname: "hub", Crypto: report},
-			{Type: "nats", Hostname: "hub"},
-			{Type: "agent", Hostname: "web-01"},
-		}}
-	})
-	s.Equal([]pkiEndpoint.Process{
-		{Component: pkiEndpoint.ComponentController, Hostname: "hub", Crypto: report},
-		{Component: pkiEndpoint.ComponentNATS, Hostname: "hub"},
-	}, d.Processes(context.Background()))
-
-	s.NotEmpty(d.Hostname)
-	got := d.Local()
-	names := make([]string, 0, len(got))
-	for _, c := range got {
-		names = append(names, c.Name)
-		s.Equal("not made", c.State, "a key directory with no certificate in it")
+	tests := []struct {
+		name         string
+		hostErr      error
+		regs         []job.ComponentRegistration
+		listErr      error
+		validateFunc func(pkiEndpoint.Deps, []pkiEndpoint.Process, error)
+	}{
+		{
+			name: "the controllers and the NATS servers of the registry, and this host's certificates",
+			regs: []job.ComponentRegistration{
+				{Type: "controller", Hostname: "hub", Crypto: report},
+				{Type: "nats", Hostname: "hub"},
+				{Type: "agent", Hostname: "web-01"},
+				{Type: "other", Hostname: "web-02"},
+			},
+			validateFunc: func(d pkiEndpoint.Deps, got []pkiEndpoint.Process, err error) {
+				s.Require().NoError(err)
+				s.Equal([]pkiEndpoint.Process{
+					{Component: pkiEndpoint.ComponentController, Hostname: "hub", Crypto: report},
+					{Component: pkiEndpoint.ComponentNATS, Hostname: "hub"},
+				}, got)
+				s.Equal("hub", d.Hostname)
+				certs := d.Local()
+				names := make([]string, 0, len(certs))
+				for _, c := range certs {
+					names = append(names, c.Name)
+					s.Equal("not made", c.State)
+				}
+				s.Equal([]string{"api", "controller-metrics", "nats", "nats-metrics"}, names)
+			},
+		},
+		{
+			name:    "a registry that cannot be read is the error",
+			listErr: errors.New("kv down"),
+			validateFunc: func(_ pkiEndpoint.Deps, _ []pkiEndpoint.Process, err error) {
+				s.ErrorContains(err, "kv down")
+			},
+		},
+		{
+			name:    "a host with no name is unknown, as its heartbeat names it",
+			hostErr: errors.New("no name"),
+			validateFunc: func(d pkiEndpoint.Deps, _ []pkiEndpoint.Process, err error) {
+				s.Require().NoError(err)
+				s.Equal("unknown", d.Hostname)
+			},
+		},
 	}
-	s.Equal([]string{"api", "controller-metrics", "nats", "nats-metrics"}, names,
-		"the controller's certificates and the NATS server's, not the agent's")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			controller.SetHostnameFn(func() (string, error) { return "hub", tc.hostErr })
+			defer controller.SetHostnameFn(os.Hostname)
+			var cfg config.Config
+			cfg.Controller.PKI.KeyDir = s.T().TempDir()
+			cfg.NATS.Server.KeyDir = s.T().TempDir()
+			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
+			jobs.EXPECT().ListComponents(gomock.Any()).Return(tc.regs, tc.listErr)
+
+			d := controller.ExportPKIDeps(cfg, jobs)
+			got, err := d.Processes(context.Background())
+
+			tc.validateFunc(d, got, err)
+		})
+	}
 }
 
 func (s *HandlersPublicTestSuite) TestTraceReader() {
