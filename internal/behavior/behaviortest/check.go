@@ -96,6 +96,9 @@ func Check(
 				for _, p := range checkProbes(b, m, pp.Name, ex) {
 					problems = append(problems, where+": "+p)
 				}
+				if p := checkNoStores(b, m, pp.Name, ex); p != "" {
+					problems = append(problems, where+": "+p)
+				}
 			}
 			if len(m.Examples) > 0 && examples == 0 {
 				problems = append(problems, fmt.Sprintf(
@@ -358,6 +361,41 @@ func panicOf(
 	var p panicked
 	if errors.As(err, &p) {
 		return p.Error()
+	}
+
+	return ""
+}
+
+// checkNoStores builds the provider on a host with no file-state store and
+// no object store, as an agent with no KV or object store has, and runs ex.
+// The builder may decline the host, and the method may fail, but neither
+// may panic.
+func checkNoStores(
+	b *behavior.Behavior,
+	m *behavior.Method,
+	platform behavior.PlatformName,
+	ex behavior.Example,
+) (problem string) {
+	defer func() {
+		if r := recover(); r != nil {
+			problem = behavior.TestFailure(
+				behavior.TestErrors,
+				fmt.Sprintf("the builder panicked on a host with no stores: %v", r),
+			)
+		}
+	}()
+	h := newHost(b, platform)
+	h.FileState = nil
+	h.Objects = nil
+	p, err := host.Build(b, h.Host)
+	if err != nil || p == nil {
+		return ""
+	}
+	if msg := survives(m, p, ex.Input); msg != "" {
+		return behavior.TestFailure(
+			behavior.TestErrors,
+			"it panicked on a host with no stores: "+msg,
+		)
 	}
 
 	return ""

@@ -251,8 +251,8 @@ var TestChecks = guide.Checks{
 	},
 	{
 		Rule:     TestErrors,
-		Requires: "The provider does not panic when a file, command or store call fails.",
-		Fix:      "Check each error, and return it. Do not use the zero value of a call that failed.",
+		Requires: "The provider does not panic when a file, command or store call fails, or when the host has no store.",
+		Fix:      "Check each error, and return it. Do not use the zero value of a call that failed. A builder that needs a store returns behavior.ErrUnsupported on a host with no store.",
 	},
 	{
 		Rule:     TestState,
