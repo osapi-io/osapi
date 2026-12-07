@@ -83,6 +83,25 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		ID: "GetCatalog", Permission: types.PermCatalogRead,
 	})
 
+	// An input that holds a whole file takes it in a text area, which keeps
+	// its line breaks.
+	kinds := map[string]types.FieldKind{}
+	for _, b := range got.Behaviors {
+		for _, m := range b.Methods {
+			for _, f := range m.Fields {
+				kinds[b.Name+" "+m.Name+" "+f.Name] = f.Kind
+			}
+		}
+	}
+	for _, field := range []string{
+		"file update content",
+		"netplan update content",
+		"service create content",
+		"service update content",
+	} {
+		s.Equal(types.FieldText, kinds[field])
+	}
+
 	s.Equal(cli.StatusTones, got.StatusTones)
 	s.Equal(cli.CountTones, got.CountTones)
 	s.Require().Len(got.HostFamilies, len(behavior.HostFamilies))
