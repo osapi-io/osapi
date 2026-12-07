@@ -114,7 +114,11 @@ var Behavior = behavior.Register(behavior.Define(
 			"something is refused. With recursive, it removes each entry first, by its own "+
 			"path: a link in the directory is removed, not the file that it names. A path "+
 			"with no directory reports changed: false. A directory of the system, such as "+
-			"/etc or /var/lib, is refused.").
+			"/etc or /var/lib, is refused. Each directory under /bin, /boot, /dev, /lib, "+
+			"/lib32, /lib64, /proc, /sbin, /sys, /usr, /var/lib/apt, /var/lib/dpkg, "+
+			"/var/lib/rpm and /var/lib/systemd is refused too, such as /usr/lib. With "+
+			"recursive, a tree that has a different mount in it, such as a bind mount, is "+
+			"refused before anything is removed.").
 		Example("Remove an empty directory", DeleteInput{Path: dir},
 			Result{Path: dir, Changed: true},
 			passwd, group,
@@ -134,5 +138,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Path: dir}, Entry{Path: dir, Exists: true}, "exists"),
 		).
 		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "startswith").
-		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "of the system"),
+		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "of the system").
+		Fails("A directory under a tree of the system", DeleteInput{Path: "/usr/lib"},
+			"of the system"),
 ))
