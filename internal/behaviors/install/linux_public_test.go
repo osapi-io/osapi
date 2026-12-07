@@ -107,16 +107,16 @@ type (
 	}
 )
 
-type InstallPublicTestSuite struct {
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestInstallPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(InstallPublicTestSuite))
+func TestLinuxPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(LinuxPublicTestSuite))
 }
 
 // provider is the install provider on h, and the calls that it makes.
-func (s *InstallPublicTestSuite) provider(
+func (s *LinuxPublicTestSuite) provider(
 	h host,
 ) (install.Provider, *calls) {
 	ctrl := gomock.NewController(s.T())
@@ -267,7 +267,7 @@ func dirOf(
 }
 
 // has is whether got has each of want.
-func (s *InstallPublicTestSuite) has(
+func (s *LinuxPublicTestSuite) has(
 	got *calls,
 	want ...string,
 ) {
@@ -282,13 +282,13 @@ const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 // natsReady are the files that NATS makes at its first start.
 var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds"}
 
-func (s *InstallPublicTestSuite) SetupTest() {
+func (s *LinuxPublicTestSuite) SetupTest() {
 	s.T().Cleanup(install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
 		return []byte("cred"), nil
 	}))
 }
 
-func (s *InstallPublicTestSuite) TestInstall() {
+func (s *LinuxPublicTestSuite) TestInstall() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
 	agent := []install.Component{install.Agent}
 	withConfig := map[string]string{install.AgentConfig: "agent: {}\n"}
@@ -631,7 +631,7 @@ func (s *InstallPublicTestSuite) TestInstall() {
 	}
 }
 
-func (s *InstallPublicTestSuite) TestGet() {
+func (s *LinuxPublicTestSuite) TestGet() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
 	tests := []getRow{
 		{
@@ -721,7 +721,7 @@ func (s *InstallPublicTestSuite) TestGet() {
 	}
 }
 
-func (s *InstallPublicTestSuite) TestDelete() {
+func (s *LinuxPublicTestSuite) TestDelete() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
 	tests := []deleteRow{
 		{
@@ -805,7 +805,7 @@ func (s *InstallPublicTestSuite) TestDelete() {
 	}
 }
 
-func (s *InstallPublicTestSuite) TestWait() {
+func (s *LinuxPublicTestSuite) TestWait() {
 	tests := []struct {
 		name    string
 		waitFor time.Duration
@@ -834,7 +834,7 @@ func (s *InstallPublicTestSuite) TestWait() {
 	}
 }
 
-func (s *InstallPublicTestSuite) TestComponentValid() {
+func (s *LinuxPublicTestSuite) TestComponentValid() {
 	s.True(install.NATS.Valid())
 	s.False(install.Component("web").Valid())
 }

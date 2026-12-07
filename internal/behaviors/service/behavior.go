@@ -103,7 +103,10 @@ var actionReadBack = map[string]behavior.HostOption{
 }
 
 // unitPaths are the unit files that osapi writes.
-var unitPaths = []string{"/etc/systemd/system/osapi-*.service", "/etc/systemd/system/osapi-*.socket"}
+var unitPaths = []string{
+	"/etc/systemd/system/osapi-*.service",
+	"/etc/systemd/system/osapi-*.socket",
+}
 
 // serviceClass is the name of a service as validation's service_name takes
 // it, in a unit name of at most 255 characters.
@@ -114,7 +117,11 @@ var long = strings.Repeat("a", 241)
 
 // unitArg is the unit of a service that osapi deployed, as systemctl
 // names it.
-var unitArg = behavior.Arg(behavior.Lit(prefix), serviceClass, behavior.OneOf(".service", ".socket"))
+var unitArg = behavior.Arg(
+	behavior.Lit(prefix),
+	serviceClass,
+	behavior.OneOf(".service", ".socket"),
+)
 
 // Behavior is the systemd services of the host. gohai reads every service.
 // osapi writes and acts on the services it deploys only: each has a unit file
@@ -157,7 +164,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(files, sshFile+appOff),
 		).
 		Example("A host with two services", ListInput{},
-			[]Entry{ssh, {Name: "osapi-app", Kind: "service", State: "dead", Description: "Example app"}},
+			[]Entry{
+				ssh,
+				{Name: "osapi-app", Kind: "service", State: "dead", Description: "Example app"},
+			},
 			booted,
 			behavior.Prints(units, sshUnit+appDead),
 			behavior.Prints(files, sshFile+appOff),
