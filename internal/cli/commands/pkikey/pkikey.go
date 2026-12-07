@@ -42,7 +42,10 @@ var Group = command.Register(command.Define(
 			"of the JetStream store in nats.server.jetstream.key_file, and the key of each\n"+
 			"vault of type nats. A public key shows its fingerprint, and a secret key\n"+
 			"shows its ID: never the key. A component that has not started on this host\n"+
-			"made no key: its state is not made.").
+			"made no key: its state is not made. A file that you cannot read is in the\n"+
+			"list with the state no access. The agent's fingerprint and its public\n"+
+			"encryption key come from agent.pub and agent.epub, so a person in the group\n"+
+			"of the key directory sees them without the private keys.").
 		Example("").
 		Prints(sampleList).
 		Handle(List),

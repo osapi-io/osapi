@@ -56,7 +56,8 @@ func (s *EncryptionPublicTestSuite) TearDownSubTest() {
 	pki.ResetEncryptionKeyFns()
 }
 
-// failOn makes a failfs over base that fails fn on a path with suffix, or,
+// failOn makes a failfs over base that fails fn on a path, or the new path
+// of a rename, with suffix, or,
 // with no suffix, fails fn when it creates a file.
 func failOn(
 	base avfs.VFS,
@@ -74,7 +75,8 @@ func failOn(
 			return nil
 		case suffix == "" && fp.Flag&os.O_CREATE != 0:
 			return errors.New("disk full")
-		case suffix != "" && strings.HasSuffix(fp.Path, suffix):
+		case suffix != "" &&
+			(strings.HasSuffix(fp.Path, suffix) || strings.HasSuffix(fp.NewPath, suffix)):
 			return errors.New("permission denied")
 		}
 
@@ -129,7 +131,47 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 				s.Contains(string(data), "BEGIN PRIVATE KEY")
 				_, err = fs.Stat("/keys/agent.xkey")
 				s.ErrorIs(err, os.ErrNotExist, "the X25519 key is gone")
+				epub, err := fs.ReadFile("/keys/agent.epub")
+				s.Require().NoError(err)
+				s.Equal(m.EncryptionPublicKey()+"\n", string(epub))
+				info, err := fs.Stat("/keys/agent.epub")
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
 			},
+		},
+		{
+			name: "when the key exists with no public file it writes the public file",
+			fs: func() avfs.VFS {
+				base := s.withSigningKey()
+				s.Require().NoError(pki.New(base, "/keys", "agent", pki.WithEncryptionKey()).
+					LoadOrGenerate())
+				s.Require().NoError(base.Remove("/keys/agent.epub"))
+
+				return base
+			},
+			validateFunc: func(m *pki.Manager, fs avfs.VFS) {
+				epub, err := fs.ReadFile("/keys/agent.epub")
+				s.Require().NoError(err)
+				got, err := pki.ParseEncryptionPublicKeyFile(epub)
+				s.Require().NoError(err)
+				s.Equal(m.EncryptionPublicKey(), got)
+			},
+		},
+		{
+			name:         "when the public key cannot be written",
+			fs:           func() avfs.VFS { return failOn(s.withSigningKey(), avfs.FnRename, ".epub") },
+			wantContains: "write the public encryption key /keys/agent.epub",
+		},
+		{
+			name: "when the key exists and the public key cannot be written",
+			fs: func() avfs.VFS {
+				base := s.withSigningKey()
+				s.Require().NoError(pki.New(base, "/keys", "agent", pki.WithEncryptionKey()).
+					LoadOrGenerate())
+
+				return failOn(base, avfs.FnRename, ".epub")
+			},
+			wantContains: "write the public encryption key /keys/agent.epub",
 		},
 		{
 			name: "when the key exists it loads the same key",
@@ -262,6 +304,37 @@ func (s *EncryptionPublicTestSuite) TestFingerprintOfKeys() {
 	s.Empty(pki.FingerprintOfKeys(nil, encPub), "no signing key")
 	s.Empty(pki.FingerprintOfKeys(sig, ""), "no encryption key")
 	s.Empty(pki.FingerprintOfKeys(sig, "junk!"), "an encryption key that is not one")
+}
+
+func (s *EncryptionPublicTestSuite) TestParseEncryptionPublicKeyFile() {
+	m := pki.New(s.withSigningKey(), "/keys", "agent", pki.WithEncryptionKey())
+	s.Require().NoError(m.LoadOrGenerate())
+	tests := []struct {
+		name         string
+		data         string
+		validateFunc func(string, error)
+	}{
+		{
+			name: "the key of the file, without its newline",
+			data: m.EncryptionPublicKey() + "\n",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(m.EncryptionPublicKey(), got)
+			},
+		},
+		{
+			name: "a file that is not a key is an error",
+			data: "junk",
+			validateFunc: func(_ string, err error) {
+				s.ErrorContains(err, "encryption key")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(pki.ParseEncryptionPublicKeyFile([]byte(tt.data)))
+		})
+	}
 }
 
 func (s *EncryptionPublicTestSuite) TestValidEncryptionKey() {

@@ -61,6 +61,23 @@ func failing(
 	return vfs
 }
 
+// failingTo is fs, failing each rename to a path that ends with suffix.
+func failingTo(
+	fs avfs.VFS,
+	suffix string,
+) avfs.VFS {
+	vfs := failfs.New(fs)
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
+		if f == avfs.FnRename && strings.HasSuffix(fp.NewPath, suffix) {
+			return errors.New("permission denied")
+		}
+
+		return nil
+	})
+
+	return vfs
+}
+
 // made is a file system with the agent's keys, and the manager that made
 // them.
 func made(
@@ -275,14 +292,28 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 func (s *KeyRotatePublicTestSuite) TestPromote() {
 	tests := []struct {
 		name    string
+		fn      avfs.FnVFS
 		fail    string
+		failTo  string
 		wantErr string
 	}{
 		{name: "moves the new keys in place of the old ones"},
 		{
 			name:    "a key cannot be moved",
+			fn:      avfs.FnRename,
 			fail:    ".next.ekey",
 			wantErr: "move /keys/agent.next.ekey to /keys/agent.ekey",
+		},
+		{
+			name:    "the public encryption key cannot be written",
+			failTo:  "/agent.epub",
+			wantErr: "write the public encryption key /keys/agent.epub",
+		},
+		{
+			name:    "the next public encryption key cannot be removed",
+			fn:      avfs.FnRemove,
+			fail:    ".next.epub",
+			wantErr: "remove /keys/agent.next.epub",
 		},
 	}
 	for _, tt := range tests {
@@ -290,7 +321,10 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			base, _ := made(s, pki.WithEncryptionKey())
 			fs := base
 			if tt.fail != "" {
-				fs = failing(base, avfs.FnRename, tt.fail)
+				fs = failing(base, tt.fn, tt.fail)
+			}
+			if tt.failTo != "" {
+				fs = failingTo(base, tt.failTo)
 			}
 			m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(m.Load())
@@ -308,6 +342,13 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			s.Require().NoError(loaded.Load())
 			s.Equal(next.Fingerprint(), loaded.Fingerprint())
 			_, err = base.Stat("/keys/agent.next.key")
+			s.Error(err)
+			// The fingerprint covers the public encryption key: the
+			// epub has the new one, and the next epub is gone.
+			epub, err := base.ReadFile("/keys/agent.epub")
+			s.Require().NoError(err)
+			s.Equal(next.EncryptionPublicKey()+"\n", string(epub))
+			_, err = base.Stat("/keys/agent.next.epub")
 			s.Error(err)
 		})
 	}
@@ -374,6 +415,11 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 			moved: []int{0}, fail: avfs.FnRename,
 			wantErr: "move /keys/agent.next.key to /keys/agent.key",
 		},
+		{
+			name:  "keys that do not load after the moves",
+			moved: []int{0}, fail: avfs.FnReadFile, suffix: "/agent.ekey",
+			wantErr: "read key /keys/agent.ekey",
+		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
@@ -422,6 +468,9 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 				_, err := base.Stat(mv[0])
 				s.Error(err)
 			}
+			epub, err := base.ReadFile("/keys/agent.epub")
+			s.Require().NoError(err)
+			s.Equal(loaded.EncryptionPublicKey()+"\n", string(epub))
 		})
 	}
 }
@@ -525,7 +574,7 @@ func (s *KeyRotatePublicTestSuite) TestDrop() {
 				return
 			}
 			s.Require().NoError(err)
-			for _, f := range []string{"key", "pub", "ekey"} {
+			for _, f := range []string{"key", "pub", "ekey", "epub"} {
 				_, err := base.Stat("/keys/agent.next." + f)
 				s.Error(err, f)
 			}

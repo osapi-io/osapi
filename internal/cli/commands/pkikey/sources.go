@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
 
@@ -104,7 +105,7 @@ func sources(
 }
 
 // files are the files of s: the private and the public file of a signing
-// key, the PEM file of a P-256 encryption key, or the file of a secret key.
+// key or of a P-256 encryption key, or the file of a secret key.
 func (s source) files() []string {
 	switch s.typ {
 	case typeSigning:
@@ -112,7 +113,10 @@ func (s source) files() []string {
 			filepath.Join(s.dir, s.prefix+".key"), filepath.Join(s.dir, s.prefix+".pub"),
 		}
 	case typeAgentEKey:
-		return []string{filepath.Join(s.dir, s.prefix+".ekey")}
+		return []string{
+			filepath.Join(s.dir, s.prefix+".ekey"),
+			filepath.Join(s.dir, s.prefix+pki.EncryptionPublicKeySuffix),
+		}
 	default:
 		return []string{s.file}
 	}

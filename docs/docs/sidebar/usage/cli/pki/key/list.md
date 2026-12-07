@@ -8,7 +8,10 @@ signing key and P-256 encryption key in agent.pki.key_dir, the key of the
 JetStream store in nats.server.jetstream.key_file, and the key of each vault of
 type nats. A public key shows its fingerprint, and a secret key shows its ID:
 never the key. A component that has not started on this host made no key: its
-state is not made.
+state is not made. A file that you cannot read is in the list with the state no
+access. The agent's fingerprint and its public encryption key come from
+agent.pub and agent.epub, so a person in the group of the key directory sees
+them without the private keys.
 
 ```bash
 osapi pki key list

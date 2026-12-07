@@ -336,7 +336,7 @@ func read(
 	case typeSigning:
 		err = readSigning(d, s, &k)
 	case typeAgentEKey:
-		k.PublicKey, err = readEKey(d, s.files()[0])
+		k.PublicKey, err = readEKey(d, s.files())
 	case typeJetStream:
 		if s.file == "" {
 			k.State, k.File = StateOff, ""
@@ -386,7 +386,7 @@ func readSigning(
 	k.Fingerprint = pki.FingerprintOf(pub)
 	if s.name == agentName {
 		x, _ := find(d, "agent-encryption")
-		if xpub, err := readEKey(d, x.files()[0]); err == nil {
+		if xpub, err := readEPub(d, x.files()[1]); err == nil {
 			k.Fingerprint = pki.FingerprintOfKeys(pub, xpub)
 		}
 	}
@@ -394,9 +394,26 @@ func readSigning(
 	return nil
 }
 
-// readEKey is the public P-256 key of the encryption key in file, in
-// pki.EncryptionKeyEncoding.
+// readEKey is the public P-256 key of the encryption key whose private
+// and public files are files, in pki.EncryptionKeyEncoding. It reads the
+// public file, so that a person who cannot read the private key sees it.
 func readEKey(
+	d Deps,
+	files []string,
+) (string, error) {
+	if _, err := d.FS.Stat(files[0]); err != nil {
+		return "", err
+	}
+	key, err := readEPub(d, files[1])
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s is not there: the agent writes it at its start", files[1])
+	}
+
+	return key, err
+}
+
+// readEPub is the public P-256 key in file, an {prefix}.epub file.
+func readEPub(
 	d Deps,
 	file string,
 ) (string, error) {
@@ -404,12 +421,12 @@ func readEKey(
 	if err != nil {
 		return "", err
 	}
-	key, err := pki.ParseEncryptionKeyFile(data)
+	key, err := pki.ParseEncryptionPublicKeyFile(data)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", file, err)
 	}
 
-	return pki.EncodeEncryptionKey(key.PublicKey()), nil
+	return key, nil
 }
 
 // readJetStream reads the JetStream key in file, and is its ID.
@@ -475,12 +492,16 @@ func keyID(
 }
 
 // state is why a key could not be read: not made when its file is not
-// there, or unreadable with the reason.
+// there, no access when this user cannot read it, or unreadable with the
+// reason.
 func state(
 	err error,
 ) string {
-	if errors.Is(err, fs.ErrNotExist) {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return StateNotMade
+	case errors.Is(err, fs.ErrPermission):
+		return StateNoAccess
 	}
 
 	return "unreadable: " + err.Error()

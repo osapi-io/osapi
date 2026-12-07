@@ -38,6 +38,10 @@ const (
 	// StateOff is the JetStream key when the config sets no key_file: the
 	// store is not encrypted.
 	StateOff = "off"
+	// StateNoAccess is a key whose file this user cannot read, such as a
+	// private key of the agent for a person in the group of its directory.
+	// The row shows that the key is there.
+	StateNoAccess = "no access"
 )
 
 // ListInput is the input of list, which has none.
@@ -79,13 +83,13 @@ type Key struct {
 	Name        string `json:"name"`
 	Kind        string `json:"kind"                  doc:"signing or encryption."`
 	Component   string `json:"component"             doc:"The component that uses the key: controller, agent, nats or vault."`
-	State       string `json:"state"                 doc:"ok; not made, when the component has not made it on this host; off, for a JetStream store with no key; or unreadable, with the reason."`
-	File        string `json:"file"                  doc:"The file of the key, or $NAME for a vault key in an environment variable."                                                              table:"-"`
+	State       string `json:"state"                 doc:"ok; not made, when the component has not made it on this host; off, for a JetStream store with no key; no access, for a file that this user cannot read; or unreadable, with the reason."`
+	File        string `json:"file"                  doc:"The file of the key, or $NAME for a vault key in an environment variable."                                                                                                                table:"-"`
 	Algorithm   string `json:"algorithm"             doc:"Ed25519, ECDH P-256 or AES-256-GCM."`
 	Approved    bool   `json:"approved"              doc:"Whether FIPS 140-3 approves the algorithm of the key."`
-	Fingerprint string `json:"fingerprint,omitempty" doc:"The SHA-256 fingerprint of a public key. The agent's covers its signing and its encryption key, as its admission does."                 table:"-"`
-	PublicKey   string `json:"public_key,omitempty"  doc:"The public key of the P-256 encryption key, in base64url."                                                                              table:"-" label:"Public key"`
-	KeyID       string `json:"key_id,omitempty"      doc:"The ID of a secret key: the first 16 hex digits of its SHA-256."                                                                                  label:"Key ID"`
-	Keys        int    `json:"keys,omitempty"        doc:"The number of keys in a vault's key file. More than one is a rotation that did not finish: rotate again."                               table:"-"`
-	Admit       string `json:"admit,omitempty"       doc:"The command that admits this machine, for the agent's key."                                                                             table:"-" label:"To admit"`
+	Fingerprint string `json:"fingerprint,omitempty" doc:"The SHA-256 fingerprint of a public key. The agent's covers its signing and its encryption key, as its admission does."                                                                   table:"-"`
+	PublicKey   string `json:"public_key,omitempty"  doc:"The public key of the P-256 encryption key, in base64url."                                                                                                                                table:"-" label:"Public key"`
+	KeyID       string `json:"key_id,omitempty"      doc:"The ID of a secret key: the first 16 hex digits of its SHA-256."                                                                                                                                    label:"Key ID"`
+	Keys        int    `json:"keys,omitempty"        doc:"The number of keys in a vault's key file. More than one is a rotation that did not finish: rotate again."                                                                                 table:"-"`
+	Admit       string `json:"admit,omitempty"       doc:"The command that admits this machine, for the agent's key."                                                                                                                               table:"-" label:"To admit"`
 }
