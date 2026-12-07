@@ -239,6 +239,7 @@ func controllerConfig(
 	creds bool,
 	url string,
 ) fileItem {
+	join := map[string]any{}
 	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
 	if url != "" {
 		// An https URL turns on TLS: the controller makes its self-signed
@@ -251,23 +252,24 @@ func controllerConfig(
 		controller["ui"] = map[string]any{"url": url}
 		// The join string of each agent carries where it reaches NATS:
 		// the host of the URL, on the port of NATS.
-		controller["join"] = map[string]any{"url": natsURL(url)}
+		join["url"] = natsURL(url)
 	}
 	if creds {
 		path := func(name string) string { return filepath.Join(controllerAuth, name) }
 		controller["nats"] = map[string]any{"auth": map[string]any{
 			"type": "creds", "creds_file": path(controllerCreds),
 		}}
-		controller["join"] = map[string]any{
-			"scoped":                true,
-			"signing_key_file":      path(agentSigning),
-			"join_signing_key_file": path(joinSigning),
-			"revocation": map[string]any{
-				"account_jwt_file":          path(accountJWT),
-				"operator_signing_key_file": path(operatorSigning),
-				"system_creds_file":         path(systemCreds),
-			},
+		join["scoped"] = true
+		join["signing_key_file"] = path(agentSigning)
+		join["join_signing_key_file"] = path(joinSigning)
+		join["revocation"] = map[string]any{
+			"account_jwt_file":          path(accountJWT),
+			"operator_signing_key_file": path(operatorSigning),
+			"system_creds_file":         path(systemCreds),
 		}
+	}
+	if len(join) > 0 {
+		controller["join"] = join
 	}
 	out, _ := yaml.Marshal(map[string]any{"controller": controller})
 

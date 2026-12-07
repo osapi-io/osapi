@@ -49,7 +49,7 @@ func (l *linux) Plan(
 	if err != nil {
 		return r.result, err
 	}
-	r.planFile(fileItem{path: BinarySum, body: []byte(sum + "\n")})
+	r.planFile(fileItem{path: BinarySum, body: sumsBody(l.sums(), in.Components, sum)})
 	for _, c := range []Component{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue

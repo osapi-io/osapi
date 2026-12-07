@@ -52,9 +52,9 @@ const (
 	bin       = "/usr/local/bin/osapi"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
-	// binSum is the content of install.BinarySum for the binary of the
-	// tests, whose content is "osapi".
-	binSum = "9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
+	// binSum is the content of install.BinarySum after an install of each
+	// component with the binary of the tests, whose content is "osapi".
+	binSum = "nats 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\ncontroller 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\nagent 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
 )
 
 var errBoom = errors.New("boom")
@@ -100,7 +100,10 @@ type (
 		readFile func(context.Context, string, string) ([]byte, error)
 		// retry runs the install a second time, after a first run that
 		// fails; validateFunc gets the second.
-		retry        bool
+		retry bool
+		// next, when set, is a second call on the same host, as osapi
+		// install makes for the agent; validateFunc gets the second.
+		next         *install.UpdateInput
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -424,6 +427,25 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the servers and then the agent get a new binary, the agent restarts too",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "c",
+					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					privileged.EnabledPath: "dns\n",
+				},
+				ping: "0 2147483647", state: "running", enabled: true,
+			},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
+			},
+			next: &install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+			},
+		},
+		{
 			name: "when a unit changed, it restarts that component",
 			host: host{
 				files: withConfig, ping: "0 10000",
@@ -696,6 +718,12 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
 				tc.in)
+			if tc.next != nil {
+				s.Require().NoError(err)
+				*got = nil
+				r, err = behavior.Call(context.Background(), install.Behavior, install.Update, p,
+					*tc.next)
+			}
 			if tc.retry {
 				s.Require().ErrorIs(err, errBoom)
 				*got = nil

@@ -150,11 +150,16 @@ func (l *linux) Install(
 	if err != nil {
 		return r.result, err
 	}
-	// The binary is new when the sum of the last install differs. The run
-	// writes the sum only at its end, so a run that failed before it, or
-	// the next run of an upgrade, still restarts each component.
-	last, _ := l.fs.ReadFile(BinarySum)
-	newBinary := strings.TrimSpace(string(last)) != sum
+	// The binary of a component is new when its sum from the last install
+	// differs. Each component has its own sum, as osapi install installs
+	// NATS and the controller in one call and the agent in a second. The
+	// run writes the sums only at its end, so a run that failed before it
+	// still restarts each component the next time.
+	sums := l.sums()
+	newBinary := map[Component]bool{}
+	for _, c := range in.Components {
+		newBinary[c] = sums[c] != sum
+	}
 	for _, c := range []Component{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
@@ -182,7 +187,7 @@ func (l *linux) Install(
 		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
 	}
 	if _, err := r.file(ctx, fileItem{
-		path: BinarySum, body: []byte(sum + "\n"), mode: "0644",
+		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
 		owner: "root", group: "root",
 	}); err != nil {
 		return r.result, err
@@ -196,7 +201,7 @@ func (l *linux) Install(
 // Restart.
 func (r *run) restarts(
 	in UpdateInput,
-	newBinary bool,
+	newBinary map[Component]bool,
 ) []string {
 	var out []string
 	for _, c := range []Component{NATS, Controller, Agent} {
@@ -207,7 +212,7 @@ func (r *run) restarts(
 		if !has(in.Components, c) || r.changed["started:"+name] {
 			continue
 		}
-		if in.Restart || newBinary || r.changed[name] {
+		if in.Restart || newBinary[c] || r.changed[name] {
 			out = append(out, name)
 		}
 	}
@@ -231,6 +236,42 @@ func (l *linux) checkJoin(
 	}
 
 	return nil
+}
+
+// sums are the sums of the binary of each component from the last install,
+// from the lines "<component> <sum>" of BinarySum. A host with no install
+// has none.
+func (l *linux) sums() map[Component]string {
+	out := map[Component]string{}
+	data, _ := l.fs.ReadFile(BinarySum)
+	for _, line := range strings.Split(string(data), "\n") {
+		if c, sum, ok := strings.Cut(line, " "); ok {
+			out[Component(c)] = sum
+		}
+	}
+
+	return out
+}
+
+// sumsBody is the content of BinarySum: the sums of last, with sum for each
+// component of components, in the order of the install.
+func sumsBody(
+	last map[Component]string,
+	components []Component,
+	sum string,
+) []byte {
+	var b strings.Builder
+	for _, c := range []Component{NATS, Controller, Agent} {
+		s := last[c]
+		if has(components, c) {
+			s = sum
+		}
+		if s != "" {
+			b.WriteString(string(c) + " " + s + "\n")
+		}
+	}
+
+	return []byte(b.String())
 }
 
 // binarySum is the SHA-256 of the binary at path.

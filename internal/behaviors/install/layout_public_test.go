@@ -38,9 +38,19 @@ type LayoutPublicTestSuite struct {
 func (s *LayoutPublicTestSuite) TestControllerConfig() {
 	tests := []struct {
 		name         string
+		creds        bool
 		url          string
 		validateFunc func(got string)
 	}{
+		{
+			name:  "when a URL and the credentials of NATS are given, the join has both",
+			creds: true,
+			url:   "https://ops.example.com",
+			validateFunc: func(got string) {
+				s.Contains(got, "url: tls://ops.example.com:4222\n")
+				s.Contains(got, "signing_key_file: ")
+			},
+		},
 		{
 			name: "when a URL is given, it is the URL of the API and of the UI",
 			url:  "https://ops.example.com",
@@ -69,7 +79,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(install.ControllerConfigBody(false, tc.url))
+			tc.validateFunc(install.ControllerConfigBody(tc.creds, tc.url))
 		})
 	}
 }
