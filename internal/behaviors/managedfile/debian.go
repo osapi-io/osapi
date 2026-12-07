@@ -128,7 +128,7 @@ func (d *debian) Write(
 		Metadata:    f.Metadata,
 	}
 	if !f.Secret {
-		state.SHA256 = checksum(f.Content)
+		state.SHA256 = Checksum(f.Content)
 		state.ObjectSHA256 = f.ObjectSHA256
 	}
 	entry, err := d.record(ctx, f.Path)
@@ -427,7 +427,9 @@ func pendingWrite(
 	return prev
 }
 
-func checksum(
+// Checksum is the SHA-256 of data, in hex: the checksum that a Record keeps
+// of the content that osapi wrote.
+func Checksum(
 	data []byte,
 ) string {
 	sum := sha256.Sum256(data)

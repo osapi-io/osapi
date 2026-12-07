@@ -18,34 +18,25 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package password hashes a plain password into the form that /etc/shadow
-// and chpasswd -e take, on the controller. Thus the plain password never
-// goes in the data of a job: only its hash travels to the agent. The user
-// domain calls it, and a behavior's .Before step can.
-package password
+package netplan
 
-import (
-	"fmt"
+import "strings"
 
-	sha512crypt "github.com/GehirnInc/crypt/sha512_crypt"
-)
-
-// generate is the crypt library call behind Hash, a variable so a test can
-// make it fail.
-var generate = sha512crypt.New().Generate
-
-// Hash is the SHA-512 crypt hash of plain ("$6$<salt>$<hash>"), with a new
-// random salt from crypto/rand each time.
-func Hash(
-	plain string,
-) (string, error) {
-	// A nil salt makes generate create one that is valid by construction,
-	// so no password reaches this error. The check stays because the
-	// signature can fail, and a test makes it fail.
-	hash, err := generate([]byte(plain), nil)
-	if err != nil {
-		return "", fmt.Errorf("hash password: %w", err)
+// Others is the interfaces that the definition matches but name, or what
+// the match takes when it matches no other: the interfaces that a change of
+// the definition for name would change too.
+func (i Interface) Others(
+	name string,
+) string {
+	out := []string{}
+	for _, n := range i.Matches {
+		if n != name {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return "any interface it matches later"
 	}
 
-	return hash, nil
+	return strings.Join(out, ", ")
 }

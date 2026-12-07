@@ -205,6 +205,32 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 	}
 }
 
+func (s *SchemaPublicTestSuite) TestRequired() {
+	type in struct {
+		Name  string `validate:"required,max=8"`
+		Size  int    `validate:"omitempty,min=1"`
+		Label string `validate:"required_if=Size 1"`
+		Plain string
+	}
+	tests := []struct {
+		name  string
+		field string
+		want  bool
+	}{
+		{name: "when the tag has the rule required", field: "Name", want: true},
+		{name: "when the tag has other rules", field: "Size"},
+		{name: "when the tag has a rule that starts with required", field: "Label"},
+		{name: "when the field has no validate tag", field: "Plain"},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			f, ok := reflect.TypeFor[in]().FieldByName(tc.field)
+			s.Require().True(ok)
+			s.Equal(tc.want, behavior.Required(f))
+		})
+	}
+}
+
 func TestSchemaPublicTestSuite(
 	t *testing.T,
 ) {

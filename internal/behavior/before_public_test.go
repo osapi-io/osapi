@@ -31,7 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/password"
+	"github.com/osapi-io/osapi/internal/passwordhash"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
@@ -56,7 +56,7 @@ func hashStep(
 	_ context.Context,
 	in pwIn,
 ) (pwIn, error) {
-	hash, err := password.Hash(in.Password.Reveal())
+	hash, err := passwordhash.Hash(in.Password.Reveal())
 	if err != nil {
 		return pwIn{}, err
 	}

@@ -18,18 +18,46 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package password
+package netplan_test
 
-// SetGenerate makes Hash call fn in place of the crypt library.
-func SetGenerate(
-	fn func([]byte, []byte) (string, error),
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+)
+
+type OthersPublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *OthersPublicTestSuite) TestOthers() {
+	tests := []struct {
+		name    string
+		matches []string
+		want    string
+	}{
+		{
+			name:    "when the definition matches other interfaces",
+			matches: []string{"enp0s1", "enp0s2", "enp0s3"},
+			want:    "enp0s1, enp0s3",
+		},
+		{
+			name:    "when the definition matches only the name",
+			matches: []string{"enp0s2"},
+			want:    "any interface it matches later",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, netplan.Interface{Matches: tc.matches}.Others("enp0s2"))
+		})
+	}
+}
+
+func TestOthersPublicTestSuite(
+	t *testing.T,
 ) {
-	generate = fn
+	suite.Run(t, new(OthersPublicTestSuite))
 }
-
-// ResetGenerate restores the crypt library call.
-func ResetGenerate() {
-	generate = defaultGenerate
-}
-
-var defaultGenerate = generate
