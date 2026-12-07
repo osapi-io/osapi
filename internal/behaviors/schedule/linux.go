@@ -81,13 +81,17 @@ type linux struct {
 func newLinux(
 	h host.Host,
 ) (Provider, error) {
+	// Each entry is an object that managedfile records, so an agent with no
+	// object store or no file state has no schedule.
+	objects := host.Require[object.Provider](h, object.Behavior)
+	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	if objects == nil || files == nil {
+		return nil, behavior.ErrUnsupported
+	}
+
 	return &linux{
-		objects: host.Require[object.Provider](h, object.Behavior),
-		files: managedfile.Through(
-			host.Require[managedfile.Provider](h, managedfile.Behavior),
-			h,
-			"schedule",
-		),
+		objects:  objects,
+		files:    managedfile.Through(files, h, "schedule"),
 		fs:       h.FS,
 		hostname: h.Hostname,
 		facts:    h.Facts,

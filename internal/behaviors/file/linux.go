@@ -34,6 +34,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// errNoObjects is a deploy of an object on an agent with no object store.
+var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrUnsupported)
+
 // linux deploys objects through the object and managedfile building blocks.
 // A template reads the agent's facts, from the host, as .Facts.
 type linux struct {
@@ -45,17 +48,21 @@ type linux struct {
 }
 
 // newLinux is the provider on each Linux host. It uses the
-// providers of the behaviors it requires.
+// providers of the behaviors it requires. It declines a host where
+// managedfile has no provider, such as an agent with no file state: each
+// method of file goes through managedfile. A host with no object store
+// deploys only content that the input carries.
 func newLinux(
 	h host.Host,
 ) (Provider, error) {
+	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	if files == nil {
+		return nil, behavior.ErrUnsupported
+	}
+
 	return &linux{
-		objects: host.Require[object.Provider](h, object.Behavior),
-		files: managedfile.Through(
-			host.Require[managedfile.Provider](h, managedfile.Behavior),
-			h,
-			"file",
-		),
+		objects:  host.Require[object.Provider](h, object.Behavior),
+		files:    managedfile.Through(files, h, "file"),
 		h:        h,
 		hostname: h.Hostname,
 		facts:    h.Facts,
@@ -72,6 +79,9 @@ func (l *linux) Deploy(
 	// such as one that osapi install sets up, deploys it.
 	obj := object.Object{Content: in.Content}
 	if in.Content == "" {
+		if l.objects == nil {
+			return UpdateResult{}, errNoObjects
+		}
 		var err error
 		obj, err = behavior.Call(ctx, object.Behavior, object.Get, l.objects,
 			object.GetInput{Name: in.ObjectName})

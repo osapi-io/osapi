@@ -78,17 +78,19 @@ func newLinux(
 	if h.Container {
 		return newReader(h)
 	}
+	// An agent with no file state cannot record a unit, so it reads the
+	// services and refuses each write, as in a container.
+	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	if files == nil {
+		return newReader(h)
+	}
 
 	return &linux{
 		reader:  &reader{src: h.Sources()},
 		objects: host.Require[object.Provider](h, object.Behavior),
-		files: managedfile.Through(
-			host.Require[managedfile.Provider](h, managedfile.Behavior),
-			h,
-			"service",
-		),
-		exec: h.Exec,
-		fs:   h.FS,
+		files:   managedfile.Through(files, h, "service"),
+		exec:    h.Exec,
+		fs:      h.FS,
 	}, nil
 }
 
@@ -169,6 +171,9 @@ func (d *linux) Deploy(
 	// Content in the input reads no object, so a host with no object store,
 	// such as one that osapi install sets up, deploys it.
 	if u.Content == "" {
+		if d.objects == nil {
+			return false, errNoObjects
+		}
 		obj, err := behavior.Call(ctx, object.Behavior, object.Get, d.objects,
 			object.GetInput{Name: u.Object})
 		if err != nil {
@@ -336,3 +341,6 @@ func (d *linux) run(
 
 	return nil
 }
+
+// errNoObjects is a deploy of an object on an agent with no object store.
+var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrUnsupported)

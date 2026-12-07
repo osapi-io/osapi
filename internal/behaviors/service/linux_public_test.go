@@ -153,6 +153,70 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedDeploy() {
 	}
 }
 
+// TestNewLinux: an agent with no file state reads the services and refuses
+// each write, as in a container, and one with no object store refuses a
+// deploy of an object. No method calls a nil provider.
+func (s *LinuxPublicTestSuite) TestNewLinux() {
+	tests := []struct {
+		name         string
+		noFiles      bool
+		noObjects    bool
+		validateFunc func(service.Provider, error)
+	}{
+		{
+			name:    "when managedfile has no provider, a deploy is unsupported",
+			noFiles: true,
+			validateFunc: func(p service.Provider, err error) {
+				s.Require().NoError(err)
+				s.NotPanics(func() {
+					_, err = p.Deploy(
+						context.Background(),
+						service.Unit{Name: "app", Content: unitText},
+						true,
+					)
+				})
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name:      "when there is no object store, a deploy of an object is unsupported",
+			noObjects: true,
+			validateFunc: func(p service.Provider, err error) {
+				s.Require().NoError(err)
+				s.NotPanics(func() {
+					_, err = p.Deploy(
+						context.Background(),
+						service.Unit{Name: "app", Object: "app.service"},
+						true,
+					)
+				})
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			required := map[string]any{}
+			if !tc.noFiles {
+				required[managedfile.Behavior.Name] = s.files
+				s.files.EXPECT().Read(gomock.Any(), unitPath).
+					Return(managedfile.Record{}, managedfile.ErrNotManaged)
+			}
+			if !tc.noObjects {
+				required[object.Behavior.Name] = s.objects
+			}
+			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
+				FS:       s.fs,
+				Exec:     s.exec,
+				Required: required,
+			})
+			sp, _ := p.(service.Provider)
+			tc.validateFunc(sp, err)
+		})
+	}
+}
+
 // TestDeploy: a name that ends in @ is a template unit, such as
 // osapi-app@.service for app@, which systemd starts only as an instance.
 func (s *LinuxPublicTestSuite) TestDeploy() {
