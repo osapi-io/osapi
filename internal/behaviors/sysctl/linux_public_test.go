@@ -89,7 +89,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.mockExec = execmocks.NewMockManager(suite.ctrl)
 	suite.mockEsc = hostmocks.NewMockEscalator(suite.ctrl)
 
-	_ = suite.memFs.MkdirAll("/etc/sysctl.d", 0o755)
+	suite.Require().NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 
 	suite.provider = sysctl.NewLinuxProvider(
 		suite.logger,
@@ -1009,7 +1009,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					Return(uint64(1), nil)
 				baseFs := memfs.New()
 				vfs := failfs.New(baseFs)
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					_ *failfs.FailParam,
@@ -1019,7 +1019,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					}
 
 					return nil
-				})
+				}))
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
@@ -1053,9 +1053,9 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					})).
 					Return(uint64(1), nil)
 				baseFs := memfs.New()
-				_ = baseFs.MkdirAll("/etc/sysctl.d", 0o755)
+				suite.Require().NoError(baseFs.MkdirAll("/etc/sysctl.d", 0o755))
 				vfs := failfs.New(baseFs)
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					_ *failfs.FailParam,
@@ -1065,7 +1065,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					}
 
 					return nil
-				})
+				}))
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
@@ -1107,11 +1107,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when delete succeeds",
 			key:  "net.ipv4.ip_forward",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
 					[]byte("net.ipv4.ip_forward = 1\n"),
 					0o644,
-				)
+				))
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -1143,11 +1143,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			key:  "vm.swappiness",
 			setup: func() {
 				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "10\n"})
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				mockEntry.EXPECT().Value().Return(managedStateJSON(
 					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
@@ -1185,11 +1185,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						"/proc/sys/vm/swappiness":     "10\n",
 					},
 				)
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				mockEntry.EXPECT().Value().Return(managedStateJSON(
 					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
@@ -1223,11 +1223,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						"/proc/sys/vm/swappiness":          "10\n",
 					},
 				)
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				mockEntry.EXPECT().Value().Return(managedStateJSON(
 					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
@@ -1255,11 +1255,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when osapi does not manage the file, nothing is put back",
 			key:  "vm.swappiness",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				suite.mockStateKV.EXPECT().
 					KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound).
@@ -1277,11 +1277,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when osapi already stopped managing the file, nothing is put back",
 			key:  "vm.swappiness",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				state, _ := json.Marshal(managedfile.State{
 					Path:         "/etc/sysctl.d/osapi-vm.swappiness.conf",
 					SHA256:       "abc123",
@@ -1306,11 +1306,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when the record of the file cannot be read",
 			key:  "vm.swappiness",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				entry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				entry.EXPECT().Value().Return([]byte("not json"))
 				suite.mockStateKV.EXPECT().
@@ -1329,11 +1329,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when the value from before cannot be set, the file stays for a retry",
 			key:  "vm.swappiness",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-vm.swappiness.conf",
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
-				)
+				))
 				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				mockEntry.EXPECT().Value().Return(managedStateJSON(
 					"vm.swappiness", "10", "/etc/sysctl.d/osapi-vm.swappiness.conf",
@@ -1519,14 +1519,14 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			key:  "net.ipv4.ip_forward",
 			setup: func() {
 				baseFs := memfs.New()
-				_ = baseFs.MkdirAll("/etc/sysctl.d", 0o755)
-				_ = baseFs.WriteFile(
+				suite.Require().NoError(baseFs.MkdirAll("/etc/sysctl.d", 0o755))
+				suite.Require().NoError(baseFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
 					[]byte("net.ipv4.ip_forward = 1\n"),
 					0o644,
-				)
+				))
 				vfs := failfs.New(baseFs)
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					_ *failfs.FailParam,
@@ -1536,7 +1536,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 					}
 
 					return nil
-				})
+				}))
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
@@ -1568,11 +1568,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when state put fails",
 			key:  "net.ipv4.ip_forward",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
 					[]byte("net.ipv4.ip_forward = 1\n"),
 					0o644,
-				)
+				))
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -1600,11 +1600,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			name: "when sysctl reload fails it fails",
 			key:  "net.ipv4.ip_forward",
 			setup: func() {
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
 					[]byte("net.ipv4.ip_forward = 1\n"),
 					0o644,
-				)
+				))
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -1650,13 +1650,14 @@ func (suite *LinuxPublicTestSuite) failing(
 	path string,
 ) *sysctl.Linux {
 	vfs := failfs.New(suite.memFs)
-	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, p *failfs.FailParam) error {
-		if f == fn && p.Path == path {
-			return errors.New("permission denied")
-		}
+	suite.Require().
+		NoError(vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, p *failfs.FailParam) error {
+			if f == fn && p.Path == path {
+				return errors.New("permission denied")
+			}
 
-		return nil
-	})
+			return nil
+		}))
 
 	return sysctl.NewLinuxProvider(
 		suite.logger,
@@ -1672,8 +1673,8 @@ func (suite *LinuxPublicTestSuite) kernel(
 	params map[string]string,
 ) {
 	for path, v := range params {
-		_ = suite.memFs.MkdirAll(path[:strings.LastIndex(path, "/")], 0o755)
-		_ = suite.memFs.WriteFile(path, []byte(v), 0o644)
+		suite.Require().NoError(suite.memFs.MkdirAll(path[:strings.LastIndex(path, "/")], 0o755))
+		suite.Require().NoError(suite.memFs.WriteFile(path, []byte(v), 0o644))
 	}
 }
 
@@ -1684,7 +1685,7 @@ func (suite *LinuxPublicTestSuite) manage(
 	value string,
 ) {
 	path := "/etc/sysctl.d/osapi-" + key + ".conf"
-	_ = suite.memFs.WriteFile(path, []byte(key+" = "+value+"\n"), 0o644)
+	suite.Require().NoError(suite.memFs.WriteFile(path, []byte(key+" = "+value+"\n"), 0o644))
 	entry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 	entry.EXPECT().Value().Return(managedStateJSON(key, value, path)).AnyTimes()
 	suite.mockStateKV.EXPECT().
@@ -1729,7 +1730,7 @@ func (suite *LinuxPublicTestSuite) TestList() {
 		{
 			name: "when osapi's directory does not exist, nothing is managed",
 			setup: func() {
-				_ = suite.memFs.RemoveAll("/etc/sysctl.d")
+				suite.Require().NoError(suite.memFs.RemoveAll("/etc/sysctl.d"))
 				suite.kernel(map[string]string{"/proc/sys/kernel/panic": "0\n"})
 			},
 			want: []sysctl.Entry{{Key: "kernel.panic", Value: "0"}},
@@ -1738,12 +1739,12 @@ func (suite *LinuxPublicTestSuite) TestList() {
 			name: "when files osapi did not write and directories are there, they are not managed",
 			setup: func() {
 				suite.kernel(map[string]string{"/proc/sys/kernel/panic": "10\n"})
-				_ = suite.memFs.WriteFile(
+				suite.Require().NoError(suite.memFs.WriteFile(
 					"/etc/sysctl.d/99-local.conf",
 					[]byte("kernel.panic = 10\n"),
 					0o644,
-				)
-				_ = suite.memFs.MkdirAll("/etc/sysctl.d/osapi-archive", 0o755)
+				))
+				suite.Require().NoError(suite.memFs.MkdirAll("/etc/sysctl.d/osapi-archive", 0o755))
 			},
 			want: []sysctl.Entry{{Key: "kernel.panic", Value: "10"}},
 		},
