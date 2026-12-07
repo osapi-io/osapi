@@ -66,6 +66,11 @@ var Group = command.Register(command.Define(
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Agent: true, Join: "tls://" + strings.Repeat("a", 8193),
 		}).
+		// A name with a space: the CLI drops an empty name, so it cannot
+		// send one, and the rule refuses both.
+		Fails("a behavior name that is not one", InstallInput{
+			Agent: true, Privileged: []string{"no such"},
+		}).
 		Fails("a behavior name of more than 64 characters", InstallInput{
 			Agent: true, Privileged: []string{strings.Repeat("a", 65)},
 		}).
