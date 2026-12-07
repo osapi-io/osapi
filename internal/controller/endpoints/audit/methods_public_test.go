@@ -175,7 +175,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				other := full
 				other.ID = "other"
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{bare, full, other}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
@@ -197,7 +197,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				otherPath.OperationID, otherPath.Path = "GetNodeHostname", "/api/node/web-01/hostname"
 				byPath := full
 				byPath.OperationID = ""
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{full, otherUser, otherStatus, otherPath, byPath}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
@@ -210,7 +210,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   audit.ListInput{Status: 500, Offset: 5},
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{full}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
@@ -223,7 +223,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   audit.ListInput{User: "x"},
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			validateFunc: func(_ audit.ListAuditResponse, err error) {
@@ -256,7 +256,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:    audit.ListInput{Limit: 1},
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{full, web, bare, all, short}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
@@ -271,7 +271,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:    audit.ListInput{Operation: "hostname"},
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{web, all, short}, nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
@@ -291,42 +291,99 @@ func (s *MethodsPublicTestSuite) TestList() {
 }
 
 func (s *MethodsPublicTestSuite) TestExport() {
+	// seq gives copies of entries the stream sequences n, n-1, ... newest
+	// first, as the store reads them.
+	seq := func(n uint64, entries ...auditstore.Entry) []auditstore.Entry {
+		out := make([]auditstore.Entry, len(entries))
+		for i, e := range entries {
+			e.Seq = n - uint64(i)
+			out[i] = e
+		}
+
+		return out
+	}
 	tests := []struct {
 		name         string
+		in           audit.ExportInput
 		scope        []string
 		noStore      bool
 		setup        func()
-		validateFunc func(audit.ListAuditResponse, error)
+		validateFunc func(audit.ExportAuditResponse, error)
 	}{
 		{
-			name: "when the store has entries, it answers each and their count",
+			name: "when the log fits in a page, it answers each entry and no next",
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
-					DoAndReturn(scanOf([]auditstore.Entry{full, bare}, nil))
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(seq(2, full, bare), nil))
 			},
-			validateFunc: func(got audit.ListAuditResponse, err error) {
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
 				s.Require().NoError(err)
-				s.Equal(2, got.TotalItems)
 				s.Len(got.Items, 2)
 				s.Equal("PostNodeCommandExec", got.Items[0].OperationID)
+				s.Empty(got.Next)
 			},
 		},
 		{
-			name: "when the store is empty, it answers an empty list",
+			name: "when the log is larger than the limit, next is the sequence of the last entry",
+			in:   audit.ExportInput{Limit: 2},
 			setup: func() {
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).DoAndReturn(scanOf(nil, nil))
+				s.store.EXPECT().
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(seq(9, full, bare, web), nil))
 			},
-			validateFunc: func(got audit.ListAuditResponse, err error) {
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
 				s.Require().NoError(err)
-				s.Equal(audit.ListAuditResponse{TotalItems: 0, Items: []audit.Entry{}}, got)
+				s.Len(got.Items, 2)
+				s.Equal("8", got.Next)
+			},
+		},
+		{
+			name: "when after is set, it reads the entries older than it",
+			in:   audit.ExportInput{After: "8", Limit: 2},
+			setup: func() {
+				s.store.EXPECT().
+					Scan(gomock.Any(), uint64(8), gomock.Any()).
+					DoAndReturn(scanOf(seq(7, web), nil))
+			},
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal("web", got.Items[0].ID)
+				s.Empty(got.Next)
+			},
+		},
+		{
+			name: "when the log is exactly the limit, there is no next",
+			in:   audit.ExportInput{Limit: 2},
+			setup: func() {
+				s.store.EXPECT().
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(seq(2, full, bare), nil))
+			},
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Len(got.Items, 2)
+				s.Empty(got.Next)
+			},
+		},
+		{
+			name: "when the store is empty, it answers an empty page",
+			setup: func() {
+				s.store.EXPECT().
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(nil, nil))
+			},
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(audit.ExportAuditResponse{Items: []audit.Entry{}}, got)
 			},
 		},
 		{
 			name:    "when the audit log is not configured, it is ErrNotConfigured",
 			noStore: true,
 			setup:   func() {},
-			validateFunc: func(_ audit.ListAuditResponse, err error) {
+			validateFunc: func(_ audit.ExportAuditResponse, err error) {
 				s.ErrorIs(err, audit.ErrNotConfigured)
 			},
 		},
@@ -334,26 +391,27 @@ func (s *MethodsPublicTestSuite) TestExport() {
 			name: "when the store fails, the caller gets a message without the store's error",
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
-			validateFunc: func(_ audit.ListAuditResponse, err error) {
+			validateFunc: func(_ audit.ExportAuditResponse, err error) {
 				s.EqualError(err, "failed to list all audit entries")
 			},
 		},
 		{
-			name:  "when the token is scoped, it answers only the entries in its scope",
+			name:  "when the token is scoped, a page holds only the entries in its scope",
+			in:    audit.ExportInput{Limit: 1},
 			scope: scope,
 			setup: func() {
-				s.store.EXPECT().Scan(gomock.Any(), gomock.Any()).
-					DoAndReturn(scanOf([]auditstore.Entry{full, web, bare, all, short}, nil))
+				s.store.EXPECT().
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(seq(5, full, web, bare, all, short), nil))
 			},
-			validateFunc: func(got audit.ListAuditResponse, err error) {
+			validateFunc: func(got audit.ExportAuditResponse, err error) {
 				s.Require().NoError(err)
-				s.Equal(2, got.TotalItems)
-				s.Require().Len(got.Items, 2)
+				s.Require().Len(got.Items, 1)
 				s.Equal("web", got.Items[0].ID)
-				s.Equal("short", got.Items[1].ID)
+				s.Equal("4", got.Next)
 			},
 		},
 	}
@@ -361,9 +419,7 @@ func (s *MethodsPublicTestSuite) TestExport() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
-			tc.validateFunc(
-				audit.Export(ctx, s.deps(!tc.noStore), audit.ExportInput{}),
-			)
+			tc.validateFunc(audit.Export(ctx, s.deps(!tc.noStore), tc.in))
 		})
 	}
 }
@@ -548,7 +604,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token: token("audit:read"),
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf([]auditstore.Entry{bare}, nil))
 			},
 			wantCode: http.StatusOK,
@@ -592,7 +648,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token: token("audit:read"),
 			setup: func() {
 				s.store.EXPECT().
-					Scan(gomock.Any(), gomock.Any()).
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
 					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			wantCode: http.StatusInternalServerError,
@@ -628,10 +684,12 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 func scanOf(
 	entries []auditstore.Entry,
 	err error,
-) func(context.Context, func(auditstore.Entry) bool) error {
-	return func(_ context.Context, fn func(auditstore.Entry) bool) error {
+) func(context.Context, uint64, func(auditstore.Entry) bool) error {
+	return func(_ context.Context, _ uint64, fn func(auditstore.Entry) bool) error {
 		for _, e := range entries {
-			fn(e)
+			if !fn(e) {
+				break
+			}
 		}
 
 		return err

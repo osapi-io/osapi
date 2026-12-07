@@ -81,21 +81,31 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--operation hostname --status 403").
 		Example("--json").
 		Errors(notConfigured503),
-	endpoint.Get[ExportInput, ListAuditResponse]("export").
+	endpoint.Get[ExportInput, ExportAuditResponse]("export").
 		AdminOnly().
+		Pages("after", "next").
+		Fails("an after that is not a number", ExportInput{After: "abc"}).
+		Fails("an after over 20 digits", ExportInput{After: strings.Repeat("9", 21)}).
+		Fails("a limit below 1", ExportInput{Limit: -1}).
+		Fails("a limit over 1000", ExportInput{Limit: 1001}).
 		Handle(Export).
 		Sub("export").
 		ID("GetAuditExport").
-		Describe("Export all audit log entries").
-		Explain("Returns all audit log entries without pagination for export. A token with a "+
-			"target scope gets only the entries of requests to a target in its scope.").
-		Returns("All audit entries.").
-		Command("Show all audit log entries, with no pages",
-			"To save them, send the JSON to a file:\n"+
-				"osapi client audit export --json > audit.json").
+		Describe("Export the audit log, a page at a time").
+		Explain("Returns a page of the audit log, newest first: at most limit entries, 1000 "+
+			"when the request names none. next is the after of the page that follows, and "+
+			"it is empty on the last page. A page holds only its own entries, so an export "+
+			"of a large log does not hold all of it. A token with a target scope gets only "+
+			"the entries of requests to a target in its scope.").
+		Returns("A page of the audit entries.").
+		Command("Show each audit log entry, a page at a time",
+			"The command reads each page, and prints each page as it reads it. With\n"+
+				"--json, each page is one JSON document. To save them, send the JSON to\n"+
+				"a file: osapi client audit export --json > audit.json").
 		Example("").
-		Prints(sampleList).
+		Prints(sampleExport).
 		Example("--json").
+		Example("--limit 100").
 		Errors(notConfigured503),
 	endpoint.Get[GetInput, EntryResponse]("get").
 		AdminOnly().

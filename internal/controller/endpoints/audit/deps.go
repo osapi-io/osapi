@@ -37,5 +37,5 @@ type Deps struct {
 type Store interface {
 	Get(ctx context.Context, id string) (*auditstore.Entry, error)
 	List(ctx context.Context, limit int, offset int) ([]auditstore.Entry, int, error)
-	Scan(ctx context.Context, fn func(auditstore.Entry) bool) error
+	Scan(ctx context.Context, before uint64, fn func(auditstore.Entry) bool) error
 }

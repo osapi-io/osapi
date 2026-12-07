@@ -24,7 +24,11 @@ import {
   getAuditLogs,
   getAuditExport,
 } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-import type { AuditEntry, ListAuditResponse } from "@/sdk/gen/schemas";
+import type {
+  AuditEntry,
+  ExportAuditResponse,
+  ListAuditResponse,
+} from "@/sdk/gen/schemas";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Spinner } from "@/components/ui/spinner";
 import { formatTime } from "@/lib/format";
@@ -94,10 +98,23 @@ export function Audit() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const result = await getAuditExport();
-      if (result.status === 200) {
+      // The export answers a page at a time: read each page, to the last.
+      const items: AuditEntry[] = [];
+      let after: string | undefined;
+      let failed = false;
+      do {
+        const result = await getAuditExport(after ? { after } : undefined);
+        if (result.status !== 200) {
+          failed = true;
+          break;
+        }
+        const page = result.data as ExportAuditResponse;
+        items.push(...(page.items ?? []));
+        after = page.next || undefined;
+      } while (after);
+      if (!failed) {
         setError(null);
-        const exportData = result.data as ListAuditResponse;
+        const exportData = { total_items: items.length, items };
         const blob = new Blob([JSON.stringify(exportData, null, 2)], {
           type: "application/json",
         });

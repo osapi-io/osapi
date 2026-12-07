@@ -73,6 +73,20 @@ type formInput struct {
 	File []byte `json:"file" in:"form"`
 }
 
+type pageInput struct {
+	After string `json:"after" in:"query"`
+}
+
+// untaggedPageInput names its cursor by its Go name, with no json tag.
+type untaggedPageInput struct {
+	After string `in:"query"`
+}
+
+type page struct {
+	Names []string `json:"names"`
+	Next  string   `json:"next"`
+}
+
 type thing struct {
 	Name string `json:"name"`
 }
@@ -84,16 +98,21 @@ var group = endpoint.Define("thing", "Things",
 	endpoint.Post[badBody, thing]("bad").Sub("bad"),
 	endpoint.Get[string, thing]("raw").Sub("raw"),
 	endpoint.Post[formInput, thing]("upload").Sub("upload"),
+	endpoint.Get[pageInput, page]("pages").Sub("pages").Pages("after", "next"),
+	endpoint.Get[untaggedPageInput, page]("untagged").Sub("untagged").Pages("After", "next"),
 	endpoint.Get[getInput, thing]("probe").Sub("probe").
 		Answers(http.StatusServiceUnavailable, "Not ready."),
 )
 
-// caller records the request, and answers with body or err.
+// caller records the request, and answers with body or err. With pages,
+// it answers each call with the next of them, and records each path.
 type caller struct {
 	method, path string
+	paths        []string
 	contentType  string
 	body         []byte
 	answer       []byte
+	pages        [][]byte
 	err          error
 }
 
@@ -105,8 +124,12 @@ func (c *caller) Send(
 	body []byte,
 ) (*client.Response[json.RawMessage], error) {
 	c.method, c.path, c.contentType, c.body = method, path, contentType, body
+	c.paths = append(c.paths, path)
 	if c.err != nil {
 		return nil, c.err
+	}
+	if len(c.pages) > 0 {
+		c.answer, c.pages = c.pages[0], c.pages[1:]
 	}
 
 	return client.NewResponse(json.RawMessage(c.answer), c.answer), nil
@@ -307,6 +330,66 @@ func (s *CommandPublicTestSuite) TestRun() {
 			},
 		},
 		{
+			name:   "when the method pages, it reads each page to the last and prints each",
+			method: "pages",
+			in:     pageInput{},
+			json:   true,
+			caller: &caller{pages: [][]byte{
+				[]byte(`{"names":["a"],"next":"7"}`),
+				[]byte(`{"names":["b"],"next":"3"}`),
+				[]byte(`{"names":["c"]}`),
+			}},
+			validateFunc: func(c *caller, out string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"/api/thing/pages",
+					"/api/thing/pages?after=7",
+					"/api/thing/pages?after=3",
+				}, c.paths)
+				s.Contains(out, `"a"`)
+				s.Contains(out, `"b"`)
+				s.Contains(out, `"c"`)
+			},
+		},
+		{
+			name:   "when the cursor field has no json tag, its Go name names it",
+			method: "untagged",
+			in:     untaggedPageInput{},
+			json:   true,
+			caller: &caller{pages: [][]byte{
+				[]byte(`{"names":["a"],"next":"7"}`),
+				[]byte(`{"names":["b"]}`),
+			}},
+			validateFunc: func(c *caller, _ string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"/api/thing/untagged",
+					"/api/thing/untagged?After=7",
+				}, c.paths)
+			},
+		},
+		{
+			name:   "when a page fails, the error is reported and no more pages are read",
+			method: "pages",
+			in:     pageInput{},
+			caller: &caller{err: errors.New("api error (500): failed")},
+			validateFunc: func(c *caller, _ string, err error) {
+				s.EqualError(err, "api error (500): failed")
+				s.Len(c.paths, 1)
+			},
+		},
+		{
+			name:   "when a method does not page, a next in its answer reads no more",
+			method: "get",
+			in:     getInput{Name: "web"},
+			json:   true,
+			caller: &caller{answer: []byte(`{"name":"web-01","next":"7"}`)},
+			validateFunc: func(c *caller, _ string, err error) {
+				s.Require().NoError(err)
+				s.Len(c.paths, 1)
+			},
+		},
+		{
 			name:   "when the call fails, the error is reported",
 			method: "get",
 			in:     getInput{Name: "web"},
@@ -348,6 +431,10 @@ func (s *CommandPublicTestSuite) TestRun() {
 				case retryInput:
 					endpointcommand.Run(cmd, group, tc.method, in)
 				case badBody:
+					endpointcommand.Run(cmd, group, tc.method, in)
+				case pageInput:
+					endpointcommand.Run(cmd, group, tc.method, in)
+				case untaggedPageInput:
 					endpointcommand.Run(cmd, group, tc.method, in)
 				}
 			})

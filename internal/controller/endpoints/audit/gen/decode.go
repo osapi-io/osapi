@@ -44,6 +44,15 @@ func decodeExport(
 	c *echo.Context,
 ) (audit.ExportInput, string, bool) {
 	var in audit.ExportInput
+	if msg, ok := server.Query(c, "after", &in.After); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
 
 	return in, "", true
 }

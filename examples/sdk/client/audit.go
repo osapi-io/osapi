@@ -32,7 +32,8 @@ var examples = []struct {
 	{"list-2", "List audit log entries, with --limit 10 --offset 20", runList2},
 	{"list-3", "List audit log entries, with --writes --user ops@example.com", runList3},
 	{"list-4", "List audit log entries, with --operation hostname --status 403", runList4},
-	{"export", "Export all audit log entries", runExport},
+	{"export", "Export the audit log, a page at a time", runExport},
+	{"export-2", "Export the audit log, a page at a time, with --limit 100", runExport2},
 	{"get", "Get a single audit log entry", runGet},
 }
 
@@ -97,12 +98,25 @@ func runList4(
 	return show(resp.Data)
 }
 
-// runExport runs the example export: export all audit log entries.
+// runExport runs the example export: export the audit log, a page at a time.
 func runExport(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	resp, err := c.Audit.Export(ctx)
+	resp, err := c.Audit.Export(ctx, client.AuditExportParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runExport2 runs the example export-2: export the audit log, a page at a time, with --limit 100.
+func runExport2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Audit.Export(ctx, client.AuditExportParams{Limit: 100})
 	if err != nil {
 		return err
 	}

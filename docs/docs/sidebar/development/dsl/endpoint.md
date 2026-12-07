@@ -172,6 +172,16 @@ the method's name, the CLI command is under it too: osapi client &lt;group&gt;
 Use: For a path beside the key, such as /api/agent/pending, or with no key, such
 as /api/file/stale.
 
+### `.Pages("after", "next")`
+
+Makes the method answer a page at a time, by a cursor: after is a string query
+field of the input, and next is a string field of the output, empty on the last
+page. The command reads each page, with after set to the next of the page
+before, and prints each page as it reads it.
+
+Use: For a read of a whole log or list that can be too large for one answer,
+such as the export of the audit log. Validate checks the two fields.
+
 ### `.CommandSub("word")`
 
 Puts the CLI command under a word that is not a segment of the path: osapi

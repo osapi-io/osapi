@@ -88,6 +88,11 @@ const (
 	// RuleStutter: a type of the group's package does not repeat the name
 	// of its package, as agent.AgentInfo does. Go reads it as agent.Info.
 	RuleStutter = "stutter"
+	// RulePages: the cursor fields that Pages names are a string query
+	// field of the input and a string field of the output. The command
+	// reads a page after the next one: a misspelled field read the first
+	// page again and again.
+	RulePages = "pages"
 )
 
 // inValues are the values of the in tag: where a field of a request comes
@@ -110,6 +115,24 @@ func hasField(
 	}
 
 	return false
+}
+
+// pagesFields reports whether after is a string field of m's input tagged
+// in:"query", and next a string field of its output.
+func pagesFields(
+	m *Method,
+	after string,
+	next string,
+) bool {
+	in := slices.IndexFunc(fields(m.In), func(f reflect.StructField) bool {
+		return jsonName(f) == after && f.Type.Kind() == reflect.String &&
+			f.Tag.Get("in") == "query"
+	})
+	out := slices.IndexFunc(fields(m.Out), func(f reflect.StructField) bool {
+		return jsonName(f) == next && f.Type.Kind() == reflect.String
+	})
+
+	return in >= 0 && out >= 0
 }
 
 // Checks are the rules Validate applies. osapi dsl endpoint
@@ -136,6 +159,11 @@ var Checks = guide.Checks{
 		Rule:     RulePrints,
 		Requires: "The output that Prints gives an example is a value of the method's output type, and Prints follows an Example.",
 		Fix:      "Give Prints a value of the method's output type, after the Example that it shows.",
+	},
+	{
+		Rule:     RulePages,
+		Requires: "The fields that Pages names are a string field of the input tagged in:\"query\", and a string field of the output.",
+		Fix:      "Name the json field of the cursor of the input first, and the json field of the cursor of the answer second: Pages(\"after\", \"next\").",
 	},
 	{
 		Rule:     RuleIn,
@@ -333,6 +361,11 @@ func Validate(
 					jsonName(f),
 				))
 			}
+		}
+		if after, next, ok := m.Paging(); ok && !pagesFields(m, after, next) {
+			add(m.Name, RulePages, fmt.Sprintf(
+				"Pages names %s and %s, which are not a string query field of the input "+
+					"and a string field of the output.", after, next))
 		}
 		if m.unprinted {
 			add(

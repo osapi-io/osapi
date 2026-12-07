@@ -69,7 +69,9 @@ func Use(
 
 // Run sends method m of g with in, and gives the answer to the command
 // layer to print. The answer decodes into the type of the method's
-// renderer, so the generated command does not name its output type.
+// renderer, so the generated command does not name its output type. A
+// method that Pages answers a page at a time: Run reads each page, and
+// gives each to the command layer as it reads it.
 func Run[In any](
 	cmd *cobra.Command,
 	g *endpoint.Group,
@@ -77,11 +79,34 @@ func Run[In any](
 	in In,
 ) {
 	m := g.Method(method)
+	after, next, paged := m.Paging()
+	for {
+		answer, ok := send(cmd, g, m, in)
+		if !ok {
+			return
+		}
+		clicommand.Output(g, method, in, answer)
+		cursor := cursorOf(answer, next)
+		if !paged || cursor == "" {
+			return
+		}
+		in = withField(in, after, cursor)
+	}
+}
+
+// send sends in to method m of g, and is the answer, or false after it
+// reported the error.
+func send(
+	cmd *cobra.Command,
+	g *endpoint.Group,
+	m *endpoint.Method,
+	in any,
+) ([]byte, bool) {
 	path, body, contentType, err := Build(g, m, in)
 	if err != nil {
 		clicommand.Report(err)
 
-		return
+		return nil, false
 	}
 
 	resp, err := caller().Send(cmd.Context(), m.HTTPMethod(), path, contentType, body)
@@ -89,13 +114,58 @@ func Run[In any](
 	if err != nil && !ok {
 		clicommand.Report(err)
 
-		return
+		return nil, false
 	}
 	if ok {
 		resp = client.NewResponse(data, []byte(data))
 	}
 	clicommand.SetTraceID(resp.TraceID())
-	clicommand.Output(g, method, in, resp.RawJSON())
+
+	return resp.RawJSON(), true
+}
+
+// cursorOf is the string field next of the JSON object answer, or "" when
+// it has none.
+func cursorOf(
+	answer []byte,
+	next string,
+) string {
+	var page map[string]json.RawMessage
+	var cursor string
+	if json.Unmarshal(answer, &page) != nil || json.Unmarshal(page[next], &cursor) != nil {
+		return ""
+	}
+
+	return cursor
+}
+
+// withField is a copy of in with its field of the json name set to value.
+// Validate makes the field that Pages names a string field of the input.
+func withField[In any](
+	in In,
+	name string,
+	value string,
+) In {
+	v := reflect.ValueOf(&in).Elem()
+	for i := range v.NumField() {
+		if jsonField(v.Type().Field(i)) == name {
+			v.Field(i).SetString(value)
+		}
+	}
+
+	return in
+}
+
+// jsonField is the name of f in JSON.
+func jsonField(
+	f reflect.StructField,
+) string {
+	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	if name == "" {
+		return f.Name
+	}
+
+	return name
 }
 
 // Build is the request that sends in to method m of g: the key in the path,

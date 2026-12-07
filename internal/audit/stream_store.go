@@ -168,12 +168,14 @@ func (s *StreamStore) list(
 	return entries, total, nil
 }
 
-// scan gives each entry of the stream to fn, newest first, until fn returns
-// false, and returns the number that it gave. It reads backward from the
-// last entry when it began, one page of readPage sequences at a time, so it
-// holds one page and not the log.
+// scan gives each entry of the stream older than the sequence before to
+// fn, newest first, until fn returns false, and returns the number that it
+// gave. It reads backward from the last entry when it began, or from the
+// entry before before, one page of readPage sequences at a time, so it holds
+// one page and not the log.
 func (s *StreamStore) scan(
 	ctx context.Context,
+	before uint64,
 	fn func(Entry) bool,
 ) (int, error) {
 	info, err := s.nc.StreamInfo(ctx, s.stream)
@@ -185,6 +187,12 @@ func (s *StreamStore) scan(
 	}
 
 	first, end := info.State.FirstSeq, info.State.LastSeq
+	if before > 0 && before <= end {
+		end = before - 1
+	}
+	if end < first {
+		return 0, nil
+	}
 	given := 0
 	for {
 		from := first
@@ -250,6 +258,7 @@ func (s *StreamStore) read(
 				continue
 			}
 
+			entry.Seq = seen
 			entries = append(entries, entry)
 		}
 
@@ -305,10 +314,11 @@ func (s *StreamStore) List(
 // in an audit.scan span.
 func (s *StreamStore) Scan(
 	ctx context.Context,
+	before uint64,
 	fn func(Entry) bool,
 ) error {
 	ctx, span := opspan.Start(ctx, tracerName, "audit.scan")
-	given, err := s.scan(ctx, fn)
+	given, err := s.scan(ctx, before, fn)
 	span.SetAttributes(attribute.Int("osapi.audit.count", given))
 
 	return opspan.End(span, err)

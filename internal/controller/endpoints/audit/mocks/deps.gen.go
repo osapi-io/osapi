@@ -73,15 +73,15 @@ func (mr *MockStoreMockRecorder) List(ctx, limit, offset any) *gomock.Call {
 }
 
 // Scan mocks base method.
-func (m *MockStore) Scan(ctx context.Context, fn func(audit.Entry) bool) error {
+func (m *MockStore) Scan(ctx context.Context, before uint64, fn func(audit.Entry) bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Scan", ctx, fn)
+	ret := m.ctrl.Call(m, "Scan", ctx, before, fn)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Scan indicates an expected call of Scan.
-func (mr *MockStoreMockRecorder) Scan(ctx, fn any) *gomock.Call {
+func (mr *MockStoreMockRecorder) Scan(ctx, before, fn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Scan", reflect.TypeOf((*MockStore)(nil).Scan), ctx, fn)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Scan", reflect.TypeOf((*MockStore)(nil).Scan), ctx, before, fn)
 }

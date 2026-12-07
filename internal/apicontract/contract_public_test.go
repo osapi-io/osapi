@@ -296,7 +296,12 @@ func (s *ContractPublicTestSuite) TestConventions() {
 			name := schema(responses["200"])
 			props, _ := schemas[name].(map[string]any)["properties"].(map[string]any)
 			s.Containsf(props, "items", "%s: a list answers items and total_items", where)
-			s.Containsf(props, "total_items", "%s: a list answers items and total_items", where)
+			// A list that pages by a cursor answers next, the cursor of the
+			// page after it, in place of the total: a total reads the whole
+			// list, which the cursor is there to not do.
+			if _, cursor := props["next"]; !cursor {
+				s.Containsf(props, "total_items", "%s: a list answers items and total_items", where)
+			}
 		}
 	}
 }
