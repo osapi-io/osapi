@@ -204,10 +204,69 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		s.ErrorContains(err, "make ")
 	})
 
+	s.Run("a directory with the files of a setup is refused, and they stay", func() {
+		dir := s.T().TempDir()
+		_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+		s.Require().NoError(err)
+		before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+
+		_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+
+		s.ErrorContains(err, dir+" has a setup (setup.nk, controller.nk, agent.nk, "+
+			"osapi-nats.yaml, nats-server.conf)")
+		s.ErrorContains(err, "Give --force to replace it")
+		after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+		s.Equal(before, after)
+	})
+
+	s.Run("a directory with one file that a create writes is refused", func() {
+		dir := s.T().TempDir()
+		s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.nk"), nil, 0o600))
+
+		_, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+
+		s.ErrorContains(err, dir+" has a setup (account.nk)")
+	})
+
+	s.Run("--force replaces the files of a setup", func() {
+		dir := s.T().TempDir()
+		_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+		s.Require().NoError(err)
+		before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+
+		got, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir, Force: true})
+
+		s.Require().NoError(err)
+		s.Len(got.Files, 5)
+		after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+		s.NotEqual(before, after)
+	})
+
+	s.Run("a file that cannot be checked is the error", func() {
+		vfs := failfs.New(memfs.New())
+		s.Require().NoError(vfs.SetFailFunc(func(
+			_ avfs.VFSBase,
+			fn avfs.FnVFS,
+			_ *failfs.FailParam,
+		) error {
+			if fn == avfs.FnStat {
+				return errors.New("stat: denied")
+			}
+
+			return nil
+		}))
+		d := s.deps()
+		d.FS = vfs
+
+		_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
+
+		s.ErrorContains(err, "check /nats/osapi-nats.yaml: stat: denied")
+	})
+
 	s.Run("files that cannot be written are the error", func() {
 		dir := s.T().TempDir()
 		s.Require().NoError(os.MkdirAll(filepath.Join(dir, "osapi-nats.yaml", "x"), 0o700))
-		_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+		_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: dir, Force: true})
 		s.Error(err)
 	})
 }

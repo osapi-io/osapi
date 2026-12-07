@@ -21,6 +21,9 @@ deletes at once. It adds the user to the revocations of osapi's account
 account (`system.creds`), which may send only that update. `--print` also prints
 the resolver file.
 
+It refuses a directory that has a file of a setup that it would write, because
+each agent of that setup would have to join again. `--force` replaces the files.
+
 ```bash
 osapi nats auth operator create [flags]
 ```
@@ -126,6 +129,7 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                            | Default |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--force` | Replace the files of a setup that the directory has. Without it, a create refuses such a directory     |         |
 | `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 

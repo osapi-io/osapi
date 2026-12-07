@@ -85,6 +85,25 @@ const (
 	SystemCredsFile        = "system.creds"
 )
 
+// The names of the files that Password, NKey and Operator write to their
+// directory. A create of the CLI refuses a directory that has one of them,
+// because the files of a setup that agents use would be replaced.
+var (
+	PasswordFiles = []string{OsapiConfig, "nats-server.conf"}
+	NKeyFiles     = []string{
+		"setup.nk",
+		"controller.nk",
+		"agent.nk",
+		OsapiConfig,
+		"nats-server.conf",
+	}
+	OperatorFiles = []string{
+		"setup.creds", "controller.creds", "agent.creds", SystemCredsFile, "resolver.conf",
+		"operator.nk", "account.nk", AccountPubFile, "agent-signing.nk", "join-signing.nk",
+		AccountJWTFile, OperatorSigningKeyFile, SystemSigningKeyFile, OsapiConfig,
+	}
+)
+
 // staticRoles are the roles of a user or a credential that osapi keeps:
 // the join's bootstrap user is static only with passwords.
 var staticRoles = []bus.Role{bus.RoleSetup, bus.RoleController, bus.RoleAgent}

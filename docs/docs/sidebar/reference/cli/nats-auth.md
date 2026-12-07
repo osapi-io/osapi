@@ -24,12 +24,13 @@ Make the NATS authentication of osapi, a credential for each role.
 | Description | Make a user and a random password for each osapi role |
 | Refuses     | no directory                                          |
 
-### Flags (2)
+### Flags (3)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
+| ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
+| --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |
 
 ## [osapi nats auth operator create](../../usage/cli/nats/auth/operator/create.md)
 
@@ -39,12 +40,13 @@ Make the NATS authentication of osapi, a credential for each role.
 | Description | Make an operator, an account, and a credentials file for each osapi role |
 | Refuses     | no directory                                                             |
 
-### Flags (2)
+### Flags (3)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
+| ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
+| --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |
 
 ## [osapi nats auth operator update](../../usage/cli/nats/auth/operator/update.md)
 
@@ -69,9 +71,10 @@ Make the NATS authentication of osapi, a credential for each role.
 | Description | Make an nkey for each osapi role |
 | Refuses     | no directory                     |
 
-### Flags (2)
+### Flags (3)
 
-| FLAG    | TYPE   | VALIDATE  | HELP                                                                                        |
-| ------- | ------ | --------- | ------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700 |
-| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                 |
+| FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
+| ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
+| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
+| --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |

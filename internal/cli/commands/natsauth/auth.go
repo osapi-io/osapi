@@ -26,6 +26,12 @@ package natsauth
 
 import "github.com/osapi-io/osapi/internal/cli/command"
 
+// refuses is the part of the help of each create about a directory that
+// has a setup.
+const refuses = "It refuses a directory that has a file of a setup that it would write,\n" +
+	"because each agent of that setup would have to join again. `--force`\n" +
+	"replaces the files."
+
 // Group is the auth group's definition.
 var Group = command.Register(command.Define(
 	"auth",
@@ -47,7 +53,7 @@ var Group = command.Register(command.Define(
 			"server and the auth of the controller and the agent, and `nats-server.conf`,\n"+
 			"the authorization block of a NATS server that osapi does not run. Each file\n"+
 			"is mode 0600, and no password is on the command line. `--print` also\n"+
-			"prints the server's block.").
+			"prints the server's block.\n\n"+refuses).
 		Example("--out /etc/osapi/nats").
 		Prints(samplePassword).
 		Fails("no directory", CreateInput{}).
@@ -71,7 +77,7 @@ var Group = command.Register(command.Define(
 			"account (`account.jwt`), signs the account again with an operator\n"+
 			"signing key (`operator-signing.nk`), and sends it to the server as a\n"+
 			"user of the system account (`system.creds`), which may send only that\n"+
-			"update. `--print` also prints the resolver file.").
+			"update. `--print` also prints the resolver file.\n\n"+refuses).
 		Example("--out /etc/osapi/nats").
 		Prints(sampleOperator).
 		Fails("no directory", CreateInput{}).
@@ -105,7 +111,7 @@ var Group = command.Register(command.Define(
 			"server that osapi does not run, with the least permissions of each role.\n"+
 			"Each file is mode 0600. A join over NATS needs a password or a JWT for its\n"+
 			"bootstrap user: use `password create` or `operator create` for it.\n"+
-			"`--print` also prints the server's block.").
+			"`--print` also prints the server's block.\n\n"+refuses).
 		Example("--out /etc/osapi/nats").
 		Prints(sampleNKey).
 		Fails("no directory", CreateInput{}).
