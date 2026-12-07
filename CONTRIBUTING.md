@@ -766,7 +766,10 @@ starts, a command on an agent that has commands off, and a reboot. A scenario
 with `labOnly` runs only against a deployment such as the lab, because it takes
 its target down: the reboot never runs on the CI runner. `fixtureAgent` sets
 keys of a fixture agent's config, such as `command.enabled: false`. Do not write
-a flow as a test method of its own: add a scenario. `TestEachStepIsACommand`, in
+a flow as a test method of its own: add a scenario. The exception is a case that
+sends a request that the CLI cannot make, such as a token that is expired or
+that another key signed: it is a test method that sends raw HTTP, such as
+`TestBadTokens` in `authz_allow_test.go`. `TestEachStepIsACommand`, in
 `scenario_test.go`, has no build tag. It fails for a step whose command or flag
 does not exist, for an unknown check, and for a placeholder that no step before
 it keeps.
