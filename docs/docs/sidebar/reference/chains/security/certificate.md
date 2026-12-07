@@ -20,45 +20,45 @@ The behaviors that certificate calls, and each call that its examples make.
 
 ## A CA that osapi deployed reads by its name (list)
 
-| CALL               | SENDS                                                       | GETS                                                                             |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate list   |                                                             | \[&#123;"name":"mozilla/Example_Root","path":"/usr/share/ca-certificates/mo…     |
-| └─ managedfile get | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
+| CALL                  | SENDS                                                       | GETS                                                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate list      |                                                             | \[&#123;"name":"mozilla/Example_Root","path":"/usr/share/ca-certificates/mo…          |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
 
 ## A CA that osapi deployed on SUSE (list)
 
-| CALL               | SENDS                                             | GETS                                                                             |
-| ------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate list   |                                                   | \[&#123;"name":"internal-ca","path":"/etc/pki/trust/anchors/osapi-internal-…     |
-| └─ managedfile get | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
+| CALL                  | SENDS                                             | GETS                                                                                  |
+| --------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate list      |                                                   | \[&#123;"name":"internal-ca","path":"/etc/pki/trust/anchors/osapi-internal-…          |
+| └─ managedfile status | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
 
 ## A CA that osapi deployed, by the name it was deployed with (get)
 
-| CALL               | SENDS                                                       | GETS                                                                             |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate get    | name=internal-ca                                            | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…           |
-| └─ managedfile get | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
+| CALL                  | SENDS                                                       | GETS                                                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate get       | name=internal-ca                                            | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…                |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
 
 ## A CA that osapi deployed on the RHEL family (get)
 
-| CALL               | SENDS                                                       | GETS                                                                             |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate get    | name=internal-ca                                            | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…           |
-| └─ managedfile get | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
+| CALL                  | SENDS                                                       | GETS                                                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate get       | name=internal-ca                                            | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…                |
+| └─ managedfile status | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
 
 ## A CA that osapi deployed on SUSE (get)
 
-| CALL               | SENDS                                             | GETS                                                                             |
-| ------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate get    | name=internal-ca                                  | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…           |
-| └─ managedfile get | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
+| CALL                  | SENDS                                             | GETS                                                                                  |
+| --------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate get       | name=internal-ca                                  | enabled=true fingerprint=6513d3f115f766cdffa3922e5ee47c4cccc98475cbe6…                |
+| └─ managedfile status | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
 
 ## Add a CA (create)
 
 | CALL                  | SENDS                                                                                  | GETS                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | certificate create    | name=internal-ca object=internal-ca.pem                                                | changed=true name=internal-ca                                                |
-| └─ managedfile get    | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | error: /usr/local/share/ca-certificates/osapi-internal-ca.crt: not managed   |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | deployed=false record=&#123;"metadata":null,"path":"/usr/local/share/ca-ce…  |
 | └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed… |
 | └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=true path=/usr/local/share/ca-certificates/osapi-internal-ca.…       |
 
@@ -67,7 +67,7 @@ The behaviors that certificate calls, and each call that its examples make.
 | CALL                  | SENDS                                                                                  | GETS                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | certificate create    | name=internal-ca object=internal-ca.pem                                                | changed=true name=internal-ca                                                |
-| └─ managedfile get    | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt                            | error: /etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt: not managed   |
+| └─ managedfile status | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt                            | deployed=false record=&#123;"metadata":null,"path":"/etc/pki/ca-trust/sour…  |
 | └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed… |
 | └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=true path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.…       |
 
@@ -76,82 +76,82 @@ The behaviors that certificate calls, and each call that its examples make.
 | CALL                  | SENDS                                                                                  | GETS                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | certificate create    | name=internal-ca object=internal-ca.pem                                                | changed=true name=internal-ca                                                |
-| └─ managedfile get    | path=/etc/pki/trust/anchors/osapi-internal-ca.crt                                      | error: /etc/pki/trust/anchors/osapi-internal-ca.crt: not managed             |
+| └─ managedfile status | path=/etc/pki/trust/anchors/osapi-internal-ca.crt                                      | deployed=false record=&#123;"metadata":null,"path":"/etc/pki/trust/anchors…  |
 | └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed… |
 | └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=true path=/etc/pki/trust/anchors/osapi-internal-ca.crt               |
 
 ## A CA that osapi deployed with the same content (create)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate create    | name=internal-ca object=internal-ca.pem                                                | changed=false name=internal-ca                                                   |
-| └─ managedfile get    | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed…     |
-| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=false path=/usr/local/share/ca-certificates/osapi-internal-ca…           |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate create    | name=internal-ca object=internal-ca.pem                                                | changed=false name=internal-ca                                                        |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed…          |
+| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=false path=/usr/local/share/ca-certificates/osapi-internal-ca…                |
 
 ## Write a CA from a new object (update)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…     |
-| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/usr/local/share/ca-certificates/osapi-internal-ca.…           |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…          |
+| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/usr/local/share/ca-certificates/osapi-internal-ca.…                |
 
 ## Write a CA from a new object on the RHEL family (update)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt                            | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…     |
-| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.…           |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt                            | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…          |
+| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.…                |
 
 ## Write a CA from a new object on SUSE (update)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/etc/pki/trust/anchors/osapi-internal-ca.crt                                      | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…     |
-| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/etc/pki/trust/anchors/osapi-internal-ca.crt                   |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate update    | name=internal-ca object=internal-ca-2.pem                                              | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/etc/pki/trust/anchors/osapi-internal-ca.crt                                      | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ object get         | name=internal-ca-2.pem                                                                 | content=&lt;12 lines&gt; content_type=raw name=internal-ca-2.pem sha256=a6a…          |
+| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca-2.pem"&#125; mode=0644 … | changed=true path=/etc/pki/trust/anchors/osapi-internal-ca.crt                        |
 
 ## The object that it was deployed from (update)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate update    | name=internal-ca                                                                       | changed=false name=internal-ca                                                   |
-| └─ managedfile get    | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed…     |
-| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=false path=/usr/local/share/ca-certificates/osapi-internal-ca…           |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate update    | name=internal-ca                                                                       | changed=false name=internal-ca                                                        |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt                            | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ object get         | name=internal-ca.pem                                                                   | content=&lt;12 lines&gt; content_type=raw name=internal-ca.pem sha256=333ed…          |
+| └─ managedfile update | content=&lt;12 lines&gt; metadata=&#123;"object":"internal-ca.pem"&#125; mode=0644 ob… | changed=false path=/usr/local/share/ca-certificates/osapi-internal-ca…                |
 
 ## Remove a CA (delete)
 
-| CALL                  | SENDS                                                       | GETS                                                                             |
-| --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate delete    | name=internal-ca                                            | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ managedfile delete | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | changed=true path=/usr/local/share/ca-certificates/osapi-internal-ca.…           |
+| CALL                  | SENDS                                                       | GETS                                                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate delete    | name=internal-ca                                            | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ managedfile delete | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | changed=true path=/usr/local/share/ca-certificates/osapi-internal-ca.…                |
 
 ## Remove a CA on the RHEL family (delete)
 
-| CALL                  | SENDS                                                       | GETS                                                                             |
-| --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate delete    | name=internal-ca                                            | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ managedfile delete | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | changed=true path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.…           |
+| CALL                  | SENDS                                                       | GETS                                                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate delete    | name=internal-ca                                            | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ managedfile delete | path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.crt | changed=true path=/etc/pki/ca-trust/source/anchors/osapi-internal-ca.…                |
 
 ## Remove a CA on SUSE (delete)
 
-| CALL                  | SENDS                                             | GETS                                                                             |
-| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| certificate delete    | name=internal-ca                                  | changed=true name=internal-ca                                                    |
-| └─ managedfile get    | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | metadata=&#123;"object":"internal-ca.pem"&#125; object_sha256=333ed17817271213b… |
-| └─ managedfile delete | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | changed=true path=/etc/pki/trust/anchors/osapi-internal-ca.crt                   |
+| CALL                  | SENDS                                             | GETS                                                                                  |
+| --------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| certificate delete    | name=internal-ca                                  | changed=true name=internal-ca                                                         |
+| └─ managedfile status | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | deployed=true record=&#123;"metadata":&#123;"object":"internal-ca.pem"&#125;,"object… |
+| └─ managedfile delete | path=/etc/pki/trust/anchors/osapi-internal-ca.crt | changed=true path=/etc/pki/trust/anchors/osapi-internal-ca.crt                        |
 
 ## A CA that osapi did not deploy (delete)
 
-| CALL               | SENDS                                                       | GETS                                                                       |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| certificate delete | name=internal-ca                                            | changed=false name=internal-ca                                             |
-| └─ managedfile get | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | error: /usr/local/share/ca-certificates/osapi-internal-ca.crt: not managed |
+| CALL                  | SENDS                                                       | GETS                                                                        |
+| --------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| certificate delete    | name=internal-ca                                            | changed=false name=internal-ca                                              |
+| └─ managedfile status | path=/usr/local/share/ca-certificates/osapi-internal-ca.crt | deployed=false record=&#123;"metadata":null,"path":"/usr/local/share/ca-ce… |

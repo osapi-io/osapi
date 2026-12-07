@@ -104,13 +104,13 @@ func (d *linux) Update(
 	ctx context.Context,
 	servers []string,
 ) (bool, error) {
-	record, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: d.file})
 	switch {
-	case errors.Is(err, managedfile.ErrNotManaged), err == nil && record.Undeployed:
-		return false, fmt.Errorf("ntp update: osapi manages no servers: %w", behavior.ErrNotFound)
 	case err != nil:
 		return false, fmt.Errorf("ntp update: %w", err)
+	case !st.Deployed:
+		return false, fmt.Errorf("ntp update: osapi manages no servers: %w", behavior.ErrNotFound)
 	}
 
 	return d.write(ctx, "update", servers)

@@ -65,18 +65,18 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                                                                                                                                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                                                                                                                                                                                  |
-| Verb        | read                                                                                                                                                                                                                                                                                                                 |
-| Description | Show whether a deployed file holds what osapi wrote                                                                                                                                                                                                                                                                  |
-| Detail      | Compares the file on the host with the record that osapi keeps of what it deployed: in-sync when they agree, drifted when something changed the file, missing when osapi deployed the file and it is gone, and unmanaged when osapi did not deploy the path or undeployed it. A path that is a directory is refused. |
-| HTTP        | GET                                                                                                                                                                                                                                                                                                                  |
-| Route       | /api/node/&#123;hostname&#125;/file                                                                                                                                                                                                                                                                                  |
-| Permission  | file:read                                                                                                                                                                                                                                                                                                            |
-| Command     | [osapi client node file get](../../../../usage/cli/client/node/file/get.md)                                                                                                                                                                                                                                          |
-| Input type  | StatusInput                                                                                                                                                                                                                                                                                                          |
-| Output type | Status                                                                                                                                                                                                                                                                                                               |
+|             |                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                                                                                    |
+| Verb        | read                                                                                                                                                                                                                                                                                                                   |
+| Description | Show whether a deployed file holds what osapi wrote                                                                                                                                                                                                                                                                    |
+| Detail      | Compares the file on the host with the record that osapi keeps of what it deployed: in-sync when they agree, drifted when something changed the file, missing when no file is at the path, and unmanaged when a file is there that osapi did not deploy or undeployed. A deployed path that is a directory is refused. |
+| HTTP        | GET                                                                                                                                                                                                                                                                                                                    |
+| Route       | /api/node/&#123;hostname&#125;/file                                                                                                                                                                                                                                                                                    |
+| Permission  | file:read                                                                                                                                                                                                                                                                                                              |
+| Command     | [osapi client node file get](../../../../usage/cli/client/node/file/get.md)                                                                                                                                                                                                                                            |
+| Input type  | StatusInput                                                                                                                                                                                                                                                                                                            |
+| Output type | Status                                                                                                                                                                                                                                                                                                                 |
 
 ### Input (1)
 
@@ -92,13 +92,14 @@ None. Declare them with behavior.Config.
 | state  | string | in-sync, drifted, missing, unmanaged, or pending while a change waits for the controller's confirm |
 | sha256 | string | SHA-256 of the file on the host, when it is there                                                  |
 
-### Examples (3)
+### Examples (4)
 
 | EXAMPLE                          | INPUT                             | OUTPUT                                                                                                                    |
 | -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | A deployed file                  | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=in-sync, sha256=0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60 |
-| A path that osapi did not deploy | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=unmanaged                                                                        |
-| A file that osapi undeployed     | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=unmanaged                                                                        |
+| A file that osapi did not deploy | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=unmanaged                                                                        |
+| A path with no file              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=missing                                                                          |
+| A file that osapi undeployed     | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf, state=missing                                                                          |
 
 ## Method update
 
@@ -147,18 +148,18 @@ None. Declare them with behavior.Config.
 
 ## Method delete
 
-|             |                                                                                                                                                                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | delete                                                                                                                                                                                                                         |
-| Verb        | write                                                                                                                                                                                                                          |
-| Description | Remove a file that osapi deployed                                                                                                                                                                                              |
-| Detail      | Removes the file and keeps its record, marked undeployed, so status reports unmanaged. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. The object stays in the object store. |
-| HTTP        | DELETE                                                                                                                                                                                                                         |
-| Route       | /api/node/&#123;hostname&#125;/file                                                                                                                                                                                            |
-| Permission  | file:write                                                                                                                                                                                                                     |
-| Command     | [osapi client node file delete](../../../../usage/cli/client/node/file/delete.md)                                                                                                                                              |
-| Input type  | DeleteInput                                                                                                                                                                                                                    |
-| Output type | DeleteResult                                                                                                                                                                                                                   |
+|             |                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                                                                       |
+| Verb        | write                                                                                                                                                                                                                        |
+| Description | Remove a file that osapi deployed                                                                                                                                                                                            |
+| Detail      | Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. The object stays in the object store. |
+| HTTP        | DELETE                                                                                                                                                                                                                       |
+| Route       | /api/node/&#123;hostname&#125;/file                                                                                                                                                                                          |
+| Permission  | file:write                                                                                                                                                                                                                   |
+| Command     | [osapi client node file delete](../../../../usage/cli/client/node/file/delete.md)                                                                                                                                            |
+| Input type  | DeleteInput                                                                                                                                                                                                                  |
+| Output type | DeleteResult                                                                                                                                                                                                                 |
 
 ### Input (1)
 

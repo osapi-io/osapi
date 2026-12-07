@@ -63,6 +63,28 @@ type Result struct {
 	Changed bool   `json:"changed" doc:"Whether the host changed"`
 }
 
+// The states of a path, as Status reads it. Each one is an answer, not an
+// error: an error means only that a read failed.
+const (
+	// StateManaged is a path that osapi deployed. Status does not look at
+	// it, so the file can be gone.
+	StateManaged = "managed"
+	// StateUnmanaged is a file that is there, and that osapi did not deploy
+	// or stopped managing.
+	StateUnmanaged = "unmanaged"
+	// StateMissing is a path that osapi does not manage, with nothing at it.
+	StateMissing = "missing"
+)
+
+// StatusResult is the state of a path, with the record osapi keeps of it.
+type StatusResult struct {
+	State string `json:"state" doc:"managed: osapi deployed the path, which is not looked at; unmanaged: a file is there that osapi did not deploy, or stopped managing; missing: osapi does not manage the path, and nothing is there"`
+	// Deployed is whether osapi manages the path: it keeps a record of it
+	// and has not stopped. It is also true of a deployed file that is gone.
+	Deployed bool   `json:"deployed" doc:"Whether osapi keeps a record of the file and still manages it, also when the file is gone"`
+	Record   Record `json:"record"   doc:"The record osapi keeps of the file; only its path when osapi keeps none"`
+}
+
 // Record is what osapi keeps about a file it wrote.
 type Record struct {
 	Path       string            `json:"path"       doc:"Absolute path of the file"`

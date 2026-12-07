@@ -217,6 +217,116 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	}
 }
 
+func (s *MethodsPublicTestSuite) TestStatus() {
+	rec := managedfile.Record{Path: "/etc/motd", SHA256: "abc"}
+	tests := []struct {
+		name         string
+		path         string
+		record       managedfile.Record
+		readErr      error
+		exists       bool
+		existsErr    error
+		noExists     bool
+		validateFunc func(managedfile.StatusResult, error)
+	}{
+		{
+			// A deployed file can be one that only root reads, under a
+			// directory that the agent cannot search, so the caller reads it
+			// as root.
+			name:     "when osapi deployed the file, it is managed and the path is not looked at",
+			record:   rec,
+			noExists: true,
+			validateFunc: func(got managedfile.StatusResult, err error) {
+				s.Require().NoError(err)
+				s.Equal(managedfile.StatusResult{
+					State: managedfile.StateManaged, Deployed: true, Record: rec,
+				}, got)
+			},
+		},
+		{
+			name:    "when osapi keeps no record and a file is there, it is unmanaged",
+			readErr: managedfile.ErrNotManaged,
+			exists:  true,
+			validateFunc: func(got managedfile.StatusResult, err error) {
+				s.Require().NoError(err)
+				s.Equal(managedfile.StatusResult{
+					State:  managedfile.StateUnmanaged,
+					Record: managedfile.Record{Path: "/etc/motd"},
+				}, got)
+			},
+		},
+		{
+			name:    "when osapi keeps no record and nothing is there, it is missing",
+			readErr: managedfile.ErrNotManaged,
+			validateFunc: func(got managedfile.StatusResult, err error) {
+				s.Require().NoError(err)
+				s.Equal(managedfile.StatusResult{
+					State:  managedfile.StateMissing,
+					Record: managedfile.Record{Path: "/etc/motd"},
+				}, got)
+			},
+		},
+		{
+			name:   "when osapi stopped managing a file that is there, it is unmanaged",
+			record: managedfile.Record{Path: "/etc/motd", Undeployed: true},
+			exists: true,
+			validateFunc: func(got managedfile.StatusResult, err error) {
+				s.Require().NoError(err)
+				s.Equal(managedfile.StatusResult{
+					State:  managedfile.StateUnmanaged,
+					Record: managedfile.Record{Path: "/etc/motd", Undeployed: true},
+				}, got)
+			},
+		},
+		{
+			name:     "when the record cannot be read, it fails",
+			readErr:  managedfile.ErrUnreadable,
+			noExists: true,
+			validateFunc: func(_ managedfile.StatusResult, err error) {
+				s.ErrorContains(err, "record unreadable")
+			},
+		},
+		{
+			name:      "when a path that osapi does not manage cannot be looked at, it fails",
+			readErr:   managedfile.ErrNotManaged,
+			existsErr: errors.New("permission denied"),
+			validateFunc: func(_ managedfile.StatusResult, err error) {
+				s.ErrorContains(err, "permission denied")
+			},
+		},
+		{
+			name:     "when the path is relative, it fails",
+			path:     "etc/motd",
+			noExists: true,
+			validateFunc: func(_ managedfile.StatusResult, err error) {
+				s.ErrorContains(err, "want an absolute path")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := "/etc/motd"
+			if tc.path != "" {
+				path = tc.path
+			} else {
+				s.mock.EXPECT().Read(gomock.Any(), path).Return(tc.record, tc.readErr)
+			}
+			if !tc.noExists {
+				s.mock.EXPECT().Exists(gomock.Any(), path).Return(tc.exists, tc.existsErr)
+			}
+
+			got, err := managedfile.Status(
+				context.Background(),
+				s.mock,
+				managedfile.GetInput{Path: path},
+			)
+
+			tc.validateFunc(got, err)
+		})
+	}
+}
+
 func (s *MethodsPublicTestSuite) TestMarkUnapplied() {
 	tests := []struct {
 		name     string

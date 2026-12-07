@@ -210,12 +210,12 @@ func pendingScenarios() []scenario {
 					return st
 				}(),
 				{
-					name: "the record is not managed",
+					name: "the path has no file",
 					cli: []string{
 						"client", "node", "file", "get", "--target", "{target}", "--json",
 						"--path", "/etc/netplan/osapi-osapi8.yaml",
 					},
-					checks: []check{{path: "results[0].state", op: "==", want: "unmanaged"}},
+					checks: []check{{path: "results[0].state", op: "==", want: "missing"}},
 				},
 				{
 					name: "nothing waits",

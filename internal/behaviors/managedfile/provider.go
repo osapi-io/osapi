@@ -46,4 +46,7 @@ type Provider interface {
 	// Read is the record of path: ErrNotManaged without one, ErrUnreadable
 	// when it cannot be read.
 	Read(ctx context.Context, path string) (Record, error)
+	// Exists is whether anything is at path, as the agent sees it. It reads
+	// no content.
+	Exists(ctx context.Context, path string) (bool, error)
 }

@@ -41,6 +41,21 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 	return m.recorder
 }
 
+// Exists mocks base method.
+func (m *MockProvider) Exists(ctx context.Context, path string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Exists", ctx, path)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Exists indicates an expected call of Exists.
+func (mr *MockProviderMockRecorder) Exists(ctx, path any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Exists", reflect.TypeOf((*MockProvider)(nil).Exists), ctx, path)
+}
+
 // Read mocks base method.
 func (m *MockProvider) Read(ctx context.Context, path string) (managedfile.Record, error) {
 	m.ctrl.T.Helper()

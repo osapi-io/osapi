@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -600,6 +601,69 @@ func (s *DebianPublicTestSuite) TestReadOfAnObjectChecksum() {
 
 	s.NoError(err)
 	s.Equal("abc", got.ObjectSHA256)
+}
+
+// TestExists: a path that the agent cannot look at is an error, not a path
+// with nothing at it.
+func (s *DebianPublicTestSuite) TestExists() {
+	tests := []struct {
+		name         string
+		onDisk       bool
+		broken       bool
+		validateFunc func(bool, error)
+	}{
+		{
+			name:   "when a file is there, it exists",
+			onDisk: true,
+			validateFunc: func(got bool, err error) {
+				s.Require().NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name: "when nothing is there, it does not",
+			validateFunc: func(got bool, err error) {
+				s.Require().NoError(err)
+				s.False(got)
+			},
+		},
+		{
+			name:   "when the path cannot be looked at, it fails",
+			broken: true,
+			validateFunc: func(got bool, err error) {
+				s.EqualError(err, "stat "+path+": permission denied")
+				s.False(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
+			if tc.onDisk {
+				s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
+			}
+			var vfs avfs.VFS = fs
+			if tc.broken {
+				broken := failfs.New(fs)
+				_ = broken.SetFailFunc(
+					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
+						if f == avfs.FnLstat {
+							return errors.New("permission denied")
+						}
+
+						return nil
+					})
+				vfs = broken
+			}
+			p := managedfile.NewDebian(vfs, s.state, "file-state", nil, "web-01")
+
+			got, err := p.Exists(context.Background(), path)
+
+			tc.validateFunc(got, err)
+		})
+	}
 }
 
 func (s *DebianPublicTestSuite) TestRemove() {

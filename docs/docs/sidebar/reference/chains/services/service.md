@@ -20,149 +20,149 @@ The behaviors that service calls, and each call that its examples make.
 
 ## A service that osapi deployed reads by its name (list)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service list       |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS…     |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service list          |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS…          |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## A host with two services (list)
 
-| CALL               | SENDS                                      | GETS                                                                         |
-| ------------------ | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| service list       |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS… |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | error: /etc/systemd/system/osapi-app.service: not managed                    |
+| CALL                  | SENDS                                      | GETS                                                                         |
+| --------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| service list          |                                            | \[&#123;"name":"ssh","state":"running","enabled":true,"description":"OpenBS… |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
 
 ## A running service (get)
 
-| CALL               | SENDS                                      | GETS                                                                   |
-| ------------------ | ------------------------------------------ | ---------------------------------------------------------------------- |
-| service get        | name=ssh                                   | description="OpenBSD Secure Shell server" enabled=true managed=false … |
-| └─ managedfile get | path=/etc/systemd/system/osapi-ssh.service | error: /etc/systemd/system/osapi-ssh.service: not managed              |
+| CALL                  | SENDS                                      | GETS                                                                        |
+| --------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| service get           | name=ssh                                   | description="OpenBSD Secure Shell server" enabled=true managed=false …      |
+| └─ managedfile status | path=/etc/systemd/system/osapi-ssh.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 
 ## A name with .service (get)
 
-| CALL               | SENDS                                      | GETS                                                                   |
-| ------------------ | ------------------------------------------ | ---------------------------------------------------------------------- |
-| service get        | name=ssh.service                           | description="OpenBSD Secure Shell server" enabled=true managed=false … |
-| └─ managedfile get | path=/etc/systemd/system/osapi-ssh.service | error: /etc/systemd/system/osapi-ssh.service: not managed              |
+| CALL                  | SENDS                                      | GETS                                                                        |
+| --------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| service get           | name=ssh.service                           | description="OpenBSD Secure Shell server" enabled=true managed=false …      |
+| └─ managedfile status | path=/etc/systemd/system/osapi-ssh.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 
 ## A service that osapi deployed, by the name it was deployed with (get)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service get        | name=app                                   | description="Example app" enabled=false managed=true name=app state=d…           |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service get           | name=app                                   | description="Example app" enabled=false managed=true name=app state=d…                |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## A service that osapi deployed, by its unit's name (get)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service get        | name=osapi-app                             | description="Example app" enabled=false managed=true name=app state=d…           |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service get           | name=osapi-app                             | description="Example app" enabled=false managed=true name=app state=d…                |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## Deploy a unit file (create)
 
 | CALL                  | SENDS                                                                                  | GETS                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | service create        | name=app object=app.service                                                            | changed=true name=app                                                        |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                             | error: /etc/systemd/system/osapi-app.service: not managed                    |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
 | └─ object get         | name=app.service                                                                       | content=&lt;8 lines&gt; content_type=raw name=app.service sha256=f1f13ddd26… |
 | └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"object":"app.service"&#125; mode=0644 object=… | changed=true path=/etc/systemd/system/osapi-app.service                      |
 
 ## A unit file that has the content (create)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| service create        | name=app object=app.service                                                            | changed=false name=app                                                           |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                             | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
-| └─ object get         | name=app.service                                                                       | content=&lt;8 lines&gt; content_type=raw name=app.service sha256=f1f13ddd26…     |
-| └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"object":"app.service"&#125; mode=0644 object=… | changed=false path=/etc/systemd/system/osapi-app.service                         |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| service create        | name=app object=app.service                                                            | changed=false name=app                                                                |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ object get         | name=app.service                                                                       | content=&lt;8 lines&gt; content_type=raw name=app.service sha256=f1f13ddd26…          |
+| └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"object":"app.service"&#125; mode=0644 object=… | changed=false path=/etc/systemd/system/osapi-app.service                              |
 
 ## Deploy a unit file from content, with no object (create)
 
-| CALL                  | SENDS                                                                        | GETS                                                      |
-| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------- |
-| service create        | content=&lt;8 lines&gt; name=app                                             | changed=true name=app                                     |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                   | error: /etc/systemd/system/osapi-app.service: not managed |
-| └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service   |
+| CALL                  | SENDS                                                                        | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| service create        | content=&lt;8 lines&gt; name=app                                             | changed=true name=app                                                       |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
+| └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                     |
 
 ## A new unit file (update)
 
-| CALL                  | SENDS                                                                                  | GETS                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| service update        | name=app object=app-v2.service                                                         | changed=true name=app                                                            |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                             | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
-| └─ object get         | name=app-v2.service                                                                    | content=&lt;9 lines&gt; content_type=raw name=app-v2.service sha256=a67ff5f…     |
-| └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"object":"app-v2.service"&#125; mode=0644 obje… | changed=true path=/etc/systemd/system/osapi-app.service                          |
+| CALL                  | SENDS                                                                                  | GETS                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| service update        | name=app object=app-v2.service                                                         | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                             | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ object get         | name=app-v2.service                                                                    | content=&lt;9 lines&gt; content_type=raw name=app-v2.service sha256=a67ff5f…          |
+| └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"object":"app-v2.service"&#125; mode=0644 obje… | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
 ## A new unit file from content, with no object (update)
 
-| CALL                  | SENDS                                                                        | GETS                                                                             |
-| --------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| service update        | content=&lt;9 lines&gt; name=app                                             | changed=true name=app                                                            |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service                                   | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
-| └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                          |
+| CALL                  | SENDS                                                                        | GETS                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| service update        | content=&lt;9 lines&gt; name=app                                             | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                   | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
 ## Remove a service (delete)
 
-| CALL                  | SENDS                                      | GETS                                                                             |
-| --------------------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service delete        | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get    | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
-| └─ managedfile delete | path=/etc/systemd/system/osapi-app.service | changed=true path=/etc/systemd/system/osapi-app.service                          |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service delete        | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
+| └─ managedfile delete | path=/etc/systemd/system/osapi-app.service | changed=true path=/etc/systemd/system/osapi-app.service                               |
 
 ## A service that osapi did not deploy (delete)
 
-| CALL               | SENDS                                      | GETS                                                      |
-| ------------------ | ------------------------------------------ | --------------------------------------------------------- |
-| service delete     | name=app                                   | changed=false name=app                                    |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | error: /etc/systemd/system/osapi-app.service: not managed |
+| CALL                  | SENDS                                      | GETS                                                                        |
+| --------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| service delete        | name=app                                   | changed=false name=app                                                      |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 
 ## A unit file that osapi did not deploy (delete)
 
-| CALL               | SENDS                                        | GETS                                                        |
-| ------------------ | -------------------------------------------- | ----------------------------------------------------------- |
-| service delete     | name=agent                                   | changed=false name=agent                                    |
-| └─ managedfile get | path=/etc/systemd/system/osapi-agent.service | error: /etc/systemd/system/osapi-agent.service: not managed |
+| CALL                  | SENDS                                        | GETS                                                                        |
+| --------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
+| service delete        | name=agent                                   | changed=false name=agent                                                    |
+| └─ managedfile status | path=/etc/systemd/system/osapi-agent.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 
 ## Start the service (start)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service start      | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service start         | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## Stop the service (stop)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service stop       | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service stop          | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## Restart the service (restart)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service restart    | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service restart       | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## Enable the service (enable)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service enable     | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service enable        | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |
 
 ## A unit with no \[Install] section (enable)
 
-| CALL               | SENDS                                         | GETS                                                                             |
-| ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------- |
-| service enable     | name=static                                   | changed=false name=static                                                        |
-| └─ managedfile get | path=/etc/systemd/system/osapi-static.service | metadata=&#123;"object":"static.service"&#125; object_sha256=716bed98f25a213a18… |
+| CALL                  | SENDS                                         | GETS                                                                                  |
+| --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| service enable        | name=static                                   | changed=false name=static                                                             |
+| └─ managedfile status | path=/etc/systemd/system/osapi-static.service | deployed=true record=&#123;"metadata":&#123;"object":"static.service"&#125;,"object_… |
 
 ## Disable the service (disable)
 
-| CALL               | SENDS                                      | GETS                                                                             |
-| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| service disable    | name=app                                   | changed=true name=app                                                            |
-| └─ managedfile get | path=/etc/systemd/system/osapi-app.service | metadata=&#123;"object":"app.service"&#125; object_sha256=f1f13ddd26ea6233bbcc7… |
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service disable       | name=app                                   | changed=true name=app                                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"object_sha… |

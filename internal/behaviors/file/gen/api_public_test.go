@@ -106,7 +106,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","sha256":"0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60","state":"in-sync","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A path that osapi did not deploy\" is sent, the host's result is returned",
+			Name: "when the example \"A file that osapi did not deploy\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
@@ -122,7 +122,7 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"unmanaged","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"A path that osapi did not deploy\" is broadcast, every host's result is returned",
+			Name: "when the example \"A file that osapi did not deploy\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
@@ -138,6 +138,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"unmanaged","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"A path with no file\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"file.get",
+				file.StatusInput{Path: "/etc/osapi/file-example.conf"},
+				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"missing"}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"missing","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A path with no file\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"file.get",
+				file.StatusInput{Path: "/etc/osapi/file-example.conf"},
+				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"missing"}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"missing","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the example \"A file that osapi undeployed\" is sent, the host's result is returned",
@@ -150,10 +184,10 @@ func (s *APIPublicTestSuite) TestGet() {
 				"server1",
 				"file.get",
 				file.StatusInput{Path: "/etc/osapi/file-example.conf"},
-				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"unmanaged"}`),
+				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"missing"}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"unmanaged","status":"ok"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"missing","status":"ok"}]}`,
 		},
 		{
 			Name: "when the example \"A file that osapi undeployed\" is broadcast, every host's result is returned",
@@ -166,12 +200,12 @@ func (s *APIPublicTestSuite) TestGet() {
 				"_all",
 				"file.get",
 				file.StatusInput{Path: "/etc/osapi/file-example.conf"},
-				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"unmanaged"}`),
+				servertest.Completed("server1", `{"path":"/etc/osapi/file-example.conf","state":"missing"}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"unmanaged","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","path":"/etc/osapi/file-example.conf","state":"missing","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",

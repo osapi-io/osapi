@@ -326,13 +326,13 @@ func (d *linux) record(
 	ctx context.Context,
 	path string,
 ) (managedfile.Record, bool, error) {
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
-	if errors.Is(err, managedfile.ErrNotManaged) {
-		return managedfile.Record{}, false, nil
+	if err != nil {
+		return managedfile.Record{}, false, err
 	}
 
-	return rec, err == nil && !rec.Undeployed, err
+	return st.Record, st.Deployed, nil
 }
 
 // enabled is whether unit has a link in a .wants, .requires or .upholds
