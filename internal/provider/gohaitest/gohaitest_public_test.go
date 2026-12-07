@@ -24,6 +24,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/provider/gohaitest"
@@ -40,19 +41,51 @@ func TestGohaitestPublicTestSuite(
 }
 
 func (s *GohaitestPublicTestSuite) TestLinux() {
-	src := gohaitest.Linux(s.T(), map[string]string{"/proc/loadavg": "1 2 3"}, map[string]string{
-		"sysctl -n vm.loadavg": "{ 1 2 3 }",
-	})
-	s.Equal("debian", src.Family)
-
-	b, err := src.FS.ReadFile("/proc/loadavg")
-	s.Require().NoError(err)
-	s.Equal("1 2 3", string(b))
-
-	out, err := src.Exec.Execute(context.Background(), "sysctl", "-n", "vm.loadavg")
-	s.Require().NoError(err)
-	s.Equal("{ 1 2 3 }", string(out))
-
-	_, err = src.Exec.Execute(context.Background(), "nope")
-	s.ErrorContains(err, "exec nope: not found")
+	tests := []struct {
+		name         string
+		validateFunc func(src source.Sources)
+	}{
+		{
+			name: "when it is made, its family is debian",
+			validateFunc: func(src source.Sources) {
+				s.Equal("debian", src.Family)
+			},
+		},
+		{
+			name: "when a file is given, its FS reads it",
+			validateFunc: func(src source.Sources) {
+				b, err := src.FS.ReadFile("/proc/loadavg")
+				s.Require().NoError(err)
+				s.Equal("1 2 3", string(b))
+			},
+		},
+		{
+			name: "when a command is given, its runner answers it",
+			validateFunc: func(src source.Sources) {
+				out, err := src.Exec.Execute(context.Background(), "sysctl", "-n", "vm.loadavg")
+				s.Require().NoError(err)
+				s.Equal("{ 1 2 3 }", string(out))
+			},
+		},
+		{
+			name: "when a command is not given, its runner fails",
+			validateFunc: func(src source.Sources) {
+				_, err := src.Exec.Execute(context.Background(), "nope")
+				s.ErrorContains(err, "exec nope: not found")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(
+				gohaitest.Linux(
+					s.T(),
+					map[string]string{"/proc/loadavg": "1 2 3"},
+					map[string]string{
+						"sysctl -n vm.loadavg": "{ 1 2 3 }",
+					},
+				),
+			)
+		})
+	}
 }

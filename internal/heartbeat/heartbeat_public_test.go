@@ -74,29 +74,42 @@ func (s *HeartbeatPublicTestSuite) TearDownTest() {
 
 // TestWriteRegistrationCrypto: the registration carries the crypto of the
 // process.
-func (s *HeartbeatPublicTestSuite) TestWriteRegistrationCrypto() {
-	report := &cryptoreport.Report{Go: "go1.27.3", Mode: types.FIPSOff}
-	hb := heartbeat.New(slog.Default(), heartbeat.Options{
-		KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
-		Component: "nats", Process: s.mockProcess, Interval: time.Second, Crypto: report,
-	})
-	s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
-	s.mockKV.EXPECT().
-		KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
-		DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-			var reg job.ComponentRegistration
-			s.Require().NoError(json.Unmarshal(data, &reg))
-			s.Equal(report, reg.Crypto)
-			return uint64(1), nil
-		})
-	heartbeat.ExportWriteRegistration(context.Background(), hb)
-}
-
 func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
+	report := &cryptoreport.Report{Go: "go1.27.3", Mode: types.FIPSOff}
+
+	// written is the registration that the row's write put, if any.
+	var written []byte
+	capture := func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
+		written = data
+
+		return 1, nil
+	}
+
 	tests := []struct {
-		name      string
-		setupMock func()
+		name string
+		// heartbeat, when set, is the heartbeat of the row in place of
+		// the suite's.
+		heartbeat    *heartbeat.Heartbeat
+		setupMock    func()
+		validateFunc func(reg *job.ComponentRegistration)
 	}{
+		{
+			name: "when the heartbeat has a crypto report, the registration has it",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "nats", Process: s.mockProcess, Interval: time.Second, Crypto: report,
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Equal(report, reg.Crypto)
+			},
+		},
 		{
 			name: "writes registration to KV with correct key and fields",
 			setupMock: func() {
@@ -106,14 +119,13 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Equal("api", reg.Type)
-						s.Equal("web-server-01", reg.Hostname)
-						s.Equal("0.1.0", reg.Version)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Equal("api", reg.Type)
+				s.Equal("web-server-01", reg.Hostname)
+				s.Equal("0.1.0", reg.Version)
 			},
 		},
 		{
@@ -129,15 +141,14 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Require().NotNil(reg.Process)
-						s.InDelta(2.5, reg.Process.CPUPercent, 0.001)
-						s.Equal(int64(1024*1024*100), reg.Process.RSSBytes)
-						s.Equal(20, reg.Process.Goroutines)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Require().NotNil(reg.Process)
+				s.InDelta(2.5, reg.Process.CPUPercent, 0.001)
+				s.Equal(int64(1024*1024*100), reg.Process.RSSBytes)
+				s.Equal(20, reg.Process.Goroutines)
 			},
 		},
 		{
@@ -161,14 +172,13 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Require().Len(reg.Conditions, 1)
-						s.Equal(types.ConditionProcessMemoryPressure, reg.Conditions[0].Type)
-						s.True(reg.Conditions[0].Status)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Require().Len(reg.Conditions, 1)
+				s.Equal(types.ConditionProcessMemoryPressure, reg.Conditions[0].Type)
+				s.True(reg.Conditions[0].Status)
 			},
 		},
 		{
@@ -184,12 +194,11 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Empty(reg.Conditions)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Empty(reg.Conditions)
 			},
 		},
 		{
@@ -201,12 +210,11 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Nil(reg.Process)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Nil(reg.Process)
 			},
 		},
 		{
@@ -226,16 +234,15 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, _ string, data []byte) (uint64, error) {
-						var reg job.ComponentRegistration
-						s.Require().NoError(json.Unmarshal(data, &reg))
-						s.Require().Len(reg.SubComponents, 2)
-						s.Equal("ok", reg.SubComponents["api.server"].Status)
-						s.Equal("http://0.0.0.0:8080", reg.SubComponents["api.server"].Address)
-						s.Equal("ok", reg.SubComponents["api.heartbeat"].Status)
-						s.Empty(reg.SubComponents["api.heartbeat"].Address)
-						return uint64(1), nil
-					})
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Require().Len(reg.SubComponents, 2)
+				s.Equal("ok", reg.SubComponents["api.server"].Status)
+				s.Equal("http://0.0.0.0:8080", reg.SubComponents["api.server"].Address)
+				s.Equal("ok", reg.SubComponents["api.heartbeat"].Status)
+				s.Empty(reg.SubComponents["api.heartbeat"].Address)
 			},
 		},
 		{
@@ -248,6 +255,10 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.mockKV.EXPECT().
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
 					Return(uint64(0), errors.New("put failed"))
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				// No registration is written.
+				s.Nil(reg)
 			},
 		},
 		{
@@ -262,13 +273,29 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 					Return(nil, errors.New("no metrics"))
 				// Put should not be called when marshal fails.
 			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				// No registration is written.
+				s.Nil(reg)
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.setupMock()
-			heartbeat.ExportWriteRegistration(context.Background(), s.heartbeat)
+			hb := s.heartbeat
+			if tt.heartbeat != nil {
+				hb = tt.heartbeat
+			}
+			written = nil
+			heartbeat.ExportWriteRegistration(context.Background(), hb)
+
+			var reg *job.ComponentRegistration
+			if written != nil {
+				reg = &job.ComponentRegistration{}
+				s.Require().NoError(json.Unmarshal(written, reg))
+			}
+			tt.validateFunc(reg)
 		})
 	}
 }

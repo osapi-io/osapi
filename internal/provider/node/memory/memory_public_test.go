@@ -41,25 +41,59 @@ func TestMemoryPublicTestSuite(
 }
 
 func (s *MemoryPublicTestSuite) TestGetStats() {
-	g := &memory.Gohai{Sources: gohaitest.Linux(s.T(), map[string]string{
-		"/proc/meminfo": "MemTotal: 4096 kB\nMemFree: 1024 kB\nMemAvailable: 2048 kB\nCached: 512 kB\nSReclaimable: 0 kB\n",
-	}, nil)}
-	got, err := g.GetStats(context.Background())
-	s.Require().NoError(err)
-	s.Equal(
-		&memory.Result{
-			Total:     4096 * 1024,
-			Available: 2048 * 1024,
-			Free:      1024 * 1024,
-			Cached:    512 * 1024,
+	tests := []struct {
+		name         string
+		files        map[string]string
+		validateFunc func(got *memory.Result, err error)
+	}{
+		{
+			name: "when /proc/meminfo has the sizes, it returns them",
+			files: map[string]string{
+				"/proc/meminfo": "MemTotal: 4096 kB\nMemFree: 1024 kB\nMemAvailable: 2048 kB\nCached: 512 kB\nSReclaimable: 0 kB\n",
+			},
+			validateFunc: func(got *memory.Result, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					&memory.Result{
+						Total:     4096 * 1024,
+						Available: 2048 * 1024,
+						Free:      1024 * 1024,
+						Cached:    512 * 1024,
+					},
+					got,
+				)
+			},
 		},
-		got,
-	)
+		{
+			name: "when the host has no sizes, it returns the error",
+			validateFunc: func(_ *memory.Result, err error) {
+				s.ErrorContains(err, "get memory")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			g := &memory.Gohai{Sources: gohaitest.Linux(s.T(), tt.files, nil)}
+			tt.validateFunc(g.GetStats(context.Background()))
+		})
+	}
+}
 
-	_, err = (&memory.Gohai{Sources: gohaitest.Linux(s.T(), nil, nil)}).GetStats(
-		context.Background(),
-	)
-	s.ErrorContains(err, "get memory")
-
-	s.NotNil(memory.New())
+func (s *MemoryPublicTestSuite) TestNew() {
+	tests := []struct {
+		name         string
+		validateFunc func(got *memory.Gohai)
+	}{
+		{
+			name: "when it is made, it returns a provider",
+			validateFunc: func(got *memory.Gohai) {
+				s.NotNil(got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(memory.New())
+		})
+	}
 }

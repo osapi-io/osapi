@@ -181,5 +181,22 @@ func (s *JoinPublicTestSuite) TestJoin() {
 }
 
 func (s *JoinPublicTestSuite) TestVerifyPin() {
-	s.Error(agent.ExportVerifyPin("SHA256:00", nil), "a server with no certificate")
+	tests := []struct {
+		name         string
+		pin          string
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the server has no certificate, it fails",
+			pin:  "SHA256:00",
+			validateFunc: func(err error) {
+				s.Error(err)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(agent.ExportVerifyPin(tt.pin, nil))
+		})
+	}
 }

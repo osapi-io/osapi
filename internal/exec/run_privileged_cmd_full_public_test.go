@@ -35,29 +35,48 @@ type RunPrivilegedCmdFullPublicTestSuite struct {
 }
 
 func (s *RunPrivilegedCmdFullPublicTestSuite) TestRunPrivilegedCmdFull() {
-	ctx := context.Background()
-
-	s.Run("the output, the errors and a code other than 0 are apart", func() {
-		e := exec.New(slog.Default())
-		out, errOut, code, err := e.RunPrivilegedCmdFull(ctx, "/bin/sh",
-			[]string{"-c", "echo out; echo err >&2; exit 3"}, "")
-		s.Require().NoError(err)
-		s.Equal("out\n", out)
-		s.Equal("err\n", errOut)
-		s.Equal(3, code)
-	})
-	s.Run("stdin goes to the command's standard input", func() {
-		e := exec.New(slog.Default())
-		out, _, code, err := e.RunPrivilegedCmdFull(ctx, "cat", nil, "A=1\n")
-		s.Require().NoError(err)
-		s.Equal("A=1\n", out)
-		s.Equal(0, code)
-	})
-	s.Run("a program that does not start is the error", func() {
-		e := exec.New(slog.Default())
-		_, _, _, err := e.RunPrivilegedCmdFull(ctx, "/nonexistent/osapi-probe", nil, "")
-		s.ErrorContains(err, "failed to execute command")
-	})
+	tests := []struct {
+		name         string
+		cmd          string
+		args         []string
+		stdin        string
+		validateFunc func(out string, errOut string, code int, err error)
+	}{
+		{
+			name: "when the command writes both and exits with a code, they are apart",
+			cmd:  "/bin/sh",
+			args: []string{"-c", "echo out; echo err >&2; exit 3"},
+			validateFunc: func(out string, errOut string, code int, err error) {
+				s.Require().NoError(err)
+				s.Equal("out\n", out)
+				s.Equal("err\n", errOut)
+				s.Equal(3, code)
+			},
+		},
+		{
+			name:  "when stdin is set, it goes to the standard input of the command",
+			cmd:   "cat",
+			stdin: "A=1\n",
+			validateFunc: func(out string, _ string, code int, err error) {
+				s.Require().NoError(err)
+				s.Equal("A=1\n", out)
+				s.Equal(0, code)
+			},
+		},
+		{
+			name: "when the program does not start, it is the error",
+			cmd:  "/nonexistent/osapi-probe",
+			validateFunc: func(_ string, _ string, _ int, err error) {
+				s.ErrorContains(err, "failed to execute command")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			e := exec.New(slog.Default())
+			tt.validateFunc(e.RunPrivilegedCmdFull(context.Background(), tt.cmd, tt.args, tt.stdin))
+		})
+	}
 }
 
 func TestRunPrivilegedCmdFullPublicTestSuite(

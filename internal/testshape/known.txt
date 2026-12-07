@@ -5,19 +5,15 @@
 # message <file> <count>: osapi-io/osapi#2021 removes these.
 # method <file> <name>: osapi-io/osapi#2022 removes these.
 message cmd/root_test.go 13
-message internal/agent/config_public_test.go 4
 message internal/agent/consumer_public_test.go 4
 message internal/agent/enrollment_public_test.go 4
-message internal/agent/facts_public_test.go 3
-message internal/agent/heartbeat_public_test.go 2
-message internal/agent/identity/identity_public_test.go 1
-message internal/agent/join_public_test.go 4
+message internal/agent/facts_public_test.go 2
+message internal/agent/join_public_test.go 3
 message internal/agent/natsjoin_public_test.go 11
 message internal/agent/pending_public_test.go 6
 message internal/agent/preflight_public_test.go 2
 message internal/agent/providers_public_test.go 1
 message internal/agent/rotate_public_test.go 1
-message internal/agent/span_public_test.go 2
 message internal/apicontract/contract_public_test.go 7
 message internal/area/area_public_test.go 2
 message internal/audit/actor_public_test.go 3
@@ -146,7 +142,7 @@ message internal/controller/handlers_public_test.go 5
 message internal/controller/health/metrics_refresh_public_test.go 1
 message internal/controller/health/status_public_test.go 1
 message internal/controller/heartbeat_public_test.go 4
-message internal/controller/jointoken/jointoken_public_test.go 9
+message internal/controller/jointoken/jointoken_public_test.go 4
 message internal/controller/metrics_public_test.go 8
 message internal/controller/vaults_public_test.go 1
 message internal/cryptoreport/process_public_test.go 1
@@ -174,13 +170,8 @@ message internal/natscallout/natscallout_public_test.go 1
 message internal/natsjwt/natsjwt_public_test.go 3
 message internal/natsrevoke/natsrevoke_public_test.go 9
 message internal/password/password_public_test.go 1
-message internal/pki/certrecord_public_test.go 5
-message internal/pki/encryption_public_test.go 6
-message internal/pki/join_public_test.go 6
+message internal/pki/encryption_public_test.go 1
 message internal/pki/keyrotate_public_test.go 3
-message internal/pki/renew_public_test.go 5
-message internal/provider/node/disk/disk_public_test.go 1
-message internal/provider/node/host/host_public_test.go 1
 message internal/rescue/store_public_test.go 26
 message internal/sdk/gen/examples_test.go 1
 message internal/sdk/gen/main_test.go 4
@@ -226,9 +217,7 @@ message test/integration/scenario_run_test.go 5
 message test/integration/scenario_test.go 10
 message test/integration/sdkcalls_test.go 6
 message test/integration/security_test.go 1
-method internal/agent/agent_public_test.go TestStateUnderConcurrentAccess
 method internal/atomicfile/atomic_public_test.go TestRemoveChmodAndChown
-method internal/atomicfile/atomic_public_test.go TestWriteSpan
 method internal/audit/summary_public_test.go TestSummarizeUnencodable
 method internal/authtoken/operations_public_test.go TestOperationPermissionsRefusesBadYAML
 method internal/authtoken/token_public_test.go TestGenerateAndValidateRoundTrip
@@ -334,11 +323,9 @@ method internal/controller/endpoints/catalog/methods_public_test.go TestGetSeesA
 method internal/controller/endpoints/file/methods_public_test.go TestUploadAndUpdate
 method internal/controller/endpoints/health/methods_public_test.go TestStatusComponent
 method internal/controller/jointoken/jointoken_public_test.go TestConsumeRace
-method internal/controller/jointoken/jointoken_public_test.go TestListAndRevoke
 method internal/controller/keyrotation/keyrotation_public_test.go TestStatusWithNoAgents
 method internal/controller/notify/log_public_test.go TestNotifyKeys
 method internal/controller/notify/watcher_public_test.go TestStartWatchesAgain
-method internal/heartbeat/heartbeat_public_test.go TestWriteRegistrationCrypto
 method internal/job/client/agent_public_test.go TestListAgentsTrust
 method internal/job/client/agent_public_test.go TestWriteJobResponseWithPKISigner
 method internal/job/client/client_public_test.go TestModifyBroadcastWithAgentKeyStoreEnforcing
@@ -355,17 +342,14 @@ method internal/job/client/pending_public_test.go TestConfirmOnce
 method internal/job/client/pending_public_test.go TestRequestStartsConfirm
 method internal/job/client/signing_public_test.go TestVerifyAgentResponseDuringRotation
 method internal/job/subjects_public_test.go TestParseSubjectWithNamespace
-method internal/natscallout/natscallout_public_test.go TestReplyRefusesWhatIsNotARequest
 method internal/natsjwt/natsjwt_public_test.go TestLoadAccountPub
 method internal/natsjwt/natsjwt_public_test.go TestNewUserFails
 method internal/natsrevoke/natsrevoke_public_test.go TestRevokeCutsTheUserAtOnce
 method internal/natsrevoke/natsrevoke_public_test.go TestSendAgain
 method internal/pki/controllerkey_public_test.go TestExpiredRetiredKeyRefusesForgedRecord
 method internal/pki/controllerkey_public_test.go TestNextAndPreviousKeys
-method internal/pki/join_public_test.go TestSignVerify
 method internal/pki/keypair_public_test.go TestLoadOrGenerateRoundTrip
 method internal/pki/keypair_public_test.go TestSignAndVerify
-method internal/pki/renew_public_test.go TestSignVerify
 method internal/pki/rotation_public_test.go TestRotateControllerKeyChain
 method internal/rescue/store_public_test.go TestConfirmErrors
 method internal/rescue/store_public_test.go TestListAndResults

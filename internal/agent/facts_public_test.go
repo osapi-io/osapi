@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -98,13 +99,13 @@ func (s *FactsPublicTestSuite) newAgent(
 
 func (s *FactsPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
-	agent.ResetMarshalJSON()
-	agent.ResetUnmarshalJSON()
-	agent.ResetCollectFactsFn()
 }
 
 func (s *FactsPublicTestSuite) TearDownSubTest() {
 	agent.ResetDefaultFactsInterval()
+	agent.ResetMarshalJSON()
+	agent.ResetUnmarshalJSON()
+	agent.ResetCollectFactsFn()
 }
 
 func (s *FactsPublicTestSuite) TestWriteFacts() {
@@ -301,9 +302,23 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 }
 
 func (s *FactsPublicTestSuite) TestCollectFacts() {
-	f, err := agent.ExportCollectFacts(context.Background())
-	s.Require().NoError(err, "gohai collects this host's facts")
-	s.NotNil(f.Kernel)
+	tests := []struct {
+		name         string
+		validateFunc func(f *gohai.Facts, err error)
+	}{
+		{
+			name: "when it runs on this host, gohai collects the kernel",
+			validateFunc: func(f *gohai.Facts, err error) {
+				s.Require().NoError(err)
+				s.NotNil(f.Kernel)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(agent.ExportCollectFacts(context.Background()))
+		})
+	}
 }
 
 func (s *FactsPublicTestSuite) TestStartFacts() {
@@ -377,7 +392,6 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 	tests := []struct {
 		name         string
 		setupFunc    func()
-		teardownFunc func()
 		validateFunc func(result map[string]any)
 	}{
 		{
@@ -413,9 +427,6 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 					return nil, fmt.Errorf("marshal failure")
 				})
 			},
-			teardownFunc: func() {
-				agent.ResetMarshalJSON()
-			},
 			validateFunc: func(result map[string]any) {
 				s.Nil(result)
 			},
@@ -430,11 +441,38 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 					return fmt.Errorf("unmarshal failure")
 				})
 			},
-			teardownFunc: func() {
-				agent.ResetUnmarshalJSON()
-			},
 			validateFunc: func(result map[string]any) {
 				s.Nil(result)
+			},
+		},
+		{
+			// The facts refresh replaces the cached facts while a job in
+			// flight reads them.
+			name: "when the facts are replaced while it reads, it gives the last facts",
+			setupFunc: func() {
+				const iterations = 50
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					for i := range iterations {
+						agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+							FQDN:     "test-agent",
+							CPUCount: i,
+						})
+					}
+				})
+				wg.Go(func() {
+					for range iterations {
+						// Nil until the first write lands, which is itself a
+						// valid answer.
+						_ = s.testAgent.GetFacts()
+					}
+				})
+				wg.Wait()
+			},
+			validateFunc: func(result map[string]any) {
+				s.Require().NotNil(result)
+				s.Equal("test-agent", result["fqdn"])
+				s.Equal(float64(49), result["cpu_count"])
 			},
 		},
 	}
@@ -443,9 +481,6 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 		s.Run(tt.name, func() {
 			agent.SetAgentCachedFacts(s.testAgent, nil)
 			tt.setupFunc()
-			if tt.teardownFunc != nil {
-				defer tt.teardownFunc()
-			}
 			result := s.testAgent.GetFacts()
 			tt.validateFunc(result)
 		})

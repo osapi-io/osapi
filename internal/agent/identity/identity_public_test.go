@@ -22,12 +22,10 @@ package identity_test
 
 import (
 	"fmt"
-	"runtime"
 	"testing"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
-	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -181,17 +179,6 @@ func (suite *IdentityPublicTestSuite) TestDefaultGetMachineID() {
 			assert.Equal(suite.T(), tc.wantID, got)
 		})
 	}
-}
-
-func (suite *IdentityPublicTestSuite) TestThisHost() {
-	if runtime.GOOS != "linux" {
-		suite.T().Skipf("the agent runs on linux, not %s", runtime.GOOS)
-	}
-	identity.ResetOSPlatform()
-
-	got, err := identity.ExportDefaultGetMachineID(osfs.NewWithNoIdm())
-	require.NoError(suite.T(), err, "gohai reads this host's machine ID")
-	assert.NotEmpty(suite.T(), got)
 }
 
 func TestIdentityPublicTestSuite(

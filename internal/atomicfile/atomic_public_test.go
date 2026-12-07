@@ -33,6 +33,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 )
@@ -44,12 +45,69 @@ type AtomicPublicTestSuite struct {
 func (s *AtomicPublicTestSuite) TestWrite() {
 	const target = "/etc/app/app.conf"
 
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(tp)
+	defer otel.SetTracerProvider(previous)
+	// job is the span of the job that a traced row writes in.
+	var job trace.Span
+	newFS := func() avfs.VFS {
+		vfs := memfs.New()
+		_ = vfs.MkdirAll("/etc/app", 0o755)
+
+		return vfs
+	}
+
 	tests := []struct {
-		name         string
-		setupFS      func() avfs.VFS
-		content      []byte
+		name    string
+		setupFS func() avfs.VFS
+		content []byte
+		// traced writes inside the span of a job.
+		traced       bool
 		validateFunc func(avfs.VFS, error)
 	}{
+		{
+			name:    "when it runs inside a trace, the write is a child span with the path and the size",
+			setupFS: newFS,
+			content: []byte("listen 80\n"),
+			traced:  true,
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				span := recorder.Ended()[0]
+				s.Equal("file.write", span.Name())
+				s.Equal(job.SpanContext().SpanID(), span.Parent().SpanID())
+				s.Equal(codes.Unset, span.Status().Code)
+				got := map[string]string{}
+				for _, kv := range span.Attributes() {
+					got[string(kv.Key)] = kv.Value.String()
+				}
+				s.Equal(map[string]string{
+					"file.path": target,
+					"file.mode": "0600",
+					"file.size": "10",
+				}, got)
+			},
+		},
+		{
+			name:    "when a write inside a trace fails, it marks the span",
+			setupFS: func() avfs.VFS { return memfs.New() },
+			content: []byte("x"),
+			traced:  true,
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().Error(err)
+				s.Equal(codes.Error, recorder.Ended()[0].Status().Code)
+			},
+		},
+		{
+			name:    "when it runs outside a trace, it makes no span",
+			setupFS: newFS,
+			content: []byte("x"),
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Empty(recorder.Ended())
+			},
+		},
 		{
 			name: "a new file is written with the requested mode",
 			setupFS: func() avfs.VFS {
@@ -156,71 +214,19 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			vfs := tt.setupFS()
+			recorder.Reset()
+			ctx := context.Background()
+			if tt.traced {
+				ctx, job = tp.Tracer("test").Start(ctx, "job.process")
+			}
 
-			tt.validateFunc(
-				vfs,
-				atomicfile.Write(context.Background(), vfs, target, tt.content, 0o600),
-			)
+			err := atomicfile.Write(ctx, vfs, target, tt.content, 0o600)
+			if tt.traced {
+				job.End()
+			}
+			tt.validateFunc(vfs, err)
 		})
 	}
-}
-
-func (s *AtomicPublicTestSuite) TestWriteSpan() {
-	const target = "/etc/app/app.conf"
-
-	recorder := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
-	previous := otel.GetTracerProvider()
-	otel.SetTracerProvider(tp)
-	defer otel.SetTracerProvider(previous)
-
-	newFS := func() avfs.VFS {
-		vfs := memfs.New()
-		_ = vfs.MkdirAll("/etc/app", 0o755)
-
-		return vfs
-	}
-
-	s.Run("inside a trace the write is a child span with the path and the size", func() {
-		recorder.Reset()
-		ctx, job := tp.Tracer("test").Start(context.Background(), "job.process")
-
-		s.Require().NoError(atomicfile.Write(ctx, newFS(), target, []byte("listen 80\n"), 0o600))
-		job.End()
-
-		span := recorder.Ended()[0]
-		s.Equal("file.write", span.Name())
-		s.Equal(job.SpanContext().SpanID(), span.Parent().SpanID())
-		s.Equal(codes.Unset, span.Status().Code)
-		got := map[string]string{}
-		for _, kv := range span.Attributes() {
-			got[string(kv.Key)] = kv.Value.String()
-		}
-		s.Equal(map[string]string{
-			"file.path": target,
-			"file.mode": "0600",
-			"file.size": "10",
-		}, got)
-	})
-
-	s.Run("a failed write marks the span", func() {
-		recorder.Reset()
-		ctx, job := tp.Tracer("test").Start(context.Background(), "job.process")
-
-		err := atomicfile.Write(ctx, memfs.New(), target, []byte("x"), 0o600)
-		job.End()
-
-		s.Require().Error(err)
-		s.Equal(codes.Error, recorder.Ended()[0].Status().Code)
-	})
-
-	s.Run("outside a trace makes no span", func() {
-		recorder.Reset()
-
-		s.Require().
-			NoError(atomicfile.Write(context.Background(), newFS(), target, []byte("x"), 0o600))
-		s.Empty(recorder.Ended())
-	})
 }
 
 func (s *AtomicPublicTestSuite) TestRemoveChmodAndChown() {

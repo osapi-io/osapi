@@ -54,53 +54,130 @@ func (s *CertRecordPublicTestSuite) TestSignedWith() {
 		Serial: 1, Name: "nats", Current: certPEM("a"), Next: certPEM("b"),
 		StartedAt: "2026-11-26T00:00:00Z",
 	}
-	s.False(rec.SignedWith(verify(pub)), "an unsigned record is not signed")
+	unsigned := rec
 	rec.Sign(priv)
 
+	isTrue := func(got bool) { s.True(got) }
+	isFalse := func(got bool) { s.False(got) }
+
 	tests := []struct {
-		name   string
-		mutate func(*pki.CertRecord)
-		key    ed25519.PublicKey
-		want   bool
+		name         string
+		unsigned     bool
+		mutate       func(*pki.CertRecord)
+		key          ed25519.PublicKey
+		validateFunc func(got bool)
 	}{
-		{name: "when its signer checks it, it is signed", key: pub, want: true},
-		{name: "when another key checks it, it is not", key: other},
 		{
-			name:   "when its next certificate changed, it is not",
-			mutate: func(r *pki.CertRecord) { r.Next = certPEM("c") },
-			key:    pub,
+			name:         "when it has no signature, it is not signed",
+			unsigned:     true,
+			key:          pub,
+			validateFunc: isFalse,
 		},
 		{
-			name:   "when its serial changed, it is not",
-			mutate: func(r *pki.CertRecord) { r.Serial = 2 },
-			key:    pub,
+			name:         "when its signer checks it, it is signed",
+			key:          pub,
+			validateFunc: isTrue,
+		},
+		{
+			name:         "when another key checks it, it is not",
+			key:          other,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its next certificate changed, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Next = certPEM("c") },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its serial changed, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Serial = 2 },
+			key:          pub,
+			validateFunc: isFalse,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			r := rec
+			if tc.unsigned {
+				r = unsigned
+			}
 			if tc.mutate != nil {
 				tc.mutate(&r)
 			}
-			s.Equal(tc.want, r.SignedWith(verify(tc.key)))
+			tc.validateFunc(r.SignedWith(verify(tc.key)))
 		})
 	}
 }
 
 func (s *CertRecordPublicTestSuite) TestRotating() {
-	s.False(pki.CertRecord{Current: certPEM("a")}.Rotating(), "no next")
-	s.False(pki.CertRecord{Current: certPEM("a"), Next: certPEM("a")}.Rotating(), "next is current")
-	s.True(pki.CertRecord{Current: certPEM("a"), Next: certPEM("b")}.Rotating())
+	isTrue := func(got bool) { s.True(got) }
+	isFalse := func(got bool) { s.False(got) }
+
+	tests := []struct {
+		name         string
+		rec          pki.CertRecord
+		validateFunc func(got bool)
+	}{
+		{
+			name:         "when there is no next certificate, it is not rotating",
+			rec:          pki.CertRecord{Current: certPEM("a")},
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when the next certificate is the current one, it is not rotating",
+			rec:          pki.CertRecord{Current: certPEM("a"), Next: certPEM("a")},
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when the next certificate is new, it is rotating",
+			rec:          pki.CertRecord{Current: certPEM("a"), Next: certPEM("b")},
+			validateFunc: isTrue,
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(tt.rec.Rotating())
+		})
+	}
 }
 
 func (s *CertRecordPublicTestSuite) TestCertFingerprint() {
-	s.Equal(
-		"SHA256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
-		pki.CertFingerprint(certPEM("a")),
-	)
-	s.Empty(pki.CertFingerprint(nil), "no PEM")
-	s.Empty(pki.CertFingerprint(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY"})), "not a cert")
+	tests := []struct {
+		name         string
+		pem          []byte
+		validateFunc func(got string)
+	}{
+		{
+			name: "when it is a certificate, it is the SHA-256 of its DER",
+			pem:  certPEM("a"),
+			validateFunc: func(got string) {
+				s.Equal(
+					"SHA256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+					got,
+				)
+			},
+		},
+		{
+			name: "when there is no PEM, it is empty",
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when the PEM block is not a certificate, it is empty",
+			pem:  pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY"}),
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(pki.CertFingerprint(tt.pem))
+		})
+	}
 }
 
 func TestCertRecordPublicTestSuite(t *testing.T) {

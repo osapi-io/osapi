@@ -80,7 +80,7 @@ func (a *Agent) Start() error {
 
 	// The agent has no path to root but the root broker.
 	{
-		results, ok := RunPreflight(a.ctx,
+		results, ok := RunPreflight(a.ctx, a.appFs,
 			privileged.NewClient(behavior.PlatformName(detectFn())), detectFn())
 		for _, r := range results {
 			if r.Passed {

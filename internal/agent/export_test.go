@@ -465,20 +465,18 @@ func SetLookupGroupID(
 	lookupGroupID = fn
 }
 
-// SetPreflightHost overrides the status file of the process, the user and
-// the enabled list that preflight reads.
+// SetPreflightHost overrides the user and the enabled list that preflight
+// reads.
 func SetPreflightHost(
-	status string,
 	current func() (*user.User, error),
 	enabled func() ([]string, error),
 ) {
-	procSelfStatus, currentUser, readEnabled = status, current, enabled
+	currentUser, readEnabled = current, enabled
 }
 
 // ResetPreflight restores what preflight reads from the host.
 func ResetPreflight() {
 	lookupGroupID = user.LookupGroupId
-	procSelfStatus = "/proc/self/status"
 	currentUser = user.Current
 	readEnabled = func() ([]string, error) {
 		return privileged.ReadEnabled(privileged.EnabledPath)
@@ -986,14 +984,6 @@ func AnswerRename(
 	a *Agent,
 ) {
 	close(<-a.renamed)
-}
-
-// NoteRename calls the private noteRename.
-func NoteRename(
-	a *Agent,
-	req job.Request,
-) {
-	a.noteRename(req)
 }
 
 // ExportJoinNATS calls joinNATS.

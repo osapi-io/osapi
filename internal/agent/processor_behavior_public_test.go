@@ -126,9 +126,28 @@ func (s *ProcessorBehaviorPublicTestSuite) TearDownTest() {
 }
 
 func (s *ProcessorBehaviorPublicTestSuite) TestBuildBehaviorProviders() {
-	providers := agent.BuildBehaviorProviders(host.Host{Platform: "test"}, slog.Default())
-
-	s.Equal([]any{english{}}, agent.ExportBuiltProviders(providers))
+	tests := []struct {
+		name         string
+		platform     behavior.PlatformName
+		validateFunc func(got []any)
+	}{
+		{
+			name:     "when a behavior has a provider for the platform, it builds it",
+			platform: "test",
+			validateFunc: func(got []any) {
+				s.Equal([]any{english{}}, got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			providers := agent.BuildBehaviorProviders(
+				host.Host{Platform: tt.platform},
+				slog.Default(),
+			)
+			tt.validateFunc(agent.ExportBuiltProviders(providers))
+		})
+	}
 }
 
 func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {

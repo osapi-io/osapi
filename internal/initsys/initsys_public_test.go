@@ -45,22 +45,122 @@ var svc = initsys.Service{
 	Header: []string{"Written by a test."},
 }
 
-func (s *InitsysPublicTestSuite) TestSystemd() {
-	s.Equal("/etc/systemd/system/osapi-app.service", initsys.SystemdPath("osapi-app"))
-	s.Equal("/etc/systemd/system/osapi-app.socket", initsys.SystemdPath("osapi-app.socket"))
-	s.Equal(
-		[][]string{{"systemctl", "daemon-reload"}, {"systemctl", "enable", "--now", "osapi-app"}},
-		initsys.SystemdEnable("osapi-app"),
-	)
-	s.Equal(
-		[][]string{{"systemctl", "disable", "--now", "osapi-app"}, {"systemctl", "daemon-reload"}},
-		initsys.SystemdDisable("osapi-app"),
-	)
-	s.Equal([]string{"systemctl", "daemon-reload"}, initsys.SystemdReload())
-	s.Equal(
-		[]string{"systemctl", "restart", "osapi-app.service"},
-		initsys.SystemdAct("restart", "osapi-app.service"),
-	)
+func (s *InitsysPublicTestSuite) TestSystemdPath() {
+	tests := []struct {
+		name         string
+		unit         string
+		validateFunc func(got string)
+	}{
+		{
+			name: "when the unit is named, it is under /etc/systemd/system",
+			unit: "osapi-app",
+			validateFunc: func(got string) {
+				s.Equal("/etc/systemd/system/osapi-app.service", got)
+			},
+		},
+		{
+			name: "when the unit is a socket, it keeps its kind",
+			unit: "osapi-app.socket",
+			validateFunc: func(got string) {
+				s.Equal("/etc/systemd/system/osapi-app.socket", got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(initsys.SystemdPath(tt.unit))
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestSystemdEnable() {
+	tests := []struct {
+		name         string
+		unit         string
+		validateFunc func(got [][]string)
+	}{
+		{
+			name: "when the unit is named, it reloads, then enables and starts it",
+			unit: "osapi-app",
+			validateFunc: func(got [][]string) {
+				s.Equal([][]string{
+					{"systemctl", "daemon-reload"},
+					{"systemctl", "enable", "--now", "osapi-app"},
+				}, got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(initsys.SystemdEnable(tt.unit))
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestSystemdDisable() {
+	tests := []struct {
+		name         string
+		unit         string
+		validateFunc func(got [][]string)
+	}{
+		{
+			name: "when the unit is named, it disables and stops it, then reloads",
+			unit: "osapi-app",
+			validateFunc: func(got [][]string) {
+				s.Equal([][]string{
+					{"systemctl", "disable", "--now", "osapi-app"},
+					{"systemctl", "daemon-reload"},
+				}, got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(initsys.SystemdDisable(tt.unit))
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestSystemdReload() {
+	tests := []struct {
+		name         string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "when it is called, it reloads the units",
+			validateFunc: func(got []string) {
+				s.Equal([]string{"systemctl", "daemon-reload"}, got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(initsys.SystemdReload())
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestSystemdAct() {
+	tests := []struct {
+		name         string
+		action       string
+		unit         string
+		validateFunc func(got []string)
+	}{
+		{
+			name:   "when the action is restart, it restarts the unit",
+			action: "restart",
+			unit:   "osapi-app.service",
+			validateFunc: func(got []string) {
+				s.Equal([]string{"systemctl", "restart", "osapi-app.service"}, got)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(initsys.SystemdAct(tt.action, tt.unit))
+		})
+	}
 }
 
 func (s *InitsysPublicTestSuite) TestAgentSandbox() {
