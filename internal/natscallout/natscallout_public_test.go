@@ -141,8 +141,22 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	go func() { _ = svc.Serve(ctx, nc.Subscribe) }()
-	time.Sleep(100 * time.Millisecond)
+	// Wait for the subscription, not for a time: Serve reads maxInFlight
+	// before it subscribes, and a later test sets it.
+	subscribed := make(chan struct{})
+	go func() {
+		_ = svc.Serve(ctx, func(subj string, h nats.MsgHandler) (*nats.Subscription, error) {
+			defer close(subscribed)
+			sub, err := nc.Subscribe(subj, h)
+			if err != nil {
+				return nil, err
+			}
+
+			// The server has the interest before the first connection.
+			return sub, nc.Flush()
+		})
+	}()
+	<-subscribed
 }
 
 func (s *CalloutPublicTestSuite) TearDownSuite() {
@@ -441,22 +455,28 @@ func (s *CalloutPublicTestSuite) TestServe() {
 		}, 2*time.Second, 10*time.Millisecond)
 	})
 	s.Run("a request that is not one is logged, and has no answer", func() {
-		svc := natscallout.Service{Issuer: s.issuer, Logger: slog.New(slog.DiscardHandler)}
+		logs := &lockedBuffer{}
+		svc := natscallout.Service{
+			Issuer: s.issuer, Logger: slog.New(slog.NewTextHandler(logs, nil)),
+		}
 		ctx, cancel := context.WithCancel(context.Background())
-		nc, err := nats.Connect(s.srv.ClientURL(), nats.UserInfo("callout", "pw"))
-		s.Require().NoError(err)
-		defer nc.Close()
 		handlers := make(chan nats.MsgHandler, 1)
 		done := make(chan error, 1)
 		go func() {
-			done <- svc.Serve(ctx, func(subj string, h nats.MsgHandler) (*nats.Subscription, error) {
+			done <- svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
 				handlers <- h
 
-				return nc.Subscribe(subj+".test", h)
+				return &nats.Subscription{}, nil
 			})
 		}()
 		handler := <-handlers
+		// The answer runs in its own goroutine: wait for its log line, so
+		// that the test does not end before the answer runs.
 		handler(&nats.Msg{Data: []byte("not a request")})
+		s.Eventually(func() bool {
+			return strings.Contains(logs.String(), "could not answer an authorization request")
+		}, 2*time.Second, 10*time.Millisecond)
+		s.NotContains(logs.String(), "could not send the answer")
 		cancel()
 		s.NoError(<-done)
 	})
