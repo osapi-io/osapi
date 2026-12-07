@@ -501,6 +501,24 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			},
 		},
 		{
+			name: "when the file has no mode, the file keeps the mode that it has",
+			file: managedfile.File{Path: path, Content: []byte("on\n")},
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.Require().NoError(fs.WriteFile(path, []byte("off\n"), 0o600))
+				s.Require().NoError(fs.Chmod(path, 0o600))
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(fs avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				info, err := fs.Stat(path)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+				s.Equal("0600", saved(st).Mode)
+			},
+		},
+		{
 			name:  "when the record fails, a second call writes the record",
 			file:  managedfile.File{Path: path, Content: []byte("on\n")},
 			times: 2,

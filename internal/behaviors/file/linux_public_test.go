@@ -147,7 +147,11 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			},
 			validateFunc: func(r file.UpdateResult, err error) {
 				s.Require().NoError(err)
-				s.True(r.Changed)
+				s.Equal(file.UpdateResult{
+					Path:    "/etc/a",
+					SHA256:  "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+					Changed: true,
+				}, r)
 			},
 		},
 		{
@@ -169,7 +173,13 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			},
 			validateFunc: func(r file.UpdateResult, err error) {
 				s.Require().NoError(err)
-				s.False(r.Changed)
+				s.Equal(
+					file.UpdateResult{
+						Path:   "/etc/t",
+						SHA256: "f69162950f235e3cdbbad33f1f912d1a504be90d8a37d002c735d6f3e3882265",
+					},
+					r,
+				)
 			},
 		},
 		{
