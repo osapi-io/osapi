@@ -86,7 +86,7 @@ func (s *PendingPublicTestSuite) TestConfirmPending() {
 		want    []string
 	}{
 		{
-			name: "when a change is pending, the controller confirms it on its host",
+			name: "when a change is pending, the controller confirms it on the machine of its response",
 			entries: func() []jetstream.KeyValueEntry {
 				return []jetstream.KeyValueEntry{
 					nil,
@@ -97,7 +97,7 @@ func (s *PendingPublicTestSuite) TestConfirmPending() {
 				}
 			},
 			keys: []string{"responses.job-2.web-1.3"},
-			want: []string{"web-1/job-2"},
+			want: []string{"m-web-1/job-2"},
 		},
 		{
 			name: "when the change has its final result, it is not confirmed again",
@@ -117,7 +117,7 @@ func (s *PendingPublicTestSuite) TestConfirmPending() {
 				"responses.job-2.web-1.4",
 				"responses.job-2.web-1.5",
 			},
-			want: []string{"web-1/job-2"},
+			want: []string{"m-web-1/job-2"},
 		},
 	}
 
@@ -125,13 +125,15 @@ func (s *PendingPublicTestSuite) TestConfirmPending() {
 		s.Run(tc.name, func() {
 			var mu sync.Mutex
 			var got []string
-			client.SetConfirmFn(func(_ context.Context, _ *client.Client, host, job string) error {
-				mu.Lock()
-				defer mu.Unlock()
-				got = append(got, host+"/"+job)
+			client.SetConfirmFn(
+				func(_ context.Context, _ *client.Client, machineID, job string) error {
+					mu.Lock()
+					defer mu.Unlock()
+					got = append(got, machineID+"/"+job)
 
-				return errors.New("unreachable")
-			})
+					return errors.New("unreachable")
+				},
+			)
 			ch := make(chan jetstream.KeyValueEntry, 10)
 			for _, e := range tc.entries() {
 				ch <- e
@@ -446,7 +448,7 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 		s.nc.EXPECT().
 			Publish(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(errors.New("no stream"))
-		err := client.ExportDefaultConfirmFn(context.Background(), s.jobs, "web-1", "job-2")
+		err := client.ExportDefaultConfirmFn(context.Background(), s.jobs, "m-web-1", "job-2")
 		s.ErrorContains(err, "no stream")
 		var envelope struct {
 			Payload []byte `json:"payload"`
@@ -460,8 +462,8 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 func (s *PendingPublicTestSuite) TestRequestStartsConfirm() {
 	s.Run("when a request gets a pending result, it starts the confirm at once", func() {
 		got := make(chan string, 1)
-		client.SetConfirmFn(func(_ context.Context, _ *client.Client, host, job string) error {
-			got <- host + "/" + job
+		client.SetConfirmFn(func(_ context.Context, _ *client.Client, machineID, job string) error {
+			got <- machineID + "/" + job
 
 			return nil
 		})
@@ -475,7 +477,7 @@ func (s *PendingPublicTestSuite) TestRequestStartsConfirm() {
 			"behavior.interface.create", map[string]string{})
 		s.Require().NoError(err)
 		s.Equal("pending", string(resp.Status))
-		s.Equal("web-1/"+jobID, <-got)
+		s.Equal("m-web-1/"+jobID, <-got)
 	})
 }
 

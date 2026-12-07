@@ -40,22 +40,22 @@ import (
 
 // confirmFn sends the confirm of a pending change. A test replaces it. It is
 // set in init, because sendConfirm reaches confirm, which reads confirmFn.
-var confirmFn func(ctx context.Context, c *Client, hostname string, jobID string) error
+var confirmFn func(ctx context.Context, c *Client, machineID string, jobID string) error
 
 func init() {
 	confirmFn = sendConfirm
 }
 
-// sendConfirm sends the confirm job of jobID to hostname.
+// sendConfirm sends the confirm job of jobID to the agent of machineID.
 func sendConfirm(
 	ctx context.Context,
 	c *Client,
-	hostname string,
+	machineID string,
 	jobID string,
 ) error {
 	_, _, err := c.Modify(
 		ctx,
-		hostname,
+		machineID,
 		job.PendingCategory,
 		job.OperationType(job.PendingCategory+"."+job.PendingConfirm),
 		map[string]string{"job_id": jobID},
@@ -122,7 +122,7 @@ func (c *Client) startConfirm(
 	if resp.Status != types.AgentJobStatusPending {
 		return
 	}
-	key := jobID + "/" + resp.Hostname
+	key := jobID + "/" + resp.MachineID
 	if _, busy := c.confirming.LoadOrStore(key, true); busy {
 		return
 	}
@@ -134,35 +134,36 @@ func (c *Client) startConfirm(
 			defer wg.Done()
 		}
 		defer c.confirming.Delete(key)
-		c.confirm(
-			context.WithoutCancel(ctx),
-			jobID,
-			sanitizeKeyForNATS(resp.Hostname),
-			resp.Hostname,
-		)
+		c.confirm(context.WithoutCancel(ctx), jobID, sanitizeKeyForNATS(resp.Hostname), resp)
 	}()
 }
 
-// confirm sends the confirm of the pending change of jobID to hostname,
-// unless the change already has its final result.
+// confirm sends the confirm of the pending change of jobID to the machine
+// of resp, unless the change already has its final result. The machine ID
+// verified the response and does not change on a rename, so the confirm
+// reaches the agent also when its hostname is not the name that the
+// registry resolves. The hostname is only for the log and the audit.
 func (c *Client) confirm(
 	ctx context.Context,
 	jobID string,
 	keyHost string,
-	hostname string,
+	resp *job.Response,
 ) {
 	if c.settled(ctx, jobID, keyHost) {
 		return
 	}
+	hostname := resp.Hostname
 	ctx, span := opspan.Root(ctx, tracerName, "pending.send_confirm",
 		attribute.String("osapi.job.id", jobID),
-		attribute.String("osapi.agent.hostname", hostname))
-	err := confirmFn(ctx, c, hostname, jobID)
+		attribute.String("osapi.agent.hostname", hostname),
+		attribute.String("osapi.agent.machine_id", resp.MachineID))
+	err := confirmFn(ctx, c, resp.MachineID, jobID)
 	_ = opspan.End(span, err)
 	if err != nil {
 		c.logger.WarnContext(ctx, "a pending change was not confirmed",
 			slog.String("job_id", jobID),
 			slog.String("hostname", hostname),
+			slog.String("machine_id", resp.MachineID),
 			slog.String("error", err.Error()))
 		_ = c.recordChange(ctx, audit.ActorSystem, "controller", "pending.confirm", jobID,
 			http.StatusInternalServerError, "the confirm of "+hostname+" failed: "+err.Error())

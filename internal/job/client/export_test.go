@@ -174,7 +174,7 @@ func TimeoutOf(
 
 // SetConfirmFn replaces what sends the confirm of a pending change.
 func SetConfirmFn(
-	fn func(ctx context.Context, c *Client, hostname string, jobID string) error,
+	fn func(ctx context.Context, c *Client, machineID string, jobID string) error,
 ) {
 	confirmFn = fn
 }
