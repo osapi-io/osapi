@@ -128,7 +128,7 @@ It needs the `timezone:write` permission.
 
 | Flag           | Description                                                               | Default |
 | -------------- | ------------------------------------------------------------------------- | ------- |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                    | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)         |         |
 | `--timezone`   | The IANA name of the timezone, such as UTC or America/New_York (required) |         |
 
 ## Global flags

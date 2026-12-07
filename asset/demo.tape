@@ -83,13 +83,13 @@ Enter
 Sleep 4s
 
 # 3. Node status
-Type "osapi client node status"
+Type "osapi client node status get --target _all"
 Sleep 500ms
 Enter
 Sleep 5s
 
 # 4. Run a command
-Type@50ms `osapi client node command exec --command "uname" --args "-a"`
+Type@50ms `osapi client node command exec --target _all --command "uname" --args "-a"`
 Sleep 500ms
 Enter
 Sleep 5s
@@ -101,7 +101,7 @@ Enter
 Sleep 5s
 
 # 6. JSON output
-Type "osapi client node hostname --json"
+Type "osapi client node hostname get --target _all --json"
 Sleep 500ms
 Enter
 Sleep 4s

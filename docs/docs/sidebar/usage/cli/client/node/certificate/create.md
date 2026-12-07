@@ -231,7 +231,7 @@ It needs the `certificate:write` permission.
 | -------------- | ----------------------------------------------------------------------------------------------------------- | ------- |
 | `--name`       | The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt (required)             |         |
 | `--object`     | The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                      | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                           |         |
 
 ## Global flags
 

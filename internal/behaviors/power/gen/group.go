@@ -15,7 +15,7 @@ import (
 
 // RebootRequest is the request of power reboot: its target and its input.
 type RebootRequest struct {
-	Hostname string             `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     PowerRebootRequest `in:"body" validate:"required"`
 }
 
@@ -52,7 +52,7 @@ func HandleReboot(
 
 // ShutdownRequest is the request of power shutdown: its target and its input.
 type ShutdownRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     PowerShutdownRequest `in:"body" validate:"required"`
 }
 

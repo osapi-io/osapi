@@ -15,7 +15,7 @@ import (
 
 // GetRequest is the request of timezone get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // TimezoneEntry is the result of timezone on one host.
@@ -44,7 +44,7 @@ func HandleGet(
 
 // UpdateRequest is the request of timezone update: its target and its input.
 type UpdateRequest struct {
-	Hostname string                `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     TimezoneUpdateRequest `in:"body" validate:"required"`
 }
 

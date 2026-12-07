@@ -236,7 +236,7 @@ It needs the `schedule:write` permission.
 | `--name`         | The entry, such as backup (required)                                           |         |
 | `--object`       | The object to deploy; the entry's own when empty                               |         |
 | `--schedule`     | A new cron expression; the entry's own when empty                              |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                         | `_all`  |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)              |         |
 | `--user`         | The user the entry runs as; the entry's own when empty                         |         |
 | `--vars`         | The vars of a template, as key=value; a value has no line breaks               |         |
 

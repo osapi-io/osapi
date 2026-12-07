@@ -194,7 +194,7 @@ shows what a role grants.
 | `--rescue-after`   | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
 | `--search-domains` | The search domains; the interface's own when empty                                                                                    |         |
 | `--servers`        | The DNS servers, IPv4 or IPv6; the interface's own when empty                                                                         |         |
-| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev)                                                                                | `_all`  |
+| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                     |         |
 
 ## Global flags
 

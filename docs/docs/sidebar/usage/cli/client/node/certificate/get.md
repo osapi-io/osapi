@@ -190,7 +190,7 @@ It needs the `certificate:read` permission.
 | Flag           | Description                                                                                                                                                          | Default |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--name`       | The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                                                                               | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                                    |         |
 
 ## Global flags
 

@@ -91,11 +91,11 @@ It needs the `sysctl:write` permission.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--key`        | Parameter name, such as net.ipv4.ip_forward (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
-| `--value`      | Value to set (required)                                |         |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--key`        | Parameter name, such as net.ipv4.ip_forward (required)            |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| `--value`      | Value to set (required)                                           |         |
 
 ## Global flags
 

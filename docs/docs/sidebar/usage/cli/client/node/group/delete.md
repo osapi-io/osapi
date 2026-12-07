@@ -129,10 +129,10 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--name`       | The group to remove, such as developers (required)     |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--name`       | The group to remove, such as developers (required)                |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

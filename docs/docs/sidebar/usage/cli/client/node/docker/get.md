@@ -83,10 +83,10 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--name`       | The container's name or ID (required)                  |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--name`       | The container's name or ID (required)                             |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

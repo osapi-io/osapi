@@ -220,10 +220,10 @@ It needs the `certificate:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                | Default |
-| -------------- | ---------------------------------------------------------- | ------- |
-| `--name`       | The CA that osapi deployed, such as internal-ca (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)     | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--name`       | The CA that osapi deployed, such as internal-ca (required)        |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

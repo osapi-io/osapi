@@ -173,10 +173,10 @@ It needs the `package:read` permission.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--name`       | The package, such as curl (required)                   |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--name`       | The package, such as curl (required)                              |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

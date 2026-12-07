@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of process list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // ProcessEntry is the result of process on one host.
@@ -51,7 +51,7 @@ func HandleList(
 
 // GetRequest is the request of process get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	PID      int    `doc:"The process ID, such as 1234" in:"path" json:"pid" param:"ProcessPid" validate:"required,min=1,max=4194304"`
 }
 
@@ -72,7 +72,7 @@ func HandleGet(
 
 // SignalRequest is the request of process signal: its target and its input.
 type SignalRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	PID      int                  `doc:"The process ID, such as 1234" in:"path" json:"pid" param:"ProcessPid" validate:"required,min=1,max=4194304"`
 	Body     ProcessSignalRequest `in:"body" validate:"required"`
 }

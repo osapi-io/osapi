@@ -199,10 +199,10 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                 | Default |
-| -------------- | ----------------------------------------------------------- | ------- |
-| `--prefix`     | Only this parameter and the ones under it, such as net.ipv4 |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)      | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--prefix`     | Only this parameter and the ones under it, such as net.ipv4       |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

@@ -31,8 +31,3 @@ var clientNodeCmd = &cobra.Command{
 	Long: "To find the agents in the registry, use the [Agent](../agent/agent.mdx)\n" +
 		"commands.",
 }
-
-func init() {
-	clientNodeCmd.PersistentFlags().
-		StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-}

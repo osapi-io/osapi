@@ -140,7 +140,7 @@ It needs the `command:shell` permission.
 | -------------- | ------------------------------------------------------------------------------------ | ------- |
 | `--command`    | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log (required) |         |
 | `--cwd`        | The directory to run it in; the agent's own when empty                               |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                               | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                    |         |
 | `--timeout`    | Seconds to let it run before it is stopped, up to 300; 30 when 0                     |         |
 
 ## Global flags

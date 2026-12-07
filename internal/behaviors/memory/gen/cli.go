@@ -28,6 +28,7 @@ var memoryGetCmd = &cobra.Command{
 }
 
 func init() {
-	memoryGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	memoryGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = memoryGetCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, memoryGetCmd)
 }

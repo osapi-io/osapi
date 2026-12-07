@@ -338,7 +338,7 @@ It needs the `schedule:write` permission.
 | `--name`         | The entry, and its file name, such as backup (required)                                                                              |         |
 | `--object`       | The object that holds the entry, from osapi client file upload (required)                                                            |         |
 | `--schedule`     | A cron expression, such as \*/5 \* \* \* \*; give it or interval                                                                     |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                                                                               | `_all`  |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                    |         |
 | `--user`         | The user a cron expression's entry runs as; root when empty. A script of an interval runs as root                                    |         |
 | `--vars`         | The vars of a template, as key=value; a value has no line breaks                                                                     |         |
 

@@ -28,6 +28,7 @@ var statusGetCmd = &cobra.Command{
 }
 
 func init() {
-	statusGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	statusGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = statusGetCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, statusGetCmd)
 }

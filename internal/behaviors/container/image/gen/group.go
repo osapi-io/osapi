@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of image list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // ImageEntry is the result of image on one host.
@@ -46,7 +46,7 @@ func HandleList(
 
 // PullRequest is the request of image pull: its target and its input.
 type PullRequest struct {
-	Hostname string           `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     ImagePullRequest `in:"body" validate:"required"`
 }
 
@@ -83,7 +83,7 @@ func HandlePull(
 
 // DeleteRequest is the request of image delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string             `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Image    string             `doc:"The image, by its reference or its ID" in:"path" json:"image" param:"ImageImage" validate:"required,image_ref,max=512"`
 	Body     ImageDeleteRequest `in:"body" validate:"required"`
 }

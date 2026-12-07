@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of route list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 }
 
@@ -51,7 +51,7 @@ func HandleList(
 
 // CreateRequest is the request of route create: its target and its input.
 type CreateRequest struct {
-	Hostname string                      `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteCreateRequest `in:"body" validate:"required"`
 }
@@ -90,7 +90,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of route update: its target and its input.
 type UpdateRequest struct {
-	Hostname string                      `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteUpdateRequest `in:"body" validate:"required"`
 }
@@ -120,7 +120,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of route delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string                      `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteDeleteRequest `in:"body" validate:"required"`
 }

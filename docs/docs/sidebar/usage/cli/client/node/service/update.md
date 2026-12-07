@@ -139,7 +139,7 @@ It needs the `service:write` permission.
 | `--content`    | The whole unit file, at most 1 MiB, in place of an object; give it or object           |         |
 | `--name`       | The service, such as app for osapi-app.service (required)                              |         |
 | `--object`     | The object that holds the unit file, from osapi client file upload; give it or content |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                 | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                      |         |
 
 ## Global flags
 

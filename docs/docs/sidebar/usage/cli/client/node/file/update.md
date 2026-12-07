@@ -243,7 +243,7 @@ shows what a role grants.
 | `--object-name`  | The object of the object store, from osapi client file list; give it or content                                                                                                |         |
 | `--owner`        | User that owns the file; left as written when empty                                                                                                                            |         |
 | `--path`         | Absolute path of the file on the host (required)                                                                                                                               |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev)                                                                                                                         | `_all`  |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                                              |         |
 | `--vars`         | Variables of a template, as .Vars, each as key=value                                                                                                                           |         |
 
 ## Global flags

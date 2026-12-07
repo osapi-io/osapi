@@ -71,21 +71,21 @@ is. The agent resolves it before it runs the operation.
 Get the DNS configuration of the primary network interface:
 
 ```bash
-osapi client node dns get \
+osapi client node dns get --target web-01 \
   --interface-name @fact.interface.primary
 ```
 
 Print the hostname on the remote host:
 
 ```bash
-osapi client node command exec \
+osapi client node command exec --target web-01 \
   --command echo --args "@fact.hostname"
 ```
 
 Use more than one reference in one command:
 
 ```bash
-osapi client node command exec \
+osapi client node command exec --target web-01 \
   --command echo \
   --args "@fact.interface.primary on @fact.hostname"
 ```
@@ -133,7 +133,7 @@ This includes:
 
 ```bash
 # Fact reference in an array field
-osapi client node dns update \
+osapi client node dns update --target _all \
   --servers 1.1.1.1 --servers @fact.custom.backup_dns \
   --interface-name @fact.interface.primary
 

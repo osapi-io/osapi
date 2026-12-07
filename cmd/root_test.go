@@ -375,6 +375,32 @@ func (s *RootTestSuite) TestEveryBehaviorCommandIsAttached() {
 	}
 }
 
+// TestEveryHostCommandNeedsATarget: each command that runs on hosts, a
+// read too, has a --target with no default, which MarkFlagRequired
+// requires. A command with no --target is refused: it never goes to _all,
+// the whole fleet.
+func (s *RootTestSuite) TestEveryHostCommandNeedsATarget() {
+	s.Nil(clientNodeCmd.PersistentFlags().Lookup("target"))
+	// open are the commands whose --target is not there, has a default, or
+	// is not required.
+	var open []string
+	for _, b := range behavior.All() {
+		if !b.CLI {
+			continue
+		}
+		for _, m := range b.Methods {
+			found, _, err := rootCmd.Find(strings.Fields(b.Command(m))[1:])
+			s.Require().NoError(err)
+			f := found.Flags().Lookup("target")
+			if f == nil || f.DefValue != "" ||
+				len(f.Annotations[cobra.BashCompOneRequiredFlag]) == 0 {
+				open = append(open, b.Command(m))
+			}
+		}
+	}
+	s.Empty(open)
+}
+
 // userSkillsText is the text of each skill that a user installs.
 func userSkillsText(t *testing.T) string {
 	t.Helper()

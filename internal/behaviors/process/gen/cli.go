@@ -66,11 +66,14 @@ var processSignalCmd = &cobra.Command{
 }
 
 func init() {
-	processListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	processGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	processListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = processListCmd.MarkFlagRequired("target")
+	processGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = processGetCmd.MarkFlagRequired("target")
 	processGetCmd.Flags().Int("pid", 0, "The process ID, such as 1234")
 	_ = processGetCmd.MarkFlagRequired("pid")
-	processSignalCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	processSignalCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = processSignalCmd.MarkFlagRequired("target")
 	processSignalCmd.Flags().Int("pid", 0, "The process ID, such as 1234")
 	_ = processSignalCmd.MarkFlagRequired("pid")
 	processSignalCmd.Flags().String("signal", "", "The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2)")

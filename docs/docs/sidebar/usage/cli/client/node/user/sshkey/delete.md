@@ -177,11 +177,11 @@ shows what a role grants.
 
 ## Flags
 
-| Flag            | Description                                                    | Default |
-| --------------- | -------------------------------------------------------------- | ------- |
-| `--fingerprint` | The SHA256 fingerprint of the key, as list shows it (required) |         |
-| `--name`        | The user, such as alice (required)                             |         |
-| `-T, --target`  | Target: _all, _any, hostname, or label (group:web.dev)         | `_all`  |
+| Flag            | Description                                                       | Default |
+| --------------- | ----------------------------------------------------------------- | ------- |
+| `--fingerprint` | The SHA256 fingerprint of the key, as list shows it (required)    |         |
+| `--name`        | The user, such as alice (required)                                |         |
+| `-T, --target`  | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

@@ -28,6 +28,7 @@ var loadGetCmd = &cobra.Command{
 }
 
 func init() {
-	loadGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	loadGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = loadGetCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, loadGetCmd)
 }

@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of service list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // ServiceEntry is the result of service on one host.
@@ -48,7 +48,7 @@ func HandleList(
 
 // GetRequest is the request of service get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as nginx, with .service or without it" in:"path" json:"name" param:"ServiceGetName" validate:"required,service_name"`
 }
 
@@ -69,7 +69,7 @@ func HandleGet(
 
 // CreateRequest is the request of service create: its target and its input.
 type CreateRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     ServiceCreateRequest `in:"body" validate:"required"`
 }
 
@@ -106,7 +106,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of service update: its target and its input.
 type UpdateRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string               `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceUpdateName" validate:"required,max=240,service_name"`
 	Body     ServiceUpdateRequest `in:"body" validate:"required"`
 }
@@ -134,7 +134,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of service delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceDeleteName" validate:"required,max=240,service_name"`
 }
 
@@ -155,7 +155,7 @@ func HandleDelete(
 
 // StartRequest is the request of service start: its target and its input.
 type StartRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceStartName" validate:"required,max=240,service_name"`
 }
 
@@ -176,7 +176,7 @@ func HandleStart(
 
 // StopRequest is the request of service stop: its target and its input.
 type StopRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceStopName" validate:"required,max=240,service_name"`
 }
 
@@ -197,7 +197,7 @@ func HandleStop(
 
 // RestartRequest is the request of service restart: its target and its input.
 type RestartRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceRestartName" validate:"required,max=240,service_name"`
 }
 
@@ -218,7 +218,7 @@ func HandleRestart(
 
 // EnableRequest is the request of service enable: its target and its input.
 type EnableRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceEnableName" validate:"required,max=240,service_name"`
 }
 
@@ -239,7 +239,7 @@ func HandleEnable(
 
 // DisableRequest is the request of service disable: its target and its input.
 type DisableRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceDisableName" validate:"required,max=240,service_name"`
 }
 

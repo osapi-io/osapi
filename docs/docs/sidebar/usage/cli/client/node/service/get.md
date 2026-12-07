@@ -279,7 +279,7 @@ It needs the `service:read` permission.
 | Flag           | Description                                                        | Default |
 | -------------- | ------------------------------------------------------------------ | ------- |
 | `--name`       | The service, such as nginx, with .service or without it (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)             | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)  |         |
 
 ## Global flags
 

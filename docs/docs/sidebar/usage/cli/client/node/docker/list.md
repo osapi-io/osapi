@@ -119,7 +119,7 @@ shows what a role grants.
 | Flag           | Description                                                                                     | Default |
 | -------------- | ----------------------------------------------------------------------------------------------- | ------- |
 | `--state`      | Only the containers in this state: running, stopped or all, the default (running, stopped, all) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                          | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                               |         |
 
 ## Global flags
 

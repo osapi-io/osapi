@@ -133,7 +133,7 @@ It needs the `power:execute` permission.
 | -------------- | --------------------------------------------------------------------------- | ------- |
 | `--delay`      | Seconds before the host goes down. It rounds to whole minutes, at least one |         |
 | `--message`    | A message to the logged-in users first, at most 255 bytes                   |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                      | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)           |         |
 
 ## Global flags
 

@@ -15,7 +15,7 @@ import (
 
 // PingRequest is the request of connectivity ping: its target and its input.
 type PingRequest struct {
-	Hostname string                  `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     ConnectivityPingRequest `in:"body" validate:"required"`
 }
 
