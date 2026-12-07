@@ -129,6 +129,20 @@ func (a *Agent) writeFacts(
 		return
 	}
 
+	// gohai returns no error when a collector fails: the failure is in the
+	// collector's status, and its fact is nil. Facts with a failed collector
+	// would put zero values over the last good ones.
+	if name, why := failedCollector(f); name != "" {
+		a.factsLogger.Warn(
+			"a fact collector failed, keeping the last facts",
+			slog.String("machine_id", machineID),
+			slog.String("collector", name),
+			slog.String("error", why),
+		)
+
+		return
+	}
+
 	reg := factsFromGohai(f)
 	a.cpuCount.Store(int64(reg.CPUCount))
 	a.cachedFacts.Store(&reg)
@@ -160,6 +174,22 @@ func (a *Agent) writeFacts(
 			slog.String("error", err.Error()),
 		)
 	}
+}
+
+// failedCollector is the first collector of factCollectors whose
+// collection in f failed, with its error, or "" when none failed. A partial
+// collection gives the fact that it has, and a collector with nothing to
+// read on the host is not a failure.
+func failedCollector(
+	f *gohai.Facts,
+) (string, string) {
+	for _, name := range factCollectors {
+		if f.Status[name] == gohai.StatusFailed {
+			return name, f.Errors[name]
+		}
+	}
+
+	return "", ""
 }
 
 // GetFacts returns the agent's current facts as a flat map suitable for
