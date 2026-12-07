@@ -52,13 +52,15 @@ var commandShellCmd = &cobra.Command{
 }
 
 func init() {
-	commandExecCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	commandExecCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = commandExecCmd.MarkFlagRequired("target")
 	commandExecCmd.Flags().String("command", "", "The program, a name on the agent's PATH or a path, such as ls")
 	_ = commandExecCmd.MarkFlagRequired("command")
 	commandExecCmd.Flags().StringSlice("args", nil, "Its arguments, each one word, such as -la /tmp")
 	commandExecCmd.Flags().String("cwd", "", "The directory to run it in; the agent's own when empty")
 	commandExecCmd.Flags().Int("timeout", 0, "Seconds to let it run before it is stopped, up to 300; 30 when 0")
-	commandShellCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	commandShellCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = commandShellCmd.MarkFlagRequired("target")
 	commandShellCmd.Flags().String("command", "", "The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log")
 	_ = commandShellCmd.MarkFlagRequired("command")
 	commandShellCmd.Flags().String("cwd", "", "The directory to run it in; the agent's own when empty")

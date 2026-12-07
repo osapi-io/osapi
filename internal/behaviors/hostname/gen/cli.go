@@ -46,8 +46,10 @@ var hostnameUpdateCmd = &cobra.Command{
 }
 
 func init() {
-	hostnameGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	hostnameUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	hostnameGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = hostnameGetCmd.MarkFlagRequired("target")
+	hostnameUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = hostnameUpdateCmd.MarkFlagRequired("target")
 	hostnameUpdateCmd.Flags().String("name", "", "The hostname to set, such as web-01")
 	_ = hostnameUpdateCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, hostnameGetCmd, hostnameUpdateCmd)

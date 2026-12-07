@@ -6,7 +6,7 @@ import { secretScheme } from "@/lib/secret-ref";
 // ---------------------------------------------------------------------------
 
 import type { AgentInfo, Permission } from "@/sdk/gen/schemas";
-import { MethodKind, methodInput, methodReady } from "@/lib/catalog";
+import { methodInput, methodReady } from "@/lib/catalog";
 import type { StepDef } from "@/lib/catalog-index";
 import { hostOutcomes } from "@/lib/outcome";
 import { resultsOf } from "@/lib/result-format";
@@ -30,16 +30,6 @@ export interface PlanStep {
   error?: string;
   /** The trace of the step's last call, from the traceresponse header. */
   traceId?: string;
-}
-
-/**
- * The target that a new step starts with. A read may run on each agent, so
- * it starts with _all. A write or an action starts with none: the person
- * picks the hosts that it changes, and the step does not run until then. A
- * call of the controller takes no target.
- */
-export function defaultTarget(def: StepDef): string {
-  return !def.controller && def.kind === MethodKind.read ? "_all" : "";
 }
 
 /** Whether the step has the input that it needs. */
@@ -131,7 +121,9 @@ export type PlanAction =
 
 /** A new step of def, as the list adds it. */
 export function newStep(def: StepDef, id: string): PlanStep {
-  return { id, run: def.run, target: defaultTarget(def), with: {} };
+  // A step starts with no target: the person picks the hosts, a read too,
+  // and the step does not run until then. _all is a choice, not a default.
+  return { id, run: def.run, target: "", with: {} };
 }
 
 const done = (s: PlanStep): PlanStep => ({

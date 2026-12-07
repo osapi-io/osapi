@@ -150,9 +150,9 @@ It needs the `schedule:read` permission.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

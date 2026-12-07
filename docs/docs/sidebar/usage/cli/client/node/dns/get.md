@@ -122,7 +122,7 @@ shows what a role grants.
 | Flag               | Description                                                                       | Default |
 | ------------------ | --------------------------------------------------------------------------------- | ------- |
 | `--interface-name` | The interface, such as eth0, or a fact such as @fact.interface.primary (required) |         |
-| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev)                            | `_all`  |
+| `-T, --target`     | Target: _all, _any, hostname, or label (group:web.dev) (required)                 |         |
 
 ## Global flags
 

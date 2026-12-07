@@ -34,7 +34,8 @@ var passwordUpdateCmd = &cobra.Command{
 }
 
 func init() {
-	passwordUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	passwordUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = passwordUpdateCmd.MarkFlagRequired("target")
 	passwordUpdateCmd.Flags().String("name", "", "The user, such as alice")
 	_ = passwordUpdateCmd.MarkFlagRequired("name")
 	passwordUpdateCmd.Flags().String("password", "", "The new password, which osapi hashes on the controller (a secret: secret://<vault>/<key>, or - to read it from standard input)")

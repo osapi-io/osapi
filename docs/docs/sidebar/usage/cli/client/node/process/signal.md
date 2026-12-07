@@ -94,7 +94,7 @@ It needs the `process:execute` permission.
 | -------------- | -------------------------------------------------------------------------------------------- | ------- |
 | `--pid`        | The process ID, such as 1234 (required)                                                      |         |
 | `--signal`     | The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2) (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                       | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                            |         |
 
 ## Global flags
 

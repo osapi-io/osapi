@@ -81,13 +81,17 @@ var ntpDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	ntpGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	ntpCreateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	ntpGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = ntpGetCmd.MarkFlagRequired("target")
+	ntpCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = ntpCreateCmd.MarkFlagRequired("target")
 	ntpCreateCmd.Flags().StringSlice("servers", nil, "The NTP servers, hostnames or IP addresses")
 	_ = ntpCreateCmd.MarkFlagRequired("servers")
-	ntpUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	ntpUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = ntpUpdateCmd.MarkFlagRequired("target")
 	ntpUpdateCmd.Flags().StringSlice("servers", nil, "The NTP servers, hostnames or IP addresses")
 	_ = ntpUpdateCmd.MarkFlagRequired("servers")
-	ntpDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	ntpDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = ntpDeleteCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, ntpGetCmd, ntpCreateCmd, ntpUpdateCmd, ntpDeleteCmd)
 }

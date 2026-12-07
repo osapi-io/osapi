@@ -191,7 +191,7 @@ It needs the `command:execute` permission.
 | `--args`       | Its arguments, each one word, such as -la /tmp                           |         |
 | `--command`    | The program, a name on the agent's PATH or a path, such as ls (required) |         |
 | `--cwd`        | The directory to run it in; the agent's own when empty                   |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                   | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)        |         |
 | `--timeout`    | Seconds to let it run before it is stopped, up to 300; 30 when 0         |         |
 
 ## Global flags

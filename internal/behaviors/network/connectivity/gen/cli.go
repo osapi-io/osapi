@@ -29,7 +29,8 @@ var connectivityPingCmd = &cobra.Command{
 }
 
 func init() {
-	connectivityPingCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	connectivityPingCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = connectivityPingCmd.MarkFlagRequired("target")
 	connectivityPingCmd.Flags().String("address", "", "The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves")
 	_ = connectivityPingCmd.MarkFlagRequired("address")
 	clicommand.AddCommands(Group, connectivityPingCmd)

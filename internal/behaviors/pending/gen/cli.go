@@ -46,8 +46,10 @@ var pendingGetCmd = &cobra.Command{
 }
 
 func init() {
-	pendingListCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	pendingGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	pendingListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = pendingListCmd.MarkFlagRequired("target")
+	pendingGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = pendingGetCmd.MarkFlagRequired("target")
 	pendingGetCmd.Flags().String("job", "", "The job that made the change")
 	_ = pendingGetCmd.MarkFlagRequired("job")
 	clicommand.AddCommands(Group, pendingListCmd, pendingGetCmd)

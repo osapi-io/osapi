@@ -212,10 +212,10 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--key`        | Parameter name, such as net.ipv4.ip_forward (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--key`        | Parameter name, such as net.ipv4.ip_forward (required)            |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

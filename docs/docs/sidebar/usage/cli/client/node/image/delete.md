@@ -126,11 +126,11 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                            | Default |
-| -------------- | ------------------------------------------------------ | ------- |
-| `--force`      | Remove it also when a container uses it                |         |
-| `--image`      | The image, by its reference or its ID (required)       |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--force`      | Remove it also when a container uses it                           |         |
+| `--image`      | The image, by its reference or its ID (required)                  |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

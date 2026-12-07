@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of sysctl list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Prefix   string `doc:"Only this parameter and the ones under it, such as net.ipv4" in:"query" json:"prefix" validate:"omitempty,sysctl_key"`
 }
 
@@ -46,7 +46,7 @@ func HandleList(
 
 // GetRequest is the request of sysctl get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Key      string `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlKey" validate:"required,min=1,sysctl_key"`
 }
 
@@ -67,7 +67,7 @@ func HandleGet(
 
 // CreateRequest is the request of sysctl create: its target and its input.
 type CreateRequest struct {
-	Hostname string              `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     SysctlCreateRequest `in:"body" validate:"required"`
 }
 
@@ -103,7 +103,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of sysctl update: its target and its input.
 type UpdateRequest struct {
-	Hostname string              `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Key      string              `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlKey" validate:"required,min=1,sysctl_key"`
 	Body     SysctlUpdateRequest `in:"body" validate:"required"`
 }
@@ -130,7 +130,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of sysctl delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Key      string `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlKey" validate:"required,min=1,sysctl_key"`
 }
 

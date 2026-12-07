@@ -94,7 +94,7 @@ shows what a role grants.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `--name`       | The user, such as alice (required)                                                                                                         |         |
 | `--password`   | The new password, which osapi hashes on the controller (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                                                                     | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                          |         |
 
 ## Global flags
 

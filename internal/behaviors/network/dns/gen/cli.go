@@ -70,17 +70,20 @@ var dnsDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	dnsGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	dnsGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = dnsGetCmd.MarkFlagRequired("target")
 	dnsGetCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsGetCmd.MarkFlagRequired("interface-name")
-	dnsUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	dnsUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = dnsUpdateCmd.MarkFlagRequired("target")
 	dnsUpdateCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsUpdateCmd.MarkFlagRequired("interface-name")
 	dnsUpdateCmd.Flags().StringSlice("servers", nil, "The DNS servers, IPv4 or IPv6; the interface's own when empty")
 	dnsUpdateCmd.Flags().StringSlice("search-domains", nil, "The search domains; the interface's own when empty")
 	dnsUpdateCmd.Flags().Bool("override-dhcp", false, "Use only these servers: drop the ones DHCP gives")
 	dnsUpdateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
-	dnsDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	dnsDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = dnsDeleteCmd.MarkFlagRequired("target")
 	dnsDeleteCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsDeleteCmd.MarkFlagRequired("interface-name")
 	dnsDeleteCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")

@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of package list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // PackageInstalled is the result of package on one host.
@@ -49,7 +49,7 @@ func HandleList(
 
 // GetRequest is the request of package get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The package, such as curl" in:"path" json:"name" param:"PackageName" validate:"required,max=255,package_name"`
 }
 
@@ -70,7 +70,7 @@ func HandleGet(
 
 // CreateRequest is the request of package create: its target and its input.
 type CreateRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     PackageCreateRequest `in:"body" validate:"required"`
 }
 
@@ -106,7 +106,7 @@ func HandleCreate(
 
 // DeleteRequest is the request of package delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The package to remove, such as curl" in:"path" json:"name" param:"PackageName" validate:"required,max=255,package_name"`
 }
 

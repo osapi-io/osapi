@@ -152,7 +152,7 @@ It needs the `docker:write` permission.
 | `--image`              | The image to run, such as alpine:3.20; docker pulls it when the host does not have it (required) |         |
 | `--name`               | The container's name (required)                                                                  |         |
 | `--ports`              | The published ports, each host:container, such as 8080:80                                        |         |
-| `-T, --target`         | Target: _all, _any, hostname, or label (group:web.dev)                                           | `_all`  |
+| `-T, --target`         | Target: _all, _any, hostname, or label (group:web.dev) (required)                                |         |
 | `--volumes`            | The bind mounts, each host:container, such as /srv/data:/data                                    |         |
 
 ## Global flags

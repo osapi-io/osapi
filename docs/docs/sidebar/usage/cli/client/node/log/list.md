@@ -147,7 +147,7 @@ shows what a role grants.
 | `--lines`      | How many of the newest entries; 100 when it is not set                                             |         |
 | `--priority`   | Only the entries at this priority or above (emerg, alert, crit, err, warning, notice, info, debug) |         |
 | `--since`      | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago    |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                                             | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                  |         |
 | `--unit`       | Only the entries of this systemd unit, such as nginx.service                                       |         |
 
 ## Global flags

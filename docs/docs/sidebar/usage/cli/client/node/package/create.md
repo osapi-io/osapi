@@ -187,7 +187,7 @@ It needs the `package:write` permission.
 | Flag           | Description                                                            | Default |
 | -------------- | ---------------------------------------------------------------------- | ------- |
 | `--name`       | The package to install, such as curl (required)                        |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)                 | `_all`  |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)      |         |
 | `--version`    | The version to install, such as 8.5.0-2ubuntu10; the newest when empty |         |
 
 ## Global flags

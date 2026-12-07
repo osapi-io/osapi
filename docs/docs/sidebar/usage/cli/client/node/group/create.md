@@ -177,12 +177,12 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                | Default |
-| -------------- | ---------------------------------------------------------- | ------- |
-| `--gid`        | Its numeric group ID; the system assigns one when it is 0  |         |
-| `--name`       | The group to add, such as developers (required)            |         |
-| `--system`     | Add it as a system group, with an ID from the system range |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev)     | `_all`  |
+| Flag           | Description                                                       | Default |
+| -------------- | ----------------------------------------------------------------- | ------- |
+| `--gid`        | Its numeric group ID; the system assigns one when it is 0         |         |
+| `--name`       | The group to add, such as developers (required)                   |         |
+| `--system`     | Add it as a system group, with an ID from the system range        |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags
 

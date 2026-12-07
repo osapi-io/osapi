@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of sshkey list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 }
 
@@ -48,7 +48,7 @@ func HandleList(
 
 // CreateRequest is the request of sshkey create: its target and its input.
 type CreateRequest struct {
-	Hostname string                  `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                  `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 	Body     UserSshkeyCreateRequest `in:"body" validate:"required"`
 }
@@ -84,7 +84,7 @@ func HandleCreate(
 
 // DeleteRequest is the request of sshkey delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string                  `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string                  `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 	Body     UserSshkeyDeleteRequest `in:"body" validate:"required"`
 }

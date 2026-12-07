@@ -46,8 +46,10 @@ var timezoneUpdateCmd = &cobra.Command{
 }
 
 func init() {
-	timezoneGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
-	timezoneUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	timezoneGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = timezoneGetCmd.MarkFlagRequired("target")
+	timezoneUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = timezoneUpdateCmd.MarkFlagRequired("target")
 	timezoneUpdateCmd.Flags().String("timezone", "", "The IANA name of the timezone, such as UTC or America/New_York")
 	_ = timezoneUpdateCmd.MarkFlagRequired("timezone")
 	clicommand.AddCommands(Group, timezoneGetCmd, timezoneUpdateCmd)

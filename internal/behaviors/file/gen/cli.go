@@ -73,10 +73,12 @@ var fileDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	fileGetCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	fileGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = fileGetCmd.MarkFlagRequired("target")
 	fileGetCmd.Flags().String("path", "", "Absolute path of the file on the host")
 	_ = fileGetCmd.MarkFlagRequired("path")
-	fileUpdateCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	fileUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = fileUpdateCmd.MarkFlagRequired("target")
 	fileUpdateCmd.Flags().String("object-name", "", "The object of the object store, from osapi client file list; give it or content")
 	fileUpdateCmd.Flags().String("content", "", "The whole content of the file, at most 1 MiB, in place of an object; give it or object_name")
 	fileUpdateCmd.Flags().String("path", "", "Absolute path of the file on the host")
@@ -86,7 +88,8 @@ func init() {
 	fileUpdateCmd.Flags().String("group", "", "Group that owns the file; left as written when empty")
 	fileUpdateCmd.Flags().String("content-type", "", "How the object or the content is written: raw as it is, or template rendered with .Facts, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template)")
 	fileUpdateCmd.Flags().StringToString("vars", nil, "Variables of a template, as .Vars, each as key=value")
-	fileDeleteCmd.Flags().StringP("target", "T", "_all", "Target: _all, _any, hostname, or label (group:web.dev)")
+	fileDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
+	_ = fileDeleteCmd.MarkFlagRequired("target")
 	fileDeleteCmd.Flags().String("path", "", "Absolute path of the file on the host")
 	_ = fileDeleteCmd.MarkFlagRequired("path")
 	clicommand.AddCommands(Group, fileGetCmd, fileUpdateCmd, fileDeleteCmd)

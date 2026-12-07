@@ -16,7 +16,7 @@ import (
 
 // ListRequest is the request of docker list: its target and its input.
 type ListRequest struct {
-	Hostname string               `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	State    types.ContainerState `doc:"Only the containers in this state: running, stopped or all, the default" in:"query" json:"state,omitempty" validate:"omitempty,enum"`
 }
 
@@ -55,7 +55,7 @@ func HandleList(
 
 // GetRequest is the request of docker get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -76,7 +76,7 @@ func HandleGet(
 
 // CreateRequest is the request of docker create: its target and its input.
 type CreateRequest struct {
-	Hostname string              `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     DockerCreateRequest `in:"body" validate:"required"`
 }
 
@@ -120,7 +120,7 @@ func HandleCreate(
 
 // DeleteRequest is the request of docker delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -141,7 +141,7 @@ func HandleDelete(
 
 // StartRequest is the request of docker start: its target and its input.
 type StartRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -162,7 +162,7 @@ func HandleStart(
 
 // StopRequest is the request of docker stop: its target and its input.
 type StopRequest struct {
-	Hostname string            `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string            `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 	Body     DockerStopRequest `in:"body" validate:"required"`
 }
@@ -189,7 +189,7 @@ func HandleStop(
 
 // ExecRequest is the request of docker exec: its target and its input.
 type ExecRequest struct {
-	Hostname string            `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string            `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 	Body     DockerExecRequest `in:"body" validate:"required"`
 }

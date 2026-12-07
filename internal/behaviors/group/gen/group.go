@@ -15,7 +15,7 @@ import (
 
 // ListRequest is the request of group list: its target and its input.
 type ListRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 }
 
 // GroupAccount is the result of group on one host.
@@ -46,7 +46,7 @@ func HandleList(
 
 // GetRequest is the request of group get: its target and its input.
 type GetRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The group, such as developers" in:"path" json:"name" param:"GroupName" validate:"required,max=32,account_name"`
 }
 
@@ -67,7 +67,7 @@ func HandleGet(
 
 // CreateRequest is the request of group create: its target and its input.
 type CreateRequest struct {
-	Hostname string             `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Body     GroupCreateRequest `in:"body" validate:"required"`
 }
 
@@ -104,7 +104,7 @@ func HandleCreate(
 
 // UpdateRequest is the request of group update: its target and its input.
 type UpdateRequest struct {
-	Hostname string             `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string             `doc:"The group, such as developers" in:"path" json:"name" param:"GroupName" validate:"required,max=32,account_name"`
 	Body     GroupUpdateRequest `in:"body" validate:"required"`
 }
@@ -131,7 +131,7 @@ func HandleUpdate(
 
 // DeleteRequest is the request of group delete: its target and its input.
 type DeleteRequest struct {
-	Hostname string `default:"_all" doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	Name     string `doc:"The group to remove, such as developers" in:"path" json:"name" param:"GroupName" validate:"required,max=32,account_name"`
 }
 
