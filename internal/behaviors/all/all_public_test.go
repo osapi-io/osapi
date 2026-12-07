@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,6 +63,30 @@ func (s *AllPublicTestSuite) TestEveryBehaviorIsValid() {
 // TestOperationsAgreeWithTheSpec checks that the permission of each
 // operation, which the catalog endpoint serves from the definitions, is
 // what the full spec says.
+// TestEveryFamilyHasAnExample checks that each method of a served behavior
+// has an example that runs on each Linux family where the method runs, by
+// the rule of the agent: the integration run on that family runs it, and a
+// method with no example there fails the run (osapi-io/osapi#2000). Fedora
+// stands for the families with no platform of their own, such as RHEL.
+func (s *AllPublicTestSuite) TestEveryFamilyHasAnExample() {
+	for _, b := range behavior.All() {
+		if !b.CLI {
+			continue
+		}
+		for _, m := range b.Methods {
+			for _, family := range behavior.LinuxFamilies() {
+				if !b.RunsOnHost(m, family) {
+					continue
+				}
+				found := slices.ContainsFunc(m.Examples, func(ex behavior.Example) bool {
+					return b.ExampleRunsOn(ex, family)
+				})
+				s.True(found, "%s %s has no example that runs on %s", b.Name, m.Name, family)
+			}
+		}
+	}
+}
+
 func (s *AllPublicTestSuite) TestOperationsAgreeWithTheSpec() {
 	spec, err := os.ReadFile(
 		filepath.Join("..", "..", "..", "internal", "controller", "api", "gen", "api.yaml"),

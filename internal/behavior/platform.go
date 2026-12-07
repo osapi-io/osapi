@@ -178,6 +178,32 @@ func LinuxFamilies() []PlatformName {
 	}
 }
 
+// ExampleRunsOn reports whether ex of b runs on a host whose platform is
+// platform: b has a provider there, and ex names no platform, or names one
+// whose provider is the provider that the host gets. It is the rule of the
+// agent, which builds the provider of its platform, or else that of
+// PlatformLinux. Thus an example of PlatformLinux runs on a Debian host
+// when b has no provider of PlatformDebian, and not when it has one.
+func (b *Behavior) ExampleRunsOn(
+	ex Example,
+	platform PlatformName,
+) bool {
+	pp := b.resolve(platform)
+	if pp == nil {
+		return false
+	}
+	if len(ex.Platforms) == 0 {
+		return true
+	}
+	for _, p := range ex.Platforms {
+		if b.resolve(p) == pp {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Provider builds b's provider for platform with h, the host.Host the agent
 // passes: the provider declared for platform itself, or else the one
 // declared for PlatformLinux. The agent runs on Linux only, so every

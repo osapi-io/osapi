@@ -67,7 +67,8 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 				continue
 			}
 			for _, r := range m.Refusals {
-				if len(r.Given) > 0 || r.NotLive != "" || !runsOn(r.Example, s.platform()) {
+				if len(r.Given) > 0 || r.NotLive != "" ||
+					!b.ExampleRunsOn(r.Example, s.platform()) {
 					continue
 				}
 				// A write refusal runs only when the input's validation
@@ -127,7 +128,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 					switch {
 					case ex.NotLive != "":
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
-					case !runsOn(ex, s.platform()):
+					case !b.ExampleRunsOn(ex, s.platform()):
 						s.T().
 							Skipf("an example of %v, and the target is %s", ex.Platforms, s.platform())
 					}

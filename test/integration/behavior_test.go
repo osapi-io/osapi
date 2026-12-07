@@ -270,7 +270,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					}
 					// An example of another platform sets up a host that
 					// this one is not (osapi-io/osapi#1545).
-					if platform := s.platform(); !runsOn(ex, platform) {
+					if platform := s.platform(); !b.ExampleRunsOn(ex, platform) {
 						s.T().
 							Skipf("an example of %v, and the target is %s", ex.Platforms, platform)
 					}
@@ -533,7 +533,7 @@ func (s *BehaviorSmokeSuite) served(
 		return false
 	}
 	for _, ex := range m.Examples {
-		if runsOn(ex, platform) {
+		if b.ExampleRunsOn(ex, platform) {
 			return true
 		}
 	}
@@ -544,23 +544,6 @@ func (s *BehaviorSmokeSuite) served(
 	})
 
 	return false
-}
-
-// runsOn reports whether ex runs on a host of platform, as the fake host
-// runs it: an example of no platform runs on each. An example of
-// PlatformLinux is of a family with no platform of its own, such as Fedora
-// and RHEL, where the fake host of PlatformLinux is RHEL. Thus it does not
-// run on the Debian family or SUSE, whose examples name their platform.
-func runsOn(
-	ex behavior.Example,
-	platform behavior.PlatformName,
-) bool {
-	if platform != behavior.PlatformLinux &&
-		slices.Contains(behavior.KnownPlatforms(), platform) {
-		return ex.RunsOn(platform)
-	}
-
-	return ex.RunsOn(platform) || ex.RunsOn(behavior.PlatformLinux)
 }
 
 // refreshIndex refreshes the package index of the target, as a person does

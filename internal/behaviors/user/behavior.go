@@ -230,6 +230,10 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapitest", Changed: true},
 			withHost(
 				behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
+				// One provider serves each family, so the live run cannot
+				// tell the families apart: it runs "Add a user" on each.
+				behavior.NotLive("the default shell of useradd differs by family, "+
+					"and one provider serves each family"),
 				behavior.ExistsAfter("useradd --create-home -- osapitest", "/etc/passwd",
 					etcPasswd+"osapitest:x:1001:1001::/home/osapitest:/bin/bash\n"),
 				behavior.ExistsAfter("useradd --create-home -- osapitest",

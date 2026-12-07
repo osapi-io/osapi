@@ -116,6 +116,70 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 
 // TestProviderPrefersOwnPlatform: a distribution with a provider of its own
 // gets it, not the linux one.
+func (s *PlatformPublicTestSuite) TestExampleRunsOn() {
+	provider := func(host.Host) (fakeProvider, error) { return fakeProvider{}, nil }
+	both := []behavior.Option{
+		behavior.Platform(behavior.PlatformDebian, provider),
+		behavior.Platform(behavior.PlatformLinux, provider),
+	}
+	linuxOnly := []behavior.Option{behavior.Platform(behavior.PlatformLinux, provider)}
+	debianOnly := []behavior.Option{behavior.Platform(behavior.PlatformDebian, provider)}
+
+	tests := []struct {
+		name     string
+		opts     []behavior.Option
+		on       []behavior.PlatformName
+		platform behavior.PlatformName
+		want     bool
+	}{
+		{
+			name:     "when the example names no platform, it runs where a provider is",
+			opts:     linuxOnly,
+			platform: behavior.PlatformDebian,
+			want:     true,
+		},
+		{
+			name:     "when the behavior has no provider for the host, it does not run",
+			opts:     debianOnly,
+			platform: behavior.PlatformSUSE,
+		},
+		{
+			name:     "when a linux example meets a host that gets the linux provider, it runs",
+			opts:     linuxOnly,
+			on:       []behavior.PlatformName{behavior.PlatformLinux},
+			platform: behavior.PlatformDebian,
+			want:     true,
+		},
+		{
+			name:     "when a linux example meets a host with a provider of its own, it does not run",
+			opts:     both,
+			on:       []behavior.PlatformName{behavior.PlatformLinux},
+			platform: behavior.PlatformDebian,
+		},
+		{
+			name:     "when a linux example meets a family with no platform, it runs",
+			opts:     both,
+			on:       []behavior.PlatformName{behavior.PlatformLinux},
+			platform: "fedora",
+			want:     true,
+		},
+		{
+			name:     "when a debian example meets a fedora host, it does not run",
+			opts:     both,
+			on:       []behavior.PlatformName{behavior.PlatformDebian},
+			platform: "fedora",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define("x", "X", append([]behavior.Option{behavior.Node}, tc.opts...)...)
+			ex := behavior.Example{Platforms: tc.on}
+			s.Equal(tc.want, b.ExampleRunsOn(ex, tc.platform))
+		})
+	}
+}
+
 func (s *PlatformPublicTestSuite) TestProviderPrefersOwnPlatform() {
 	tests := []struct {
 		name     string
