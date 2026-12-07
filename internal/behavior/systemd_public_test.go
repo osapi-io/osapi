@@ -23,6 +23,7 @@ package behavior_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -159,6 +160,13 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 		opensAll bool
 		// unmountable are the paths that systemd cannot hide on the host.
 		unmountable []string
+		// wantIn are the values that the line with each prefix holds.
+		wantIn map[string][]string
+		// wantNotIn are the values that the line with each prefix does not
+		// hold.
+		wantNotIn map[string][]string
+		// wantPrefixNot are prefixes that no line has.
+		wantPrefixNot []string
 	}{
 		{
 			name: "when the call relaxes NoNewPrivileges, it runs as root without it",
@@ -168,21 +176,61 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			wantNot: []string{"DynamicUser=yes", "AmbientCapabilities=CAP_NET_RAW"},
 		},
 		{
-			name: "when the call is not RootEquivalent, it cannot open the secrets of the host",
+			name: "when the call is not RootEquivalent, /etc holds only what each program reads",
 			call: behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN"),
-			want: []string{"InaccessiblePaths=-/etc/shadow -/etc/gshadow -/etc/ssh -/root"},
+			want: []string{
+				"TemporaryFileSystem=/etc:ro",
+				"InaccessiblePaths=-/root",
+			},
+			wantIn: map[string][]string{
+				"BindReadOnlyPaths=": {"-/etc/passwd", "-/etc/ld.so.cache", "-/etc/iproute2"},
+			},
+			wantNotIn: map[string][]string{
+				"BindReadOnlyPaths=": {
+					"-/etc/shadow", "-/etc/gshadow", "-/etc/ssh", "-/etc/ssl/private",
+					"-/etc/wireguard", "-/etc/NetworkManager",
+				},
+			},
+			wantNot: []string{"BindPaths="},
 		},
 		{
-			name:        "when systemd cannot hide a secret on the host, the unit leaves it open",
-			call:        behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN"),
-			unmountable: []string{"/etc/shadow", "/etc/gshadow"},
-			want:        []string{"InaccessiblePaths=-/etc/ssh -/root"},
+			name:          "when systemd cannot hide a secret on the host, the unit leaves it open",
+			call:          behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN"),
+			unmountable:   []string{"/root"},
+			want:          []string{"TemporaryFileSystem=/etc:ro"},
+			wantPrefixNot: []string{"InaccessiblePaths="},
 		},
 		{
-			name: "when the call writes a secret, it opens only that one",
+			name: "when the call writes a file in /etc itself, it opens each file of /etc",
 			call: behavior.Root("useradd", "x").Writes(behavior.AccountFiles...).
-				Reads("/etc/ssh/sshd_config.d/*.conf"),
-			want: []string{"InaccessiblePaths=-/root"},
+				Reads("/root/.profile"),
+			wantPrefixNot: []string{"TemporaryFileSystem=", "InaccessiblePaths="},
+		},
+		{
+			name: "when the call reads a secret, it opens only that one",
+			call: behavior.Root("sshd", "-t").
+				Reads("/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/*.conf"),
+			want: []string{"TemporaryFileSystem=/etc:ro", "InaccessiblePaths=-/root"},
+			wantIn: map[string][]string{
+				"BindReadOnlyPaths=": {"-/etc/ssh/sshd_config", "-/etc/ssh/sshd_config.d"},
+			},
+			wantNotIn: map[string][]string{
+				"BindReadOnlyPaths=": {"-/etc/ssh"},
+			},
+		},
+		{
+			name: "when the call writes a file in /etc, the unit binds its directory to write",
+			call: behavior.Root("netplan", "generate").Writes("/etc/netplan/*.yaml"),
+			wantIn: map[string][]string{
+				"BindReadOnlyPaths=": {"-/etc/netplan", "-/etc/udev"},
+				"BindPaths=":         {"-/etc/netplan"},
+			},
+		},
+		{
+			name:          "when the call reads /etc itself, it opens each file of /etc",
+			call:          behavior.Root("cat", "x").Reads("/etc"),
+			want:          []string{"InaccessiblePaths=-/root"},
+			wantPrefixNot: []string{"TemporaryFileSystem=", "BindReadOnlyPaths="},
 		},
 		{
 			name:     "when the call writes each path, it opens each secret",
@@ -227,7 +275,19 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			if tc.opensAll {
 				for _, l := range got {
 					s.NotContains(l, "InaccessiblePaths=")
+					s.NotContains(l, "TemporaryFileSystem=")
 				}
+			}
+			for prefix, values := range tc.wantIn {
+				s.Subset(strings.Fields(lineWith(got, prefix)), values)
+			}
+			for prefix, values := range tc.wantNotIn {
+				for _, v := range values {
+					s.NotContains(strings.Fields(lineWith(got, prefix)), v)
+				}
+			}
+			for _, prefix := range tc.wantPrefixNot {
+				s.Empty(lineWith(got, prefix))
 			}
 		})
 	}
@@ -781,4 +841,18 @@ func (s *SystemdPublicTestSuite) TestGroupsOf() {
 			s.Equal(tc.want, behavior.GroupsOf(tc.enabled))
 		})
 	}
+}
+
+// lineWith is the value of the line of lines with prefix, or "".
+func lineWith(
+	lines []string,
+	prefix string,
+) string {
+	for _, l := range lines {
+		if v, ok := strings.CutPrefix(l, prefix); ok {
+			return v
+		}
+	}
+
+	return ""
 }
