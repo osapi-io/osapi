@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -378,10 +379,10 @@ func constraints(
 		parts = append(parts, fmt.Sprintf("max length %d", *f.MaxLength))
 	}
 	if f.Minimum != nil {
-		parts = append(parts, fmt.Sprintf("min %g", *f.Minimum))
+		parts = append(parts, "min "+strconv.FormatFloat(*f.Minimum, 'f', -1, 64))
 	}
 	if f.Maximum != nil {
-		parts = append(parts, fmt.Sprintf("max %g", *f.Maximum))
+		parts = append(parts, "max "+strconv.FormatFloat(*f.Maximum, 'f', -1, 64))
 	}
 
 	return strings.Join(parts, ", ")
@@ -398,13 +399,18 @@ func pairs(
 		parts := make([]string, 0, len(list))
 		for _, item := range list {
 			var x any
-			_ = json.Unmarshal(item, &x)
+			d := json.NewDecoder(strings.NewReader(string(item)))
+			d.UseNumber()
+			_ = d.Decode(&x)
 			parts = append(parts, "["+pairs(x)+"]")
 		}
 
 		return strings.Join(parts, " ")
 	}
+	// A number is decoded as json.Number, so it prints as JSON writes it,
+	// 4294967295, and not as a float64, 4.294967295e+09.
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.UseNumber()
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return string(raw)
 	}
