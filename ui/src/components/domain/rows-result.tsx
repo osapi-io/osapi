@@ -41,7 +41,9 @@ export function Pairs({
 /**
  * The result of a method of a behavior: the rows that its method answers, one per
  * item, grouped by host, with a column for each field of the output. A host
- * that failed or was skipped is a header without rows.
+ * that failed or was skipped is a header without rows. A write or an action
+ * shows its fields too, such as the packets and the round-trip times of a
+ * ping, as the CLI prints them: only changed is in the header, not in a row.
  */
 export function GenericRowsResult({
   data,
@@ -60,6 +62,7 @@ export function GenericRowsResult({
     error?: string;
   };
   const rows = (Array.isArray(data.results) ? data.results : []) as Row[];
+  const shown = def.columns.filter((c) => c.name !== "changed");
   const hosts: {
     hostname: string;
     status?: RowStatus;
@@ -77,9 +80,8 @@ export function GenericRowsResult({
       };
       hosts.push(host);
     }
-    if (def.columns.some((c) => hasValue(row[c.name]))) host.rows.push(row);
+    if (shown.some((c) => hasValue(row[c.name]))) host.rows.push(row);
   }
-  const shown = def.columns.filter((c) => c.name !== "changed");
   const total = hosts.reduce((n, h) => n + h.rows.length, 0);
   return (
     <ResultShell
@@ -128,37 +130,28 @@ export function GenericRowsResult({
             {host.error && status !== RowStatus.skipped && (
               <HostError>{host.error}</HostError>
             )}
-            {!(def.http_method !== "GET") &&
-              visible.map((r) => (
-                <div
-                  key={JSON.stringify(r)}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/30 px-4 py-2 pl-9 last:border-0"
-                >
-                  <Pairs cols={shown} item={r} strongFirst />
-                  {/* A list in the row, such as the disks of a host: one
+            {visible.map((r) => (
+              <div
+                key={JSON.stringify(r)}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/30 px-4 py-2 pl-9 last:border-0"
+              >
+                <Pairs cols={shown} item={r} strongFirst />
+                {/* A list in the row, such as the disks of a host: one
                       line for each item, under the row. */}
-                  {shown
-                    .filter(
-                      (c) => c.kind === "list" && Array.isArray(r[c.name]),
-                    )
-                    .flatMap((c) =>
-                      (r[c.name] as Record<string, unknown>[]).map(
-                        (item, k) => (
-                          <div
-                            key={`${c.name}-${k}`}
-                            className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 pl-4"
-                          >
-                            <Pairs
-                              cols={c.columns ?? []}
-                              item={item}
-                              strongFirst
-                            />
-                          </div>
-                        ),
-                      ),
-                    )}
-                </div>
-              ))}
+                {shown
+                  .filter((c) => c.kind === "list" && Array.isArray(r[c.name]))
+                  .flatMap((c) =>
+                    (r[c.name] as Record<string, unknown>[]).map((item, k) => (
+                      <div
+                        key={`${c.name}-${k}`}
+                        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 pl-4"
+                      >
+                        <Pairs cols={c.columns ?? []} item={item} strongFirst />
+                      </div>
+                    )),
+                  )}
+              </div>
+            ))}
           </div>
         );
       })}
