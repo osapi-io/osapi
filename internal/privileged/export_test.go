@@ -119,3 +119,6 @@ func SetSELinux(
 
 	return func() { selinuxEnforce, getxattr = oldEnforce, oldGet }
 }
+
+// BrokerSpans is brokerSpans, for the tests of its times.
+var BrokerSpans = brokerSpans
