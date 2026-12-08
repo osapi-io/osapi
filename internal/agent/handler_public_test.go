@@ -51,6 +51,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
@@ -290,6 +291,86 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.mockJobClient.EXPECT().
 					WriteJobResponse(gomock.Any(), "test-job-123", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the job names who made it, its method has the job and the person in its context",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("test-job-by"))
+			},
+			setupMocks: func() {
+				var gotID, gotBy string
+				agent.SetAgentProcessorFn(
+					s.testAgent,
+					"node",
+					func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+						gotID, gotBy = behavior.JobOf(ctx)
+
+						return json.RawMessage(`{}`), nil
+					},
+				)
+				s.expectNotAnswered("test-job-by")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.test-job-by").
+					Return(signedJob(`{
+						"id": "test-job-by",
+						"operation": {"type": "node.hostname.get", "data": {}, "requested_by": "ops@example.com"}
+					}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "test-job-by", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "test-job-by", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step) error {
+						s.Equal("test-job-by", gotID)
+						s.Equal("ops@example.com", gotBy)
+
+						return nil
+					})
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the job names nobody, its method has the job and no person",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("test-job-noby"))
+			},
+			setupMocks: func() {
+				var gotID, gotBy string
+				agent.SetAgentProcessorFn(
+					s.testAgent,
+					"node",
+					func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+						gotID, gotBy = behavior.JobOf(ctx)
+
+						return json.RawMessage(`{}`), nil
+					},
+				)
+				s.expectNotAnswered("test-job-noby")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.test-job-noby").
+					Return(signedJob(`{
+						"id": "test-job-noby",
+						"operation": {"type": "node.hostname.get", "data": {}}
+					}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "test-job-noby", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "test-job-noby", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step) error {
+						s.Equal("test-job-noby", gotID)
+						s.Equal("", gotBy)
+
+						return nil
+					})
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
