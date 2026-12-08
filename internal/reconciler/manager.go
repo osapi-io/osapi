@@ -95,6 +95,7 @@ type Manager struct {
 	// The waits and the clock, which New copies, so that a test that
 	// changes them does not race a runner of another test.
 	renew, expire, rewatch, pending time.Duration
+	first, most                     time.Duration
 	now                             func() time.Time
 }
 
@@ -111,11 +112,16 @@ func New(
 	}
 	cfg.Log = cfg.Log.With(slog.String("subsystem", "controller.reconciler"))
 	m := &Manager{
-		cfg:    cfg,
-		holder: uuid.NewString(),
-		env:    &fixEnv{jobs: cfg.Jobs, audit: cfg.Audit, log: cfg.Log},
-		renew:  leaseRenew, expire: leaseExpire, rewatch: rewatchDelay, pending: pendingWait,
-		now: nowFn,
+		cfg:     cfg,
+		holder:  uuid.NewString(),
+		env:     &fixEnv{jobs: cfg.Jobs, audit: cfg.Audit, log: cfg.Log},
+		renew:   leaseRenew,
+		expire:  leaseExpire,
+		rewatch: rewatchDelay,
+		pending: pendingWait,
+		first:   backoffFirst,
+		most:    backoffMost,
+		now:     nowFn,
 	}
 	for _, d := range cfg.Definitions {
 		if d.handle == nil {
@@ -252,7 +258,7 @@ func (r *runner) term(
 	ctx context.Context,
 	leader string,
 ) {
-	q := newQueue()
+	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
 	r.q, r.known = q, map[string]bool{}
 	r.mu.Unlock()

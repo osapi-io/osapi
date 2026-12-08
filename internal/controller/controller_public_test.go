@@ -43,6 +43,8 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -283,6 +285,28 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "create the reconcile KV bucket",
 		},
 		{
+			name: "when the hostname reconciler takes no deps does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				controller.SetProvideHostnameFn(func(hostname.Deps) error {
+					return errors.New("the deps of the reconciler are wrong")
+				})
+				return cfg
+			},
+			wantErr: "the deps of the reconciler are wrong",
+		},
+		{
+			name: "when the reconciler manager cannot start does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				controller.SetNewManagerFn(func(reconciler.Config) (*reconciler.Manager, error) {
+					return nil, errors.New("a bucket is missing")
+				})
+				return cfg
+			},
+			wantErr: "a bucket is missing",
+		},
+		{
 			name:       "when a vault is configured opens it",
 			cfg:        func() config.Config { return withVault(s.T(), startServer(s.T())) },
 			wantVaults: []string{"default"},
@@ -407,6 +431,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
+			defer controller.ResetReconcilerFns()
 			c, err := controller.New(ctx, slog.Default(), tc.cfg(), tc.opts...)
 
 			if tc.wantErr != "" {

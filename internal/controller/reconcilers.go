@@ -35,6 +35,20 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 )
 
+// provideHostnameFn gives the hostname reconciler its deps, and
+// newManagerFn makes the manager. Tests swap them.
+var (
+	provideHostnameFn = provideHostname
+	newManagerFn      = reconciler.New
+)
+
+// provideHostname gives the hostname reconciler deps.
+func provideHostname(
+	deps hostname.Deps,
+) error {
+	return reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return deps })
+}
+
 // startReconcilers makes the reconcile bucket, gives each reconciler its
 // deps, and starts the manager, which runs the reconcilers until ctx ends.
 // The controller does not start when the bucket does not open: the API's
@@ -51,9 +65,7 @@ func startReconcilers(
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
 		return nil, fmt.Errorf("create the reconcile KV bucket: %w", err)
 	}
-	if err := reconciler.Provide(hostname.Reconciler, func() hostname.Deps {
-		return hostname.Deps{Jobs: conn.Jobs}
-	}); err != nil {
+	if err := provideHostnameFn(hostname.Deps{Jobs: conn.Jobs}); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()
@@ -66,7 +78,7 @@ func startReconcilers(
 		reconciler.BucketJobs:       conn.JobsBucket,
 		reconciler.BucketEnrollment: bus.EnrollmentKV(namespace, cfg.NATS.Enrollment).Bucket,
 	}
-	m, err := reconciler.New(reconciler.Config{
+	m, err := newManagerFn(reconciler.Config{
 		KV:      conn.NATS,
 		Bucket:  kv.Bucket,
 		Buckets: buckets,

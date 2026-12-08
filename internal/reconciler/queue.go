@@ -27,8 +27,8 @@ import (
 )
 
 // The backoff of a key whose reconcile failed: it doubles from the first
-// to the most.
-const (
+// to the most. Tests shorten them.
+var (
 	backoffFirst = time.Second
 	backoffMost  = 5 * time.Minute
 )
@@ -47,10 +47,20 @@ type queue struct {
 	timers  map[string]*time.Timer
 	signal  chan struct{}
 	stopped bool
+	// first and most are the backoff of the queue.
+	first, most time.Duration
 }
 
-// newQueue is an empty queue.
+// newQueue is an empty queue with the backoff of the package.
 func newQueue() *queue {
+	return newQueueWith(backoffFirst, backoffMost)
+}
+
+// newQueueWith is an empty queue whose backoff doubles from first to most.
+func newQueueWith(
+	first time.Duration,
+	most time.Duration,
+) *queue {
 	return &queue{
 		queued:  map[string]bool{},
 		running: map[string]bool{},
@@ -58,6 +68,8 @@ func newQueue() *queue {
 		fails:   map[string]int{},
 		timers:  map[string]*time.Timer{},
 		signal:  make(chan struct{}, 1),
+		first:   first,
+		most:    most,
 	}
 }
 
@@ -165,11 +177,11 @@ func (q *queue) backoff(
 	defer q.mu.Unlock()
 	n := q.fails[key]
 	q.fails[key] = n + 1
-	d := backoffFirst
+	d := q.first
 	for range n {
 		d *= 2
-		if d >= backoffMost {
-			return backoffMost
+		if d >= q.most {
+			return q.most
 		}
 	}
 

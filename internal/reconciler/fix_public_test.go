@@ -98,6 +98,7 @@ func (s *FixPublicTestSuite) TestFix() {
 		method       string
 		target       string
 		input        any
+		cancel       bool
 		setup        func()
 		wantErr      []error
 		wantNotErr   error
@@ -236,6 +237,20 @@ func (s *FixPublicTestSuite) TestFix() {
 			wantErr: []error{reconciler.ErrPending},
 		},
 		{
+			name:    "when the reconcile ends during the fix, its audit entry is still written",
+			method:  "set",
+			target:  "web-01",
+			input:   nameIn{Name: "web-01"},
+			cancel:  true,
+			request: func() reconciler.Request { return s.request(allowed, nil) },
+			setup: func() {
+				s.jobs.EXPECT().
+					Modify(gomock.Any(), "web-01", job.CategoryBehavior, op, gomock.Any()).
+					Return("job-1", response("web-01", types.AgentJobStatusCompleted, ""), nil)
+				s.expectAudit(http.StatusOK, nil)
+			},
+		},
+		{
 			name:   "when the audit entry cannot be written, the fix still succeeds",
 			method: "set",
 			target: "web-01",
@@ -255,9 +270,15 @@ func (s *FixPublicTestSuite) TestFix() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.cancel {
+				// The job client is a mock: it answers on an ended ctx.
+				cancel()
+			}
 
 			got, err := reconciler.Fix(
-				context.Background(),
+				ctx,
 				tc.request(),
 				names,
 				tc.method,
@@ -297,7 +318,8 @@ func (s *FixPublicTestSuite) expectAudit(
 	err error,
 ) {
 	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, e audit.Entry) error {
+		func(ctx context.Context, e audit.Entry) error {
+			s.NoError(ctx.Err())
 			s.Equal(audit.ActorReconciler, e.Actor)
 			s.Equal("reconciler:fixer", e.User)
 			s.Equal(code, e.ResponseCode)

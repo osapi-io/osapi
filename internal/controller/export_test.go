@@ -43,6 +43,8 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/templates"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -209,6 +211,28 @@ func SetHostnameFn(
 // ResetHostnameFn puts back the function that returns the name of the host.
 func ResetHostnameFn() {
 	hostnameFn = os.Hostname
+}
+
+// SetProvideHostnameFn replaces how the controller gives the hostname
+// reconciler its deps.
+func SetProvideHostnameFn(
+	fn func(hostname.Deps) error,
+) {
+	provideHostnameFn = fn
+}
+
+// SetNewManagerFn replaces how the controller makes the reconciler
+// manager.
+func SetNewManagerFn(
+	fn func(reconciler.Config) (*reconciler.Manager, error),
+) {
+	newManagerFn = fn
+}
+
+// ResetReconcilerFns puts back the real Provide and New.
+func ResetReconcilerFns() {
+	provideHostnameFn = provideHostname
+	newManagerFn = reconciler.New
 }
 
 // ExportRegisterTargetValidator calls registerTargetValidator.

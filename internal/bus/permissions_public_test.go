@@ -46,6 +46,7 @@ func (s *PermissionsPublicTestSuite) SetupTest() {
 		FileState:  config.NATSFileState{Bucket: "file-state"},
 		Enrollment: config.NATSEnrollment{Bucket: "enrollment"},
 		Secrets:    config.NATSSecrets{Bucket: "secrets"},
+		Reconcile:  config.NATSReconcile{Bucket: "reconcile"},
 		Objects:    config.NATSObjects{Bucket: "file-objects"},
 		Audit:      config.NATSAudit{Stream: "AUDIT", Subject: "audit"},
 	}
@@ -164,6 +165,9 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$JS.API.STREAM.DELETE.osapi-JOBS",
 					"$KV.osapi-secrets.x",
 					"$KV.osapi-enrollment.x",
+					"$KV.osapi-reconcile.lease.hostname",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.lease.hostname",
+					"$JS.API.STREAM.INFO.KV_osapi-reconcile",
 					"$O.osapi-file-objects.x",
 					"osapi.jobs.modify.host.m2",
 					"osapi.audit.x",
@@ -186,6 +190,9 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"osapi.enroll.response.m1",
 					"$KV.osapi-secrets.x",
 					"$KV.osapi-enrollment.m1",
+					"$KV.osapi-reconcile.lease.hostname",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.lease.hostname",
+					"$JS.API.STREAM.UPDATE.KV_osapi-reconcile",
 					"$O.osapi-file-objects.M.x",
 					"$JS.API.STREAM.PURGE.OBJ_osapi-file-objects",
 					"$JS.API.STREAM.MSG.GET.osapi-AUDIT",
@@ -231,6 +238,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"osapi.enroll.request",
 					"$JS.API.INFO",
 					"$KV.osapi-agent-registry.x",
+					"$KV.osapi-reconcile.x",
 				))
 				s.Empty(refused(p.Subscribe, "_INBOX.abc"))
 				s.Empty(granted(p.Subscribe, "osapi.join.request"))

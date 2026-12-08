@@ -120,7 +120,8 @@ func (r *runner) follow(
 			case keyControl + r.def.Name + controlPause:
 				var c control
 				_ = json.Unmarshal(entry.Value(), &c)
-				r.setPaused(c.Paused && entry.Operation() == jetstream.KeyValuePut)
+				// A delete or a purge has no value: it resumes.
+				r.setPaused(c.Paused)
 			case keyControl + r.def.Name + controlRun:
 				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
 					var req runRequest

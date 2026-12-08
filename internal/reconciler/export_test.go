@@ -54,8 +54,17 @@ func SetWaits(
 	leaseRenew, leaseExpire, rewatchDelay, pendingWait = renew, expire, rewatch, pending
 }
 
-// ResetWaits puts the real waits back.
+// SetBackoff shortens the backoff of a failed key, for testing.
+func SetBackoff(
+	first time.Duration,
+	most time.Duration,
+) {
+	backoffFirst, backoffMost = first, most
+}
+
+// ResetWaits puts the real waits and the real backoff back.
 func ResetWaits() {
+	backoffFirst, backoffMost = time.Second, 5*time.Minute
 	leaseRenew, leaseExpire = 5*time.Second, 15*time.Second
 	rewatchDelay, pendingWait = time.Second, 10*time.Second
 }

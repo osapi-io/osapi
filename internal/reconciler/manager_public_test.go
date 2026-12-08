@@ -26,6 +26,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -83,8 +84,12 @@ func startNATS(
 
 // calls are the keys that a handler of the tests reconciled.
 type calls struct {
-	mu   sync.Mutex
-	keys []string
+	mu    sync.Mutex
+	keys  []string
+	times map[string][]time.Time
+	// running and most are the reconciles that run now, and the most
+	// that ran at one time.
+	running, most int
 }
 
 func (c *calls) add(
@@ -93,6 +98,41 @@ func (c *calls) add(
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.keys = append(c.keys, key)
+	if c.times == nil {
+		c.times = map[string][]time.Time{}
+	}
+	c.times[key] = append(c.times[key], time.Now())
+	c.running++
+	c.most = max(c.most, c.running)
+}
+
+// done ends a reconcile that add started.
+func (c *calls) done() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.running--
+}
+
+// gaps are the times between the reconciles of key.
+func (c *calls) gaps(
+	key string,
+) []time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []time.Duration
+	for i := 1; i < len(c.times[key]); i++ {
+		out = append(out, c.times[key][i].Sub(c.times[key][i-1]))
+	}
+
+	return out
+}
+
+// mostAtOnce is the most reconciles that ran at one time.
+func (c *calls) mostAtOnce() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.most
 }
 
 // count is how many times key was reconciled.
@@ -124,6 +164,10 @@ func run(
 	r reconciler.Request,
 ) (reconciler.Result, error) {
 	d.calls.add(r.Key)
+	defer d.calls.done()
+	if strings.HasPrefix(r.Key, "agents.slow") {
+		time.Sleep(100 * time.Millisecond)
+	}
 	if r.Key == "agents.again" {
 		return reconciler.Result{RequeueAfter: time.Hour}, nil
 	}
@@ -209,6 +253,7 @@ func (s *ManagerPublicTestSuite) SetupSuite() {
 		20*time.Millisecond,
 		50*time.Millisecond,
 	)
+	reconciler.SetBackoff(50*time.Millisecond, time.Minute)
 }
 
 func (s *ManagerPublicTestSuite) TearDownSuite() {
@@ -359,12 +404,71 @@ func (s *ManagerPublicTestSuite) TestStart() {
 						got["agents.pend"] == reconciler.OutcomeRequeue &&
 						got["agents.again"] == reconciler.OutcomeRequeue
 				}, wait, 10*time.Millisecond)
-				// A pending fix runs again after its wait.
-				s.Eventually(
-					func() bool { return c.count("agents.pend") > 1 },
-					wait,
-					10*time.Millisecond,
+				// A pending fix runs again after the wait of the manager,
+				// 50 ms, and a failed key after a backoff that doubles.
+				s.Eventually(func() bool { return c.count("agents.pend") >= 4 },
+					600*time.Millisecond, 10*time.Millisecond)
+				s.Eventually(func() bool { return len(c.gaps("agents.err")) >= 3 },
+					wait, 10*time.Millisecond)
+				gaps := c.gaps("agents.err")
+				s.Greater(gaps[2], gaps[0]*3/2)
+			},
+		},
+		{
+			name: "when the resync passes, each key that the reconciler saw runs again",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
 				)
+				s.Require().NoError(err)
+				startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+						reconciler.Resync(30*time.Millisecond),
+					),
+				)
+
+				s.Eventually(func() bool { return c.count("agents.web-01") >= 3 },
+					wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when it has two workers, two keys run at one time",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				for _, k := range []string{"agents.slow-1", "agents.slow-2"} {
+					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
+					s.Require().NoError(err)
+				}
+				startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+						reconciler.Workers(2),
+					),
+				)
+
+				s.Eventually(func() bool {
+					return c.count("agents.slow-1") == 1 && c.count("agents.slow-2") == 1
+				}, wait, 10*time.Millisecond)
+				s.Equal(2, c.mostAtOnce())
 			},
 		},
 		{
