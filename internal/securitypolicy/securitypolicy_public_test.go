@@ -66,6 +66,8 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			want: []string{
 				";; Print it with: osapi agent policy get\n",
 				"(type osapi_agent_t)\n", "(typepermissive osapi_agent_t)\n",
+				"(optional osapi_agent_daemon (typeattributeset domain (osapi_agent_t))" +
+					" (typeattributeset daemon (osapi_agent_t)))\n",
 			},
 			wantNot: []string{"osapi_mount_", "osapi_nnp_"},
 		},

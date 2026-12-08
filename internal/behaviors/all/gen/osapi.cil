@@ -27,6 +27,7 @@
 (type osapi_agent_t)
 (roletype system_r osapi_agent_t)
 (typepermissive osapi_agent_t)
+(optional osapi_agent_daemon (typeattributeset domain (osapi_agent_t)) (typeattributeset daemon (osapi_agent_t)))
 (optional osapi_agent_entry (allow init_t osapi_agent_t (process (transition))) (allow init_t osapi_agent_t (process2 (nnp_transition nosuid_transition))) (allow osapi_agent_t bin_t (file (entrypoint execute getattr open read map))))
 (allow osapi_agent_t self (unix_stream_socket (create connect getattr read write shutdown)))
 (optional osapi_agent_connect_init_t (allow osapi_agent_t init_t (unix_stream_socket (connectto))))

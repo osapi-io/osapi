@@ -265,8 +265,11 @@ the agent, so the list does not have them. The
 [sandbox of a call](#the-sandbox-of-a-call) limits them.
 
 The two policies are in complain mode: `typepermissive osapi_agent_t` in the
-module, and `flags=(complain)` in the profile. The kernel records each access
-that the policy does not allow, and does not stop it. The profile also has
+module, and `flags=(complain)` in the profile. `typepermissive` does not cover
+what other domains do to the agent. Thus the module also gives the domain the
+`domain` and `daemon` attributes, so that systemd can stop the agent and the
+journal can read its `/proc`. The kernel records each access that the policy
+does not allow, and does not stop it. The profile also has
 `attach_disconnected`. The unit gives the agent its own mount namespace, and in
 it the path of a file of the host, such as the socket of the root broker, is
 disconnected. Without the flag, AppArmor refuses such a path, also in complain
