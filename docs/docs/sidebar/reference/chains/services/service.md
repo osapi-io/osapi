@@ -16,7 +16,7 @@ The behaviors that service calls, and each call that its examples make.
 | Behavior | [service](../../behaviors/services/service/service.md)                                                                  |
 | Chain    | service → (object, managedfile)                                                                                         |
 | Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | [install](../../behaviors/internal/install/install.md)                                                                  |
+| Used by  | [install](../../behaviors/internal/install/install.md), [schedule](../../behaviors/config/schedule/schedule.md)         |
 
 ## A service that osapi deployed reads by its name (list)
 
@@ -50,14 +50,14 @@ The behaviors that service calls, and each call that its examples make.
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| service get           | name=app                                   | description="Example app" enabled=false kind=service managed=true nam…                |
+| service get           | name=app                                   | behavior=service description="Example app" enabled=false kind=service…                |
 | └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A service that osapi deployed, by its unit's name (get)
 
 | CALL                  | SENDS                                      | GETS                                                                                  |
 | --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| service get           | name=osapi-app                             | description="Example app" enabled=false kind=service managed=true nam…                |
+| service get           | name=osapi-app                             | behavior=service description="Example app" enabled=false kind=service…                |
 | └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
 ## A socket unit, by its name with .socket (get)
@@ -100,6 +100,14 @@ The behaviors that service calls, and each call that its examples make.
 | service create        | content=&lt;8 lines&gt; name=app.socket                                      | changed=true name=app.socket                                                |
 | └─ managedfile status | path=/etc/systemd/system/osapi-app.socket                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 | └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.socket… | changed=true path=/etc/systemd/system/osapi-app.socket                      |
+
+## Deploy a timer unit from content (create)
+
+| CALL                  | SENDS                                                                        | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| service create        | content=&lt;8 lines&gt; name=app.timer                                       | changed=true name=app.timer                                                 |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.timer                                     | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
+| └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.timer … | changed=true path=/etc/systemd/system/osapi-app.timer                       |
 
 ## A new unit file (update)
 

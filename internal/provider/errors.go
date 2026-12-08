@@ -39,7 +39,7 @@ var (
 	ErrUnsupported = behavior.ErrUnsupported
 
 	// ErrNotFound means the thing the request named is not on the host: a user,
-	// a group, a service, a cron entry, a sysctl key, a package.
+	// a group, a service, a schedule, a sysctl key, a package.
 	ErrNotFound = behavior.ErrNotFound
 
 	// ErrNotManaged means the thing exists on the host but osapi did not deploy

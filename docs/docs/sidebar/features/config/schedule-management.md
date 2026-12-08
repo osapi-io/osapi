@@ -1,16 +1,17 @@
 # Schedule management
 
-osapi manages scheduled entries on target hosts. It has two placement modes:
+osapi runs a command on target hosts at the times of a calendar, with a systemd
+timer. Each schedule is two units that osapi writes:
 
-- **Custom schedule.** The provider writes `/etc/cron.d/{name}` with a 5-field
-  cron expression.
-- **Periodic interval.** The provider writes an executable script to
-  `/etc/cron.{hourly,daily,weekly,monthly}/`.
+- `/etc/systemd/system/osapi-{name}.service` runs the command one time, as its
+  user.
+- `/etc/systemd/system/osapi-{name}.timer` starts the service at the times of
+  the calendar.
 
-A scheduled entry refers by name to a script in the NATS Object Store. First,
-upload a script with the file management commands. Then make an entry that
-points to it. Thus the script content and the schedule configuration are
-separate, and you can update a script as a new version.
+A schedule refers by name to a command in the NATS Object Store. First, upload
+the command with the file management commands. Then make a schedule that points
+to it. Thus the command and the calendar are separate, and you can update the
+command as a new version.
 
 The `schedule` behavior supplies the API, the CLI commands, the SDK service and
 the UI blocks. The
@@ -19,100 +20,104 @@ each method, its fields and its examples.
 
 ## How it works
 
-### Object-based workflow
+### The units
 
-The behavior does not keep the script content. Each entry has an `object` name
-that refers to a file in the NATS Object Store. When the agent deploys or
-updates an entry, it does these steps:
-
-1. It gets the named object from the Object Store, through the `object` building
-   block.
-1. It writes the script content to the correct path under `/etc/cron.d/` or
-   `/etc/cron.{interval}/`, through the `managedfile` building block.
-1. `managedfile` records the deploy state in the file-state KV bucket (SHA-256,
-   path, times, and the object, schedule, interval and user of the entry).
-
-`create` and `update` are idempotent on the content. The agent compares the
-requested content with the file on disk, and writes the file only when they are
-different. Thus it puts back an entry that somebody changed by hand.
-
-`create` has two exceptions:
-
-- If osapi deployed an entry with the same name in a different directory,
-  `create` reports `changed: false`. It does not write a second copy. To move
-  the entry, use `delete`, then `create`.
-- If a file is at the path and osapi did not deploy it, `create` refuses the
-  request. osapi does not write over a cron file that somebody made by hand.
-
-### Custom schedule (`/etc/cron.d/`)
-
-For an entry with a `schedule` field, the object in the Object Store is the
-command, on one line:
+The object in the Object Store is the command, on one line:
 
 ```
 /usr/local/bin/backup.sh --full
 ```
 
-The provider writes a drop-in file with one line: the cron expression, the user
-and the command. The user is `root` when you give none:
+For a schedule `backup` at `*-*-* 02:00:00` as root, the agent writes these
+units through the `service` behavior:
 
+```ini
+# /etc/systemd/system/osapi-backup.service
+[Unit]
+Description=osapi schedule backup
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/backup.sh --full
+
+# /etc/systemd/system/osapi-backup.timer
+[Unit]
+Description=osapi schedule backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
 ```
-0 2 * * * root /usr/local/bin/backup.sh --full
-```
 
-An `update` with a new `--schedule` or `--user` writes the line again. Thus cron
-runs what `list` and `get` show. An object of more than one line is refused.
+Then it enables and starts the timer. `Persistent=true` runs a time that the
+host missed when the host starts again. The user is `root` when you give none.
 
-root owns the file, and its mode is `0644`. The provider writes no header
-comment. The file-state KV records the ownership.
+### The calendar
 
-### Periodic interval (`/etc/cron.{interval}/`)
+`--schedule` is a calendar in the format of systemd `OnCalendar=`:
 
-For an entry with an `interval` field, the provider writes an executable script
-to the directory of that interval. The file content comes from the object. It
-must start with a `#!/bin/sh` line:
+| Calendar         | When it runs              |
+| ---------------- | ------------------------- |
+| `daily`          | each day at midnight      |
+| `*-*-* 02:00:00` | each day at 02:00         |
+| `Mon..Fri 08:00` | each weekday at 08:00     |
+| `*:0/15`         | each 15 minutes           |
+| `hourly`         | at the start of each hour |
+| `weekly`         | each Monday at midnight   |
 
-```bash
-#!/bin/sh
-/usr/sbin/logrotate /etc/logrotate.conf
-```
+The API refuses a line break, a character that a calendar does not have, and a
+first `-`. Then the agent runs `systemd-analyze calendar -- <calendar>` and
+refuses a calendar that systemd refuses.
 
-The provider writes the file with mode `0755`, so that `run-parts` can run it.
-`run-parts` runs the script as root, so `--user` is refused for an interval.
+### The command
 
-Give `schedule` or `interval`, not both. The API checks this. If you give both
-or neither, it returns 400.
+systemd runs the command with no shell:
 
-### File-state KV tracking
+- The first word is an absolute path. A command that needs a shell starts with
+  `/bin/sh -c`, such as `/bin/sh -c 'tar czf /srv/b.tgz /etc'`.
+- The agent writes each `%` as `%%` and each `$` as `$$`. Thus systemd runs the
+  characters, not a specifier or a variable.
+- A word that is only `;`, a `\`, and a quote with no end are refused.
+- An object of more than one line is refused. To run a script, deploy it with
+  `osapi client node file deploy`, and schedule its path.
 
-The provider records the deploy state in the file-state KV bucket. It does not
-put a header comment in the deployed file. Thus:
+### Units of service and of schedule
 
-- A deployed cron file has only its line or its script. It has no
-  `# Managed by osapi` marker.
-- The list and get operations read the file-state KV to find the managed
-  entries. They do not touch files that somebody made by hand.
-- The state stays in the KV until you remove it. When you delete an entry, the
-  agent removes the file from disk and marks the file-state record as
-  undeployed.
+The records of the two units have `behavior: schedule`. The `service` behavior
+does not write or act on them, and `schedule` does not write or act on a unit
+that `service` deployed. `osapi client node service get --name backup.timer`
+shows the timer with `behavior: schedule` and `managed: false`.
+
+### Idempotent writes
+
+`create` and `update` write a unit only when its content is different, so a
+second `create` reports `changed: false`. An `update` writes the units again
+with the fields that it gives and the schedule's own for the rest. It restarts
+the timer when a unit changed, so the timer uses the new calendar. A unit at the
+path that osapi did not deploy is refused.
+
+`delete` stops and disables the timer and removes its unit. Then it stops the
+service, which can run the command now, removes its unit, and reloads systemd.
 
 ### Template support
 
 If the object has `content_type: template`, the agent renders it as a Go
-`text/template` before it writes the file to disk. To render an object of a
-different content type, give `--content-type template`. Give the variables with
-`--vars`, as `key=value` pairs:
+`text/template` before it writes the unit. To render an object of a different
+content type, give `--content-type template`. Give the variables with `--vars`,
+as `key=value` pairs. A var with a line break is refused:
 
 ```bash
-# Upload a template script
-osapi client file upload --name backup-script.tmpl \
-  --content-type template --file ./backup.sh.tmpl
+osapi client file upload --name backup-cmd.tmpl \
+  --content-type template --file ./backup-cmd.tmpl
 
-# Create a scheduled entry that renders the template on deploy
 osapi client node schedule create --target web-01 \
-  --name backup --schedule "0 2 * * *" \
-  --object backup-script.tmpl \
-  --vars retention_days=30,s3_bucket=my-bucket
+  --name backup --schedule "*-*-* 02:00:00" \
+  --object backup-cmd.tmpl \
+  --vars retention_days=30
 ```
 
 The template reads the variables as `.Vars`, the facts that the agent collected
@@ -121,129 +126,72 @@ last as `.Facts`, and the hostname as `.Hostname`. Refer to
 
 ## Operations
 
-| Operation | Description                                   |
-| --------- | --------------------------------------------- |
-| List      | List all entries that osapi manages           |
-| Get       | Get one entry by name                         |
-| Create    | Upload the script, then make the entry        |
-| Update    | Deploy the entry again, with the fields given |
-| Delete    | Remove the cron file from disk                |
+| Operation | Description                                          |
+| --------- | ---------------------------------------------------- |
+| List      | List each schedule that osapi deployed               |
+| Get       | Get one schedule by name                             |
+| Create    | Write the units, then enable and start the timer     |
+| Update    | Write the units again, and restart a changed timer   |
+| Delete    | Stop the timer and the service, and remove the units |
 
 ## CLI usage
 
 ```bash
-# Upload a script to the Object Store first
-osapi client file upload --name backup-script \
-  --file ./backup.sh
+# Upload the command to the Object Store first
+osapi client file upload --name backup-cmd --file ./backup-cmd
 
-# Create with a custom schedule (/etc/cron.d/)
+# Create a schedule
 osapi client node schedule create --target web-01 \
-  --name backup --schedule "0 2 * * *" \
-  --object backup-script --user root
+  --name backup --schedule "*-*-* 02:00:00" \
+  --object backup-cmd --user root
 
-# Create with an interval (/etc/cron.daily/)
-osapi client node schedule create --target web-01 \
-  --name logrotate --interval daily \
-  --object logrotate-script
-
-# List all managed entries
+# List the schedules that osapi deployed
 osapi client node schedule list --target web-01
 
-# Get a specific entry
+# Get a schedule
 osapi client node schedule get --target web-01 --name backup
 
-# Update: upload a new script version and redeploy
-osapi client file upload --name backup-script-v2 \
-  --file ./backup-v2.sh
+# Update the calendar
 osapi client node schedule update --target web-01 \
-  --name backup --schedule "0 3 * * *" \
-  --object backup-script-v2
+  --name backup --schedule "Mon..Fri 03:00"
 
-# Delete an entry (removes the file; the KV record stays, marked undeployed)
+# Delete a schedule
 osapi client node schedule delete --target web-01 --name backup
 ```
 
 All commands accept `--json` to give the raw JSON output.
-
-## File permissions
-
-The provider sets the file owner and mode that cron needs:
-
-| Type     | Path                          | Mode | Notes                               |
-| -------- | ----------------------------- | ---- | ----------------------------------- |
-| Schedule | `/etc/cron.d/{name}`          | 0644 | Not executable, root is the owner   |
-| Interval | `/etc/cron.{interval}/{name}` | 0755 | Executable, starts with `#!/bin/sh` |
-
-The agent writes the files as root. A name must not have dots, because
-`run-parts` does not run files with dots in their names.
-
-## Undeploy behavior
-
-When you delete an entry, the agent **undeploys** the file. It removes the file
-from the filesystem, and marks the file-state KV record as undeployed. Thus:
-
-- When you make the entry again with the same name and object, the agent finds
-  the previous state. It writes the file only if the content is different.
-- The KV record is an audit trail of the last deploy.
-
-To remove the file-state record, delete the file-state entry through the file
-management API after you remove the scheduled entry.
 
 ## Supported platforms
 
 | OS family | List, Get | Create, Update, Delete |
 | --------- | --------- | ---------------------- |
 | Debian    | Full      | Full                   |
-| Fedora    | Full      | Skipped                |
-| RHEL      | Full      | Skipped                |
-| SUSE      | Full      | Skipped                |
+| Fedora    | Full      | Full                   |
+| RHEL      | Full      | Full                   |
+| SUSE      | Full      | Full                   |
 
-The writes put cron files in `/etc/cron.d` and `/etc/cron.<interval>`. The
-Debian family has these directories, also with no cron daemon. Fedora, RHEL and
-SUSE have them only with `cronie`, which they do not install by default. On
-these families, a write returns `status: skipped`.
-[osapi#2004](https://github.com/osapi-io/osapi/issues/2004) adds systemd timers
-for them. The host needs a cron daemon to run an entry. Refer to
+Each family has systemd. An agent in a container has no schedule, and its
+methods return `status: skipped`. Refer to
 [Platform Detection](../../sdk/library/platform-detection.md) for how osapi
 finds the OS family.
 
 ## Permissions
 
 The [schedule](../../reference/behaviors/config/schedule/schedule.md) reference
-page gives the permission of each method.
+page gives the permission of each method. The writes are admin only, because a
+schedule runs a command as each user that it names, root too. An admin enables
+`schedule` on the agent. An enabled `service` does not give it.
 
 ## Naming rules
 
-An entry name can have only letters, digits, hyphens and underscores (pattern:
-`^[a-zA-Z0-9_-]+$`). For example, `backup-daily`, `log_rotate` and
-`health_check` are valid. The API rejects names with `/`, `..` or spaces.
-
-## Idempotent updates
-
-The update operation compares the new content with the file that exists, and the
-object, schedule and user with the record of the entry. If none of them changed,
-the response is `changed: false`. A new schedule or user with the same content
-changes only the record, so that list and get give the new values. Thus you can
-run an update many times, and it writes to the filesystem only when necessary.
-An update keeps the entry in its directory: it cannot change the interval. A
-field that the update does not give keeps the value of the entry.
-
-## Future: crontab and systemd timers
-
-Cron drop-in management is the first part of the `schedule` behavior. Future
-work will add:
-
-- **Crontab**: user crontab management (`crontab -u <user>`)
-- **Systemd timers**: systemd timer unit management
-
-Each will have its own routes.
+A schedule name can have only letters, digits, hyphens and underscores (pattern:
+`^[a-zA-Z0-9_-]+$`), and it does not start with `-`. For example, `backup-daily`
+and `log_rotate` are valid.
 
 ## Related
 
-- [File Management](file-management.md): upload scripts and render templates
+- [File Management](file-management.md): upload commands and render templates
 - [CLI Reference](../../usage/cli/client/node/schedule/schedule.mdx): the
   schedule commands
 - [Platform Detection](../../sdk/library/platform-detection.md): how osapi finds
   the OS family
-- [Configuration](../../operate/plan.md#the-config-file): all configuration
-  settings

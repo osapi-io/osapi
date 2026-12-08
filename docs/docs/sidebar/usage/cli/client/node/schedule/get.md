@@ -1,9 +1,9 @@
 # Get
 
-Get one cron entry that osapi deployed.
+Get one schedule that osapi deployed.
 
-Reads the entry from /etc/cron.d, then from each interval directory. An entry
-that osapi did not deploy is not found.
+Reads the record of the timer unit of the schedule. A schedule that osapi did
+not deploy is not found.
 
 ```bash
 osapi client node schedule get [flags]
@@ -12,19 +12,19 @@ osapi client node schedule get [flags]
 ## Examples
 
 ```bash
-# An entry that osapi deployed
+# A schedule that osapi deployed
 osapi client node schedule get --target web-01 --name osapitest
 ```
 
 ## Result
 
-An entry that osapi deployed, on one host:
+A schedule that osapi deployed, on one host:
 
 ```ansi
 $ osapi client node schedule get --target web-01 --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT          [0m[38;2;10;143;176mSCHEDULE   [0m[38;2;10;143;176mINTERVAL  [0m[38;2;10;143;176mUSER  [0m[38;2;10;143;176mSOURCE[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cron  0 2 * * *            root  cron.d
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -34,9 +34,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node schedule get --target _all --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT          [0m[38;2;10;143;176mSCHEDULE   [0m[38;2;10;143;176mINTERVAL  [0m[38;2;10;143;176mUSER  [0m[38;2;10;143;176mSOURCE[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cron  0 2 * * *            root  cron.d
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cron  0 2 * * *            root  cron.d
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -53,9 +53,8 @@ With `--json`, the API's response:
     {
       "hostname": "web-01",
       "name": "osapitest",
-      "object": "osapitest.cron",
-      "schedule": "0 2 * * *",
-      "source": "cron.d",
+      "object": "osapitest.cmd",
+      "schedule": "*-*-* 02:00:00",
       "status": "ok",
       "user": "root"
     }
@@ -65,12 +64,12 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call                               | Flags                                                                      | Fails with             |
-| ---------------------------------- | -------------------------------------------------------------------------- | ---------------------- |
-| An entry that osapi did not deploy | `--name osapitest`                                                         | not found              |
-| A name with a space                | `--name 'a b'`                                                             | name                   |
-| A name that is an option           | `--name --now`                                                             | not a valid entry name |
-| A name over 64 characters          | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                   |
+| Call                                 | Flags                                                                      | Fails with                |
+| ------------------------------------ | -------------------------------------------------------------------------- | ------------------------- |
+| A schedule that osapi did not deploy | `--name osapitest`                                                         | not found                 |
+| A name with a space                  | `--name 'a b'`                                                             | name                      |
+| A name that is an option             | `--name --now`                                                             | not a valid schedule name |
+| A name over 64 characters            | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                      |
 
 ## Permission
 
@@ -81,7 +80,7 @@ It needs the `schedule:read` permission.
 
 | Flag           | Description                                                       | Default |
 | -------------- | ----------------------------------------------------------------- | ------- |
-| `--name`       | The entry, such as backup (required)                              |         |
+| `--name`       | The schedule, such as backup (required)                           |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags

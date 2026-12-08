@@ -409,7 +409,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 				s.NotContains(perms, types.PermAuditRead, "a read can be admin only")
 				s.NotContains(perms, types.PermPowerExecute, "an action is not a write")
 				s.NotContains(perms, types.PermUserWrite, "an account reaches root")
-				s.NotContains(perms, types.PermScheduleWrite, "a cron entry runs as any user")
+				s.NotContains(perms, types.PermScheduleWrite, "a schedule runs as any user")
 				s.NotContains(perms, types.PermFileWrite)
 				s.Contains(perms, types.PermJobWrite)
 				s.Contains(perms, types.PermSecretRead)

@@ -80,7 +80,7 @@ the spec.
 | [Hostname](../config/hostname.md)   | Get or set the hostname of target hosts.                  |
 | [NTP](../config/ntp.md)             | The NTP servers of chrony, and its sync status.           |
 | [NodeFile](../config/node_file.md)  | Files of the object store, deployed to the host.          |
-| [Schedule](../config/schedule.md)   | The cron entries that osapi deploys.                      |
+| [Schedule](../config/schedule.md)   | The commands that osapi runs at the times of a calendar.  |
 | [Sysctl](../config/sysctl.md)       | Kernel parameters, written to sysctl.d files and applied. |
 | [Timezone](../config/timezone.md)   | The timezone of the host.                                 |
 

@@ -181,7 +181,6 @@ export * from './interfaceRouteUpdateResponse';
 export * from './interfaceType';
 export * from './interfaceUpdateRequest';
 export * from './interfaceUpdateResponse';
-export * from './interval';
 export * from './jobDetailResponse';
 export * from './jobDetailResponseAgentStatesItem';
 export * from './jobDetailResponseOperation';

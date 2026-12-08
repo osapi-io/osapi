@@ -123,6 +123,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Deploy a timer unit from content\" is run",
+			args: []string{"node", "service", "create", "--target", "server1", "--name", "app.timer", "--content", "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n[Install]\nWantedBy=timers.target\n"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/service",
+				Body:   "{\"name\":\"app.timer\",\"content\":\"[Unit]\\nDescription=Example app timer\\n\\n[Timer]\\nOnCalendar=daily\\n\\n[Install]\\nWantedBy=timers.target\\n\"}",
+			},
+		},
+		{
 			name: "when the example \"A new unit file\" is run",
 			args: []string{"node", "service", "update", "--target", "server1", "--name", "app", "--object", "app-v2.service"},
 			want: commandtest.Request{

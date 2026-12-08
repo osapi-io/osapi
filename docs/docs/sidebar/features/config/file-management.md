@@ -135,7 +135,7 @@ Files with the `osapi/` name prefix are protected. An upload or a delete of an
 agent adds them from embedded templates when it starts. It updates them
 automatically when a new version of osapi changes them.
 
-Meta providers use protected objects, for example the cron provider, which
+Meta providers use protected objects, for example the service provider, which
 refers to them at deploy time. The `osapi/` prefix is reserved. Use a different
 prefix for your files.
 
@@ -287,7 +287,6 @@ Stale detection includes all providers that use the file provider:
 
 - Service unit files
 - CA certificates
-- Cron scripts
 - Direct file deployments
 
 ## Configuration

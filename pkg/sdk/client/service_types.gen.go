@@ -6,6 +6,10 @@ import types "github.com/osapi-io/osapi/pkg/sdk/types"
 
 // ServiceEntry is the ServiceEntry of the spec.
 type ServiceEntry struct {
+	// The behavior that deployed it: service, or a behavior that deploys units
+	// through service, such as schedule.
+	Behavior string `json:"behavior,omitempty"`
+
 	// The Description= of its unit.
 	Description string `json:"description,omitempty"`
 
@@ -18,11 +22,12 @@ type ServiceEntry struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
-	// The type of the unit: service, or socket for a unit that systemd starts when
-	// a client connects.
+	// The type of the unit: service, socket for a unit that systemd starts when a
+	// client connects, or timer for a unit that starts its service at the times of
+	// a calendar.
 	Kind string `json:"kind,omitempty"`
 
-	// Whether osapi deployed it, so its writes and actions act on it.
+	// Whether service deployed it, so its writes and actions act on it.
 	Managed bool `json:"managed,omitempty"`
 
 	// The service, without .service or .socket.

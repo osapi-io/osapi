@@ -67,11 +67,6 @@ func (InterfaceType) Doc() string {
 	return "InterfaceType is the type of a network interface that osapi manages."
 }
 
-// Doc is what Interval is, from its doc comment.
-func (Interval) Doc() string {
-	return "Interval is how often a scheduled job runs, in place of a cron schedule."
-}
-
 // Doc is what JobStatus is, from its doc comment.
 func (JobStatus) Doc() string {
 	return "JobStatus is the status of a job: what the controller computes from the status events of each agent that the job went to. It is one of Values."
@@ -171,10 +166,6 @@ func All() []TypeSpec {
 		Doc:    InterfaceType("").Doc(),
 		Name:   "InterfaceType",
 		Values: names(InterfaceType("").Values()),
-	}, {
-		Doc:    Interval("").Doc(),
-		Name:   "Interval",
-		Values: names(Interval("").Values()),
 	}, {
 		Doc:    JobStatus("").Doc(),
 		Name:   "JobStatus",

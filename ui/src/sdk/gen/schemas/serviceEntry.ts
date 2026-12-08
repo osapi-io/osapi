@@ -7,6 +7,8 @@
 import type { RowStatus } from './rowStatus';
 
 export interface ServiceEntry {
+  /** The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule */
+  behavior?: string;
   /** The Description= of its unit */
   description?: string;
   /** Whether it starts at boot: the state of its unit file */
@@ -15,9 +17,9 @@ export interface ServiceEntry {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
-  /** The type of the unit: service, or socket for a unit that systemd starts when a client connects */
+  /** The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar */
   kind?: string;
-  /** Whether osapi deployed it, so its writes and actions act on it */
+  /** Whether service deployed it, so its writes and actions act on it */
   managed?: boolean;
   /** The service, without .service or .socket */
   name?: string;

@@ -167,7 +167,7 @@ Give each person and program the smallest role that does its work:
 
 Some permissions are admin only, because each one is the same as a shell as root
 on a host, or decides who is trusted: `command:execute`, `command:shell`,
-`docker:exec`, `schedule:write` (a cron entry runs a command), `user:write` (a
+`docker:exec`, `schedule:write` (a schedule runs a command), `user:write` (a
 password), `secret:reveal`, and the admission and agent writes. A custom role in
 the config can grant one of them to fewer people than `admin`.
 
@@ -189,7 +189,7 @@ The permissions of each built-in role, from the binary that wrote this page:
 A permission with the verb `shell` or `exec` is admin only, such as
 `command:shell` and `docker:exec`. So is `command:execute`, which runs any
 command, and so are `user:write` and `schedule:write`, which reach root through
-an account or a cron entry. A method that the DSL marks `AdminOnly` makes its
+an account or a schedule. A method that the DSL marks `AdminOnly` makes its
 permission admin only too, such as `admission:write`, `agent:write` and
 `audit:read`. An action of a behavior, such as a service restart, has the
 permission `<name>:execute`. `file:write`, `package:write` and `sysctl:write`

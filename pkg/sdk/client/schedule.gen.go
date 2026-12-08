@@ -10,18 +10,18 @@ import (
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// ScheduleService calls the API's Schedule group: the cron entries that osapi
-// deploys.
+// ScheduleService calls the API's Schedule group: the commands that osapi runs
+// at the times of a calendar.
 type ScheduleService struct {
 	client *Client
 }
 
-// List is the operation GetNodeSchedule: list the cron entries that osapi
+// List is the operation GetNodeSchedule: list the schedules that osapi
 // deployed.
 //
-// Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and
-// monthly that osapi deployed, with its object, its cron expression or
-// interval, and its user. A cron file that osapi did not deploy is not listed.
+// Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that
+// a schedule deployed, with its object, its calendar and its user. A unit that
+// osapi did not deploy, or that the service behavior deployed, is not listed.
 //
 // It sends GET /api/node/{hostname}/schedule, and needs the permission
 // schedule:read.
@@ -39,39 +39,40 @@ type ScheduleCreateInput struct {
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
 
-	// Interval is how often a scheduled job runs, in place of a cron schedule.
-	Interval types.Interval `json:"interval,omitzero"`
-
-	// The entry, and its file name, such as backup.
+	// The schedule, and the name of its units, such as backup for
+	// osapi-backup.timer.
 	Name string `json:"name"`
 
-	// The object that holds the entry, from osapi client file upload.
+	// The object that holds the command, from osapi client file upload.
 	Object string `json:"object"`
 
-	// A cron expression, such as */5 * * * *; give it or interval.
-	Schedule string `json:"schedule,omitempty"`
+	// A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or
+	// daily.
+	Schedule string `json:"schedule"`
 
-	// The user a cron expression's entry runs as; root when empty. A script of an
-	// interval runs as root.
+	// The user the command runs as; root when empty.
 	User string `json:"user,omitempty"`
 
 	// The vars of a template, as key=value; a value has no line breaks.
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
-// Create is the operation PostNodeSchedule: deploy a cron entry.
+// Create is the operation PostNodeSchedule: deploy a schedule.
 //
-// Gets the object from the object store. For a cron expression, the object is
-// the command, and the entry is /etc/cron.d/backup for backup, mode 0644: one
-// line of the cron expression, the user (root when none is given) and the
-// command. For a daily interval, the object is the script, written as
-// /etc/cron.daily/backup, mode 0755, which runs as root, so a user is refused.
-// An object of content type template, or content_type template, is rendered
-// with the agent's facts and the vars. A file that has the content does not
-// change. An entry of the name in a different directory does not change: move
-// it with delete and create. A file at the path that osapi did not deploy is
-// refused. An entry runs as its user, root included, so only admin can deploy
-// one.
+// Gets the object from the object store: one command line. Checks the calendar
+// with systemd-analyze calendar. Writes
+// /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that
+// runs the command as the user (root when none is given), and
+// osapi-backup.timer, which starts it at the times of the calendar, and at the
+// next boot for a time that the host missed. Then it enables and starts the
+// timer. The first word of the command is an absolute path, and systemd runs
+// the command with no shell: a command that needs one starts with /bin/sh -c.
+// Each % and $ is written twice, so systemd runs the characters. A ; word, a \
+// and a quote with no end are refused. An object of content type template, or
+// content_type template, is rendered with the agent's facts and the vars. A
+// unit that has the content does not change. A unit that osapi did not deploy,
+// or that the service behavior deployed, is refused. A schedule runs as its
+// user, root included, so only admin can deploy one.
 //
 // It sends POST /api/node/{hostname}/schedule, and needs the permission
 // schedule:write.
@@ -83,11 +84,11 @@ func (s *ScheduleService) Create(
 	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/schedule", nil, input)
 }
 
-// Get is the operation GetNodeScheduleByKey: get one cron entry that osapi
+// Get is the operation GetNodeScheduleByKey: get one schedule that osapi
 // deployed.
 //
-// Reads the entry from /etc/cron.d, then from each interval directory. An
-// entry that osapi did not deploy is not found.
+// Reads the record of the timer unit of the schedule. A schedule that osapi
+// did not deploy is not found.
 //
 // It sends GET /api/node/{hostname}/schedule/{name}, and needs the permission
 // schedule:read.
@@ -102,35 +103,33 @@ func (s *ScheduleService) Get(
 // ScheduleUpdateInput is the input of ScheduleService.Update. A field of the
 // path goes in the path, and each other field in the body.
 type ScheduleUpdateInput struct {
-	// The name of the path: the entry, such as backup.
+	// The name of the path: the schedule, such as backup.
 	Name string `json:"-"`
 
 	// ContentType is how a deploy treats a file: raw writes its bytes as they are;
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
 
-	// The object to deploy; the entry's own when empty.
+	// The object of the command; the schedule's own when empty.
 	Object string `json:"object,omitempty"`
 
-	// A new cron expression; the entry's own when empty.
+	// A new calendar; the schedule's own when empty.
 	Schedule string `json:"schedule,omitempty"`
 
-	// The user the entry runs as; the entry's own when empty.
+	// The user the command runs as; the schedule's own when empty.
 	User string `json:"user,omitempty"`
 
 	// The vars of a template, as key=value; a value has no line breaks.
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
-// Update is the operation PutNodeSchedule: deploy a cron entry that osapi
+// Update is the operation PutNodeSchedule: deploy a schedule that osapi
 // deployed again.
 //
-// Writes a new object, or the entry's own, at the entry's path, with the
-// fields that the request gives and the entry's own for the rest. A new cron
-// expression or user writes the entry's line again, so cron runs what a read
-// gives. A file that has the content does not change. An entry that osapi did
-// not deploy is not found. The entry stays in its directory: an interval does
-// not change with update.
+// Writes the units of the schedule again, with the fields that the request
+// gives and the schedule's own for the rest, and restarts the timer when a
+// unit changed, so the timer uses the new calendar. A unit that has the
+// content does not change. A schedule that osapi did not deploy is not found.
 //
 // It sends PUT /api/node/{hostname}/schedule/{name}, and needs the permission
 // schedule:write.
@@ -142,11 +141,13 @@ func (s *ScheduleService) Update(
 	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(input.Name), nil, input)
 }
 
-// Delete is the operation DeleteNodeSchedule: remove a cron entry that osapi
+// Delete is the operation DeleteNodeSchedule: remove a schedule that osapi
 // deployed.
 //
-// Removes the entry's file and its record. An entry that osapi did not deploy
-// does not change, and a cron file that osapi did not deploy stays.
+// Stops and disables the timer and removes its unit, then stops the service,
+// which can run the command now, and removes its unit, and reloads systemd. A
+// schedule that osapi did not deploy does not change, and a unit that osapi
+// did not deploy stays.
 //
 // It sends DELETE /api/node/{hostname}/schedule/{name}, and needs the
 // permission schedule:write.

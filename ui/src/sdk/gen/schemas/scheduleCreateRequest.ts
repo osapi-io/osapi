@@ -5,28 +5,29 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ContentType } from './contentType';
-import type { Interval } from './interval';
 import type { ScheduleCreateRequestVars } from './scheduleCreateRequestVars';
 
 export interface ScheduleCreateRequest {
   content_type?: ContentType;
-  interval?: Interval;
   /**
-     * The entry, and its file name, such as backup
+     * The schedule, and the name of its units, such as backup for osapi-backup.timer
      * @maxLength 64
      * @pattern ^[a-zA-Z0-9_-]+$
      */
   name: string;
   /**
-     * The object that holds the entry, from osapi client file upload
+     * The object that holds the command, from osapi client file upload
      * @minLength 1
      * @maxLength 255
      */
   object: string;
-  /** A cron expression, such as *\/5 * * * *; give it or interval */
-  schedule?: string;
   /**
-     * The user a cron expression's entry runs as; root when empty. A script of an interval runs as root
+     * A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily
+     * @pattern ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
+     */
+  schedule: string;
+  /**
+     * The user the command runs as; root when empty
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */
   user?: string;

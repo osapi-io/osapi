@@ -55,7 +55,7 @@ input always does the same thing.
 - 🖥️ A dashboard, an API, a CLI and a Go SDK, from one binary.
 
 osapi manages the hostname, DNS, network interfaces and routes, NTP, the
-timezone, packages, services, users, files, kernel parameters, cron,
+timezone, packages, services, users, files, kernel parameters, schedules,
 certificates, containers, processes, logs and power. [Core concepts][concepts]
 tells how the parts fit together.
 

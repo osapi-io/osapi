@@ -257,6 +257,144 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 	}
 }
 
+// TestFor: a unit records the behavior that deployed it. A provider of
+// service refuses a unit of schedule, and the provider that For gives
+// schedule refuses a unit of service, each with ErrNotManaged. A deploy
+// through For records the behavior and the metadata of schedule. A
+// provider that only reads, as in a container, is the same for each
+// behavior.
+func (s *LinuxPublicTestSuite) TestFor() {
+	scheduled := managedfile.Record{
+		Path: unitPath, Metadata: map[string]string{service.MetaBehavior: "schedule"},
+	}
+	tests := []struct {
+		name         string
+		owner        string
+		record       managedfile.Record
+		recordErr    error
+		container    bool
+		run          func(service.Provider) (bool, error)
+		validateFunc func(bool, error)
+	}{
+		{
+			name:      "when the provider only reads, For gives it back",
+			owner:     "schedule",
+			container: true,
+			run: func(p service.Provider) (bool, error) {
+				return p.Deploy(
+					context.Background(),
+					service.Unit{Name: "app", Content: unitText},
+					true,
+				)
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name:   "when service deploys a unit of schedule, it is not managed",
+			record: scheduled,
+			run: func(p service.Provider) (bool, error) {
+				return p.Deploy(
+					context.Background(),
+					service.Unit{Name: "app", Content: unitText},
+					true,
+				)
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorIs(err, behavior.ErrNotManaged)
+				s.ErrorContains(err, "is a unit of schedule")
+			},
+		},
+		{
+			name:   "when service removes a unit of schedule, it is not managed",
+			record: scheduled,
+			run: func(p service.Provider) (bool, error) {
+				return p.Remove(context.Background(), "app")
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorIs(err, behavior.ErrNotManaged)
+			},
+		},
+		{
+			name:   "when service acts on a unit of schedule, it is not managed",
+			record: scheduled,
+			run: func(p service.Provider) (bool, error) {
+				return p.Act(context.Background(), "start", "app")
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorIs(err, behavior.ErrNotManaged)
+			},
+		},
+		{
+			name:  "when schedule deploys a unit of service, it is not managed",
+			owner: "schedule",
+			record: managedfile.Record{
+				Path:     unitPath,
+				Metadata: map[string]string{"object": "app.service"},
+			},
+			run: func(p service.Provider) (bool, error) {
+				return p.Deploy(
+					context.Background(),
+					service.Unit{Name: "app", Content: unitText},
+					true,
+				)
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorIs(err, behavior.ErrNotManaged)
+				s.ErrorContains(err, "is a unit of service")
+			},
+		},
+		{
+			name:      "when schedule deploys a new unit, it records schedule and its metadata",
+			owner:     "schedule",
+			recordErr: managedfile.ErrNotManaged,
+			run: func(p service.Provider) (bool, error) {
+				s.files.EXPECT().Write(gomock.Any(), gomock.Cond(func(f managedfile.File) bool {
+					return maps.Equal(f.Metadata, map[string]string{
+						service.MetaBehavior: "schedule", "schedule": "daily",
+					})
+				})).Return(true, nil)
+				s.exec.EXPECT().
+					RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"}).
+					Return("", nil)
+
+				return p.Deploy(
+					context.Background(),
+					service.Unit{Name: "app", Content: unitText},
+					true,
+				)
+			},
+			validateFunc: func(changed bool, err error) {
+				s.NoError(err)
+				s.True(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.files.EXPECT().Read(gomock.Any(), unitPath).Return(tc.record, tc.recordErr).AnyTimes()
+			p := s.provider()
+			if tc.container {
+				reader, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
+					FS: s.fs, Exec: s.exec, Container: true,
+				})
+				s.Require().NoError(err)
+				p = reader.(service.Provider)
+			}
+			if tc.owner != "" {
+				before := p
+				p = service.For(p, tc.owner, map[string]string{"schedule": "daily"})
+				if tc.container {
+					s.Same(before, p)
+				}
+			}
+
+			tc.validateFunc(tc.run(p))
+		})
+	}
+}
+
 // TestRemove: systemctl disable fails on a unit that systemd cannot load,
 // such as one with a bad line. Such a unit was never enabled and does not
 // run, so its file is removed. A unit with a link that systemctl enable
@@ -548,6 +686,81 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
 			changed, retry := p.(service.Provider).Deploy(context.Background(), unit, true)
 
 			tc.validateFunc(first, changed, retry)
+		})
+	}
+}
+
+// TestServices: a unit is managed by the behavior that deployed it. A
+// unit of schedule reads as managed false from service, and a unit of
+// service reads as managed false through the provider that For gives
+// schedule. Each read gives the behavior of the unit.
+func (s *LinuxPublicTestSuite) TestServices() {
+	tests := []struct {
+		name         string
+		owner        string
+		metadata     map[string]string
+		wantBehavior string
+		wantManaged  bool
+	}{
+		{
+			name:         "when service reads its own unit, it is managed",
+			metadata:     map[string]string{"object": "app.service"},
+			wantBehavior: "service",
+			wantManaged:  true,
+		},
+		{
+			name:         "when service reads a unit of schedule, it is not managed",
+			metadata:     map[string]string{service.MetaBehavior: "schedule"},
+			wantBehavior: "schedule",
+		},
+		{
+			name:         "when schedule reads its own unit, it is managed",
+			owner:        "schedule",
+			metadata:     map[string]string{service.MetaBehavior: "schedule"},
+			wantBehavior: "schedule",
+			wantManaged:  true,
+		},
+		{
+			name:         "when schedule reads a unit of service, it is not managed",
+			owner:        "schedule",
+			metadata:     map[string]string{"object": "app.service"},
+			wantBehavior: "service",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// systemd booted the host, so gohai reads the units from
+			// systemctl, one time for the list and one time for the unit.
+			s.Require().NoError(s.fs.MkdirAll("/run/systemd/system", 0o755))
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-units"
+				}),
+			).Return([]byte("osapi-app.service loaded active running App\n"), nil).Times(2)
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-unit-files"
+				}),
+			).Return([]byte{}, nil).Times(2)
+			s.files.EXPECT().Read(gomock.Any(), unitPath).
+				Return(managedfile.Record{Path: unitPath, Metadata: tc.metadata}, nil).
+				Times(2)
+			p := s.provider()
+			if tc.owner != "" {
+				p = service.For(p, tc.owner, nil)
+			}
+
+			list, err := p.Services(context.Background())
+			s.Require().NoError(err)
+			one, err := p.Service(context.Background(), "app")
+			s.Require().NoError(err)
+
+			s.Require().Len(list, 1)
+			for _, e := range []service.Entry{list[0], one} {
+				s.Equal("app", e.Name)
+				s.Equal(tc.wantBehavior, e.Behavior)
+				s.Equal(tc.wantManaged, e.Managed)
+			}
 		})
 	}
 }

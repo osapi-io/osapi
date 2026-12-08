@@ -44,8 +44,14 @@ var exampleHost = []behavior.HostOption{
 	behavior.Exists("/etc/group", "root:x:0:\nosapi:x:999:\n"),
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
 	behavior.Exists("/run/systemd/system/session-1.scope", "[Unit]\n"),
-	behavior.Prints("systemctl list-units --type=service,socket --all --no-pager --plain", ""),
-	behavior.Prints("systemctl list-unit-files --type=service,socket --no-legend --no-pager", ""),
+	behavior.Prints(
+		"systemctl list-units --type=service,socket,timer --all --no-pager --plain",
+		"",
+	),
+	behavior.Prints(
+		"systemctl list-unit-files --type=service,socket,timer --no-legend --no-pager",
+		"",
+	),
 }
 
 // Behavior is the install definition.

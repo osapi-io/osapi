@@ -53,7 +53,7 @@ tags:
     x-displayName: NTP
     x-osapi-area: config
     x-osapi-group: ntp
-  - description: The cron entries that osapi deploys
+  - description: The commands that osapi runs at the times of a calendar
     name: Schedule_API_schedule_operations
     x-displayName: Schedule
     x-osapi-area: config
@@ -7753,7 +7753,7 @@ paths:
       x-osapi-method: signal
   /api/node/{hostname}/schedule:
     get:
-      description: Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and monthly that osapi deployed, with its object, its cron expression or interval, and its user. A cron file that osapi did not deploy is not listed.
+      description: Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.
       operationId: GetNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7803,17 +7803,17 @@ paths:
       security:
         - BearerAuth:
             - schedule:read
-      summary: List the cron entries that osapi deployed
+      summary: List the schedules that osapi deployed
       tags:
         - Schedule_API_schedule_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: An entry that osapi deployed
+        - doc: A schedule that osapi deployed
           input:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store. For a cron expression, the object is the command, and the entry is /etc/cron.d/backup for backup, mode 0644: one line of the cron expression, the user (root when none is given) and the command. For a daily interval, the object is the script, written as /etc/cron.daily/backup, mode 0755, which runs as root, so a user is refused. An object of content type template, or content_type template, is rendered with the agent''s facts and the vars. A file that has the content does not change. An entry of the name in a different directory does not change: move it with delete and create. A file at the path that osapi did not deploy is refused. An entry runs as its user, root included, so only admin can deploy one.'
+      description: 'Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused. An object of content type template, or content_type template, is rendered with the agent''s facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.'
       operationId: PostNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7869,44 +7869,49 @@ paths:
       security:
         - BearerAuth:
             - schedule:write
-      summary: Deploy a cron entry
+      summary: Deploy a schedule
       tags:
         - Schedule_API_schedule_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: An entry with a cron expression
+        - doc: A schedule
           input:
             hostname: web-01
             name: osapitest
-            object: osapitest.cron
-            schedule: 0 2 * * *
-            user: root
-        - doc: An entry with a cron expression and a user
+            object: osapitest.cmd
+            schedule: '*-*-* 02:00:00'
+        - doc: A schedule with a user
           input:
             hostname: web-01
             name: osapitest
-            object: osapitest.cron
-            schedule: 0 2 * * *
+            object: osapitest.cmd
+            schedule: '*-*-* 02:00:00'
             user: nobody
-        - doc: A script that runs daily
+        - doc: A calendar with a time zone
           input:
             hostname: web-01
-            interval: daily
             name: osapitest
-            object: osapitest.sh
+            object: osapitest.cmd
+            schedule: Mon..Fri 08:00 America/Los_Angeles
+        - doc: A command with % and $, which systemd runs as they are
+          input:
+            hostname: web-01
+            name: osapitest
+            object: osapitest.date
+            schedule: '*-*-* 02:00:00'
         - doc: A template, rendered with its vars
           input:
             content_type: template
             hostname: web-01
             name: osapitest
             object: osapitest.tmpl
-            schedule: 0 2 * * *
+            schedule: '*-*-* 02:00:00'
             vars:
               target: /srv
       x-osapi-method: create
   /api/node/{hostname}/schedule/{name}:
     delete:
-      description: Removes the entry's file and its record. An entry that osapi did not deploy does not change, and a cron file that osapi did not deploy stays.
+      description: Stops and disables the timer and removes its unit, then stops the service, which can run the command now, and removes its unit, and reloads systemd. A schedule that osapi did not deploy does not change, and a unit that osapi did not deploy stays.
       operationId: DeleteNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7957,18 +7962,18 @@ paths:
       security:
         - BearerAuth:
             - schedule:write
-      summary: Remove a cron entry that osapi deployed
+      summary: Remove a schedule that osapi deployed
       tags:
         - Schedule_API_schedule_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: Remove an entry
+        - doc: Remove a schedule
           input:
             hostname: web-01
             name: osapitest
       x-osapi-method: delete
     get:
-      description: Reads the entry from /etc/cron.d, then from each interval directory. An entry that osapi did not deploy is not found.
+      description: Reads the record of the timer unit of the schedule. A schedule that osapi did not deploy is not found.
       operationId: GetNodeScheduleByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8019,18 +8024,18 @@ paths:
       security:
         - BearerAuth:
             - schedule:read
-      summary: Get one cron entry that osapi deployed
+      summary: Get one schedule that osapi deployed
       tags:
         - Schedule_API_schedule_operations
       x-osapi-area: config
       x-osapi-examples:
-        - doc: An entry that osapi deployed
+        - doc: A schedule that osapi deployed
           input:
             hostname: web-01
             name: osapitest
       x-osapi-method: get
     put:
-      description: 'Writes a new object, or the entry''s own, at the entry''s path, with the fields that the request gives and the entry''s own for the rest. A new cron expression or user writes the entry''s line again, so cron runs what a read gives. A file that has the content does not change. An entry that osapi did not deploy is not found. The entry stays in its directory: an interval does not change with update.'
+      description: Writes the units of the schedule again, with the fields that the request gives and the schedule's own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found.
       operationId: PutNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8087,7 +8092,7 @@ paths:
       security:
         - BearerAuth:
             - schedule:write
-      summary: Deploy a cron entry that osapi deployed again
+      summary: Deploy a schedule that osapi deployed again
       tags:
         - Schedule_API_schedule_operations
       x-osapi-area: config
@@ -8096,24 +8101,22 @@ paths:
           input:
             hostname: web-01
             name: osapitest
-            object: osapitest-v2.cron
-        - doc: A new cron expression, with the same object
+            object: osapitest-v2.cmd
+        - doc: A new calendar, with the same object
           input:
             hostname: web-01
             name: osapitest
-            schedule: 30 2 * * *
-        - doc: A new object, cron expression and user
+            schedule: Mon..Fri 08:00
+        - doc: A new user
           input:
             hostname: web-01
             name: osapitest
-            object: osapitest-v2.cron
-            schedule: 30 2 * * *
             user: nobody
-        - doc: A daily script with a new object
+        - doc: A schedule that has the content
           input:
             hostname: web-01
             name: osapitest
-            object: osapitest-v2.sh
+            object: osapitest.cmd
       x-osapi-method: update
   /api/node/{hostname}/service:
     get:
@@ -8177,7 +8180,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
+      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A name that ends in .timer, such as app.timer, is a timer unit, osapi-app.timer, which starts its service at the times of its calendar. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -8269,6 +8272,19 @@ paths:
               WantedBy=sockets.target
             hostname: web-01
             name: app.socket
+        - doc: Deploy a timer unit from content
+          input:
+            content: |
+              [Unit]
+              Description=Example app timer
+
+              [Timer]
+              OnCalendar=daily
+
+              [Install]
+              WantedBy=timers.target
+            hostname: web-01
+            name: app.timer
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:
@@ -15793,14 +15809,6 @@ components:
         - USR1
         - USR2
       type: string
-    Interval:
-      description: Interval is how often a scheduled job runs, in place of a cron schedule.
-      enum:
-        - hourly
-        - daily
-        - weekly
-        - monthly
-      type: string
     ScheduleCollectionResponse:
       properties:
         job_id:
@@ -15821,33 +15829,32 @@ components:
       properties:
         content_type:
           $ref: '#/components/schemas/ContentType'
-        interval:
-          $ref: '#/components/schemas/Interval'
         name:
-          description: The entry, and its file name, such as backup
+          description: The schedule, and the name of its units, such as backup for osapi-backup.timer
           maxLength: 64
           pattern: ^[a-zA-Z0-9_-]+$
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,max=64,resource_name
         object:
-          description: The object that holds the entry, from osapi client file upload
+          description: The object that holds the command, from osapi client file upload
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,min=1,max=255
         schedule:
-          description: A cron expression, such as */5 * * * *; give it or interval
+          description: A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily
+          pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=Interval,excluded_with=Interval,omitempty,cron_schedule
+            validate: required,calendar
         user:
-          description: The user a cron expression's entry runs as; root when empty. A script of an interval runs as root
+          description: The user the command runs as; root when empty
           pattern: ^[a-z_][a-z0-9_-]*\$?$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: excluded_with=Interval,omitempty,account_name
+            validate: omitempty,account_name
         vars:
           additionalProperties:
             type: string
@@ -15858,6 +15865,7 @@ components:
       required:
         - name
         - object
+        - schedule
       type: object
     ScheduleCreateResponse:
       properties:
@@ -15899,25 +15907,19 @@ components:
         hostname:
           description: Hostname of the agent that produced this result.
           type: string
-        interval:
-          description: Its interval, for a script in /etc/cron.daily and the like
-          type: string
         name:
-          description: The entry
+          description: The schedule
           type: string
         object:
-          description: The object it was deployed from
+          description: The object of its command
           type: string
         schedule:
-          description: Its cron expression, for an entry in /etc/cron.d
-          type: string
-        source:
-          description: 'Where its file is: cron.d, or the interval'
+          description: Its calendar, as systemd OnCalendar= takes it
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
         user:
-          description: The user it runs as
+          description: The user its command runs as
           type: string
       required:
         - hostname
@@ -15951,7 +15953,7 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         name:
-          description: The entry
+          description: The schedule
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
@@ -15964,19 +15966,20 @@ components:
         content_type:
           $ref: '#/components/schemas/ContentType'
         object:
-          description: The object to deploy; the entry's own when empty
+          description: The object of the command; the schedule's own when empty
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=1,max=255
         schedule:
-          description: A new cron expression; the entry's own when empty
+          description: A new calendar; the schedule's own when empty
+          pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,cron_schedule
+            validate: omitempty,calendar
         user:
-          description: The user the entry runs as; the entry's own when empty
+          description: The user the command runs as; the schedule's own when empty
           pattern: ^[a-z_][a-z0-9_-]*\$?$
           type: string
           x-oapi-codegen-extra-tags:
@@ -16112,6 +16115,9 @@ components:
       type: object
     ServiceEntry:
       properties:
+        behavior:
+          description: 'The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule'
+          type: string
         description:
           description: The Description= of its unit
           type: string
@@ -16125,10 +16131,10 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         kind:
-          description: 'The type of the unit: service, or socket for a unit that systemd starts when a client connects'
+          description: 'The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar'
           type: string
         managed:
-          description: Whether osapi deployed it, so its writes and actions act on it
+          description: Whether service deployed it, so its writes and actions act on it
           type: boolean
         name:
           description: The service, without .service or .socket
@@ -17154,7 +17160,7 @@ components:
       x-oapi-codegen-extra-tags:
         validate: required,min=1,max=4194304
     ScheduleName:
-      description: The entry, such as backup
+      description: The schedule, such as backup
       in: path
       name: name
       required: true

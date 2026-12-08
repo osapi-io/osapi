@@ -255,7 +255,7 @@ func (p prior) unmanaged() bool {
 }
 
 // stale reports whether osapi deployed the path with a record, p, that does
-// not describe f: other metadata, such as a cron entry whose schedule
+// not describe f: other metadata, such as a schedule whose calendar
 // changed and whose file did not, or another object, such as a template
 // whose object changed and renders the same file. The write then changes
 // the record, so that a read gives the new metadata and the stale check the

@@ -1852,7 +1852,7 @@ func (s *HandlerPublicTestSuite) TestClassifyProviderError() {
 		},
 		{
 			name: "a thing osapi did not deploy",
-			err:  fmt.Errorf("cron entry %q: %w", "backup", provider.ErrNotManaged),
+			err:  fmt.Errorf("schedule %q: %w", "backup", provider.ErrNotManaged),
 			want: job.ErrorCodeNotManaged,
 		},
 		{

@@ -54,10 +54,12 @@ type ServiceCreateInput struct {
 // that ends in @, such as app@, is a template unit, osapi-app@.service, which
 // systemd starts only as an instance. A name that ends in .socket, such as
 // app.socket, is a socket unit, osapi-app.socket, which systemd listens on and
-// starts its service from when a client connects. A unit file at that path
-// that osapi did not write, such as the agent's own osapi-agent.service, is
-// refused. A unit file that already has the content does not change. The
-// service does not start: start and enable are their own actions.
+// starts its service from when a client connects. A name that ends in .timer,
+// such as app.timer, is a timer unit, osapi-app.timer, which starts its
+// service at the times of its calendar. A unit file at that path that osapi
+// did not write, such as the agent's own osapi-agent.service, is refused. A
+// unit file that already has the content does not change. The service does not
+// start: start and enable are their own actions.
 //
 // It sends POST /api/node/{hostname}/service, and needs the permission
 // service:write.

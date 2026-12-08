@@ -249,6 +249,9 @@ components:
       type: object
     ServiceEntry:
       properties:
+        behavior:
+          description: 'The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule'
+          type: string
         description:
           description: The Description= of its unit
           type: string
@@ -262,10 +265,10 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         kind:
-          description: 'The type of the unit: service, or socket for a unit that systemd starts when a client connects'
+          description: 'The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar'
           type: string
         managed:
-          description: Whether osapi deployed it, so its writes and actions act on it
+          description: Whether service deployed it, so its writes and actions act on it
           type: boolean
         name:
           description: The service, without .service or .socket
@@ -468,7 +471,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
+      description: 'Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A name that ends in .timer, such as app.timer, is a timer unit, osapi-app.timer, which starts its service at the times of its calendar. A unit file at that path that osapi did not write, such as the agent''s own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.'
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -560,6 +563,19 @@ paths:
               WantedBy=sockets.target
             hostname: web-01
             name: app.socket
+        - doc: Deploy a timer unit from content
+          input:
+            content: |
+              [Unit]
+              Description=Example app timer
+
+              [Timer]
+              OnCalendar=daily
+
+              [Install]
+              WantedBy=timers.target
+            hostname: web-01
+            name: app.timer
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:

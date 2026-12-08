@@ -23,313 +23,331 @@ package schedule_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	filemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
-	"github.com/osapi-io/osapi/internal/provider/localstate"
-	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
+	servicemocks "github.com/osapi-io/osapi/internal/behaviors/service/mocks"
+	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// LinuxPublicTestSuite covers what no example can: a host with no facts,
+// a directory of units that cannot be read, a provider that the agent
+// does not have, and the check of a command on its own.
 type LinuxPublicTestSuite struct {
 	suite.Suite
 
-	ctrl    *gomock.Controller
-	files   *filemocks.MockProvider
-	objects *objectmocks.MockProvider
+	files    *filemocks.MockProvider
+	objects  *objectmocks.MockProvider
+	services *servicemocks.MockProvider
+	exec     *hostmocks.MockExec
 }
 
-func (s *LinuxPublicTestSuite) SetupTest() {
-	s.ctrl = gomock.NewController(s.T())
-	s.files = filemocks.NewMockProvider(s.ctrl)
-	// Whether a file is at a path changes no answer that schedule reads: it
-	// reads only whether osapi deployed it.
-	s.files.EXPECT().Exists(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
-	s.objects = objectmocks.NewMockProvider(s.ctrl)
+func (s *LinuxPublicTestSuite) SetupSubTest() {
+	ctrl := gomock.NewController(s.T())
+	s.files = filemocks.NewMockProvider(ctrl)
+	s.objects = objectmocks.NewMockProvider(ctrl)
+	s.services = servicemocks.NewMockProvider(ctrl)
+	s.exec = hostmocks.NewMockExec(ctrl)
 }
 
-// provider is the Linux provider on fs, with facts.
-func (s *LinuxPublicTestSuite) provider(
-	fs *memfs.MemFS,
-	facts func() map[string]any,
-) schedule.Provider {
-	p, err := schedule.NewLinux(host.Host{
-		FS:       fs,
-		Hostname: "web-01",
-		Facts:    facts,
-		Required: map[string]any{
-			managedfile.Behavior.Name: s.files,
-			object.Behavior.Name:      s.objects,
-		},
-	})
-	s.Require().NoError(err)
-
-	return p
+// required are the providers that schedule requires.
+func (s *LinuxPublicTestSuite) required() map[string]any {
+	return map[string]any{
+		managedfile.Behavior.Name: s.files,
+		object.Behavior.Name:      s.objects,
+		service.Behavior.Name:     s.services,
+	}
 }
 
-// TestNewLinux: each entry is an object that managedfile records, so an
-// agent with no object store or no file state has no schedule, and no
-// method calls a nil provider.
+// TestNewLinux: an agent in a container, or with a required provider
+// missing, has no schedule.
 func (s *LinuxPublicTestSuite) TestNewLinux() {
 	tests := []struct {
-		name         string
-		required     map[string]any
-		validateFunc func(schedule.Provider, error)
+		name      string
+		container bool
+		drop      string
 	}{
-		{
-			name: "when both building blocks have a provider, it builds",
-			required: map[string]any{
-				managedfile.Behavior.Name: s.files,
-				object.Behavior.Name:      s.objects,
-			},
-			validateFunc: func(p schedule.Provider, err error) {
-				s.Require().NoError(err)
-				s.NotNil(p)
-			},
-		},
-		{
-			name:     "when there is no object store, it is unsupported",
-			required: map[string]any{managedfile.Behavior.Name: s.files},
-			validateFunc: func(p schedule.Provider, err error) {
-				s.ErrorIs(err, behavior.ErrUnsupported)
-				s.Nil(p)
-			},
-		},
-		{
-			name:     "when managedfile has no provider, it is unsupported",
-			required: map[string]any{object.Behavior.Name: s.objects},
-			validateFunc: func(p schedule.Provider, err error) {
-				s.ErrorIs(err, behavior.ErrUnsupported)
-				s.Nil(p)
-			},
-		},
+		{name: "when the agent is in a container", container: true},
+		{name: "when the agent has no object store", drop: object.Behavior.Name},
+		{name: "when the agent has no file state", drop: managedfile.Behavior.Name},
+		{name: "when the agent has no services", drop: service.Behavior.Name},
 	}
-
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: tc.required})
-			tc.validateFunc(p, err)
+			required := s.required()
+			delete(required, tc.drop)
+
+			_, err := schedule.NewLinux(host.Host{
+				FS: memfs.New(), Container: tc.container, Required: required,
+			})
+
+			s.ErrorIs(err, behavior.ErrUnsupported)
 		})
 	}
 }
 
+// TestList: a directory of units that cannot be read fails the list, and
+// a host with no directory of units has no schedule.
 func (s *LinuxPublicTestSuite) TestList() {
 	tests := []struct {
-		name  string
-		setup func(fs *memfs.MemFS)
+		name         string
+		fs           func() *failfs.FailFS
+		validateFunc func([]schedule.Entry, error)
 	}{
 		{
-			name: "when /etc/cron.d holds a directory, it is not an entry",
-			setup: func(fs *memfs.MemFS) {
-				s.Require().NoError(fs.MkdirAll("/etc/cron.d/sub", 0o755))
+			name: "when the directory of units cannot be read",
+			fs: func() *failfs.FailFS {
+				base := memfs.New()
+				s.Require().NoError(base.MkdirAll("/etc/systemd/system", 0o755))
+				f := failfs.New(base)
+				s.Require().
+					NoError(f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnReadDir {
+							return errors.New("disk on fire")
+						}
+
+						return nil
+					}))
+
+				return f
+			},
+			validateFunc: func(list []schedule.Entry, err error) {
+				s.ErrorContains(err, "disk on fire")
+				s.Nil(list)
 			},
 		},
 		{
-			name: "when osapi dropped the record of a file, it is not osapi's",
-			setup: func(fs *memfs.MemFS) {
-				s.Require().NoError(fs.MkdirAll("/etc/cron.d", 0o755))
-				s.Require().NoError(fs.WriteFile("/etc/cron.d/old", []byte("x"), 0o644))
-				s.files.EXPECT().Read(gomock.Any(), "/etc/cron.d/old").
-					Return(managedfile.Record{Path: "/etc/cron.d/old", Undeployed: true}, nil)
+			name: "when a timer is not a unit of schedule, it is not listed",
+			fs: func() *failfs.FailFS {
+				base := memfs.New()
+				s.Require().NoError(base.MkdirAll("/etc/systemd/system", 0o755))
+				for _, name := range []string{"nightly", "backup", "report"} {
+					s.Require().NoError(base.WriteFile(
+						"/etc/systemd/system/osapi-"+name+".timer", []byte("[Timer]\n"), 0o644))
+				}
+				s.recorded(map[string]map[string]string{
+					"nightly": {service.MetaBehavior: "schedule", "schedule": "daily"},
+					"backup":  {service.MetaBehavior: "service"},
+					"report":  {"object": "report.timer"},
+				})
+
+				return failfs.New(base)
+			},
+			validateFunc: func(list []schedule.Entry, err error) {
+				s.NoError(err)
+				s.Equal([]schedule.Entry{{Name: "nightly", Schedule: "daily"}}, list)
+			},
+		},
+		{
+			name: "when the host has no directory of units",
+			fs: func() *failfs.FailFS {
+				return failfs.New(memfs.New())
+			},
+			validateFunc: func(list []schedule.Entry, err error) {
+				s.NoError(err)
+				s.Empty(list)
 			},
 		},
 	}
-
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			fs := memfs.New()
-			tc.setup(fs)
-			got, err := s.provider(fs, nil).List(context.Background())
+			p, err := schedule.NewLinux(host.Host{FS: tc.fs(), Required: s.required()})
 			s.Require().NoError(err)
-			s.Empty(got)
+
+			tc.validateFunc(p.List(context.Background()))
 		})
 	}
 }
 
-// TestCreate: a template reads the agent's facts, as the
-// file deployer's did. The record keeps the object and its checksum, for the
-// stale check.
-func (s *LinuxPublicTestSuite) TestCreate() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "a template reads the facts of the host",
-			validateFunc: func() {
-				s.files.EXPECT().Read(gomock.Any(), gomock.Any()).
-					Return(managedfile.Record{}, managedfile.ErrNotManaged).AnyTimes()
-				s.objects.EXPECT().Object(gomock.Any(), "arch.tmpl").
-					Return(object.Object{Name: "arch.tmpl", Content: "/bin/echo {{ .Facts.architecture }}\n", ContentType: "template", SHA256: "object"}, nil)
-				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, f managedfile.File) (bool, error) {
-						s.Equal("/etc/cron.d/arch", f.Path)
-						s.Equal("0 2 * * * root /bin/echo arm64\n", string(f.Content))
-						s.Equal("arch.tmpl", f.Object)
-						s.Equal(types.ContentTemplate, f.ContentType)
-						s.Equal("object", f.ObjectSHA256)
-
-						return true, nil
-					})
-
-				changed, err := s.provider(memfs.New(), func() map[string]any {
-					return map[string]any{"architecture": "arm64"}
-				}).Create(context.Background(), schedule.CreateInput{Name: "arch", Object: "arch.tmpl", Schedule: "0 2 * * *"})
-				s.Require().NoError(err)
-				s.True(changed)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+// recorded makes the record of the timer of each name hold its metadata.
+func (s *LinuxPublicTestSuite) recorded(
+	metadata map[string]map[string]string,
+) {
+	for name, meta := range metadata {
+		path := "/etc/systemd/system/osapi-" + name + ".timer"
+		s.files.EXPECT().Read(gomock.Any(), path).
+			Return(managedfile.Record{Path: path, Metadata: meta}, nil)
 	}
 }
 
-// TestCronLine: the line takes the schedule and the user from the input or
-// from the record, so it refuses each value that the input's rules refuse.
-func (s *LinuxPublicTestSuite) TestCronLine() {
+// TestGet: a timer that a different behavior deployed, or whose record has
+// no behavior, is not a schedule.
+func (s *LinuxPublicTestSuite) TestGet() {
 	tests := []struct {
 		name         string
-		schedule     string
-		user         string
-		command      string
-		validateFunc func(line string, err error)
+		metadata     map[string]string
+		validateFunc func(schedule.Entry, error)
 	}{
 		{
-			name:     "a cron expression, a user and a command",
-			schedule: "0 2 * * *",
-			user:     "nobody",
-			command:  "/usr/local/bin/backup\n",
-			validateFunc: func(line string, err error) {
-				s.Require().NoError(err)
-				s.Equal("0 2 * * * nobody /usr/local/bin/backup\n", line)
+			name:     "when the timer is a unit of schedule, it is found",
+			metadata: map[string]string{service.MetaBehavior: "schedule", "schedule": "daily"},
+			validateFunc: func(e schedule.Entry, err error) {
+				s.NoError(err)
+				s.Equal(schedule.Entry{Name: "nightly", Schedule: "daily"}, e)
 			},
 		},
 		{
-			name:     "a cron expression with a new line in it",
-			schedule: "0 2 * * *\n* * * * * root /bin/sh",
-			user:     "root",
-			command:  "/usr/local/bin/backup",
-			validateFunc: func(_ string, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(err, "cron expression")
+			name:     "when the timer is a unit of service, it is not found",
+			metadata: map[string]string{service.MetaBehavior: "service"},
+			validateFunc: func(_ schedule.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
 			},
 		},
 		{
-			name:     "a cron expression of four fields",
-			schedule: "0 2 * *",
-			user:     "root",
-			command:  "/usr/local/bin/backup",
-			validateFunc: func(_ string, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
-			},
-		},
-		{
-			name:     "a user with a space in it",
-			schedule: "0 2 * * *",
-			user:     "root /bin/sh",
-			command:  "/usr/local/bin/backup",
-			validateFunc: func(_ string, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(err, "user")
-			},
-		},
-		{
-			name:     "a command of two lines",
-			schedule: "0 2 * * *",
-			user:     "root",
-			command:  "/bin/a\n/bin/b\n",
-			validateFunc: func(_ string, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(err, "one command line")
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc(schedule.ExportCronLine(
-				context.Background(),
-				tc.schedule,
-				tc.user,
-				tc.command,
-			))
-		})
-	}
-}
-
-// TestRetryAfterAFailedRecord: managedfile writes the record of a new entry
-// before its file, so a create whose last record failed leaves a record that
-// the retry accepts as osapi's own. The retry records the entry, and does
-// not refuse the file.
-func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
-	tests := []struct {
-		name         string
-		validateFunc func(first error, changed bool, retry error)
-	}{
-		{
-			name: "when the record after the cron file fails, a retry creates it",
-			validateFunc: func(first error, changed bool, retry error) {
-				s.ErrorContains(first, "update state: store down")
-				s.Require().NoError(retry)
-				s.True(changed)
+			name:     "when the record of the timer has no behavior, it is not found",
+			metadata: map[string]string{"object": "nightly.timer"},
+			validateFunc: func(_ schedule.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
 			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			fs := memfs.New()
-			local := localstate.New(fs, "/var/lib/osapi/state")
-			state := providermocks.NewMockFileState(s.ctrl)
-			failed := false
-			state.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
-				DoAndReturn(local.KVGet).AnyTimes()
-			state.EXPECT().KVPut(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				DoAndReturn(func(ctx context.Context, b, k string, v []byte) (uint64, error) {
-					// The record after the file fails one time.
-					if !failed && !strings.Contains(string(v), managedfile.Unapplied) {
-						failed = true
+			s.recorded(map[string]map[string]string{"nightly": tc.metadata})
+			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			s.Require().NoError(err)
 
-						return 0, errors.New("store down")
+			tc.validateFunc(p.Get(context.Background(), "nightly"))
+		})
+	}
+}
+
+// TestDelete: the timer is removed before its service, so that the timer
+// cannot start the service after the service is gone. A failure stops the
+// delete.
+func (s *LinuxPublicTestSuite) TestDelete() {
+	tests := []struct {
+		name         string
+		timerErr     error
+		validateFunc func(bool, error)
+	}{
+		{
+			name: "when each unit is removed, the timer goes first",
+			validateFunc: func(changed bool, err error) {
+				s.NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:     "when the timer cannot be removed, the service stays",
+			timerErr: errors.New("bus is down"),
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "bus is down")
+				s.False(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			timer := s.services.EXPECT().Remove(gomock.Any(), "nightly.timer").
+				Return(tc.timerErr == nil, tc.timerErr)
+			if tc.timerErr == nil {
+				s.services.EXPECT().Remove(gomock.Any(), "nightly").Return(true, nil).
+					After(timer)
+			}
+			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			s.Require().NoError(err)
+
+			tc.validateFunc(p.Delete(context.Background(), "nightly"))
+		})
+	}
+}
+
+// TestTemplate: a template renders with the vars, and with the facts of a
+// host that gives them.
+func (s *LinuxPublicTestSuite) TestTemplate() {
+	tests := []struct {
+		name  string
+		text  string
+		facts func() map[string]any
+		want  string
+	}{
+		{
+			name: "when the host has no facts, the template renders with the vars",
+			text: "/bin/echo {{ .Vars.a }}",
+			want: "ExecStart=/bin/echo x\n",
+		},
+		{
+			name:  "when the host has facts, the template renders with them",
+			text:  "/bin/echo {{ .Facts.os }}",
+			facts: func() map[string]any { return map[string]any{"os": "linux"} },
+			want:  "ExecStart=/bin/echo linux\n",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.exec.EXPECT().
+				RunCmdFull(gomock.Any(), "systemd-analyze", []string{"calendar", "--", "daily"}, "", 0).
+				Return(&exec.CmdResult{}, nil)
+			s.objects.EXPECT().Object(gomock.Any(), "t.tmpl").
+				Return(object.Object{Content: tc.text, ContentType: types.ContentTemplate}, nil)
+			s.services.EXPECT().Deploy(gomock.Any(), gomock.Any(), true).
+				DoAndReturn(func(_ context.Context, u service.Unit, _ bool) (bool, error) {
+					if u.Name == "t" {
+						s.Contains(u.Content, tc.want)
 					}
 
-					return local.KVPut(ctx, b, k, v)
-				}).AnyTimes()
-			files, err := host.Build(managedfile.Behavior, host.Host{
-				Platform: "debian", FS: fs, FileState: state,
-				FileStateBucket: "file-state", Hostname: "web-01",
-			})
-			s.Require().NoError(err)
-			s.objects.EXPECT().Object(gomock.Any(), "backup.cron").
-				Return(object.Object{Name: "backup.cron", Content: "0 2 * * * root /usr/local/bin/backup\n"}, nil).
+					return false, nil
+				}).Times(2)
+			s.services.EXPECT().
+				Act(gomock.Any(), gomock.Any(), "t.timer").
+				Return(false, nil).
 				Times(2)
 			p, err := schedule.NewLinux(host.Host{
-				FS:       fs,
-				Hostname: "web-01",
-				Required: map[string]any{
-					managedfile.Behavior.Name: files,
-					object.Behavior.Name:      s.objects,
-				},
+				FS: memfs.New(), Exec: s.exec, Facts: tc.facts, Required: s.required(),
 			})
 			s.Require().NoError(err)
-			in := schedule.CreateInput{Name: "backup", Object: "backup.cron", Schedule: "0 2 * * *"}
 
-			_, first := p.Create(context.Background(), in)
-			changed, retry := p.Create(context.Background(), in)
+			changed, err := p.Create(context.Background(), schedule.CreateInput{
+				Name: "t", Object: "t.tmpl", Schedule: "daily", Vars: map[string]string{"a": "x"},
+			})
 
-			tc.validateFunc(first, changed, retry)
+			s.NoError(err)
+			s.False(changed)
+		})
+	}
+}
+
+// TestCheckCommand: the check of a command for ExecStart=.
+func (s *LinuxPublicTestSuite) TestCheckCommand() {
+	tests := []struct {
+		name    string
+		line    string
+		wantErr string
+	}{
+		{name: "when an absolute path with words", line: "/usr/bin/backup --full"},
+		{name: "when a quote of the other kind is inside a quote", line: `/bin/echo "it's"`},
+		{name: "when empty", line: "", wantErr: "one command line"},
+		{name: "when a carriage return", line: "/bin/a\r/bin/b", wantErr: "one command line"},
+		{name: "when a prefix of systemd", line: "+/bin/a", wantErr: "absolute path"},
+		{name: "when a quote with no end", line: "/bin/echo 'a", wantErr: "end to each quote"},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := schedule.ExportCheckCommand(tc.line)
+
+			if tc.wantErr == "" {
+				s.NoError(err)
+
+				return
+			}
+			s.ErrorIs(err, behavior.ErrInvalid)
+			s.ErrorContains(err, tc.wantErr)
 		})
 	}
 }

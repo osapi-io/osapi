@@ -22,7 +22,7 @@ package schedule
 
 import "context"
 
-// Provider reads and writes the cron entries that osapi deploys. linux.go
+// Provider reads and writes the schedules that osapi deploys. linux.go
 // is the provider of each Linux family.
 type Provider interface {
 	List(ctx context.Context) ([]Entry, error)

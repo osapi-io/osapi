@@ -940,12 +940,13 @@ that has no sensible default.
   the values from the type. Use `validate:"oneof=a b c"` only on a field with no
   such type.
 - **Cross-field validation** uses `required_without` or `excluded_with` for
-  fields that exclude each other, such as the cron `schedule` and `interval`.
+  fields that exclude each other, such as the `object` and the `content` of a
+  service unit.
 
 ### Update endpoints with all-optional fields
 
-If all fields of a PUT endpoint are optional (user update, group update, cron
-update), call `validation.AtLeastOneField(request.Body)` after
+If all fields of a PUT endpoint are optional (user update, group update,
+schedule update), call `validation.AtLeastOneField(request.Body)` after
 `validation.Struct()`. This call rejects an empty body with a 400. Without it,
 an update can do nothing. Worse, it can apply destructive defaults.
 

@@ -124,6 +124,7 @@ profile osapi-agent flags=(complain,attach_disconnected) {
   /{,usr/,usr/local/}{,s}bin/sshd ix,
   /{,usr/,usr/local/}{,s}bin/sysctl ix,
   /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  /{,usr/,usr/local/}{,s}bin/systemd-analyze ix,
   /{,usr/,usr/local/}{,s}bin/systemd-detect-virt ix,
   /{,usr/,usr/local/}{,s}bin/systemd-path ix,
   /{,usr/,usr/local/}{,s}bin/tc ix,

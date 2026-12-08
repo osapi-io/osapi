@@ -36,7 +36,7 @@ var (
 	ErrUnsupported = errors.New("operation not supported on this OS family")
 
 	// ErrNotFound means the thing the request named is not on the host: a
-	// user, a group, a service, a cron entry, a sysctl key, a package.
+	// user, a group, a service, a schedule, a sysctl key, a package.
 	ErrNotFound = errors.New("not found")
 
 	// ErrNotManaged means the thing exists on the host but osapi did not

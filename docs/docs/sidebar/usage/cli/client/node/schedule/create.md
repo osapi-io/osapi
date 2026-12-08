@@ -1,16 +1,19 @@
 # Create
 
-Deploy a cron entry.
+Deploy a schedule.
 
-Gets the object from the object store. For a cron expression, the object is the
-command, and the entry is /etc/cron.d/backup for backup, mode 0644: one line of
-the cron expression, the user (root when none is given) and the command. For a
-daily interval, the object is the script, written as /etc/cron.daily/backup,
-mode 0755, which runs as root, so a user is refused. An object of content type
-template, or content_type template, is rendered with the agent's facts and the
-vars. A file that has the content does not change. An entry of the name in a
-different directory does not change: move it with delete and create. A file at
-the path that osapi did not deploy is refused. An entry runs as its user, root
+Gets the object from the object store: one command line. Checks the calendar
+with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service
+for backup, a oneshot unit that runs the command as the user (root when none is
+given), and osapi-backup.timer, which starts it at the times of the calendar,
+and at the next boot for a time that the host missed. Then it enables and starts
+the timer. The first word of the command is an absolute path, and systemd runs
+the command with no shell: a command that needs one starts with /bin/sh -c. Each
+% and $ is written twice, so systemd runs the characters. A ; word, a \ and a
+quote with no end are refused. An object of content type template, or
+content_type template, is rendered with the agent's facts and the vars. A unit
+that has the content does not change. A unit that osapi did not deploy, or that
+the service behavior deployed, is refused. A schedule runs as its user, root
 included, so only admin can deploy one.
 
 ```bash
@@ -20,31 +23,31 @@ osapi client node schedule create [flags]
 ## Examples
 
 ```bash
-# An entry with a cron expression
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
+# A schedule
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 
-# An entry with a cron expression and a user
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user nobody
+# A schedule with a user
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody
 
-# A script that runs daily
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.sh --interval daily
+# A calendar with a time zone
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
+
+# A command with % and $, which systemd runs as they are
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.date --schedule '*-*-* 02:00:00'
 
 # A template, rendered with its vars
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.tmpl --schedule '0 2 * * *' --content-type template --vars target=/srv
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.tmpl --schedule '*-*-* 02:00:00' --content-type template --vars target=/srv
 
-# An entry that has the content
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
-
-# An entry of the name in a different directory
-osapi client node schedule create --target web-01 --name osapitest --object osapitest.sh --interval daily
+# A schedule that has the content
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 ```
 
 ## Result
 
-An entry with a cron expression, on one host:
+A schedule, on one host:
 
 ```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -55,7 +58,7 @@ $ osapi client node schedule create --target web-01 --name osapitest --object os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -83,10 +86,10 @@ With `--json`, the API's response:
 }
 ```
 
-An entry with a cron expression and a user, on one host:
+A schedule with a user, on one host:
 
 ```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user nobody
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -97,7 +100,7 @@ $ osapi client node schedule create --target web-01 --name osapitest --object os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user nobody
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -125,10 +128,10 @@ With `--json`, the API's response:
 }
 ```
 
-A script that runs daily, on one host:
+A calendar with a time zone, on one host:
 
 ```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.sh --interval daily
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -139,7 +142,49 @@ $ osapi client node schedule create --target web-01 --name osapitest --object os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.sh --interval daily
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "name": "osapitest",
+      "status": "ok"
+    }
+  ]
+}
+```
+
+A command with % and $, which systemd runs as they are, on one host:
+
+```ansi
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.date --schedule '*-*-* 02:00:00'
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.date --schedule '*-*-* 02:00:00'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -170,7 +215,7 @@ With `--json`, the API's response:
 A template, rendered with its vars, on one host:
 
 ```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.tmpl --schedule '0 2 * * *' --content-type template --vars target=/srv
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.tmpl --schedule '*-*-* 02:00:00' --content-type template --vars target=/srv
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -181,7 +226,7 @@ $ osapi client node schedule create --target web-01 --name osapitest --object os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.tmpl --schedule '0 2 * * *' --content-type template --vars target=/srv
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.tmpl --schedule '*-*-* 02:00:00' --content-type template --vars target=/srv
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -209,10 +254,10 @@ With `--json`, the API's response:
 }
 ```
 
-An entry that has the content, on one host:
+A schedule that has the content, on one host:
 
 ```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
@@ -223,49 +268,7 @@ $ osapi client node schedule create --target web-01 --name osapitest --object os
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.cron --schedule '0 2 * * *' --user root
-[1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
-
-  3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
-
-[1;38;2;255;0;255mDetails:[0m
-  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
-```
-
-With `--json`, the API's response:
-
-```json
-{
-  "job_id": "550e8400-e29b-41d4-a716-446655440000",
-  "results": [
-    {
-      "changed": false,
-      "hostname": "web-01",
-      "name": "osapitest",
-      "status": "ok"
-    }
-  ]
-}
-```
-
-An entry of the name in a different directory, on one host:
-
-```ansi
-$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.sh --interval daily
-[1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
-
-  1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
-```
-
-On each host, where one cannot run it:
-
-```ansi
-$ osapi client node schedule create --target _all --name osapitest --object osapitest.sh --interval daily
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m
@@ -295,34 +298,38 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                    | On the host                                                                 |
-| ------------------------------------------ | --------------------------------------------------------------------------- |
-| An entry with a cron expression            | writes `/etc/cron.d/osapitest`: `0 2 * * * root /usr/local/bin/backup`      |
-| An entry with a cron expression and a user | writes `/etc/cron.d/osapitest`: `0 2 * * * nobody /usr/local/bin/backup`    |
-| A script that runs daily                   | writes `/etc/cron.daily/osapitest`: `#!/bin/sh\n/usr/local/bin/backup`      |
-| A template, rendered with its vars         | writes `/etc/cron.d/osapitest`: `0 2 * * * root /usr/local/bin/backup /srv` |
+| Example                                                | On the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A schedule                                             | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/usr/local/bin/backup`; writes `/etc/systemd/system/osapi-osapitest.timer`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Timer]\nOnCalendar=*-*-* 02:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target`; runs `systemctl daemon-reload`; runs `systemctl enable osapi-osapitest.timer`; runs `systemctl start osapi-osapitest.timer` |
+| A schedule with a user                                 | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=nobody\nExecStart=/usr/local/bin/backup`                                                                                                                                                                                                                                                                                                                            |
+| A calendar with a time zone                            | writes `/etc/systemd/system/osapi-osapitest.timer`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Timer]\nOnCalendar=Mon..Fri 08:00 America/Los_Angeles\nPersistent=true\n\n[Install]\nWantedBy=timers.target`                                                                                                                                                                                                                                                                                       |
+| A command with % and $, which systemd runs as they are | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/bin/sh -c 'date +%%F > $$HOME/day'`                                                                                                                                                                                                                                                                                                                |
+| A template, rendered with its vars                     | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/usr/local/bin/backup /srv`                                                                                                                                                                                                                                                                                                                         |
 
 The command fails in these cases:
 
-| Call                                                             | Flags                                                                                                                                                                                                                                                                                                               | Fails with              |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| An object the store does not have                                | `--name osapitest --object nosuch --schedule '0 2 * * *'`                                                                                                                                                                                                                                                           | not found               |
-| A template that reads a var the request does not give            | `--name osapitest --object osapitest.tmpl --schedule '0 2 * * *' --content-type template`                                                                                                                                                                                                                           | render template         |
-| A file that osapi did not deploy                                 | `--name osapitest --object osapitest.cron --schedule '0 2 * * *'`                                                                                                                                                                                                                                                   | osapi did not deploy it |
-| An object of more than one line for a cron expression            | `--name osapitest --object osapitest.two --schedule '0 2 * * *'`                                                                                                                                                                                                                                                    | one command line        |
-| A user for a script of an interval                               | `--name osapitest --object osapitest.sh --interval daily --user nobody`                                                                                                                                                                                                                                             | user                    |
-| No object                                                        | `--name osapitest --schedule '0 2 * * *'`                                                                                                                                                                                                                                                                           | object                  |
-| Neither a cron expression nor an interval                        | `--name osapitest --object osapitest.cron`                                                                                                                                                                                                                                                                          | schedule                |
-| A cron expression and an interval                                | `--name osapitest --object osapitest.cron --schedule '0 2 * * *' --interval daily`                                                                                                                                                                                                                                  | schedule                |
-| A cron expression that does not parse                            | `--name osapitest --object osapitest.cron --schedule 'every day'`                                                                                                                                                                                                                                                   | schedule                |
-| An interval that is not one                                      | `--name osapitest --object osapitest.cron --interval yearly`                                                                                                                                                                                                                                                        | interval                |
-| A name with a slash                                              | `--name a/b --object osapitest.cron --schedule '0 2 * * *'`                                                                                                                                                                                                                                                         | name                    |
-| A name that is an option                                         | `--name --now --object osapitest.cron --schedule '0 2 * * *'`                                                                                                                                                                                                                                                       | not a valid entry name  |
-| A name over 64 characters                                        | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --object osapitest.cron --schedule '0 2 * * *'`                                                                                                                                                                                           | name                    |
-| An object name over 255 characters                               | `--name osapitest --object aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --schedule '0 2 * * *'` | object                  |
-| A user that is not an account name                               | `--name osapitest --object osapitest.cron --schedule '0 2 * * *' --user 'a b'`                                                                                                                                                                                                                                      | user                    |
-| A content type that is not one                                   | `--name osapitest --object osapitest.cron --schedule '0 2 * * *' --content-type zip`                                                                                                                                                                                                                                | content_type            |
-| A var with a line break, which would add a line to the cron file | `--name osapitest --object osapitest.tmpl --schedule '0 2 * * *' --content-type template --vars $'target=/srv\n* * * * * root /tmp/x'`                                                                                                                                                                              | line breaks             |
+| Call                                                        | Flags                                                                                                                                                                                                                                                                                                                    | Fails with                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| An object the store does not have                           | `--name osapitest --object nosuch --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                           | not found                 |
+| A template that reads a var the request does not give       | `--name osapitest --object osapitest.tmpl --schedule '*-*-* 02:00:00' --content-type template`                                                                                                                                                                                                                           | render template           |
+| A unit that osapi did not deploy                            | `--name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                    | osapi did not deploy it   |
+| A calendar that systemd does not take                       | `--name osapitest --object osapitest.cmd --schedule '*-*-* 25:00'`                                                                                                                                                                                                                                                       | systemd does not take it  |
+| An object of more than one line                             | `--name osapitest --object osapitest.two --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                    | one command line          |
+| A command that is not an absolute path                      | `--name osapitest --object osapitest.rel --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                    | absolute path             |
+| A command with a ; word                                     | `--name osapitest --object osapitest.semi --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                   | no ; word                 |
+| A command with a \                                          | `--name osapitest --object osapitest.bs --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                     | has no \                  |
+| A command with a quote with no end                          | `--name osapitest --object osapitest.quote --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                  | end to each quote         |
+| No object                                                   | `--name osapitest --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                                           | object                    |
+| No calendar                                                 | `--name osapitest --object osapitest.cmd`                                                                                                                                                                                                                                                                                | schedule                  |
+| A calendar that starts with a dash                          | `--name osapitest --object osapitest.cmd --schedule --help`                                                                                                                                                                                                                                                              | schedule                  |
+| A calendar with a line break                                | `--name osapitest --object osapitest.cmd --schedule $'daily\nExecStart=/bin/x'`                                                                                                                                                                                                                                          | schedule                  |
+| A name with a slash                                         | `--name a/b --object osapitest.cmd --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                          | name                      |
+| A name that is an option                                    | `--name --now --object osapitest.cmd --schedule '*-*-* 02:00:00'`                                                                                                                                                                                                                                                        | not a valid schedule name |
+| A name over 64 characters                                   | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --object osapitest.cmd --schedule '*-*-* 02:00:00'`                                                                                                                                                                                            | name                      |
+| An object name over 255 characters                          | `--name osapitest --object aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --schedule '*-*-* 02:00:00'` | object                    |
+| A user that is not an account name                          | `--name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user 'a b'`                                                                                                                                                                                                                                       | user                      |
+| A content type that is not one                              | `--name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --content-type zip`                                                                                                                                                                                                                                 | content_type              |
+| A var with a line break, which would add a line to the unit | `--name osapitest --object osapitest.tmpl --schedule '*-*-* 02:00:00' --content-type template --vars $'target=/srv\nExecStartPost=/tmp/x'`                                                                                                                                                                               | line breaks               |
 
 ## Permission
 
@@ -334,12 +341,11 @@ It needs the `schedule:write` permission.
 | Flag             | Description                                                                                                                          | Default |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `--content-type` | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty (raw, template) |         |
-| `--interval`     | The interval of a script in /etc/cron.daily and the like; give it or schedule (hourly, daily, weekly, monthly)                       |         |
-| `--name`         | The entry, and its file name, such as backup (required)                                                                              |         |
-| `--object`       | The object that holds the entry, from osapi client file upload (required)                                                            |         |
-| `--schedule`     | A cron expression, such as \*/5 \* \* \* \*; give it or interval                                                                     |         |
+| `--name`         | The schedule, and the name of its units, such as backup for osapi-backup.timer (required)                                            |         |
+| `--object`       | The object that holds the command, from osapi client file upload (required)                                                          |         |
+| `--schedule`     | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily (required)                                     |         |
 | `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                    |         |
-| `--user`         | The user a cron expression's entry runs as; root when empty. A script of an interval runs as root                                    |         |
+| `--user`         | The user the command runs as; root when empty                                                                                        |         |
 | `--vars`         | The vars of a template, as key=value; a value has no line breaks                                                                     |         |
 
 ## Global flags
