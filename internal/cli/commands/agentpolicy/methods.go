@@ -43,7 +43,7 @@ func Get(
 		out.Name = securitypolicy.Profile
 		render = securitypolicy.AppArmor
 	}
-	out.Policy, err = render(d.Behaviors(), specs, d.Agent)
+	out.Policy, err = render(d.Behaviors(), specs, d.Agent())
 	if err != nil {
 		return GetOutput{}, err
 	}

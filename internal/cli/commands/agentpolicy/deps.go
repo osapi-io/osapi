@@ -34,6 +34,6 @@ import (
 type Deps struct {
 	Behaviors  func() []*behavior.Behavior
 	Collectors func() ([]collectors.Spec, error)
-	Agent      securitypolicy.Agent
+	Agent      func() securitypolicy.Agent
 	FS         avfs.VFS
 }

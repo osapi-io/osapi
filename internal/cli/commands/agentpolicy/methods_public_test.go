@@ -58,10 +58,12 @@ func deps(
 	return agentpolicy.Deps{
 		Behaviors:  func() []*behavior.Behavior { return bs },
 		Collectors: func() ([]collectors.Spec, error) { return nil, nil },
-		Agent: securitypolicy.Agent{
-			Config: "/etc/osapi/agent.yaml",
-			State:  "/var/lib/osapi/agent",
-			Socket: "/run/osapi/root.sock",
+		Agent: func() securitypolicy.Agent {
+			return securitypolicy.Agent{
+				Config: "/etc/osapi/agent.yaml",
+				State:  "/var/lib/osapi/agent",
+				Socket: "/run/osapi/root.sock",
+			}
 		},
 		FS: fs,
 	}

@@ -79,6 +79,7 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/skills"
 	"github.com/osapi-io/osapi/internal/wiring"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -155,7 +156,7 @@ func init() {
 		return agentpolicy.Deps{
 			Behaviors:  behavior.All,
 			Collectors: collectors.List,
-			Agent:      install.AgentFiles,
+			Agent:      func() securitypolicy.Agent { return install.AgentFiles },
 			FS:         osfs.NewWithNoIdm(),
 		}
 	})
