@@ -138,7 +138,7 @@ var Spec = guide.Spec{
 			Kind: KindOption,
 			Name: "UsesSteps(behavior, steps...)",
 			Does: "Names the write steps of a required behavior that this behavior's provider runs through it, such as UsesSteps(user.Behavior, \"password\"). Enabling this behavior grants its own steps, the read steps of each behavior that it requires, and only these write steps of them. The broker runs no other write step of a required behavior for it. dsl behavior validate refuses a behavior that is not required, and a name that is not a write step of it.",
-			When: "When the behavior requires one with write steps, and its provider runs some of them. osapi dsl behavior privileges get prints the UsesSteps line of each such step. A behavior that writes its own paths through managedfile does not use the steps of managedfile: it declares its own, with behavior.Options(managedfile.Steps(rootEquivalent, paths...)...), and its builder passes its name to managedfile.Through.",
+			When: "When the behavior requires one with write steps, and its provider runs some of them. osapi dsl behavior privileges get prints the UsesSteps line of each such step. A behavior that writes its own paths through managedfile does not use the steps of managedfile. It declares its own with behavior.Options(managedfile.Steps(rootEquivalent, paths...)...), and its builder passes its name to managedfile.Through.",
 		},
 		{
 			Kind: KindOption,
