@@ -24,7 +24,8 @@ package agentpolicy
 // shows as the CLI prints it.
 var (
 	sampleGet = GetOutput{
-		Module: "osapi",
+		Kind: "selinux",
+		Name: "osapi",
 		Policy: ";; The SELinux module of osapi, written by osapi from its behaviors.\n" +
 			";; Print it with: osapi agent policy get\n\n" +
 			";; systemd makes the mount point of each path that a unit of the root\n" +
@@ -32,5 +33,19 @@ var (
 			"(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t " +
 			"(file (create getattr setattr open read mounton))))\n",
 	}
-	sampleStatus = StatusOutput{SELinux: "enforcing", Module: "osapi", Loaded: true}
+	sampleGetAppArmor = GetOutput{
+		Kind: "apparmor",
+		Name: "osapi-agent",
+		Policy: "# The AppArmor profile of the osapi agent, written by osapi from its\n" +
+			"# behaviors. Print it with: osapi agent policy get --kind apparmor\n\n" +
+			"abi <abi/3.0>,\n\ninclude <tunables/global>\n\n" +
+			"profile osapi-agent flags=(complain,attach_disconnected) {\n" +
+			"  include <abstractions/base>\n\n" +
+			"  /etc/os-release{,/**} r,\n" +
+			"}\n",
+	}
+	sampleStatus = StatusOutput{
+		SELinux: "enforcing", Module: "osapi", Loaded: true,
+		AppArmor: "absent", Profile: "osapi-agent",
+	}
 )

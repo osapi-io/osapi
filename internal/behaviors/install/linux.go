@@ -407,6 +407,9 @@ func (r *run) agent(
 	if err := r.selinux(ctx); err != nil {
 		return err
 	}
+	if err := r.apparmor(ctx); err != nil {
+		return err
+	}
 	cfg := agentConfig(in.Join.Reveal(), in.Labels)
 
 	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))

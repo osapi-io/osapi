@@ -22,9 +22,12 @@ The command prints:
 ```ansi
 $ osapi agent policy status
 [1;38;2;0;213;255mPolicy:[0m
-  [38;2;10;143;176mSelinux:[0m  enforcing
-  [38;2;10;143;176mModule:[0m   osapi
-  [38;2;10;143;176mLoaded:[0m   yes
+  [38;2;10;143;176mSelinux:[0m         enforcing
+  [38;2;10;143;176mModule:[0m          osapi
+  [38;2;10;143;176mLoaded:[0m          yes
+  [38;2;10;143;176mApparmor:[0m        absent
+  [38;2;10;143;176mProfile:[0m         osapi-agent
+  [38;2;10;143;176mProfile loaded:[0m  no
 ```
 
 With `--json`, the command prints:
@@ -33,7 +36,10 @@ With `--json`, the command prints:
 {
   "selinux": "enforcing",
   "module": "osapi",
-  "loaded": true
+  "loaded": true,
+  "apparmor": "absent",
+  "profile": "osapi-agent",
+  "profile_loaded": false
 }
 ```
 

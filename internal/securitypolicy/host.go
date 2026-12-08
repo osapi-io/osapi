@@ -21,19 +21,14 @@
 package securitypolicy
 
 import (
-	"fmt"
-	"strings"
+	"context"
+	"os/exec"
+	"slices"
 
 	"github.com/avfs/avfs"
-)
-
-// The files that tell whether SELinux is enabled, whether it enforces, and
-// whether the module of osapi is loaded. semodule -i keeps a module of
-// priority 400 in the store of the policy that the config of SELinux names.
-const (
-	enforceFile = "/sys/fs/selinux/enforce"
-	configFile  = "/etc/selinux/config"
-	moduleStore = "/var/lib/selinux/%s/active/modules/400/" + Module
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/apparmor"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/selinux"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
 // The modes of SELinux on a host.
@@ -46,38 +41,106 @@ const (
 	Permissive = "permissive"
 )
 
-// Mode is the mode of SELinux on the host of fs. The kernel mounts
-// selinuxfs only when SELinux is enabled.
+// noCommands runs no command. osapi reads the facts of SELinux and
+// AppArmor from their files through gohai, and the output of sestatus adds
+// nothing that it uses.
+type noCommands struct{}
+
+// Execute refuses each command as a command that the host does not have.
+func (noCommands) Execute(
+	context.Context,
+	string,
+	...string,
+) ([]byte, error) {
+	return nil, exec.ErrNotFound
+}
+
+// sources are the files of the host of fs, as gohai reads them.
+func sources(
+	fs avfs.VFS,
+) source.Sources {
+	return source.Sources{FS: fs, Exec: noCommands{}}
+}
+
+// readSELinux is the selinux fact of gohai for the host of fs. An error
+// comes with the facts that gohai read before it.
+func readSELinux(
+	ctx context.Context,
+	fs avfs.VFS,
+) (*selinux.Info, error) {
+	got, err := selinux.NewWith(sources(fs)).Collect(ctx, nil)
+	info, _ := got.(*selinux.Info)
+	if info == nil {
+		info = &selinux.Info{}
+	}
+
+	return info, err
+}
+
+// Mode is the mode of SELinux on the host of fs, from the selinux fact of
+// gohai. A host where gohai cannot read SELinux is Absent.
 func Mode(
+	ctx context.Context,
 	fs avfs.VFS,
 ) string {
-	data, err := fs.ReadFile(enforceFile)
+	info, _ := readSELinux(ctx, fs)
 	switch {
-	case err != nil:
+	case info.Status != "enabled":
 		return Absent
-	case strings.TrimSpace(string(data)) == "1":
+	case info.CurrentMode == Enforcing:
 		return Enforcing
 	default:
 		return Permissive
 	}
 }
 
-// Loaded is whether the store of the policy of the host of fs has the
-// module of osapi. It reads the store as root.
+// Loaded is whether the store of the loaded policy of the host of fs has
+// the module of osapi, from the modules of the selinux fact of gohai. Only
+// root can read the store.
 func Loaded(
+	ctx context.Context,
 	fs avfs.VFS,
 ) (bool, error) {
-	data, err := fs.ReadFile(configFile)
-	if err != nil {
-		return false, fmt.Errorf("read %s: %w", configFile, err)
-	}
-	policy := "targeted"
-	for _, line := range strings.Split(string(data), "\n") {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "SELINUXTYPE="); ok {
-			policy = strings.TrimSpace(v)
-		}
-	}
-	_, err = fs.Stat(fmt.Sprintf(moduleStore, policy))
+	info, err := readSELinux(ctx, fs)
 
-	return err == nil, nil
+	return slices.Contains(info.Modules, Module), err
+}
+
+// readAppArmor is the apparmor fact of gohai for the host of fs.
+func readAppArmor(
+	ctx context.Context,
+	fs avfs.VFS,
+) (*apparmor.Info, error) {
+	got, err := apparmor.NewWith(sources(fs)).Collect(ctx, nil)
+	info, _ := got.(*apparmor.Info)
+	if info == nil {
+		info = &apparmor.Info{}
+	}
+
+	return info, err
+}
+
+// AppArmorEnabled is whether AppArmor is enabled on the host of fs, from
+// the apparmor fact of gohai.
+func AppArmorEnabled(
+	ctx context.Context,
+	fs avfs.VFS,
+) bool {
+	info, _ := readAppArmor(ctx, fs)
+
+	return info.Status == "enabled"
+}
+
+// ProfileLoaded is whether the kernel of the host of fs has the AppArmor
+// profile of the agent, from the profiles of the apparmor fact of gohai.
+// Only root can read the profiles.
+func ProfileLoaded(
+	ctx context.Context,
+	fs avfs.VFS,
+) (bool, error) {
+	info, err := readAppArmor(ctx, fs)
+
+	return slices.ContainsFunc(info.Profiles, func(p apparmor.Profile) bool {
+		return p.Name == Profile
+	}), err
 }

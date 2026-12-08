@@ -26,6 +26,7 @@ import (
 
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
@@ -95,17 +96,29 @@ func NATSConfigBody(
 	return string(natsConfig(url).body)
 }
 
-// SetPolicyText sets the SELinux module of osapi, and returns a function
+// SetPolicyText sets the SELinux module of osapi and the AppArmor
+// profile of the agent, and returns a function
 // that puts it back.
 func SetPolicyText(
 	fn func() (string, error),
 ) func() {
-	old := policyText
-	policyText = fn
+	old, oldProfile := policyText, profileText
+	policyText, profileText = fn, fn
 
-	return func() { policyText = old }
+	return func() { policyText, profileText = old, oldProfile }
 }
 
 // StageDir is where the install puts the new SELinux module while semodule
 // loads it, for a test.
 var StageDir = stageDir
+
+// SetSpecs sets the collectors of the binary, and returns a function that
+// puts them back.
+func SetSpecs(
+	fn func() ([]collectors.Spec, error),
+) func() {
+	old := specsOf
+	specsOf = fn
+
+	return func() { specsOf = old }
+}

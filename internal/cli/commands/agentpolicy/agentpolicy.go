@@ -28,22 +28,33 @@ import (
 
 // Group is osapi agent policy.
 var Group = command.Register(command.Define(
-	"policy", "Show the SELinux module of osapi, and whether this host loads it",
+	"policy",
+	"Show the SELinux module and the AppArmor profile of osapi, and whether this host loads the module",
 	command.Long("The root broker runs each declared call in a transient unit that sees\n"+
 		"only some files of /etc. On a host where SELinux enforces, systemd needs\n"+
 		"the module of osapi to make those files in the unit. osapi install loads\n"+
 		"the module with the agent, and osapi uninstall removes it. osapi writes the\n"+
 		"module from its behaviors. Thus a behavior that reads a new path of /etc\n"+
-		"changes the module in the same release.\n"+
+		"changes the module in the same release.\n\n"+
+		"The module also has the domain of the agent, and the AppArmor profile of\n"+
+		"the agent lets it do the same things. osapi writes both from the reads of\n"+
+		"its collectors and the programs of its behaviors. Both are in complain\n"+
+		"mode: the kernel records each access that they do not allow, and does\n"+
+		"not stop it.\n"+
 		"[The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi) tells more."),
 	command.Under(command.ParentAgent),
 	command.Uses[Deps](),
 	command.Method[GetInput, GetOutput]("get").
-		Short("Print the SELinux module that osapi install loads").
+		Short("Print the SELinux module that osapi install loads, or the AppArmor profile of the agent").
 		Long("It prints the module in CIL, as install writes it. semodule -i loads it\n"+
-			"with no compiler.").
+			"with no compiler. With --kind apparmor, it prints the profile of the agent,\n"+
+			"which apparmor_parser loads.").
 		Example("").
 		Prints(sampleGet).
+		Example("--kind apparmor").
+		Prints(sampleGetAppArmor).
+		Fails("no kind", GetInput{}).
+		Fails("a kind that is not a policy", GetInput{Kind: "smack"}).
 		Handle(Get),
 	command.Method[StatusInput, StatusOutput]("status").
 		Short("Tell whether SELinux enforces on this host and whether the module is loaded").

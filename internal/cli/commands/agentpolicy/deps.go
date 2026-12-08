@@ -24,11 +24,16 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
-// Deps is what the policy group uses: the behaviors that the module is
-// written from, and the file system of the host.
+// Deps is what the policy group uses: the behaviors and the collectors that
+// the policies are written from, the files of the agent, and the file
+// system of the host.
 type Deps struct {
-	Behaviors func() []*behavior.Behavior
-	FS        avfs.VFS
+	Behaviors  func() []*behavior.Behavior
+	Collectors func() ([]collectors.Spec, error)
+	Agent      func() securitypolicy.Agent
+	FS         avfs.VFS
 }

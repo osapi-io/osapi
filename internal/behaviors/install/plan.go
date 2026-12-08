@@ -201,14 +201,25 @@ func (r *run) planPing(
 		// With no group of the agent yet, the range is new too.
 		r.step("sysctl", "create", pingRange, true)
 
-		return r.planSELinux(ctx)
+		return r.planPolicy(ctx)
 	}
 	if err != nil {
 		return err
 	}
 	r.step("sysctl", "create", pingRange, value != "")
 
-	return r.planSELinux(ctx)
+	return r.planPolicy(ctx)
+}
+
+// planPolicy is the plan of the SELinux module and the AppArmor profile.
+func (r *run) planPolicy(
+	ctx context.Context,
+) error {
+	if err := r.planSELinux(ctx); err != nil {
+		return err
+	}
+
+	return r.planAppArmor(ctx)
 }
 
 // planAccounts is the plan of the accounts of a component: the first is
@@ -444,6 +455,9 @@ func (r *run) remove(
 			return err
 		}
 		if err := r.unselinux(ctx); err != nil {
+			return err
+		}
+		if err := r.unapparmor(ctx); err != nil {
 			return err
 		}
 	}

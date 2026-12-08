@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
@@ -45,10 +46,16 @@ func probe(
 	return behavior.Define(name, "Probe", append([]behavior.Option{behavior.Node}, opts...)...)
 }
 
+// agent are the files of an agent, as the install gives them.
+var agent = securitypolicy.Agent{
+	Config: "/etc/osapi/agent.yaml", State: "/var/lib/osapi/agent", Socket: "/run/osapi/root.sock",
+}
+
 func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 	tests := []struct {
 		name      string
 		behaviors []*behavior.Behavior
+		files     securitypolicy.Agent
 		want      []string
 		wantNot   []string
 		wantErr   string
@@ -56,8 +63,13 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 		{
 			name:      "with no behaviors, the module has only its header",
 			behaviors: nil,
-			want:      []string{";; Print it with: osapi agent policy get\n"},
-			wantNot:   []string{"(optional"},
+			want: []string{
+				";; Print it with: osapi agent policy get\n",
+				"(type osapi_agent_t)\n", "(typepermissive osapi_agent_t)\n",
+				"(optional osapi_agent_daemon (typeattributeset domain (osapi_agent_t))" +
+					" (typeattributeset daemon (osapi_agent_t)))\n",
+			},
+			wantNot: []string{"osapi_mount_", "osapi_nnp_"},
 		},
 		{
 			name:      "a call gets a rule for each type of each path that it binds",
@@ -114,11 +126,24 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			},
 			wantNot: []string{"uptime", "osapi_nnp_init_t_chronyc_t"},
 		},
+		{
+			name: "a file of the agent with no label",
+			files: securitypolicy.Agent{
+				Config: "agent.yaml",
+				State:  "/var/lib/osapi/agent",
+				Socket: "/run/osapi/root.sock",
+			},
+			wantErr: "agent.yaml has no SELinux label in securitypolicy: add it to pathLabels",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := securitypolicy.SELinux(tc.behaviors)
+			files := agent
+			if tc.files != (securitypolicy.Agent{}) {
+				files = tc.files
+			}
+			got, err := securitypolicy.SELinux(tc.behaviors, nil, files)
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 				return
@@ -130,6 +155,227 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			for _, w := range tc.wantNot {
 				s.NotContains(got, w)
 			}
+		})
+	}
+}
+
+func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
+	tests := []struct {
+		name      string
+		behaviors []*behavior.Behavior
+		files     securitypolicy.Agent
+		want      []string
+		wantErr   string
+	}{
+		{
+			name: "the files of the agent and its network",
+			want: []string{
+				"profile osapi-agent flags=(complain,attach_disconnected) {\n",
+				"  /etc/osapi/agent.yaml{,/**} r,\n",
+				"  /var/lib/osapi/agent{,/**} rwk,\n",
+				"  /run/osapi/root.sock rw,\n",
+				"  network inet stream,\n",
+				"  network netlink raw,\n",
+			},
+		},
+		{
+			name: "a program that a behavior runs as the agent",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Runs("chronyc", "tracking")),
+			},
+			want: []string{"  /{,usr/,usr/local/}{,s}bin/chronyc ix,\n"},
+		},
+		{
+			name:    "a file of the agent that cannot be a path of the profile",
+			files:   securitypolicy.Agent{Config: "/etc/osapi/a b", State: "/s", Socket: "/r"},
+			wantErr: "read /etc/osapi/a b cannot be a path of the AppArmor profile",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			files := agent
+			if tc.files != (securitypolicy.Agent{}) {
+				files = tc.files
+			}
+			got, err := securitypolicy.AppArmor(tc.behaviors, nil, files)
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			for _, w := range tc.want {
+				s.Contains(got, w)
+			}
+		})
+	}
+}
+
+func (s *SecurityPolicyPublicTestSuite) TestModel() {
+	specs := []collectors.Spec{{
+		Name: "os",
+		Reads: []collectors.Reads{
+			{
+				Platform: "debian",
+				Files:    []string{"/etc/debian_version", "/etc/shadow"},
+				Commands: []string{"lsb_release -a"},
+			},
+			{Platform: "rhel", Files: []string{"/etc/redhat-release"}},
+		},
+	}}
+	tests := []struct {
+		name     string
+		platform behavior.PlatformName
+		want     []securitypolicy.Rule
+		wantNot  []string
+	}{
+		{
+			name:     "a Debian host reads as the Debian family",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{Access: securitypolicy.Read, Target: "/etc/debian_version", From: "collector os"},
+				{Access: securitypolicy.Run, Target: "lsb_release", From: "collector os"},
+				{Access: securitypolicy.Run, Target: "chronyc", From: "behavior a"},
+			},
+			wantNot: []string{"/etc/shadow", "/etc/redhat-release"},
+		},
+		{
+			name:     "a SUSE host reads as the RHEL family",
+			platform: "suse",
+			want: []securitypolicy.Rule{
+				{Access: securitypolicy.Read, Target: "/etc/redhat-release", From: "collector os"},
+			},
+			wantNot: []string{"/etc/debian_version"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := securitypolicy.Model(
+				[]*behavior.Behavior{probe("a", behavior.Runs("chronyc", "tracking"))},
+				specs, agent, tc.platform,
+			)
+			for _, w := range tc.want {
+				s.Contains(got, w)
+			}
+			for _, r := range got {
+				s.NotContains(tc.wantNot, r.Target)
+			}
+			s.IsNonDecreasing(func() []string {
+				var keys []string
+				for _, r := range got {
+					keys = append(keys, string(r.Access)+" "+r.Target)
+				}
+				return keys
+			}())
+		})
+	}
+}
+
+// TestModels checks that the policy of each family has a rule for each
+// access of the model of the behaviors and the collectors of this binary.
+func (s *SecurityPolicyPublicTestSuite) TestModels() {
+	specs, err := collectors.List()
+	s.Require().NoError(err)
+	files := securitypolicy.Agent{
+		Config: "/etc/osapi/agent.yaml",
+		State:  "/var/lib/osapi/agent",
+		Socket: "/run/osapi/root.sock",
+	}
+	tests := []struct {
+		name     string
+		families []behavior.PlatformName
+		render   func([]securitypolicy.Rule) ([]string, []securitypolicy.Rule, error)
+	}{
+		{
+			name:     "the SELinux domain",
+			families: securitypolicy.SELinuxFamilies,
+			render:   securitypolicy.SELinuxAgent,
+		},
+		{
+			name:     "the AppArmor profile",
+			families: securitypolicy.AppArmorFamilies,
+			render:   securitypolicy.AppArmorAgent,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			model := securitypolicy.Models(behavior.All(), specs, files, tc.families)
+			_, wrote, err := tc.render(model)
+			s.Require().NoError(err)
+			s.Equal(model, wrote)
+		})
+	}
+}
+
+func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
+	rule := func(a securitypolicy.Access, target string) []securitypolicy.Rule {
+		return []securitypolicy.Rule{{Access: a, Target: target}}
+	}
+	tests := []struct {
+		name    string
+		render  func([]securitypolicy.Rule) ([]string, []securitypolicy.Rule, error)
+		rules   []securitypolicy.Rule
+		want    string
+		wantErr string
+	}{
+		{
+			name:   "SELinux: a program that the caller names",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Run, securitypolicy.AnyProgram),
+			want: "(optional osapi_agent_run_exec_type_file (allow osapi_agent_t exec_type " +
+				"(file (getattr open read execute execute_no_trans map))))",
+		},
+		{
+			name:   "SELinux: a network family with no rule",
+			render: securitypolicy.SELinuxAgent, rules: rule(securitypolicy.Network, "sctp"),
+			wantErr: "network sctp has no SELinux rule in securitypolicy",
+		},
+		{
+			name:   "SELinux: an access with no rule",
+			render: securitypolicy.SELinuxAgent, rules: rule("mount", "/x"),
+			wantErr: "mount has no SELinux rule in securitypolicy",
+		},
+		{
+			name:   "AppArmor: a program that the caller names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, securitypolicy.AnyProgram),
+			want:   "/** ix,",
+		},
+		{
+			name:   "AppArmor: the proc of the agent",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Read, "/proc/self/status"),
+			want:   "@{PROC}/@{pid}/status{,/**} r,",
+		},
+		{
+			name:   "AppArmor: proc",
+			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Read, "/proc/meminfo"),
+			want: "@{PROC}/meminfo{,/**} r,",
+		},
+		{
+			name:   "AppArmor: a network family with no rule",
+			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Network, "sctp"),
+			wantErr: "network sctp has no AppArmor rule in securitypolicy",
+		},
+		{
+			name:   "AppArmor: an access with no rule",
+			render: securitypolicy.AppArmorAgent, rules: rule("mount", "/x"),
+			wantErr: "mount has no AppArmor rule in securitypolicy",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, wrote, err := tc.render(tc.rules)
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			s.Contains(got, tc.want)
+			s.Equal(tc.rules, wrote)
 		})
 	}
 }

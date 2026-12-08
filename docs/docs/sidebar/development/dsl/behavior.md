@@ -1687,13 +1687,23 @@ collector get --name rpm shows it in full; rpm is its package.
 ### `selinux`
 
 Returns status, current_mode, config_mode, policy_version,
-max_kernel_policy_version, loaded_policy_name. Build it with
+max_kernel_policy_version, loaded_policy_name, modules. Build it with
 selinux.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce. With content, it reads more under those paths. gohai
 collector get --name selinux shows it in full; selinux is its package.
+
+### `apparmor`
+
+Returns status, profiles. Build it with apparmor.NewWith(h.Sources()).
+
+Use: An example's fake host gives, on debian: Exists for
+/sys/module/apparmor/parameters/enabled. On rhel: Exists for
+/sys/module/apparmor/parameters/enabled. With content, it reads more under those
+paths. gohai collector get --name apparmor shows it in full; apparmor is its
+package.
 
 ### `services`
 

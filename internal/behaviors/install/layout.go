@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
 // The paths of the install. Each is the default of the config of its
@@ -65,6 +66,14 @@ const (
 	// installed.
 	AgentUnit = "/etc/systemd/system/osapi-agent.service"
 )
+
+// AgentFiles are the files of the agent that its SELinux domain and its AppArmor
+// profile let it read and write.
+var AgentFiles = securitypolicy.Agent{
+	Config: AgentConfig,
+	State:  AgentDir,
+	Socket: privileged.Socket,
+}
 
 // Admin is the group of the admin, which reads the keys of each component.
 const Admin = "osapi-admin"
