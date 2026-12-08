@@ -216,8 +216,8 @@ the module when that file differs from the module of the binary, or when the
 store of the policy does not have it. It writes the file only after `semodule`
 loaded the module, so the next install tries a failed load again.
 `osapi uninstall` removes it with `semodule -r osapi`. The default policy of the
-host stays on, and the agent keeps its domain, `unconfined_service_t`. The
-module has two sets of rules:
+host stays on. The module has three sets of rules: the two below, and
+[the domain of the agent](#the-policy-of-the-agent).
 
 - **The mount points.** systemd, in `init_t`, can make and mount on the files
   and the directories of `/etc` that a unit binds, for each type of each path.
@@ -236,6 +236,54 @@ new module.
 whether the module is loaded. To read a refusal, run
 `ausearch -m AVC -ts recent` as root. A refusal that the policy does not log
 shows only in the journal of the unit.
+
+### The policy of the agent
+
+The agent has its own SELinux domain, `osapi_agent_t`, and its own AppArmor
+profile, `osapi-agent`. Thus the kernel also limits what the agent reads and
+runs, under the sandbox of [its unit](#the-agents-unit). A host uses the policy
+of its family: SELinux on Fedora, RHEL and openSUSE, and AppArmor on Debian and
+Ubuntu.
+
+osapi writes the two policies from one list of rules. Each rule is a read or a
+write of a path, a program that the agent runs, a connection to the socket of
+the broker, or a socket of the network. The list comes from what the code
+declares:
+
+| Declaration                                    | Rules             |
+| ---------------------------------------------- | ----------------- |
+| The files and the commands that gohai reads    | read, run         |
+| The programs that each behavior runs           | run               |
+| The config and the state of the agent          | read, write       |
+| The socket of the broker                       | connect           |
+| The NATS server and the interfaces of the host | tcp, udp, netlink |
+
+A test makes the list from the behaviors and the collectors of the binary. It
+fails when a policy does not have a rule for each item of the list. Thus the two
+policies let the agent do the same things. The calls of the broker do not run in
+the agent, so the list does not have them. The
+[sandbox of a call](#the-sandbox-of-a-call) limits them.
+
+The two policies are in complain mode: `typepermissive osapi_agent_t` in the
+module, and `flags=(complain)` in the profile. The kernel records each access
+that the policy does not allow, and does not stop it. The unit of the agent
+names the policy with `SELinuxContext=-system_u:system_r:osapi_agent_t:s0` and
+`AppArmorProfile=-osapi-agent`. The `-` lets the agent start on a host that does
+not have the policy.
+
+`osapi install` writes the profile to `/etc/apparmor.d/osapi-agent` and loads it
+with `apparmor_parser -r`, on a host where AppArmor is enabled. It loads the
+profile when that file differs from the profile of the binary, or when the
+kernel does not have it. `osapi uninstall` unloads it with `apparmor_parser -R`
+and removes the file.
+
+`osapi agent policy get --kind apparmor` prints the profile.
+`osapi agent policy status` also tells whether AppArmor is enabled and whether
+the kernel has the profile. To read a record of the profile, run
+`journalctl -k | grep osapi-agent` as root. To read a record of the domain, run
+`ausearch -m AVC -c osapi` as root. Each record is an access that a declaration
+does not have. Add it to the declaration, not to the policy, so that the two
+policies get it.
 
 ## Enable a behavior
 

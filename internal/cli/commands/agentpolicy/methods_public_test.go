@@ -22,6 +22,7 @@ package agentpolicy_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -30,7 +31,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentpolicy"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
 type MethodsPublicTestSuite struct {
@@ -52,24 +55,51 @@ func deps(
 		_ = avfs.WriteFile(fs, path, []byte(body), 0o644)
 	}
 
-	return agentpolicy.Deps{Behaviors: func() []*behavior.Behavior { return bs }, FS: fs}
+	return agentpolicy.Deps{
+		Behaviors:  func() []*behavior.Behavior { return bs },
+		Collectors: func() ([]collectors.Spec, error) { return nil, nil },
+		Agent: securitypolicy.Agent{
+			Config: "/etc/osapi/agent.yaml",
+			State:  "/var/lib/osapi/agent",
+			Socket: "/run/osapi/root.sock",
+		},
+		FS: fs,
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
-		name    string
-		bs      []*behavior.Behavior
-		want    string
-		wantErr string
+		name     string
+		kind     string
+		specsErr error
+		bs       []*behavior.Behavior
+		wantName string
+		want     string
+		wantErr  string
 	}{
 		{
-			name: "the module of the behaviors",
+			name:     "the module of the behaviors",
+			kind:     "selinux",
+			wantName: "osapi",
 			bs: []*behavior.Behavior{behavior.Define("a", "A", behavior.Node,
 				behavior.Root("sysctl", "-n", "x"))},
 			want: "(allow init_t net_conf_t",
 		},
 		{
+			name:     "the profile of the agent",
+			kind:     "apparmor",
+			wantName: "osapi-agent",
+			want:     "profile osapi-agent flags=(complain)",
+		},
+		{
+			name:     "the collectors fail",
+			kind:     "apparmor",
+			specsErr: errors.New("no collectors"),
+			wantErr:  "no collectors",
+		},
+		{
 			name: "a behavior that reads a path with no label",
+			kind: "selinux",
 			bs: []*behavior.Behavior{behavior.Define("a", "A", behavior.Node,
 				behavior.Root("sshd", "-t").Reads("/etc/ssh/sshd_config"))},
 			wantErr: "/etc/ssh/sshd_config has no SELinux label",
@@ -78,14 +108,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := agentpolicy.Get(context.Background(), deps(tc.bs, nil),
-				agentpolicy.GetInput{})
+			d := deps(tc.bs, nil)
+			d.Collectors = func() ([]collectors.Spec, error) { return nil, tc.specsErr }
+			got, err := agentpolicy.Get(
+				context.Background(),
+				d,
+				agentpolicy.GetInput{Kind: tc.kind},
+			)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				return
 			}
 			s.Require().NoError(err)
-			s.Equal("osapi", got.Module)
+			s.Equal(tc.wantName, got.Name)
 			s.Contains(got.Policy, tc.want)
 		})
 	}
@@ -96,7 +131,19 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		enforce = "/sys/fs/selinux/enforce"
 		config  = "/etc/selinux/config"
 		store   = "/var/lib/selinux/targeted/active/modules/400/osapi/cil"
+		aa      = "/sys/module/apparmor/parameters/enabled"
+		aaProfs = "/sys/kernel/security/apparmor/profiles"
 	)
+	none := func(o agentpolicy.StatusOutput) agentpolicy.StatusOutput {
+		o.Module, o.Profile = "osapi", "osapi-agent"
+		if o.SELinux == "" {
+			o.SELinux = "absent"
+		}
+		if o.AppArmor == "" {
+			o.AppArmor = "absent"
+		}
+		return o
+	}
 	tests := []struct {
 		name    string
 		files   map[string]string
@@ -105,24 +152,42 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 	}{
 		{
 			name: "a host with no SELinux",
-			want: agentpolicy.StatusOutput{SELinux: "absent", Module: "osapi"},
+			want: none(agentpolicy.StatusOutput{}),
 		},
 		{
 			name: "a host that enforces and loads the module",
 			files: map[string]string{
 				enforce: "1", config: "SELINUX=enforcing\nSELINUXTYPE=targeted\n", store: "x",
 			},
-			want: agentpolicy.StatusOutput{SELinux: "enforcing", Module: "osapi", Loaded: true},
+			want: none(agentpolicy.StatusOutput{SELinux: "enforcing", Loaded: true}),
 		},
 		{
 			name:  "a permissive host that does not load the module",
 			files: map[string]string{enforce: "0", config: "SELINUX=permissive\n"},
-			want:  agentpolicy.StatusOutput{SELinux: "permissive", Module: "osapi"},
+			want:  none(agentpolicy.StatusOutput{SELinux: "permissive"}),
 		},
 		{
 			name:    "a host with SELinux and no config of it",
 			files:   map[string]string{enforce: "1"},
 			wantErr: "read /etc/selinux/config",
+		},
+		{
+			name: "a host with AppArmor that loads the profile",
+			files: map[string]string{
+				aa:      "Y\n",
+				aaProfs: "other (enforce)\nosapi-agent (complain)\n",
+			},
+			want: none(agentpolicy.StatusOutput{AppArmor: "enabled", ProfileLoaded: true}),
+		},
+		{
+			name:  "a host with AppArmor that does not load the profile",
+			files: map[string]string{aa: "Y\n", aaProfs: "other (enforce)\n"},
+			want:  none(agentpolicy.StatusOutput{AppArmor: "enabled"}),
+		},
+		{
+			name:    "a host with AppArmor and no list of profiles",
+			files:   map[string]string{aa: "Y\n"},
+			wantErr: "read /sys/kernel/security/apparmor/profiles",
 		},
 	}
 

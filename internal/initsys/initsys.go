@@ -132,13 +132,19 @@ func (s Sandbox) Lines() []string {
 // AgentSandbox are the lines of the agent's unit: the agent runs as osapi.
 // It gets root only through the root broker, on its socket. groups are the
 // groups of the enabled behaviors, which the agent joins. The unit is the
-// same on each host; nothing else changes it.
+// same on each host; nothing else changes it. The agent runs in its SELinux
+// domain and its AppArmor profile, both in complain mode. The "-" makes
+// systemd start the agent also on a host that has no such domain or
+// profile, such as a host where the install did not load them.
 func AgentSandbox(
 	groups []string,
 ) []string {
-	return Sandbox{
+	return append(Sandbox{
 		User: AgentUser, Groups: groups, StateDirectory: "osapi/agent", StateMode: "0711",
-	}.Lines()
+	}.Lines(),
+		"SELinuxContext=-system_u:system_r:osapi_agent_t:s0",
+		"AppArmorProfile=-osapi-agent",
+	)
 }
 
 // NATSSandbox are the lines of the unit of the NATS server: it runs as

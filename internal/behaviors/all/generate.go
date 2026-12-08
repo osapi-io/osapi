@@ -27,4 +27,4 @@ package all
 //go:generate go run ../../behavior/gen --root ../../..
 //go:generate go run ../../behavior/gen/group --root ../../..
 //go:generate go run ../../cli/gen --root ../../..
-//go:generate go run ../../securitypolicy/gen --out gen/osapi.cil
+//go:generate go run ../../securitypolicy/gen --selinux gen/osapi.cil --apparmor gen/osapi-agent.apparmor

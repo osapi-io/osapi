@@ -6,22 +6,29 @@ title: osapi agent policy
 
 # osapi agent policy
 
-Show the SELinux module of osapi, and whether this host loads it.
-`osapi dsl command get --name agent policy` shows the same.
+Show the SELinux module and the AppArmor profile of osapi, and whether this host
+loads the module. `osapi dsl command get --name agent policy` shows the same.
 
 ## Group
 
-|             |                                                                  |
-| ----------- | ---------------------------------------------------------------- |
-| Name        | agent policy                                                     |
-| Description | Show the SELinux module of osapi, and whether this host loads it |
+|             |                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| Name        | agent policy                                                                                      |
+| Description | Show the SELinux module and the AppArmor profile of osapi, and whether this host loads the module |
 
 ## [osapi agent policy get](../../usage/cli/agent/policy/get.md)
 
-|             |                                                   |
-| ----------- | ------------------------------------------------- |
-| Method      | get                                               |
-| Description | Print the SELinux module that osapi install loads |
+|             |                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Method      | get                                                                                     |
+| Description | Print the SELinux module that osapi install loads, or the AppArmor profile of the agent |
+| Refuses     | no kind, a kind that is not a policy                                                    |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE                        | HELP                                                                                                                                          |
+| ------ | ------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| --kind | string | required,oneof=selinux apparmor | The policy: selinux, the module that osapi install loads on Fedora, RHEL and SUSE, or apparmor, the profile of the agent on Debian and Ubuntu |
 
 ## [osapi agent policy status](../../usage/cli/agent/policy/status.md)
 

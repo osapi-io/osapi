@@ -81,3 +81,38 @@ func Loaded(
 
 	return err == nil, nil
 }
+
+// The files that tell whether AppArmor is enabled, and which profiles the
+// kernel has. Each line of profilesFile is a profile and its mode, such as
+// "osapi-agent (complain)".
+const (
+	apparmorEnabled = "/sys/module/apparmor/parameters/enabled"
+	profilesFile    = "/sys/kernel/security/apparmor/profiles"
+)
+
+// AppArmorEnabled is whether AppArmor is enabled on the host of fs.
+func AppArmorEnabled(
+	fs avfs.VFS,
+) bool {
+	data, err := fs.ReadFile(apparmorEnabled)
+
+	return err == nil && strings.TrimSpace(string(data)) == "Y"
+}
+
+// ProfileLoaded is whether the kernel of the host of fs has the AppArmor
+// profile of the agent. It reads the profiles as root.
+func ProfileLoaded(
+	fs avfs.VFS,
+) (bool, error) {
+	data, err := fs.ReadFile(profilesFile)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", profilesFile, err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, Profile+" (") {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}

@@ -1,6 +1,7 @@
 # Policy
 
-Show the SELinux module of osapi, and whether this host loads it.
+Show the SELinux module and the AppArmor profile of osapi, and whether this host
+loads the module.
 
 The root broker runs each declared call in a transient unit that sees only some
 files of /etc. On a host where SELinux enforces, systemd needs the module of
@@ -8,6 +9,11 @@ osapi to make those files in the unit. osapi install loads the module with the
 agent, and osapi uninstall removes it. osapi writes the module from its
 behaviors. Thus a behavior that reads a new path of /etc changes the module in
 the same release.
+
+The module also has the domain of the agent, and the AppArmor profile of the
+agent lets it do the same things. osapi writes both from the reads of its
+collectors and the programs of its behaviors. Both are in complain mode: the
+kernel records each access that they do not allow, and does not stop it.
 [The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi)
 tells more.
 

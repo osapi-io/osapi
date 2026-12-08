@@ -33,6 +33,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	dirmocks "github.com/osapi-io/osapi/internal/behaviors/directory/mocks"
@@ -102,6 +103,10 @@ type host struct {
 	// module of osapi, "loaded" is enabled with it, and "noconfig" is
 	// enabled with no config of SELinux.
 	selinux string
+	// apparmor is AppArmor on the host: "" is none, "on" is enabled with
+	// no profile of the agent, "loaded" is enabled with it, and "nolist"
+	// is enabled with no list of profiles.
+	apparmor string
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -122,7 +127,9 @@ type (
 		// install makes for the agent; validateFunc gets the second.
 		next *install.UpdateInput
 		// policy, when set, replaces the SELinux module of osapi.
-		policy       func() (string, error)
+		policy func() (string, error)
+		// specsErr, when set, is the error of the collectors of the binary.
+		specsErr     error
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -312,6 +319,24 @@ func (s *LinuxPublicTestSuite) provider(
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("semodule"+args[0], args[1])
 		})
+	exec.EXPECT().RunCmd(gomock.Any(), "apparmor_parser", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("apparmor_parser"+args[0], args[1])
+		})
+	if h.apparmor != "" {
+		s.Require().NoError(fs.MkdirAll("/sys/module/apparmor/parameters", 0o755))
+		s.Require().
+			NoError(fs.WriteFile("/sys/module/apparmor/parameters/enabled", []byte("Y\n"), 0o644))
+	}
+	if h.apparmor == "on" || h.apparmor == "loaded" {
+		list := "other (enforce)\n"
+		if h.apparmor == "loaded" {
+			list += "osapi-agent (complain)\n"
+		}
+		s.Require().NoError(fs.MkdirAll("/sys/kernel/security/apparmor", 0o755))
+		s.Require().
+			NoError(fs.WriteFile("/sys/kernel/security/apparmor/profiles", []byte(list), 0o644))
+	}
 	if h.selinux != "" {
 		s.Require().NoError(fs.MkdirAll("/sys/fs/selinux", 0o755))
 		s.Require().NoError(fs.WriteFile("/sys/fs/selinux/enforce", []byte("1"), 0o644))
@@ -832,6 +857,106 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name:   "when AppArmor is enabled and the profile is not loaded, it writes and loads it",
+			host:   host{files: withConfig, ping: "0 10", apparmor: "on"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(
+					got,
+					"file.deploy:"+install.ProfileFile,
+					"apparmor_parser-r:"+install.ProfileFile,
+				)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "apparmor", Method: "update", Item: "osapi-agent", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the profile is loaded and its file is the same, it does not load it again",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.ProfileFile: "(module)\n",
+				},
+				ping: "0 10", apparmor: "loaded",
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got), "apparmor_parser-r:"+install.ProfileFile)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "apparmor", Method: "update", Item: "osapi-agent",
+				})
+			},
+		},
+		{
+			name:   "when AppArmor has no list of profiles, it is an error",
+			host:   host{files: withConfig, ping: "0 10", apparmor: "nolist"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
+			},
+		},
+		{
+			name:   "when the profile cannot be written, it is the error",
+			host:   host{files: withConfig, ping: "0 10", apparmor: "on"},
+			policy: func() (string, error) { return "", errBoom },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the file of the profile cannot be deployed, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", apparmor: "on",
+				fail: map[string]error{"file.deploy:" + install.ProfileFile: errBoom},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains([]string(*got), "apparmor_parser-r:"+install.ProfileFile)
+			},
+		},
+		{
+			name: "when apparmor_parser does not load the profile, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", apparmor: "on",
+				fail: map[string]error{"apparmor_parser-r": errBoom},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "apparmor_parser -r "+install.ProfileFile+": boom")
+			},
+		},
+		{
+			name: "when SELinux and AppArmor are enabled, it loads the policies of the binary",
+			host: host{files: withConfig, ping: "0 10", selinux: "on", apparmor: "on"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(
+					got,
+					"semodule-i:"+install.StageDir+"/osapi.cil",
+					"apparmor_parser-r:"+install.ProfileFile,
+				)
+			},
+		},
+		{
+			name:     "when the collectors of the binary cannot be listed, it is the error",
+			host:     host{files: withConfig, ping: "0 10", apparmor: "on"},
+			specsErr: errBoom,
+			in:       install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
 			name: "when the range of ping is not two numbers, it is an error",
 			host: host{files: withConfig, ping: "x"},
 			in:   install.UpdateInput{Components: agent, Binary: bin},
@@ -922,6 +1047,11 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			defer install.SetWaitFor(0)()
 			if tc.policy != nil {
 				defer install.SetPolicyText(tc.policy)()
+			}
+			if tc.specsErr != nil {
+				defer install.SetSpecs(
+					func() ([]collectors.Spec, error) { return nil, tc.specsErr },
+				)()
 			}
 			if tc.readFile != nil {
 				defer install.SetReadFile(tc.readFile)()
@@ -1117,6 +1247,36 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name:   "when AppArmor is enabled and the profile is not loaded, the plan loads it",
+			host:   host{ping: "0 10", apparmor: "on"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "apparmor", Method: "update", Item: "osapi-agent", Changed: true,
+				})
+			},
+		},
+		{
+			name:   "when AppArmor has no list of profiles, the plan is an error",
+			host:   host{ping: "0 10", apparmor: "nolist"},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
+			},
+		},
+		{
+			name:   "when the profile cannot be written, the plan is the error",
+			host:   host{ping: "0 10", apparmor: "on"},
+			policy: func() (string, error) { return "", errBoom },
+			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
 			name: "when SELinux has no config, it is an error",
 			host: host{ping: "0 10", selinux: "noconfig"},
 			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
@@ -1238,6 +1398,19 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			ping: "0 10", selinux: "loaded",
 			files: map[string]string{install.PolicyFile: "(module)\n"},
 			modes: map[string]fs.FileMode{install.PolicyFile: 0o644},
+			fail:  map[string]error{"user.get:root": errBoom},
+		},
+		policy: func() (string, error) { return "(module)\n", nil },
+		in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	}, getRow{
+		name: "when the read of the owner of the AppArmor profile fails, it is the error",
+		host: host{
+			ping: "0 10", apparmor: "loaded",
+			files: map[string]string{install.ProfileFile: "(module)\n"},
+			modes: map[string]fs.FileMode{install.ProfileFile: 0o644},
 			fail:  map[string]error{"user.get:root": errBoom},
 		},
 		policy: func() (string, error) { return "(module)\n", nil },
@@ -1430,6 +1603,48 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "semodule -r osapi: boom")
+			},
+		},
+		{
+			name: "when the profile of AppArmor is loaded, it unloads it and removes its file",
+			host: host{apparmor: "loaded"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(
+					got,
+					"apparmor_parser-R:"+install.ProfileFile,
+					"file.undeploy:"+install.ProfileFile,
+				)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "apparmor", Method: "delete", Item: "osapi-agent", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the profile of AppArmor is not loaded, it removes only its file",
+			host: host{apparmor: "on"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got), "apparmor_parser-R:"+install.ProfileFile)
+				s.has(got, "file.undeploy:"+install.ProfileFile)
+			},
+		},
+		{
+			name: "when AppArmor has no list of profiles, the uninstall is an error",
+			host: host{apparmor: "nolist"},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
+			},
+		},
+		{
+			name: "when apparmor_parser does not unload the profile, it is the error",
+			host: host{apparmor: "loaded", fail: map[string]error{"apparmor_parser-R": errBoom}},
+			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "apparmor_parser -R "+install.ProfileFile+": boom")
 			},
 		},
 		{

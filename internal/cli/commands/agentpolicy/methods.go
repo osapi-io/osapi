@@ -26,36 +26,58 @@ import (
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
-// Get is the SELinux module of osapi.
+// Get is the policy of osapi that in names: the SELinux module or the
+// AppArmor profile of the agent.
 func Get(
 	_ context.Context,
 	d Deps,
-	_ GetInput,
+	in GetInput,
 ) (GetOutput, error) {
-	text, err := securitypolicy.SELinux(d.Behaviors())
+	specs, err := d.Collectors()
+	if err != nil {
+		return GetOutput{}, err
+	}
+	out := GetOutput{Kind: in.Kind, Name: securitypolicy.Module}
+	render := securitypolicy.SELinux
+	if in.Kind == "apparmor" {
+		out.Name = securitypolicy.Profile
+		render = securitypolicy.AppArmor
+	}
+	out.Policy, err = render(d.Behaviors(), specs, d.Agent)
 	if err != nil {
 		return GetOutput{}, err
 	}
 
-	return GetOutput{Module: securitypolicy.Module, Policy: text}, nil
+	return out, nil
 }
 
-// Status is the mode of SELinux on this host, and whether the store of its
-// policy has the module of osapi.
+// Status is the mode of SELinux and of AppArmor on this host, and whether
+// each has the policy of osapi: the module in the store of SELinux, and the
+// profile of the agent in the kernel.
 func Status(
 	_ context.Context,
 	d Deps,
 	_ StatusInput,
 ) (StatusOutput, error) {
-	out := StatusOutput{SELinux: securitypolicy.Mode(d.FS), Module: securitypolicy.Module}
-	if out.SELinux == securitypolicy.Absent {
-		return out, nil
+	out := StatusOutput{
+		SELinux: securitypolicy.Mode(d.FS), Module: securitypolicy.Module,
+		AppArmor: securitypolicy.Absent, Profile: securitypolicy.Profile,
 	}
-	loaded, err := securitypolicy.Loaded(d.FS)
-	if err != nil {
-		return out, err
+	if out.SELinux != securitypolicy.Absent {
+		loaded, err := securitypolicy.Loaded(d.FS)
+		if err != nil {
+			return out, err
+		}
+		out.Loaded = loaded
 	}
-	out.Loaded = loaded
+	if securitypolicy.AppArmorEnabled(d.FS) {
+		out.AppArmor = "enabled"
+		loaded, err := securitypolicy.ProfileLoaded(d.FS)
+		if err != nil {
+			return out, err
+		}
+		out.ProfileLoaded = loaded
+	}
 
 	return out, nil
 }

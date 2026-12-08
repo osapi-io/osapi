@@ -18,8 +18,9 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Command gen writes the SELinux module of osapi, from the behaviors, to
-// the file that --out names, so that behavior-gen-check sees a change.
+// Command gen writes the SELinux module of osapi and the AppArmor profile
+// of the agent, from the behaviors and the collectors, to the files that
+// --selinux and --apparmor name.
 package main
 
 import (
@@ -28,19 +29,42 @@ import (
 	"os"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
 func main() {
-	out := flag.String("out", "", "the file to write")
+	selinux := flag.String("selinux", "", "the file of the SELinux module")
+	apparmor := flag.String("apparmor", "", "the file of the AppArmor profile")
 	flag.Parse()
-	text, err := securitypolicy.SELinux(behavior.All())
-	if err == nil {
-		err = os.WriteFile(*out, []byte(text), 0o644)
-	}
-	if err != nil {
+	if err := write(*selinux, *apparmor); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// write writes the module to selinux and the profile to apparmor.
+func write(
+	selinux string,
+	apparmor string,
+) error {
+	specs, err := collectors.List()
+	if err != nil {
+		return err
+	}
+	module, err := securitypolicy.SELinux(behavior.All(), specs, install.AgentFiles)
+	if err != nil {
+		return err
+	}
+	profile, err := securitypolicy.AppArmor(behavior.All(), specs, install.AgentFiles)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(selinux, []byte(module), 0o644); err != nil {
+		return err
+	}
+
+	return os.WriteFile(apparmor, []byte(profile), 0o644)
 }

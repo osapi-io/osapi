@@ -126,3 +126,64 @@ func (s *HostPublicTestSuite) TestLoaded() {
 		})
 	}
 }
+
+func (s *HostPublicTestSuite) TestAppArmorEnabled() {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{name: "no module of AppArmor"},
+		{
+			name:  "AppArmor enabled",
+			files: map[string]string{"/sys/module/apparmor/parameters/enabled": "Y\n"},
+			want:  true,
+		},
+		{
+			name:  "AppArmor disabled",
+			files: map[string]string{"/sys/module/apparmor/parameters/enabled": "N\n"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, securitypolicy.AppArmorEnabled(s.host(tc.files)))
+		})
+	}
+}
+
+func (s *HostPublicTestSuite) TestProfileLoaded() {
+	const profiles = "/sys/kernel/security/apparmor/profiles"
+	tests := []struct {
+		name    string
+		files   map[string]string
+		want    bool
+		wantErr string
+	}{
+		{
+			name:  "the profile in complain mode",
+			files: map[string]string{profiles: "a (enforce)\nosapi-agent (complain)\n"},
+			want:  true,
+		},
+		{
+			name:  "only a profile with a longer name",
+			files: map[string]string{profiles: "osapi-agent-x (enforce)\n"},
+		},
+		{
+			name:    "no list of profiles",
+			wantErr: "read " + profiles,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := securitypolicy.ProfileLoaded(s.host(tc.files))
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
+}

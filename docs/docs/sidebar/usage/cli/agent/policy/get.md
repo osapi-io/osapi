@@ -1,18 +1,21 @@
 # Get
 
-Print the SELinux module that osapi install loads.
+Print the SELinux module that osapi install loads, or the AppArmor profile of
+the agent.
 
 It prints the module in CIL, as install writes it. semodule -i loads it with no
-compiler.
+compiler. With --kind apparmor, it prints the profile of the agent, which
+apparmor_parser loads.
 
 ```bash
-osapi agent policy get
+osapi agent policy get [flags]
 ```
 
 ## Examples
 
 ```bash
 osapi agent policy get
+osapi agent policy get --kind apparmor
 ```
 
 ## Result
@@ -33,10 +36,45 @@ With `--json`, the command prints:
 
 ```json
 {
-  "module": "osapi",
+  "kind": "selinux",
+  "name": "osapi",
   "policy": ";; The SELinux module of osapi, written by osapi from its behaviors.\n;; Print it with: osapi agent policy get\n\n;; systemd makes the mount point of each path that a unit of the root\n;; broker binds into its empty /etc, and mounts on it.\n(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))\n"
 }
 ```
+
+The command prints:
+
+```ansi
+$ osapi agent policy get --kind apparmor
+# The AppArmor profile of the osapi agent, written by osapi from its
+# behaviors. Print it with: osapi agent policy get --kind apparmor
+
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile osapi-agent flags=(complain) {
+  include <abstractions/base>
+
+  /etc/os-release{,/**} r,
+}
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "kind": "apparmor",
+  "name": "osapi-agent",
+  "policy": "# The AppArmor profile of the osapi agent, written by osapi from its\n# behaviors. Print it with: osapi agent policy get --kind apparmor\n\nabi \u003cabi/3.0\u003e,\n\ninclude \u003ctunables/global\u003e\n\nprofile osapi-agent flags=(complain) {\n  include \u003cabstractions/base\u003e\n\n  /etc/os-release{,/**} r,\n}\n"
+}
+```
+
+## Flags
+
+| Flag     | Description                                                                                                                                   | Default   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `--kind` | The policy: selinux, the module that osapi install loads on Fedora, RHEL and SUSE, or apparmor, the profile of the agent on Debian and Ubuntu | `selinux` |
 
 ## Global flags
 
