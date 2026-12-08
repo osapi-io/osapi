@@ -101,7 +101,7 @@ func openStep(
 	name string,
 ) (int, error) {
 	at := filepath.Join(path, name)
-	flags := unix.O_RDONLY | unix.O_DIRECTORY | unix.O_CLOEXEC
+	flags := searchOnly | unix.O_DIRECTORY | unix.O_CLOEXEC
 	fd, err := unix.Openat(dfd, name, flags|unix.O_NOFOLLOW, 0)
 	if err == nil {
 		return fd, nil
