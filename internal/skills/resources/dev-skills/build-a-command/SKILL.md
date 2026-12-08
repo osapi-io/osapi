@@ -96,8 +96,8 @@ not list with its reason.
    tests. While `Deps` is empty, the CLI needs no wiring.
 4. Run `go generate ./internal/cli/commands/all` and
    `mise exec -- just cli-docs-generate`.
-5. When the group is not under `dsl`, name it in a skill that a user installs: a
-   reference of `osapi-operations` or `osapi` in
+5. When the group is not under `dsl`, name it in a skill that a user installs.
+   Use a reference of `osapi-operations` or `osapi` in
    `internal/skills/resources/skills/`, with its `--json` use. Put it in the
    reference of its subject, such as `references/config.md` for a command of the
    config. Without it, `TestSkillsTeachEachGroup` in `cmd/root_test.go` fails
