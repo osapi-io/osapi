@@ -67,14 +67,14 @@ func profileItem(
 func (r *run) apparmor(
 	ctx context.Context,
 ) error {
-	if !securitypolicy.AppArmorEnabled(r.l.fs) {
+	if !securitypolicy.AppArmorEnabled(ctx, r.l.fs) {
 		return nil
 	}
 	text, err := profileText()
 	if err != nil {
 		return err
 	}
-	loaded, err := securitypolicy.ProfileLoaded(r.l.fs)
+	loaded, err := securitypolicy.ProfileLoaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func (r *run) apparmor(
 func (r *run) planAppArmor(
 	ctx context.Context,
 ) error {
-	if !securitypolicy.AppArmorEnabled(r.l.fs) {
+	if !securitypolicy.AppArmorEnabled(ctx, r.l.fs) {
 		return nil
 	}
 	text, err := profileText()
@@ -107,7 +107,7 @@ func (r *run) planAppArmor(
 	if err := r.planFile(ctx, profileItem(text)); err != nil {
 		return err
 	}
-	loaded, err := securitypolicy.ProfileLoaded(r.l.fs)
+	loaded, err := securitypolicy.ProfileLoaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}
@@ -123,10 +123,10 @@ func (r *run) planAppArmor(
 func (r *run) unapparmor(
 	ctx context.Context,
 ) error {
-	if !securitypolicy.AppArmorEnabled(r.l.fs) {
+	if !securitypolicy.AppArmorEnabled(ctx, r.l.fs) {
 		return nil
 	}
-	loaded, err := securitypolicy.ProfileLoaded(r.l.fs)
+	loaded, err := securitypolicy.ProfileLoaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}

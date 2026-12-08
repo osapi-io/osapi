@@ -167,9 +167,11 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			want:  none(agentpolicy.StatusOutput{SELinux: "permissive"}),
 		},
 		{
-			name:    "a host with SELinux and no config of it",
-			files:   map[string]string{enforce: "1"},
-			wantErr: "read /etc/selinux/config",
+			name: "a host with SELinux and a store that gohai cannot read",
+			files: map[string]string{
+				enforce: "1", "/var/lib/selinux/targeted/active/modules": "a file",
+			},
+			wantErr: "read /var/lib/selinux/targeted/active/modules",
 		},
 		{
 			name: "a host with AppArmor that loads the profile",
@@ -185,8 +187,13 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			want:  none(agentpolicy.StatusOutput{AppArmor: "enabled"}),
 		},
 		{
-			name:    "a host with AppArmor and no list of profiles",
-			files:   map[string]string{aa: "Y\n"},
+			name:  "a host with AppArmor and no list of profiles, as in a container",
+			files: map[string]string{aa: "Y\n"},
+			want:  none(agentpolicy.StatusOutput{AppArmor: "enabled"}),
+		},
+		{
+			name:    "a host with AppArmor and a list that gohai cannot read",
+			files:   map[string]string{aa: "Y\n", aaProfs + "/x": ""},
 			wantErr: "read /sys/kernel/security/apparmor/profiles",
 		},
 	}

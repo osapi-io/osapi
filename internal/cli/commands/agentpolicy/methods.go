@@ -55,24 +55,24 @@ func Get(
 // each has the policy of osapi: the module in the store of SELinux, and the
 // profile of the agent in the kernel.
 func Status(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	_ StatusInput,
 ) (StatusOutput, error) {
 	out := StatusOutput{
-		SELinux: securitypolicy.Mode(d.FS), Module: securitypolicy.Module,
+		SELinux: securitypolicy.Mode(ctx, d.FS), Module: securitypolicy.Module,
 		AppArmor: securitypolicy.Absent, Profile: securitypolicy.Profile,
 	}
 	if out.SELinux != securitypolicy.Absent {
-		loaded, err := securitypolicy.Loaded(d.FS)
+		loaded, err := securitypolicy.Loaded(ctx, d.FS)
 		if err != nil {
 			return out, err
 		}
 		out.Loaded = loaded
 	}
-	if securitypolicy.AppArmorEnabled(d.FS) {
+	if securitypolicy.AppArmorEnabled(ctx, d.FS) {
 		out.AppArmor = "enabled"
-		loaded, err := securitypolicy.ProfileLoaded(d.FS)
+		loaded, err := securitypolicy.ProfileLoaded(ctx, d.FS)
 		if err != nil {
 			return out, err
 		}

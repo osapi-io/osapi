@@ -83,14 +83,14 @@ var stageDir = filepath.Join(filepath.Dir(PolicyFile), "selinux-load")
 func (r *run) selinux(
 	ctx context.Context,
 ) error {
-	if securitypolicy.Mode(r.l.fs) == securitypolicy.Absent {
+	if securitypolicy.Mode(ctx, r.l.fs) == securitypolicy.Absent {
 		return nil
 	}
 	text, err := policyText()
 	if err != nil {
 		return err
 	}
-	loaded, err := securitypolicy.Loaded(r.l.fs)
+	loaded, err := securitypolicy.Loaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func policyItem(
 func (r *run) planSELinux(
 	ctx context.Context,
 ) error {
-	if securitypolicy.Mode(r.l.fs) == securitypolicy.Absent {
+	if securitypolicy.Mode(ctx, r.l.fs) == securitypolicy.Absent {
 		return nil
 	}
 	text, err := policyText()
@@ -150,7 +150,7 @@ func (r *run) planSELinux(
 	if err := r.planFile(ctx, policyItem(text)); err != nil {
 		return err
 	}
-	loaded, err := securitypolicy.Loaded(r.l.fs)
+	loaded, err := securitypolicy.Loaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}
@@ -166,10 +166,10 @@ func (r *run) planSELinux(
 func (r *run) unselinux(
 	ctx context.Context,
 ) error {
-	if securitypolicy.Mode(r.l.fs) == securitypolicy.Absent {
+	if securitypolicy.Mode(ctx, r.l.fs) == securitypolicy.Absent {
 		return nil
 	}
-	loaded, err := securitypolicy.Loaded(r.l.fs)
+	loaded, err := securitypolicy.Loaded(ctx, r.l.fs)
 	if err != nil {
 		return err
 	}

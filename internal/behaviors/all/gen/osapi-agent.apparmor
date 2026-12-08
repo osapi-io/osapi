@@ -76,6 +76,7 @@ profile osapi-agent flags=(complain,attach_disconnected) {
   /sys/firmware/devicetree/base{,/**} r,
   /sys/fs/selinux/enforce{,/**} r,
   /sys/kernel/livepatch{,/**} r,
+  /sys/module/apparmor/parameters/enabled{,/**} r,
   /usr/bin/waagent{,/**} r,
   /usr/lib/os-release{,/**} r,
   /usr/local/share/ca-certificates{,/**} r,

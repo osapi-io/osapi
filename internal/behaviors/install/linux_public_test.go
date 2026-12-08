@@ -102,12 +102,12 @@ type host struct {
 	// missing are the accounts and the services that a read does not find.
 	missing map[string]bool
 	// selinux is SELinux on the host: "" is none, "on" is enabled with no
-	// module of osapi, "loaded" is enabled with it, and "noconfig" is
-	// enabled with no config of SELinux.
+	// module of osapi, "loaded" is enabled with it, and "badstore" is
+	// enabled with a store of modules that gohai cannot read.
 	selinux string
 	// apparmor is AppArmor on the host: "" is none, "on" is enabled with
-	// no profile of the agent, "loaded" is enabled with it, and "nolist"
-	// is enabled with no list of profiles.
+	// no profile of the agent, "loaded" is enabled with it, and "badlist"
+	// is enabled with a list of profiles that gohai cannot read.
 	apparmor string
 }
 
@@ -343,7 +343,10 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.MkdirAll("/sys/fs/selinux", 0o755))
 		s.Require().NoError(fs.WriteFile("/sys/fs/selinux/enforce", []byte("1"), 0o644))
 	}
-	if h.selinux == "on" || h.selinux == "loaded" {
+	if h.apparmor == "badlist" {
+		s.Require().NoError(fs.MkdirAll("/sys/kernel/security/apparmor/profiles", 0o755))
+	}
+	if h.selinux != "" {
 		s.Require().NoError(fs.MkdirAll("/etc/selinux", 0o755))
 		s.Require().NoError(fs.WriteFile("/etc/selinux/config",
 			[]byte("SELINUX=enforcing\nSELINUXTYPE=minimum\n"), 0o644))
@@ -351,6 +354,10 @@ func (s *LinuxPublicTestSuite) provider(
 	if h.selinux == "loaded" {
 		s.Require().NoError(fs.MkdirAll(
 			"/var/lib/selinux/minimum/active/modules/400/osapi", 0o755))
+	}
+	if h.selinux == "badstore" {
+		s.Require().NoError(fs.MkdirAll("/var/lib/selinux/minimum/active", 0o755))
+		s.Require().NoError(fs.WriteFile("/var/lib/selinux/minimum/active/modules", nil, 0o644))
 	}
 
 	return install.NewLinux(install.Providers{
@@ -833,11 +840,11 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when SELinux has no config, it is an error",
-			host: host{files: withConfig, ping: "0 10", selinux: "noconfig"},
+			name: "when the store of SELinux cannot be read, it is an error",
+			host: host{files: withConfig, ping: "0 10", selinux: "badstore"},
 			in:   install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "read /etc/selinux/config")
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
@@ -924,8 +931,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name:   "when AppArmor has no list of profiles, it is an error",
-			host:   host{files: withConfig, ping: "0 10", apparmor: "nolist"},
+			name:   "when the list of AppArmor profiles cannot be read, it is an error",
+			host:   host{files: withConfig, ping: "0 10", apparmor: "badlist"},
 			policy: func() (string, error) { return "(module)\n", nil },
 			in:     install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -1291,8 +1298,8 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name:   "when AppArmor has no list of profiles, the plan is an error",
-			host:   host{ping: "0 10", apparmor: "nolist"},
+			name:   "when the list of AppArmor profiles cannot be read, the plan is an error",
+			host:   host{ping: "0 10", apparmor: "badlist"},
 			policy: func() (string, error) { return "(module)\n", nil },
 			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -1309,11 +1316,11 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when SELinux has no config, it is an error",
-			host: host{ping: "0 10", selinux: "noconfig"},
+			name: "when the store of SELinux cannot be read, it is an error",
+			host: host{ping: "0 10", selinux: "badstore"},
 			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "read /etc/selinux/config")
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
@@ -1386,11 +1393,11 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the group of the agent is new and SELinux has no config, it is an error",
-			host: host{ping: "0 10", selinux: "noconfig", missing: map[string]bool{"osapi": true}},
+			name: "when the group of the agent is new and the store of SELinux cannot be read, it is an error",
+			host: host{ping: "0 10", selinux: "badstore", missing: map[string]bool{"osapi": true}},
 			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "read /etc/selinux/config")
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
@@ -1622,11 +1629,11 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			},
 		},
 		{
-			name: "when SELinux has no config, it is an error",
-			host: host{selinux: "noconfig"},
+			name: "when the store of SELinux cannot be read, it is an error",
+			host: host{selinux: "badstore"},
 			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "read /etc/selinux/config")
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
@@ -1664,8 +1671,8 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			},
 		},
 		{
-			name: "when AppArmor has no list of profiles, the uninstall is an error",
-			host: host{apparmor: "nolist"},
+			name: "when the list of AppArmor profiles cannot be read, the uninstall is an error",
+			host: host{apparmor: "badlist"},
 			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
