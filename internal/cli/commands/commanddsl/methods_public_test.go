@@ -300,23 +300,47 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	d := s.deps()
 	d.Dir = dir
 
-	got, err := commanddsl.Create(context.Background(), d,
-		commanddsl.CreateInput{Name: "gizmo", Description: "Gizmos", Under: "controller"})
-	s.Require().NoError(err)
-	s.Equal("gizmo", got.Name)
-	s.NotEmpty(got.Files)
-	s.Contains(got.Next, commanddsl.Step{Command: "go test ./internal/cli/commands/gizmo/..."})
-	s.Equal("name osapi controller gizmo in a reference of osapi-operations or osapi, "+
-		"under internal/skills/resources/skills, then go test ./cmd/", got.Next[len(got.Next)-1].Command)
+	tests := []struct {
+		name         string
+		in           commanddsl.CreateInput
+		validateFunc func(commanddsl.CreateOutput, error)
+	}{
+		{
+			name: "when the group is under controller, the last step names it in a user skill",
+			in:   commanddsl.CreateInput{Name: "gizmo", Description: "Gizmos", Under: "controller"},
+			validateFunc: func(got commanddsl.CreateOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("gizmo", got.Name)
+				s.NotEmpty(got.Files)
+				s.Contains(got.Next,
+					commanddsl.Step{Command: "go test ./internal/cli/commands/gizmo/..."})
+				s.Equal("name osapi controller gizmo in a reference of osapi-operations or osapi, "+
+					"under internal/skills/resources/skills, then go test ./cmd/",
+					got.Next[len(got.Next)-1].Command)
+			},
+		},
+		{
+			name: "when the group is under dsl, no user skill names it",
+			in:   commanddsl.CreateInput{Name: "gadget", Description: "Gadgets", Under: "dsl"},
+			validateFunc: func(got commanddsl.CreateOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("mise exec -- just cli-docs-generate", got.Next[len(got.Next)-1].Command)
+			},
+		},
+		{
+			name: "when the name is not valid, it is the error",
+			in:   commanddsl.CreateInput{Name: "Bad", Description: "x", Under: "controller"},
+			validateFunc: func(_ commanddsl.CreateOutput, err error) {
+				s.Error(err)
+			},
+		},
+	}
 
-	authors, err := commanddsl.Create(context.Background(), d,
-		commanddsl.CreateInput{Name: "gadget", Description: "Gadgets", Under: "dsl"})
-	s.Require().NoError(err)
-	s.Equal("mise exec -- just cli-docs-generate", authors.Next[len(authors.Next)-1].Command)
-
-	_, err = commanddsl.Create(context.Background(), d,
-		commanddsl.CreateInput{Name: "Bad", Description: "x", Under: "controller"})
-	s.Error(err)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(commanddsl.Create(context.Background(), d, tc.in))
+		})
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
