@@ -670,13 +670,17 @@ func allAnswered(
 }
 
 // operation is the operation of the job data in the KV: its type, its
-// data, and the sealed job keys when the data has sealed secrets.
+// data, the subject of the token that made it, and the sealed job keys
+// when the data has sealed secrets. The agent reads the job from it.
 func operation(
 	req *job.Request,
 ) map[string]interface{} {
 	op := map[string]interface{}{
 		"type": req.Operation,
 		"data": req.Data,
+	}
+	if req.RequestedBy != "" {
+		op["requested_by"] = req.RequestedBy
 	}
 	if len(req.SealedKeys) > 0 {
 		op["sealed_keys"] = req.SealedKeys

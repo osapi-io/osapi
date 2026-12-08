@@ -2306,6 +2306,7 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			subject:  "ops@example.com",
 			validateFunc: func(req *job.Request) {
 				s.Equal("ops@example.com", req.RequestedBy)
+				s.Equal("ops@example.com", client.ExportOperation(req)["requested_by"])
 			},
 		},
 		{
@@ -2328,6 +2329,7 @@ func (s *ClientPublicTestSuite) TestRequest() {
 				s.JSONEq(`{"name":"app"}`, string(req.Data))
 				s.Empty(req.SealedKeys)
 				s.Empty(req.RequestedBy)
+				s.NotContains(client.ExportOperation(req), "requested_by")
 			},
 		},
 		{
