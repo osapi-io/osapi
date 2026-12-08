@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/software/package-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package management | OSAPI"><meta data-rh="true" name="description" content="osapi reads, installs and removes the packages of each Linux host. It is two"><meta data-rh="true" property="og:description" content="osapi reads, installs and removes the packages of each Linux host. It is two"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/software/package-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Package management","item":"https://osapi-io.github.io/osapi/sidebar/features/software/package-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.c3306965.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5bcf0893.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.7f1ffc42.js" defer="defer"></script>
 </head>
 <body>
@@ -53,17 +53,36 @@ one package from the same list. A package that is not installed is not found.</p
 
 
 
-<table><thead><tr><th>Family</th><th>Install</th><th>Remove</th></tr></thead><tbody><tr><td>Debian</td><td><code>apt-get install -y -- &lt;name&gt;</code></td><td><code>apt-get remove -y -- &lt;name&gt;</code></td></tr><tr><td>SUSE</td><td><code>zypper --non-interactive install --</code></td><td><code>zypper --non-interactive remove --</code></td></tr><tr><td>Fedora and RHEL</td><td><code>dnf -y install &lt;name&gt;</code></td><td><code>dnf -y remove &lt;name&gt;</code></td></tr></tbody></table>
+<table><thead><tr><th>Family</th><th>Install</th><th>Remove</th></tr></thead><tbody><tr><td>Debian</td><td><code>apt-get install -y -- &lt;name&gt;</code></td><td><code>apt-get remove -y -- &lt;name&gt;</code></td></tr><tr><td>SUSE</td><td><code>zypper --non-interactive install --name --</code></td><td><code>zypper --non-interactive remove --</code></td></tr><tr><td>Fedora and RHEL</td><td><code>dnf -y install &lt;name&gt;</code></td><td><code>dnf -y remove &lt;name&gt;</code></td></tr></tbody></table>
 <p>Install takes an optional <code>version</code>, in the form that list gives, such as
 <code>--version 2.2.1-1.fc42</code>. With no version, it installs the newest that the index
 has. apt-get and zypper take <code>name=version</code>, and dnf takes <code>name-version</code>. A
 package that is installed does not install again, and a package that is not
 installed does not remove: each reports <code>changed: false</code>. A package that is
 installed at a different version than the requested version installs that
-version. Install does not refresh the index first. Run the index refresh for the
-newest version.</p>
+version, also when that version is lower. Thus apt-get gets <code>--allow-downgrades</code>
+and zypper gets <code>--oldpackage</code> on each install. dnf installs a lower version
+with no option. Install does not refresh the index first. Run the index refresh
+for the newest version.</p>
+<p>The package that install installs has the name that the call gives. zypper
+installs by capability, so it gets <code>--name</code>, and takes the argument as the name
+of a package. apt-get and dnf can install a package of another name that
+provides the name. Thus install reads the packages again after the package
+manager runs. When no package has the name, install fails with an error that
+names the package that the package manager installed and the requested name.</p>
 <p>dnf takes no <code>--</code> after its command. The name and the version cannot start with
 <code>-</code>, so dnf cannot read either as an option.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-lock-of-the-package-manager">The lock of the package manager<a href="#the-lock-of-the-package-manager" class="hash-link" aria-label="Direct link to The lock of the package manager" title="Direct link to The lock of the package manager" translate="no">​</a></h3>
+<p>One package manager runs at a time on a host. apt-get waits up to 300 seconds
+for the lock of dpkg (<code>-o DPkg::Lock::Timeout=300</code>). zypper and dnf have no
+option that waits, so a write on SUSE, Fedora or RHEL fails at once when another
+process holds the lock, such as a timer that refreshes the index. The error
+names the package manager and says that it is busy: zypper exits 7, and dnf
+prints <code>Failed to obtain rpm transaction lock</code>. osapi does not retry, because
+the call of the API is synchronous: a wait longer than
+<code>controller.api.job_timeout</code> gives the caller a timeout while the install
+continues. Run the call again when the other process is done. This applies to
+install, remove and the refresh of the index.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-package-index">The package index<a href="#the-package-index" class="hash-link" aria-label="Direct link to The package index" title="Direct link to The package index" translate="no">​</a></h3>
 <p>The index is not a fact about the host. It is what the repositories have, so the
 package manager of the host reads it, not gohai. The updates behavior runs on
@@ -139,6 +158,6 @@ commands</li>
 detection</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a>: full configuration
 reference</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/services/service-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/config/file-management"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">File management</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#list-and-get" class="table-of-contents__link toc-highlight">List and get</a></li><li><a href="#install-and-remove" class="table-of-contents__link toc-highlight">Install and remove</a></li><li><a href="#the-package-index" class="table-of-contents__link toc-highlight">The package index</a></li></ul></li><li><a href="#permissions-and-platforms" class="table-of-contents__link toc-highlight">Permissions and platforms</a></li><li><a href="#cli-usage" class="table-of-contents__link toc-highlight">CLI usage</a></li><li><a href="#broadcast-support" class="table-of-contents__link toc-highlight">Broadcast support</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/services/service-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/config/file-management"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">File management</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#list-and-get" class="table-of-contents__link toc-highlight">List and get</a></li><li><a href="#install-and-remove" class="table-of-contents__link toc-highlight">Install and remove</a></li><li><a href="#the-lock-of-the-package-manager" class="table-of-contents__link toc-highlight">The lock of the package manager</a></li><li><a href="#the-package-index" class="table-of-contents__link toc-highlight">The package index</a></li></ul></li><li><a href="#permissions-and-platforms" class="table-of-contents__link toc-highlight">Permissions and platforms</a></li><li><a href="#cli-usage" class="table-of-contents__link toc-highlight">CLI usage</a></li><li><a href="#broadcast-support" class="table-of-contents__link toc-highlight">Broadcast support</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

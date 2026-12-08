@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Service | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Service | OSAPI"><meta data-rh="true" name="description" content="The systemd services of the host. osapi dsl behavior get --name service and"><meta data-rh="true" property="og:description" content="The systemd services of the host. osapi dsl behavior get --name service and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Service","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/services/service/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.c3306965.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5bcf0893.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.7f1ffc42.js" defer="defer"></script>
 </head>
 <body>
@@ -484,7 +484,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$</td><td>The service, such as nginx, with .service or without it</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$</td><td>The service, such as nginx, with .service or without it. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-6-1">Output (6)<a href="#output-6-1" class="hash-link" aria-label="Direct link to Output (6)" title="Direct link to Output (6)" translate="no">​</a></h3>
 
 
@@ -649,7 +649,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -789,7 +789,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object that holds the unit file, from osapi client file upload; give it or content</td></tr><tr><td>content</td><td>string</td><td>no</td><td>max length 1048576</td><td>The whole unit file, at most 1 MiB, in place of an object; give it or object</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -905,7 +905,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-2">Output (2)<a href="#output-2-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -1026,7 +1026,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-3">Output (2)<a href="#output-2-3" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -1137,7 +1137,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-4">Output (2)<a href="#output-2-4" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -1248,7 +1248,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-5">Output (2)<a href="#output-2-5" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -1359,7 +1359,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-6">Output (2)<a href="#output-2-6" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -1475,7 +1475,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9_@.-]+$, max length 240</td><td>The service, such as app for osapi-app.service. It does not start with a dash.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-7">Output (2)<a href="#output-2-7" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
