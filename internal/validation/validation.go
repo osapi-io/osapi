@@ -35,7 +35,6 @@ import (
 	"unicode"
 
 	"github.com/go-playground/validator/v10"
-	cronparser "github.com/robfig/cron/v3"
 
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -89,6 +88,12 @@ var TimezonePattern = regexp.MustCompile(`^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z
 // cannot be mistaken for an option when passed as a command-line argument
 // to useradd, usermod, userdel, groupadd, groupmod, groupdel, or gpasswd.
 var accountNamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`)
+
+// CalendarPattern matches a calendar of systemd's OnCalendar=, such as
+// *-*-* 02:00:00, Mon..Fri 08:00 or daily: at most 255 of the characters
+// that a calendar has, on one line. A first "-" is refused, so that
+// systemd-analyze does not read the calendar as an option.
+var CalendarPattern = regexp.MustCompile(`^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$`)
 
 // accountNameMaxLength is the longest account name accepted, matching the
 // historical utmp/wtmp field width Debian tools enforce by default.
@@ -285,14 +290,10 @@ func init() {
 		return err == nil
 	})
 
-	// cron_schedule validates a standard 5-field cron expression
-	// (minute hour day-of-month month day-of-week).
-	cronParser := cronparser.NewParser(
-		cronparser.Minute | cronparser.Hour | cronparser.Dom | cronparser.Month | cronparser.Dow,
-	)
-	_ = instance.RegisterValidation("cron_schedule", func(fl validator.FieldLevel) bool {
-		_, err := cronParser.Parse(fl.Field().String())
-		return err == nil
+	// calendar validates a calendar of systemd's OnCalendar=; CalendarPattern
+	// says what it permits. The agent checks it with systemd-analyze too.
+	_ = instance.RegisterValidation("calendar", func(fl validator.FieldLevel) bool {
+		return CalendarPattern.MatchString(fl.Field().String())
 	})
 
 	// package_version validates a package version; PackageVersionPattern
@@ -416,12 +417,13 @@ func init() {
 	))
 	rule.Register("ssh_fingerprint", rule.Pattern(sshFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
+	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
 	// A pattern cannot say what these check: a target the controller
-	// resolves, a known fact key, a duration or a cron expression that a
+	// resolves, a known fact key, a duration that a
 	// parser reads, or a length that is config. The spec shows the type.
 	for _, tag := range []string{
 		"valid_target", "alphanum_or_fact", "ip_or_fact", "go_duration",
-		"cron_schedule", "signing_key",
+		"signing_key",
 	} {
 		rule.Register(tag, rule.None)
 	}
@@ -504,9 +506,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			fe.Value(),
 		)
 	},
-	"cron_schedule": func(_ context.Context, fe validator.FieldError) string {
+	"calendar": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
-			"%q is not a valid cron expression (expected: minute hour day-of-month month day-of-week)",
+			"%q is not a valid calendar (expected a systemd OnCalendar value, e.g., *-*-* 02:00:00)",
 			fe.Value(),
 		)
 	},

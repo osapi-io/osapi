@@ -83,7 +83,7 @@ func TestAPIPublicTestSuite(
 func (s *APIPublicTestSuite) TestList() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"An entry that osapi deployed\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule that osapi deployed\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/schedule",
@@ -93,13 +93,13 @@ func (s *APIPublicTestSuite) TestList() {
 				"server1",
 				"schedule.list",
 				schedule.ListInput{},
-				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root","source":"cron.d"}]`),
+				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"root"}]`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","source":"cron.d","status":"ok","user":"root"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","status":"ok","user":"root"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that osapi deployed\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule that osapi deployed\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/schedule",
@@ -109,46 +109,12 @@ func (s *APIPublicTestSuite) TestList() {
 				"_all",
 				"schedule.list",
 				schedule.ListInput{},
-				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root","source":"cron.d"}]`),
+				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"root"}]`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","source":"cron.d","status":"ok","user":"root"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"A daily script that osapi deployed\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/schedule",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"schedule.list",
-				schedule.ListInput{},
-				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.sh","interval":"daily","source":"daily"}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","interval":"daily","name":"osapitest","object":"osapitest.sh","source":"daily","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"A daily script that osapi deployed\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/schedule",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"schedule.list",
-				schedule.ListInput{},
-				servertest.Completed("server1", `[{"name":"osapitest","object":"osapitest.sh","interval":"daily","source":"daily"}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","interval":"daily","name":"osapitest","object":"osapitest.sh","source":"daily","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","status":"ok","user":"root"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the example \"A host where osapi deployed none\" is sent, the host's result is returned",
@@ -333,7 +299,7 @@ func (s *APIPublicTestSuite) TestListRBACHTTP() {
 func (s *APIPublicTestSuite) TestGet() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"An entry that osapi deployed\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule that osapi deployed\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/schedule/osapitest",
@@ -343,13 +309,13 @@ func (s *APIPublicTestSuite) TestGet() {
 				"server1",
 				"schedule.get",
 				schedule.GetInput{Name: "osapitest"},
-				servertest.Completed("server1", `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root","source":"cron.d"}`),
+				servertest.Completed("server1", `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"root"}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","source":"cron.d","status":"ok","user":"root"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","status":"ok","user":"root"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that osapi deployed\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule that osapi deployed\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/schedule/osapitest",
@@ -359,12 +325,12 @@ func (s *APIPublicTestSuite) TestGet() {
 				"_all",
 				"schedule.get",
 				schedule.GetInput{Name: "osapitest"},
-				servertest.Completed("server1", `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root","source":"cron.d"}`),
+				servertest.Completed("server1", `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"root"}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","source":"cron.d","status":"ok","user":"root"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","status":"ok","user":"root"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
@@ -547,11 +513,11 @@ func (s *APIPublicTestSuite) TestGetRBACHTTP() {
 func (s *APIPublicTestSuite) TestCreate() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"An entry with a cron expression\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -559,9 +525,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -569,11 +534,11 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"An entry with a cron expression\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -581,9 +546,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -593,11 +557,11 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"An entry with a cron expression and a user\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule with a user\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"nobody"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"nobody"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -605,8 +569,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 					User:     "nobody",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -615,11 +579,11 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"An entry with a cron expression and a user\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule with a user\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"nobody"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"nobody"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -627,8 +591,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 					User:     "nobody",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -639,20 +603,20 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A script that runs daily\" is sent, the host's result is returned",
+			Name: "when the example \"A command with % and $, which systemd runs as they are\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.sh","interval":"daily"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.date","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"schedule.create",
 				schedule.CreateInput{
-					Interval: types.Interval("daily"),
 					Name:     "osapitest",
-					Object:   "osapitest.sh",
+					Object:   "osapitest.date",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -660,20 +624,20 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"A script that runs daily\" is broadcast, every host's result is returned",
+			Name: "when the example \"A command with % and $, which systemd runs as they are\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.sh","interval":"daily"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.date","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"schedule.create",
 				schedule.CreateInput{
-					Interval: types.Interval("daily"),
 					Name:     "osapitest",
-					Object:   "osapitest.sh",
+					Object:   "osapitest.date",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -687,7 +651,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"0 2 * * *","content_type":"template","vars":{"target":"/srv"}}`,
+				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"*-*-* 02:00:00","content_type":"template","vars":{"target":"/srv"}}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -697,7 +661,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 					ContentType: types.ContentType("template"),
 					Name:        "osapitest",
 					Object:      "osapitest.tmpl",
-					Schedule:    "0 2 * * *",
+					Schedule:    "*-*-* 02:00:00",
 					Vars:        map[string]string{"target": "/srv"},
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -710,7 +674,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"0 2 * * *","content_type":"template","vars":{"target":"/srv"}}`,
+				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"*-*-* 02:00:00","content_type":"template","vars":{"target":"/srv"}}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -720,7 +684,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 					ContentType: types.ContentType("template"),
 					Name:        "osapitest",
 					Object:      "osapitest.tmpl",
-					Schedule:    "0 2 * * *",
+					Schedule:    "*-*-* 02:00:00",
 					Vars:        map[string]string{"target": "/srv"},
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
@@ -731,11 +695,11 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that has the content\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule that has the content\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -743,9 +707,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
 			),
@@ -753,11 +716,11 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that has the content\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule that has the content\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -765,53 +728,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
-				},
-				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
-			Name: "when the example \"An entry of the name in a different directory\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.sh","interval":"daily"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"server1",
-				"schedule.create",
-				schedule.CreateInput{
-					Interval: types.Interval("daily"),
-					Name:     "osapitest",
-					Object:   "osapitest.sh",
-				},
-				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
-		},
-		{
-			Name: "when the example \"An entry of the name in a different directory\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.sh","interval":"daily"}`,
-			},
-			Token: servertest.Admin,
-			Job: servertest.Modify(
-				"_all",
-				"schedule.create",
-				schedule.CreateInput{
-					Interval: types.Interval("daily"),
-					Name:     "osapitest",
-					Object:   "osapitest.sh",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
 				servertest.Skipped("server2"),
@@ -825,7 +743,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -833,9 +751,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -847,7 +764,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -855,9 +772,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Failed("server1", "boom"),
 			),
@@ -869,7 +785,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -877,9 +793,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.TimedOut("server1"),
 			),
@@ -891,7 +806,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -899,9 +814,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -911,7 +825,7 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -919,9 +833,8 @@ func (s *APIPublicTestSuite) TestCreate() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -938,7 +851,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/nowhere/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -948,7 +861,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node//schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -958,7 +871,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -968,7 +881,17 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"","schedule":"*-*-* 02:00:00"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when schedule is missing, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/schedule",
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":""}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -994,61 +917,41 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a user for a script of an interval, it is a 400",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.sh","interval":"daily","user":"nobody"}`,
-			},
-			Token:    servertest.Admin,
-			WantCode: http.StatusBadRequest,
-		},
-		{
 			Name: "when sent no object, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"","schedule":"0 2 * * *"}`,
+				Body:   `{"name":"osapitest","object":"","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent neither a cron expression nor an interval, it is a 400",
+			Name: "when sent no calendar, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":""}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a cron expression and an interval, it is a 400",
+			Name: "when sent a calendar that starts with a dash, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","interval":"daily"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"--help"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a cron expression that does not parse, it is a 400",
+			Name: "when sent a calendar with a line break, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"every day"}`,
-			},
-			Token:    servertest.Admin,
-			WantCode: http.StatusBadRequest,
-		},
-		{
-			Name: "when sent an interval that is not one, it is a 400",
-			Request: servertest.Request{
-				Method: http.MethodPost,
-				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","interval":"yearly"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"daily\nExecStart=/bin/x"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1058,7 +961,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"a/b","object":"osapitest.cron","schedule":"0 2 * * *"}`,
+				Body:   `{"name":"a/b","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1068,7 +971,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","object":"osapitest.cron","schedule":"0 2 * * *"}`,
+				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1078,7 +981,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","schedule":"0 2 * * *"}`,
+				Body:   `{"name":"osapitest","object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1088,7 +991,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"a b"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","user":"a b"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1098,17 +1001,17 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","content_type":"zip"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00","content_type":"zip"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a var with a line break, which would add a line to the cron file, it is a 400",
+			Name: "when sent a var with a line break, which would add a line to the unit, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"0 2 * * *","content_type":"template","vars":{"target":"/srv\n* * * * * root /tmp/x"}}`,
+				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"*-*-* 02:00:00","content_type":"template","vars":{"target":"/srv\nExecStartPost=/tmp/x"}}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1124,7 +1027,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -1134,7 +1037,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -1144,7 +1047,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -1154,7 +1057,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -1164,7 +1067,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/schedule",
-				Body:   `{"name":"osapitest","object":"osapitest.cron","schedule":"0 2 * * *","user":"root"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1172,9 +1075,8 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 				"schedule.create",
 				schedule.CreateInput{
 					Name:     "osapitest",
-					Object:   "osapitest.cron",
-					Schedule: "0 2 * * *",
-					User:     "root",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -1193,7 +1095,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1201,7 +1103,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -1213,7 +1115,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1221,7 +1123,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -1231,11 +1133,11 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A new cron expression, with the same object\" is sent, the host's result is returned",
+			Name: "when the example \"A new calendar, with the same object\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","schedule":"30 2 * * *"}`,
+				Body:   `{"name":"osapitest","schedule":"Mon..Fri 08:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1243,7 +1145,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:     "osapitest",
-					Schedule: "30 2 * * *",
+					Schedule: "Mon..Fri 08:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -1251,11 +1153,11 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"A new cron expression, with the same object\" is broadcast, every host's result is returned",
+			Name: "when the example \"A new calendar, with the same object\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/schedule/osapitest",
-				Body:   `{"name":"osapitest","schedule":"30 2 * * *"}`,
+				Body:   `{"name":"osapitest","schedule":"Mon..Fri 08:00"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1263,7 +1165,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:     "osapitest",
-					Schedule: "30 2 * * *",
+					Schedule: "Mon..Fri 08:00",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -1273,21 +1175,19 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A new object, cron expression and user\" is sent, the host's result is returned",
+			Name: "when the example \"A new user\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron","schedule":"30 2 * * *","user":"nobody"}`,
+				Body:   `{"name":"osapitest","user":"nobody"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"schedule.update",
 				schedule.UpdateInput{
-					Name:     "osapitest",
-					Object:   "osapitest-v2.cron",
-					Schedule: "30 2 * * *",
-					User:     "nobody",
+					Name: "osapitest",
+					User: "nobody",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 			),
@@ -1295,21 +1195,19 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"A new object, cron expression and user\" is broadcast, every host's result is returned",
+			Name: "when the example \"A new user\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron","schedule":"30 2 * * *","user":"nobody"}`,
+				Body:   `{"name":"osapitest","user":"nobody"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"schedule.update",
 				schedule.UpdateInput{
-					Name:     "osapitest",
-					Object:   "osapitest-v2.cron",
-					Schedule: "30 2 * * *",
-					User:     "nobody",
+					Name: "osapitest",
+					User: "nobody",
 				},
 				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
 				servertest.Skipped("server2"),
@@ -1319,11 +1217,11 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A daily script with a new object\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule that has the content\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.sh"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1331,19 +1229,19 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.sh",
+					Object: "osapitest.cmd",
 				},
-				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"A daily script with a new object\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule that has the content\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.sh"}`,
+				Body:   `{"name":"osapitest","object":"osapitest.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1351,21 +1249,21 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.sh",
+					Object: "osapitest.cmd",
 				},
-				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+				servertest.Completed("server1", `{"name":"osapitest","changed":false}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1373,7 +1271,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -1385,7 +1283,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1393,7 +1291,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.Failed("server1", "boom"),
 			),
@@ -1405,7 +1303,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1413,7 +1311,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.TimedOut("server1"),
 			),
@@ -1425,7 +1323,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1433,7 +1331,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -1443,7 +1341,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1451,7 +1349,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -1461,7 +1359,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1469,7 +1367,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 			).Fails(servertest.NotFound("server1")),
 			WantCode: http.StatusNotFound,
@@ -1486,7 +1384,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/nowhere/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1496,7 +1394,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node//schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1522,11 +1420,11 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a cron expression that does not parse, it is a 400",
+			Name: "when sent a calendar that starts with a dash, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","schedule":"every day"}`,
+				Body:   `{"name":"osapitest","schedule":"-1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1582,11 +1480,11 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a var with a line break, which would add a line to the cron file, it is a 400",
+			Name: "when sent a var with a line break, which would add a line to the unit, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","vars":{"target":"/srv\n* * * * * root /tmp/x"}}`,
+				Body:   `{"name":"osapitest","vars":{"target":"/srv\nExecStartPost=/tmp/x"}}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1602,7 +1500,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -1612,7 +1510,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -1622,7 +1520,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -1632,7 +1530,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -1642,7 +1540,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   `{"name":"osapitest","object":"osapitest-v2.cron"}`,
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -1650,7 +1548,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 				"schedule.update",
 				schedule.UpdateInput{
 					Name:   "osapitest",
-					Object: "osapitest-v2.cron",
+					Object: "osapitest-v2.cmd",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -1665,7 +1563,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 func (s *APIPublicTestSuite) TestDelete() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"Remove an entry\" is sent, the host's result is returned",
+			Name: "when the example \"Remove a schedule\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/schedule/osapitest",
@@ -1682,7 +1580,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"Remove an entry\" is broadcast, every host's result is returned",
+			Name: "when the example \"Remove a schedule\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/schedule/osapitest",
@@ -1701,7 +1599,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that osapi did not deploy\" is sent, the host's result is returned",
+			Name: "when the example \"A schedule that osapi did not deploy\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/schedule/osapitest",
@@ -1718,7 +1616,7 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
 		},
 		{
-			Name: "when the example \"An entry that osapi did not deploy\" is broadcast, every host's result is returned",
+			Name: "when the example \"A schedule that osapi did not deploy\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/schedule/osapitest",

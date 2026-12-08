@@ -11,17 +11,13 @@ export interface ScheduleEntry {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
-  /** Its interval, for a script in /etc/cron.daily and the like */
-  interval?: string;
-  /** The entry */
+  /** The schedule */
   name?: string;
-  /** The object it was deployed from */
+  /** The object of its command */
   object?: string;
-  /** Its cron expression, for an entry in /etc/cron.d */
+  /** Its calendar, as systemd OnCalendar= takes it */
   schedule?: string;
-  /** Where its file is: cron.d, or the interval */
-  source?: string;
   status: RowStatus;
-  /** The user it runs as */
+  /** The user its command runs as */
   user?: string;
 }

@@ -6,52 +6,52 @@ title: Schedule
 
 # Schedule
 
-The cron entries that osapi deploys. `osapi dsl behavior get --name schedule`
-and `osapi dsl behavior method get` show the same.
-[Its chain](../../../chains/config/schedule.md) shows each call that its
-examples make.
+The commands that osapi runs at the times of a calendar.
+`osapi dsl behavior get --name schedule` and `osapi dsl behavior method get`
+show the same. [Its chain](../../../chains/config/schedule.md) shows each call
+that its examples make.
 
 ## Behavior
 
-|                 |                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| Name            | schedule                                                                                            |
-| Description     | The cron entries that osapi deploys                                                                 |
-| Placement       | node                                                                                                |
-| Area            | config                                                                                              |
-| Internal        | no                                                                                                  |
-| API             | yes                                                                                                 |
-| CLI             | yes                                                                                                 |
-| Next            | no                                                                                                  |
-| Platforms       | linux                                                                                               |
-| Root            | none                                                                                                |
-| Privileged      | write, remove                                                                                       |
-| Root equivalent | yes                                                                                                 |
-| Runs            | none                                                                                                |
-| Writes          | /etc/cron.d/\*, /etc/cron.hourly/\*, /etc/cron.daily/\*, /etc/cron.weekly/\*, /etc/cron.monthly/\*  |
-| Keeps state     | no                                                                                                  |
-| Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | none                                                                                                |
+|                 |                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | schedule                                                                                                                                          |
+| Description     | The commands that osapi runs at the times of a calendar                                                                                           |
+| Placement       | node                                                                                                                                              |
+| Area            | config                                                                                                                                            |
+| Internal        | no                                                                                                                                                |
+| API             | yes                                                                                                                                               |
+| CLI             | yes                                                                                                                                               |
+| Next            | no                                                                                                                                                |
+| Platforms       | linux                                                                                                                                             |
+| Root            | none                                                                                                                                              |
+| Privileged      | none                                                                                                                                              |
+| Root equivalent | yes                                                                                                                                               |
+| Runs            | systemd-analyze                                                                                                                                   |
+| Writes          | /etc/systemd/system/osapi-\*.service, /etc/systemd/system/osapi-\*.timer                                                                          |
+| Keeps state     | no                                                                                                                                                |
+| Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md), [service](../../services/service/service.md) |
+| Used by         | none                                                                                                                                              |
 
 ### Methods (5)
 
-| NAME                     | VERB  | HTTP   | ROUTE                                                    | PERMISSION     | ADMIN ONLY | DESCRIPTION                                   |
-| ------------------------ | ----- | ------ | -------------------------------------------------------- | -------------- | ---------- | --------------------------------------------- |
-| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/schedule                  | schedule:read  | no         | List the cron entries that osapi deployed     |
-| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:read  | no         | Get one cron entry that osapi deployed        |
-| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/schedule                  | schedule:write | yes        | Deploy a cron entry                           |
-| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Deploy a cron entry that osapi deployed again |
-| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Remove a cron entry that osapi deployed       |
+| NAME                     | VERB  | HTTP   | ROUTE                                                    | PERMISSION     | ADMIN ONLY | DESCRIPTION                                 |
+| ------------------------ | ----- | ------ | -------------------------------------------------------- | -------------- | ---------- | ------------------------------------------- |
+| [list](#method-list)     | read  | GET    | /api/node/&#123;hostname&#125;/schedule                  | schedule:read  | no         | List the schedules that osapi deployed      |
+| [get](#method-get)       | read  | GET    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:read  | no         | Get one schedule that osapi deployed        |
+| [create](#method-create) | write | POST   | /api/node/&#123;hostname&#125;/schedule                  | schedule:write | yes        | Deploy a schedule                           |
+| [update](#method-update) | write | PUT    | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Deploy a schedule that osapi deployed again |
+| [delete](#method-delete) | write | DELETE | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125; | schedule:write | yes        | Remove a schedule that osapi deployed       |
 
 ### Types (5)
 
-| NAME                     | INPUT                                                                                    | OUTPUT                                                                |
-| ------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [list](#method-list)     | ListInput                                                                                | \[]Entry &#123; name, object, schedule, interval, user, source &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                                                            | Entry &#123; name, object, schedule, interval, user, source &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, object\*, schedule, interval, user, content_type, vars &#125; | Result &#123; name, changed &#125;                                    |
-| [update](#method-update) | UpdateInput &#123; name\*, object, schedule, user, content_type, vars &#125;             | Result &#123; name, changed &#125;                                    |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                         | Result &#123; name, changed &#125;                                    |
+| NAME                     | INPUT                                                                            | OUTPUT                                              |
+| ------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [list](#method-list)     | ListInput                                                                        | \[]Entry &#123; name, object, schedule, user &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                                                    | Entry &#123; name, object, schedule, user &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, object\*, schedule\*, user, content_type, vars &#125; | Result &#123; name, changed &#125;                  |
+| [update](#method-update) | UpdateInput &#123; name\*, object, schedule, user, content_type, vars &#125;     | Result &#123; name, changed &#125;                  |
+| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                 | Result &#123; name, changed &#125;                  |
 
 ### Settings (0)
 
@@ -59,208 +59,201 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Span            | behavior.schedule.&lt;method&gt;                                                                                         |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed          |
-| Recorded inputs | name (get, create, update, delete)                                                                                       |
+|                 |                                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.schedule.&lt;method&gt;                                                                                                                                                                |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                       |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                 |
+| Recorded inputs | name (get, create, update, delete)                                                                                                                                                              |
 
 ## Method list
 
-|             |                                                                                                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | list                                                                                                                                                                                                                        |
-| Verb        | read                                                                                                                                                                                                                        |
-| Description | List the cron entries that osapi deployed                                                                                                                                                                                   |
-| Detail      | Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and monthly that osapi deployed, with its object, its cron expression or interval, and its user. A cron file that osapi did not deploy is not listed. |
-| HTTP        | GET                                                                                                                                                                                                                         |
-| Route       | /api/node/&#123;hostname&#125;/schedule                                                                                                                                                                                     |
-| Permission  | schedule:read                                                                                                                                                                                                               |
-| Command     | [osapi client node schedule list](../../../../usage/cli/client/node/schedule/list.md)                                                                                                                                       |
-| Input type  | ListInput                                                                                                                                                                                                                   |
-| Output type | \[]Entry                                                                                                                                                                                                                    |
+|             |                                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name        | list                                                                                                                                                                                                                                 |
+| Verb        | read                                                                                                                                                                                                                                 |
+| Description | List the schedules that osapi deployed                                                                                                                                                                                               |
+| Detail      | Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed. |
+| HTTP        | GET                                                                                                                                                                                                                                  |
+| Route       | /api/node/&#123;hostname&#125;/schedule                                                                                                                                                                                              |
+| Permission  | schedule:read                                                                                                                                                                                                                        |
+| Command     | [osapi client node schedule list](../../../../usage/cli/client/node/schedule/list.md)                                                                                                                                                |
+| Input type  | ListInput                                                                                                                                                                                                                            |
+| Output type | \[]Entry                                                                                                                                                                                                                             |
 
 ### Input (0)
 
 None. The method takes no input; its command needs only --target.
 
-### Output (6)
+### Output (4)
 
-| FIELD    | TYPE   | DESCRIPTION                                                |
-| -------- | ------ | ---------------------------------------------------------- |
-| name     | string | The entry                                                  |
-| object   | string | The object it was deployed from                            |
-| schedule | string | Its cron expression, for an entry in /etc/cron.d           |
-| interval | string | Its interval, for a script in /etc/cron.daily and the like |
-| user     | string | The user it runs as                                        |
-| source   | string | Where its file is: cron.d, or the interval                 |
+| FIELD    | TYPE   | DESCRIPTION                                   |
+| -------- | ------ | --------------------------------------------- |
+| name     | string | The schedule                                  |
+| object   | string | The object of its command                     |
+| schedule | string | Its calendar, as systemd OnCalendar= takes it |
+| user     | string | The user its command runs as                  |
 
-### Examples (3)
+### Examples (2)
 
-| EXAMPLE                            | INPUT  | OUTPUT                                                                                    |
-| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
-| An entry that osapi deployed       | (none) | \[name=osapitest, object=osapitest.cron, schedule=0 2 \* \* \*, source=cron.d, user=root] |
-| A daily script that osapi deployed | (none) | \[interval=daily, name=osapitest, object=osapitest.sh, source=daily]                      |
-| A host where osapi deployed none   | (none) |                                                                                           |
+| EXAMPLE                          | INPUT  | OUTPUT                                                                         |
+| -------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| A schedule that osapi deployed   | (none) | \[name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root] |
+| A host where osapi deployed none | (none) |                                                                                |
 
 ## Method get
 
-|             |                                                                                                                       |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                   |
-| Verb        | read                                                                                                                  |
-| Description | Get one cron entry that osapi deployed                                                                                |
-| Detail      | Reads the entry from /etc/cron.d, then from each interval directory. An entry that osapi did not deploy is not found. |
-| HTTP        | GET                                                                                                                   |
-| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                                              |
-| Permission  | schedule:read                                                                                                         |
-| Command     | [osapi client node schedule get](../../../../usage/cli/client/node/schedule/get.md)                                   |
-| Input type  | GetInput                                                                                                              |
-| Output type | Entry                                                                                                                 |
+|             |                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| Name        | get                                                                                                    |
+| Verb        | read                                                                                                   |
+| Description | Get one schedule that osapi deployed                                                                   |
+| Detail      | Reads the record of the timer unit of the schedule. A schedule that osapi did not deploy is not found. |
+| HTTP        | GET                                                                                                    |
+| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                               |
+| Permission  | schedule:read                                                                                          |
+| Command     | [osapi client node schedule get](../../../../usage/cli/client/node/schedule/get.md)                    |
+| Input type  | GetInput                                                                                               |
+| Output type | Entry                                                                                                  |
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION               |
-| ----- | ------ | -------- | ---------------------------------------- | ------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, such as backup |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                  |
+| ----- | ------ | -------- | ---------------------------------------- | ---------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The schedule, such as backup |
 
-### Output (6)
+### Output (4)
 
-| FIELD    | TYPE   | DESCRIPTION                                                |
-| -------- | ------ | ---------------------------------------------------------- |
-| name     | string | The entry                                                  |
-| object   | string | The object it was deployed from                            |
-| schedule | string | Its cron expression, for an entry in /etc/cron.d           |
-| interval | string | Its interval, for a script in /etc/cron.daily and the like |
-| user     | string | The user it runs as                                        |
-| source   | string | Where its file is: cron.d, or the interval                 |
+| FIELD    | TYPE   | DESCRIPTION                                   |
+| -------- | ------ | --------------------------------------------- |
+| name     | string | The schedule                                  |
+| object   | string | The object of its command                     |
+| schedule | string | Its calendar, as systemd OnCalendar= takes it |
+| user     | string | The user its command runs as                  |
 
 ### Examples (1)
 
-| EXAMPLE                      | INPUT          | OUTPUT                                                                                 |
-| ---------------------------- | -------------- | -------------------------------------------------------------------------------------- |
-| An entry that osapi deployed | name=osapitest | name=osapitest, object=osapitest.cron, schedule=0 2 \* \* \*, user=root, source=cron.d |
+| EXAMPLE                        | INPUT          | OUTPUT                                                                      |
+| ------------------------------ | -------------- | --------------------------------------------------------------------------- |
+| A schedule that osapi deployed | name=osapitest | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root |
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Description | Deploy a cron entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Detail      | Gets the object from the object store. For a cron expression, the object is the command, and the entry is /etc/cron.d/backup for backup, mode 0644: one line of the cron expression, the user (root when none is given) and the command. For a daily interval, the object is the script, written as /etc/cron.daily/backup, mode 0755, which runs as root, so a user is refused. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A file that has the content does not change. An entry of the name in a different directory does not change: move it with delete and create. A file at the path that osapi did not deploy is refused. An entry runs as its user, root included, so only admin can deploy one. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Route       | /api/node/&#123;hostname&#125;/schedule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Permission  | schedule:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Command     | [osapi client node schedule create](../../../../usage/cli/client/node/schedule/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-
-### Input (7)
-
-| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                                                                                                          |
-| ------------ | ------ | -------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, and its file name, such as backup                                                                         |
-| object       | string | yes      | min length 1, max length 255             | The object that holds the entry, from osapi client file upload                                                       |
-| schedule     | string | no       |                                          | A cron expression, such as \*/5 \* \* \* \*; give it or interval                                                     |
-| interval     | string | no       | one of hourly daily weekly monthly       | The interval of a script in /etc/cron.daily and the like; give it or schedule                                        |
-| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$        | The user a cron expression's entry runs as; root when empty. A script of an interval runs as root                    |
-| content_type | string | no       | one of raw template                      | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty |
-| vars         | object | no       |                                          | The vars of a template, as key=value; a value has no line breaks                                                     |
-
-### Output (2)
-
-| FIELD   | TYPE    | DESCRIPTION              |
-| ------- | ------- | ------------------------ |
-| name    | string  | The entry                |
-| changed | boolean | Whether the host changed |
-
-### Examples (6)
-
-| EXAMPLE                                       | INPUT                                                                                                       | OUTPUT                        |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| An entry with a cron expression               | name=osapitest, object=osapitest.cron, schedule=0 2 \* \* \*, user=root                                     | name=osapitest, changed=true  |
-| An entry with a cron expression and a user    | name=osapitest, object=osapitest.cron, schedule=0 2 \* \* \*, user=nobody                                   | name=osapitest, changed=true  |
-| A script that runs daily                      | name=osapitest, object=osapitest.sh, interval=daily                                                         | name=osapitest, changed=true  |
-| A template, rendered with its vars            | name=osapitest, object=osapitest.tmpl, schedule=0 2 \* \* \*, content_type=template, vars=map\[target:/srv] | name=osapitest, changed=true  |
-| An entry that has the content                 | name=osapitest, object=osapitest.cron, schedule=0 2 \* \* \*, user=root                                     | name=osapitest, changed=false |
-| An entry of the name in a different directory | name=osapitest, object=osapitest.sh, interval=daily                                                         | name=osapitest, changed=false |
-
-## Method update
-
-|             |                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | update                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Description | Deploy a cron entry that osapi deployed again                                                                                                                                                                                                                                                                                                                                                                |
-| Detail      | Writes a new object, or the entry's own, at the entry's path, with the fields that the request gives and the entry's own for the rest. A new cron expression or user writes the entry's line again, so cron runs what a read gives. A file that has the content does not change. An entry that osapi did not deploy is not found. The entry stays in its directory: an interval does not change with update. |
-| HTTP        | PUT                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                                                                                                                                                                                                                                                                                                                                     |
-| Permission  | schedule:write                                                                                                                                                                                                                                                                                                                                                                                               |
-| Command     | [osapi client node schedule update](../../../../usage/cli/client/node/schedule/update.md)                                                                                                                                                                                                                                                                                                                    |
-| Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                       |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Description | Deploy a schedule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Detail      | Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Route       | /api/node/&#123;hostname&#125;/schedule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Permission  | schedule:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Command     | [osapi client node schedule create](../../../../usage/cli/client/node/schedule/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Input (6)
 
-| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                                                      |
-| ------------ | ------ | -------- | ---------------------------------------- | ---------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, such as backup                                        |
-| object       | string | no       | min length 1, max length 255             | The object to deploy; the entry's own when empty                 |
-| schedule     | string | no       |                                          | A new cron expression; the entry's own when empty                |
-| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$        | The user the entry runs as; the entry's own when empty           |
-| content_type | string | no       | one of raw template                      | The content type, raw or template; the object's own when empty   |
-| vars         | object | no       |                                          | The vars of a template, as key=value; a value has no line breaks |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                           | DESCRIPTION                                                                                                          |
+| ------------ | ------ | -------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                              | The schedule, and the name of its units, such as backup for osapi-backup.timer                                       |
+| object       | string | yes      | min length 1, max length 255                                          | The object that holds the command, from osapi client file upload                                                     |
+| schedule     | string | yes      | pattern ^\[A-Za-z0-9\*.,:/~+]\[A-Za-z0-9\*.,:/~+ -]&#123;0,254&#125;$ | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily                                |
+| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                     | The user the command runs as; root when empty                                                                        |
+| content_type | string | no       | one of raw template                                                   | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty |
+| vars         | object | no       |                                                                       | The vars of a template, as key=value; a value has no line breaks                                                     |
 
 ### Output (2)
 
 | FIELD   | TYPE    | DESCRIPTION              |
 | ------- | ------- | ------------------------ |
-| name    | string  | The entry                |
+| name    | string  | The schedule             |
+| changed | boolean | Whether the host changed |
+
+### Examples (5)
+
+| EXAMPLE                                                | INPUT                                                                                                            | OUTPUT                        |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| A schedule                                             | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=true  |
+| A schedule with a user                                 | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=nobody                                    | name=osapitest, changed=true  |
+| A command with % and $, which systemd runs as they are | name=osapitest, object=osapitest.date, schedule=\*-\*-\* 02:00:00                                                | name=osapitest, changed=true  |
+| A template, rendered with its vars                     | name=osapitest, object=osapitest.tmpl, schedule=\*-\*-\* 02:00:00, content_type=template, vars=map\[target:/srv] | name=osapitest, changed=true  |
+| A schedule that has the content                        | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=false |
+
+## Method update
+
+|             |                                                                                                                                                                                                                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                                              |
+| Verb        | write                                                                                                                                                                                                                                                                                               |
+| Description | Deploy a schedule that osapi deployed again                                                                                                                                                                                                                                                         |
+| Detail      | Writes the units of the schedule again, with the fields that the request gives and the schedule's own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                                                                                                                                                                                                                            |
+| Permission  | schedule:write                                                                                                                                                                                                                                                                                      |
+| Command     | [osapi client node schedule update](../../../../usage/cli/client/node/schedule/update.md)                                                                                                                                                                                                           |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                                         |
+| Output type | Result                                                                                                                                                                                                                                                                                              |
+
+### Input (6)
+
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                           | DESCRIPTION                                                      |
+| ------------ | ------ | -------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                              | The schedule, such as backup                                     |
+| object       | string | no       | min length 1, max length 255                                          | The object of the command; the schedule's own when empty         |
+| schedule     | string | no       | pattern ^\[A-Za-z0-9\*.,:/~+]\[A-Za-z0-9\*.,:/~+ -]&#123;0,254&#125;$ | A new calendar; the schedule's own when empty                    |
+| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                     | The user the command runs as; the schedule's own when empty      |
+| content_type | string | no       | one of raw template                                                   | The content type, raw or template; the object's own when empty   |
+| vars         | object | no       |                                                                       | The vars of a template, as key=value; a value has no line breaks |
+
+### Output (2)
+
+| FIELD   | TYPE    | DESCRIPTION              |
+| ------- | ------- | ------------------------ |
+| name    | string  | The schedule             |
 | changed | boolean | Whether the host changed |
 
 ### Examples (4)
 
-| EXAMPLE                                     | INPUT                                                                         | OUTPUT                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------- |
-| A new object                                | name=osapitest, object=osapitest-v2.cron                                      | name=osapitest, changed=true |
-| A new cron expression, with the same object | name=osapitest, schedule=30 2 \* \* \*                                        | name=osapitest, changed=true |
-| A new object, cron expression and user      | name=osapitest, object=osapitest-v2.cron, schedule=30 2 \* \* \*, user=nobody | name=osapitest, changed=true |
-| A daily script with a new object            | name=osapitest, object=osapitest-v2.sh                                        | name=osapitest, changed=true |
+| EXAMPLE                              | INPUT                                   | OUTPUT                        |
+| ------------------------------------ | --------------------------------------- | ----------------------------- |
+| A new object                         | name=osapitest, object=osapitest-v2.cmd | name=osapitest, changed=true  |
+| A new calendar, with the same object | name=osapitest, schedule=Mon..Fri 08:00 | name=osapitest, changed=true  |
+| A new user                           | name=osapitest, user=nobody             | name=osapitest, changed=true  |
+| A schedule that has the content      | name=osapitest, object=osapitest.cmd    | name=osapitest, changed=false |
 
 ## Method delete
 
-|             |                                                                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | delete                                                                                                                                        |
-| Verb        | write                                                                                                                                         |
-| Description | Remove a cron entry that osapi deployed                                                                                                       |
-| Detail      | Removes the entry's file and its record. An entry that osapi did not deploy does not change, and a cron file that osapi did not deploy stays. |
-| HTTP        | DELETE                                                                                                                                        |
-| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                                                                      |
-| Permission  | schedule:write                                                                                                                                |
-| Command     | [osapi client node schedule delete](../../../../usage/cli/client/node/schedule/delete.md)                                                     |
-| Input type  | DeleteInput                                                                                                                                   |
-| Output type | Result                                                                                                                                        |
+|             |                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name        | delete                                                                                                                                                                                                                                                 |
+| Verb        | write                                                                                                                                                                                                                                                  |
+| Description | Remove a schedule that osapi deployed                                                                                                                                                                                                                  |
+| Detail      | Stops and disables the timer and removes its unit, then stops the service, which can run the command now, and removes its unit, and reloads systemd. A schedule that osapi did not deploy does not change, and a unit that osapi did not deploy stays. |
+| HTTP        | DELETE                                                                                                                                                                                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/schedule/&#123;name&#125;                                                                                                                                                                                               |
+| Permission  | schedule:write                                                                                                                                                                                                                                         |
+| Command     | [osapi client node schedule delete](../../../../usage/cli/client/node/schedule/delete.md)                                                                                                                                                              |
+| Input type  | DeleteInput                                                                                                                                                                                                                                            |
+| Output type | Result                                                                                                                                                                                                                                                 |
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION               |
-| ----- | ------ | -------- | ---------------------------------------- | ------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The entry, such as backup |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                  |
+| ----- | ------ | -------- | ---------------------------------------- | ---------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The schedule, such as backup |
 
 ### Output (2)
 
 | FIELD   | TYPE    | DESCRIPTION              |
 | ------- | ------- | ------------------------ |
-| name    | string  | The entry                |
+| name    | string  | The schedule             |
 | changed | boolean | Whether the host changed |
 
 ### Examples (2)
 
-| EXAMPLE                            | INPUT          | OUTPUT                        |
-| ---------------------------------- | -------------- | ----------------------------- |
-| Remove an entry                    | name=osapitest | name=osapitest, changed=true  |
-| An entry that osapi did not deploy | name=osapitest | name=osapitest, changed=false |
+| EXAMPLE                              | INPUT          | OUTPUT                        |
+| ------------------------------------ | -------------- | ----------------------------- |
+| Remove a schedule                    | name=osapitest | name=osapitest, changed=true  |
+| A schedule that osapi did not deploy | name=osapitest | name=osapitest, changed=false |

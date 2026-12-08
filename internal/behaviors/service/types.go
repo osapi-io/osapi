@@ -68,12 +68,13 @@ type DisableInput Target
 
 // Entry is a service of the host.
 type Entry struct {
-	Name        string `json:"name"        doc:"The service, without .service or .socket"`
-	Kind        string `json:"kind"        doc:"The type of the unit: service, or socket for a unit that systemd starts when a client connects"`
-	State       string `json:"state"       doc:"What systemd says it does now, such as running, exited or dead"`
-	Enabled     bool   `json:"enabled"     doc:"Whether it starts at boot: the state of its unit file"`
-	Description string `json:"description" doc:"The Description= of its unit"`
-	Managed     bool   `json:"managed"     doc:"Whether osapi deployed it, so its writes and actions act on it"`
+	Name        string `json:"name"               doc:"The service, without .service or .socket"`
+	Kind        string `json:"kind"               doc:"The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar"`
+	State       string `json:"state"              doc:"What systemd says it does now, such as running, exited or dead"`
+	Enabled     bool   `json:"enabled"            doc:"Whether it starts at boot: the state of its unit file"`
+	Description string `json:"description"        doc:"The Description= of its unit"`
+	Managed     bool   `json:"managed"            doc:"Whether service deployed it, so its writes and actions act on it"`
+	Behavior    string `json:"behavior,omitempty" doc:"The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule"`
 }
 
 // Result is a service after a write or an action.

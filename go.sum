@@ -691,8 +691,8 @@ github.com/onsi/gomega v1.17.0/go.mod h1:HnhC7FXeEQY45zxNK3PPoIUhzk/80Xly9PcubAl
 github.com/onsi/gomega v1.19.0/go.mod h1:LY+I3pBVzYsTBU1AnDwOSxaYi9WoWiqgwooUqq9yPro=
 github.com/onsi/gomega v1.42.1 h1:iN1rCUX+44NZ1Dc97MPoeFYbFR0vh8zxoxMFwKdyZ6I=
 github.com/onsi/gomega v1.42.1/go.mod h1:REff/hsDsodHoKlWsP2mAPhu1+5/6hVYNf9rIEBpeSg=
-github.com/osapi-io/gohai v1.24.0 h1:YmVweI3bSYF3SFj9OUQwwHe/BbmllsLDcmC1xDiSwnY=
-github.com/osapi-io/gohai v1.24.0/go.mod h1:qNFtzyqg/f/nntDH7ejQtNqgVkQvq9FSSW5EgAw1+Is=
+github.com/osapi-io/gohai v1.25.0 h1:efLLFi1D4XsyX/dze+pdOxsh2xP8dFmVUNEpGQECLic=
+github.com/osapi-io/gohai v1.25.0/go.mod h1:qNFtzyqg/f/nntDH7ejQtNqgVkQvq9FSSW5EgAw1+Is=
 github.com/osapi-io/nats-client v1.8.0 h1:NFmuToTkFNn2KxsZWu2v15FJbcd9CHdN4y8nu+l4Cb4=
 github.com/osapi-io/nats-client v1.8.0/go.mod h1:urcVexs2aV3fZjx8djkiPqe59pw/a32k8xcJuvJjmXI=
 github.com/osapi-io/nats-server v1.3.1 h1:keM5vaA+QU/6xMjPQvCTwuV+HkmOMMZ5bsQmwy/ssk8=
@@ -753,8 +753,6 @@ github.com/raeperd/recvcheck v0.3.1 h1:p7nZMxiCWkdUtY2i3o+pv1h4fJCR5gpvqAXr9326h
 github.com/raeperd/recvcheck v0.3.1/go.mod h1:CbE7iRocQ4uc71JwpW/CPSh4BShnkre4A9Gb508RypU=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
-github.com/robfig/cron/v3 v3.0.1 h1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=
-github.com/robfig/cron/v3 v3.0.1/go.mod h1:eQICP3HwyT7UooqI/z+Ov+PtYAWygg1TEWWzGIFLtro=
 github.com/rogpeppe/fastuuid v1.2.0/go.mod h1:jVj6XXZzXRy/MSR5jhDC/2q6DgLz+nrA6LYCDYWNEvQ=
 github.com/rogpeppe/go-internal v1.3.0/go.mod h1:M8bDsm7K2OlrFYOpmOWEs/qY81heoFRclV5y23lUDJ4=
 github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=

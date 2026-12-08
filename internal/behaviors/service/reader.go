@@ -133,8 +133,10 @@ func (r *reader) state(
 func split(
 	name string,
 ) (string, string) {
-	if base, ok := strings.CutSuffix(name, ".socket"); ok {
-		return base, "socket"
+	for _, kind := range []string{"socket", "timer"} {
+		if base, ok := strings.CutSuffix(name, "."+kind); ok {
+			return base, kind
+		}
 	}
 
 	return strings.TrimSuffix(name, ".service"), "service"

@@ -41,7 +41,7 @@ const worst: HostOutcome[] = [
 /**
  * hostOutcomes is one outcome for each host of a result's entries, the
  * worst of the host's entries, as the CLI's summary counts hosts: a result
- * with several entries for one host, such as a cron list, counts it once.
+ * with several entries for one host, such as a schedule list, counts it once.
  */
 export function hostOutcomes(
   results: {

@@ -10,15 +10,18 @@ import type { ScheduleUpdateRequestVars } from './scheduleUpdateRequestVars';
 export interface ScheduleUpdateRequest {
   content_type?: ContentType;
   /**
-     * The object to deploy; the entry's own when empty
+     * The object of the command; the schedule's own when empty
      * @minLength 1
      * @maxLength 255
      */
   object?: string;
-  /** A new cron expression; the entry's own when empty */
+  /**
+     * A new calendar; the schedule's own when empty
+     * @pattern ^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$
+     */
   schedule?: string;
   /**
-     * The user the entry runs as; the entry's own when empty
+     * The user the command runs as; the schedule's own when empty
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */
   user?: string;

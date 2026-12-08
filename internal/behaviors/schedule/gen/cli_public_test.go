@@ -24,16 +24,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		want commandtest.Request
 	}{
 		{
-			name: "when the example \"An entry that osapi deployed\" is run",
-			args: []string{"node", "schedule", "list", "--target", "server1"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/schedule",
-				Body:   "",
-			},
-		},
-		{
-			name: "when the example \"A daily script that osapi deployed\" is run",
+			name: "when the example \"A schedule that osapi deployed\" is run",
 			args: []string{"node", "schedule", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
@@ -51,7 +42,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"An entry that osapi deployed\" is run",
+			name: "when the example \"A schedule that osapi deployed\" is run",
 			args: []string{"node", "schedule", "get", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "GET",
@@ -60,97 +51,88 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"An entry with a cron expression\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cron", "--schedule", "0 2 * * *", "--user", "root"},
+			name: "when the example \"A schedule\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "*-*-* 02:00:00"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cron\",\"schedule\":\"0 2 * * *\",\"user\":\"root\"}",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cmd\",\"schedule\":\"*-*-* 02:00:00\"}",
 			},
 		},
 		{
-			name: "when the example \"An entry with a cron expression and a user\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cron", "--schedule", "0 2 * * *", "--user", "nobody"},
+			name: "when the example \"A schedule with a user\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "*-*-* 02:00:00", "--user", "nobody"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cron\",\"schedule\":\"0 2 * * *\",\"user\":\"nobody\"}",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cmd\",\"schedule\":\"*-*-* 02:00:00\",\"user\":\"nobody\"}",
 			},
 		},
 		{
-			name: "when the example \"A script that runs daily\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.sh", "--interval", "daily"},
+			name: "when the example \"A command with % and $, which systemd runs as they are\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.date", "--schedule", "*-*-* 02:00:00"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.sh\",\"interval\":\"daily\"}",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.date\",\"schedule\":\"*-*-* 02:00:00\"}",
 			},
 		},
 		{
 			name: "when the example \"A template, rendered with its vars\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.tmpl", "--schedule", "0 2 * * *", "--content-type", "template", "--vars", "target=/srv"},
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.tmpl", "--schedule", "*-*-* 02:00:00", "--content-type", "template", "--vars", "target=/srv"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.tmpl\",\"schedule\":\"0 2 * * *\",\"content_type\":\"template\",\"vars\":{\"target\":\"/srv\"}}",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.tmpl\",\"schedule\":\"*-*-* 02:00:00\",\"content_type\":\"template\",\"vars\":{\"target\":\"/srv\"}}",
 			},
 		},
 		{
-			name: "when the example \"An entry that has the content\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cron", "--schedule", "0 2 * * *", "--user", "root"},
+			name: "when the example \"A schedule that has the content\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "*-*-* 02:00:00"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cron\",\"schedule\":\"0 2 * * *\",\"user\":\"root\"}",
-			},
-		},
-		{
-			name: "when the example \"An entry of the name in a different directory\" is run",
-			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.sh", "--interval", "daily"},
-			want: commandtest.Request{
-				Method: "POST",
-				Path:   "/api/node/server1/schedule",
-				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.sh\",\"interval\":\"daily\"}",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cmd\",\"schedule\":\"*-*-* 02:00:00\"}",
 			},
 		},
 		{
 			name: "when the example \"A new object\" is run",
-			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--object", "osapitest-v2.cron"},
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--object", "osapitest-v2.cmd"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   "{\"object\":\"osapitest-v2.cron\"}",
+				Body:   "{\"object\":\"osapitest-v2.cmd\"}",
 			},
 		},
 		{
-			name: "when the example \"A new cron expression, with the same object\" is run",
-			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--schedule", "30 2 * * *"},
+			name: "when the example \"A new calendar, with the same object\" is run",
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--schedule", "Mon..Fri 08:00"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   "{\"schedule\":\"30 2 * * *\"}",
+				Body:   "{\"schedule\":\"Mon..Fri 08:00\"}",
 			},
 		},
 		{
-			name: "when the example \"A new object, cron expression and user\" is run",
-			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--object", "osapitest-v2.cron", "--schedule", "30 2 * * *", "--user", "nobody"},
+			name: "when the example \"A new user\" is run",
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--user", "nobody"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   "{\"object\":\"osapitest-v2.cron\",\"schedule\":\"30 2 * * *\",\"user\":\"nobody\"}",
+				Body:   "{\"user\":\"nobody\"}",
 			},
 		},
 		{
-			name: "when the example \"A daily script with a new object\" is run",
-			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--object", "osapitest-v2.sh"},
+			name: "when the example \"A schedule that has the content\" is run",
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/schedule/osapitest",
-				Body:   "{\"object\":\"osapitest-v2.sh\"}",
+				Body:   "{\"object\":\"osapitest.cmd\"}",
 			},
 		},
 		{
-			name: "when the example \"Remove an entry\" is run",
+			name: "when the example \"Remove a schedule\" is run",
 			args: []string{"node", "schedule", "delete", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "DELETE",
@@ -159,7 +141,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"An entry that osapi did not deploy\" is run",
+			name: "when the example \"A schedule that osapi did not deploy\" is run",
 			args: []string{"node", "schedule", "delete", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "DELETE",

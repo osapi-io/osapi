@@ -500,7 +500,7 @@ auditor and observer get their lists. An action's permission is
 controller role get --name automation shows what a role gets.
 
 Use: For a write that is a trust decision or reaches root, which automation must
-not make, such as an account or a cron entry. behavior validate requires it on
+not make, such as an account or a schedule. behavior validate requires it on
 each write and action of a behavior with a declared call or a privileged step,
 of its own or of a behavior that it uses.
 
@@ -1928,15 +1928,6 @@ InterfaceType is the type of a network interface that osapi manages. Values:
 ethernet, dummy.
 
 Use: A field that takes one of these values: types.InterfaceType with
-validate:"enum". A closed set that pkg/sdk/types does not have is a named type
-with Values and Valid in the package's types.go; validate refuses oneof.
-
-### `types.Interval`
-
-Interval is how often a scheduled job runs, in place of a cron schedule. Values:
-hourly, daily, weekly, monthly.
-
-Use: A field that takes one of these values: types.Interval with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 

@@ -465,7 +465,7 @@ var Spec = guide.Spec{
 				"admin role grants. With no mark, admin gets each permission; operator each read and each execute permission, and automation each read and each write permission, that is not admin only; read each read that is not admin only; auditor and observer get their lists. An action's permission is " +
 				"<name>:execute. Each method with the same verb must agree. osapi controller role get " +
 				"--name automation shows what a role gets.",
-			When: "For a write that is a trust decision or reaches root, which automation must not make, such as an account or a cron entry. behavior validate requires it on each write and action of a behavior with a declared call or a privileged step, of its own or of a behavior that it uses.",
+			When: "For a write that is a trust decision or reaches root, which automation must not make, such as an account or a schedule. behavior validate requires it on each write and action of a behavior with a declared call or a privileged step, of its own or of a behavior that it uses.",
 		},
 		{
 			Kind: KindRefine,

@@ -44,7 +44,8 @@ import (
 const prefix = "osapi-"
 
 // unitName is the unit of the service name, as systemctl names it:
-// osapi-app.service for app, and osapi-app.socket for app.socket.
+// osapi-app.service for app, osapi-app.socket for app.socket, and
+// osapi-app.timer for app.timer.
 func unitName(
 	name string,
 ) string {
@@ -61,16 +62,45 @@ func unitPath(
 }
 
 // key is the name of a unit of the host that osapi deployed, as the writes
-// take it: app for osapi-app.service, and app.socket for osapi-app.socket.
+// take it: app for osapi-app.service, app.socket for osapi-app.socket, and
+// app.timer for osapi-app.timer.
 func key(
 	name string,
 	kind string,
 ) string {
-	if kind == "socket" {
-		return name + ".socket"
+	if kind == "socket" || kind == "timer" {
+		return name + "." + kind
 	}
 
 	return name
+}
+
+// Name is the name of this behavior, the behavior of a unit whose record
+// has no MetaBehavior.
+const Name = "service"
+
+// MetaBehavior is the key of a unit's record that names the behavior that
+// deployed the unit, such as schedule. A record with no key is service's.
+const MetaBehavior = "behavior"
+
+// behaviorOf is the behavior that deployed the unit of rec.
+func behaviorOf(
+	rec managedfile.Record,
+) string {
+	if b := rec.Metadata[MetaBehavior]; b != "" {
+		return b
+	}
+
+	return Name
+}
+
+// errNotManaged is a unit that a different behavior deployed through
+// service, such as the timer of a schedule.
+func errNotManaged(
+	name string,
+	owner string,
+) error {
+	return fmt.Errorf("service %q is a unit of %s: %w", name, owner, behavior.ErrNotManaged)
 }
 
 // linux reads through gohai, gets each unit file from the object store with
@@ -81,6 +111,39 @@ type linux struct {
 	files   managedfile.Provider
 	exec    host.Exec
 	fs      avfs.VFS
+	// owner is the behavior that deploys and acts through this provider,
+	// and meta is the metadata that its deploys record. A provider of
+	// newLinux is service's, with no meta.
+	owner string
+	meta  map[string]string
+}
+
+// For is p for the behavior owner, which deploys units through service,
+// such as schedule: each unit that it deploys records owner and meta, and
+// it writes and acts on the units of owner only. A provider that reads only,
+// as in a container, is p.
+func For(
+	p Provider,
+	owner string,
+	meta map[string]string,
+) Provider {
+	d, ok := p.(*linux)
+	if !ok {
+		return p
+	}
+	c := *d
+	c.owner, c.meta = owner, meta
+
+	return &c
+}
+
+// self is the behavior of d: owner, or service.
+func (d *linux) self() string {
+	if d.owner != "" {
+		return d.owner
+	}
+
+	return Name
 }
 
 // newLinux is the writer, and on an agent in a container, where osapi does
@@ -101,7 +164,7 @@ func newLinux(
 	return &linux{
 		reader:  &reader{src: h.Sources()},
 		objects: host.Require[object.Provider](h, object.Behavior),
-		files:   managedfile.Through(files, h, "service"),
+		files:   managedfile.Through(files, h, Name),
 		exec:    h.Exec,
 		fs:      h.FS,
 	}, nil
@@ -119,12 +182,13 @@ func (d *linux) Services(
 		if !ok {
 			continue
 		}
-		owned, oerr := d.owned(ctx, unitPath(key(name, s.Kind)))
+		rec, deployed, oerr := d.record(ctx, unitPath(key(name, s.Kind)))
 		if oerr != nil {
 			return nil, oerr
 		}
-		if owned {
-			list[i].Name, list[i].Managed = name, true
+		if deployed {
+			list[i].Name, list[i].Behavior = name, behaviorOf(rec)
+			list[i].Managed = list[i].Behavior == d.self()
 		}
 	}
 
@@ -141,18 +205,19 @@ func (d *linux) Service(
 ) (Entry, error) {
 	base, kind := split(name)
 	bare := key(strings.TrimPrefix(base, prefix), kind)
-	owned, err := d.owned(ctx, unitPath(bare))
+	rec, deployed, err := d.record(ctx, unitPath(bare))
 	if err != nil {
 		return Entry{}, err
 	}
-	if !owned {
+	if !deployed {
 		return d.reader.Service(ctx, name)
 	}
 	s, err := d.reader.Service(ctx, prefix+bare)
 	if err != nil {
 		return Entry{}, err
 	}
-	s.Name, s.Managed = strings.TrimPrefix(base, prefix), true
+	s.Name, s.Behavior = strings.TrimPrefix(base, prefix), behaviorOf(rec)
+	s.Managed = s.Behavior == d.self()
 
 	return s, nil
 }
@@ -167,7 +232,7 @@ func (d *linux) Deploy(
 	create bool,
 ) (bool, error) {
 	path := unitPath(u.Name)
-	owned, err := d.owned(ctx, path)
+	owned, err := d.owned(ctx, u.Name, path)
 	if err != nil {
 		return false, err
 	}
@@ -178,6 +243,12 @@ func (d *linux) Deploy(
 		return false, fmt.Errorf("%s is on the host and osapi did not deploy it", path)
 	}
 	in := managedfile.UpdateInput{Path: path, Content: u.Content, Mode: "0644"}
+	if d.owner != "" {
+		in.Metadata = map[string]string{MetaBehavior: d.owner}
+		for k, v := range d.meta {
+			in.Metadata[k] = v
+		}
+	}
 	// Content in the input reads no object, so a host with no object store,
 	// such as one that osapi install sets up, deploys it.
 	if u.Content == "" {
@@ -190,7 +261,10 @@ func (d *linux) Deploy(
 			return false, err
 		}
 		in.Content, in.ObjectSHA256, in.Object = obj.Content, obj.SHA256, u.Object
-		in.Metadata = map[string]string{"object": u.Object}
+		if in.Metadata == nil {
+			in.Metadata = map[string]string{}
+		}
+		in.Metadata["object"] = u.Object
 	}
 	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files, in)
 	if err != nil || !result.Changed {
@@ -221,6 +295,9 @@ func (d *linux) Remove(
 	rec, owned, err := d.record(ctx, path)
 	if err != nil || !owned {
 		return false, err
+	}
+	if b := behaviorOf(rec); b != d.self() {
+		return false, errNotManaged(name, b)
 	}
 	if _, err := d.fs.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		// A record of a unit file that is not on the host, such as the
@@ -277,7 +354,7 @@ func (d *linux) Act(
 	action string,
 	name string,
 ) (bool, error) {
-	if owned, err := d.owned(ctx, unitPath(name)); err != nil || !owned {
+	if owned, err := d.owned(ctx, name, unitPath(name)); err != nil || !owned {
 		if err == nil {
 			err = fmt.Errorf("service %q: %w", name, behavior.ErrNotFound)
 		}
@@ -315,11 +392,20 @@ func done(
 // record of it, and has not dropped it. A unit file with the prefix that
 // osapi did not write, such as the agent's own osapi-agent.service, is not
 // osapi's to change.
+//
+// A unit that a different behavior deployed, such as the timer of a
+// schedule for service, is refused with ErrNotManaged.
 func (d *linux) owned(
 	ctx context.Context,
+	name string,
 	path string,
 ) (bool, error) {
-	_, owned, err := d.record(ctx, path)
+	rec, owned, err := d.record(ctx, path)
+	if err == nil && owned {
+		if b := behaviorOf(rec); b != d.self() {
+			return false, errNotManaged(name, b)
+		}
+	}
 
 	return owned, err
 }

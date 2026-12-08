@@ -12,27 +12,21 @@ type ScheduleEntry struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
-	// Its interval, for a script in /etc/cron.daily and the like.
-	Interval string `json:"interval,omitempty"`
-
-	// The entry.
+	// The schedule.
 	Name string `json:"name,omitempty"`
 
-	// The object it was deployed from.
+	// The object of its command.
 	Object string `json:"object,omitempty"`
 
-	// Its cron expression, for an entry in /etc/cron.d.
+	// Its calendar, as systemd OnCalendar= takes it.
 	Schedule string `json:"schedule,omitempty"`
-
-	// Where its file is: cron.d, or the interval.
-	Source string `json:"source,omitempty"`
 
 	// What happened on the host: ok, the operation ran and succeeded; failed, it
 	// ran and did not succeed; skipped, the host's OS family does not support it;
 	// timeout, the host did not answer, so nobody knows whether it ran.
 	Status types.RowStatus `json:"status"`
 
-	// The user it runs as.
+	// The user its command runs as.
 	User string `json:"user,omitempty"`
 }
 
@@ -47,7 +41,7 @@ type ScheduleResult struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
-	// The entry.
+	// The schedule.
 	Name string `json:"name,omitempty"`
 
 	// What happened on the host: ok, the operation ran and succeeded; failed, it

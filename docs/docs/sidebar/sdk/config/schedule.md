@@ -6,18 +6,18 @@ title: Schedule
 
 # Schedule
 
-`c.Schedule` calls the API's Schedule group. The cron entries that osapi
-deploys.
+`c.Schedule` calls the API's Schedule group. The commands that osapi runs at the
+times of a calendar.
 
 ## Methods
 
-| Method                                    | Returns                                 | Permission       | Description                                    |
-| ----------------------------------------- | --------------------------------------- | ---------------- | ---------------------------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the cron entries that osapi deployed.     |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a cron entry.                           |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | Get one cron entry that osapi deployed.        |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a cron entry that osapi deployed again. |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Remove a cron entry that osapi deployed.       |
+| Method                                    | Returns                                 | Permission       | Description                                  |
+| ----------------------------------------- | --------------------------------------- | ---------------- | -------------------------------------------- |
+| [`List(ctx, hostname)`](#list)            | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the schedules that osapi deployed.      |
+| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule.                           |
+| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | Get one schedule that osapi deployed.        |
+| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule that osapi deployed again. |
+| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Remove a schedule that osapi deployed.       |
 
 ### List
 
@@ -28,18 +28,18 @@ func (s *ScheduleService) List(
 ) (*Response[Collection[ScheduleEntry]], error)
 ```
 
-List the cron entries that osapi deployed.
+List the schedules that osapi deployed.
 
-Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and
-monthly that osapi deployed, with its object, its cron expression or interval,
-and its user. A cron file that osapi did not deploy is not listed.
+Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a
+schedule deployed, with its object, its calendar and its user. A unit that osapi
+did not deploy, or that the service behavior deployed, is not listed.
 
 It sends `GET /api/node/{hostname}/schedule`, and needs the permission
 `schedule:read`.
 
 The examples of the method's definition:
 
-An entry that osapi deployed, `go run schedule.go list`:
+A schedule that osapi deployed, `go run schedule.go list`:
 
 ```go
 resp, err := c.Schedule.List(ctx, target)
@@ -55,17 +55,20 @@ func (s *ScheduleService) Create(
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
-Deploy a cron entry.
+Deploy a schedule.
 
-Gets the object from the object store. For a cron expression, the object is the
-command, and the entry is /etc/cron.d/backup for backup, mode 0644: one line of
-the cron expression, the user (root when none is given) and the command. For a
-daily interval, the object is the script, written as /etc/cron.daily/backup,
-mode 0755, which runs as root, so a user is refused. An object of content type
-template, or content_type template, is rendered with the agent's facts and the
-vars. A file that has the content does not change. An entry of the name in a
-different directory does not change: move it with delete and create. A file at
-the path that osapi did not deploy is refused. An entry runs as its user, root
+Gets the object from the object store: one command line. Checks the calendar
+with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service
+for backup, a oneshot unit that runs the command as the user (root when none is
+given), and osapi-backup.timer, which starts it at the times of the calendar,
+and at the next boot for a time that the host missed. Then it enables and starts
+the timer. The first word of the command is an absolute path, and systemd runs
+the command with no shell: a command that needs one starts with /bin/sh -c. Each
+% and $ is written twice, so systemd runs the characters. A ; word, a \ and a
+quote with no end are refused. An object of content type template, or
+content_type template, is rendered with the agent's facts and the vars. A unit
+that has the content does not change. A unit that osapi did not deploy, or that
+the service behavior deployed, is refused. A schedule runs as its user, root
 included, so only admin can deploy one.
 
 It sends `POST /api/node/{hostname}/schedule`, and needs the permission
@@ -73,35 +76,35 @@ It sends `POST /api/node/{hostname}/schedule`, and needs the permission
 
 The examples of the method's definition:
 
-An entry with a cron expression, `go run schedule.go create`:
+A schedule, `go run schedule.go create`:
 
 ```go
 resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Name:     "osapitest",
-	Object:   "osapitest.cron",
-	Schedule: "0 2 * * *",
-	User:     "root",
+	Object:   "osapitest.cmd",
+	Schedule: "*-*-* 02:00:00",
 })
 ```
 
-An entry with a cron expression and a user, `go run schedule.go create-2`:
+A schedule with a user, `go run schedule.go create-2`:
 
 ```go
 resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Name:     "osapitest",
-	Object:   "osapitest.cron",
-	Schedule: "0 2 * * *",
+	Object:   "osapitest.cmd",
+	Schedule: "*-*-* 02:00:00",
 	User:     "nobody",
 })
 ```
 
-A script that runs daily, `go run schedule.go create-3`:
+A command with % and $, which systemd runs as they are,
+`go run schedule.go create-3`:
 
 ```go
 resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
-	Interval: types.Interval("daily"),
 	Name:     "osapitest",
-	Object:   "osapitest.sh",
+	Object:   "osapitest.date",
+	Schedule: "*-*-* 02:00:00",
 })
 ```
 
@@ -112,7 +115,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	ContentType: types.ContentType("template"),
 	Name:        "osapitest",
 	Object:      "osapitest.tmpl",
-	Schedule:    "0 2 * * *",
+	Schedule:    "*-*-* 02:00:00",
 	Vars:        map[string]string{"target": "/srv"},
 })
 ```
@@ -127,17 +130,17 @@ func (s *ScheduleService) Get(
 ) (*Response[Collection[ScheduleEntry]], error)
 ```
 
-Get one cron entry that osapi deployed.
+Get one schedule that osapi deployed.
 
-Reads the entry from /etc/cron.d, then from each interval directory. An entry
-that osapi did not deploy is not found.
+Reads the record of the timer unit of the schedule. A schedule that osapi did
+not deploy is not found.
 
 It sends `GET /api/node/{hostname}/schedule/{name}`, and needs the permission
 `schedule:read`.
 
 The examples of the method's definition:
 
-An entry that osapi deployed, `go run schedule.go get`:
+A schedule that osapi deployed, `go run schedule.go get`:
 
 ```go
 resp, err := c.Schedule.Get(ctx, target, "osapitest")
@@ -153,14 +156,12 @@ func (s *ScheduleService) Update(
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
-Deploy a cron entry that osapi deployed again.
+Deploy a schedule that osapi deployed again.
 
-Writes a new object, or the entry's own, at the entry's path, with the fields
-that the request gives and the entry's own for the rest. A new cron expression
-or user writes the entry's line again, so cron runs what a read gives. A file
-that has the content does not change. An entry that osapi did not deploy is not
-found. The entry stays in its directory: an interval does not change with
-update.
+Writes the units of the schedule again, with the fields that the request gives
+and the schedule's own for the rest, and restarts the timer when a unit changed,
+so the timer uses the new calendar. A unit that has the content does not change.
+A schedule that osapi did not deploy is not found.
 
 It sends `PUT /api/node/{hostname}/schedule/{name}`, and needs the permission
 `schedule:write`.
@@ -172,36 +173,34 @@ A new object, `go run schedule.go update`:
 ```go
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:   "osapitest",
-	Object: "osapitest-v2.cron",
+	Object: "osapitest-v2.cmd",
 })
 ```
 
-A new cron expression, with the same object, `go run schedule.go update-2`:
+A new calendar, with the same object, `go run schedule.go update-2`:
 
 ```go
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:     "osapitest",
-	Schedule: "30 2 * * *",
+	Schedule: "Mon..Fri 08:00",
 })
 ```
 
-A new object, cron expression and user, `go run schedule.go update-3`:
+A new user, `go run schedule.go update-3`:
 
 ```go
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
-	Name:     "osapitest",
-	Object:   "osapitest-v2.cron",
-	Schedule: "30 2 * * *",
-	User:     "nobody",
+	Name: "osapitest",
+	User: "nobody",
 })
 ```
 
-A daily script with a new object, `go run schedule.go update-4`:
+A schedule that has the content, `go run schedule.go update-4`:
 
 ```go
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:   "osapitest",
-	Object: "osapitest-v2.sh",
+	Object: "osapitest.cmd",
 })
 ```
 
@@ -215,17 +214,19 @@ func (s *ScheduleService) Delete(
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
-Remove a cron entry that osapi deployed.
+Remove a schedule that osapi deployed.
 
-Removes the entry's file and its record. An entry that osapi did not deploy does
-not change, and a cron file that osapi did not deploy stays.
+Stops and disables the timer and removes its unit, then stops the service, which
+can run the command now, and removes its unit, and reloads systemd. A schedule
+that osapi did not deploy does not change, and a unit that osapi did not deploy
+stays.
 
 It sends `DELETE /api/node/{hostname}/schedule/{name}`, and needs the permission
 `schedule:write`.
 
 The examples of the method's definition:
 
-Remove an entry, `go run schedule.go delete`:
+Remove a schedule, `go run schedule.go delete`:
 
 ```go
 resp, err := c.Schedule.Delete(ctx, target, "osapitest")
@@ -242,12 +243,6 @@ template renders it with Go text/template and the agent's facts.
 
 A `string`, one of `raw`, `template`.
 
-### Interval
-
-Interval is how often a scheduled job runs, in place of a cron schedule.
-
-A `string`, one of `hourly`, `daily`, `weekly`, `monthly`.
-
 ### RowStatus
 
 What happened on the host: ok, the operation ran and succeeded; failed, it ran
@@ -261,11 +256,10 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | Field         | Type                | Description                                                                                                                                   |
 | ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
-| `Interval`    | `Interval`          | Interval is how often a scheduled job runs, in place of a cron schedule.                                                                      |
-| `Name`        | `string`            | The entry, and its file name, such as backup.                                                                                                 |
-| `Object`      | `string`            | The object that holds the entry, from osapi client file upload.                                                                               |
-| `Schedule`    | `string`            | A cron expression, such as */5 * * * *; give it or interval.                                                                                  |
-| `User`        | `string`            | The user a cron expression's entry runs as; root when empty. A script of an interval runs as root.                                            |
+| `Name`        | `string`            | The schedule, and the name of its units, such as backup for osapi-backup.timer.                                                               |
+| `Object`      | `string`            | The object that holds the command, from osapi client file upload.                                                                             |
+| `Schedule`    | `string`            | A calendar of systemd OnCalendar=, such as _-_-* 02:00:00, Mon..Fri 08:00 or daily.                                                           |
+| `User`        | `string`            | The user the command runs as; root when empty.                                                                                                |
 | `Vars`        | `map[string]string` | The vars of a template, as key=value; a value has no line breaks.                                                                             |
 
 ### ScheduleEntry
@@ -274,13 +268,11 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Interval` | `string`    | Its interval, for a script in /etc/cron.daily and the like.                                                                                                                                                              |
-| `Name`     | `string`    | The entry.                                                                                                                                                                                                               |
-| `Object`   | `string`    | The object it was deployed from.                                                                                                                                                                                         |
-| `Schedule` | `string`    | Its cron expression, for an entry in /etc/cron.d.                                                                                                                                                                        |
-| `Source`   | `string`    | Where its file is: cron.d, or the interval.                                                                                                                                                                              |
+| `Name`     | `string`    | The schedule.                                                                                                                                                                                                            |
+| `Object`   | `string`    | The object of its command.                                                                                                                                                                                               |
+| `Schedule` | `string`    | Its calendar, as systemd OnCalendar= takes it.                                                                                                                                                                           |
 | `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
-| `User`     | `string`    | The user it runs as.                                                                                                                                                                                                     |
+| `User`     | `string`    | The user its command runs as.                                                                                                                                                                                            |
 
 ### ScheduleResult
 
@@ -289,18 +281,18 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 | `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                |
 | `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Name`     | `string`    | The entry.                                                                                                                                                                                                               |
+| `Name`     | `string`    | The schedule.                                                                                                                                                                                                            |
 | `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
 
 ### ScheduleUpdateInput
 
 | Field         | Type                | Description                                                                                                                                   |
 | ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`        | `string`            | The name of the path. The entry, such as backup.                                                                                              |
+| `Name`        | `string`            | The name of the path. The schedule, such as backup.                                                                                           |
 | `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
-| `Object`      | `string`            | The object to deploy; the entry's own when empty.                                                                                             |
-| `Schedule`    | `string`            | A new cron expression; the entry's own when empty.                                                                                            |
-| `User`        | `string`            | The user the entry runs as; the entry's own when empty.                                                                                       |
+| `Object`      | `string`            | The object of the command; the schedule's own when empty.                                                                                     |
+| `Schedule`    | `string`            | A new calendar; the schedule's own when empty.                                                                                                |
+| `User`        | `string`            | The user the command runs as; the schedule's own when empty.                                                                                  |
 | `Vars`        | `map[string]string` | The vars of a template, as key=value; a value has no line breaks.                                                                             |
 
 ## Example

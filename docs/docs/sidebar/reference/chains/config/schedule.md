@@ -11,172 +11,199 @@ The behaviors that schedule calls, and each call that its examples make.
 
 ## Chain
 
-|          |                                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Behavior | [schedule](../../behaviors/config/schedule/schedule.md)                                                                 |
-| Chain    | schedule → (object, managedfile)                                                                                        |
-| Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md) |
-| Used by  | none                                                                                                                    |
+|          |                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Behavior | [schedule](../../behaviors/config/schedule/schedule.md)                                                                                                                         |
+| Chain    | schedule → (object, managedfile, service → (object, managedfile))                                                                                                               |
+| Calls    | [object](../../behaviors/internal/object/object.md), [managedfile](../../behaviors/internal/managedfile/managedfile.md), [service](../../behaviors/services/service/service.md) |
+| Used by  | none                                                                                                                                                                            |
 
-## An entry that osapi deployed (list)
+## A schedule that osapi deployed (list)
 
-| CALL                  | SENDS                      | GETS                                                                             |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| schedule list         |                            | \[&#123;"name":"osapitest","object":"osapitest.cron","schedule":"0 2 \* \* \*"…  |
-| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-
-## A daily script that osapi deployed (list)
-
-| CALL                  | SENDS                          | GETS                                                                             |
-| --------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
-| schedule list         |                                | \[&#123;"name":"osapitest","object":"osapitest.sh","interval":"daily","sour…     |
-| └─ managedfile status | path=/etc/cron.daily/osapitest | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
+| CALL                  | SENDS                                          | GETS                                                                             |
+| --------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule list         |                                                | \[&#123;"name":"osapitest","object":"osapitest.cmd","schedule":"\*-\*-\* 02:00…  |
+| └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
 ## A host where osapi deployed none (list)
 
-| CALL                  | SENDS                      | GETS                                                                        |
-| --------------------- | -------------------------- | --------------------------------------------------------------------------- |
-| schedule list         |                            | \[]                                                                         |
-| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
+| CALL                  | SENDS                                          | GETS                                                                        |
+| --------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
+| schedule list         |                                                | \[]                                                                         |
+| └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 
-## An entry that osapi deployed (get)
+## A schedule that osapi deployed (get)
 
-| CALL                  | SENDS                      | GETS                                                                             |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| schedule get          | name=osapitest             | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" source=cron…        |
-| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| CALL                  | SENDS                                          | GETS                                                                             |
+| --------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule get          | name=osapitest                                 | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00" user=ro…        |
+| └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## An entry with a cron expression (create)
+## A schedule (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                        |
-| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=true name=osapitest                                                 |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi… |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit… |
-| └─ managedfile status | path=/etc/cron.weekly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi… |
-| └─ managedfile status | path=/etc/cron.monthly/osapitest                                          | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
-| └─ object get         | name=osapitest.cron                                                       | content=/usr/local/bin/backup content_type=raw name=osapitest.cron s…       |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=true path=/etc/cron.d/osapitest                                     |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00"                  | changed=true name=osapitest                                                      |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## An entry with a cron expression and a user (create)
+## A schedule with a user (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                        |
-| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=nobody  | changed=true name=osapitest                                                 |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi… |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit… |
-| └─ managedfile status | path=/etc/cron.weekly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi… |
-| └─ managedfile status | path=/etc/cron.monthly/osapitest                                          | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
-| └─ object get         | name=osapitest.cron                                                       | content=/usr/local/bin/backup content_type=raw name=osapitest.cron s…       |
-| └─ managedfile update | content="0 2 \* \* \* nobody /usr/local/bin/backup\n" content_type=raw m… | changed=true path=/etc/cron.d/osapitest                                     |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00" user=no…         | changed=true name=osapitest                                                      |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## A script that runs daily (create)
+## A command with % and $, which systemd runs as they are (create)
 
-| CALL                  | SENDS                                                                             | GETS                                                                         |
-| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| schedule create       | interval=daily name=osapitest object=osapitest.sh                                 | changed=true name=osapitest                                                  |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                        | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…  |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…  |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…  |
-| └─ managedfile status | path=/etc/cron.weekly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi…  |
-| └─ managedfile status | path=/etc/cron.monthly/osapitest                                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap…  |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…  |
-| └─ object get         | name=osapitest.sh                                                                 | content=&lt;2 lines&gt; content_type=raw name=osapitest.sh sha256=b0f49e4f6… |
-| └─ managedfile update | content=&lt;2 lines&gt; content_type=raw metadata=&#123;"interval":"daily","obje… | changed=true path=/etc/cron.daily/osapitest                                  |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create         | name=osapitest object=osapitest.date schedule="\*-\*-\* 02:00:00"                 | changed=true name=osapitest                                                      |
+| └─ object get           | name=osapitest.date                                                               | content="/bin/sh -c 'date +%F &gt; $HOME/day'\n" content_type=raw name=o…        |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
 ## A template, rendered with its vars (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                                       |
-| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| schedule create       | content_type=template name=osapitest object=osapitest.tmpl schedule="…    | changed=true name=osapitest                                                                |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…                |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…                |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit…                |
-| └─ managedfile status | path=/etc/cron.weekly/osapitest                                           | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi…                |
-| └─ managedfile status | path=/etc/cron.monthly/osapitest                                          | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap…                |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…                |
-| └─ object get         | name=osapitest.tmpl                                                       | content="/usr/local/bin/backup &#123;&#123; .Vars.target &#125;&#125;\n" content_type=raw… |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup /srv\n" content_type=te… | changed=true path=/etc/cron.d/osapitest                                                    |
+| CALL                    | SENDS                                                                             | GETS                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| schedule create         | content_type=template name=osapitest object=osapitest.tmpl schedule="…            | changed=true name=osapitest                                                                |
+| └─ object get           | name=osapitest.tmpl                                                               | content="/usr/local/bin/backup &#123;&#123; .Vars.target &#125;&#125;\n" content_type=raw… |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…                |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                              |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                          |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…                |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                                |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                                         |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…           |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                                         |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…           |
 
-## An entry that has the content (create)
+## A schedule that has the content (create)
 
-| CALL                  | SENDS                                                                     | GETS                                                                             |
-| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule create       | name=osapitest object=osapitest.cron schedule="0 2 \* \* \*" user=root    | changed=false name=osapitest                                                     |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ object get         | name=osapitest.cron                                                       | content=/usr/local/bin/backup content_type=raw name=osapitest.cron s…            |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw met… | changed=false path=/etc/cron.d/osapitest                                         |
-
-## An entry of the name in a different directory (create)
-
-| CALL                  | SENDS                                             | GETS                                                                             |
-| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule create       | interval=daily name=osapitest object=osapitest.sh | changed=false name=osapitest                                                     |
-| └─ managedfile status | path=/etc/cron.d/osapitest                        | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00"                  | changed=false name=osapitest                                                     |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=false name=osapitest                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.service                   |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.timer                     |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
 ## A new object (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                             |
-| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule update       | name=osapitest object=osapitest-v2.cron                                   | changed=true name=osapitest                                                      |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ object get         | name=osapitest-v2.cron                                                    | content="/usr/local/bin/backup --full\n" content_type=raw name=osapit…           |
-| └─ managedfile update | content="0 2 \* \* \* root /usr/local/bin/backup --full\n" content_type=… | changed=true path=/etc/cron.d/osapitest                                          |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update         | name=osapitest object=osapitest-v2.cmd                                            | changed=true name=osapitest                                                      |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ object get           | name=osapitest-v2.cmd                                                             | content="/usr/local/bin/backup --full\n" content_type=raw name=osapit…           |
+| └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service restart      | name=osapitest.timer                                                              | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## A new cron expression, with the same object (update)
+## A new calendar, with the same object (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                             |
-| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule update       | name=osapitest schedule="30 2 \* \* \*"                                   | changed=true name=osapitest                                                      |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ object get         | name=osapitest.cron                                                       | content=/usr/local/bin/backup content_type=raw name=osapitest.cron s…            |
-| └─ managedfile update | content="30 2 \* \* \* root /usr/local/bin/backup\n" content_type=raw me… | changed=true path=/etc/cron.d/osapitest                                          |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update         | name=osapitest schedule="Mon..Fri 08:00"                                          | changed=true name=osapitest                                                      |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service restart      | name=osapitest.timer                                                              | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## A new object, cron expression and user (update)
+## A new user (update)
 
-| CALL                  | SENDS                                                                     | GETS                                                                             |
-| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule update       | name=osapitest object=osapitest-v2.cron schedule="30 2 \* \* \*" user=no… | changed=true name=osapitest                                                      |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ object get         | name=osapitest-v2.cron                                                    | content="/usr/local/bin/backup --full\n" content_type=raw name=osapit…           |
-| └─ managedfile update | content="30 2 \* \* \* nobody /usr/local/bin/backup --full\n" content_ty… | changed=true path=/etc/cron.d/osapitest                                          |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update         | name=osapitest user=nobody                                                        | changed=true name=osapitest                                                      |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service restart      | name=osapitest.timer                                                              | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
-## A daily script with a new object (update)
+## A schedule that has the content (update)
 
-| CALL                  | SENDS                                                                             | GETS                                                                             |
-| --------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| schedule update       | name=osapitest object=osapitest-v2.sh                                             | changed=true name=osapitest                                                      |
-| └─ managedfile status | path=/etc/cron.d/osapitest                                                        | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"…      |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest                                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi…      |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
-| └─ managedfile status | path=/etc/cron.daily/osapitest                                                    | deployed=true record=&#123;"metadata":&#123;"interval":"daily","object":"osapit… |
-| └─ object get         | name=osapitest-v2.sh                                                              | content=&lt;3 lines&gt; content_type=raw name=osapitest-v2.sh sha256=176e1c…     |
-| └─ managedfile update | content=&lt;3 lines&gt; content_type=raw metadata=&#123;"interval":"daily","obje… | changed=true path=/etc/cron.daily/osapitest                                      |
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule update         | name=osapitest object=osapitest.cmd                                               | changed=false name=osapitest                                                     |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=false name=osapitest                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.service                   |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.timer                     |
 
-## Remove an entry (delete)
+## Remove a schedule (delete)
 
-| CALL                  | SENDS                      | GETS                                                                             |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| schedule delete       | name=osapitest             | changed=true name=osapitest                                                      |
-| └─ managedfile status | path=/etc/cron.d/osapitest | deployed=true record=&#123;"metadata":&#123;"object":"osapitest.cron","schedule… |
-| └─ managedfile delete | path=/etc/cron.d/osapitest | changed=true path=/etc/cron.d/osapitest                                          |
+| CALL                    | SENDS                                            | GETS                                                                             |
+| ----------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| schedule delete         | name=osapitest                                   | changed=true name=osapitest                                                      |
+| └─ service delete       | name=osapitest.timer                             | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer   | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile delete | path=/etc/systemd/system/osapi-osapitest.timer   | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service delete       | name=osapitest                                   | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| · └─ managedfile delete | path=/etc/systemd/system/osapi-osapitest.service | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
 
-## An entry that osapi did not deploy (delete)
+## A schedule that osapi did not deploy (delete)
 
-| CALL                  | SENDS                            | GETS                                                                        |
-| --------------------- | -------------------------------- | --------------------------------------------------------------------------- |
-| schedule delete       | name=osapitest                   | changed=false name=osapitest                                                |
-| └─ managedfile status | path=/etc/cron.d/osapitest       | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.d/osapitest"… |
-| └─ managedfile status | path=/etc/cron.hourly/osapitest  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.hourly/osapi… |
-| └─ managedfile status | path=/etc/cron.daily/osapitest   | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.daily/osapit… |
-| └─ managedfile status | path=/etc/cron.weekly/osapitest  | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.weekly/osapi… |
-| └─ managedfile status | path=/etc/cron.monthly/osapitest | deployed=false record=&#123;"metadata":null,"path":"/etc/cron.monthly/osap… |
+| CALL                    | SENDS                                            | GETS                                                                        |
+| ----------------------- | ------------------------------------------------ | --------------------------------------------------------------------------- |
+| schedule delete         | name=osapitest                                   | changed=false name=osapitest                                                |
+| └─ service delete       | name=osapitest.timer                             | changed=false name=osapitest.timer                                          |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer   | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
+| └─ service delete       | name=osapitest                                   | changed=false name=osapitest                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |

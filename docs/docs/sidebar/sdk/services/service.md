@@ -67,10 +67,12 @@ writes it as the unit file of the service, such as
 ends in @, such as app@, is a template unit, osapi-app@.service, which systemd
 starts only as an instance. A name that ends in .socket, such as app.socket, is
 a socket unit, osapi-app.socket, which systemd listens on and starts its service
-from when a client connects. A unit file at that path that osapi did not write,
-such as the agent's own osapi-agent.service, is refused. A unit file that
-already has the content does not change. The service does not start: start and
-enable are their own actions.
+from when a client connects. A name that ends in .timer, such as app.timer, is a
+timer unit, osapi-app.timer, which starts its service at the times of its
+calendar. A unit file at that path that osapi did not write, such as the agent's
+own osapi-agent.service, is refused. A unit file that already has the content
+does not change. The service does not start: start and enable are their own
+actions.
 
 It sends `POST /api/node/{hostname}/service`, and needs the permission
 `service:write`.
@@ -101,6 +103,15 @@ Deploy a socket unit from content, `go run service.go create-3`:
 resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 	Content: "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n",
 	Name:    "app.socket",
+})
+```
+
+Deploy a timer unit from content, `go run service.go create-4`:
+
+```go
+resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+	Content: "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n[Install]\nWantedBy=timers.target\n",
+	Name:    "app.timer",
 })
 ```
 
@@ -389,12 +400,13 @@ A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
 
 | Field         | Type        | Description                                                                                                                                                                                                              |
 | ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Behavior`    | `string`    | The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule.                                                                                                              |
 | `Description` | `string`    | The Description= of its unit.                                                                                                                                                                                            |
 | `Enabled`     | `bool`      | Whether it starts at boot: the state of its unit file.                                                                                                                                                                   |
 | `Error`       | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
 | `Hostname`    | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Kind`        | `string`    | The type of the unit: service, or socket for a unit that systemd starts when a client connects.                                                                                                                          |
-| `Managed`     | `bool`      | Whether osapi deployed it, so its writes and actions act on it.                                                                                                                                                          |
+| `Kind`        | `string`    | The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar.                                                     |
+| `Managed`     | `bool`      | Whether service deployed it, so its writes and actions act on it.                                                                                                                                                        |
 | `Name`        | `string`    | The service, without .service or .socket.                                                                                                                                                                                |
 | `State`       | `string`    | What systemd says it does now, such as running, exited or dead.                                                                                                                                                          |
 | `Status`      | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |

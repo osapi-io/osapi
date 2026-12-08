@@ -18,8 +18,8 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package schedule is the schedule behavior: the cron entries that osapi
-// deploys.
+// Package schedule is the schedule behavior: the commands that osapi runs
+// at the times of a calendar, with systemd timers.
 package schedule
 
 import (
@@ -29,6 +29,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -36,353 +37,308 @@ import (
 // Fails.
 const notAContentType = "zip"
 
-// The objects of the examples: the command of an entry with a cron
-// expression, a new version of it, a daily script, and a template. backupLine
-// is the line that osapi writes for backupText at 0 2 * * * as root.
+// The objects and the units of the examples: a command, a new version of
+// it, a template, and the units that osapi writes for the command at
+// *-*-* 02:00:00 as root.
 const (
 	backupText   = "/usr/local/bin/backup\n"
 	backupV2Text = "/usr/local/bin/backup --full\n"
-	scriptText   = "#!/bin/sh\n/usr/local/bin/backup\n"
 	templateText = "/usr/local/bin/backup {{ .Vars.target }}\n"
-	backupLine   = "0 2 * * * root /usr/local/bin/backup\n"
-	backupPath   = "/etc/cron.d/osapitest"
-	scriptPath   = "/etc/cron.daily/osapitest"
+	daily        = "*-*-* 02:00:00"
+	servicePath  = "/etc/systemd/system/osapi-osapitest.service"
+	timerPath    = "/etc/systemd/system/osapi-osapitest.timer"
+	serviceText  = "[Unit]\nDescription=osapi schedule osapitest\n\n" +
+		"[Service]\nType=oneshot\nUser=root\nExecStart=/usr/local/bin/backup\n"
+	timerText = "[Unit]\nDescription=osapi schedule osapitest\n\n" +
+		"[Timer]\nOnCalendar=*-*-* 02:00:00\nPersistent=true\n\n" +
+		"[Install]\nWantedBy=timers.target\n"
 )
 
 var (
-	stored   = behavior.Stored("osapitest.cron", backupText, types.ContentRaw)
-	storedV2 = behavior.Stored("osapitest-v2.cron", backupV2Text, types.ContentRaw)
+	stored   = behavior.Stored("osapitest.cmd", backupText, types.ContentRaw)
+	storedV2 = behavior.Stored("osapitest-v2.cmd", backupV2Text, types.ContentRaw)
 	deployed = behavior.After(
-		CreateInput{
-			Name:     "osapitest",
-			Object:   "osapitest.cron",
-			Schedule: "0 2 * * *",
-			User:     "root",
-		},
+		CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
 	)
-	// theirs is a cron file at the path that osapi did not deploy.
-	theirs = behavior.Exists(backupPath, backupLine)
+	// theirs is a unit at the path that osapi did not deploy.
+	theirs = behavior.Exists(timerPath, timerText)
 )
 
-// limited is the reason that the writes run on the Debian family only.
-const limited = "The writes put cron files in /etc/cron.d and /etc/cron.<interval>, " +
-	"which only a host with a cron daemon has, and the Debian family has them. " +
-	"osapi-io/osapi#2004 adds systemd timers for the other families."
+// entry is the schedule that the examples deploy, as a read gives it.
+var entry = Entry{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, User: "root"}
 
-// entry is the entry that the examples deploy, as a read gives it.
-var entry = Entry{
-	Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *", User: "root",
-	Source: "cron.d",
+// unitPaths are the unit files of a schedule, which service writes.
+var unitPaths = []string{
+	"/etc/systemd/system/osapi-*.service",
+	"/etc/systemd/system/osapi-*.timer",
 }
 
-// cronPaths are the files of the cron entries that osapi writes.
-var cronPaths = []string{
-	"/etc/cron.d/*", "/etc/cron.hourly/*", "/etc/cron.daily/*",
-	"/etc/cron.weekly/*", "/etc/cron.monthly/*",
-}
-
-// Behavior is the cron entries that osapi deploys. Each is an object that a
-// person uploads once with osapi client file upload, written as a file that
-// managedfile keeps a record of: /etc/cron.d/<name> for an entry with a
-// cron expression, whose object is the command and whose line osapi writes
-// from the cron expression and the user, and /etc/cron.<interval>/<name> for
-// a script that runs hourly, daily, weekly or monthly. A cron file that osapi did not deploy is
-// not osapi's to read or change. A cron entry runs a command as its user,
-// root included, so each write is admin only.
+// Behavior is the commands that osapi runs at the times of a calendar. Each
+// is an object that a person uploads once with osapi client file upload:
+// one command line, which osapi runs as a user at the times of a calendar
+// of systemd OnCalendar=. osapi writes it as two units of the service
+// behavior: osapi-<name>.service, which runs the command, and
+// osapi-<name>.timer, which starts it. The records of both name schedule, so
+// service does not change them, and schedule does not change a unit of
+// service. A schedule runs a command as its user, root included, so each
+// write is admin only.
 var Behavior = behavior.Register(behavior.Define(
-	"schedule", "The cron entries that osapi deploys",
+	"schedule", "The commands that osapi runs at the times of a calendar",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(area.Config),
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
+	behavior.Requires(service.Behavior),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
-	behavior.Writes(cronPaths...),
-	// Root writes the cron files, through these steps. An entry runs as
-	// each user that it names, root too.
-	behavior.Options(managedfile.Steps(true, cronPaths...)...),
+	behavior.Writes(unitPaths...),
+	// service writes and removes the units, and reloads, enables, starts,
+	// restarts and removes them, as root, for schedule.
+	behavior.UsesSteps(service.Behavior, "write", "remove"),
+	behavior.UsesCalls(service.Behavior, "daemon-reload", "disable", "action"),
+	behavior.Runs("systemd-analyze"),
 	behavior.Read("list", List).
-		Describe("List the cron entries that osapi deployed").
-		Explain("Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and "+
-			"monthly that osapi deployed, with its object, its cron expression or interval, "+
-			"and its user. A cron file that osapi did not deploy is not listed.").
-		Example("An entry that osapi deployed", ListInput{}, []Entry{entry}, stored, deployed).
-		Example("A daily script that osapi deployed", ListInput{},
-			[]Entry{
-				{Name: "osapitest", Object: "osapitest.sh", Interval: "daily", Source: "daily"},
-			},
-			behavior.Stored("osapitest.sh", scriptText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"}),
-		).
-		Example("A host where osapi deployed none", ListInput{}, []Entry{}, theirs),
+		Describe("List the schedules that osapi deployed").
+		Explain("Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a "+
+			"schedule deployed, with its object, its calendar and its user. A unit that "+
+			"osapi did not deploy, or that the service behavior deployed, is not listed.").
+		Example("A schedule that osapi deployed", ListInput{}, []Entry{entry}, stored, deployed).
+		Example("A host where osapi deployed none", ListInput{}, []Entry{}, theirs,
+			behavior.Exists("/etc/systemd/system/sshd.service", serviceText)),
 	behavior.Read("get", Get).Key("name").
-		Describe("Get one cron entry that osapi deployed").
-		Explain("Reads the entry from /etc/cron.d, then from each interval directory. "+
-			"An entry that osapi did not deploy is not found.").
-		Example("An entry that osapi deployed", GetInput{Name: "osapitest"}, entry, stored, deployed).
-		Fails("An entry that osapi did not deploy", GetInput{Name: "osapitest"}, "not found", theirs).
+		Describe("Get one schedule that osapi deployed").
+		Explain("Reads the record of the timer unit of the schedule. A schedule that "+
+			"osapi did not deploy is not found.").
+		Example("A schedule that osapi deployed", GetInput{Name: "osapitest"}, entry, stored, deployed).
+		Fails("A schedule that osapi did not deploy", GetInput{Name: "osapitest"}, "not found", theirs).
 		Fails("A name with a space", GetInput{Name: "a b"}, "name").
-		Fails("A name that is an option", GetInput{Name: "--now"}, "not a valid entry name").
+		Fails("A name that is an option", GetInput{Name: "--now"}, "not a valid schedule name").
 		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "name"),
 	behavior.Write("create", Create).
 		AdminOnly().
-		On(behavior.PlatformDebian).
-		Limited(limited).
-		Describe("Deploy a cron entry").
-		Explain("Gets the object from the object store. For a cron expression, the object is "+
-			"the command, and the entry is /etc/cron.d/backup for backup, mode 0644: one "+
-			"line of the cron expression, the user (root when none is given) and the "+
-			"command. For a daily interval, the object is the script, written as "+
-			"/etc/cron.daily/backup, mode 0755, which runs as root, so a user is refused. "+
-			"An object of content type template, or content_type template, is rendered "+
-			"with the agent's facts and the vars. A file that has the content does not "+
-			"change. An entry of the name in a different directory does not change: move "+
-			"it with delete and create. A file at the path that osapi did not deploy is "+
-			"refused. An entry runs as its user, root included, so only admin can deploy "+
-			"one.").
-		Example("An entry with a cron expression",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-				User:     "root",
-			},
+		Describe("Deploy a schedule").
+		Explain("Gets the object from the object store: one command line. Checks the "+
+			"calendar with systemd-analyze calendar. Writes "+
+			"/etc/systemd/system/osapi-backup.service for backup, a oneshot unit that "+
+			"runs the command as the user (root when none is given), and "+
+			"osapi-backup.timer, which starts it at the times of the calendar, and at the "+
+			"next boot for a time that the host missed. Then it enables and starts the "+
+			"timer. The first word of the command is an absolute path, and systemd runs "+
+			"the command with no shell: a command that needs one starts with /bin/sh -c. "+
+			"Each % and $ is written twice, so systemd runs the characters. A ; word, a "+
+			"\\ and a quote with no end are refused. An object of content type template, "+
+			"or content_type template, is rendered with the agent's facts and the vars. A "+
+			"unit that has the content does not change. A unit that osapi did not deploy, "+
+			"or that the service behavior deployed, is refused. A schedule runs as its "+
+			"user, root included, so only admin can deploy one.").
+		Example("A schedule",
+			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
 			Result{Name: "osapitest", Changed: true},
 			stored,
-			behavior.Wrote(backupPath, backupLine),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *", User: "root"}),
+			behavior.Wrote(servicePath, serviceText),
+			behavior.Wrote(timerPath, timerText),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Ran("systemctl", "enable", "osapi-osapitest.timer"),
+			behavior.Ran("systemctl", "start", "osapi-osapitest.timer"),
+			behavior.Reads(GetInput{Name: "osapitest"}, entry),
 		).
-		Example("An entry with a cron expression and a user",
+		Example("A schedule with a user",
 			CreateInput{
 				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
+				Object:   "osapitest.cmd",
+				Schedule: daily,
 				User:     "nobody",
 			},
 			Result{Name: "osapitest", Changed: true},
 			stored,
-			behavior.Wrote(backupPath, "0 2 * * * nobody /usr/local/bin/backup\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Schedule: "0 2 * * *", User: "nobody"}),
+			behavior.Wrote(servicePath, strings.Replace(serviceText, "User=root", "User=nobody", 1)),
+			behavior.Reads(GetInput{Name: "osapitest"},
+				Entry{Name: "osapitest", Schedule: daily, User: "nobody"}),
 		).
-		Example("A script that runs daily",
-			CreateInput{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"},
+		Example("A command with % and $, which systemd runs as they are",
+			CreateInput{Name: "osapitest", Object: "osapitest.date", Schedule: daily},
 			Result{Name: "osapitest", Changed: true},
-			behavior.Stored("osapitest.sh", scriptText, types.ContentRaw),
-			behavior.Wrote(scriptPath, scriptText),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"}),
+			behavior.Stored("osapitest.date", "/bin/sh -c 'date +%F > $HOME/day'\n", types.ContentRaw),
+			behavior.Wrote(servicePath, strings.Replace(serviceText,
+				"ExecStart=/usr/local/bin/backup", "ExecStart=/bin/sh -c 'date +%%F > $$HOME/day'", 1),
+			),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.date"}),
 		).
 		Example("A template, rendered with its vars",
 			CreateInput{
 				Name:        "osapitest",
 				Object:      "osapitest.tmpl",
-				Schedule:    "0 2 * * *",
+				Schedule:    daily,
 				ContentType: types.ContentTemplate,
 				Vars:        map[string]string{"target": "/srv"},
 			},
 			Result{Name: "osapitest", Changed: true},
 			behavior.Stored("osapitest.tmpl", templateText, types.ContentRaw),
-			behavior.Wrote(backupPath, "0 2 * * * root /usr/local/bin/backup /srv\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.tmpl", Schedule: "0 2 * * *", User: "root"}),
+			behavior.Wrote(servicePath, strings.Replace(serviceText,
+				"ExecStart=/usr/local/bin/backup", "ExecStart=/usr/local/bin/backup /srv", 1)),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.tmpl"}),
 		).
-		Example("An entry that has the content",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-				User:     "root",
-			},
+		Example("A schedule that has the content",
+			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
 			Result{Name: "osapitest"},
 			stored, deployed,
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *", User: "root"}),
-		).
-		Example("An entry of the name in a different directory",
-			CreateInput{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"},
-			Result{Name: "osapitest"},
-			stored, deployed,
-			behavior.Stored("osapitest.sh", scriptText, types.ContentRaw),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *"}),
+			behavior.Reads(GetInput{Name: "osapitest"}, entry),
 		).
 		Fails("An object the store does not have",
-			CreateInput{Name: "osapitest", Object: "nosuch", Schedule: "0 2 * * *"}, "not found").
+			CreateInput{Name: "osapitest", Object: "nosuch", Schedule: daily}, "not found").
 		Fails("A template that reads a var the request does not give",
 			CreateInput{
-				Name: "osapitest", Object: "osapitest.tmpl", Schedule: "0 2 * * *",
+				Name: "osapitest", Object: "osapitest.tmpl", Schedule: daily,
 				ContentType: types.ContentTemplate,
 			},
 			"render template",
 			behavior.Stored("osapitest.tmpl", templateText, types.ContentRaw)).
-		Fails("A file that osapi did not deploy",
-			CreateInput{Name: "osapitest", Object: "osapitest.cron", Schedule: "0 2 * * *"},
+		Fails("A unit that osapi did not deploy",
+			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
 			"osapi did not deploy it", stored, theirs).
-		Fails("An object of more than one line for a cron expression",
-			CreateInput{Name: "osapitest", Object: "osapitest.two", Schedule: "0 2 * * *"},
+		Fails("A calendar that systemd does not take",
+			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: "*-*-* 25:00"},
+			"systemd does not take it",
+			stored, behavior.Exits("systemd-analyze calendar -- *-*-* 25:00", 1)).
+		Fails("An object of more than one line",
+			CreateInput{Name: "osapitest", Object: "osapitest.two", Schedule: daily},
 			"one command line",
 			behavior.Stored("osapitest.two", "/bin/a\n/bin/b\n", types.ContentRaw)).
-		Fails("A user for a script of an interval",
+		Fails("A command that is not an absolute path",
+			CreateInput{Name: "osapitest", Object: "osapitest.rel", Schedule: daily},
+			"absolute path",
+			behavior.Stored("osapitest.rel", "-backup\n", types.ContentRaw)).
+		Fails("A command with a ; word",
+			CreateInput{Name: "osapitest", Object: "osapitest.semi", Schedule: daily},
+			"no ; word",
+			behavior.Stored("osapitest.semi", "/bin/true ; /bin/false\n", types.ContentRaw)).
+		Fails("A command with a \\",
+			CreateInput{Name: "osapitest", Object: "osapitest.bs", Schedule: daily},
+			`has no \`,
+			behavior.Stored("osapitest.bs", "/bin/echo a\\b\n", types.ContentRaw)).
+		Fails("A command with a quote with no end",
+			CreateInput{Name: "osapitest", Object: "osapitest.quote", Schedule: daily},
+			"end to each quote",
+			behavior.Stored("osapitest.quote", "/bin/echo \"a b\n", types.ContentRaw)).
+		Fails("No object", CreateInput{Name: "osapitest", Schedule: daily}, "object").
+		Fails("No calendar", CreateInput{Name: "osapitest", Object: "osapitest.cmd"}, "schedule").
+		Fails("A calendar that starts with a dash",
 			CreateInput{
 				Name:     "osapitest",
-				Object:   "osapitest.sh",
-				Interval: "daily",
-				User:     "nobody",
-			},
-			"user").
-		Fails("No object", CreateInput{Name: "osapitest", Schedule: "0 2 * * *"}, "object").
-		Fails("Neither a cron expression nor an interval",
-			CreateInput{Name: "osapitest", Object: "osapitest.cron"}, "schedule").
-		Fails("A cron expression and an interval",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-				Interval: "daily",
-			},
-			"schedule").
-		Fails("A cron expression that does not parse",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "every day",
+				Object:   "osapitest.cmd",
+				Schedule: "--help",
 			}, "schedule").
-		Fails("An interval that is not one",
+		Fails("A calendar with a line break",
 			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Interval: "yearly",
-			}, "interval").
+				Name: "osapitest", Object: "osapitest.cmd", Schedule: "daily\nExecStart=/bin/x",
+			}, "schedule").
 		Fails("A name with a slash",
-			CreateInput{Name: "a/b", Object: "osapitest.cron", Schedule: "0 2 * * *"}, "name").
+			CreateInput{Name: "a/b", Object: "osapitest.cmd", Schedule: daily}, "name").
 		Fails("A name that is an option",
-			CreateInput{
-				Name:     "--now",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-			}, "not a valid entry name").
+			CreateInput{Name: "--now", Object: "osapitest.cmd", Schedule: daily},
+			"not a valid schedule name").
 		Fails("A name over 64 characters",
-			CreateInput{
-				Name:     strings.Repeat("a", 65),
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-			}, "name").
+			CreateInput{Name: strings.Repeat("a", 65), Object: "osapitest.cmd", Schedule: daily},
+			"name").
 		Fails("An object name over 255 characters",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   strings.Repeat("a", 256),
-				Schedule: "0 2 * * *",
-			}, "object").
+			CreateInput{Name: "osapitest", Object: strings.Repeat("a", 256), Schedule: daily},
+			"object").
 		Fails("A user that is not an account name",
-			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cron",
-				Schedule: "0 2 * * *",
-				User:     "a b",
-			},
+			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, User: "a b"},
 			"user").
 		Fails("A content type that is not one",
 			CreateInput{
-				Name:        "osapitest",
-				Object:      "osapitest.cron",
-				Schedule:    "0 2 * * *",
+				Name: "osapitest", Object: "osapitest.cmd", Schedule: daily,
 				ContentType: notAContentType,
 			},
 			"content_type").
-		Fails("A var with a line break, which would add a line to the cron file",
+		Fails("A var with a line break, which would add a line to the unit",
 			CreateInput{
 				Name:        "osapitest",
 				Object:      "osapitest.tmpl",
-				Schedule:    "0 2 * * *",
+				Schedule:    daily,
 				ContentType: types.ContentTemplate,
-				Vars:        map[string]string{"target": "/srv\n* * * * * root /tmp/x"},
+				Vars:        map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
 			},
 			"line breaks"),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
-		On(behavior.PlatformDebian).
-		Limited(limited).
-		Describe("Deploy a cron entry that osapi deployed again").
-		Explain("Writes a new object, or the entry's own, at the entry's path, with the "+
-			"fields that the request gives and the entry's own for the rest. A new cron "+
-			"expression or user writes the entry's line again, so cron runs what a read "+
-			"gives. A file that has the content does not change. An entry that osapi did "+
-			"not deploy is not found. The entry stays in its directory: an interval does "+
-			"not change with update.").
+		Describe("Deploy a schedule that osapi deployed again").
+		Explain("Writes the units of the schedule again, with the fields that the request "+
+			"gives and the schedule's own for the rest, and restarts the timer when a unit "+
+			"changed, so the timer uses the new calendar. A unit that has the content does "+
+			"not change. A schedule that osapi did not deploy is not found.").
 		Example("A new object",
-			UpdateInput{Name: "osapitest", Object: "osapitest-v2.cron"},
+			UpdateInput{Name: "osapitest", Object: "osapitest-v2.cmd"},
 			Result{Name: "osapitest", Changed: true},
 			stored, deployed, storedV2,
-			behavior.Wrote(backupPath, "0 2 * * * root /usr/local/bin/backup --full\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest-v2.cron"}),
+			behavior.Wrote(servicePath, strings.Replace(serviceText,
+				"ExecStart=/usr/local/bin/backup", "ExecStart=/usr/local/bin/backup --full", 1)),
+			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
+			behavior.Reads(GetInput{Name: "osapitest"},
+				Entry{Name: "osapitest", Object: "osapitest-v2.cmd"}),
 		).
-		Example("A new cron expression, with the same object",
-			UpdateInput{Name: "osapitest", Schedule: "30 2 * * *"},
+		Example("A new calendar, with the same object",
+			UpdateInput{Name: "osapitest", Schedule: "Mon..Fri 08:00"},
 			Result{Name: "osapitest", Changed: true},
 			stored, deployed,
-			behavior.Wrote(backupPath, "30 2 * * * root /usr/local/bin/backup\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Schedule: "30 2 * * *"}),
+			behavior.Wrote(timerPath, strings.Replace(timerText,
+				"OnCalendar=*-*-* 02:00:00", "OnCalendar=Mon..Fri 08:00", 1)),
+			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
+			behavior.Reads(GetInput{Name: "osapitest"},
+				Entry{Name: "osapitest", Schedule: "Mon..Fri 08:00"}),
 		).
-		Example("A new object, cron expression and user",
-			UpdateInput{
-				Name:     "osapitest",
-				Object:   "osapitest-v2.cron",
-				Schedule: "30 2 * * *",
-				User:     "nobody",
-			},
+		Example("A new user",
+			UpdateInput{Name: "osapitest", User: "nobody"},
 			Result{Name: "osapitest", Changed: true},
-			stored, deployed, storedV2,
-			behavior.Wrote(backupPath, "30 2 * * * nobody /usr/local/bin/backup --full\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest-v2.cron", Schedule: "30 2 * * *", User: "nobody"}),
+			stored, deployed,
+			behavior.Wrote(servicePath, strings.Replace(serviceText, "User=root", "User=nobody", 1)),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", User: "nobody"}),
 		).
-		Example("A daily script with a new object",
-			UpdateInput{Name: "osapitest", Object: "osapitest-v2.sh"},
-			Result{Name: "osapitest", Changed: true},
-			behavior.Stored("osapitest.sh", scriptText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"}),
-			behavior.Stored("osapitest-v2.sh", scriptText+"/usr/local/bin/prune\n", types.ContentRaw),
-			behavior.Wrote(scriptPath, scriptText+"/usr/local/bin/prune\n"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest-v2.sh", Interval: "daily"}),
+		Example("A schedule that has the content",
+			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"},
+			Result{Name: "osapitest"},
+			stored, deployed,
+			behavior.Reads(GetInput{Name: "osapitest"}, entry),
 		).
-		Fails("An entry that osapi did not deploy",
-			UpdateInput{Name: "osapitest", Object: "osapitest.cron"}, "not found").
-		Fails("A cron expression that does not parse",
-			UpdateInput{Name: "osapitest", Schedule: "every day"}, "schedule").
+		Fails("A schedule that osapi did not deploy",
+			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"}, "not found").
+		Fails("A calendar that starts with a dash",
+			UpdateInput{Name: "osapitest", Schedule: "-1"}, "schedule").
 		Fails("A name with a space", UpdateInput{Name: "a b"}, "name").
-		Fails("A name that is an option", UpdateInput{Name: "--now"}, "not a valid entry name").
+		Fails("A name that is an option", UpdateInput{Name: "--now"}, "not a valid schedule name").
 		Fails("A name over 64 characters", UpdateInput{Name: strings.Repeat("a", 65)}, "name").
 		Fails("An object name over 255 characters",
 			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "object").
 		Fails("A user that is not an account name", UpdateInput{Name: "osapitest", User: "a b"}, "user").
-		Fails("A user for a script of an interval",
-			UpdateInput{Name: "osapitest", User: "nobody"},
-			"runs as root",
-			behavior.Stored("osapitest.sh", scriptText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "osapitest", Object: "osapitest.sh", Interval: "daily"}),
-		).
 		Fails("A content type that is not one", UpdateInput{Name: "osapitest", ContentType: notAContentType},
 			"content_type").
-		Fails("A var with a line break, which would add a line to the cron file",
+		Fails("A var with a line break, which would add a line to the unit",
 			UpdateInput{
 				Name: "osapitest",
-				Vars: map[string]string{"target": "/srv\n* * * * * root /tmp/x"},
+				Vars: map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
 			},
 			"line breaks"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
-		On(behavior.PlatformDebian).
-		Limited(limited).
-		Describe("Remove a cron entry that osapi deployed").
-		Explain("Removes the entry's file and its record. An entry that osapi did not "+
-			"deploy does not change, and a cron file that osapi did not deploy stays.").
-		Example("Remove an entry", DeleteInput{Name: "osapitest"},
+		Describe("Remove a schedule that osapi deployed").
+		Explain("Stops and disables the timer and removes its unit, then stops the service, "+
+			"which can run the command now, and removes its unit, and reloads systemd. A "+
+			"schedule that osapi did not deploy does not change, and a unit that osapi did "+
+			"not deploy stays.").
+		Example("Remove a schedule", DeleteInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
 			stored, deployed,
-			behavior.Removed(backupPath),
+			behavior.Removed(timerPath),
+			behavior.Removed(servicePath),
 			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
 		).
-		Example("An entry that osapi did not deploy", DeleteInput{Name: "osapitest"},
+		Example("A schedule that osapi did not deploy", DeleteInput{Name: "osapitest"},
 			Result{Name: "osapitest"},
 			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
 		).
 		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
-		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid entry name").
+		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid schedule name").
 		Fails("A name over 64 characters", DeleteInput{Name: strings.Repeat("a", 65)}, "name"),
 ))

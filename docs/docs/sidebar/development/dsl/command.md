@@ -810,15 +810,6 @@ Use: A field that takes one of these values: types.InterfaceType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
-### `types.Interval`
-
-Interval is how often a scheduled job runs, in place of a cron schedule. Values:
-hourly, daily, weekly, monthly.
-
-Use: A field that takes one of these values: types.Interval with
-validate:"enum". A closed set that pkg/sdk/types does not have is a named type
-with Values and Valid in the package's types.go; validate refuses oneof.
-
 ### `types.JobStatus`
 
 JobStatus is the status of a job: what the controller computes from the status

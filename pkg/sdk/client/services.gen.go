@@ -119,8 +119,8 @@ type services struct {
 	// Process calls the API's Process group: the processes of the host.
 	Process *ProcessService
 
-	// Schedule calls the API's Schedule group: the cron entries that osapi
-	// deploys.
+	// Schedule calls the API's Schedule group: the commands that osapi runs at the
+	// times of a calendar.
 	Schedule *ScheduleService
 
 	// Secret calls the API's Secret group: the vaults of the controller and the

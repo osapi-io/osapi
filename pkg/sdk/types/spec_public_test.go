@@ -75,8 +75,6 @@ func (s *SpecPublicTestSuite) TestValid() {
 		{name: "when a Signal is not listed", valid: types.Signal("nope").Valid},
 		{name: "when a ContainerState is listed", valid: types.ContainerRunning.Valid, want: true},
 		{name: "when a ContainerState is not listed", valid: types.ContainerState("nope").Valid},
-		{name: "when a Interval is listed", valid: types.IntervalHourly.Valid, want: true},
-		{name: "when a Interval is not listed", valid: types.Interval("nope").Valid},
 		{name: "when a InterfaceType is listed", valid: types.InterfaceEthernet.Valid, want: true},
 		{name: "when a InterfaceType is not listed", valid: types.InterfaceType("nope").Valid},
 		{name: "when a AddressFamily is listed", valid: types.FamilyInet.Valid, want: true},

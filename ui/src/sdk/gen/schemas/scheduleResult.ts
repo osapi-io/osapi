@@ -13,7 +13,7 @@ export interface ScheduleResult {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
-  /** The entry */
+  /** The schedule */
   name?: string;
   status: RowStatus;
 }

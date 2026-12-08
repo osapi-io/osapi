@@ -969,16 +969,16 @@ func Services() []ServiceSpec {
 		Node: true,
 	}, {
 		Area: "config",
-		Doc:  "The cron entries that osapi deploys",
+		Doc:  "The commands that osapi runs at the times of a calendar",
 		Methods: []MethodSpec{{
-			Doc:        "List the cron entries that osapi deployed",
+			Doc:        "List the schedules that osapi deployed",
 			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/schedule",
 			Name:       "List",
 			Permission: "schedule:read",
 			Result:     "Collection[ScheduleEntry]",
 		}, {
-			Doc:        "Deploy a cron entry",
+			Doc:        "Deploy a schedule",
 			Examples:   4,
 			HTTP:       "POST /api/node/{hostname}/schedule",
 			Input:      "ScheduleCreateInput",
@@ -986,14 +986,14 @@ func Services() []ServiceSpec {
 			Permission: "schedule:write",
 			Result:     "Collection[ScheduleResult]",
 		}, {
-			Doc:        "Get one cron entry that osapi deployed",
+			Doc:        "Get one schedule that osapi deployed",
 			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/schedule/{name}",
 			Name:       "Get",
 			Permission: "schedule:read",
 			Result:     "Collection[ScheduleEntry]",
 		}, {
-			Doc:        "Deploy a cron entry that osapi deployed again",
+			Doc:        "Deploy a schedule that osapi deployed again",
 			Examples:   4,
 			HTTP:       "PUT /api/node/{hostname}/schedule/{name}",
 			Input:      "ScheduleUpdateInput",
@@ -1001,7 +1001,7 @@ func Services() []ServiceSpec {
 			Permission: "schedule:write",
 			Result:     "Collection[ScheduleResult]",
 		}, {
-			Doc:        "Remove a cron entry that osapi deployed",
+			Doc:        "Remove a schedule that osapi deployed",
 			Examples:   1,
 			HTTP:       "DELETE /api/node/{hostname}/schedule/{name}",
 			Name:       "Delete",
@@ -1078,7 +1078,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a service",
-			Examples:   3,
+			Examples:   4,
 			HTTP:       "POST /api/node/{hostname}/service",
 			Input:      "ServiceCreateInput",
 			Name:       "Create",

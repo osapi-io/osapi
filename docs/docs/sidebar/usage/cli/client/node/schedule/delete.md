@@ -1,9 +1,11 @@
 # Delete
 
-Remove a cron entry that osapi deployed.
+Remove a schedule that osapi deployed.
 
-Removes the entry's file and its record. An entry that osapi did not deploy does
-not change, and a cron file that osapi did not deploy stays.
+Stops and disables the timer and removes its unit, then stops the service, which
+can run the command now, and removes its unit, and reloads systemd. A schedule
+that osapi did not deploy does not change, and a unit that osapi did not deploy
+stays.
 
 ```bash
 osapi client node schedule delete [flags]
@@ -12,16 +14,16 @@ osapi client node schedule delete [flags]
 ## Examples
 
 ```bash
-# Remove an entry
+# Remove a schedule
 osapi client node schedule delete --target web-01 --name osapitest
 
-# An entry that osapi did not deploy
+# A schedule that osapi did not deploy
 osapi client node schedule delete --target web-01 --name osapitest
 ```
 
 ## Result
 
-Remove an entry, on one host:
+Remove a schedule, on one host:
 
 ```ansi
 $ osapi client node schedule delete --target web-01 --name osapitest
@@ -63,7 +65,7 @@ With `--json`, the API's response:
 }
 ```
 
-An entry that osapi did not deploy, on one host:
+A schedule that osapi did not deploy, on one host:
 
 ```ansi
 $ osapi client node schedule delete --target web-01 --name osapitest
@@ -107,17 +109,17 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example         | On the host                     |
-| --------------- | ------------------------------- |
-| Remove an entry | removes `/etc/cron.d/osapitest` |
+| Example           | On the host                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| Remove a schedule | removes `/etc/systemd/system/osapi-osapitest.timer`; removes `/etc/systemd/system/osapi-osapitest.service` |
 
 The command fails in these cases:
 
-| Call                      | Flags                                                                      | Fails with             |
-| ------------------------- | -------------------------------------------------------------------------- | ---------------------- |
-| A name with a space       | `--name 'a b'`                                                             | name                   |
-| A name that is an option  | `--name --now`                                                             | not a valid entry name |
-| A name over 64 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                   |
+| Call                      | Flags                                                                      | Fails with                |
+| ------------------------- | -------------------------------------------------------------------------- | ------------------------- |
+| A name with a space       | `--name 'a b'`                                                             | name                      |
+| A name that is an option  | `--name --now`                                                             | not a valid schedule name |
+| A name over 64 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                      |
 
 ## Permission
 
@@ -128,7 +130,7 @@ It needs the `schedule:write` permission.
 
 | Flag           | Description                                                       | Default |
 | -------------- | ----------------------------------------------------------------- | ------- |
-| `--name`       | The entry, such as backup (required)                              |         |
+| `--name`       | The schedule, such as backup (required)                           |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags

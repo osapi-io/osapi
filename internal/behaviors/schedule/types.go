@@ -22,55 +22,52 @@ package schedule
 
 import "github.com/osapi-io/osapi/pkg/sdk/types"
 
-// ListInput takes nothing: list reads every entry that osapi deployed.
+// ListInput takes nothing: list reads every schedule that osapi deployed.
 type ListInput struct{}
 
-// GetInput names the entry to read.
+// GetInput names the schedule to read.
 type GetInput struct {
-	Name string `json:"name" validate:"required,max=64,resource_name" doc:"The entry, such as backup"`
+	Name string `json:"name" validate:"required,max=64,resource_name" doc:"The schedule, such as backup"`
 }
 
-// CreateInput is an entry for osapi to deploy: an object of the object store,
-// written as /etc/cron.d/<name>, or as /etc/cron.<interval>/<name> for an
-// interval.
+// CreateInput is a schedule for osapi to deploy: the command of an object of
+// the object store, run as user at the times of the calendar, as the units
+// osapi-<name>.service and osapi-<name>.timer.
 type CreateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name"                                            doc:"The entry, and its file name, such as backup"                                                                         telemetry:"attr"`
-	Object      string            `json:"object"                 validate:"required,min=1,max=255"                                                   doc:"The object that holds the entry, from osapi client file upload"`
-	Schedule    string            `json:"schedule,omitempty"     validate:"required_without=Interval,excluded_with=Interval,omitempty,cron_schedule" doc:"A cron expression, such as */5 * * * *; give it or interval"`
-	Interval    types.Interval    `json:"interval,omitempty"     validate:"required_without=Schedule,excluded_with=Schedule,omitempty,enum"          doc:"The interval of a script in /etc/cron.daily and the like; give it or schedule"`
-	User        string            `json:"user,omitempty"         validate:"excluded_with=Interval,omitempty,account_name"                            doc:"The user a cron expression's entry runs as; root when empty. A script of an interval runs as root"`
-	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                                           doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"                                              doc:"The vars of a template, as key=value; a value has no line breaks"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The schedule, and the name of its units, such as backup for osapi-backup.timer"                                       telemetry:"attr"`
+	Object      string            `json:"object"                 validate:"required,min=1,max=255"        doc:"The object that holds the command, from osapi client file upload"`
+	Schedule    string            `json:"schedule"               validate:"required,calendar"             doc:"A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily"`
+	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the command runs as; root when empty"`
+	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"   doc:"The vars of a template, as key=value; a value has no line breaks"`
 }
 
-// UpdateInput is a new object, or new settings, for an entry that osapi
-// deployed. An empty field keeps what the entry has.
+// UpdateInput is a new object, or new settings, for a schedule that osapi
+// deployed. An empty field keeps what the schedule has.
 type UpdateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The entry, such as backup"                                        telemetry:"attr"`
-	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255"       doc:"The object to deploy; the entry's own when empty"`
-	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,cron_schedule"       doc:"A new cron expression; the entry's own when empty"`
-	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the entry runs as; the entry's own when empty"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The schedule, such as backup"                                     telemetry:"attr"`
+	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255"       doc:"The object of the command; the schedule's own when empty"`
+	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,calendar"            doc:"A new calendar; the schedule's own when empty"`
+	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the command runs as; the schedule's own when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                doc:"The content type, raw or template; the object's own when empty"`
 	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"   doc:"The vars of a template, as key=value; a value has no line breaks"`
 }
 
-// DeleteInput names the entry that osapi removes.
+// DeleteInput names the schedule that osapi removes.
 type DeleteInput struct {
-	Name string `json:"name" validate:"required,max=64,resource_name" doc:"The entry, such as backup" telemetry:"attr"`
+	Name string `json:"name" validate:"required,max=64,resource_name" doc:"The schedule, such as backup" telemetry:"attr"`
 }
 
-// Entry is an entry that osapi deployed.
+// Entry is a schedule that osapi deployed.
 type Entry struct {
-	Name     string `json:"name"               doc:"The entry"`
-	Object   string `json:"object"             doc:"The object it was deployed from"`
-	Schedule string `json:"schedule,omitempty" doc:"Its cron expression, for an entry in /etc/cron.d"`
-	Interval string `json:"interval,omitempty" doc:"Its interval, for a script in /etc/cron.daily and the like"`
-	User     string `json:"user,omitempty"     doc:"The user it runs as"`
-	Source   string `json:"source"             doc:"Where its file is: cron.d, or the interval"`
+	Name     string `json:"name"     doc:"The schedule"`
+	Object   string `json:"object"   doc:"The object of its command"`
+	Schedule string `json:"schedule" doc:"Its calendar, as systemd OnCalendar= takes it"`
+	User     string `json:"user"     doc:"The user its command runs as"`
 }
 
-// Result is an entry after a write.
+// Result is a schedule after a write.
 type Result struct {
-	Name    string `json:"name"    doc:"The entry"`
+	Name    string `json:"name"    doc:"The schedule"`
 	Changed bool   `json:"changed" doc:"Whether the host changed"`
 }

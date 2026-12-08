@@ -652,152 +652,94 @@ func (s *ValidationPublicTestSuite) TestIpOrFact() {
 	}
 }
 
-func (s *ValidationPublicTestSuite) TestSchedule() {
+func (s *ValidationPublicTestSuite) TestCalendar() {
 	tests := []struct {
 		name         string
 		field        string
 		contains     []string
 		validateFunc func(string, bool)
 	}{
-		// Valid expressions
-		{
-			name:  "when every minute",
-			field: "* * * * *",
-			validateFunc: func(_ string, ok bool) {
-				s.True(ok)
-			},
-		},
 		{
 			name:  "when daily at 2am",
-			field: "0 2 * * *",
+			field: "*-*-* 02:00:00",
 			validateFunc: func(_ string, ok bool) {
 				s.True(ok)
 			},
 		},
 		{
-			name:  "when every 5 minutes",
-			field: "*/5 * * * *",
+			name:  "when weekdays at 8am",
+			field: "Mon..Fri 08:00",
 			validateFunc: func(_ string, ok bool) {
 				s.True(ok)
 			},
 		},
 		{
-			name:  "when weekdays at 9am",
-			field: "0 9 * * 1-5",
+			name:  "when a shorthand",
+			field: "daily",
 			validateFunc: func(_ string, ok bool) {
 				s.True(ok)
 			},
 		},
 		{
-			name:  "when first of month at midnight",
-			field: "0 0 1 * *",
+			name:  "when every 15 minutes",
+			field: "*:0/15",
 			validateFunc: func(_ string, ok bool) {
 				s.True(ok)
 			},
 		},
 		{
-			name:  "when multiple hours",
-			field: "0 2,14 * * *",
+			name:  "when a time zone",
+			field: "*-*-* 02:00 UTC",
 			validateFunc: func(_ string, ok bool) {
 				s.True(ok)
 			},
 		},
 		{
-			name:  "when range with step",
-			field: "0-30/5 * * * *",
-			validateFunc: func(_ string, ok bool) {
-				s.True(ok)
-			},
-		},
-		{
-			name:  "when month and day names",
-			field: "0 0 * jan-mar mon",
-			validateFunc: func(_ string, ok bool) {
-				s.True(ok)
-			},
-		},
-		// Invalid expressions
-		{
-			name:  "when empty string",
+			name:  "when empty",
 			field: "",
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
 		},
 		{
-			name:  "when random text",
-			field: "not a cron expression",
+			name:  "when it starts with a dash",
+			field: "--help",
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
 		},
 		{
-			name:  "when too few fields",
-			field: "* * *",
+			name:  "when it has a line break",
+			field: "daily\nExecStart=/bin/x",
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
 		},
 		{
-			name:  "when too many fields (6 fields)",
-			field: "* * * * * *",
+			name:  "when it has a character a calendar does not have",
+			field: "daily; rm",
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
 		},
 		{
-			name:  "when minute out of range",
-			field: "60 * * * *",
+			name:  "when it is over 255 characters",
+			field: strings.Repeat("a", 256),
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
 		},
 		{
-			name:  "when hour out of range",
-			field: "0 25 * * *",
-			validateFunc: func(_ string, ok bool) {
-				s.False(ok)
-			},
-		},
-		{
-			name:  "when day of month out of range",
-			field: "0 0 32 * *",
-			validateFunc: func(_ string, ok bool) {
-				s.False(ok)
-			},
-		},
-		{
-			name:  "when month out of range",
-			field: "0 0 * 13 *",
-			validateFunc: func(_ string, ok bool) {
-				s.False(ok)
-			},
-		},
-		{
-			name:  "when day of week out of range",
-			field: "0 0 * * 8",
-			validateFunc: func(_ string, ok bool) {
-				s.False(ok)
-			},
-		},
-		{
-			name:  "when invalid character",
-			field: "0 0 * * abc",
-			validateFunc: func(_ string, ok bool) {
-				s.False(ok)
-			},
-		},
-		{
-			name:  "when invalid expression shows hint in struct validation",
-			field: "bad",
+			name:  "when invalid shows hint in struct validation",
+			field: "-1",
 			contains: []string{
-				"cron_schedule",
-				"is not a valid cron expression",
+				"calendar",
+				"is not a valid calendar",
 			},
 			validateFunc: func(errMsg string, ok bool) {
 				s.False(ok)
-				s.Contains(errMsg, "cron_schedule")
-				s.Contains(errMsg, "is not a valid cron expression")
+				s.Contains(errMsg, "calendar")
+				s.Contains(errMsg, "is not a valid calendar")
 			},
 		},
 	}
@@ -806,15 +748,15 @@ func (s *ValidationPublicTestSuite) TestSchedule() {
 		s.Run(tt.name, func() {
 			if len(tt.contains) > 0 {
 				// Test through Struct() to verify hint formatting.
-				type cronReq struct {
-					Schedule string `validate:"required,cron_schedule"`
+				type calendarReq struct {
+					Schedule string `validate:"required,calendar"`
 				}
 
 				tt.validateFunc(
-					validation.Struct(context.Background(), cronReq{Schedule: tt.field}),
+					validation.Struct(context.Background(), calendarReq{Schedule: tt.field}),
 				)
 			} else {
-				tt.validateFunc(validation.Var(context.Background(), tt.field, "cron_schedule"))
+				tt.validateFunc(validation.Var(context.Background(), tt.field, "calendar"))
 			}
 		})
 	}

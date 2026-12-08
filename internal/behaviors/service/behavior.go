@@ -43,8 +43,8 @@ var booted = behavior.Exists(
 // The commands that gohai runs to read the services, and what they print on
 // the examples' host.
 const (
-	units = "systemctl list-units --type=service,socket --all --no-pager --plain"
-	files = "systemctl list-unit-files --type=service,socket --no-legend --no-pager"
+	units = "systemctl list-units --type=service,socket,timer --all --no-pager --plain"
+	files = "systemctl list-unit-files --type=service,socket,timer --no-legend --no-pager"
 
 	sshUnit  = "ssh.service loaded active running OpenBSD Secure Shell server\n"
 	sshFile  = "ssh.service enabled enabled\n"
@@ -65,6 +65,12 @@ const (
 	socketText = "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n" +
 		"[Install]\nWantedBy=sockets.target\n"
 	socketPath = "/etc/systemd/system/osapi-app.socket"
+
+	// A timer unit, which systemd starts the service of at the times of
+	// its calendar.
+	timerText = "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n" +
+		"[Install]\nWantedBy=timers.target\n"
+	timerPath = "/etc/systemd/system/osapi-app.timer"
 )
 
 // ssh is the service of the examples that osapi did not deploy.
@@ -76,7 +82,12 @@ var ssh = Entry{
 // appEntry is the service that the examples deploy, as a read gives it: by
 // the name it was deployed with, and managed.
 var appEntry = Entry{
-	Name: "app", Kind: "service", State: "dead", Description: "Example app", Managed: true,
+	Name:        "app",
+	Kind:        "service",
+	State:       "dead",
+	Description: "Example app",
+	Managed:     true,
+	Behavior:    "service",
 }
 
 // stored and deployed are the unit file of the examples: uploaded, then
@@ -106,6 +117,7 @@ var actionReadBack = map[string]behavior.HostOption{
 var unitPaths = []string{
 	"/etc/systemd/system/osapi-*.service",
 	"/etc/systemd/system/osapi-*.socket",
+	"/etc/systemd/system/osapi-*.timer",
 }
 
 // serviceClass is the name of a service as validation's service_name takes
@@ -120,7 +132,7 @@ var long = strings.Repeat("a", 241)
 var unitArg = behavior.Arg(
 	behavior.Lit(prefix),
 	serviceClass,
-	behavior.OneOf(".service", ".socket"),
+	behavior.OneOf(".service", ".socket", ".timer"),
 )
 
 // Behavior is the systemd services of the host. gohai reads every service.
@@ -145,10 +157,11 @@ var Behavior = behavior.Register(behavior.Define(
 	// Each call acts on a service that osapi deployed only: a unit named
 	// osapi-<name>.service. A service runs as root, so each call is root
 	// equivalent.
-	behavior.Root("systemctl", "daemon-reload").RootEquivalent(),
-	behavior.Root("systemctl", "disable", "--now", unitArg).RootEquivalent(),
+	behavior.Root("systemctl", "daemon-reload").Named("daemon-reload").RootEquivalent(),
+	behavior.Root("systemctl", "disable", "--now", unitArg).Named("disable").RootEquivalent(),
 	behavior.Root("systemctl",
 		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
+		Named("action").
 		RootEquivalent(),
 	behavior.Read("list", List).
 		Describe("List the services of the host").
@@ -224,7 +237,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"A name that ends in @, such as app@, is a template unit, osapi-app@.service, which "+
 			"systemd starts only as an instance. A name that ends in .socket, such as "+
 			"app.socket, is a socket unit, osapi-app.socket, which systemd listens on and "+
-			"starts its service from when a client connects. "+
+			"starts its service from when a client connects. A name that ends in .timer, "+
+			"such as app.timer, is a timer unit, osapi-app.timer, which starts its service "+
+			"at the times of its calendar. "+
 			"A unit file at that path that osapi did not write, such as the agent's own "+
 			"osapi-agent.service, is refused. A unit file "+
 			"that already has the content does not change. The service does not start: "+
@@ -256,6 +271,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("systemctl", "daemon-reload"),
 			behavior.Reads(GetInput{Name: "app.socket"},
 				Entry{Name: "app", Kind: "socket", Managed: true}),
+		).
+		Example("Deploy a timer unit from content",
+			CreateInput{Name: "app.timer", Content: timerText},
+			Result{Name: "app.timer", Changed: true},
+			behavior.Wrote(timerPath, timerText),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Reads(GetInput{Name: "app.timer"},
+				Entry{Name: "app", Kind: "timer", Managed: true}),
 		).
 		Fails("An object the store does not have", CreateInput{Name: "app", Object: "nosuch"}, "not found").
 		Fails("An object and content",

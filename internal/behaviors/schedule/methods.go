@@ -22,7 +22,7 @@ package schedule
 
 import "context"
 
-// List reads the entries that osapi deployed.
+// List reads the schedules that osapi deployed.
 func List(
 	ctx context.Context,
 	p Provider,
@@ -31,7 +31,7 @@ func List(
 	return p.List(ctx)
 }
 
-// Get reads one entry that osapi deployed.
+// Get reads one schedule that osapi deployed.
 func Get(
 	ctx context.Context,
 	p Provider,
@@ -40,7 +40,7 @@ func Get(
 	return p.Get(ctx, in.Name)
 }
 
-// Create deploys an entry.
+// Create deploys a schedule.
 func Create(
 	ctx context.Context,
 	p Provider,
@@ -51,7 +51,7 @@ func Create(
 	return Result{Name: in.Name, Changed: changed}, err
 }
 
-// Update deploys an entry that osapi deployed again.
+// Update deploys a schedule that osapi deployed again.
 func Update(
 	ctx context.Context,
 	p Provider,
@@ -62,7 +62,7 @@ func Update(
 	return Result{Name: in.Name, Changed: changed}, err
 }
 
-// Delete removes an entry that osapi deployed.
+// Delete removes a schedule that osapi deployed.
 func Delete(
 	ctx context.Context,
 	p Provider,

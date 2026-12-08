@@ -37,7 +37,7 @@ A running service, on one host:
 ```ansi
 $ osapi client node service get --target web-01 --name ssh
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -48,7 +48,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service get --target _all --name ssh
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
 
@@ -83,7 +83,7 @@ A name with .service, on one host:
 ```ansi
 $ osapi client node service get --target web-01 --name ssh.service
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -94,7 +94,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service get --target _all --name ssh.service
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
 
@@ -129,8 +129,8 @@ A service that osapi deployed, by the name it was deployed with, on one host:
 ```ansi
 $ osapi client node service get --target web-01 --name app
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -140,9 +140,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service get --target _all --name app
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -157,6 +157,7 @@ With `--json`, the API's response:
   "job_id": "550e8400-e29b-41d4-a716-446655440000",
   "results": [
     {
+      "behavior": "service",
       "description": "Example app",
       "enabled": false,
       "hostname": "web-01",
@@ -175,8 +176,8 @@ A service that osapi deployed, by its unit's name, on one host:
 ```ansi
 $ osapi client node service get --target web-01 --name osapi-app
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -186,9 +187,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service get --target _all --name osapi-app
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead   no       Example app  yes      service
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -203,6 +204,7 @@ With `--json`, the API's response:
   "job_id": "550e8400-e29b-41d4-a716-446655440000",
   "results": [
     {
+      "behavior": "service",
       "description": "Example app",
       "enabled": false,
       "hostname": "web-01",
@@ -221,7 +223,7 @@ A socket unit, by its name with .socket, on one host:
 ```ansi
 $ osapi client node service get --target web-01 --name ssh.socket
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND    [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                         [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND    [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                         [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   socket  listening  no       OpenBSD Secure Shell server socket  no
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -232,7 +234,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service get --target _all --name ssh.socket
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND    [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                         [0m[38;2;10;143;176mMANAGED[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND    [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                         [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   socket  listening  no       OpenBSD Secure Shell server socket  no
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh[0m   socket  listening  no       OpenBSD Secure Shell server socket  no
 

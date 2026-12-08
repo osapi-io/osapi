@@ -90,8 +90,8 @@ export const getGetNodeScheduleUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each file in /etc/cron.d and in /etc/cron.hourly, daily, weekly and monthly that osapi deployed, with its object, its cron expression or interval, and its user. A cron file that osapi did not deploy is not listed.
- * @summary List the cron entries that osapi deployed
+ * Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.
+ * @summary List the schedules that osapi deployed
  */
 export const getNodeSchedule = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleResponse> => {
 
@@ -158,8 +158,8 @@ export const getPostNodeScheduleUrl = (hostname: string,) => {
 }
 
 /**
- * Gets the object from the object store. For a cron expression, the object is the command, and the entry is /etc/cron.d/backup for backup, mode 0644: one line of the cron expression, the user (root when none is given) and the command. For a daily interval, the object is the script, written as /etc/cron.daily/backup, mode 0755, which runs as root, so a user is refused. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A file that has the content does not change. An entry of the name in a different directory does not change: move it with delete and create. A file at the path that osapi did not deploy is refused. An entry runs as its user, root included, so only admin can deploy one.
- * @summary Deploy a cron entry
+ * Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.
+ * @summary Deploy a schedule
  */
 export const postNodeSchedule = async (hostname: string,
     scheduleCreateRequest: ScheduleCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeScheduleResponse> => {
@@ -228,8 +228,8 @@ export const getDeleteNodeScheduleUrl = (hostname: string,
 }
 
 /**
- * Removes the entry's file and its record. An entry that osapi did not deploy does not change, and a cron file that osapi did not deploy stays.
- * @summary Remove a cron entry that osapi deployed
+ * Stops and disables the timer and removes its unit, then stops the service, which can run the command now, and removes its unit, and reloads systemd. A schedule that osapi did not deploy does not change, and a unit that osapi did not deploy stays.
+ * @summary Remove a schedule that osapi deployed
  */
 export const deleteNodeSchedule = async (hostname: string,
     name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeScheduleResponse> => {
@@ -298,8 +298,8 @@ export const getGetNodeScheduleByKeyUrl = (hostname: string,
 }
 
 /**
- * Reads the entry from /etc/cron.d, then from each interval directory. An entry that osapi did not deploy is not found.
- * @summary Get one cron entry that osapi deployed
+ * Reads the record of the timer unit of the schedule. A schedule that osapi did not deploy is not found.
+ * @summary Get one schedule that osapi deployed
  */
 export const getNodeScheduleByKey = async (hostname: string,
     name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleByKeyResponse> => {
@@ -368,8 +368,8 @@ export const getPutNodeScheduleUrl = (hostname: string,
 }
 
 /**
- * Writes a new object, or the entry's own, at the entry's path, with the fields that the request gives and the entry's own for the rest. A new cron expression or user writes the entry's line again, so cron runs what a read gives. A file that has the content does not change. An entry that osapi did not deploy is not found. The entry stays in its directory: an interval does not change with update.
- * @summary Deploy a cron entry that osapi deployed again
+ * Writes the units of the schedule again, with the fields that the request gives and the schedule's own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found.
+ * @summary Deploy a schedule that osapi deployed again
  */
 export const putNodeSchedule = async (hostname: string,
     name: string,
