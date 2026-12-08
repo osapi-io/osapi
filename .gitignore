@@ -34,3 +34,6 @@ examples/**
 # Host network state written by `netplan status --format=json`
 netplanStatus.txt
 /.osapi/
+
+# A run of the embedded NATS server from the source tree makes its keys here.
+internal/bus/server/nats-auth/
