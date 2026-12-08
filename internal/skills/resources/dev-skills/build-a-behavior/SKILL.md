@@ -31,8 +31,25 @@ code around it.
 
 ## Before anything
 
-The binary embeds the UI, so `go run .` fails until it is built once:
-`mise exec -- just build`. After that, `go run .` works for every command below.
+A behavior is built in an osapi checkout: a clone of `osapi-io/osapi`, whose
+`go.mod` starts with `module github.com/osapi-io/osapi`. osapi has no extensions
+yet. Thus with only the binary, you can read `osapi dsl behavior spec get`, but
+you cannot build a behavior. The commands below that start with `go run .`,
+`just`, `mise` or `go doc` need the checkout. With the binary, `osapi dsl ...`
+gives the same answers as `go run . dsl ...`, for the behaviors in the binary
+only.
+
+In a new checkout, do these once, in this order:
+
+1. `mise trust`, so that `mise` reads `.mise.toml` and supplies its versions.
+2. `mise exec -- just fetch`, which writes the shared recipes to `.just/remote`.
+   Without them, `just generate` fails with `recipe go-generate not found`.
+3. `mise exec -- just deps`, which installs the Go tools, the docs packages and
+   the `ui/` packages. Without the `ui/` packages, `just generate` fails in
+   `react-generate`.
+4. `mise exec -- just build`. The binary embeds the UI, so `go run .` fails
+   until the UI is built once.
+
 Run tools through `mise exec --`, as the repository's AGENTS.md says.
 
 ## Find what you need
@@ -79,6 +96,12 @@ A behavior that makes a directory requires the `directory` behavior and calls it
 with `behavior.Call`. It does not make the directory itself. Each example that
 makes one declares it with `MadeDir("path", "2750")`: the path and the mode with
 four digits, the setgid bit included.
+
+The JSON name `content` is on the denylist of the audit, so
+`go test ./internal/dslcheck/` fails on a `content` field that is a plain
+string. Add a line for it to `internal/dslcheck/testdata/secrets.txt`, in the
+form `behavior <name> <method> content<TAB><reason>`, as the lines of `file` and
+`service` do. Or give it the type `secret.Value` when it is a secret.
 
 `docs/docs/sidebar/development/dsl/behavior.md` has `form:"text"`, `Stored` and
 `MadeDir`.
@@ -319,7 +342,16 @@ write example with none of them.
    `Root`, `Privileged`, `Writes`, `Reads`, `UsesSteps` and `UsesCalls`. The
    agent has no root. The root broker runs only what the behavior declares.
    Declare each call, step and path there. Then run
-   `go run . dsl behavior validate`.
+   `go run . dsl behavior validate`. A behavior that writes a file the agent
+   does not own, such as one under `/etc`, requires `managedfile`. It declares
+   its own steps with `behavior.Options(managedfile.Steps(false, paths...)...)`
+   (`true` when a write to the path gives root, such as a unit file). Its
+   builder makes the provider with
+   `managedfile.Through(host.Require[managedfile.Provider](h, managedfile.Behavior), h, Name)`.
+   `UsesSteps` is for the steps of another behavior that this one calls, as
+   `schedule` uses the `write` and `remove` steps of `service`. The tutorial
+   `docs/docs/sidebar/development/your-first-behavior.md` builds such a
+   behavior, `motd`, with each signature.
 6. Run the checks below until they pass.
 
 ## Design docs
@@ -348,7 +380,8 @@ The platform gives each behavior its telemetry. Do not write it again:
 
 Add a span only for an operation that reads or writes NATS, a vault or a file
 directly, not through `h.Exec` or a building block. Start it with
-`opspan.Start(ctx, tracer, "<area>.<verb>", attrs...)` and end it with
+`opspan.Start(ctx, tracer, "<area>.<verb>", attrs...)`, or with `opspan.Root`
+for work that no request or job started. End it on each path with
 `opspan.End(span, err)`, so an error marks it failed. Give each attribute a name
 of the form `osapi.<thing>`, such as `osapi.job.id`. A span never holds the
 value of a secret, a token or a key: name it by its ID. CONTRIBUTING.md, section
@@ -366,6 +399,7 @@ mise exec -- just generate   # joins its spec into the main one: SDK, UI, API do
 go test ./internal/apicontract/   # the contract of the API; -update when the change is on purpose
 go run . dsl behavior validate
 go test ./internal/dslcheck/      # typed values, and each string of a DSL API listed in testdata/strings.txt
+mise exec -- just test-shape-check   # one test method for each function, and no custom assertion message
 go test ./internal/behaviors/<name>/... ./internal/behaviors/all/
 mise exec -- just test
 ```
