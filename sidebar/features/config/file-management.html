@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File management | OSAPI"><meta data-rh="true" name="description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><meta data-rh="true" property="og:description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"File management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/file-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.bac4ac49.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ce75b8de.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.7f1ffc42.js" defer="defer"></script>
 </head>
 <body>
@@ -151,7 +151,7 @@ and for audit. The agent does not use it to decide if it must write.</p>
 <code>osapi/*</code> name returns <strong>403 Forbidden</strong>. Only osapi manages these objects. The
 agent adds them from embedded templates when it starts. It updates them
 automatically when a new version of osapi changes them.</p>
-<p>Meta providers use protected objects, for example the cron provider, which
+<p>Meta providers use protected objects, for example the service provider, which
 refers to them at deploy time. The <code>osapi/</code> prefix is reserved. Use a different
 prefix for your files.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="template-rendering">Template rendering<a href="#template-rendering" class="hash-link" aria-label="Direct link to Template rendering" title="Direct link to Template rendering" translate="no">​</a></h2>
@@ -303,7 +303,6 @@ stale deployments.</p>
 <ul>
 <li class="">Service unit files</li>
 <li class="">CA certificates</li>
-<li class="">Cron scripts</li>
 <li class="">Direct file deployments</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">Configuration<a href="#configuration" class="hash-link" aria-label="Direct link to Configuration" title="Direct link to Configuration" translate="no">​</a></h2>
