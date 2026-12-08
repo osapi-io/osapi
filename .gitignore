@@ -37,3 +37,5 @@ netplanStatus.txt
 
 # A run of the embedded NATS server from the source tree makes its keys here.
 internal/bus/server/nats-auth/
+internal/bus/server/nats.crt
+internal/bus/server/nats.key
