@@ -27,11 +27,17 @@ and one setting, `behaviors.motd.path`, the file it manages.
 ## Before we start
 
 You need a checkout of osapi with its tools, as [Contributing](contributing.md)
-tells. It must build and pass:
+tells. A checkout is a clone of `osapi-io/osapi`. `dsl behavior create` writes
+only into a directory whose `go.mod` is the module `github.com/osapi-io/osapi`.
+osapi has no extensions yet, so the binary alone cannot build a behavior. In a
+new checkout, run these once:
 
 ```bash
-just deps
-just test
+mise trust
+mise exec -- just fetch   # the shared recipes, in .just/remote
+mise exec -- just deps    # the Go tools, and the packages of docs/ and ui/
+mise exec -- just build   # the binary embeds the UI, so go run . needs it
+mise exec -- just test
 ```
 
 With an agent, the full tutorial is one request. The `build-a-behavior` skill in
@@ -57,8 +63,14 @@ behavior similar to `motd` is there, extend it. Do not add a second one.
 
 ## Create it
 
+The agent does not run as root, and its unit keeps `/etc` read-only. Thus the
+agent cannot write `/etc/motd` itself. Root writes it, in a privileged step that
+the behavior declares. The `managedfile` behavior writes a file and keeps a
+record of it. It declares a `write` and a `remove` step, which root runs. So
+`motd` requires `managedfile`:
+
 ```bash
-go run . dsl behavior create --name motd --description "The message shown at login"
+go run . dsl behavior create --name motd --description "The message shown at login" --requires managedfile
 ```
 
 That writes `internal/behaviors/motd/` and registers it with one import in
@@ -76,20 +88,23 @@ internal/behaviors/motd/
   mocks/                                   the provider's double, generated
 ```
 
-It is already a working behavior: a value kept in a file. Generate the mock and
-the `gen/` directory, and notice that it passes before we change anything:
+It is already a working behavior: a value kept in a file under
+`/var/lib/osapi/agent`, which the agent writes as itself. Generate the mock and
+the `gen/` directory:
 
 ```bash
 go generate ./internal/behaviors/motd/mocks ./internal/behaviors/all
 go run . dsl behavior validate
-just test
 ```
 
 Now `gen/` has a handler for each method (`api_get.go` and `api_update.go`), the
 route table in `api.go`, the commands in `cli.go`, the spec in `api.yaml`, and a
-test next to each Go file.
+test next to each Go file. One test fails until the provider calls
+`managedfile`: the examples fail the rule `used` for a behavior that it requires
+and never calls.
 
-The rest of the tutorial turns that value into the message of the day.
+The rest of the tutorial turns that value into the message of the day, which
+root writes.
 
 ## Point the setting at /etc/motd
 
@@ -134,55 +149,108 @@ the host, which is what makes running it twice safe to reason about.
 
 ## The provider
 
-The provider does the work. The scaffold's Linux provider already reads and
-writes the file in the setting. You change nothing in it:
+The provider does the work. It reads the file itself, because each user can read
+`/etc/motd`. It writes the file through `managedfile`, whose steps root runs:
 
 ```go title="internal/behaviors/motd/linux.go"
+type linux struct {
+    fs    avfs.VFS
+    path  string
+    files managedfile.Provider
+}
+
 func newLinux(
     h host.Host,
 ) (Provider, error) {
-    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
+    files := managedfile.Through(
+        host.Require[managedfile.Provider](h, managedfile.Behavior),
+        h,
+        Name,
+    )
+    if files == nil {
+        return nil, behavior.ErrUnsupported
+    }
+
+    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path, files: files}, nil
+}
+
+func (d *linux) Get(
+    _ context.Context,
+) (string, error) {
+    data, err := d.fs.ReadFile(d.path)
+    if errors.Is(err, fs.ErrNotExist) {
+        return "", nil
+    }
+
+    return string(data), err
 }
 
 func (d *linux) Set(
     ctx context.Context,
     value string,
 ) (bool, error) {
-    if current, err := d.fs.ReadFile(d.path); err == nil && string(current) == value {
-        return false, nil
+    result, err := behavior.Call(
+        ctx,
+        managedfile.Behavior,
+        managedfile.Update,
+        d.files,
+        managedfile.UpdateInput{Path: d.path, Content: value, Mode: "0644"},
+    )
+    if err != nil {
+        return false, fmt.Errorf("motd update: %w", err)
     }
-    // A directory that cannot be made fails the write below, which reports it.
-    _ = d.fs.MkdirAll(filepath.Dir(d.path), 0o755)
 
-    return true, atomicfile.Write(ctx, d.fs, d.path, []byte(value), 0o644)
+    return result.Changed, nil
 }
 ```
 
-Notice that `Set` compares before it writes: setting the message it already has
-changes nothing and says so. `host.Host` is what the agent hands every provider:
-the platform, the filesystem, a command runner, the file state store and the
-behavior's settings.
+`host.Require` gives the provider of `managedfile` on this host.
+`managedfile.Through` makes it write through the steps of the behavior that
+`Name` names, `motd`. `behavior.Call` calls the `update` method of
+`managedfile`, so the trace shows the call as its own step, and its input is
+validated. `managedfile` compares the file with the content first. Thus the same
+message a second time changes nothing and says so. `host.Host` is what the agent
+hands every provider: the platform, the filesystem, a command runner, the file
+state store and the behavior's settings.
 
-`Set` writes with `atomicfile.Write` and the `ctx` of the method, not with
-`d.fs.WriteFile`. Thus a stop during the write does not leave half a file, and
-the trace has a file span for the write. The examples fail on a write through
-`h.FS`.
+The definition declares the steps, and which paths they write. Root runs only
+what it declares, and only on those paths:
 
-The definition says which platforms have a provider, and which files the
-providers write. On any other platform, the methods report `skipped` rather than
-fail. The examples fail on a write to a path that `Writes` does not declare:
+```go title="internal/behaviors/motd/behavior.go"
+const Name = "motd"
 
-```go
-behavior.Platform(behavior.PlatformLinux, newLinux),
-behavior.Writes(defaultPath),
+var Behavior = behavior.Register(behavior.Define(
+    Name, "The message shown at login",
+    behavior.Node,
+    behavior.API,
+    behavior.Area(area.Config),
+    behavior.CLI,
+    behavior.Config(defaults),
+    behavior.Requires(managedfile.Behavior),
+    behavior.Platform(behavior.PlatformLinux, newLinux),
+    behavior.Options(managedfile.Steps(false, defaultPath)...),
+    behavior.Writes(defaultPath),
+    // the methods, below
+))
 ```
+
+`managedfile.Steps(false, defaultPath)` declares the steps `motd write` and
+`motd remove`, held to `/etc/motd`. `false` says that a write to this path does
+not give root to the caller. A behavior whose path could, such as a unit file,
+says `true`. `go run . dsl behavior privileges get --name motd` shows the steps,
+their paths and the capabilities of each.
+
+The scaffold's own provider writes with `atomicfile.Write` as the agent. That
+works only for a file that the agent owns, under `/var/lib/osapi/agent`. Each
+file that the agent does not own goes through a step.
 
 A provider declares each program that it runs. Use
 `behavior.Root("program", args...)` for a program that it runs as root, with the
 exact shape of its arguments. The root broker runs only a command line that the
 shape matches. Use `behavior.Runs("program")` for a program that it runs as the
-agent's user. The agent gives a warning when it is missing. The tests fail when
-a program runs without its declaration.
+agent's user. The tests fail when a program runs without its declaration.
+`go run . dsl behavior spec get` has each of them, under "Root", "Privileged",
+"Writes" and "UsesSteps".
 
 ## The examples
 
@@ -198,6 +266,9 @@ behavior.Read("get", Get).
     ),
 behavior.Write("update", Update).
     Describe("Replace the message of the day").
+    AdminOnly().
+    Explain("Writes the message to behaviors.motd.path, as root. Setting the "+
+        "message that it already has reports changed: false.").
     Example("A new message", UpdateInput{Value: "Back at 5pm."}, Result{Changed: true},
         behavior.Wrote(defaultPath, "Back at 5pm."),
         behavior.Reads(GetInput{}, Entry{Value: "Back at 5pm."}),
@@ -209,10 +280,38 @@ something to read. `Wrote` says that the file has exactly that text after the
 call. `Reads` says what `get` reads after the write. The integration test runs
 it on a real host, so a write that reports `changed` but does nothing fails.
 `validate` refuses a write example with no `Reads`, `ReadsNone` or `NoReadBack`.
-A provider that runs commands names them with `Ran`. A provider that reads the
-output of a command gives it with `Prints`. Declare what a method refuses in the
-same way, with `.Fails("No message", UpdateInput{}, "value must not be empty")`,
-when the provider checks for it.
+`AdminOnly` makes `motd:write` a permission that only the `admin` role grants,
+because root does the write. A provider that runs commands names them with
+`Ran`. A provider that reads the output of a command gives it with `Prints`.
+Declare what a method refuses in the same way, with
+`.Fails("No message", UpdateInput{}, "value must not be empty")`, when the
+provider checks for it.
+
+## The provider's test
+
+`linux_public_test.go` tests what an example cannot show, such as an error of
+`managedfile`. The mock of a required behavior is the mock of its provider, from
+`internal/behaviors/managedfile/mocks`. It has the methods of
+`managedfile.Provider`, such as `Write` and `Read`, not the methods of the
+behavior, such as `update`. `behavior.Call` maps one to the other:
+
+```go title="internal/behaviors/motd/linux_public_test.go"
+func (s *LinuxPublicTestSuite) SetupSubTest() {
+    ctrl := gomock.NewController(s.T())
+    s.fs = memfs.New()
+    s.files = managedfilemocks.NewMockProvider(ctrl)
+    p, err := motd.Behavior.Provider(behavior.PlatformLinux, host.Host{
+        FS:       s.fs,
+        Settings: motd.Settings{Path: "/etc/motd"},
+        Required: map[string]any{managedfile.Behavior.Name: s.files},
+    })
+    s.Require().NoError(err)
+    s.provider = p.(motd.Provider)
+}
+```
+
+Each case of `TestSet` gives `s.files.EXPECT().Write(...)` its answer: a change,
+no change, or an error.
 
 ## Generate and confirm
 
@@ -235,13 +334,11 @@ setting's default, its environment variable `OSAPI_BEHAVIORS_MOTD_PATH` and its
 just test
 ```
 
-You wrote no test. The tests of the scaffold cover its own code.
-`methods_public_test.go` calls each method on a mock provider.
-`linux_public_test.go` runs the provider on an in-memory filesystem.
-`behavior_public_test.go` validates the definition. It has one line,
-`behaviortest.Run(s.T(), motd.Behavior)`, that runs the examples and refusals
-through the methods and the provider. osapi generates the rest from the
-definition:
+You wrote one test, of the provider. `methods_public_test.go` from the scaffold
+calls each method on a mock provider. `behavior_public_test.go` validates the
+definition. It has one line, `behaviortest.Run(s.T(), motd.Behavior)`, that runs
+the examples and refusals through the methods and the provider. osapi generates
+the rest from the definition:
 
 | What                   | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -256,8 +353,8 @@ To see them for `motd` alone:
 go test ./internal/behaviors/motd/... -v
 ```
 
-A provider test of our own is only for what an example cannot show, such as a
-parser's edge cases.
+Write a provider test only for what an example cannot show, such as an error or
+a parser's edge cases.
 
 ## Run it
 
@@ -281,7 +378,8 @@ One directory, one import line, and a behavior with:
 - an OpenAPI spec, under API
 - a docs page under Behaviors, with each example rendered as the CLI prints it
   and what it changes on the host
-- a provider the agent builds on each Linux family
+- a provider the agent builds on each Linux family, which root runs only through
+  the two steps that it declares
 - a span and three metrics on every call
 - a setting with a default, an environment variable, a flag and validation
 - provider, API, CLI and integration tests, from the examples.
