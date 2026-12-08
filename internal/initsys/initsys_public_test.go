@@ -180,6 +180,13 @@ func (s *InitsysPublicTestSuite) TestAgentSandbox() {
 			},
 		},
 		{
+			name: "the agent runs in its domain and its profile, and starts without them",
+			validateFunc: func(got []string) {
+				s.Contains(got, "SELinuxContext=-system_u:system_r:osapi_agent_t:s0")
+				s.Contains(got, "AppArmorProfile=-osapi-agent")
+			},
+		},
+		{
 			name:   "when the agent has groups, each is a supplementary group once, in order",
 			groups: []string{"systemd-journal", "adm", "adm"},
 			validateFunc: func(got []string) {

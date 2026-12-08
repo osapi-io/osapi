@@ -25,6 +25,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -371,6 +373,20 @@ func dirOf(
 }
 
 // has is whether got has each of want.
+// before checks that got has first, and a call with the prefix then
+// after it.
+func (s *LinuxPublicTestSuite) before(
+	got *calls,
+	first string,
+	then string,
+) {
+	i := slices.Index(*got, first)
+	s.Require().GreaterOrEqual(i, 0, first)
+	j := slices.IndexFunc(*got, func(c string) bool { return strings.HasPrefix(c, then) })
+	s.Require().GreaterOrEqual(j, 0, then)
+	s.Less(i, j)
+}
+
 func (s *LinuxPublicTestSuite) has(
 	got *calls,
 	want ...string,
@@ -868,6 +884,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"file.deploy:"+install.ProfileFile,
 					"apparmor_parser-r:"+install.ProfileFile,
 				)
+				s.before(got, "apparmor_parser-r:"+install.ProfileFile, "unit.start")
 				s.Contains(r.Steps, install.Step{
 					Behavior: "apparmor", Method: "update", Item: "osapi-agent", Changed: true,
 				})
@@ -889,6 +906,21 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "apparmor", Method: "update", Item: "osapi-agent",
 				})
+			},
+		},
+		{
+			name: "when the file of the profile is the same and the kernel lost it, it loads it again",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {}\n", install.ProfileFile: "(module)\n",
+				},
+				ping: "0 10", apparmor: "on",
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "apparmor_parser-r:"+install.ProfileFile)
 			},
 		},
 		{
@@ -1611,7 +1643,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
-				s.has(
+				s.before(
 					got,
 					"apparmor_parser-R:"+install.ProfileFile,
 					"file.undeploy:"+install.ProfileFile,
