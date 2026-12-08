@@ -71,6 +71,8 @@ const (
 	PermJobWrite            Permission = "job:write"
 	PermPkiRead             Permission = "pki:read"
 	PermPkiWrite            Permission = "pki:write"
+	PermReconcilerRead      Permission = "reconciler:read"
+	PermReconcilerWrite     Permission = "reconciler:write"
 	PermSecretRead          Permission = "secret:read"
 	PermSecretWrite         Permission = "secret:write"
 )
@@ -142,6 +144,8 @@ func (Permission) Values() []Permission {
 		PermJobWrite,
 		PermPkiRead,
 		PermPkiWrite,
+		PermReconcilerRead,
+		PermReconcilerWrite,
 		PermSecretRead,
 		PermSecretWrite,
 	}

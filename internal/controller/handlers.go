@@ -46,12 +46,14 @@ import (
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
 	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	uiassets "github.com/osapi-io/osapi/ui"
@@ -78,6 +80,8 @@ type handlerDeps struct {
 	// metrics refresh, which Stop ends; with none, handlers makes one with
 	// no refresh.
 	health *health.Health
+	// reconcilers reads and changes the state of the reconcilers.
+	reconcilers *reconciler.Manager
 }
 
 // handlers returns each REST API handler. The UI handler is only there
@@ -119,6 +123,7 @@ func handlers(
 			secretsDeps(d),
 			secretDeps(d),
 			pkiDeps(d),
+			reconcilerDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
 			dispatch.Deps{JobClient: d.jobs},
@@ -261,4 +266,17 @@ func secretDeps(
 	}
 
 	return deps
+}
+
+// reconcilerDeps is what the reconciler group uses: the manager. A
+// controller with no manager gives no Reconcilers, not an interface that
+// holds a nil pointer.
+func reconcilerDeps(
+	d handlerDeps,
+) reconcilers.Deps {
+	if d.reconcilers == nil {
+		return reconcilers.Deps{}
+	}
+
+	return reconcilers.Deps{Reconcilers: d.reconcilers}
 }

@@ -534,6 +534,8 @@ components:
         - GetPKIKeyRotation
         - GetPKINATSCertRotation
         - GetPKITLS
+        - GetReconciler
+        - GetReconcilers
         - GetSecret
         - GetSecretValue
         - GetSecretVaults
@@ -542,6 +544,7 @@ components:
         - ListDeadLetters
         - ListPKICerts
         - ListPKITLS
+        - PauseReconciler
         - PostFile
         - PostNodeCertificate
         - PostNodeCommandExec
@@ -591,10 +594,12 @@ components:
         - PutNodeUserPassword
         - PutSecret
         - RejectMachine
+        - ResumeReconciler
         - RetryJobByID
         - RevokeMachine
         - RotatePKIKey
         - RotatePKINATSCert
+        - RunReconciler
         - UndrainAgent
       type: string
     Permission:
@@ -664,6 +669,8 @@ components:
         - job:write
         - pki:read
         - pki:write
+        - reconciler:read
+        - reconciler:write
         - secret:read
         - secret:write
       type: string

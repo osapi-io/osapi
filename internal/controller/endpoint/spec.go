@@ -437,6 +437,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Reconcilers",
+			Does: "The reconciler.Manager of the controller: the status of each reconciler, the result of each key, and the pause, resume and run that the API asks for. It reads and writes the reconcile bucket.",
+			When: "For the reconciler group. A reconciler itself is defined with the reconciler DSL, not as an endpoint.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Health",
 			Does: "The health.Reporter of the controller: the state of NATS, the controller and its parts, for the health, controller, nats and agent groups.",
 			When: "For a group that reports whether a part of osapi is up.",

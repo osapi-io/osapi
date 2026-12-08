@@ -330,7 +330,8 @@ stream.
 The credentials of `operator create` have the subjects of the version that made
 them, and so has the template of the agents' signing key in `resolver.conf`.
 After an upgrade that adds a subject, such as `join.rotate` for the rotation of
-an agent's keys, sign them again with the same keys:
+an agent's keys, or the `reconcile` bucket of the reconcilers, sign them again
+with the same keys:
 
 ```bash
 osapi nats auth operator update --out /etc/osapi/nats

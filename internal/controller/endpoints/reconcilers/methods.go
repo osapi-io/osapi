@@ -1,0 +1,164 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconcilers
+
+import (
+	"context"
+	"errors"
+
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/reconciler"
+)
+
+// List returns the status of each reconciler.
+func List(
+	ctx context.Context,
+	d Deps,
+	_ ListInput,
+) (ListResponse, error) {
+	if d.Reconcilers == nil {
+		return ListResponse{}, endpoint.Internal("failed to read the reconcilers", errNoManager)
+	}
+	all, err := d.Reconcilers.List(ctx)
+	if err != nil {
+		return ListResponse{}, endpoint.Internal("failed to read the reconcilers", err)
+	}
+	items := make([]Reconciler, 0, len(all))
+	for _, st := range all {
+		items = append(items, reconcilerOf(st))
+	}
+
+	return ListResponse{TotalItems: len(items), Items: items}, nil
+}
+
+// Get returns one reconciler, and the result of each of its keys.
+func Get(
+	ctx context.Context,
+	d Deps,
+	in NameInput,
+) (Detail, error) {
+	if d.Reconcilers == nil {
+		return Detail{}, endpoint.Internal("failed to read the reconciler", errNoManager)
+	}
+	got, err := d.Reconcilers.Get(ctx, in.Name)
+	if err != nil {
+		return Detail{}, mapped(err, in.Name, "failed to read the reconciler")
+	}
+	r := reconcilerOf(got.Status)
+	out := Detail{
+		Name: r.Name, Kind: r.Kind, Mode: r.Mode, Leader: r.Leader, Paused: r.Paused,
+		Queue: r.Queue, Keys: r.Keys, LastRun: r.LastRun, LastError: r.LastError,
+		Results: make([]KeyResult, 0, len(got.Results)),
+	}
+	for _, res := range got.Results {
+		out.Results = append(out.Results, KeyResult{
+			Key: res.Key, Outcome: string(res.Outcome), Error: res.Error,
+			Retries: res.Retries, Time: res.Time,
+		})
+	}
+
+	return out, nil
+}
+
+// Pause pauses a reconciler in each controller.
+func Pause(
+	ctx context.Context,
+	d Deps,
+	in NameInput,
+) (struct{}, error) {
+	if d.Reconcilers == nil {
+		return struct{}{}, endpoint.Internal("failed to pause the reconciler", errNoManager)
+	}
+	if err := d.Reconcilers.Pause(ctx, in.Name, true); err != nil {
+		return struct{}{}, mapped(err, in.Name, "failed to pause the reconciler")
+	}
+
+	return struct{}{}, nil
+}
+
+// Resume resumes a reconciler in each controller.
+func Resume(
+	ctx context.Context,
+	d Deps,
+	in NameInput,
+) (struct{}, error) {
+	if d.Reconcilers == nil {
+		return struct{}{}, endpoint.Internal("failed to resume the reconciler", errNoManager)
+	}
+	if err := d.Reconcilers.Pause(ctx, in.Name, false); err != nil {
+		return struct{}{}, mapped(err, in.Name, "failed to resume the reconciler")
+	}
+
+	return struct{}{}, nil
+}
+
+// Run puts one key, or each key, of a reconciler in its queue now.
+func Run(
+	ctx context.Context,
+	d Deps,
+	in RunInput,
+) (struct{}, error) {
+	if d.Reconcilers == nil {
+		return struct{}{}, endpoint.Internal("failed to run the reconciler", errNoManager)
+	}
+	if err := d.Reconcilers.Run(ctx, in.Name, in.Body.Key); err != nil {
+		return struct{}{}, mapped(err, in.Name, "failed to run the reconciler")
+	}
+
+	return struct{}{}, nil
+}
+
+// errNoManager is a controller that runs no reconcilers, such as one in a
+// test.
+var errNoManager = errors.New("the controller has no reconciler manager")
+
+// mapped is err as the answer of the route: a 404 for a name that no
+// reconciler has, and a 500 with msg for any other error.
+func mapped(
+	err error,
+	name string,
+	msg string,
+) error {
+	if errors.Is(err, reconciler.ErrNoReconciler) {
+		return endpoint.Errorf(ErrNotFound, "no reconciler %s", name)
+	}
+
+	return endpoint.Internal(msg, err)
+}
+
+// reconcilerOf is the answer of a reconciler's status.
+func reconcilerOf(
+	st reconciler.Status,
+) Reconciler {
+	out := Reconciler{
+		Name: st.Name, Kind: st.Kind, Mode: string(st.Mode), Leader: st.Leader,
+		Paused: st.Paused, Queue: st.Queue, Keys: st.Keys, LastError: st.LastErr,
+	}
+	if st.Mode == reconciler.ModeEach {
+		out.Leader = string(reconciler.ModeEach)
+	}
+	if !st.LastRun.IsZero() {
+		t := st.LastRun
+		out.LastRun = &t
+	}
+
+	return out
+}

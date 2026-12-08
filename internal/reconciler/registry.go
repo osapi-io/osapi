@@ -1,0 +1,98 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+)
+
+var (
+	mu       sync.RWMutex
+	registry = map[string]*Definition{}
+	// duplicates are the names that two definitions registered. Validate
+	// reports them.
+	duplicates []string
+)
+
+// The errors of the framework.
+var (
+	// ErrDeps is a reconciler with no deps, or deps of the wrong type.
+	ErrDeps = errors.New("the deps of the reconciler are wrong")
+	// ErrNoReconciler is a name that no reconciler has.
+	ErrNoReconciler = errors.New("no such reconciler")
+	// ErrEnded is a reconcile that cannot succeed until its desired state
+	// changes. The key does not run again with a backoff.
+	ErrEnded = errors.New("the reconcile cannot succeed")
+	// ErrPending is a fix that an agent confirms later. The key runs again
+	// until the pending confirm finishes.
+	ErrPending = errors.New("the fix is pending")
+	// ErrNotAllowed is a fix whose permission the reconciler does not have.
+	ErrNotAllowed = errors.New("the reconciler does not have the permission")
+)
+
+// Ended is err as a reconcile that cannot succeed until its desired state
+// changes.
+func Ended(
+	err error,
+) error {
+	return fmt.Errorf("%w: %w", ErrEnded, err)
+}
+
+// Register adds d to the registry. Each reconciler's package calls it in
+// a var of its package, as behavior.Register does.
+func Register(
+	d *Definition,
+) *Definition {
+	mu.Lock()
+	defer mu.Unlock()
+	if prev, ok := registry[d.Name]; ok && prev != d {
+		duplicates = append(duplicates, d.Name)
+	}
+	registry[d.Name] = d
+
+	return d
+}
+
+// All are the registered reconcilers, by name.
+func All() []*Definition {
+	mu.RLock()
+	defer mu.RUnlock()
+	out := make([]*Definition, 0, len(registry))
+	for _, d := range registry {
+		out = append(out, d)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+
+	return out
+}
+
+// Lookup is the reconciler with name, or nil.
+func Lookup(
+	name string,
+) *Definition {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	return registry[name]
+}

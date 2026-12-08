@@ -1,0 +1,47 @@
+---
+sidebar_position: 7.3
+---
+
+# Building a reconciler
+
+A reconciler is a loop of the controller. It makes the observed state of osapi
+equal to a desired state, such as the record of each agent's hostname. It runs
+on the controller, not in a request. A change on a host is a
+[behavior](behaviors.md), and a reconciler calls it with `reconciler.Fix`.
+
+A reconciler is one directory, `internal/reconcilers/<name>/`, and one import in
+`internal/reconcilers/all`. The DSL is in `internal/reconciler`. The definition
+gives its name, what it owns, its sources, its mode and its handler. The
+framework gives the queue, the backoff, the lease, the status and the pause.
+`internal/reconcilers/hostname` is a complete reconciler.
+
+## Steps
+
+1. Write the layout: `go run . dsl reconciler create --name <name>`.
+2. Read the [Reconciler DSL](dsl/reconciler.md) reference, or
+   `go run . dsl reconciler spec get`. It lists each part of the DSL, what it
+   does and when to use it.
+3. Change the definition, the `Deps` and the handler. When `Deps` has a field,
+   give it with `reconciler.Provide` in `internal/controller/reconcilers.go`.
+4. Run `go run . dsl reconciler validate`. Each problem ends with its fix, and
+   `--help` lists each rule.
+5. Run the tests of the reconciler and of `internal/reconcilers/all`.
+
+## The handler
+
+The handler reconciles one key. It reads the desired state and the observed
+state, and fixes the difference. Its result tells the framework what to do next:
+
+| The handler returns       | The framework                                      |
+| ------------------------- | -------------------------------------------------- |
+| `Result{}`, nil           | Forgets the key until it changes or the resync     |
+| `Result{RequeueAfter: d}` | Runs the key again after `d`                       |
+| an error                  | Runs the key again after a backoff of 1 s to 5 min |
+| `reconciler.Ended(err)`   | Runs the key again only when the key changes       |
+
+A handler must be safe to run again with the same key. The resync runs each key
+again, and a key can change while the handler runs.
+
+`osapi client reconciler list|get|pause|resume|run` shows and changes the
+reconcilers that a controller runs. The `build-a-reconciler` [skill](skills.md)
+gives the same steps to an agent.

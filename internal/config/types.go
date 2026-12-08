@@ -148,6 +148,18 @@ type NATS struct {
 	FileState  NATSFileState  `mapstructure:"file_state,omitempty"`
 	Enrollment NATSEnrollment `mapstructure:"enrollment,omitempty"`
 	Secrets    NATSSecrets    `mapstructure:"secrets,omitempty"`
+	Reconcile  NATSReconcile  `mapstructure:"reconcile,omitempty"`
+}
+
+// NATSReconcile configuration for the KV bucket of the reconcilers: the
+// lease, the status, the result of each key, and the pause of each
+// reconciler. Only the controller role can write it, and the controller
+// makes it. No TTL.
+type NATSReconcile struct {
+	// Bucket is the KV bucket name of the reconcilers.
+	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket of the reconcilers: each lease, status, result and pause."`
+	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
 }
 
 // NATSSecrets configuration for the KV bucket of the nats vaults. Each value

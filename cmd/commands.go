@@ -64,6 +64,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/pkicert"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkilist"
+	"github.com/osapi-io/osapi/internal/cli/commands/reconcilerdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
@@ -78,6 +79,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/skills"
@@ -175,6 +177,7 @@ func init() {
 	command.Provide(endpointdsl.Group, endpointDSLDeps)
 	command.Provide(behaviordsl.Group, behaviorDSLDeps)
 	command.Provide(chain.Group, chainDeps)
+	command.Provide(reconcilerdsl.Group, reconcilerDSLDeps)
 	command.Provide(clidocs.Group, func() clidocs.Deps {
 		return clidocs.Deps{
 			Root:   rootCmd,
@@ -262,6 +265,14 @@ func dslPages() []clidocs.DSL {
 			Spec: sdktypes.Append(endpoint.Spec),
 		},
 		{
+			Slug: "reconciler", Title: "Reconciler DSL", Position: 6,
+			Intro: "Each part of a reconciler: a loop of the controller that makes the observed " +
+				"state of osapi equal to a desired state. `osapi dsl reconciler spec get` prints " +
+				"the same list from this build. [Building a reconciler](../reconcilers.md) tells " +
+				"how to write one.",
+			Spec: reconciler.Spec,
+		},
+		{
 			Slug: "command", Title: "Command DSL", Position: 5,
 			Intro: "Each part of a local group: a command that runs in the CLI and calls no API. " +
 				"`osapi dsl command spec get` prints the same list from this build. " +
@@ -307,6 +318,16 @@ func behaviorDSLDeps() behaviordsl.Deps {
 			return endpoint.OpenAPI(g)
 		},
 		Platform: func() behavior.PlatformName { return behavior.PlatformName(family.Detect()) },
+	}
+}
+
+// reconcilerDSLDeps is what the reconcilerdsl commands use.
+func reconcilerDSLDeps() reconcilerdsl.Deps {
+	return reconcilerdsl.Deps{
+		Reconcilers: reconciler.All,
+		Validate:    reconciler.Validate,
+		Spec:        func() guide.Spec { return reconciler.Spec },
+		Dir:         ".",
 	}
 }
 

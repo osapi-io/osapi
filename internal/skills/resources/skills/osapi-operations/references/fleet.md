@@ -16,12 +16,28 @@ osapi agent collector spec --json               # the parts of a collector
 ## The audit log
 
 Each change is an entry: a request of the API, or a change that did not go
-through it, with an actor (`system`, `join-token`, `agent`, `local`).
+through it, with an actor (`system`, `join-token`, `agent`, `local`,
+`reconciler`).
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
+```
+
+## The reconcilers
+
+A reconciler is a loop of the controller that makes the observed state equal to
+a desired state, such as the record of each agent's hostname. A key whose
+outcome is `ended` runs again only when the key changes. A pause stops each fix
+until a resume, in each controller.
+
+```sh
+osapi client reconciler list --json               # each one: mode, leader, paused, queue, last_error
+osapi client reconciler get --name hostname --json # the result of each key
+osapi client reconciler pause --name hostname     # admin only; resume to continue
+osapi client reconciler run --name hostname --key agents.web-01
+osapi dsl reconciler list --json                  # the reconcilers this binary defines
 ```
 
 ## Files and secrets

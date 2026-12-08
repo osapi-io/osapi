@@ -552,6 +552,7 @@ var pastTense = map[string]string{
 	"deploy": "deployed", "undeploy": "undeployed", "pull": "pulled",
 	"signal": "signaled", "reboot": "rebooted", "shutdown": "shut down",
 	"generate": "generated", "validate": "validated", "rescue": "rescued",
+	"pause": "paused", "resume": "resumed",
 }
 
 // said is what the one line of a method with no body says: what Says set,

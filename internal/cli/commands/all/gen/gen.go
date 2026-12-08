@@ -23,6 +23,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkicert/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkikey/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkilist/gen"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/reconcilerdsl/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/role/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/sdk/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/skill/gen"

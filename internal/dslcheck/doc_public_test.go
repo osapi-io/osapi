@@ -410,6 +410,7 @@ var dsls = []string{
 	"github.com/osapi-io/osapi/internal/behavior",
 	"github.com/osapi-io/osapi/internal/controller/endpoint",
 	"github.com/osapi-io/osapi/internal/cli/command",
+	"github.com/osapi-io/osapi/internal/reconciler",
 }
 
 // categories are why a string of a DSL stays a string.

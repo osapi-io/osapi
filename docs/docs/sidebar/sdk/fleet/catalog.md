@@ -229,24 +229,25 @@ A `string`, one of `AdmitMachine`, `DeleteFileByName`, `DeleteJobByID`,
 `GetNodeServiceByKey`, `GetNodeStatus`, `GetNodeSysctl`, `GetNodeSysctlByKey`,
 `GetNodeTimezone`, `GetNodeUptime`, `GetNodeUser`, `GetNodeUserByKey`,
 `GetNodeUserSshkey`, `GetPKICert`, `GetPKIKeyRotation`,
-`GetPKINATSCertRotation`, `GetPKITLS`, `GetSecret`, `GetSecretValue`,
-`GetSecretVaults`, `GetSecrets`, `GetTrace`, `ListDeadLetters`, `ListPKICerts`,
-`ListPKITLS`, `PostFile`, `PostNodeCertificate`, `PostNodeCommandExec`,
-`PostNodeCommandShell`, `PostNodeConnectivityPing`, `PostNodeDocker`,
-`PostNodeDockerExec`, `PostNodeDockerStart`, `PostNodeDockerStop`,
-`PostNodeGroup`, `PostNodeImagePull`, `PostNodeInterface`,
-`PostNodeInterfaceRoute`, `PostNodeNtp`, `PostNodePackage`,
-`PostNodePowerReboot`, `PostNodePowerShutdown`, `PostNodeProcessSignal`,
-`PostNodeSchedule`, `PostNodeService`, `PostNodeServiceDisable`,
-`PostNodeServiceEnable`, `PostNodeServiceRestart`, `PostNodeServiceStart`,
-`PostNodeServiceStop`, `PostNodeSysctl`, `PostNodeUser`, `PostNodeUserSshkey`,
-`PostSecret`, `PutAgentConfig`, `PutFileByName`, `PutNodeCertificate`,
-`PutNodeDirectory`, `PutNodeDns`, `PutNodeFile`, `PutNodeGroup`,
-`PutNodeHostname`, `PutNodeInterface`, `PutNodeInterfaceRoute`, `PutNodeNtp`,
+`GetPKINATSCertRotation`, `GetPKITLS`, `GetReconciler`, `GetReconcilers`,
+`GetSecret`, `GetSecretValue`, `GetSecretVaults`, `GetSecrets`, `GetTrace`,
+`ListDeadLetters`, `ListPKICerts`, `ListPKITLS`, `PauseReconciler`, `PostFile`,
+`PostNodeCertificate`, `PostNodeCommandExec`, `PostNodeCommandShell`,
+`PostNodeConnectivityPing`, `PostNodeDocker`, `PostNodeDockerExec`,
+`PostNodeDockerStart`, `PostNodeDockerStop`, `PostNodeGroup`,
+`PostNodeImagePull`, `PostNodeInterface`, `PostNodeInterfaceRoute`,
+`PostNodeNtp`, `PostNodePackage`, `PostNodePowerReboot`,
+`PostNodePowerShutdown`, `PostNodeProcessSignal`, `PostNodeSchedule`,
+`PostNodeService`, `PostNodeServiceDisable`, `PostNodeServiceEnable`,
+`PostNodeServiceRestart`, `PostNodeServiceStart`, `PostNodeServiceStop`,
+`PostNodeSysctl`, `PostNodeUser`, `PostNodeUserSshkey`, `PostSecret`,
+`PutAgentConfig`, `PutFileByName`, `PutNodeCertificate`, `PutNodeDirectory`,
+`PutNodeDns`, `PutNodeFile`, `PutNodeGroup`, `PutNodeHostname`,
+`PutNodeInterface`, `PutNodeInterfaceRoute`, `PutNodeNtp`,
 `PutNodePackageUpdates`, `PutNodeSchedule`, `PutNodeService`, `PutNodeSysctl`,
 `PutNodeTimezone`, `PutNodeUser`, `PutNodeUserPassword`, `PutSecret`,
-`RejectMachine`, `RetryJobByID`, `RevokeMachine`, `RotatePKIKey`,
-`RotatePKINATSCert`, `UndrainAgent`.
+`RejectMachine`, `ResumeReconciler`, `RetryJobByID`, `RevokeMachine`,
+`RotatePKIKey`, `RotatePKINATSCert`, `RunReconciler`, `UndrainAgent`.
 
 ### Permission
 
@@ -265,8 +266,8 @@ A `string`, one of `health:read`, `trace:read`, `secret:use`, `secret:reveal`,
 `service:execute`, `status:read`, `sysctl:read`, `sysctl:write`,
 `timezone:read`, `timezone:write`, `uptime:read`, `user:read`, `user:write`,
 `admission:read`, `admission:write`, `agent:read`, `agent:write`, `audit:read`,
-`catalog:read`, `job:read`, `job:write`, `pki:read`, `pki:write`, `secret:read`,
-`secret:write`.
+`catalog:read`, `job:read`, `job:write`, `pki:read`, `pki:write`,
+`reconciler:read`, `reconciler:write`, `secret:read`, `secret:write`.
 
 ## Example
 

@@ -1940,11 +1940,11 @@ func (l *auditLog) Write(
 	return l.err
 }
 
-// TestFollowHostnames is a host whose hostname changed: its record follows a
+// TestFollowHostname is a host whose hostname changed: its record follows a
 // registration that its key signed, unless another admitted machine holds
 // the name, online or offline (GHSA-j73r). A rename that an agent reported, with
 // no request, is an audit entry as the machine (osapi-io/osapi#1453).
-func (s *AgentPublicTestSuite) TestFollowHostnames() {
+func (s *AgentPublicTestSuite) TestFollowHostname() {
 	renamed := func() job.AgentRegistration {
 		reg := s.base()
 		reg.Hostname = "web-02"
@@ -1962,21 +1962,20 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 	}
 	tests := []struct {
 		name string
-		// watched is the value of each entry of the watch, after the
-		// nil that ends the replay; nil is a delete.
-		watched      func() [][]byte
+		// value is the value of the key in the registry.
+		value        func() []byte
+		getErr       error
 		setupStore   func(*jobmocks.MockAgentKeyStore)
 		noStore      bool
 		noRegistry   bool
-		watchErr     error
-		cancelled    bool
 		auditErr     error
-		wantErr      string
+		wantErr      error
+		wantErrText  string
 		validateFunc func([]audit.Entry)
 	}{
 		{
-			name:    "when no other machine holds the new name, the record follows it, audited",
-			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			name:  "when no other machine holds the new name, the record follows it, audited",
+			value: func() []byte { return encode(renamed()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
 					Return(record("machine-001", "web-01"), nil).AnyTimes()
@@ -1992,7 +1991,7 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 		},
 		{
 			name:     "when the audit log fails, the rename stands",
-			watched:  func() [][]byte { return [][]byte{encode(renamed())} },
+			value:    func() []byte { return encode(renamed()) },
 			auditErr: errors.New("stream down"),
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
@@ -2005,8 +2004,8 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 			// The holder is offline: it has no entry in the registry, which
 			// holds only the machines that are online. The store reads the
 			// admitted records, so the registry is not read.
-			name:    "when another admitted machine holds the name, also offline, the claim is refused",
-			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			name:  "when another admitted machine holds the name, also offline, the claim is refused",
+			value: func() []byte { return encode(renamed()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
 					Return(record("machine-001", "web-01"), nil).AnyTimes()
@@ -2014,26 +2013,28 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 					Return(fmt.Errorf("%w: web-02 is the hostname of machine-002",
 						client.ErrHostnameHeld))
 			},
+			wantErr:      client.ErrHostnameHeld,
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:    "when the record cannot be renamed, the claim is refused",
-			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			name:  "when the record cannot be renamed, it is the error",
+			value: func() []byte { return encode(renamed()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
 					Return(record("machine-001", "web-01"), nil).AnyTimes()
 				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").
 					Return(errors.New("kv: down"))
 			},
+			wantErrText:  "record the new hostname of machine-001: kv: down",
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
 			name: "when a registration is not signed by the machine's key, nothing follows",
-			watched: func() [][]byte {
+			value: func() []byte {
 				reg := s.base()
 				reg.Hostname = "web-02"
 
-				return [][]byte{encode(reg)}
+				return encode(reg)
 			},
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
@@ -2042,8 +2043,8 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:    "when the hostname did not change, nothing follows",
-			watched: func() [][]byte { return [][]byte{encode(s.signed(s.base()))} },
+			name:  "when the hostname did not change, nothing follows",
+			value: func() []byte { return encode(s.signed(s.base())) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
 					Return(record("machine-001", "web-01"), nil)
@@ -2051,8 +2052,8 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:    "when the machine has no record, nothing follows",
-			watched: func() [][]byte { return [][]byte{encode(renamed())} },
+			name:  "when the machine has no record, nothing follows",
+			value: func() []byte { return encode(renamed()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
 				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
 					Return(nil, client.ErrResponseKeyUnknown)
@@ -2060,22 +2061,22 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:         "when an entry is a delete or does not decode, it is skipped",
-			watched:      func() [][]byte { return [][]byte{nil, []byte("not json")} },
+			name:         "when the key does not decode, nothing follows",
+			value:        func() []byte { return []byte("not json") },
 			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:         "when ctx ends, the watch ends",
-			cancelled:    true,
+			name:         "when the key is gone, nothing follows",
+			getErr:       jetstream.ErrKeyNotFound,
 			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:         "when the watch cannot start, it is the error",
-			watchErr:     errors.New("nats: down"),
+			name:         "when the registry cannot be read, it is the error",
+			getErr:       errors.New("nats: down"),
 			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
-			wantErr:      "watch the registry: nats: down",
+			wantErrText:  "read the registration agents.web-01: nats: down",
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
@@ -2113,39 +2114,25 @@ func (s *AgentPublicTestSuite) TestFollowHostnames() {
 			}
 			log := &auditLog{err: tc.auditErr}
 			c.SetAudit(log)
-			if tc.watched != nil || tc.watchErr != nil {
-				ch := make(chan jetstream.KeyValueEntry, 8)
-				ch <- nil
-				if tc.watched != nil {
-					for _, v := range tc.watched() {
-						e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-						e.EXPECT().Value().Return(v).AnyTimes()
-						ch <- e
-					}
+			if tc.value != nil || tc.getErr != nil {
+				var entry jetstream.KeyValueEntry
+				if tc.value != nil {
+					e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+					e.EXPECT().Value().Return(tc.value()).AnyTimes()
+					entry = e
 				}
-				close(ch)
-				var watch <-chan jetstream.KeyValueEntry = ch
-				if tc.watchErr != nil {
-					watch = nil
-				}
-				s.mockNC.EXPECT().KVWatch(gomock.Any(), "registry", "agents.>").
-					Return(watch, tc.watchErr)
+				s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.web-01").
+					Return(entry, tc.getErr)
 			}
 
-			ctx := s.ctx
-			if tc.cancelled {
-				cctx, cancel := context.WithCancel(s.ctx)
-				cancel()
-				ctx = cctx
-				s.mockNC.EXPECT().KVWatch(gomock.Any(), "registry", "agents.>").
-					Return(make(chan jetstream.KeyValueEntry), nil)
-			}
+			err = c.FollowHostname(s.ctx, "agents.web-01")
 
-			err = c.FollowHostnames(ctx)
-
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-			} else {
+			switch {
+			case tc.wantErr != nil:
+				s.ErrorIs(err, tc.wantErr)
+			case tc.wantErrText != "":
+				s.EqualError(err, tc.wantErrText)
+			default:
 				s.NoError(err)
 			}
 			tc.validateFunc(log.entries)

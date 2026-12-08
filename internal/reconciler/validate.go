@@ -1,0 +1,205 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// Problem is one rule that a definition breaks.
+type Problem struct {
+	// Reconciler is the reconciler it is about.
+	Reconciler string `json:"reconciler"`
+	// Rule is the name of the rule, from Checks.
+	Rule string `json:"rule"`
+	// Message says what is wrong.
+	Message string `json:"message"`
+	// Fix is how to fix it, from the check of Rule.
+	Fix string `json:"fix" table:"-"`
+}
+
+// The rules that Validate checks, by the name that a Problem reports.
+const (
+	RuleName      = "name"
+	RuleDoes      = "does"
+	RuleKind      = "kind"
+	RuleHandler   = "handler"
+	RuleSource    = "source"
+	RuleBucket    = "bucket"
+	RuleEvery     = "every"
+	RuleMode      = "mode"
+	RuleWorkers   = "workers"
+	RuleResync    = "resync"
+	RuleAllows    = "allows"
+	RuleDuplicate = "duplicate"
+)
+
+// Checks are the rules of a definition, with what each requires and its
+// fix. osapi dsl reconciler validate prints them.
+var Checks = guide.Checks{
+	{
+		Rule:     RuleName,
+		Requires: "The name is lower case letters, digits and hyphens, and starts with a letter.",
+		Fix:      "Rename the reconciler, such as hostname or stale-machine.",
+	},
+	{
+		Rule:     RuleDoes,
+		Requires: "Define has what the reconciler does, in one sentence.",
+		Fix:      "Give Define its second argument.",
+	},
+	{
+		Rule:     RuleKind,
+		Requires: "The reconciler names the thing that it owns with Kind.",
+		Fix:      "Add Kind(\"<Thing>\"), such as Kind(\"AgentHostname\").",
+	},
+	{
+		Rule:     RuleHandler,
+		Requires: "Define has a handler that reconciles one key.",
+		Fix:      "Give Define its third argument, a func(ctx, Deps, Request) (Result, error).",
+	},
+	{
+		Rule:     RuleSource,
+		Requires: "The reconciler has at least one source: a Watch or an Every.",
+		Fix:      "Add Watch(bucket, pattern) for a state in a bucket, or Every(interval) for a state with no key.",
+	},
+	{
+		Rule:     RuleBucket,
+		Requires: "A Watch names a bucket of Buckets(), and a pattern.",
+		Fix:      "Use a Bucket constant, such as BucketRegistry, and a pattern such as agents.>.",
+	},
+	{
+		Rule:     RuleEvery,
+		Requires: "An Every has an interval of one second or more.",
+		Fix:      "Give Every a longer interval, such as time.Minute.",
+	},
+	{
+		Rule:     RuleMode,
+		Requires: "The mode is leader or each.",
+		Fix:      "Leave the default, leader, or add Each().",
+	},
+	{
+		Rule:     RuleWorkers,
+		Requires: "Workers is one or more.",
+		Fix:      "Remove Workers for one worker, or give it a count above zero.",
+	},
+	{
+		Rule:     RuleResync,
+		Requires: "Resync is zero, which is no resync, or one minute or more.",
+		Fix:      "Remove Resync for the default of ten minutes, or give it one minute or more.",
+	},
+	{
+		Rule:     RuleAllows,
+		Requires: "Each permission of Allows is resource:verb, with a verb of osapi.",
+		Fix:      "Use the permission of the behavior method that Fix runs, such as hostname:write.",
+	},
+	{
+		Rule:     RuleDuplicate,
+		Requires: "No two reconcilers have the same name.",
+		Fix:      "Rename one of them.",
+	},
+}
+
+// Buckets are the buckets that a Watch can name.
+func Buckets() []Bucket {
+	return []Bucket{BucketRegistry, BucketEnrollment, BucketState, BucketJobs}
+}
+
+// Modes are the values of a definition's mode.
+func Modes() []Mode {
+	return []Mode{ModeLeader, ModeEach}
+}
+
+var (
+	validName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	validPerm = regexp.MustCompile(`^[a-z][a-z0-9-]*:([a-z]+)$`)
+)
+
+// verbs are the verbs of a permission.
+var verbs = []types.Verb{
+	types.VerbRead, types.VerbWrite, types.VerbExecute, types.VerbShell, types.VerbExec,
+}
+
+// Validate is each rule that d breaks.
+func Validate(
+	d *Definition,
+) []Problem {
+	var out []Problem
+	add := func(rule string, format string, args ...any) {
+		out = append(out, Problem{
+			Reconciler: d.Name,
+			Rule:       rule,
+			Message:    fmt.Sprintf(format, args...),
+			Fix:        Checks.Fix(rule),
+		})
+	}
+	if !validName.MatchString(d.Name) {
+		add(RuleName, "%q is not a name", d.Name)
+	}
+	if strings.TrimSpace(d.Does) == "" {
+		add(RuleDoes, "%s does not say what it does", d.Name)
+	}
+	if strings.TrimSpace(d.Kind) == "" {
+		add(RuleKind, "%s has no Kind", d.Name)
+	}
+	if d.handle == nil {
+		add(RuleHandler, "%s has no handler", d.Name)
+	}
+	if len(d.Sources) == 0 {
+		add(RuleSource, "%s has no source", d.Name)
+	}
+	for _, src := range d.Sources {
+		switch {
+		case src.Bucket == "" && src.Every < minEvery:
+			add(RuleEvery, "%s has an Every of %s", d.Name, src.Every)
+		case src.Bucket != "" && (!slices.Contains(Buckets(), src.Bucket) || src.Pattern == ""):
+			add(RuleBucket, "%s watches %q with the pattern %q", d.Name, src.Bucket, src.Pattern)
+		}
+	}
+	if !slices.Contains(Modes(), d.Mode) {
+		add(RuleMode, "%s has the mode %q", d.Name, d.Mode)
+	}
+	if d.Workers < 1 {
+		add(RuleWorkers, "%s has %d workers", d.Name, d.Workers)
+	}
+	if d.Resync != 0 && d.Resync < minResync {
+		add(RuleResync, "%s has a resync of %s", d.Name, d.Resync)
+	}
+	for _, p := range d.Allows {
+		m := validPerm.FindStringSubmatch(string(p))
+		if m == nil || !slices.Contains(verbs, types.Verb(m[1])) {
+			add(RuleAllows, "%s allows %q", d.Name, p)
+		}
+	}
+	mu.RLock()
+	dup := slices.Contains(duplicates, d.Name)
+	mu.RUnlock()
+	if dup {
+		add(RuleDuplicate, "two reconcilers have the name %s", d.Name)
+	}
+
+	return out
+}

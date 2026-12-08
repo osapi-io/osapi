@@ -42,6 +42,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkicert"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/pkilist"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/reconcilerdsl"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/role"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/skill"

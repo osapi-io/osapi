@@ -1668,6 +1668,52 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Reconciler",
+          key: "fleet-reconciler",
+          link: {
+            type: "doc",
+            id: "gen/api/reconciler-api-reconciler",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-reconcilers",
+              label: "List the reconcilers",
+              className: "api-method get",
+              key: "fleet-reconciler-api-reconciler-gen-api-get-reconcilers",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-reconciler",
+              label: "Get a reconciler",
+              className: "api-method get",
+              key: "fleet-reconciler-api-reconciler-gen-api-get-reconciler",
+            },
+            {
+              type: "doc",
+              id: "gen/api/pause-reconciler",
+              label: "Pause a reconciler",
+              className: "api-method post",
+              key: "fleet-reconciler-api-reconciler-gen-api-pause-reconciler",
+            },
+            {
+              type: "doc",
+              id: "gen/api/resume-reconciler",
+              label: "Resume a reconciler",
+              className: "api-method post",
+              key: "fleet-reconciler-api-reconciler-gen-api-resume-reconciler",
+            },
+            {
+              type: "doc",
+              id: "gen/api/run-reconciler",
+              label: "Run a reconciler now",
+              className: "api-method post",
+              key: "fleet-reconciler-api-reconciler-gen-api-run-reconciler",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Telemetry",
           key: "fleet-telemetry",
           link: {

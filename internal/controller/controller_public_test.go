@@ -43,6 +43,8 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -51,6 +53,10 @@ import (
 
 type ControllerPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *ControllerPublicTestSuite) TearDownSubTest() {
+	controller.ResetReconcilerFns()
 }
 
 func TestControllerPublicTestSuite(
@@ -94,6 +100,7 @@ func natsConfig() config.NATS {
 		FileState:  config.NATSFileState{Bucket: "file-state"},
 		Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment"},
 		Secrets:    config.NATSSecrets{Bucket: "secrets", History: 5},
+		Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "memory", Replicas: 1},
 	}
 }
 
@@ -271,6 +278,37 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "create the enrollment KV bucket",
+		},
+		{
+			name: "when the reconcile bucket fails does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.NATS.Reconcile.Bucket = "bad name"
+				return cfg
+			},
+			wantErr: "create the reconcile KV bucket",
+		},
+		{
+			name: "when the hostname reconciler takes no deps does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				controller.SetProvideHostnameFn(func(hostname.Deps) error {
+					return errors.New("the deps of the reconciler are wrong")
+				})
+				return cfg
+			},
+			wantErr: "the deps of the reconciler are wrong",
+		},
+		{
+			name: "when the reconciler manager cannot start does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				controller.SetNewManagerFn(func(reconciler.Config) (*reconciler.Manager, error) {
+					return nil, errors.New("a bucket is missing")
+				})
+				return cfg
+			},
+			wantErr: "a bucket is missing",
 		},
 		{
 			name:       "when a vault is configured opens it",

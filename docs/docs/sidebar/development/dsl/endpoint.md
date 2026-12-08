@@ -551,6 +551,15 @@ machine.
 Use: For the agent group's list and get, which show an agent whose keys are not
 the admitted keys as Refused, with the KeyMismatch condition.
 
+### `Reconcilers`
+
+The reconciler.Manager of the controller: the status of each reconciler, the
+result of each key, and the pause, resume and run that the API asks for. It
+reads and writes the reconcile bucket.
+
+Use: For the reconciler group. A reconciler itself is defined with the
+reconciler DSL, not as an endpoint.
+
 ### `Health`
 
 The health.Reporter of the controller: the state of NATS, the controller and its
@@ -1093,8 +1102,8 @@ power:execute, process:read, process:execute, schedule:read, schedule:write,
 service:read, service:write, service:execute, status:read, sysctl:read,
 sysctl:write, timezone:read, timezone:write, uptime:read, user:read, user:write,
 admission:read, admission:write, agent:read, agent:write, audit:read,
-catalog:read, job:read, job:write, pki:read, pki:write, secret:read,
-secret:write.
+catalog:read, job:read, job:write, pki:read, pki:write, reconciler:read,
+reconciler:write, secret:read, secret:write.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

@@ -74,4 +74,5 @@ var Defaults = config.NATS{
 	FileState:  config.NATSFileState{Bucket: "file-state", Storage: "file", Replicas: 1},
 	Secrets:    config.NATSSecrets{Bucket: "secrets", History: 10, Storage: "file", Replicas: 1},
 	Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment", Storage: "file", Replicas: 1},
+	Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "file", Replicas: 1},
 }

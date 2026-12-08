@@ -50,6 +50,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 				FileState:  config.NATSFileState{Bucket: "file-state"},
 				Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment"},
 				Secrets:    config.NATSSecrets{Bucket: "secrets"},
+				Reconcile:  config.NATSReconcile{Bucket: "reconcile"},
 			},
 			validateFunc: func(got []config.KVBucketInfo) {
 				s.Len(got, len([]string{
@@ -60,6 +61,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 					"file-state",
 					"enrollment",
 					"secrets",
+					"reconcile",
 				}))
 				for i, info := range got {
 					s.Equal([]string{
@@ -70,6 +72,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 						"file-state",
 						"enrollment",
 						"secrets",
+						"reconcile",
 					}[i], info.Name)
 					s.Equal([]string{
 						"job-queue",
@@ -79,6 +82,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 						"file-state",
 						"agent-enrollment",
 						"secrets",
+						"reconcile",
 					}[i], info.Bucket)
 				}
 			},
@@ -95,6 +99,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 					"file-state",
 					"enrollment",
 					"secrets",
+					"reconcile",
 				}))
 				for i, info := range got {
 					s.Equal([]string{
@@ -105,8 +110,9 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 						"file-state",
 						"enrollment",
 						"secrets",
+						"reconcile",
 					}[i], info.Name)
-					s.Equal([]string{"", "", "", "", "", "", ""}[i], info.Bucket)
+					s.Equal([]string{"", "", "", "", "", "", "", ""}[i], info.Bucket)
 				}
 			},
 		},
@@ -126,6 +132,7 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 					"file-state",
 					"enrollment",
 					"secrets",
+					"reconcile",
 				}))
 				for i, info := range got {
 					s.Equal([]string{
@@ -136,9 +143,11 @@ func (s *NATSPublicTestSuite) TestAllKVBuckets() {
 						"file-state",
 						"enrollment",
 						"secrets",
+						"reconcile",
 					}[i], info.Name)
 					s.Equal([]string{
 						"job-queue",
+						"",
 						"",
 						"",
 						"",

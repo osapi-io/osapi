@@ -85,7 +85,7 @@ test: linux-tune
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
 go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check"
-go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
+go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
 # and the shared 20000 gave 7 shards of over 3 minutes each.
@@ -164,6 +164,24 @@ command-scaffold-check:
     # The scaffold is not a command that a user runs, so no skill teaches it.
     go test -count=1 -skip TestRootTestSuite/TestSkillsTeachEachGroup \
         ./internal/cli/commands/scaffoldcheck/... ./internal/cli/commands/all/ ./cmd/
+
+# Fail when a reconciler that osapi dsl reconciler create writes does not pass its tests
+#
+# As endpoint-scaffold-check does for endpoint groups: the recipe writes a
+# reconciler in a copy of the checkout, and runs its tests, the tests of
+# every reconciler and the tests of the controller, which starts them. The
+# checkout itself does not change.
+reconciler-scaffold-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    rsync -a --exclude .git --exclude .worktrees --exclude node_modules \
+        --exclude /dist --exclude /examples --exclude /docs/build ./ "$tmp/"
+    cd "$tmp"
+    go run . dsl reconciler create --name scaffoldcheck --description "A scaffold check." >/dev/null
+    go run . dsl reconciler validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
+    go test -count=1 ./internal/reconcilers/... ./internal/controller/
 
 # Fail when a behavior's own code is not fully covered
 #
