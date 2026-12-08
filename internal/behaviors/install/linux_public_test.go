@@ -381,9 +381,9 @@ func (s *LinuxPublicTestSuite) before(
 	then string,
 ) {
 	i := slices.Index(*got, first)
-	s.Require().GreaterOrEqual(i, 0, first)
+	s.Require().GreaterOrEqual(i, 0)
 	j := slices.IndexFunc(*got, func(c string) bool { return strings.HasPrefix(c, then) })
-	s.Require().GreaterOrEqual(j, 0, then)
+	s.Require().GreaterOrEqual(j, 0)
 	s.Less(i, j)
 }
 
