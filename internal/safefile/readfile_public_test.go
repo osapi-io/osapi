@@ -302,6 +302,20 @@ func (s *ReadFilePublicTestSuite) TestReadFile() {
 			wantErr: "it must be a directory, not a link",
 		},
 		{
+			name: "when a directory above dir can be searched but not read the file is read",
+			setup: func(dir string) string {
+				state := filepath.Join(dir, "state")
+				s.Require().NoError(os.MkdirAll(filepath.Join(state, "tls"), 0o700))
+				s.Require().NoError(os.WriteFile(filepath.Join(state, "tls",
+					"controller.creds"), []byte("creds"), 0o600))
+				s.Require().NoError(os.Chmod(state, 0o311))
+				s.T().Cleanup(func() { _ = os.Chmod(state, 0o700) })
+
+				return filepath.Join(state, "tls")
+			},
+			want: "creds",
+		},
+		{
 			name: "when the file is larger than MaxRead it is refused",
 			setup: func(dir string) string {
 				s.Require().NoError(os.WriteFile(filepath.Join(dir, "controller.creds"),
