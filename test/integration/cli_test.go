@@ -189,11 +189,12 @@ func jsonDocuments(
 // refusalArgs are the flags of r, a refusal's input. A field that r leaves
 // zero and whose flag has a default, such as join token create's
 // --expires, is given as its zero value: left out, the flag's default
-// fills it, and the refusal is a valid call.
+// fills it, and the refusal is a valid call. A field of the body that has
+// a flag, such as reconciler run's --key, is given by that flag.
 func refusalArgs(
 	r any,
 ) []string {
-	args := command.Args(r)
+	args := append(command.Args(r), bodyArgs(r)...)
 	v := reflect.ValueOf(r)
 	for _, f := range command.Flags(v.Type()) {
 		if v.Type().Field(f.Index).Tag.Get("default") == "" || !v.Field(f.Index).IsZero() {
@@ -204,6 +205,30 @@ func refusalArgs(
 			args = append(args, "--"+f.Name+"=")
 		case reflect.Int, reflect.Int64:
 			args = append(args, "--"+f.Name, "0")
+		}
+	}
+
+	return args
+}
+
+// bodyArgs are the flags that set the non-zero fields of r's body that
+// have a flag tag, as the command of an endpoint takes them.
+func bodyArgs(
+	r any,
+) []string {
+	var args []string
+	v := reflect.ValueOf(r)
+	for i := range v.NumField() {
+		f := v.Type().Field(i)
+		if f.Tag.Get("in") != "body" || f.Type.Kind() != reflect.Struct {
+			continue
+		}
+		for j := range f.Type.NumField() {
+			name, fv := f.Type.Field(j).Tag.Get("flag"), v.Field(i).Field(j)
+			if name == "" || fv.IsZero() {
+				continue
+			}
+			args = append(args, "--"+name, fmt.Sprint(fv.Interface()))
 		}
 	}
 

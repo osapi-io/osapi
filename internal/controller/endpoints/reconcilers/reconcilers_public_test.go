@@ -131,6 +131,15 @@ func (s *ReconcilersPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusNoContent,
 		},
 		{
+			name:     "when the key is over 1024 characters, it is a 400",
+			method:   http.MethodPost,
+			path:     "/api/reconciler/hostname/run",
+			token:    token(types.RoleAdmin),
+			body:     `{"key":"` + strings.Repeat("a", 1025) + `"}`,
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:     "when an admin runs one key, it is a 204",
 			method:   http.MethodPost,
 			path:     "/api/reconciler/hostname/run",

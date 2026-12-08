@@ -69,18 +69,6 @@ func ResetWaits() {
 	rewatchDelay, pendingWait = time.Second, 10*time.Second
 }
 
-// SetNowFn replaces the clock of the lease and the results, for testing.
-func SetNowFn(
-	fn func() time.Time,
-) {
-	nowFn = fn
-}
-
-// ResetNowFn puts the real clock back.
-func ResetNowFn() {
-	nowFn = time.Now
-}
-
 // SetScaffoldNow replaces the clock of the scaffold, for testing.
 func SetScaffoldNow(
 	fn func() time.Time,

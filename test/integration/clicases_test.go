@@ -177,7 +177,8 @@ const (
 	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged, and " +
 		"TestPrivileged in privileged_test.go, which the step Privileged of go-int.yml runs"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
-	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check and command-scaffold-check"
+	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
+		"and reconciler-scaffold-check"
 )
 
 // cliPolicies are the commands whose examples do not run as their kind.
@@ -197,6 +198,7 @@ var cliPolicies = map[string]cliPolicy{
 	"dsl behavior create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl reconciler create":    {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
