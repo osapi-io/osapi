@@ -48,14 +48,6 @@ import (
 // writes.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
-// SystemdRun is the path of systemd-run, which starts the transient unit
-// of each call and step on Linux.
-const SystemdRun = "/usr/bin/systemd-run"
-
-// Systemctl is the path of systemctl, which stops a transient unit that ran
-// too long, or whose agent went away.
-const Systemctl = "/usr/bin/systemctl"
-
 // Runner runs argv as root with stdin, and gives its output. An exit code
 // other than 0 is not an error: err is a failure to run it. It ends the run
 // when ctx ends.
@@ -64,55 +56,6 @@ type Runner func(
 	argv []string,
 	stdin string,
 ) (Output, error)
-
-// StopUnit is the Stop of a Server that runs systemctl stop with run. When
-// the stop fails, it writes the failure to the log of the host with record,
-// and kills each process of the unit with SIGKILL. It gives an error only
-// when the kill fails too. A unit that the manager does not have ended
-// already: the stop and the kill take it as stopped.
-func StopUnit(
-	run Runner,
-	record func(Entry),
-) func(unit string) error {
-	return func(unit string) error {
-		out, stopErr := systemctl(run, "stop", "--", unit)
-		if stopErr == nil || out.Exit == stopNotLoaded {
-			return nil
-		}
-		record(Entry{
-			Behavior: "broker",
-			What:     "systemctl stop " + unit,
-			Result:   "failed: " + stopErr.Error() + "; the broker kills it with SIGKILL",
-		})
-		out, err := systemctl(run, "kill", "--signal=SIGKILL", "--", unit)
-		if err != nil && !strings.Contains(out.Stderr, "not loaded") {
-			return errors.Join(stopErr, err)
-		}
-
-		return nil
-	}
-}
-
-// stopNotLoaded is the exit of systemctl stop for a unit that the manager
-// does not have. systemctl kill exits 1 for it, and says "not loaded".
-const stopNotLoaded = 5
-
-// systemctl runs systemctl with args, with run, in StopGrace. A run that
-// exits with a code other than 0 is an error, with its output.
-func systemctl(
-	run Runner,
-	args ...string,
-) (Output, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), StopGrace)
-	defer cancel()
-	out, err := run(ctx, append([]string{Systemctl}, args...), "")
-	if err == nil && out.Exit != 0 {
-		err = fmt.Errorf("systemctl %s: exit %d: %s", strings.Join(args, " "), out.Exit,
-			strings.TrimSpace(out.Stderr))
-	}
-
-	return out, err
-}
 
 // Server is the root broker: it runs one request of the agent, when the
 // declarations compiled into it permit the request, in a transient unit.
@@ -506,20 +449,19 @@ func UnitName(
 		unitChars.ReplaceAllString(behaviorName, "-"), os.Getpid(), unitCount.Add(1))
 }
 
-// UnitArgv is the command line of systemd-run that runs argv in the
-// transient unit with props: it waits for argv to end, gives its exit
-// code, and leaves no unit behind. The unit gets the environment of
-// systemd, not of the broker, and props add only HOME=/tmp. UnitRun
-// connects its standard input, output and error to files.
+// UnitArgv describes the transient unit that runs argv with props, in the
+// syntax of the command line of systemd-run: --unit=, --service-type=exec, a --property= for
+// each setting, then -- and argv. BusRun converts it to the properties of
+// the D-Bus API of systemd with UnitProperties. The unit gets the
+// environment of systemd, not of the broker, and props add only
+// HOME=/tmp. UnitRun connects its standard input, output and error to
+// files.
 func UnitArgv(
 	unit string,
 	props []string,
 	argv []string,
 ) []string {
-	out := []string{
-		SystemdRun, "--unit=" + unit, "--wait", "--collect", "--quiet",
-		"--service-type=exec",
-	}
+	out := []string{"--unit=" + unit, "--service-type=exec"}
 	for _, p := range props {
 		out = append(out, "--property="+p)
 	}

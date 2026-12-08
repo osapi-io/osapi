@@ -78,17 +78,23 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
 		defer cancel()
-		// Each call and step runs in a transient unit, whose streams are
+		// Each call and step runs in a transient unit, which the broker
+		// asks systemd for on its private socket, and whose streams are
 		// files in the runtime directory of the broker.
-		run := privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.RunCommand,
-			privileged.StopUnit(privileged.RunCommand, privileged.Record))
+		sd, closeSystemd, err := privileged.DialSystemd()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = closeSystemd() }()
+		stop := privileged.StopUnit(sd, privileged.Record)
+		run := privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.BusRun(sd), stop)
 		s := &privileged.Server{
 			Platform:    platform,
 			AgentUID:    uint32(uid),
 			Enabled:     privileged.EnabledPath,
 			Binary:      bin,
 			Run:         run,
-			Stop:        privileged.StopUnit(privileged.RunCommand, privileged.Record),
+			Stop:        stop,
 			Record:      privileged.Record,
 			Unmountable: privileged.SELinuxRefuses,
 		}

@@ -22,11 +22,7 @@ package privileged
 
 import (
 	"bytes"
-	"context"
-	"errors"
 	"io"
-	"os/exec"
-	"strings"
 	"sync"
 )
 
@@ -38,33 +34,6 @@ type Output struct {
 	Stderr    string
 	Exit      int
 	Truncated bool
-}
-
-// RunCommand runs argv with stdin and no environment, and keeps at most
-// MaxOutput bytes of its standard output and its standard error together.
-// It is the Runner of the broker.
-func RunCommand(
-	ctx context.Context,
-	argv []string,
-	stdin string,
-) (Output, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Env = []string{}
-	cmd.Dir = "/"
-	cmd.Stdin = strings.NewReader(stdin)
-	room := &budget{left: MaxOutput}
-	stdout, stderr := &limited{room: room}, &limited{room: room}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
-	out := Output{Stdout: stdout.String(), Stderr: stderr.String(), Truncated: room.over}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		out.Exit = exit.ExitCode()
-
-		return out, nil
-	}
-
-	return out, err
 }
 
 // budget is the room that the standard output and the standard error of

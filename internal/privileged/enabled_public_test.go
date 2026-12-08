@@ -20,7 +20,6 @@
 package privileged_test
 
 import (
-	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -223,51 +222,6 @@ func (s *EnabledPublicTestSuite) TestFormatEnabled() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(string(privileged.FormatEnabled(tc.names)))
-		})
-	}
-}
-
-func (s *EnabledPublicTestSuite) TestRunCommand() {
-	tests := []struct {
-		name         string
-		argv         []string
-		stdin        string
-		validateFunc func(out privileged.Output, err error)
-	}{
-		{
-			name: "when the command runs, it runs in / with no environment",
-			argv: []string{"/bin/sh", "-c", `pwd; env | grep -v '^PWD=' | grep -v '^SHLVL=' |` +
-				` grep -v '^_=' | grep -c . ; cat; echo e >&2; exit 3`},
-			stdin: "in",
-			validateFunc: func(out privileged.Output, err error) {
-				s.NoError(err)
-				s.Equal(privileged.Output{Stdout: "/\n0\nin", Stderr: "e\n", Exit: 3}, out)
-			},
-		},
-		{
-			name: "when the output is longer than the limit, the two streams share it",
-			argv: []string{
-				"/bin/sh", "-c",
-				"head -c 700000 /dev/zero; head -c 700000 /dev/zero >&2",
-			},
-			validateFunc: func(out privileged.Output, err error) {
-				s.NoError(err)
-				s.Equal(0, out.Exit)
-				s.Equal(privileged.MaxOutput, len(out.Stdout)+len(out.Stderr))
-				s.True(out.Truncated)
-			},
-		},
-		{
-			name: "when the program does not exist",
-			argv: []string{"/nonexistent/x"},
-			validateFunc: func(_ privileged.Output, err error) {
-				s.Error(err)
-			},
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			tc.validateFunc(privileged.RunCommand(context.Background(), tc.argv, tc.stdin))
 		})
 	}
 }

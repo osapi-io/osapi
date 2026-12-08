@@ -210,7 +210,8 @@ func BrokerSocket(
 // BrokerService is the template unit of the root broker: it runs bin as
 // osapi agent privileged serve as root, with the connection as its
 // standard input and output, in a sandbox. It starts each call and step in
-// a transient unit of its own, which systemd-run asks systemd for.
+// a transient unit of its own, which it asks systemd for on the private
+// socket of systemd.
 func BrokerService(
 	bin string,
 	header []string,
@@ -233,6 +234,8 @@ func BrokerService(
 // transient unit. systemd checks that the user is root, not a capability,
 // and starts each unit as its own child, with the sandbox of the unit, not
 // this one. Thus the broker has no capability: its bounding set is empty.
+// The private socket is /run/systemd/private, which ProtectSystem=strict
+// leaves open, because a connect to a socket does not write the file.
 // The lab confirms that the broker starts and stops units with it.
 var brokerSandbox = []string{
 	"CapabilityBoundingSet=",
