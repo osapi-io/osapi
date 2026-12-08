@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -149,8 +150,7 @@ func (s *CommandSmokeSuite) TestExamples() {
 				var out any
 				if slices.Contains(args, "--json") {
 					s.T().Logf("%s: --json printed no JSON: %s", strings.Join(args, " "), stdout)
-					s.True(json.Valid([]byte(strings.TrimSpace(stdout))))
-					_ = parseJSON(stdout, &out)
+					s.True(jsonDocuments(stdout, &out))
 				}
 				s.fx.after(c)
 				for _, rb := range e.Checks {
@@ -158,6 +158,31 @@ func (s *CommandSmokeSuite) TestExamples() {
 				}
 			})
 		}
+	}
+}
+
+// jsonDocuments reports whether raw is one JSON document or more, and
+// decodes the first into out. A command that pages, such as audit export,
+// prints one document for each page with --json.
+func jsonDocuments(
+	raw string,
+	out any,
+) bool {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	count := 0
+	for {
+		var doc json.RawMessage
+		err := dec.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			return count > 0
+		}
+		if err != nil {
+			return false
+		}
+		if count == 0 {
+			_ = json.Unmarshal(doc, out)
+		}
+		count++
 	}
 }
 
