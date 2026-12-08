@@ -6,6 +6,10 @@ It prints each problem with its behavior, method, rule and message, then the fix
 of each rule, and exits 1 when a rule fails. `osapi dsl behavior spec get`
 describes each part of a behavior.
 
+It checks the behaviors that are in this binary. A new behavior is in a build of
+its checkout: run `go run . dsl behavior validate` there, not the installed
+osapi.
+
 The rules:
 
 - `name`: The behavior and each method have a name of lowercase letters and

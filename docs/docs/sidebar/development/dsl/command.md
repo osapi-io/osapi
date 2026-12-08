@@ -639,8 +639,11 @@ an empty Deps, its types and the tests of its methods, and adds its import to
 internal/cli/commands/all. It builds, validates and passes its tests;
 command-scaffold-check in just test holds it to that.
 
-Use: To start a new group. Then run go generate ./internal/cli/commands/all and
-just cli-docs-generate, and change it.
+Use: To start a new group of the process or the files of a component. Then run
+go generate ./internal/cli/commands/all and just cli-docs-generate, change it,
+and name it in a reference of the osapi-operations or osapi skill, which
+TestSkillsTeachEachGroup in cmd checks. For an operation on a host, use osapi
+dsl behavior create.
 
 ### `osapi dsl command get --name <group>`
 

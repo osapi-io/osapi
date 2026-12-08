@@ -87,7 +87,9 @@ var Group = command.Register(command.Define(
 		Handle(OpenAPIGet),
 	command.Method[CreateInput, CreateOutput]("create").
 		Short("Write a new endpoint group that builds and passes its tests").
-		Long("It writes `internal/controller/endpoints/<name>/` in the osapi checkout in\n"+
+		Long("An endpoint is an operation of the controller itself. For an operation\n"+
+			"on a host, use `osapi dsl behavior create`.\n\n"+
+			"It writes `internal/controller/endpoints/<name>/` in the osapi checkout in\n"+
 			"the current directory, and adds its import to\n"+
 			"`internal/controller/endpoints/all`. The group has a list and a get, an\n"+
 			"empty `Deps` and the tests of its methods. Then run the steps that it\n"+

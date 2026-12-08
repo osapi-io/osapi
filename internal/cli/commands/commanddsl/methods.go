@@ -269,6 +269,8 @@ func Create(
 		"go test ./internal/cli/commands/" + in.Name + "/...",
 		"go run . dsl command validate",
 		"mise exec -- just cli-docs-generate",
+		"name osapi " + string(in.Under) + " " + in.Name + " in a reference of osapi-operations or osapi, " +
+			"under internal/skills/resources/skills, then go test ./cmd/",
 	} {
 		out.Next = append(out.Next, Step{Command: step})
 	}

@@ -178,6 +178,10 @@ type PrivilegedStep struct {
 	Unit           []string `json:"unit"`
 	Read           bool     `json:"read"`
 	RootEquivalent bool     `json:"root_equivalent" label:"Root equivalent"`
+	// Declare is the option that grants a write step of a required
+	// behavior, such as behavior.UsesSteps(service.Behavior, "write"). It
+	// is empty for a step of the behavior itself and for a read step.
+	Declare string `json:"declare" none:"-"`
 }
 
 // MethodInput is the behavior and the method to show.

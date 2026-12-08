@@ -31,6 +31,7 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[ListInput, ListOutput]("list").
 		Short("List the skills that this binary has").
+		Long("`osapi skill get --name <name>` prints one of them.").
 		Example("").
 		Prints(sampleList).
 		Example("--json").

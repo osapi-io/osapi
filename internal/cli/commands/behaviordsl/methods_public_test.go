@@ -316,6 +316,18 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 			},
 		},
 		{
+			name: "when the behavior uses a write step of a required one, it prints the UsesSteps line",
+			in:   behaviordsl.PrivilegesInput{Name: "schedule", Platform: "debian"},
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				declares := map[string]string{}
+				for _, st := range got.Steps {
+					declares[st.Name] = st.Declare
+				}
+				s.Equal(`behavior.UsesSteps(service.Behavior, "write")`, declares["service write"])
+			},
+		},
+		{
 			name: "when there is no such behavior, it says how to list them",
 			in:   behaviordsl.PrivilegesInput{Name: "nope"},
 			validateFunc: func(_ behaviordsl.PrivilegesOutput, err error) {
@@ -378,6 +390,9 @@ func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 }
 
 func (s *MethodsPublicTestSuite) TestCreate() {
+	// The names are never a real behavior's. Create refuses a name that
+	// the registry has, so a name that a developer builds, such as motd of
+	// the tutorial, would fail this test (osapi-io/osapi#2081).
 	root := s.T().TempDir()
 	s.Require().NoError(os.WriteFile(filepath.Join(root, "go.mod"),
 		[]byte("module github.com/osapi-io/osapi\n\ngo 1.25\n"), 0o644))
@@ -387,30 +402,30 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		[]byte("// Package all registers every behavior.\npackage all\n\nimport (\n)\n"), 0o644))
 
 	got, err := behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
-		Name: "neighbors", Description: "The neighbor table", Root: root,
+		Name: "scaffoldtesta", Description: "The neighbor table", Root: root,
 	})
 	s.Require().NoError(err)
 	s.NotEmpty(got.Files)
-	s.Contains(got.Next[1].Step, "internal/behaviors/neighbors")
+	s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtesta")
 
 	wd, _ := os.Getwd()
 	s.Require().NoError(os.Chdir(root))
 	defer func() { _ = os.Chdir(wd) }()
 	got, err = behaviordsl.Create(context.Background(), s.deps(),
-		behaviordsl.CreateInput{Name: "motd", Description: "The message"})
+		behaviordsl.CreateInput{Name: "scaffoldtestb", Description: "The message"})
 	s.Require().NoError(err)
-	s.Contains(got.Next[1].Step, "internal/behaviors/motd")
+	s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtestb")
 
 	_, err = behaviordsl.Create(context.Background(), s.deps(),
 		behaviordsl.CreateInput{Name: "Bad", Description: "x", Root: root})
 	s.Error(err)
 
 	got, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
-		Name: "ntpconf", Description: "The NTP config", Requires: []string{"managedfile"},
+		Name: "scaffoldtestc", Description: "The NTP config", Requires: []string{"managedfile"},
 	})
 	s.Require().NoError(err)
 	s.Contains(got.Next[2].Step, "call managedfile with behavior.Call in "+
-		"internal/behaviors/ntpconf/linux.go")
+		"internal/behaviors/scaffoldtestc/linux.go")
 
 	_, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
 		Name: "chrony", Description: "x", Requires: []string{"nosuch"},

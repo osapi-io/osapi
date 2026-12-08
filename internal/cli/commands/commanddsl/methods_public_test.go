@@ -306,6 +306,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	s.Equal("gizmo", got.Name)
 	s.NotEmpty(got.Files)
 	s.Contains(got.Next, commanddsl.Step{Command: "go test ./internal/cli/commands/gizmo/..."})
+	s.Contains(got.Next[len(got.Next)-1].Command, "in a reference of osapi-operations or osapi")
 
 	_, err = commanddsl.Create(context.Background(), d,
 		commanddsl.CreateInput{Name: "Bad", Description: "x", Under: "controller"})

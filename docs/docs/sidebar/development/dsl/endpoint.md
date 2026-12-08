@@ -864,8 +864,11 @@ a get, an empty Deps, its types and the tests of its methods, and adds its
 import to internal/controller/endpoints/all. It builds, validates and passes its
 tests; endpoint-scaffold-check in just test holds it to that.
 
-Use: To start a new group. Then run go generate
-./internal/controller/endpoints/all and just generate, and change it.
+Use: To start a new group of an operation of the controller, such as the agents,
+the jobs or the audit log. For an operation on a host, use osapi dsl behavior
+create. Then run go generate ./internal/controller/endpoints/all and just
+generate, and change it. An endpoint is built in an osapi checkout: osapi loads
+no endpoint from a different module yet (osapi-io/osapi#1064).
 
 ### `Deps in internal/controller/handlers.go`
 

@@ -82,7 +82,9 @@ var Group = command.Register(command.Define(
 		Handle(MethodGet),
 	command.Method[CreateInput, CreateOutput]("create").
 		Short("Write a new local group that builds and passes its tests").
-		Long("It writes `internal/cli/commands/<name>/` in the osapi checkout in the\n"+
+		Long("A local group runs in the CLI and calls no API. For an operation on a\n"+
+			"host, use `osapi dsl behavior create`.\n\n"+
+			"It writes `internal/cli/commands/<name>/` in the osapi checkout in the\n"+
 			"current directory, under the word of the root that `--under` names, and adds\n"+
 			"its import to `internal/cli/commands/all`. A local group goes where it runs:\n"+
 			"`controller`, `agent` or `nats` for the process or the files of that\n"+
