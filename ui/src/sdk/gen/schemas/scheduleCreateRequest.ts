@@ -23,7 +23,7 @@ export interface ScheduleCreateRequest {
   object: string;
   /**
      * A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily
-     * @pattern ^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$
+     * @pattern ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
      */
   schedule: string;
   /**

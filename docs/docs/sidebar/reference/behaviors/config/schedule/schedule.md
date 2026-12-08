@@ -155,14 +155,14 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (6)
 
-| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                           | DESCRIPTION                                                                                                          |
-| ------------ | ------ | -------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                              | The schedule, and the name of its units, such as backup for osapi-backup.timer                                       |
-| object       | string | yes      | min length 1, max length 255                                          | The object that holds the command, from osapi client file upload                                                     |
-| schedule     | string | yes      | pattern ^\[A-Za-z0-9\*.,:/~+]\[A-Za-z0-9\*.,:/~+ -]&#123;0,254&#125;$ | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily                                |
-| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                     | The user the command runs as; root when empty                                                                        |
-| content_type | string | no       | one of raw template                                                   | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty |
-| vars         | object | no       |                                                                       | The vars of a template, as key=value; a value has no line breaks                                                     |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                                                                          |
+| ------------ | ------ | -------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                                | The schedule, and the name of its units, such as backup for osapi-backup.timer                                       |
+| object       | string | yes      | min length 1, max length 255                                            | The object that holds the command, from osapi client file upload                                                     |
+| schedule     | string | yes      | pattern ^\[A-Za-z0-9\*.,:/~+_]\[A-Za-z0-9\*.,:/~+_ -]&#123;0,254&#125;$ | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily                                |
+| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; root when empty                                                                        |
+| content_type | string | no       | one of raw template                                                     | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty |
+| vars         | object | no       |                                                                         | The vars of a template, as key=value; a value has no line breaks                                                     |
 
 ### Output (2)
 
@@ -171,12 +171,13 @@ None. The method takes no input; its command needs only --target.
 | name    | string  | The schedule             |
 | changed | boolean | Whether the host changed |
 
-### Examples (5)
+### Examples (6)
 
 | EXAMPLE                                                | INPUT                                                                                                            | OUTPUT                        |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | A schedule                                             | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=true  |
 | A schedule with a user                                 | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=nobody                                    | name=osapitest, changed=true  |
+| A calendar with a time zone                            | name=osapitest, object=osapitest.cmd, schedule=Mon..Fri 08:00 America/Los_Angeles                                | name=osapitest, changed=true  |
 | A command with % and $, which systemd runs as they are | name=osapitest, object=osapitest.date, schedule=\*-\*-\* 02:00:00                                                | name=osapitest, changed=true  |
 | A template, rendered with its vars                     | name=osapitest, object=osapitest.tmpl, schedule=\*-\*-\* 02:00:00, content_type=template, vars=map\[target:/srv] | name=osapitest, changed=true  |
 | A schedule that has the content                        | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=false |
@@ -198,14 +199,14 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (6)
 
-| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                           | DESCRIPTION                                                      |
-| ------------ | ------ | -------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                              | The schedule, such as backup                                     |
-| object       | string | no       | min length 1, max length 255                                          | The object of the command; the schedule's own when empty         |
-| schedule     | string | no       | pattern ^\[A-Za-z0-9\*.,:/~+]\[A-Za-z0-9\*.,:/~+ -]&#123;0,254&#125;$ | A new calendar; the schedule's own when empty                    |
-| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                     | The user the command runs as; the schedule's own when empty      |
-| content_type | string | no       | one of raw template                                                   | The content type, raw or template; the object's own when empty   |
-| vars         | object | no       |                                                                       | The vars of a template, as key=value; a value has no line breaks |
+| FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                      |
+| ------------ | ------ | -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                                | The schedule, such as backup                                     |
+| object       | string | no       | min length 1, max length 255                                            | The object of the command; the schedule's own when empty         |
+| schedule     | string | no       | pattern ^\[A-Za-z0-9\*.,:/~+_]\[A-Za-z0-9\*.,:/~+_ -]&#123;0,254&#125;$ | A new calendar; the schedule's own when empty                    |
+| user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; the schedule's own when empty      |
+| content_type | string | no       | one of raw template                                                     | The content type, raw or template; the object's own when empty   |
+| vars         | object | no       |                                                                         | The vars of a template, as key=value; a value has no line breaks |
 
 ### Output (2)
 

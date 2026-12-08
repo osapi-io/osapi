@@ -73,6 +73,23 @@ The behaviors that schedule calls, and each call that its examples make.
 | └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 
+## A calendar with a time zone (create)
+
+| CALL                    | SENDS                                                                             | GETS                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| schedule create         | name=osapitest object=osapitest.cmd schedule="Mon..Fri 08:00 America/…            | changed=true name=osapitest                                                      |
+| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                      | changed=true name=osapitest.timer                                                |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
+| └─ service enable       | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+| └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                               |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+
 ## A command with % and $, which systemd runs as they are (create)
 
 | CALL                    | SENDS                                                                             | GETS                                                                             |

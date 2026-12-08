@@ -156,6 +156,23 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "osapitest"},
 				Entry{Name: "osapitest", Schedule: daily, User: "nobody"}),
 		).
+		Example("A calendar with a time zone",
+			CreateInput{
+				Name:     "osapitest",
+				Object:   "osapitest.cmd",
+				Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+			},
+			Result{Name: "osapitest", Changed: true},
+			stored,
+			behavior.Wrote(timerPath, strings.Replace(timerText,
+				daily, "Mon..Fri 08:00 America/Los_Angeles", 1)),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{
+				Name:     "osapitest",
+				Object:   "osapitest.cmd",
+				Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+				User:     "root",
+			}),
+		).
 		Example("A command with % and $, which systemd runs as they are",
 			CreateInput{Name: "osapitest", Object: "osapitest.date", Schedule: daily},
 			Result{Name: "osapitest", Changed: true},

@@ -69,6 +69,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A calendar with a time zone\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "Mon..Fri 08:00 America/Los_Angeles"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/schedule",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cmd\",\"schedule\":\"Mon..Fri 08:00 America/Los_Angeles\"}",
+			},
+		},
+		{
 			name: "when the example \"A command with % and $, which systemd runs as they are\" is run",
 			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.date", "--schedule", "*-*-* 02:00:00"},
 			want: commandtest.Request{

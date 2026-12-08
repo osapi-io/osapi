@@ -695,6 +695,13 @@ func (s *ValidationPublicTestSuite) TestCalendar() {
 			},
 		},
 		{
+			name:  "when a time zone has an underscore",
+			field: "Mon..Fri 08:00 America/Los_Angeles",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
 			name:  "when empty",
 			field: "",
 			validateFunc: func(_ string, ok bool) {

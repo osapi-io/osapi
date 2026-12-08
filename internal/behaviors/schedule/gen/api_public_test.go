@@ -603,6 +603,50 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A calendar with a time zone\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/schedule",
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"Mon..Fri 08:00 America/Los_Angeles"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"schedule.create",
+				schedule.CreateInput{
+					Name:     "osapitest",
+					Object:   "osapitest.cmd",
+					Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+				},
+				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A calendar with a time zone\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/schedule",
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"Mon..Fri 08:00 America/Los_Angeles"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"schedule.create",
+				schedule.CreateInput{
+					Name:     "osapitest",
+					Object:   "osapitest.cmd",
+					Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+				},
+				servertest.Completed("server1", `{"name":"osapitest","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","name":"osapitest","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A command with % and $, which systemd runs as they are\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,

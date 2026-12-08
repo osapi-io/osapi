@@ -100,7 +100,7 @@ components:
             validate: required,min=1,max=255
         schedule:
           description: A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily
-          pattern: ^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$
+          pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,calendar
@@ -229,7 +229,7 @@ components:
             validate: omitempty,min=1,max=255
         schedule:
           description: A new calendar; the schedule's own when empty
-          pattern: ^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$
+          pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
           type: string
           x-oapi-codegen-extra-tags:
             validate: omitempty,calendar
@@ -410,6 +410,12 @@ paths:
             object: osapitest.cmd
             schedule: '*-*-* 02:00:00'
             user: nobody
+        - doc: A calendar with a time zone
+          input:
+            hostname: web-01
+            name: osapitest
+            object: osapitest.cmd
+            schedule: Mon..Fri 08:00 America/Los_Angeles
         - doc: A command with % and $, which systemd runs as they are
           input:
             hostname: web-01

@@ -17,7 +17,7 @@ export interface ScheduleUpdateRequest {
   object?: string;
   /**
      * A new calendar; the schedule's own when empty
-     * @pattern ^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$
+     * @pattern ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
      */
   schedule?: string;
   /**

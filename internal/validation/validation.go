@@ -93,7 +93,7 @@ var accountNamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`)
 // *-*-* 02:00:00, Mon..Fri 08:00 or daily: at most 255 of the characters
 // that a calendar has, on one line. A first "-" is refused, so that
 // systemd-analyze does not read the calendar as an option.
-var CalendarPattern = regexp.MustCompile(`^[A-Za-z0-9*.,:/~+][A-Za-z0-9*.,:/~+ -]{0,254}$`)
+var CalendarPattern = regexp.MustCompile(`^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$`)
 
 // accountNameMaxLength is the longest account name accepted, matching the
 // historical utmp/wtmp field width Debian tools enforce by default.

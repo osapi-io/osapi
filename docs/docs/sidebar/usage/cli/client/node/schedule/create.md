@@ -29,6 +29,9 @@ osapi client node schedule create --target web-01 --name osapitest --object osap
 # A schedule with a user
 osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody
 
+# A calendar with a time zone
+osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
+
 # A command with % and $, which systemd runs as they are
 osapi client node schedule create --target web-01 --name osapitest --object osapitest.date --schedule '*-*-* 02:00:00'
 
@@ -98,6 +101,48 @@ On each host, where one cannot run it:
 
 ```ansi
 $ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "name": "osapitest",
+      "status": "ok"
+    }
+  ]
+}
+```
+
+A calendar with a time zone, on one host:
+
+```ansi
+$ osapi client node schedule create --target web-01 --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node schedule create --target _all --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m
@@ -257,6 +302,7 @@ With the default settings, each example does this on the host:
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A schedule                                             | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/usr/local/bin/backup`; writes `/etc/systemd/system/osapi-osapitest.timer`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Timer]\nOnCalendar=*-*-* 02:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target`; runs `systemctl daemon-reload`; runs `systemctl enable osapi-osapitest.timer`; runs `systemctl start osapi-osapitest.timer` |
 | A schedule with a user                                 | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=nobody\nExecStart=/usr/local/bin/backup`                                                                                                                                                                                                                                                                                                                            |
+| A calendar with a time zone                            | writes `/etc/systemd/system/osapi-osapitest.timer`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Timer]\nOnCalendar=Mon..Fri 08:00 America/Los_Angeles\nPersistent=true\n\n[Install]\nWantedBy=timers.target`                                                                                                                                                                                                                                                                                       |
 | A command with % and $, which systemd runs as they are | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/bin/sh -c 'date +%%F > $$HOME/day'`                                                                                                                                                                                                                                                                                                                |
 | A template, rendered with its vars                     | writes `/etc/systemd/system/osapi-osapitest.service`: `[Unit]\nDescription=osapi schedule osapitest\n\n[Service]\nType=oneshot\nUser=root\nExecStart=/usr/local/bin/backup /srv`                                                                                                                                                                                                                                                                                                                         |
 

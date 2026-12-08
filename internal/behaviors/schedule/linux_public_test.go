@@ -132,6 +132,28 @@ func (s *LinuxPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when a timer is not a unit of schedule, it is not listed",
+			fs: func() *failfs.FailFS {
+				base := memfs.New()
+				s.Require().NoError(base.MkdirAll("/etc/systemd/system", 0o755))
+				for _, name := range []string{"nightly", "backup", "report"} {
+					s.Require().NoError(base.WriteFile(
+						"/etc/systemd/system/osapi-"+name+".timer", []byte("[Timer]\n"), 0o644))
+				}
+				s.recorded(map[string]map[string]string{
+					"nightly": {service.MetaBehavior: "schedule", "schedule": "daily"},
+					"backup":  {service.MetaBehavior: "service"},
+					"report":  {"object": "report.timer"},
+				})
+
+				return failfs.New(base)
+			},
+			validateFunc: func(list []schedule.Entry, err error) {
+				s.NoError(err)
+				s.Equal([]schedule.Entry{{Name: "nightly", Schedule: "daily"}}, list)
+			},
+		},
+		{
 			name: "when the host has no directory of units",
 			fs: func() *failfs.FailFS {
 				return failfs.New(memfs.New())
@@ -148,6 +170,100 @@ func (s *LinuxPublicTestSuite) TestList() {
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.List(context.Background()))
+		})
+	}
+}
+
+// recorded makes the record of the timer of each name hold its metadata.
+func (s *LinuxPublicTestSuite) recorded(
+	metadata map[string]map[string]string,
+) {
+	for name, meta := range metadata {
+		path := "/etc/systemd/system/osapi-" + name + ".timer"
+		s.files.EXPECT().Read(gomock.Any(), path).
+			Return(managedfile.Record{Path: path, Metadata: meta}, nil)
+	}
+}
+
+// TestGet: a timer that a different behavior deployed, or whose record has
+// no behavior, is not a schedule.
+func (s *LinuxPublicTestSuite) TestGet() {
+	tests := []struct {
+		name         string
+		metadata     map[string]string
+		validateFunc func(schedule.Entry, error)
+	}{
+		{
+			name:     "when the timer is a unit of schedule, it is found",
+			metadata: map[string]string{service.MetaBehavior: "schedule", "schedule": "daily"},
+			validateFunc: func(e schedule.Entry, err error) {
+				s.NoError(err)
+				s.Equal(schedule.Entry{Name: "nightly", Schedule: "daily"}, e)
+			},
+		},
+		{
+			name:     "when the timer is a unit of service, it is not found",
+			metadata: map[string]string{service.MetaBehavior: "service"},
+			validateFunc: func(_ schedule.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
+			},
+		},
+		{
+			name:     "when the record of the timer has no behavior, it is not found",
+			metadata: map[string]string{"object": "nightly.timer"},
+			validateFunc: func(_ schedule.Entry, err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.recorded(map[string]map[string]string{"nightly": tc.metadata})
+			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			s.Require().NoError(err)
+
+			tc.validateFunc(p.Get(context.Background(), "nightly"))
+		})
+	}
+}
+
+// TestDelete: the timer is removed before its service, so that the timer
+// cannot start the service after the service is gone. A failure stops the
+// delete.
+func (s *LinuxPublicTestSuite) TestDelete() {
+	tests := []struct {
+		name         string
+		timerErr     error
+		validateFunc func(bool, error)
+	}{
+		{
+			name: "when each unit is removed, the timer goes first",
+			validateFunc: func(changed bool, err error) {
+				s.NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:     "when the timer cannot be removed, the service stays",
+			timerErr: errors.New("bus is down"),
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "bus is down")
+				s.False(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			timer := s.services.EXPECT().Remove(gomock.Any(), "nightly.timer").
+				Return(tc.timerErr == nil, tc.timerErr)
+			if tc.timerErr == nil {
+				s.services.EXPECT().Remove(gomock.Any(), "nightly").Return(true, nil).
+					After(timer)
+			}
+			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			s.Require().NoError(err)
+
+			tc.validateFunc(p.Delete(context.Background(), "nightly"))
 		})
 	}
 }

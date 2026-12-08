@@ -33,8 +33,9 @@ var examples = []struct {
 	{"list", "A schedule that osapi deployed", runList},
 	{"create", "A schedule", runCreate},
 	{"create-2", "A schedule with a user", runCreate2},
-	{"create-3", "A command with % and $, which systemd runs as they are", runCreate3},
-	{"create-4", "A template, rendered with its vars", runCreate4},
+	{"create-3", "A calendar with a time zone", runCreate3},
+	{"create-4", "A command with % and $, which systemd runs as they are", runCreate4},
+	{"create-5", "A template, rendered with its vars", runCreate5},
 	{"get", "A schedule that osapi deployed", runGet},
 	{"update", "A new object", runUpdate},
 	{"update-2", "A new calendar, with the same object", runUpdate2},
@@ -94,8 +95,26 @@ func runCreate2(
 	return show(resp.Data)
 }
 
-// runCreate3 runs the example create-3: a command with % and $, which systemd runs as they are.
+// runCreate3 runs the example create-3: a calendar with a time zone.
 func runCreate3(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
+		Name:     "osapitest",
+		Object:   "osapitest.cmd",
+		Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runCreate4 runs the example create-4: a command with % and $, which systemd runs as they are.
+func runCreate4(
 	ctx context.Context,
 	c *client.Client,
 	target string,
@@ -112,8 +131,8 @@ func runCreate3(
 	return show(resp.Data)
 }
 
-// runCreate4 runs the example create-4: a template, rendered with its vars.
-func runCreate4(
+// runCreate5 runs the example create-5: a template, rendered with its vars.
+func runCreate5(
 	ctx context.Context,
 	c *client.Client,
 	target string,

@@ -97,8 +97,18 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 })
 ```
 
+A calendar with a time zone, `go run schedule.go create-3`:
+
+```go
+resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
+	Name:     "osapitest",
+	Object:   "osapitest.cmd",
+	Schedule: "Mon..Fri 08:00 America/Los_Angeles",
+})
+```
+
 A command with % and $, which systemd runs as they are,
-`go run schedule.go create-3`:
+`go run schedule.go create-4`:
 
 ```go
 resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
@@ -108,7 +118,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 })
 ```
 
-A template, rendered with its vars, `go run schedule.go create-4`:
+A template, rendered with its vars, `go run schedule.go create-5`:
 
 ```go
 resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{

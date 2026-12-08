@@ -690,6 +690,81 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
 	}
 }
 
+// TestServices: a unit is managed by the behavior that deployed it. A
+// unit of schedule reads as managed false from service, and a unit of
+// service reads as managed false through the provider that For gives
+// schedule. Each read gives the behavior of the unit.
+func (s *LinuxPublicTestSuite) TestServices() {
+	tests := []struct {
+		name         string
+		owner        string
+		metadata     map[string]string
+		wantBehavior string
+		wantManaged  bool
+	}{
+		{
+			name:         "when service reads its own unit, it is managed",
+			metadata:     map[string]string{"object": "app.service"},
+			wantBehavior: "service",
+			wantManaged:  true,
+		},
+		{
+			name:         "when service reads a unit of schedule, it is not managed",
+			metadata:     map[string]string{service.MetaBehavior: "schedule"},
+			wantBehavior: "schedule",
+		},
+		{
+			name:         "when schedule reads its own unit, it is managed",
+			owner:        "schedule",
+			metadata:     map[string]string{service.MetaBehavior: "schedule"},
+			wantBehavior: "schedule",
+			wantManaged:  true,
+		},
+		{
+			name:         "when schedule reads a unit of service, it is not managed",
+			owner:        "schedule",
+			metadata:     map[string]string{"object": "app.service"},
+			wantBehavior: "service",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// systemd booted the host, so gohai reads the units from
+			// systemctl, one time for the list and one time for the unit.
+			s.Require().NoError(s.fs.MkdirAll("/run/systemd/system", 0o755))
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-units"
+				}),
+			).Return([]byte("osapi-app.service loaded active running App\n"), nil).Times(2)
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-unit-files"
+				}),
+			).Return([]byte{}, nil).Times(2)
+			s.files.EXPECT().Read(gomock.Any(), unitPath).
+				Return(managedfile.Record{Path: unitPath, Metadata: tc.metadata}, nil).
+				Times(2)
+			p := s.provider()
+			if tc.owner != "" {
+				p = service.For(p, tc.owner, nil)
+			}
+
+			list, err := p.Services(context.Background())
+			s.Require().NoError(err)
+			one, err := p.Service(context.Background(), "app")
+			s.Require().NoError(err)
+
+			s.Require().Len(list, 1)
+			for _, e := range []service.Entry{list[0], one} {
+				s.Equal("app", e.Name)
+				s.Equal(tc.wantBehavior, e.Behavior)
+				s.Equal(tc.wantManaged, e.Managed)
+			}
+		})
+	}
+}
+
 func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {

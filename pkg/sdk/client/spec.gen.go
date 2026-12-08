@@ -979,7 +979,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ScheduleEntry]",
 		}, {
 			Doc:        "Deploy a schedule",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "POST /api/node/{hostname}/schedule",
 			Input:      "ScheduleCreateInput",
 			Name:       "Create",
