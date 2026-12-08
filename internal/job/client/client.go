@@ -33,6 +33,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/secret/seal"
@@ -704,10 +705,11 @@ func (c *Client) request(
 	data any,
 ) (*job.Request, error) {
 	req := &job.Request{
-		JobID:     uuid.New().String(),
-		Type:      typ,
-		Category:  category,
-		Operation: operation,
+		JobID:       uuid.New().String(),
+		Type:        typ,
+		Category:    category,
+		Operation:   operation,
+		RequestedBy: authtoken.SubjectFrom(ctx),
 	}
 	if !secret.Has(data) {
 		dataBytes, err := json.Marshal(secret.Plain(data))

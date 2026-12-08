@@ -84,7 +84,19 @@ type Request struct {
 	Step string `json:"step,omitempty"`
 	// Input is the JSON of the input of the step.
 	Input json.RawMessage `json:"input,omitempty"`
+	// JobID is the ID of the job whose method sent the request, or empty
+	// outside a job. The broker records it as the agent states it.
+	JobID string `json:"job_id,omitempty"`
+	// RequestedBy is the subject of the API token that made the job, or
+	// empty. The broker records it as the agent states it.
+	RequestedBy string `json:"requested_by,omitempty"`
+	// Traceparent is the W3C Trace Context of the span of the agent for
+	// the request, or empty outside a trace.
+	Traceparent string `json:"traceparent,omitempty"`
 }
+
+// MaxRequestedBy is the most bytes of the RequestedBy of a request.
+const MaxRequestedBy = 256
 
 // Response is the answer of the broker: the result of a call, the output
 // of a step, or the reason that it refused or failed.
@@ -97,4 +109,15 @@ type Response struct {
 	// Truncated is true when the call or the step wrote more than
 	// MaxOutput bytes, and the broker dropped the rest.
 	Truncated bool `json:"truncated,omitempty"`
+	// Received is when the broker read the request. The broker has no
+	// exporter, so the agent makes the spans of the broker from these
+	// times.
+	Received time.Time `json:"received,omitzero"`
+	// Unit is the name of the transient unit of the call or the step.
+	Unit string `json:"unit,omitempty"`
+	// RunStart and RunEnd are the run of the transient unit.
+	RunStart time.Time `json:"run_start,omitzero"`
+	RunEnd   time.Time `json:"run_end,omitzero"`
+	// PeerUID is the user ID of the peer, from SO_PEERCRED.
+	PeerUID uint32 `json:"peer_uid,omitempty"`
 }

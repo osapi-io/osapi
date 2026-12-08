@@ -157,6 +157,18 @@ type Entry struct {
 	// length of the standard input of a call.
 	Input  string
 	Result string
+	// JobID, RequestedBy and TraceID are the job, the person and the
+	// trace that the agent states in the request. The broker cannot check
+	// them.
+	JobID       string
+	RequestedBy string
+	TraceID     string
+	// PeerUID is the user ID of the peer, from SO_PEERCRED.
+	PeerUID string
+	// Unit is the transient unit of the call or the step, if one ran.
+	Unit string
+	// Duration is the time from the read of the request to the response.
+	Duration time.Duration
 }
 
 // Serve reads one request from conn, from the peer with the user ID peer,
@@ -182,6 +194,7 @@ func (s *Server) handle(
 	if peer != s.AgentUID {
 		return refuse("the peer is the user ID %d, not the agent", peer)
 	}
+	received := time.Now()
 	br := bufio.NewReader(r)
 	req, err := s.readRequest(br)
 	if err != nil {
@@ -195,8 +208,17 @@ func (s *Server) handle(
 		_, _ = br.ReadByte()
 		cancel(errClosed)
 	}()
-	entry := Entry{Behavior: req.Requester}
+	entry := Entry{
+		Behavior:    req.Requester,
+		JobID:       req.JobID,
+		RequestedBy: req.RequestedBy,
+		TraceID:     traceID(req.Traceparent),
+		PeerUID:     strconv.FormatUint(uint64(peer), 10),
+	}
 	resp := s.request(ctx, req, &entry)
+	resp.Received, resp.PeerUID = received, peer
+	entry.Unit = resp.Unit
+	entry.Duration = time.Since(received)
 	entry.Result = "ok"
 	switch {
 	case resp.Error != "":
@@ -287,6 +309,9 @@ func (s *Server) request(
 	if req.Hash != behavior.DeclarationsHash() {
 		return refuse("the declarations of the agent are not those of the broker; " +
 			"restart the agent")
+	}
+	if err := checkOrigin(req); err != nil {
+		return refuse("%v", err)
 	}
 	if req.Requester == "" && req.Owner == "" && req.Call == nil && req.Step == "" &&
 		req.Args == nil && req.Stdin == "" && req.Input == nil {
@@ -388,17 +413,28 @@ func (s *Server) step(
 		string(req.Input))
 	if resp.Error == "" && resp.Exit == 0 {
 		if resp.Truncated {
-			return Response{Error: fmt.Sprintf("the step %s gave more than %d bytes of "+
-				"output", g.Step.Name, MaxOutput)}
+			return withRun(resp, Response{Error: fmt.Sprintf("the step %s gave more "+
+				"than %d bytes of output", g.Step.Name, MaxOutput)})
 		}
 		// The response is JSON, so output that is not JSON would make it
 		// fail to encode.
 		if !json.Valid([]byte(resp.Stdout)) {
-			return Response{Error: fmt.Sprintf("the step %s gave output that is not JSON",
-				g.Step.Name)}
+			return withRun(resp, Response{Error: fmt.Sprintf("the step %s gave output "+
+				"that is not JSON", g.Step.Name)})
 		}
 		resp.Output, resp.Stdout = json.RawMessage(resp.Stdout), ""
 	}
+
+	return resp
+}
+
+// withRun is resp with the unit and the times of the run of ran, so a step
+// that ran and then failed keeps them for the record and the spans.
+func withRun(
+	ran Response,
+	resp Response,
+) Response {
+	resp.Unit, resp.RunStart, resp.RunEnd = ran.Unit, ran.RunStart, ran.RunEnd
 
 	return resp
 }
@@ -424,7 +460,13 @@ func (s *Server) run(
 	}
 	runCtx, cancel := context.WithTimeout(ctx, runtime+grace)
 	defer cancel()
+	runStart := time.Now()
 	out, err := s.Run(runCtx, argv, stdin)
+	ran := func(resp Response) Response {
+		resp.Unit, resp.RunStart, resp.RunEnd = unit, runStart, time.Now()
+
+		return resp
+	}
 	if runCtx.Err() != nil {
 		reason := fmt.Sprintf("it ran longer than %s", runtime)
 		if errors.Is(context.Cause(ctx), errClosed) {
@@ -436,16 +478,16 @@ func (s *Server) run(
 			}
 		}
 
-		return Response{Error: "stopped: " + reason}
+		return ran(Response{Error: "stopped: " + reason})
 	}
 	if err != nil {
-		return Response{Error: err.Error()}
+		return ran(Response{Error: err.Error()})
 	}
 
-	return Response{
+	return ran(Response{
 		Stdout: out.Stdout, Stderr: out.Stderr, Exit: out.Exit,
 		Truncated: out.Truncated,
-	}
+	})
 }
 
 // unitCount counts the transient units of this broker.

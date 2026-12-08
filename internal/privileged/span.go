@@ -22,10 +22,12 @@ package privileged
 
 import (
 	"context"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -62,6 +64,49 @@ func (c *Client) startSpan(
 	}
 
 	return otel.Tracer("osapi-privileged").Start(ctx, name, trace.WithAttributes(attrs...))
+}
+
+// traceparent is the W3C Trace Context of the span in ctx, or "" when ctx
+// has no span that is sampled or valid.
+func traceparent(
+	ctx context.Context,
+) string {
+	carrier := propagation.MapCarrier{}
+	propagation.TraceContext{}.Inject(ctx, carrier)
+
+	return carrier["traceparent"]
+}
+
+// brokerSpans makes the spans of the broker from the times in resp, as
+// children of the span in ctx: privileged serve, from the read of the
+// request to responded, and privileged unit, the run of the transient
+// unit. The broker reads no config and has no exporter, so the agent makes
+// them. A response with no times, such as a refusal before the read, has
+// no span.
+func brokerSpans(
+	ctx context.Context,
+	resp Response,
+	responded time.Time,
+) {
+	if resp.Received.IsZero() {
+		return
+	}
+	tracer := otel.Tracer("osapi-privileged")
+	attrs := []attribute.KeyValue{
+		attribute.Int("osapi.privileged.peer_uid", int(resp.PeerUID)),
+	}
+	if resp.Unit != "" {
+		attrs = append(attrs, attribute.String("osapi.privileged.unit", resp.Unit))
+	}
+	serveCtx, serve := tracer.Start(ctx, "privileged serve",
+		trace.WithTimestamp(resp.Received), trace.WithAttributes(attrs...))
+	if !resp.RunStart.IsZero() {
+		_, unit := tracer.Start(serveCtx, "privileged unit",
+			trace.WithTimestamp(resp.RunStart),
+			trace.WithAttributes(attribute.String("osapi.privileged.unit", resp.Unit)))
+		unit.End(trace.WithTimestamp(resp.RunEnd))
+	}
+	serve.End(trace.WithTimestamp(responded))
 }
 
 // endSpan records the exit code of the response, and marks the span as

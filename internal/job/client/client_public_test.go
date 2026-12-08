@@ -39,6 +39,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -2292,9 +2293,21 @@ func (s *ClientPublicTestSuite) TestRequest() {
 		target       string
 		resolved     string
 		data         any
+		subject      string
 		wantErr      string
 		validateFunc func(req *job.Request)
 	}{
+		{
+			name:     "when the request has a token, the job names its subject",
+			store:    func() client.AgentKeyStore { return nil },
+			target:   "web-01",
+			resolved: "m-web",
+			data:     createInput{Name: "app"},
+			subject:  "ops@example.com",
+			validateFunc: func(req *job.Request) {
+				s.Equal("ops@example.com", req.RequestedBy)
+			},
+		},
 		{
 			name:     "when the job client has no agent keys, a job with a secret is refused",
 			store:    func() client.AgentKeyStore { return nil },
@@ -2314,6 +2327,7 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			validateFunc: func(req *job.Request) {
 				s.JSONEq(`{"name":"app"}`, string(req.Data))
 				s.Empty(req.SealedKeys)
+				s.Empty(req.RequestedBy)
 			},
 		},
 		{
@@ -2417,7 +2431,11 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			}
 			c := s.newClientSeal(tc.store())
 
-			req, err := c.ExportRequest(s.ctx, types.JobTypeModify, tc.target, tc.resolved,
+			ctx := s.ctx
+			if tc.subject != "" {
+				ctx = authtoken.WithSubject(ctx, tc.subject)
+			}
+			req, err := c.ExportRequest(ctx, types.JobTypeModify, tc.target, tc.resolved,
 				job.CategoryBehavior, "docker.create", tc.data)
 
 			if tc.wantErr != "" {

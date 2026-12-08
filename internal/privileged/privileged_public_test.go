@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
@@ -242,6 +243,12 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 	}
 	failed := entry
 	failed.Result = "error: line\nbreak"
+	traced := entry
+	traced.JobID, traced.RequestedBy = "6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50", "ops@example.com"
+	traced.TraceID, traced.PeerUID = "4bf92f3577b34da6a3ce929d0e0e4736", "1000"
+	traced.Unit, traced.Duration = "osapi-privileged-privtest-1-1.service", 1500*time.Millisecond
+	tracedFailed := traced
+	tracedFailed.Result = failed.Result
 
 	tests := []struct {
 		name  string
@@ -255,7 +262,7 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 	}{
 		{
 			name:  "when the host has a journal, the entry goes there",
-			entry: entry,
+			entry: traced,
 			setup: func() (func() string, func()) {
 				// A temp dir of the test is too long a path for a socket.
 				dir, err := os.MkdirTemp("", "j")
@@ -285,11 +292,17 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 				"OSAPI_BEHAVIOR=privtest\n",
 				`OSAPI_INPUT={"text":"a b"}`,
 				"SYSLOG_IDENTIFIER=osapi-privileged\n",
+				"OSAPI_JOB_ID=6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50\n",
+				"OSAPI_REQUESTED_BY=ops@example.com\n",
+				"OSAPI_TRACE_ID=4bf92f3577b34da6a3ce929d0e0e4736\n",
+				"OSAPI_PEER_UID=1000\n",
+				"OSAPI_UNIT=osapi-privileged-privtest-1-1.service\n",
+				"OSAPI_DURATION_MS=1500\n",
 			},
 		},
 		{
 			name:  "when the host has no journal, the entry goes to the system log",
-			entry: failed,
+			entry: tracedFailed,
 			setup: func() (func() string, func()) {
 				w := &closer{}
 				restore := privileged.SetJournal(filepath.Join(s.T().TempDir(), "none"),
@@ -302,7 +315,10 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 				}, restore
 			},
 			want: []string{
-				`osapi privileged privtest note: error: line break input={"text":"a b"}`,
+				`osapi privileged privtest note: error: line break input={"text":"a b"} ` +
+					"job_id=6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50 requested_by=ops@example.com " +
+					"trace_id=4bf92f3577b34da6a3ce929d0e0e4736 peer_uid=1000 " +
+					"unit=osapi-privileged-privtest-1-1.service",
 			},
 		},
 		{

@@ -243,8 +243,12 @@ func (c *Client) Do(
 ) (resp Response, err error) {
 	ctx, span := c.startSpan(ctx, req)
 	defer func() { endSpan(span, resp, err) }()
+	req.JobID, req.RequestedBy = behavior.JobOf(ctx)
+	req.Traceparent = traceparent(ctx)
+	resp, err = c.do(ctx, req)
+	brokerSpans(ctx, resp, time.Now())
 
-	return c.do(ctx, req)
+	return resp, err
 }
 
 // do is Do, with no span.
