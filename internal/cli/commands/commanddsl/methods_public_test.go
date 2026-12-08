@@ -306,7 +306,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	s.Equal("gizmo", got.Name)
 	s.NotEmpty(got.Files)
 	s.Contains(got.Next, commanddsl.Step{Command: "go test ./internal/cli/commands/gizmo/..."})
-	s.Contains(got.Next[len(got.Next)-1].Command, "in a reference of osapi-operations or osapi")
+	s.Equal("name osapi controller gizmo in a reference of osapi-operations or osapi, "+
+		"under internal/skills/resources/skills, then go test ./cmd/", got.Next[len(got.Next)-1].Command)
+
+	authors, err := commanddsl.Create(context.Background(), d,
+		commanddsl.CreateInput{Name: "gadget", Description: "Gadgets", Under: "dsl"})
+	s.Require().NoError(err)
+	s.Equal("mise exec -- just cli-docs-generate", authors.Next[len(authors.Next)-1].Command)
 
 	_, err = commanddsl.Create(context.Background(), d,
 		commanddsl.CreateInput{Name: "Bad", Description: "x", Under: "controller"})

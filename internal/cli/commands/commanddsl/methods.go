@@ -264,14 +264,20 @@ func Create(
 	for _, f := range files {
 		out.Files = append(out.Files, File{Path: f})
 	}
-	for _, step := range []string{
+	steps := []string{
 		"go generate ./internal/cli/commands/all",
 		"go test ./internal/cli/commands/" + in.Name + "/...",
 		"go run . dsl command validate",
 		"mise exec -- just cli-docs-generate",
-		"name osapi " + string(in.Under) + " " + in.Name + " in a reference of osapi-operations or osapi, " +
-			"under internal/skills/resources/skills, then go test ./cmd/",
-	} {
+	}
+	// A user runs each group but those under dsl, so a skill that a user
+	// installs names it. The dsl groups are for authors.
+	if in.Under != command.ParentDSL {
+		steps = append(steps, "name osapi "+string(in.Under)+" "+in.Name+
+			" in a reference of osapi-operations or osapi, "+
+			"under internal/skills/resources/skills, then go test ./cmd/")
+	}
+	for _, step := range steps {
 		out.Next = append(out.Next, Step{Command: step})
 	}
 

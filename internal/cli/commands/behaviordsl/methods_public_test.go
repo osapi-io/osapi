@@ -328,6 +328,32 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 			},
 		},
 		{
+			name: "when a step is the behavior's own, it needs no UsesSteps line",
+			in:   behaviordsl.PrivilegesInput{Name: "ntp", Platform: "debian"},
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				declares := map[string]string{}
+				for _, st := range got.Steps {
+					declares[st.Name] = st.Declare
+				}
+				s.Contains(declares, "ntp write")
+				s.Empty(declares["ntp write"])
+			},
+		},
+		{
+			name: "when a step of a required behavior is a read, it needs no UsesSteps line",
+			in:   behaviordsl.PrivilegesInput{Name: "route", Platform: "debian"},
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				declares := map[string]string{}
+				for _, st := range got.Steps {
+					declares[st.Name] = st.Declare
+				}
+				s.Contains(declares, "netplan read")
+				s.Empty(declares["netplan read"])
+			},
+		},
+		{
 			name: "when there is no such behavior, it says how to list them",
 			in:   behaviordsl.PrivilegesInput{Name: "nope"},
 			validateFunc: func(_ behaviordsl.PrivilegesOutput, err error) {

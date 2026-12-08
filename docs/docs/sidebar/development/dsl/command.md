@@ -641,9 +641,9 @@ command-scaffold-check in just test holds it to that.
 
 Use: To start a new group of the process or the files of a component. Then run
 go generate ./internal/cli/commands/all and just cli-docs-generate, and change
-it. Name it in a reference of the osapi-operations or osapi skill.
-TestSkillsTeachEachGroup in cmd checks this. For an operation on a host, use
-osapi dsl behavior create.
+it. Name a group that is not under dsl in a reference of the osapi-operations or
+osapi skill. TestSkillsTeachEachGroup in cmd checks this. For an operation on a
+host, use osapi dsl behavior create.
 
 ### `osapi dsl command get --name <group>`
 
