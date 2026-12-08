@@ -1,4 +1,4 @@
-# Each string of the exported API of the three DSLs, with why it is a string.
+# Each string of the exported API of the DSLs, with why it is a string.
 # Format: entry<TAB>category<TAB>reason. TestStringsAreReviewed fails on a new
 # string that is not here: make it a type, or add it with its reason.
 # Categories: identity, free text, program, path pattern, fixture, boundary, checked.
@@ -353,3 +353,35 @@ behavior.WithJob(requestedBy string)	boundary	the subject of the API token, whic
 behavior.WithRequester(name string)	identity	a name that the registry, the route or the command path holds
 behavior.RootCall.Name string	identity	a name that the registry, the route or the command path holds
 behavior.RootCall.Named(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Config.Bucket string	identity	a name that the registry, the route or the command path holds
+reconciler.Config.Host string	identity	a name that the registry, the route or the command path holds
+reconciler.Define(does string)	free text	prose for a page or a message
+reconciler.Define(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Definition.Does string	free text	prose for a page or a message
+reconciler.Definition.Kind string	identity	a name that the registry, the route or the command path holds
+reconciler.Definition.Name string	identity	a name that the registry, the route or the command path holds
+reconciler.Fix(method string)	identity	a name that the registry, the route or the command path holds
+reconciler.Fix(target string)	checked	a target that dispatch.Run checks as the API does
+reconciler.Fixed.JobID string	boundary	a record that a check or a chain prints
+reconciler.KeyResult.Error string	boundary	a record that a check or a chain prints
+reconciler.KeyResult.Key string	identity	a name that the registry, the route or the command path holds
+reconciler.Kind(kind string)	identity	a name that the registry, the route or the command path holds
+reconciler.Lookup(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Manager.Get(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Manager.Pause(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Manager.Run(key string)	identity	a name that the registry, the route or the command path holds
+reconciler.Manager.Run(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Problem.Fix string	boundary	a record that a check or a chain prints
+reconciler.Problem.Message string	boundary	a record that a check or a chain prints
+reconciler.Problem.Reconciler string	boundary	a record that a check or a chain prints
+reconciler.Problem.Rule string	boundary	a record that a check or a chain prints
+reconciler.Request.Key string	identity	a name that the registry, the route or the command path holds
+reconciler.Scaffold(does string)	free text	prose for a page or a message
+reconciler.Scaffold(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Scaffold(root string)	path pattern	a path or a path.Match pattern
+reconciler.Source.Pattern string	path pattern	a path or a path.Match pattern
+reconciler.Status.Kind string	boundary	a record that a check or a chain prints
+reconciler.Status.LastErr string	boundary	a record that a check or a chain prints
+reconciler.Status.Leader string	boundary	a record that a check or a chain prints
+reconciler.Status.Name string	boundary	a record that a check or a chain prints
+reconciler.Watch(pattern string)	path pattern	a path or a path.Match pattern

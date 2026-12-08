@@ -1,0 +1,132 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	gofmt "go/format"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
+)
+
+// hostFS is the filesystem that the scaffold reads and writes, which a
+// test replaces.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
+
+// module is the module that a scaffold is written into.
+const module = "github.com/osapi-io/osapi"
+
+// allFile registers every reconciler, one blank import each.
+const allFile = "internal/reconcilers/all/all.go"
+
+// Scaffold writes a new reconciler under internal/reconcilers/<name>/ in
+// the osapi checkout at root, and registers it in internal/reconcilers/all.
+// It returns the files written, relative to root, the registration last.
+// Each file is rendered and checked before one is written, so a taken name
+// or a root that is not a checkout writes nothing.
+func Scaffold(
+	root string,
+	name string,
+	does string,
+) ([]string, error) {
+	if !regexp.MustCompile(`^[a-z][a-z0-9]*$`).MatchString(name) {
+		return nil, fmt.Errorf(
+			"name %q must be lowercase letters and digits, starting with a letter", name)
+	}
+	if does == "" || strings.ContainsAny(does, "\r\n") {
+		return nil, errors.New("description must be one line")
+	}
+	mod, err := avfs.ReadFile(hostFS, filepath.Join(root, "go.mod"))
+	if err != nil || !strings.HasPrefix(string(mod), "module "+module+"\n") {
+		return nil, fmt.Errorf("%s is not an osapi checkout", root)
+	}
+	dir := filepath.Join("internal", "reconcilers", name)
+	if _, err := hostFS.Stat(filepath.Join(root, dir)); err == nil {
+		return nil, fmt.Errorf("%s already exists", dir)
+	}
+	all, err := avfs.ReadFile(hostFS, filepath.Join(root, allFile))
+	if err != nil {
+		return nil, err
+	}
+	registered, err := register(all, name)
+	if err != nil {
+		return nil, err
+	}
+
+	type file struct {
+		rel  string
+		data []byte
+	}
+	sources := scaffoldSources(reconcilerScaffold{name: name, does: does})
+	files := make([]file, 0, len(sources)+1)
+	for _, src := range sources {
+		data, err := renderGo(src.file)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", src.rel, err)
+		}
+		files = append(files, file{filepath.Join(dir, src.rel), data})
+	}
+	files = append(files, file{allFile, registered})
+
+	written := make([]string, 0, len(files))
+	for _, f := range files {
+		p := filepath.Join(root, f.rel)
+		if err := hostFS.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return written, err
+		}
+		if err := atomicfile.Write(context.Background(), hostFS, p, f.data, 0o644); err != nil {
+			return written, err
+		}
+		written = append(written, f.rel)
+	}
+
+	return written, nil
+}
+
+// register adds the blank import of the reconciler name to
+// internal/reconcilers/all.
+func register(
+	src []byte,
+	name string,
+) ([]byte, error) {
+	i := bytes.Index(src, []byte("import ("))
+	if i < 0 {
+		return nil, fmt.Errorf("%s has no import block", allFile)
+	}
+	end := i + bytes.Index(src[i:], []byte("\n)")) + 1
+	line := "\t_ \"" + module + "/internal/reconcilers/" + name + "\"\n"
+
+	out := make([]byte, 0, len(src)+len(line))
+	out = append(out, src[:end]...)
+	out = append(out, line...)
+	out = append(out, src[end:]...)
+
+	return gofmt.Source(out)
+}

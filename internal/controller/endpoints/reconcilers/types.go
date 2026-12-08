@@ -1,0 +1,89 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconcilers
+
+import "time"
+
+// ListInput is the input of list, which has none.
+type ListInput struct{}
+
+// NameInput names a reconciler.
+type NameInput struct {
+	Name string `json:"name" in:"path" validate:"required,min=1,max=64" doc:"The reconciler, from osapi client reconciler list."`
+}
+
+// RunInput names a reconciler, and the key to run.
+type RunInput struct {
+	Name string     `json:"name" in:"path" validate:"required,min=1,max=64" doc:"The reconciler, from osapi client reconciler list."`
+	Body RunRequest `            in:"body" validate:"required"`
+}
+
+// RunRequest is the key to run, or none for each key.
+type RunRequest struct {
+	_   struct{} `schema:"ReconcilerRunRequest"`
+	Key string   `                              json:"key,omitempty" validate:"omitempty,max=1024" doc:"The key to put in the queue, such as agents.web-01. Empty is each key that the reconciler saw." example:"agents.web-01" flag:"key"`
+}
+
+// ListResponse is the reconcilers.
+type ListResponse struct {
+	_          struct{}     `schema:"ReconcilerList"`
+	TotalItems int          `                        json:"total_items" doc:"The number of reconcilers." example:"1"`
+	Items      []Reconciler `                        json:"items"       doc:"The reconcilers, by name."`
+}
+
+// Reconciler is the status of one reconciler.
+type Reconciler struct {
+	_         struct{}   `schema:"ReconcilerStatus"`
+	Name      string     `                          json:"name"                 doc:"The reconciler."                                                                          example:"hostname"`
+	Kind      string     `                          json:"kind"                 doc:"The thing that it owns."                                                                  example:"AgentHostname"`
+	Mode      string     `                          json:"mode"                 doc:"leader: only the controller that holds its lease runs it. each: each controller runs it." example:"leader"`
+	Leader    string     `                          json:"leader,omitempty"     doc:"The host of the controller that holds the lease, or each."                                example:"controller-01" none:"none"`
+	Paused    bool       `                          json:"paused"               doc:"Whether a person paused it."`
+	Queue     int        `                          json:"queue"                doc:"The keys that wait in its queue."                                                         example:"0"`
+	Keys      int        `                          json:"keys"                 doc:"The keys that its sources saw."                                                           example:"3"`
+	LastRun   *time.Time `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                                   none:"never" render:"age"`
+	LastError string     `                          json:"last_error,omitempty" doc:"The error of its last reconcile that failed."                                                                                               table:"-"`
+}
+
+// Detail is one reconciler, and the result of each of its keys.
+type Detail struct {
+	_         struct{}    `schema:"ReconcilerDetail"`
+	Name      string      `                          json:"name"                 doc:"The reconciler."                                           example:"hostname"`
+	Kind      string      `                          json:"kind"                 doc:"The thing that it owns."                                   example:"AgentHostname"`
+	Mode      string      `                          json:"mode"                 doc:"leader or each."                                           example:"leader"`
+	Leader    string      `                          json:"leader,omitempty"     doc:"The host of the controller that holds the lease, or each." example:"controller-01" none:"none"`
+	Paused    bool        `                          json:"paused"               doc:"Whether a person paused it."`
+	Queue     int         `                          json:"queue"                doc:"The keys that wait in its queue."                          example:"0"`
+	Keys      int         `                          json:"keys"                 doc:"The keys that its sources saw."                            example:"3"`
+	LastRun   *time.Time  `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                    none:"never" render:"age"`
+	LastError string      `                          json:"last_error,omitempty" doc:"The error of its last reconcile that failed."`
+	Results   []KeyResult `                          json:"results"              doc:"The result of the last reconcile of each key, by key."                                                       empty:"No key was reconciled yet." table:"sections"`
+}
+
+// KeyResult is the result of the last reconcile of one key.
+type KeyResult struct {
+	_       struct{}  `schema:"ReconcilerKeyResult"`
+	Key     string    `                             json:"key"             doc:"The key."                                                                                      example:"agents.web-01"`
+	Outcome string    `                             json:"outcome"         doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)." example:"done"`
+	Error   string    `                             json:"error,omitempty" doc:"The error of the reconcile."                                                                                           none:"none"`
+	Retries int       `                             json:"retries"         doc:"The failures since the last success."                                                          example:"0"`
+	Time    time.Time `                             json:"time"            doc:"When it ran."                                                                                                                      render:"age"`
+}

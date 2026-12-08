@@ -968,6 +968,45 @@ func Services() []ServiceSpec {
 		Name: "Process",
 		Node: true,
 	}, {
+		Area: "fleet",
+		Doc:  "Show, pause, resume and run the reconcilers of the controller.",
+		Methods: []MethodSpec{{
+			Doc:        "List the reconcilers",
+			Examples:   1,
+			HTTP:       "GET /api/reconciler",
+			Name:       "List",
+			Permission: "reconciler:read",
+			Result:     "ReconcilerList",
+		}, {
+			Doc:        "Get a reconciler",
+			Examples:   1,
+			HTTP:       "GET /api/reconciler/{name}",
+			Name:       "Get",
+			Permission: "reconciler:read",
+			Result:     "ReconcilerDetail",
+		}, {
+			Doc:        "Pause a reconciler",
+			Examples:   1,
+			HTTP:       "POST /api/reconciler/{name}/pause",
+			Name:       "Pause",
+			Permission: "reconciler:write",
+		}, {
+			Doc:        "Resume a reconciler",
+			Examples:   1,
+			HTTP:       "POST /api/reconciler/{name}/resume",
+			Name:       "Resume",
+			Permission: "reconciler:write",
+		}, {
+			Doc:        "Run a reconciler now",
+			Examples:   2,
+			HTTP:       "POST /api/reconciler/{name}/run",
+			Input:      "ReconcilerRunInput",
+			Name:       "Run",
+			Permission: "reconciler:write",
+		}},
+		Name: "Reconciler",
+		Node: false,
+	}, {
 		Area: "config",
 		Doc:  "The commands that osapi runs at the times of a calendar",
 		Methods: []MethodSpec{{

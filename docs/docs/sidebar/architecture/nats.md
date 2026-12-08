@@ -13,8 +13,9 @@ JetStream. This page tells which subjects each process can use, and why.
 
 Each osapi process connects as a NATS user with the role of the process. The
 server lets the user use the subjects of its role, and nothing else. An agent
-has no JetStream admin, cannot read the secrets or the enrollment records, and
-cannot send a job. `osapi nats permissions get --role <role>` prints each set.
+has no JetStream admin, cannot read the secrets, the enrollment records or the
+`reconcile` bucket of the reconcilers, and cannot send a job.
+`osapi nats permissions get --role <role>` prints each set.
 
 ```mermaid
 flowchart LR
@@ -27,7 +28,7 @@ flowchart LR
     C -->|publish| AU(osapi.audit.*)
     C -->|subscribe, answer once| JR
     C -->|subscribe| ER
-    C -->|read and write| CB[(each bucket, with secrets and enrollment)]
+    C -->|read and write| CB[(each bucket, with secrets, enrollment and reconcile)]
     S[setup] -->|create and update| ST[(each stream and bucket)]
 ```
 

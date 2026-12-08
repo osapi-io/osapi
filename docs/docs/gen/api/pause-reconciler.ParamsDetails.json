@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The reconciler, from osapi client reconciler list.","in":"path","name":"name","required":true,"schema":{"maxLength":64,"minLength":1,"type":"string"},"x-oapi-codegen-extra-tags":{"validate":"required,min=1,max=64"}}]}

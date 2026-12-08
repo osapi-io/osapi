@@ -50,6 +50,9 @@ const (
 	// machine ID: an enrollment request, a renewal of its NATS user, or a
 	// hostname that it reported.
 	ActorAgent Actor = "agent"
+	// ActorReconciler is a reconciler of the controller, named by its
+	// principal, reconciler:<name>: a fix that it ran.
+	ActorReconciler Actor = "reconciler"
 )
 
 // Writer is where an entry goes: the audit stream. A *StreamStore is one.

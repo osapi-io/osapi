@@ -1,0 +1,76 @@
+# Validate
+
+Check every reconciler against the rules of a definition.
+
+It prints each problem with its reconciler, rule and message, then the fix of
+each rule, and exits 1 when a rule fails.
+
+The rules:
+
+- `name`: The name is lower case letters, digits and hyphens, and starts with a
+  letter. Fix: Rename the reconciler, such as hostname or stale-machine.
+- `does`: Define has what the reconciler does, in one sentence. Fix: Give Define
+  its second argument.
+- `kind`: The reconciler names the thing that it owns with Kind. Fix: Add
+  Kind("&lt;Thing&gt;"), such as Kind("AgentHostname").
+- `handler`: Define has a handler that reconciles one key. Fix: Give Define its
+  third argument, a func(ctx, Deps, Request) (Result, error).
+- `source`: The reconciler has at least one source: a Watch or an Every. Fix:
+  Add Watch(bucket, pattern) for a state in a bucket, or Every(interval) for a
+  state with no key.
+- `bucket`: A Watch names a bucket of Buckets(), and a pattern. Fix: Use a
+  Bucket constant, such as BucketRegistry, and a pattern such as agents.&gt;.
+- `every`: An Every has an interval of one second or more. Fix: Give Every a
+  longer interval, such as time.Minute.
+- `mode`: The mode is leader or each. Fix: Leave the default, leader, or add
+  Each().
+- `workers`: Workers is one or more. Fix: Remove Workers for one worker, or give
+  it a count above zero.
+- `resync`: Resync is zero, which is no resync, or one minute or more. Fix:
+  Remove Resync for the default of ten minutes, or give it one minute or more.
+- `allows`: Each permission of Allows is resource:verb, with a verb of osapi.
+  Fix: Use the permission of the behavior method that Fix runs, such as
+  hostname:write.
+- `duplicate`: No two reconcilers have the same name. Fix: Rename one of them.
+
+```bash
+osapi dsl reconciler validate
+```
+
+## Examples
+
+```bash
+osapi dsl reconciler validate
+osapi dsl reconciler validate --json
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi dsl reconciler validate
+[1;38;2;0;213;255mValidation:[0m
+  [38;2;10;143;176mReconcilers:[0m  1
+  [38;2;10;143;176mValid:[0m        yes
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "reconcilers": 1,
+  "valid": true
+}
+```
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](../../output.md) tells how the result is printed, and what `--json`
+gives.

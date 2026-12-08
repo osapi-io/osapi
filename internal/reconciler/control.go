@@ -1,0 +1,343 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+// control is the value of control.<name>.pause: a person paused the
+// reconciler.
+// It is a key of the bucket, so a pause holds in each controller and after
+// a restart.
+type control struct {
+	Paused bool `json:"paused"`
+}
+
+// runRequest is the value of control.<name>.run: put Key in the queue now,
+// or each key when it is empty.
+type runRequest struct {
+	Key string    `json:"key,omitempty"`
+	At  time.Time `json:"at"`
+}
+
+// watchControl follows control.<name>.pause and control.<name>.run until
+// ctx ends: a
+// pause, a resume, and a run that a person asked for through the API.
+func (r *runner) watchControl(
+	ctx context.Context,
+) {
+	for ctx.Err() == nil {
+		since := r.runRevision(ctx)
+		updates, err := r.m.cfg.KV.KVWatch(ctx, r.m.cfg.Bucket, keyControl+r.def.Name+".*")
+		if err == nil {
+			r.follow(ctx, updates, since)
+		} else {
+			r.m.cfg.Log.Warn("watch the control of a reconciler",
+				slog.String("name", r.def.Name), slog.String("error", err.Error()))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(r.m.rewatch):
+		}
+	}
+}
+
+// readPause applies the pause of the reconciler from the bucket. A read
+// that fails leaves it running: the watch of the control applies the
+// pause when it can read it.
+func (r *runner) readPause(
+	ctx context.Context,
+) {
+	entry, err := r.m.read(ctx, keyControl+r.def.Name+controlPause)
+	if err != nil || entry == nil {
+		return
+	}
+	var c control
+	_ = json.Unmarshal(entry.Value(), &c)
+	r.setPaused(c.Paused)
+}
+
+// runRevision is the revision of the run key before a watch starts, or 0
+// when it has none. The watch gives the current run first, which is old.
+// A read that fails is 0: a run that comes again reconciles keys again,
+// which a reconcile allows.
+func (r *runner) runRevision(
+	ctx context.Context,
+) uint64 {
+	entry, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Bucket, keyControl+r.def.Name+controlRun)
+	if err != nil {
+		return 0
+	}
+
+	return entry.Revision()
+}
+
+// follow applies each control entry of updates until it closes. A run at
+// or before the revision since is old, and does nothing.
+func (r *runner) follow(
+	ctx context.Context,
+	updates <-chan jetstream.KeyValueEntry,
+	since uint64,
+) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case entry, ok := <-updates:
+			if !ok {
+				return
+			}
+			switch entry.Key() {
+			case keyControl + r.def.Name + controlPause:
+				var c control
+				_ = json.Unmarshal(entry.Value(), &c)
+				r.setPaused(c.Paused && entry.Operation() == jetstream.KeyValuePut)
+			case keyControl + r.def.Name + controlRun:
+				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
+					var req runRequest
+					_ = json.Unmarshal(entry.Value(), &req)
+					r.runNow(req.Key)
+				}
+			}
+		}
+	}
+}
+
+// setPaused pauses or resumes the workers. A paused reconciler keeps its
+// queue, and its sources still add to it.
+func (r *runner) setPaused(
+	paused bool,
+) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if paused == r.paused {
+		return
+	}
+	r.paused = paused
+	if paused {
+		r.gate = make(chan struct{})
+
+		return
+	}
+	close(r.gate)
+}
+
+// runNow puts key in the queue, or each key that the reconciler saw when
+// key is empty. A controller that does not run the reconciler now does
+// nothing.
+func (r *runner) runNow(
+	key string,
+) {
+	r.mu.Lock()
+	q := r.q
+	r.mu.Unlock()
+	if q == nil {
+		return
+	}
+	if key != "" {
+		q.add(key)
+
+		return
+	}
+	for _, k := range r.keys() {
+		q.add(k)
+	}
+}
+
+// Details are a reconciler's status and the result of the last reconcile
+// of each key.
+type Details struct {
+	Status  Status
+	Results []KeyResult
+}
+
+// List is the status of each reconciler, from the reconcile bucket. A
+// reconciler that no controller ran yet has only its definition.
+func (m *Manager) List(
+	ctx context.Context,
+) ([]Status, error) {
+	out := make([]Status, 0, len(m.cfg.Definitions))
+	for _, d := range m.cfg.Definitions {
+		st, err := m.status(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, st)
+	}
+
+	return out, nil
+}
+
+// Get is the status of the reconciler name, and the result of each key.
+func (m *Manager) Get(
+	ctx context.Context,
+	name string,
+) (Details, error) {
+	d, err := m.lookup(name)
+	if err != nil {
+		return Details{}, err
+	}
+	st, err := m.status(ctx, d)
+	if err != nil {
+		return Details{}, err
+	}
+	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, keyResult+d.Name+".>")
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		return Details{}, fmt.Errorf("list the results of %s: %w", name, err)
+	}
+	out := Details{Status: st, Results: []KeyResult{}}
+	for _, k := range keys {
+		entry, err := m.cfg.KV.KVGet(ctx, m.cfg.Bucket, k)
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			continue
+		}
+		if err != nil {
+			return Details{}, fmt.Errorf("read the result %s: %w", k, err)
+		}
+		var res KeyResult
+		if json.Unmarshal(entry.Value(), &res) == nil {
+			out.Results = append(out.Results, res)
+		}
+	}
+	sort.Slice(out.Results, func(i, j int) bool {
+		return strings.Compare(out.Results[i].Key, out.Results[j].Key) < 0
+	})
+
+	return out, nil
+}
+
+// Pause pauses the reconciler name in each controller, or resumes it.
+func (m *Manager) Pause(
+	ctx context.Context,
+	name string,
+	paused bool,
+) error {
+	d, err := m.lookup(name)
+	if err != nil {
+		return err
+	}
+	data, _ := json.Marshal(control{Paused: paused})
+	if _, err := m.cfg.KV.KVPut(
+		ctx,
+		m.cfg.Bucket,
+		keyControl+d.Name+controlPause,
+		data,
+	); err != nil {
+		return fmt.Errorf("write the control of %s: %w", name, err)
+	}
+
+	return nil
+}
+
+// Run puts key in the queue of the reconciler name now, or each key that
+// it saw when key is empty. The controller that runs it does it.
+func (m *Manager) Run(
+	ctx context.Context,
+	name string,
+	key string,
+) error {
+	d, err := m.lookup(name)
+	if err != nil {
+		return err
+	}
+	data, _ := json.Marshal(runRequest{Key: key, At: m.now().UTC()})
+	if _, err := m.cfg.KV.KVPut(ctx, m.cfg.Bucket, keyControl+d.Name+controlRun, data); err != nil {
+		return fmt.Errorf("ask %s to run: %w", name, err)
+	}
+
+	return nil
+}
+
+// lookup is the reconciler name of the manager.
+func (m *Manager) lookup(
+	name string,
+) (*Definition, error) {
+	for _, d := range m.cfg.Definitions {
+		if d.Name == name {
+			return d, nil
+		}
+	}
+
+	return nil, fmt.Errorf("%w: %q", ErrNoReconciler, name)
+}
+
+// status is the status of d: what its runner wrote, the pause, and the
+// holder of its lease.
+func (m *Manager) status(
+	ctx context.Context,
+	d *Definition,
+) (Status, error) {
+	st := Status{Name: d.Name, Kind: d.Kind, Mode: d.Mode}
+	entry, err := m.read(ctx, keyStatus+d.Name)
+	if err != nil {
+		return Status{}, err
+	}
+	if entry != nil {
+		_ = json.Unmarshal(entry.Value(), &st)
+	}
+	entry, err = m.read(ctx, keyControl+d.Name+controlPause)
+	if err != nil {
+		return Status{}, err
+	}
+	st.Paused = false
+	if entry != nil {
+		var c control
+		_ = json.Unmarshal(entry.Value(), &c)
+		st.Paused = c.Paused
+	}
+	if d.Mode == ModeLeader {
+		entry, err = m.read(ctx, keyLease+d.Name)
+		if err != nil {
+			return Status{}, err
+		}
+		st.Leader = holderOf(entry)
+	}
+
+	return st, nil
+}
+
+// read is the entry of key in the reconcile bucket, or nil when the bucket
+// does not have it.
+func (m *Manager) read(
+	ctx context.Context,
+	key string,
+) (jetstream.KeyValueEntry, error) {
+	entry, err := m.cfg.KV.KVGet(ctx, m.cfg.Bucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+
+	return entry, nil
+}

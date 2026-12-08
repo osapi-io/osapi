@@ -94,6 +94,7 @@ func natsConfig() config.NATS {
 		FileState:  config.NATSFileState{Bucket: "file-state"},
 		Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment"},
 		Secrets:    config.NATSSecrets{Bucket: "secrets", History: 5},
+		Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "memory", Replicas: 1},
 	}
 }
 
@@ -271,6 +272,15 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "create the enrollment KV bucket",
+		},
+		{
+			name: "when the reconcile bucket fails does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.NATS.Reconcile.Bucket = "bad name"
+				return cfg
+			},
+			wantErr: "create the reconcile KV bucket",
 		},
 		{
 			name:       "when a vault is configured opens it",

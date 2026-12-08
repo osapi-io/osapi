@@ -425,7 +425,7 @@ func agentInfoFromRegistration(
 // one recorded at acceptance: an accepted agent is not entitled to answer for
 // a host it did not enrol as, which is the claim GHSA-j73r describes. A
 // hostname changes, though: a person renames a host, or cloud-init does.
-// FollowHostnames renames the record for a signed registration with a new
+// FollowHostname renames the record for a signed registration with a new
 // hostname. A read changes nothing: until the record follows, such a
 // registration is not verified.
 //
@@ -477,43 +477,35 @@ func (c *Client) applyRegistrationTrust(
 	info.Verified = reg.Hostname == record.Hostname
 }
 
-// FollowHostnames renames the record of each machine whose registration,
-// signed by the machine's key, has a new hostname, until ctx ends. The
-// store refuses a name that another admitted machine holds, online or
-// offline, which is the claim that the pin refuses (GHSA-j73r). The machine ID and the key
-// are the identity; the hostname follows them. The watch replays each
-// registration at its start, so a rename while the controller was down
-// follows too. A job client with no store follows nothing.
-func (c *Client) FollowHostnames(
+// FollowHostname renames the record of the machine whose registration is
+// key of the registry, when the registration, signed by the machine's key,
+// has a new hostname. The store refuses a name that another admitted
+// machine holds, online or offline, which is the claim that the pin
+// refuses (GHSA-j73r): that is ErrHostnameHeld. The machine ID and the key
+// are the identity; the hostname follows them. A key that is gone, or that
+// does not decode, has nothing to follow. A job client with no store
+// follows nothing. The reconciler hostname calls it for each key of the
+// registry.
+func (c *Client) FollowHostname(
 	ctx context.Context,
+	key string,
 ) error {
 	if c.registryBucket == "" || c.agentKeyStore == nil {
 		return nil
 	}
-	updates, err := c.natsClient.KVWatch(ctx, c.registryBucket, "agents.>")
+	entry, err := c.natsClient.KVGet(ctx, c.registryBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
 	if err != nil {
-		return fmt.Errorf("watch the registry: %w", err)
+		return fmt.Errorf("read the registration %s: %w", key, err)
 	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case entry, ok := <-updates:
-			if !ok {
-				return nil
-			}
-			// A nil entry ends the replay. A delete has no value, which
-			// does not decode.
-			if entry == nil {
-				continue
-			}
-			var reg job.AgentRegistration
-			if json.Unmarshal(entry.Value(), &reg) != nil {
-				continue
-			}
-			c.followRegistration(ctx, &reg)
-		}
+	var reg job.AgentRegistration
+	if json.Unmarshal(entry.Value(), &reg) != nil {
+		return nil
 	}
+
+	return c.followRegistration(ctx, &reg)
 }
 
 // followRegistration renames the record of reg's machine to reg's hostname,
@@ -521,18 +513,18 @@ func (c *Client) FollowHostnames(
 func (c *Client) followRegistration(
 	ctx context.Context,
 	reg *job.AgentRegistration,
-) {
+) error {
 	record, err := c.agentKeyStore.LookupAgentKey(ctx, reg.MachineID)
 	if err != nil || reg.Hostname == record.Hostname {
-		return
+		return nil
 	}
 	for _, key := range record.AcceptableKeys(nowFn()) {
 		if job.VerifyRegistration(reg, key) {
-			c.followHostname(ctx, reg, record.Hostname)
-
-			return
+			return c.followHostname(ctx, reg, record.Hostname)
 		}
 	}
+
+	return nil
 }
 
 // followHostname renames the record of reg's machine to reg's hostname,
@@ -543,7 +535,7 @@ func (c *Client) followHostname(
 	ctx context.Context,
 	reg *job.AgentRegistration,
 	was string,
-) {
+) error {
 	err := c.agentKeyStore.RenameAgentKey(ctx, reg.MachineID, reg.Hostname)
 	if errors.Is(err, ErrHostnameHeld) {
 		c.logger.WarnContext(
@@ -554,16 +546,10 @@ func (c *Client) followHostname(
 			slog.String("error", err.Error()),
 		)
 
-		return
+		return fmt.Errorf("follow the hostname of %s: %w", reg.MachineID, err)
 	}
 	if err != nil {
-		c.logger.WarnContext(ctx, "record the new hostname of an agent",
-			slog.String("machine_id", reg.MachineID),
-			slog.String("hostname", reg.Hostname),
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("record the new hostname of %s: %w", reg.MachineID, err)
 	}
 	c.logger.InfoContext(ctx, "an agent's hostname changed",
 		slog.String("machine_id", reg.MachineID),
@@ -585,6 +571,8 @@ func (c *Client) followHostname(
 			)
 		}
 	}
+
+	return nil
 }
 
 // invalidKeyChars is each character that a NATS key token cannot hold.

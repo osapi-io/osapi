@@ -91,7 +91,9 @@ func RolePermissions(
 		p.pub[subject(namespace, pki.RotateRequestSuffix)] = true
 		p.sub[subject(namespace, pki.EnrollResponsePrefix)+".>"] = true
 	case RoleController:
-		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState, n.enrollment, n.secrets} {
+		// Only the controller reads and writes the reconcile bucket: an
+		// agent that could write a lease could stop each reconciler.
+		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState, n.enrollment, n.secrets, n.reconcile} {
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
@@ -104,7 +106,7 @@ func RolePermissions(
 		for _, s := range []string{n.audit, n.dlq, n.stream} {
 			p.add("$JS.API.STREAM.MSG.GET.", s, "")
 		}
-		for _, s := range []string{n.audit, kvStream(n.enrollment), objStream(n.objects)} {
+		for _, s := range []string{n.audit, kvStream(n.enrollment), kvStream(n.reconcile), objStream(n.objects)} {
 			p.admin(s)
 		}
 		p.add("$JS.API.STREAM.PURGE.", objStream(n.objects), "")
@@ -145,8 +147,8 @@ var ErrRole = errors.New("no such role")
 
 // infra is the name of each stream and bucket of osapi under a namespace.
 type infra struct {
-	stream, dlq, audit, auditSubject                                      string
-	jobs, registry, facts, state, fileState, enrollment, secrets, objects string
+	stream, dlq, audit, auditSubject                                                 string
+	jobs, registry, facts, state, fileState, enrollment, secrets, reconcile, objects string
 }
 
 // names are the streams and buckets of cfg under namespace.
@@ -180,6 +182,7 @@ func names(
 		fileState:  named(cfg.FileState.Bucket, FileStateKV(namespace, cfg.FileState).Bucket),
 		enrollment: named(cfg.Enrollment.Bucket, EnrollmentKV(namespace, cfg.Enrollment).Bucket),
 		secrets:    named(cfg.Secrets.Bucket, SecretsKV(namespace, cfg.Secrets).Bucket),
+		reconcile:  named(cfg.Reconcile.Bucket, ReconcileKV(namespace, cfg.Reconcile).Bucket),
 		objects:    named(cfg.Objects.Bucket, ObjectStore(namespace, cfg.Objects).Bucket),
 	}
 }
@@ -187,7 +190,16 @@ func names(
 // allStreams is each stream: the job, dead letter and audit streams, and the
 // stream of each bucket and object store.
 func (n infra) allStreams() []string {
-	buckets := []string{n.jobs, n.registry, n.facts, n.state, n.fileState, n.enrollment, n.secrets}
+	buckets := []string{
+		n.jobs,
+		n.registry,
+		n.facts,
+		n.state,
+		n.fileState,
+		n.enrollment,
+		n.secrets,
+		n.reconcile,
+	}
 	out := make([]string, 0, 4+len(buckets))
 	out = append(out, n.stream, n.dlq, n.audit, objStream(n.objects))
 	for _, b := range buckets {

@@ -1,0 +1,198 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+type ValidatePublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *ValidatePublicTestSuite) TestBuckets() {
+	tests := []struct {
+		name string
+		want []reconciler.Bucket
+	}{
+		{
+			name: "when it is read, it is each bucket that a Watch can name",
+			want: []reconciler.Bucket{
+				reconciler.BucketRegistry,
+				reconciler.BucketEnrollment,
+				reconciler.BucketState,
+				reconciler.BucketJobs,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.ElementsMatch(tc.want, reconciler.Buckets())
+		})
+	}
+}
+
+func (s *ValidatePublicTestSuite) TestModes() {
+	tests := []struct {
+		name string
+		want []reconciler.Mode
+	}{
+		{
+			name: "when it is read, it is leader and each",
+			want: []reconciler.Mode{reconciler.ModeLeader, reconciler.ModeEach},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, reconciler.Modes())
+		})
+	}
+}
+
+func (s *ValidatePublicTestSuite) TestValidate() {
+	valid := func(opts ...reconciler.Option) *reconciler.Definition {
+		return reconciler.Define("web", "Does a thing.", handle,
+			append([]reconciler.Option{
+				reconciler.Kind("Web"),
+				reconciler.Every(time.Minute),
+			}, opts...)...)
+	}
+	tests := []struct {
+		name      string
+		def       *reconciler.Definition
+		wantRules []string
+	}{
+		{name: "when the definition is complete, it has no problem", def: valid()},
+		{
+			name: "when the name is not a name, it is the name rule",
+			def: reconciler.Define("Web_1", "Does a thing.", handle,
+				reconciler.Kind("Web"), reconciler.Every(time.Minute)),
+			wantRules: []string{reconciler.RuleName},
+		},
+		{
+			name: "when it has no does, no kind, no handler and no source, it is each rule",
+			def:  reconciler.Define[deps]("web", " ", nil),
+			wantRules: []string{
+				reconciler.RuleDoes,
+				reconciler.RuleKind,
+				reconciler.RuleHandler,
+				reconciler.RuleSource,
+			},
+		},
+		{
+			name:      "when an Every is under one second, it is the every rule",
+			def:       valid(reconciler.Every(time.Millisecond)),
+			wantRules: []string{reconciler.RuleEvery},
+		},
+		{
+			name: "when a Watch names no known bucket or no pattern, it is the bucket rule",
+			def: valid(
+				reconciler.Watch(reconciler.Bucket("nosuch"), "a.>"),
+				reconciler.Watch(reconciler.BucketRegistry, ""),
+			),
+			wantRules: []string{reconciler.RuleBucket, reconciler.RuleBucket},
+		},
+		{
+			name: "when the mode, the workers and the resync are wrong, it is each rule",
+			def: valid(func(d *reconciler.Definition) {
+				d.Mode = reconciler.Mode("all")
+			}, reconciler.Workers(0), reconciler.Resync(time.Second)),
+			wantRules: []string{reconciler.RuleMode, reconciler.RuleWorkers, reconciler.RuleResync},
+		},
+		{
+			name:      "when the resync is zero, it is no resync and no problem",
+			def:       valid(reconciler.Resync(0)),
+			wantRules: nil,
+		},
+		{
+			name: "when a permission is not resource:verb, it is the allows rule",
+			def: valid(reconciler.Allows(
+				types.Permission("hostname:write"),
+				types.Permission("hostname"),
+				types.Permission("hostname:fly"),
+			)),
+			wantRules: []string{reconciler.RuleAllows, reconciler.RuleAllows},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := reconciler.Validate(tc.def)
+
+			var rules []string
+			for _, p := range got {
+				rules = append(rules, p.Rule)
+				s.Equal(reconciler.Checks.Fix(p.Rule), p.Fix)
+			}
+			s.Equal(tc.wantRules, rules)
+		})
+	}
+}
+
+// TestChecks: each rule has a check, and each check has a rule that a row of
+// TestValidate triggers.
+func (s *ValidatePublicTestSuite) TestChecks() {
+	tests := []struct {
+		name  string
+		rules []string
+	}{
+		{
+			name: "when the checks are read, each rule has one",
+			rules: []string{
+				reconciler.RuleName,
+				reconciler.RuleDoes,
+				reconciler.RuleKind,
+				reconciler.RuleHandler,
+				reconciler.RuleSource,
+				reconciler.RuleBucket,
+				reconciler.RuleEvery,
+				reconciler.RuleMode,
+				reconciler.RuleWorkers,
+				reconciler.RuleResync,
+				reconciler.RuleAllows,
+				reconciler.RuleDuplicate,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := make([]string, 0, len(reconciler.Checks))
+			for _, c := range reconciler.Checks {
+				got = append(got, c.Rule)
+				s.NotEmpty(c.Fix)
+			}
+			s.ElementsMatch(tc.rules, got)
+		})
+	}
+}
+
+func TestValidatePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(ValidatePublicTestSuite))
+}

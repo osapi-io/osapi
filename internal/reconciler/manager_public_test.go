@@ -1,0 +1,559 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package reconciler_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	natsserver "github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/reconciler"
+)
+
+// The buckets of the server that startNATS runs.
+const (
+	reconcileBucket = "reconcile"
+	registryBucket  = "registry"
+)
+
+// wait is how long a test waits for the runners.
+const wait = 5 * time.Second
+
+// startNATS runs a NATS server with JetStream, the reconcile bucket and a
+// registry bucket, and is a client of it.
+func startNATS(
+	t *testing.T,
+) *natsclient.Client {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := l.Addr().(*net.TCPAddr).Port
+	require.NoError(t, l.Close())
+
+	ns, err := natsserver.NewServer(&natsserver.Options{
+		Host: "127.0.0.1", Port: port, JetStream: true, StoreDir: t.TempDir(),
+	})
+	require.NoError(t, err)
+	ns.Start()
+	t.Cleanup(ns.Shutdown)
+	require.True(t, ns.ReadyForConnections(5*time.Second))
+
+	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+		Host: "127.0.0.1", Port: port,
+		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth}, Name: "test",
+	})
+	require.NoError(t, nc.Connect(context.Background()))
+	t.Cleanup(nc.Close)
+	for _, b := range []string{reconcileBucket, registryBucket} {
+		require.NoError(t, nc.KVCreateOrUpdate(context.Background(), jetstream.KeyValueConfig{
+			Bucket: b, Storage: jetstream.MemoryStorage,
+		}))
+	}
+
+	return nc
+}
+
+// calls are the keys that a handler of the tests reconciled.
+type calls struct {
+	mu   sync.Mutex
+	keys []string
+}
+
+func (c *calls) add(
+	key string,
+) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.keys = append(c.keys, key)
+}
+
+// count is how many times key was reconciled.
+func (c *calls) count(
+	key string,
+) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, k := range c.keys {
+		if k == key {
+			n++
+		}
+	}
+
+	return n
+}
+
+// runDeps are the deps of the reconcilers that the manager runs.
+type runDeps struct {
+	calls  *calls
+	answer map[string]error
+}
+
+// run records the key, and answers the error of the key, or done.
+func run(
+	_ context.Context,
+	d runDeps,
+	r reconciler.Request,
+) (reconciler.Result, error) {
+	d.calls.add(r.Key)
+	if r.Key == "agents.again" {
+		return reconciler.Result{RequeueAfter: time.Hour}, nil
+	}
+
+	return reconciler.Result{}, d.answer[r.Key]
+}
+
+// define is a reconciler named name that runs run, with its deps.
+func define(
+	s *suite.Suite,
+	name string,
+	c *calls,
+	opts ...reconciler.Option,
+) *reconciler.Definition {
+	d := reconciler.Define(name, "Does a thing.", run, opts...)
+	s.Require().NoError(reconciler.Provide(d, func() runDeps {
+		return runDeps{calls: c, answer: map[string]error{
+			"agents.err":  errors.New("boom"),
+			"agents.end":  reconciler.Ended(errors.New("refused")),
+			"agents.pend": reconciler.ErrPending,
+		}}
+	}))
+
+	return d
+}
+
+// startManager starts a manager of defs on host until the test ends.
+func startManager(
+	s *suite.Suite,
+	nc reconciler.KV,
+	bucket string,
+	host string,
+	defs ...*reconciler.Definition,
+) (*reconciler.Manager, context.CancelFunc) {
+	m, err := reconciler.New(reconciler.Config{
+		KV: nc, Bucket: bucket, Host: host, Definitions: defs,
+		Buckets: map[reconciler.Bucket]string{reconciler.BucketRegistry: registryBucket},
+		Log:     slog.New(slog.DiscardHandler),
+	})
+	s.Require().NoError(err)
+	ctx, cancel := context.WithCancel(context.Background())
+	s.T().Cleanup(cancel)
+	m.Start(ctx)
+
+	return m, cancel
+}
+
+// outcomes are the outcome of each key of the reconciler name.
+func outcomes(
+	m *reconciler.Manager,
+	name string,
+) map[string]reconciler.Outcome {
+	out := map[string]reconciler.Outcome{}
+	got, err := m.Get(context.Background(), name)
+	if err != nil {
+		return out
+	}
+	for _, r := range got.Results {
+		out[r.Key] = r.Outcome
+	}
+
+	return out
+}
+
+// statusOf is the status of the reconciler name.
+func statusOf(
+	m *reconciler.Manager,
+	name string,
+) reconciler.Status {
+	got, _ := m.Get(context.Background(), name)
+
+	return got.Status
+}
+
+type ManagerPublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *ManagerPublicTestSuite) SetupSuite() {
+	reconciler.SetWaits(
+		50*time.Millisecond,
+		200*time.Millisecond,
+		20*time.Millisecond,
+		50*time.Millisecond,
+	)
+}
+
+func (s *ManagerPublicTestSuite) TearDownSuite() {
+	reconciler.ResetWaits()
+}
+
+func (s *ManagerPublicTestSuite) TestNew() {
+	type empty struct{}
+	tests := []struct {
+		name    string
+		defs    func() []*reconciler.Definition
+		buckets map[reconciler.Bucket]string
+		wantErr bool
+		wantIs  error
+	}{
+		{
+			name: "when each reconciler has its deps, it is a manager",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{define(&s.Suite, "web", &calls{})}
+			},
+		},
+		{
+			name: "when a reconciler has no handler, it is ErrDeps",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{
+					reconciler.Define[runDeps]("web", "Does a thing.", nil),
+				}
+			},
+			wantErr: true,
+			wantIs:  reconciler.ErrDeps,
+		},
+		{
+			name: "when deps with a field have no Provide, it is ErrDeps",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{reconciler.Define("web", "Does a thing.", run)}
+			},
+			wantErr: true,
+			wantIs:  reconciler.ErrDeps,
+		},
+		{
+			name: "when deps have no field, they need no Provide",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{reconciler.Define("web", "Does a thing.",
+					func(context.Context, empty, reconciler.Request) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					})}
+			},
+		},
+		{
+			name: "when deps are not a struct and have no Provide, it is ErrDeps",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{reconciler.Define("web", "Does a thing.",
+					func(context.Context, string, reconciler.Request) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					})}
+			},
+			wantErr: true,
+			wantIs:  reconciler.ErrDeps,
+		},
+		{
+			name: "when a Watch names a bucket that the controller does not have, it is an error",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{define(&s.Suite, "web", &calls{},
+					reconciler.Watch(reconciler.BucketState, "a.>"))}
+			},
+			wantErr: true,
+		},
+		{
+			name: "when it has no definitions, it runs each registered one",
+			defs: func() []*reconciler.Definition { return nil },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m, err := reconciler.New(reconciler.Config{Definitions: tc.defs(), Buckets: tc.buckets})
+
+			if tc.wantErr {
+				s.Error(err)
+				if tc.wantIs != nil {
+					s.ErrorIs(err, tc.wantIs)
+				}
+
+				return
+			}
+			s.Require().NoError(err)
+			s.NotNil(m)
+		})
+	}
+}
+
+func (s *ManagerPublicTestSuite) TestStart() {
+	tests := []struct {
+		name         string
+		validateFunc func(nc *natsclient.Client)
+	}{
+		{
+			name: "when a key of a watched bucket changes, the leader reconciles it to done",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c, reconciler.Kind("Web"),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+
+				s.Eventually(func() bool {
+					return outcomes(m, "web")["agents.web-01"] == reconciler.OutcomeDone
+				}, wait, 10*time.Millisecond)
+				s.Eventually(func() bool {
+					st := statusOf(m, "web")
+
+					return st.Leader == "controller-01" && st.Keys == 1 && !st.LastRun.IsZero()
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when the handler answers, the outcome of each key is its answer",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				for _, k := range []string{"agents.err", "agents.end", "agents.pend", "agents.again"} {
+					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
+					s.Require().NoError(err)
+				}
+				m, _ := startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+					),
+				)
+
+				s.Eventually(func() bool {
+					got := outcomes(m, "web")
+
+					return got["agents.err"] == reconciler.OutcomeError &&
+						got["agents.end"] == reconciler.OutcomeEnded &&
+						got["agents.pend"] == reconciler.OutcomeRequeue &&
+						got["agents.again"] == reconciler.OutcomeRequeue
+				}, wait, 10*time.Millisecond)
+				// A pending fix runs again after its wait.
+				s.Eventually(
+					func() bool { return c.count("agents.pend") > 1 },
+					wait,
+					10*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when a key is deleted, the reconciler reconciles it and forgets it",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				m, _ := startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+					),
+				)
+				s.Eventually(
+					func() bool { return c.count("agents.web-01") == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+
+				s.Require().
+					NoError(nc.KVDelete(context.Background(), registryBucket, "agents.web-01"))
+
+				s.Eventually(func() bool {
+					return c.count("agents.web-01") == 2 && statusOf(m, "web").Keys == 0
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when the mode is each, each controller runs the ticks and the resync",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Each(),
+						reconciler.Workers(2),
+						reconciler.Every(
+							20*time.Millisecond,
+						),
+						reconciler.Resync(30*time.Millisecond),
+					))
+
+				s.Eventually(
+					func() bool { return c.count(reconciler.Tick) > 2 },
+					wait,
+					10*time.Millisecond,
+				)
+				s.Equal("each", statusOf(m, "web").Leader)
+			},
+		},
+		{
+			name: "when the leader stops, another controller takes the lease and runs it",
+			validateFunc: func(nc *natsclient.Client) {
+				first, second := &calls{}, &calls{}
+				_, stop := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", first, reconciler.Every(time.Hour)))
+				s.Eventually(
+					func() bool { return first.count(reconciler.Tick) == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-02",
+					define(&s.Suite, "web", second, reconciler.Every(time.Hour)))
+				s.Never(
+					func() bool { return second.count(reconciler.Tick) > 0 },
+					150*time.Millisecond,
+					10*time.Millisecond,
+				)
+
+				stop()
+
+				s.Eventually(func() bool {
+					return second.count(reconciler.Tick) == 1 &&
+						statusOf(m, "web").Leader == "controller-02"
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when another controller takes the lease, the leader stops its reconciles",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				m, _ := startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+					),
+				)
+				s.Eventually(
+					func() bool { return statusOf(m, "web").Leader == "controller-01" },
+					wait,
+					10*time.Millisecond,
+				)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				go func() {
+					for n := 0; ctx.Err() == nil; n++ {
+						data, _ := json.Marshal(
+							map[string]any{"holder": "other", "host": "controller-09", "count": n},
+						)
+						_, _ = nc.KVPut(ctx, reconcileBucket, "lease.web", data)
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+				s.Eventually(
+					func() bool { return statusOf(m, "web").Leader == "controller-09" },
+					wait,
+					10*time.Millisecond,
+				)
+				time.Sleep(100 * time.Millisecond)
+
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-02",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+
+				s.Never(
+					func() bool { return c.count("agents.web-02") > 0 },
+					200*time.Millisecond,
+					10*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when the buckets do not open, the reconciler still runs and logs each failure",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				m, err := reconciler.New(reconciler.Config{
+					KV:      nc,
+					Bucket:  "nosuch",
+					Host:    "controller-01",
+					Buckets: map[reconciler.Bucket]string{reconciler.BucketRegistry: "nosuch"},
+					Definitions: []*reconciler.Definition{
+						define(
+							&s.Suite,
+							"web",
+							c,
+							reconciler.Each(),
+							reconciler.Every(
+								time.Hour,
+							),
+							reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+						),
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				m.Start(ctx)
+
+				s.Eventually(
+					func() bool { return c.count(reconciler.Tick) == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+				time.Sleep(100 * time.Millisecond)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(startNATS(s.T()))
+		})
+	}
+}
+
+func TestManagerPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(ManagerPublicTestSuite))
+}

@@ -1,0 +1,69 @@
+---
+id: pause-reconciler
+title: "Pause a reconciler"
+description: "Pauses the reconciler in each controller, also after a restart. It keeps its queue, and its sources still add to it, but it fixes nothing until it is resumed."
+sidebar_label: "Pause a reconciler"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWs9v47YS/lcGPG0ARU5e0wJ10UMe0G3zsO0Ldl30kAQBLY4tbihSSw4Tu4b/92JIypazi0XRUw86hZLI+T3fJ0ezEwpD43VP2lkxF7cyBgxALYLHxtlGG/SgLaBsWmicJe+MQV+BNMGBXBF6kOAxkPRUww3BE2IfQFOATxEjViCtSpfBRd9ggEDaGJBKATnQVMEyEmiCld5gAOuo1XYN0ZI2fFsHFh87VLWohOvRSzb2Rg3mvj8YKirRSy87JPRBzO92r7xbnLhVwcq7DlyQvYbGaLQ0dtroQKxR88leUisqYWWHYp7/VMLjp6g9KjEnH7ESoWmxk2K+E53cvEO7plbMv7uqRKftcHlZCdr2LCSQ13Yt9pXYnDvZ6/PGKVyjPccNeXlOch1Y1LM0WkniE4O+qtP2x8uqk5sfv7sS+/0DmxJ6ZwOmI/+5uOI/X/Odo9pz8FTNFlxdXPAJzi9a4qXse6ObFOnZx8ASdiP/igtu+REb4qh7zgvprB+9d360rXhavbLoGkbX4Fap6tJZoFYSuKaJ3ue040Z2vWFhb6U2mErHI3mNzwiBJMWQHFFIUpvwN5QrpXkpDZQzIJcu0tGIL6pVEVm1RXpx/glId+giJdUeZYnT1zX/0W5Lf32KGAhWSXIFMoCEF+dV9l5C793ayw4aaWHppW1acLYGTuQvi8VtcZszyeIaI0MYoth7tzTY/VAUsWGHfZz13JTHeJdnHYYg1wgrx03dow/OVvDSau59aaFppV0jLJFeEC14NCgDhhq0TWX6WHyanzi49Cif2DkfDVYQYtNmZzsdArf6SqNR8Obq4uKshmhlpNZ5/SeqOVgH5J7QVpBMSuscH52gApJePnt5VrPdS60U2mxA3q1cRhVo5TPm6KBPqp3lg9+c1fz4ceWiVflg6wKxwgwNpwJeWPnYPQaDwIKuiqBOWrnGIkoTdiW8HjPUFalaJaEKe+O2CQeDe62xBFwTy/++yNc2kDQGx8ae2nisHfrMWkQVBmmNsyujm5IvriccKijZvTSueQrj8+P0NR7LAWcxa8KNDnQQH618ltrIpcE52yQ9lc7OXmKPVgXItanciz1K/+168QHefJuS89EtHwM5j4+raEy29aNbQrrHR7kaKEAnN4/LLWFIxd1KDgistNWhRZVOJNDo3DMOogP6Z/SPqQmy4CPFlcb8Ick2bp0kHjqIJVycJYywsRPzO/GqB0QlxqUsKnGoTiaSoeDKutRMuTpkWFRiyFGWN8RTVOI0LKISY2fEwxi8jtr2+0qQpnT3J974vhCH2O/3r5FqMaqbcbsVyricKGOijIkyJsqYKGOijIJUv4/sh3O4vr2BJ9zC4ZdSIo5vJuKYiGMijok4JuKYiKMg1dvBYDiHGxviaqWb9B+5YwOFzB5XE3tM7DGxx8QeE3tM7FGQ6jc3/rbxoqlN/nPBJ8T7dvq+MbHGxBoTa0ysMbHGESNtgQdnX8WmToICNtFr2qZJgv+i9OivI3/EvxNHtpm/eE0oHvgrfP5mfyeOEwmP17c3j8fNbPbmPJXHufQoxVysDCI7P9wuXpXxBdcMUw5pymI06KBtHxOTlZkEbpO0TPMAg7QOqXUqDTDEgAnxCW3+NcUKnnAr5qcmVTxyEPFg2r56ve1g4mHrPzf1c+nF5KMZ2XT26uiNSwWYpjLmYiZ7PTtqnO1Y+H42uDyk8QPTe2bwcTJ3Ypmu3jrfSRJz8b8/FqIMc7D6/FQc5jZaoj6Vh7Yrl+iw1Fsy/zM6XGx7Zj+PPUri0obDCEtIRPRO27hJKBdq+Fk/I2xd9PfcL5ZpMmWhSuAnIbRoTH1v723GGIPEcADXN5D350YbCwVqvYvrFth+dW+P6rPQ4bFkENC2hp941OewKwEQLLGVz5pBJGOhtut76yzIpKMChSttUeWnusMqv4TJNNSjIFVAgi0XqY9UD1M3LTZP4d6m6aIDn+IqAR/lASKeJarhGgInWIGPA08fZoWyyfd2YJOQys8rVPU9g9Ez+pCTcVlf1BcZdEg2qSajNyWpYT6brTW1cVk3rpvlatQuL/gNyOgGGUqOlfzrzQLelbvVK1GuR5tHnmrn17NyOMx+vVmk8uEa7qQdSfti85xU0+gV9t8/qlX6hXBDs95IbTmGKUa70rl3InfMicPzMl2V2/ehSnDBe3e7pQz4uzf7Pd/+FNEzND8wUnidWCMBkQ68VmK+kibgVyL45n35LHEG/2gy7IsOlpvSbkcQJqoCchn2HvaVaFEq9CMQvm4a7Gl06LOfKCcQePv/DwxTsmBYUXsAq7Jg8V+0aLfLOxb8DrnfHwxM75Rs4X7/F7Vr/JM=
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Pause a reconciler"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/reconciler/{name}/pause"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Pauses the reconciler in each controller, also after a restart. It keeps its queue, and its sources still add to it, but it fixes nothing until it is resumed.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./pause-reconciler.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./pause-reconciler.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./pause-reconciler.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

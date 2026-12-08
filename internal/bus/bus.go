@@ -385,6 +385,20 @@ func EnrollmentKV(
 	}
 }
 
+// ReconcileKV builds a jetstream.KeyValueConfig from the reconcile config
+// values. The bucket has no TTL: a lease and a pause hold until a
+// controller changes them.
+func ReconcileKV(
+	namespace string,
+	reconcileCfg config.NATSReconcile,
+) jetstream.KeyValueConfig {
+	return jetstream.KeyValueConfig{
+		Bucket:   job.ApplyNamespaceToInfraName(namespace, reconcileCfg.Bucket),
+		Storage:  StorageType(reconcileCfg.Storage),
+		Replicas: reconcileCfg.Replicas,
+	}
+}
+
 // SecretsKV builds a jetstream.KeyValueConfig from the secrets config
 // values. The bucket has no TTL, and keeps History versions of each key.
 func SecretsKV(

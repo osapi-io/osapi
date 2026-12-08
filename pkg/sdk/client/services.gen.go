@@ -119,6 +119,10 @@ type services struct {
 	// Process calls the API's Process group: the processes of the host.
 	Process *ProcessService
 
+	// Reconciler calls the API's Reconciler group: show, pause, resume and run the
+	// reconcilers of the controller.
+	Reconciler *ReconcilerService
+
 	// Schedule calls the API's Schedule group: the commands that osapi runs at the
 	// times of a calendar.
 	Schedule *ScheduleService
@@ -192,6 +196,7 @@ func (s *services) wire(c *Client) {
 	s.Pki = &PkiService{client: c}
 	s.Power = &PowerService{client: c}
 	s.Process = &ProcessService{client: c}
+	s.Reconciler = &ReconcilerService{client: c}
 	s.Schedule = &ScheduleService{client: c}
 	s.Secret = &SecretService{client: c}
 	s.Service = &ServiceService{client: c}

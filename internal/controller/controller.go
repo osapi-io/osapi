@@ -171,9 +171,13 @@ func newController(
 	// The controller confirms each pending change that an agent reports:
 	// a change that can cut a host off, such as a netplan change.
 	background(ctx, log, "pending confirm", conn.Jobs.ConfirmPending)
-	// The record of a machine follows its hostname, which the machine's
-	// signed registration reports after a rename of the host.
-	background(ctx, log, "hostname follow", conn.Jobs.FollowHostnames)
+	// The reconcilers, such as hostname: the record of a machine follows
+	// its hostname, which the machine's signed registration reports after a
+	// rename of the host.
+	reconcilers, err := startReconcilers(ctx, log, conn, namespace, cfg, auditLog)
+	if err != nil {
+		return nil, err
+	}
 
 	vaults, err := openVaults(ctx, log, conn, cfg)
 	if err != nil {
@@ -223,6 +227,7 @@ func newController(
 		vaults:          vaults,
 		version:         o.version,
 		health:          reporter,
+		reconcilers:     reconcilers,
 	}))
 	// A route whose deps the controller did not give is reported when the
 	// routes are made. The controller stops before it serves.
