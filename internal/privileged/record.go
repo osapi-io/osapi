@@ -27,6 +27,7 @@ import (
 	"net"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -59,10 +60,29 @@ func Record(
 		"OSAPI_INPUT":       e.Input,
 		"OSAPI_RESULT":      e.Result,
 	}
+	for k, v := range map[string]string{
+		"OSAPI_JOB_ID":       e.JobID,
+		"OSAPI_REQUESTED_BY": e.RequestedBy,
+		"OSAPI_TRACE_ID":     e.TraceID,
+		"OSAPI_PEER_UID":     e.PeerUID,
+		"OSAPI_UNIT":         e.Unit,
+	} {
+		if v != "" {
+			fields[k] = v
+		}
+	}
+	if e.Duration > 0 {
+		fields["OSAPI_DURATION_MS"] = strconv.FormatInt(e.Duration.Milliseconds(), 10)
+	}
 	if journal(fields) == nil {
 		return
 	}
 	line := fields["MESSAGE"] + " input=" + fields["OSAPI_INPUT"]
+	for _, k := range []string{"job_id", "requested_by", "trace_id", "peer_uid", "unit"} {
+		if v := fields["OSAPI_"+strings.ToUpper(k)]; v != "" {
+			line += " " + k + "=" + v
+		}
+	}
 	if w, err := newSyslog(); err == nil {
 		_, _ = io.WriteString(w, oneLine(line))
 		_ = w.Close()

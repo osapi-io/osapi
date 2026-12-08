@@ -109,6 +109,45 @@ For each request, the broker:
 journalctl SYSLOG_IDENTIFIER=osapi-privileged
 ```
 
+The record has these fields:
+
+| Field                | Value                                                              |
+| -------------------- | ------------------------------------------------------------------ |
+| `OSAPI_BEHAVIOR`     | the behavior whose method runs                                     |
+| `OSAPI_RUN`          | the program and its arguments, or the step                         |
+| `OSAPI_INPUT`        | the input of a step, or the length of the standard input of a call |
+| `OSAPI_RESULT`       | `ok`, the exit status or the error                                 |
+| `OSAPI_JOB_ID`       | the job that sent the request                                      |
+| `OSAPI_REQUESTED_BY` | the user of the API token that made the job                        |
+| `OSAPI_TRACE_ID`     | the trace of the request                                           |
+| `OSAPI_PEER_UID`     | the user ID of the peer, from the kernel                           |
+| `OSAPI_UNIT`         | the transient unit that ran                                        |
+| `OSAPI_DURATION_MS`  | the time of the request in the broker                              |
+
+The agent states the job, the user and the trace, and the broker cannot check
+them. The broker knows the peer, the unit and the time itself.
+
+### Follow a change to the host
+
+Each change has three records with the same job ID and trace ID: the audit entry
+on the controller, the job with its chain, and the journal record on the host.
+Find the job ID and the trace ID in the audit entry of the request:
+
+```bash
+osapi client audit get --id <audit-id>
+```
+
+Then read the record of each root action of the job, as root, on the host:
+
+```bash
+journalctl SYSLOG_IDENTIFIER=osapi-privileged OSAPI_JOB_ID=<job-id>
+journalctl SYSLOG_IDENTIFIER=osapi-privileged OSAPI_TRACE_ID=<trace-id>
+```
+
+The trace shows the same requests. Under each `privileged call` or
+`privileged step` span of the agent, `privileged serve` is the time in the
+broker, and `privileged unit` is the run of the transient unit.
+
 ### Who can reach the broker
 
 Only the agent's user can reach the broker. The socket is owned by `root` with

@@ -101,6 +101,10 @@ type Request struct {
 	// SealedFrom is the public P-256 key that sealed each job key, which
 	// an agent needs to open its own.
 	SealedFrom string `json:"sealed_from,omitempty"`
+	// RequestedBy is the subject of the API token that made the job, such
+	// as ops@example.com, or empty for a job of the controller. The agent
+	// sends it to the root broker, which records it.
+	RequestedBy string `json:"requested_by,omitempty"`
 	// Timestamp indicates when the request was created.
 	Timestamp time.Time `json:"timestamp"`
 }

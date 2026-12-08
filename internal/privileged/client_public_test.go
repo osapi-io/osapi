@@ -27,6 +27,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -54,6 +55,7 @@ type ClientPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	restore  func()
+	entries  []privileged.Entry
 }
 
 func TestClientPublicTestSuite(t *testing.T) {
@@ -71,7 +73,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	s.Require().NoError(os.WriteFile(s.enabled,
 		privileged.FormatEnabled([]string{"privuses", "privtest"}), 0o644))
 	s.restore = privileged.SetStat(rootStat)
-	s.out, s.argv = privileged.Output{}, nil
+	s.out, s.argv, s.entries = privileged.Output{}, nil, nil
 	s.recorder = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
@@ -87,6 +89,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 
 			return s.out, nil
 		},
+		Record: func(e privileged.Entry) { s.entries = append(s.entries, e) },
 	}
 	go func(ln net.Listener) {
 		for {
@@ -120,9 +123,16 @@ func (s *ClientPublicTestSuite) client() *privileged.Client {
 	return &privileged.Client{Platform: behavior.PlatformDebian, Socket: s.socket}
 }
 
-// span is the one span that the recorder ended, with its attributes.
+// span is the one span of the client that the recorder ended, with its
+// attributes. The spans that the client makes from the times of the broker
+// are left out.
 func (s *ClientPublicTestSuite) span() (sdktrace.ReadOnlySpan, map[string]string) {
-	ended := s.recorder.Ended()
+	var ended []sdktrace.ReadOnlySpan
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() != "privileged serve" && sp.Name() != "privileged unit" {
+			ended = append(ended, sp)
+		}
+	}
 	s.Require().Len(ended, 1)
 	attrs := map[string]string{}
 	for _, kv := range ended[0].Attributes() {
@@ -204,6 +214,70 @@ func (s *ClientPublicTestSuite) TestPing() {
 			}
 			s.NoError(err)
 			s.Equal(codes.Unset, span.Status().Code)
+		})
+	}
+}
+
+func (s *ClientPublicTestSuite) TestOrigin() {
+	tests := []struct {
+		name       string
+		job        bool
+		trace      bool
+		wantJob    string
+		wantBy     string
+		wantTraced bool
+	}{
+		{
+			name:       "when a job runs in a trace, the broker records the job, the person and the trace",
+			job:        true,
+			trace:      true,
+			wantJob:    "6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50",
+			wantBy:     "ops@example.com",
+			wantTraced: true,
+		},
+		{name: "when no job runs and no trace is sampled, the broker records neither"},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctx := context.Background()
+			if tc.job {
+				ctx = behavior.WithJob(ctx, tc.wantJob, tc.wantBy)
+			}
+			var parent trace.Span
+			if tc.trace {
+				ctx, parent = otel.Tracer("test").Start(ctx, "job.process")
+			}
+			s.out = privileged.Output{Stdout: "{}"}
+			_, err := s.client().
+				Do(ctx, noteReq("privtest", `{"path":"/etc/note","text":"on","hash":"abc"}`))
+			if parent != nil {
+				parent.End()
+			}
+			s.Require().NoError(err)
+			s.Require().Len(s.entries, 1)
+			e := s.entries[0]
+			s.Equal(tc.wantJob, e.JobID)
+			s.Equal(tc.wantBy, e.RequestedBy)
+			s.Equal(strconv.Itoa(os.Getuid()), e.PeerUID)
+			s.Contains(e.Unit, "osapi-privileged-privtest-")
+			byName := map[string]sdktrace.ReadOnlySpan{}
+			for _, sp := range s.recorder.Ended() {
+				byName[sp.Name()] = sp
+			}
+			client, serve, unit := byName["privileged step"], byName["privileged serve"],
+				byName["privileged unit"]
+			s.Require().NotNil(client)
+			s.Require().NotNil(serve)
+			s.Require().NotNil(unit)
+			s.Equal(client.SpanContext().SpanID(), serve.Parent().SpanID())
+			s.Equal(serve.SpanContext().SpanID(), unit.Parent().SpanID())
+			s.False(unit.StartTime().Before(serve.StartTime()))
+			if tc.wantTraced {
+				s.Equal(parent.SpanContext().TraceID().String(), e.TraceID)
+
+				return
+			}
+			s.Equal(client.SpanContext().TraceID().String(), e.TraceID)
 		})
 	}
 }

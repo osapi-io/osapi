@@ -23,6 +23,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
@@ -77,6 +78,31 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		},
 	)
 
+	s.Run("the journal record of the broker names the job, the person and the trace", func() {
+		b := behavior.Lookup("sysctl")
+		s.Require().NotNil(b)
+		m := b.Method("create")
+		s.Require().NotNil(m)
+		ex := m.Examples[0]
+		cl := commandLine(b, m, ex.Input)
+		s.reset(b, ex.Input)
+		defer s.reset(b, ex.Input)
+		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		s.Require().NoError(exitError(code, stderr))
+		var body struct {
+			JobID string `json:"job_id"`
+		}
+		s.Require().NoError(parseJSON(stdout, &body))
+		s.Require().NotEmpty(body.JobID)
+		records := brokerRecords(s, body.JobID)
+		s.Require().NotEmpty(records)
+		for _, r := range records {
+			s.Equal(body.JobID, r["OSAPI_JOB_ID"])
+			s.NotEmpty(r["OSAPI_REQUESTED_BY"])
+			s.NotEmpty(r["OSAPI_PEER_UID"])
+			s.NotEmpty(r["OSAPI_DURATION_MS"])
+		}
+	})
 	s.Run("enabling a behavior with a group adds the group to the agent's unit", func() {
 		names := []string{"log", "source"}
 		var group string
@@ -119,6 +145,35 @@ func (s *BehaviorSmokeSuite) privileged(
 		s.Require().NotEqual(before, agentPID(s))
 	}
 	s.Require().NoError(waitForAgent(60 * time.Second))
+}
+
+// brokerRecords are the journal records of the root broker for the job
+// jobID, as fields. The journal can write a record a moment after the job
+// answers, so it reads again for some seconds.
+func brokerRecords(
+	s *BehaviorSmokeSuite,
+	jobID string,
+) []map[string]string {
+	var records []map[string]string
+	deadline := time.Now().Add(15 * time.Second)
+	for len(records) == 0 && time.Now().Before(deadline) {
+		out, err := exec.Command("journalctl", "-o", "json", "--no-pager",
+			"SYSLOG_IDENTIFIER=osapi-privileged", "OSAPI_JOB_ID="+jobID).Output()
+		s.Require().NoError(err)
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if line == "" {
+				continue
+			}
+			r := map[string]string{}
+			s.Require().NoError(json.Unmarshal([]byte(line), &r))
+			records = append(records, r)
+		}
+		if len(records) == 0 {
+			time.Sleep(time.Second)
+		}
+	}
+
+	return records
 }
 
 // agentPID is the main process of the agent's unit.

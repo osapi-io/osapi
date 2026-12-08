@@ -348,6 +348,8 @@ behavior.Use.Owner string	identity	a name that the registry, the route or the co
 behavior.Use.Steps []string	checked	step names; validate refuses a name that is not a write step of a required behavior
 behavior.UsesCalls(calls []string)	checked	call names; validate refuses a name that no call of a required behavior has
 behavior.UsesSteps(steps []string)	checked	step names; validate refuses a name that is not a write step of a required behavior
+behavior.WithJob(id string)	boundary	the job ID that the agent sends to the root broker, which checks that it is a UUID
+behavior.WithJob(requestedBy string)	boundary	the subject of the API token, which the root broker records as the agent states it
 behavior.WithRequester(name string)	identity	a name that the registry, the route or the command path holds
 behavior.RootCall.Name string	identity	a name that the registry, the route or the command path holds
 behavior.RootCall.Named(name string)	identity	a name that the registry, the route or the command path holds

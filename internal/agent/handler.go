@@ -513,6 +513,9 @@ func (a *Agent) handleJobMessage(
 		}
 	}
 
+	// Each request to the root broker names the job and who made it.
+	ctx = behavior.WithJob(ctx, jobRequest.JobID, jobRequest.RequestedBy)
+
 	// Process the job
 	a.logger.InfoContext(
 		ctx,

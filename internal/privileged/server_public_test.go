@@ -291,6 +291,22 @@ func noteReq(
 	}
 }
 
+// traceparentOK is a valid W3C traceparent.
+const traceparentOK = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+// originReq is req with the job, the person and the trace that the agent
+// states.
+func originReq(
+	req privileged.Request,
+	jobID string,
+	requestedBy string,
+	traceparent string,
+) privileged.Request {
+	req.JobID, req.RequestedBy, req.Traceparent = jobID, requestedBy, traceparent
+
+	return req
+}
+
 // serveCase is a row of TestServe.
 type serveCase struct {
 	name         string
@@ -560,6 +576,47 @@ func (s *ServerPublicTestSuite) TestServe() {
 			wantErr: "and the broker could not stop osapi-privileged-privcall-",
 		},
 		{
+			name:     "when the request names its job, its person and its trace, the entry has them",
+			peer:     1000,
+			platform: behavior.PlatformDebian,
+			enabled:  []string{"privtest"},
+			body: body(originReq(noteReq("privtest", note), "6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50",
+				"ops@example.com", traceparentOK)),
+			answers:  answers{out: privileged.Output{Stdout: "{}"}},
+			wantRuns: 1,
+			wantEntries: []privileged.Entry{{
+				Behavior: "privtest", What: "privtest note",
+				Input:  "{\"hash\":\"(secret, 3 bytes)\",\"path\":\"/etc/note\",\"text\":\"on\"}",
+				Result: "ok", JobID: "6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50",
+				RequestedBy: "ops@example.com", TraceID: "4bf92f3577b34da6a3ce929d0e0e4736",
+			}},
+		},
+		{
+			name: "when the job ID is not a UUID", peer: 1000, platform: behavior.PlatformDebian,
+			enabled: []string{"privtest"},
+			body:    body(originReq(noteReq("privtest", note), "job-1", "", "")),
+			wantErr: `the job ID "job-1" is not a UUID`,
+		},
+		{
+			name: "when the person is too long", peer: 1000, platform: behavior.PlatformDebian,
+			enabled: []string{"privtest"},
+			body: body(originReq(noteReq("privtest", note), "",
+				strings.Repeat("a", privileged.MaxRequestedBy+1), "")),
+			wantErr: "the requester has more than 256 bytes",
+		},
+		{
+			name: "when the person has a control character", peer: 1000,
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
+			body:    body(originReq(noteReq("privtest", note), "", "ops\x1b[2J", "")),
+			wantErr: "the requester has a control character",
+		},
+		{
+			name: "when the traceparent is not W3C Trace Context", peer: 1000,
+			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
+			body:    body(originReq(noteReq("privtest", note), "", "", "00-bad")),
+			wantErr: "the traceparent is not W3C Trace Context",
+		},
+		{
 			name:      "when the agent closes the connection, the broker stops the unit",
 			peer:      1000,
 			platform:  behavior.PlatformDebian,
@@ -584,6 +641,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 				srv.Grace = time.Hour
 			}
 			resp := s.serve(srv, tc.body, tc.peer, tc.conn)
+			resp = s.origin(tc, resp)
 			if tc.want != nil {
 				s.Equal(*tc.want, resp)
 			}
@@ -615,6 +673,34 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}
 		})
 	}
+}
+
+// origin checks the fields of the response and of each entry that come
+// from the broker's own clock and the peer, and returns resp with them
+// cleared, so a row compares only what it asks for: the time that the
+// broker read the request, the run and the unit, and the peer.
+func (s *ServerPublicTestSuite) origin(
+	tc serveCase,
+	resp privileged.Response,
+) privileged.Response {
+	if resp.PeerUID != 0 {
+		s.Equal(tc.peer, resp.PeerUID)
+		s.False(resp.Received.IsZero())
+	}
+	if tc.wantRuns > 0 {
+		s.Contains(resp.Unit, "osapi-privileged-")
+		s.False(resp.RunStart.After(resp.RunEnd))
+	}
+	for i := range s.entries {
+		s.Equal(strconv.FormatUint(uint64(tc.peer), 10), s.entries[i].PeerUID)
+		s.Equal(resp.Unit, s.entries[i].Unit)
+		s.Positive(s.entries[i].Duration)
+		s.entries[i].PeerUID, s.entries[i].Unit, s.entries[i].Duration = "", "", 0
+	}
+	resp.Received, resp.RunStart, resp.RunEnd = time.Time{}, time.Time{}, time.Time{}
+	resp.Unit, resp.PeerUID = "", 0
+
+	return resp
 }
 
 // authorizationCases are the rows of TestServe that hold that the broker
