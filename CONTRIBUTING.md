@@ -560,9 +560,12 @@ The [constitution] has the rule.
   change with neither (osapi-io/osapi#1913).
 - **Spans.** Start a span with
   `opspan.Start(ctx, tracerName, "<area>.<verb>", ...)` for each operation that
-  reads or writes NATS, a vault, or a file, or runs a command. End it with
-  `opspan.End(span, err)`, so an error marks it failed. Name attributes
-  `osapi.<thing>`, such as `osapi.agent.machine_id`.
+  reads or writes NATS, a vault, or a file, or runs a command. `opspan.Start`
+  starts no span when the ctx has no span. Thus work that no request or job
+  started, such as a timer's pass or a NATS callout, starts its span with
+  `opspan.Root`. End each span with `opspan.End(span, err)` on each path, with
+  the error, so an error marks it failed. A `defer` with a named error result
+  does this. Name attributes `osapi.<thing>`, such as `osapi.agent.machine_id`.
 - **No secret.** A span or an audit entry never holds the value of a secret, a
   token or a key: name it by its ID.
   `internal/audit/stream_store_public_test.go` and the redaction guard show how
