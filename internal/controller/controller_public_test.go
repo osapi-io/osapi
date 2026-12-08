@@ -55,6 +55,10 @@ type ControllerPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *ControllerPublicTestSuite) TearDownSubTest() {
+	controller.ResetReconcilerFns()
+}
+
 func TestControllerPublicTestSuite(
 	t *testing.T,
 ) {
@@ -431,7 +435,6 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			defer controller.ResetReconcilerFns()
 			c, err := controller.New(ctx, slog.Default(), tc.cfg(), tc.opts...)
 
 			if tc.wantErr != "" {
