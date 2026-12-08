@@ -45,6 +45,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/templates"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -213,12 +214,12 @@ func ResetHostnameFn() {
 	hostnameFn = os.Hostname
 }
 
-// SetProvideHostnameFn replaces how the controller gives the hostname
-// reconciler its deps.
-func SetProvideHostnameFn(
-	fn func(hostname.Deps) error,
+// SetProvideFn replaces how the controller gives each reconciler its
+// deps.
+func SetProvideFn(
+	fn func(hostname.Deps, revocation.Deps) error,
 ) {
-	provideHostnameFn = fn
+	provideFn = fn
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler
@@ -231,7 +232,7 @@ func SetNewManagerFn(
 
 // ResetReconcilerFns puts back the real Provide and New.
 func ResetReconcilerFns() {
-	provideHostnameFn = provideHostname
+	provideFn = provide
 	newManagerFn = reconciler.New
 }
 

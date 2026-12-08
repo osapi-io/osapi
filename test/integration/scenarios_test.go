@@ -306,6 +306,17 @@ func revocationScenarios() []scenario {
 					cli: []string{"client", "admission", "revoke", "--machine-id", "{mid}"},
 				},
 				cut("revoked", "agent"),
+				{
+					// The revocation reconciler sends the account at its
+					// start and each minute after it.
+					name: "the revocation reconciler sends the account", on: onFixture,
+					cli: []string{"client", "reconciler", "get", "--name", "revocation", "--json"},
+					checks: []check{
+						{path: "kind", op: "==", want: "NATSRevocation"},
+						{path: "results[key=tick].outcome", op: "==", want: "done"},
+					},
+					wait: 90 * time.Second,
+				},
 				{name: "stop the revoked agent", stop: "agent"},
 				{
 					name: "delete the admission", on: onFixture,

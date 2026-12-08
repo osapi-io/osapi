@@ -27,8 +27,9 @@
 //
 // The server keeps the account that it gets in memory only: at its next
 // start it has the account of its resolver file again. Thus the revocations
-// are records in KV, and Run sends the account again while any revocation
-// is left.
+// are records in KV, and the revocation reconciler of the controller calls
+// Send each minute, which sends the account again while any revocation is
+// left.
 package natsrevoke
 
 import (
@@ -86,10 +87,8 @@ type Config struct {
 	AccountJWTFile string
 	// TTL is how long a JWT of an agent lasts. A revocation older than TTL
 	// is removed: each JWT that it refuses expired. Zero keeps each one.
-	TTL time.Duration
-	// Interval is how often Run sends the account again. Zero is a minute.
-	Interval time.Duration
-	Logger   *slog.Logger
+	TTL    time.Duration
+	Logger *slog.Logger
 }
 
 // Revoker revokes NATS users.
@@ -113,10 +112,6 @@ var nowFn = time.Now
 func New(
 	cfg Config,
 ) *Revoker {
-	if cfg.Interval <= 0 {
-		cfg.Interval = time.Minute
-	}
-
 	cfg.Logger = cfg.Logger.With(slog.String("subsystem", "controller.revocation"))
 
 	return &Revoker{cfg: cfg}
@@ -124,7 +119,7 @@ func New(
 
 // Revoke records that each JWT of the user key that was issued until now is
 // revoked, and sends the account to the server. Only a record that is not
-// written is an error: a send that fails, Run sends again.
+// written is an error: a send that fails, the next Send sends again.
 func (r *Revoker) Revoke(
 	ctx context.Context,
 	userKey string,
@@ -144,28 +139,6 @@ func (r *Revoker) Revoke(
 	}
 
 	return nil
-}
-
-// Run sends the account at once, then each Interval, until ctx is done, so
-// a server that started again gets the revocations again.
-func (r *Revoker) Run(
-	ctx context.Context,
-) error {
-	ticker := time.NewTicker(r.cfg.Interval)
-	defer ticker.Stop()
-
-	for {
-		if err := r.Send(ctx); err != nil {
-			r.cfg.Logger.Warn("failed to send the revocations to the NATS server",
-				slog.String("error", err.Error()),
-			)
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
 }
 
 // Send sends osapi's account, with each revocation that is not older than

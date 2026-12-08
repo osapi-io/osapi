@@ -63,6 +63,8 @@ type enrollment struct {
 	watcher  *admission.Watcher
 	rotation *keyrotation.Rotation
 	certs    *certrotation.Rotation
+	// revoker is nil when the controller has no account JWT.
+	revoker *natsrevoke.Revoker
 }
 
 // natsCertSource is the NATS server's certificate in cfg.
@@ -173,6 +175,7 @@ func startEnrollment(
 	// A setup from before it has no account JWT until osapi nats auth
 	// operator update, or the next start of osapi's own NATS server, writes
 	// one: until then a removed agent is cut when its JWT expires.
+	var revoker *natsrevoke.Revoker
 	if f := cfg.Controller.Join.Revocation.AccountJWTFile; f != "" {
 		if _, err := hostFS.Stat(f); err != nil {
 			log.Warn(
@@ -180,7 +183,7 @@ func startEnrollment(
 				slog.String("account_jwt_file", f),
 				slog.String("fix", "osapi nats auth operator update"),
 			)
-		} else if err := startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher); err != nil {
+		} else if revoker, err = startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher); err != nil {
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
@@ -258,7 +261,7 @@ func startEnrollment(
 	})
 	background(ctx, log, "NATS certificate rotation", certs.Run)
 
-	return enrollment{watcher: watcher, rotation: rotation, certs: certs}, nil
+	return enrollment{watcher: watcher, rotation: rotation, certs: certs, revoker: revoker}, nil
 }
 
 // joinAgentUser is the NATS user that a join gives an agent: in operator
@@ -353,7 +356,9 @@ func calloutService(
 }
 
 // startRevocation gives watcher the revoker of controller.join.revocation,
-// and sends the revocations to the NATS server until ctx is done.
+// and returns it for the revocation reconciler, which sends the
+// revocations to the NATS server each minute. Its connection to the system
+// account closes when ctx is done.
 func startRevocation(
 	ctx context.Context,
 	log *slog.Logger,
@@ -361,22 +366,22 @@ func startRevocation(
 	conn *jobclient.Connection,
 	bucket string,
 	watcher *admission.Watcher,
-) error {
+) (*natsrevoke.Revoker, error) {
 	r := cfg.Controller.Join.Revocation
 	data, err := avfs.ReadFile(hostFS, r.OperatorSigningKeyFile)
 	if err != nil {
-		return fmt.Errorf("read the operator signing key: %w", err)
+		return nil, fmt.Errorf("read the operator signing key: %w", err)
 	}
 	signer, err := nkeys.FromSeed([]byte(strings.TrimSpace(string(data))))
 	if err != nil {
-		return fmt.Errorf("the operator signing key: %w", err)
+		return nil, fmt.Errorf("the operator signing key: %w", err)
 	}
 	if pub, _ := signer.PublicKey(); !nkeys.IsValidPublicOperatorKey(pub) {
-		return errors.New("the operator signing key is not an operator key (SO...)")
+		return nil, errors.New("the operator signing key is not an operator key (SO...)")
 	}
 	system, err := revocationConnect(ctx, log, cfg)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The config's check refuses an agent_ttl that is not a duration; an
 	// empty one keeps each revocation.
@@ -391,13 +396,12 @@ func startRevocation(
 		Logger:         log,
 	})
 	watcher.SetRevoker(revoker)
-	background(ctx, log, "NATS user revocation", func(ctx context.Context) error {
-		defer bus.Close(system.NC)
+	go func() {
+		<-ctx.Done()
+		bus.Close(system.NC)
+	}()
 
-		return revoker.Run(ctx)
-	})
-
-	return nil
+	return revoker, nil
 }
 
 // revocationConnect connects to the controller's NATS as the system

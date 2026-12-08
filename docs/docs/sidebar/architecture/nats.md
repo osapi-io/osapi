@@ -71,11 +71,11 @@ account. The server closes each connection of that user at once, and refuses
 each JWT of the user from before the revocation.
 
 The server keeps the account that it gets in memory only. Thus the controller
-records each revocation in the enrollment bucket, and sends the account again
-each minute while a revocation is left. A revocation older than
-`controller.join.agent_ttl` is removed, because each JWT that it refuses has
-expired. A machine that joins again gets a new NATS user, so the old revocation
-does not stop it.
+records each revocation in the enrollment bucket. Its `revocation`
+[reconciler](../development/reconcilers.md) sends the account again each minute
+while a revocation is left. A revocation older than `controller.join.agent_ttl`
+is removed, because each JWT that it refuses has expired. A machine that joins
+again gets a new NATS user, so the old revocation does not stop it.
 
 A setup with no `controller.join.revocation.account_jwt_file` file cuts a
 revoked host only when its JWT expires. The controller renews a JWT only for a

@@ -45,6 +45,7 @@ import (
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -289,10 +290,10 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "create the reconcile KV bucket",
 		},
 		{
-			name: "when the hostname reconciler takes no deps does not start",
+			name: "when a reconciler takes other deps does not start",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				controller.SetProvideHostnameFn(func(hostname.Deps) error {
+				controller.SetProvideFn(func(hostname.Deps, revocation.Deps) error {
 					return errors.New("the deps of the reconciler are wrong")
 				})
 				return cfg

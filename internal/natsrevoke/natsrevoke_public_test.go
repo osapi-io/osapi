@@ -470,7 +470,7 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 			wantErr: "record the revocation of " + userPub + ": boom",
 		},
 		{
-			name:    "a send that fails is not an error: Run sends it again",
+			name:    "a send that fails is not an error: the next Send sends it again",
 			userKey: userPub,
 			kv: func(kv *mocks.MockKV) {
 				kv.EXPECT().
@@ -562,41 +562,6 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 	s.Require().NoError(r2.Send(context.Background()))
 	_, err = s.connect(srv, "agent.creds")
 	s.Error(err, "the revocation is sent again from the store")
-}
-
-func (s *NatsRevokePublicTestSuite) TestRun() {
-	s.Run("sends at once and on each interval until ctx is done", func() {
-		kv := mocks.NewMockKV(s.ctrl)
-		calls := make(chan struct{}, 10)
-		kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).
-			DoAndReturn(func(context.Context, string, ...string) ([]string, error) {
-				calls <- struct{}{}
-
-				return nil, errors.New("boom")
-			}).MinTimes(2)
-		r := natsrevoke.New(natsrevoke.Config{
-			KV: kv, Bucket: bucket, Interval: 10 * time.Millisecond,
-			Logger: slog.New(slog.DiscardHandler),
-		})
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error)
-		go func() { done <- r.Run(ctx) }()
-		<-calls
-		<-calls
-		cancel()
-		s.NoError(<-done)
-	})
-
-	s.Run("a zero interval is a minute", func() {
-		kv := mocks.NewMockKV(s.ctrl)
-		kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return(nil, jetstream.ErrNoKeysFound)
-		r := natsrevoke.New(natsrevoke.Config{
-			KV: kv, Bucket: bucket, Logger: slog.New(slog.DiscardHandler),
-		})
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		s.NoError(r.Run(ctx), "one send, then no tick before ctx is done")
-	})
 }
 
 func (s *NatsRevokePublicTestSuite) TestRequester() {
