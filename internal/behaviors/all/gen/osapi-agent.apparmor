@@ -5,7 +5,7 @@ abi <abi/3.0>,
 
 include <tunables/global>
 
-profile osapi-agent flags=(complain) {
+profile osapi-agent flags=(complain,attach_disconnected) {
   include <abstractions/base>
 
   /** ix,

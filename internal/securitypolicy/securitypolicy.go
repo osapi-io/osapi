@@ -188,7 +188,11 @@ func AppArmor(
 	b.WriteString("# The AppArmor profile of the osapi agent, written by osapi from its\n")
 	b.WriteString("# behaviors. Print it with: osapi agent policy get --kind apparmor\n\n")
 	b.WriteString("abi <abi/3.0>,\n\ninclude <tunables/global>\n\n")
-	b.WriteString("profile " + Profile + " flags=(complain) {\n")
+	// attach_disconnected: the unit gives the agent its own mount
+	// namespace, where the path of a file of the host, such as the socket
+	// of the broker, is disconnected. AppArmor refuses such a path, also
+	// in complain mode, unless the profile attaches it to the root.
+	b.WriteString("profile " + Profile + " flags=(complain,attach_disconnected) {\n")
 	b.WriteString("  include <abstractions/base>\n\n")
 	for _, l := range lines {
 		b.WriteString("  " + l + "\n")

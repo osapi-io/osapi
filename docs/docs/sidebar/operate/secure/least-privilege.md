@@ -266,8 +266,12 @@ the agent, so the list does not have them. The
 
 The two policies are in complain mode: `typepermissive osapi_agent_t` in the
 module, and `flags=(complain)` in the profile. The kernel records each access
-that the policy does not allow, and does not stop it. The unit of the agent
-names the policy with `SELinuxContext=-system_u:system_r:osapi_agent_t:s0` and
+that the policy does not allow, and does not stop it. The profile also has
+`attach_disconnected`. The unit gives the agent its own mount namespace, and in
+it the path of a file of the host, such as the socket of the root broker, is
+disconnected. Without the flag, AppArmor refuses such a path, also in complain
+mode. The unit of the agent names the policy with
+`SELinuxContext=-system_u:system_r:osapi_agent_t:s0` and
 `AppArmorProfile=-osapi-agent`. The `-` lets the agent start on a host that does
 not have the policy.
 

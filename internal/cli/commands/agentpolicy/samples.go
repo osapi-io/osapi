@@ -39,7 +39,7 @@ var (
 		Policy: "# The AppArmor profile of the osapi agent, written by osapi from its\n" +
 			"# behaviors. Print it with: osapi agent policy get --kind apparmor\n\n" +
 			"abi <abi/3.0>,\n\ninclude <tunables/global>\n\n" +
-			"profile osapi-agent flags=(complain) {\n" +
+			"profile osapi-agent flags=(complain,attach_disconnected) {\n" +
 			"  include <abstractions/base>\n\n" +
 			"  /etc/os-release{,/**} r,\n" +
 			"}\n",

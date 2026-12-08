@@ -53,7 +53,7 @@ abi <abi/3.0>,
 
 include <tunables/global>
 
-profile osapi-agent flags=(complain) {
+profile osapi-agent flags=(complain,attach_disconnected) {
   include <abstractions/base>
 
   /etc/os-release{,/**} r,
@@ -66,7 +66,7 @@ With `--json`, the command prints:
 {
   "kind": "apparmor",
   "name": "osapi-agent",
-  "policy": "# The AppArmor profile of the osapi agent, written by osapi from its\n# behaviors. Print it with: osapi agent policy get --kind apparmor\n\nabi \u003cabi/3.0\u003e,\n\ninclude \u003ctunables/global\u003e\n\nprofile osapi-agent flags=(complain) {\n  include \u003cabstractions/base\u003e\n\n  /etc/os-release{,/**} r,\n}\n"
+  "policy": "# The AppArmor profile of the osapi agent, written by osapi from its\n# behaviors. Print it with: osapi agent policy get --kind apparmor\n\nabi \u003cabi/3.0\u003e,\n\ninclude \u003ctunables/global\u003e\n\nprofile osapi-agent flags=(complain,attach_disconnected) {\n  include \u003cabstractions/base\u003e\n\n  /etc/os-release{,/**} r,\n}\n"
 }
 ```
 

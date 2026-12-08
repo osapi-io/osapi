@@ -168,7 +168,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 		{
 			name: "the files of the agent and its network",
 			want: []string{
-				"profile osapi-agent flags=(complain) {\n",
+				"profile osapi-agent flags=(complain,attach_disconnected) {\n",
 				"  /etc/osapi/agent.yaml{,/**} r,\n",
 				"  /var/lib/osapi/agent{,/**} rwk,\n",
 				"  /run/osapi/root.sock rw,\n",
