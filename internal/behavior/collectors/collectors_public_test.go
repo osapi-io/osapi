@@ -175,7 +175,7 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 			wantDoes: "Returns nameservers, search. Build it with dns.NewWith(h.Sources()).",
 			wantWhen: "An example's fake host gives, on debian: Exists for /etc/resolv.conf, " +
 				"Prints for resolvectl dns; resolvectl domain. On rhel: nothing. With content, " +
-				"it reads more under those paths. gohai collector get --name dns shows it in full; " +
+				"it reads more under those paths. osapi agent collector get --name dns shows it in full; " +
 				"dns is its package.",
 		},
 		{

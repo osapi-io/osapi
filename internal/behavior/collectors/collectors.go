@@ -164,7 +164,7 @@ func reads(
 	}
 
 	return "An example's fake host gives, on " + strings.Join(parts, ". On ") +
-		". With content, it reads more under those paths. gohai collector get --name " +
+		". With content, it reads more under those paths. osapi agent collector get --name " +
 		c.Name + " shows it in full; " + path.Base(c.Package) + " is its package."
 }
 

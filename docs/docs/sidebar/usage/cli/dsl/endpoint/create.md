@@ -2,6 +2,9 @@
 
 Write a new endpoint group that builds and passes its tests.
 
+An endpoint is an operation of the controller itself. For an operation on a
+host, use `osapi dsl behavior create`.
+
 It writes `internal/controller/endpoints/<name>/` in the osapi checkout in the
 current directory, and adds its import to `internal/controller/endpoints/all`.
 The group has a list and a get, an empty `Deps` and the tests of its methods.

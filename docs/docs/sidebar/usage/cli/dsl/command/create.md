@@ -2,6 +2,9 @@
 
 Write a new local group that builds and passes its tests.
 
+A local group runs in the CLI and calls no API. For an operation on a host, use
+`osapi dsl behavior create`.
+
 It writes `internal/cli/commands/<name>/` in the osapi checkout in the current
 directory, under the word of the root that `--under` names, and adds its import
 to `internal/cli/commands/all`. A local group goes where it runs: `controller`,
@@ -39,12 +42,13 @@ $ osapi dsl command create --name widget --description "The widgets of this host
   internal/cli/commands/widget/types.go
   internal/cli/commands/all/all.go
 
-[1;38;2;255;209;0mNext (4):[0m
+[1;38;2;255;209;0mNext (5):[0m
   [38;2;176;143;0mCOMMAND[0m
   go generate ./internal/cli/commands/all
   go test ./internal/cli/commands/widget/...
   go run . dsl command validate
   mise exec -- just cli-docs-generate
+  name osapi controller widget in a reference of osapi-operations or osapi, unde…
 ```
 
 With `--json`, the command prints:
@@ -84,6 +88,9 @@ With `--json`, the command prints:
     },
     {
       "command": "mise exec -- just cli-docs-generate"
+    },
+    {
+      "command": "name osapi controller widget in a reference of osapi-operations or osapi, under internal/skills/resources/skills, then go test ./cmd/"
     }
   ]
 }

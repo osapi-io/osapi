@@ -2,6 +2,8 @@
 
 List the skills that this binary has.
 
+`osapi skill get --name <name>` prints one of them.
+
 ```bash
 osapi skill list
 ```

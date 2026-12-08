@@ -121,6 +121,8 @@ var (
 			{Command: "go test ./internal/cli/commands/widget/..."},
 			{Command: "go run . dsl command validate"},
 			{Command: "mise exec -- just cli-docs-generate"},
+			{Command: "name osapi controller widget in a reference of osapi-operations or osapi, " +
+				"under internal/skills/resources/skills, then go test ./cmd/"},
 		},
 	}
 

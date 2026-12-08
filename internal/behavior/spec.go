@@ -138,7 +138,7 @@ var Spec = guide.Spec{
 			Kind: KindOption,
 			Name: "UsesSteps(behavior, steps...)",
 			Does: "Names the write steps of a required behavior that this behavior's provider runs through it, such as UsesSteps(user.Behavior, \"password\"). Enabling this behavior grants its own steps, the read steps of each behavior that it requires, and only these write steps of them. The broker runs no other write step of a required behavior for it. dsl behavior validate refuses a behavior that is not required, and a name that is not a write step of it.",
-			When: "When the behavior requires one with write steps, and its provider runs some of them.",
+			When: "When the behavior requires one with write steps, and its provider runs some of them. osapi dsl behavior privileges get prints the UsesSteps line of each such step. A behavior that writes its own paths through managedfile does not use the steps of managedfile. It declares its own with behavior.Options(managedfile.Steps(rootEquivalent, paths...)...), and its builder passes its name to managedfile.Through.",
 		},
 		{
 			Kind: KindOption,
@@ -777,6 +777,12 @@ var Spec = guide.Spec{
 			Name: "Streaming and uploads",
 			Does: "A method that streams its output, or that takes a file in its request. A behavior reads an object that osapi client file upload stored, with the object building block.",
 			When: "Stop, and tell the person what is missing. Do not build around it.",
+		},
+		{
+			Kind: KindNotYet,
+			Name: "Extensions",
+			Does: "A behavior in a module other than osapi. osapi loads no behavior from a different module, and the packages that one needs are under internal/. Build each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is the module github.com/osapi-io/osapi. osapi dsl behavior create writes only there. With only the binary, spec get, list, get, privileges get and validate read the behaviors in the binary.",
+			When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 		},
 	},
 }

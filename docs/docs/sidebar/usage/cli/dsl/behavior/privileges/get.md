@@ -40,8 +40,8 @@ $ osapi dsl behavior privileges get --name sysctl
   [38;2;138;138;138mNone.[0m
 
 [1;38;2;255;209;0mSteps (1):[0m
-  [38;2;176;143;0mNAME          [0m[38;2;176;143;0mDESCRIPTION                              [0m[38;2;176;143;0mARGS                                                      [0m[38;2;176;143;0mWRITES           [0m[38;2;176;143;0mRUNS    [0m[38;2;176;143;0mNEEDS  [0m[38;2;176;143;0mREFUSES                               [0m[38;2;176;143;0mUNIT                                                                             [0m[38;2;176;143;0mREAD  [0m[38;2;176;143;0mROOT EQUIVALENT[0m
-  [1msysctl apply[0m  Set one kernel parameter with sysctl -w  key: [a-z0-9_.-]{1,255}, value: data, at most 4096 bytes  /etc/sysctl.d/*  sysctl  -      kernel.core_pattern, kernel.modprobe  ProtectSystem=strict, ReadWritePaths=-/etc/sysctl.d, CapabilityBoundingSet=, N…  no    yes
+  [38;2;176;143;0mNAME          [0m[38;2;176;143;0mDESCRIPTION                              [0m[38;2;176;143;0mARGS                                                      [0m[38;2;176;143;0mWRITES           [0m[38;2;176;143;0mRUNS    [0m[38;2;176;143;0mNEEDS  [0m[38;2;176;143;0mREFUSES                               [0m[38;2;176;143;0mUNIT                                                                             [0m[38;2;176;143;0mREAD  [0m[38;2;176;143;0mROOT EQUIVALENT  [0m[38;2;176;143;0mDECLARE[0m
+  [1msysctl apply[0m  Set one kernel parameter with sysctl -w  key: [a-z0-9_.-]{1,255}, value: data, at most 4096 bytes  /etc/sysctl.d/*  sysctl  -      kernel.core_pattern, kernel.modprobe  ProtectSystem=strict, ReadWritePaths=-/etc/sysctl.d, CapabilityBoundingSet=, N…  no    yes              -
 ```
 
 With `--json`, the command prints:
@@ -76,7 +76,8 @@ With `--json`, the command prints:
         "RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6"
       ],
       "read": false,
-      "root_equivalent": true
+      "root_equivalent": true,
+      "declare": ""
     }
   ],
   "groups": [],

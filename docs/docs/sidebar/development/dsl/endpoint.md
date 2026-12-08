@@ -873,8 +873,10 @@ a get, an empty Deps, its types and the tests of its methods, and adds its
 import to internal/controller/endpoints/all. It builds, validates and passes its
 tests; endpoint-scaffold-check in just test holds it to that.
 
-Use: To start a new group. Then run go generate
-./internal/controller/endpoints/all and just generate, and change it.
+Use: To start a new group of an operation of the controller, such as the agents,
+the jobs or the audit log. For an operation on a host, use osapi dsl behavior
+create. Then run go generate ./internal/controller/endpoints/all and just
+generate, and change it.
 
 ### `Deps in internal/controller/handlers.go`
 
@@ -924,6 +926,18 @@ The full spec, the SDK, the UI client and the API pages, from just generate.
 
 Use: Change the definition, then generate. A generated file that is wrong is
 fixed in the definition or in internal/controller/endpoint/gen.
+
+## Not supported yet
+
+### `Extensions`
+
+An endpoint in a module other than osapi. osapi loads no endpoint from a
+different module, and the packages that one needs are under internal/. Build
+each endpoint in an osapi checkout, whose go.mod is the module
+github.com/osapi-io/osapi.
+
+Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
+design.
 
 ## Types for values
 

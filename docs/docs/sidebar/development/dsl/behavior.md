@@ -123,7 +123,11 @@ behavior for it. dsl behavior validate refuses a behavior that is not required,
 and a name that is not a write step of it.
 
 Use: When the behavior requires one with write steps, and its provider runs some
-of them.
+of them. osapi dsl behavior privileges get prints the UsesSteps line of each
+such step. A behavior that writes its own paths through managedfile does not use
+the steps of managedfile. It declares its own with
+behavior.Options(managedfile.Steps(rootEquivalent, paths...)...), and its
+builder passes its name to managedfile.Through.
 
 ### `UsesCalls(behavior, calls...)`
 
@@ -1107,6 +1111,18 @@ building block.
 
 Use: Stop, and tell the person what is missing. Do not build around it.
 
+### `Extensions`
+
+A behavior in a module other than osapi. osapi loads no behavior from a
+different module, and the packages that one needs are under internal/. Build
+each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is
+the module github.com/osapi-io/osapi. osapi dsl behavior create writes only
+there. With only the binary, spec get, list, get, privileges get and validate
+read the behaviors in the binary.
+
+Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
+design.
+
 ## gohai collectors
 
 ### `platform`
@@ -1123,8 +1139,8 @@ Use: An example's fake host gives, on debian: Exists for /etc/SuSE-release,
 /etc/exherbo-release, /etc/f5-release, /etc/gentoo-release, /etc/os-release,
 /etc/redhat-release, /etc/slackware-version, /etc/system-release,
 /usr/lib/os-release, Prints for uname -m. With content, it reads more under
-those paths. gohai collector get --name platform shows it in full; platform is
-its package.
+those paths. osapi agent collector get --name platform shows it in full;
+platform is its package.
 
 ### `hostname`
 
@@ -1134,8 +1150,8 @@ hostname.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/hostname, Prints for hostname; hostname -s. On rhel: Exists for
 /proc/sys/kernel/hostname, Prints for hostname; hostname -s. With content, it
-reads more under those paths. gohai collector get --name hostname shows it in
-full; hostname is its package.
+reads more under those paths. osapi agent collector get --name hostname shows it
+in full; hostname is its package.
 
 ### `kernel`
 
@@ -1144,16 +1160,16 @@ Build it with kernel.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. With
-content, it reads more under those paths. gohai collector get --name kernel
-shows it in full; kernel is its package.
+content, it reads more under those paths. osapi agent collector get --name
+kernel shows it in full; kernel is its package.
 
 ### `kernel_modules`
 
 Returns modules. Build it with kernelmodules.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/modules. On rhel:
-Exists for /proc/modules. With content, it reads more under those paths. gohai
-collector get --name kernel_modules shows it in full; kernelmodules is its
+Exists for /proc/modules. With content, it reads more under those paths. osapi
+agent collector get --name kernel_modules shows it in full; kernelmodules is its
 package.
 
 ### `uptime`
@@ -1162,8 +1178,8 @@ Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
 uptime.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/uptime. On rhel:
-Exists for /proc/uptime. With content, it reads more under those paths. gohai
-collector get --name uptime shows it in full; uptime is its package.
+Exists for /proc/uptime. With content, it reads more under those paths. osapi
+agent collector get --name uptime shows it in full; uptime is its package.
 
 ### `virtualization`
 
@@ -1187,7 +1203,7 @@ Use: An example's fake host gives, on debian: Exists for /.dockerenv,
 /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v "$1" sh docker; sh
 -c command -v "$1" sh nova; sh -c command -v "$1" sh podman; systemd-detect-virt
 --container; systemd-detect-virt --vm. With content, it reads more under those
-paths. gohai collector get --name virtualization shows it in full;
+paths. osapi agent collector get --name virtualization shows it in full;
 virtualization is its package.
 
 ### `machine_id`
@@ -1197,8 +1213,8 @@ Returns id, source. Build it with machineid.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for /etc/machine-id,
 /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On rhel: Exists for
 /etc/machine-id, /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. With
-content, it reads more under those paths. gohai collector get --name machine_id
-shows it in full; machineid is its package.
+content, it reads more under those paths. osapi agent collector get --name
+machine_id shows it in full; machineid is its package.
 
 ### `cpu`
 
@@ -1210,16 +1226,16 @@ virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
 Build it with cpu.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/cpuinfo. On rhel:
-Exists for /proc/cpuinfo. With content, it reads more under those paths. gohai
-collector get --name cpu shows it in full; cpu is its package.
+Exists for /proc/cpuinfo. With content, it reads more under those paths. osapi
+agent collector get --name cpu shows it in full; cpu is its package.
 
 ### `load`
 
 Returns one, five, fifteen. Build it with load.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/loadavg. On rhel:
-Exists for /proc/loadavg. With content, it reads more under those paths. gohai
-collector get --name load shows it in full; load is its package.
+Exists for /proc/loadavg. With content, it reads more under those paths. osapi
+agent collector get --name load shows it in full; load is its package.
 
 ### `memory`
 
@@ -1233,8 +1249,8 @@ vmalloc_total, vmalloc_used, vmalloc_chunk, hugepages, swap. Build it with
 memory.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/meminfo. On rhel:
-Exists for /proc/meminfo. With content, it reads more under those paths. gohai
-collector get --name memory shows it in full; memory is its package.
+Exists for /proc/meminfo. With content, it reads more under those paths. osapi
+agent collector get --name memory shows it in full; memory is its package.
 
 ### `filesystem`
 
@@ -1242,8 +1258,9 @@ Returns mounts, unmounted, zfs_datasets. Build it with
 filesystem.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mounts. On rhel:
-Exists for /proc/mounts. With content, it reads more under those paths. gohai
-collector get --name filesystem shows it in full; filesystem is its package.
+Exists for /proc/mounts. With content, it reads more under those paths. osapi
+agent collector get --name filesystem shows it in full; filesystem is its
+package.
 
 ### `disk`
 
@@ -1251,7 +1268,7 @@ Returns devices. Build it with disk.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/diskstats. On
 rhel: Exists for /proc/diskstats. With content, it reads more under those paths.
-gohai collector get --name disk shows it in full; disk is its package.
+osapi agent collector get --name disk shows it in full; disk is its package.
 
 ### `network`
 
@@ -1261,15 +1278,16 @@ network.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/class/net. On
 rhel: Exists for /sys/class/net. With content, it reads more under those paths.
-gohai collector get --name network shows it in full; network is its package.
+osapi agent collector get --name network shows it in full; network is its
+package.
 
 ### `process`
 
 Returns count, processes. Build it with process.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc. On rhel: Exists
-for /proc. With content, it reads more under those paths. gohai collector get
---name process shows it in full; process is its package.
+for /proc. With content, it reads more under those paths. osapi agent collector
+get --name process shows it in full; process is its package.
 
 ### `users`
 
@@ -1278,8 +1296,8 @@ Returns passwd, group, current_user. Build it with users.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for /etc/group,
 /etc/passwd, /etc/shadow, Prints for id -u; id -un. On rhel: Exists for
 /etc/group, /etc/passwd, /etc/shadow, Prints for id -u; id -un. With content, it
-reads more under those paths. gohai collector get --name users shows it in full;
-users is its package.
+reads more under those paths. osapi agent collector get --name users shows it in
+full; users is its package.
 
 ### `sessions`
 
@@ -1288,8 +1306,8 @@ Returns logged_in. Build it with sessions.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for loginctl --no-pager
 --no-legend --no-ask-password list-sessions. On rhel: Prints for loginctl
 --no-pager --no-legend --no-ask-password list-sessions. With content, it reads
-more under those paths. gohai collector get --name sessions shows it in full;
-sessions is its package.
+more under those paths. osapi agent collector get --name sessions shows it in
+full; sessions is its package.
 
 ### `timezone`
 
@@ -1298,8 +1316,8 @@ Returns name, abbrev, offset. Build it with timezone.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for /etc/localtime,
 /etc/sysconfig/clock, /etc/timezone. On rhel: Exists for /etc/localtime,
 /etc/sysconfig/clock, /etc/timezone. With content, it reads more under those
-paths. gohai collector get --name timezone shows it in full; timezone is its
-package.
+paths. osapi agent collector get --name timezone shows it in full; timezone is
+its package.
 
 ### `dns`
 
@@ -1309,7 +1327,7 @@ dns.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for /etc/resolv.conf,
 /run/systemd/resolve, Prints for resolvectl dns; resolvectl domain. On rhel:
 Exists for /etc/resolv.conf, /run/systemd/resolve, Prints for resolvectl dns;
-resolvectl domain. With content, it reads more under those paths. gohai
+resolvectl domain. With content, it reads more under those paths. osapi agent
 collector get --name dns shows it in full; dns is its package.
 
 ### `root_group`
@@ -1317,16 +1335,17 @@ collector get --name dns shows it in full; dns is its package.
 Returns name. Build it with rootgroup.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/passwd. On rhel:
-Exists for /etc/passwd. With content, it reads more under those paths. gohai
-collector get --name root_group shows it in full; rootgroup is its package.
+Exists for /etc/passwd. With content, it reads more under those paths. osapi
+agent collector get --name root_group shows it in full; rootgroup is its
+package.
 
 ### `shells`
 
 Returns paths. Build it with shells.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/shells. On rhel:
-Exists for /etc/shells. With content, it reads more under those paths. gohai
-collector get --name shells shows it in full; shells is its package.
+Exists for /etc/shells. With content, it reads more under those paths. osapi
+agent collector get --name shells shows it in full; shells is its package.
 
 ### `fips`
 
@@ -1335,8 +1354,8 @@ Returns kernel, policy. Build it with fips.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for
 /etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On rhel: Exists for
 /etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. With content, it
-reads more under those paths. gohai collector get --name fips shows it in full;
-fips is its package.
+reads more under those paths. osapi agent collector get --name fips shows it in
+full; fips is its package.
 
 ### `os_release`
 
@@ -1346,7 +1365,7 @@ Build it with osrelease.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/os-release,
 /usr/lib/os-release. On rhel: Exists for /etc/os-release, /usr/lib/os-release.
-With content, it reads more under those paths. gohai collector get --name
+With content, it reads more under those paths. osapi agent collector get --name
 os_release shows it in full; osrelease is its package.
 
 ### `lsb`
@@ -1356,23 +1375,23 @@ lsb.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for lsb_release -a. On
 rhel: Prints for lsb_release -a. With content, it reads more under those paths.
-gohai collector get --name lsb shows it in full; lsb is its package.
+osapi agent collector get --name lsb shows it in full; lsb is its package.
 
 ### `init`
 
 Returns name. Build it with initd.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/1/comm. On rhel:
-Exists for /proc/1/comm. With content, it reads more under those paths. gohai
-collector get --name init shows it in full; initd is its package.
+Exists for /proc/1/comm. With content, it reads more under those paths. osapi
+agent collector get --name init shows it in full; initd is its package.
 
 ### `shard`
 
 Returns seed, inputs. Build it with shard.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
-content, it reads more under those paths. gohai collector get --name shard shows
-it in full; shard is its package.
+content, it reads more under those paths. osapi agent collector get --name shard
+shows it in full; shard is its package.
 
 ### `package_mgr`
 
@@ -1380,8 +1399,8 @@ Returns name, path. Build it with packagemgr.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for sh -c command -v apt;
 sh -c command -v apt-get. On rhel: Prints for sh -c command -v dnf; sh -c
-command -v yum. With content, it reads more under those paths. gohai collector
-get --name package_mgr shows it in full; packagemgr is its package.
+command -v yum. With content, it reads more under those paths. osapi agent
+collector get --name package_mgr shows it in full; packagemgr is its package.
 
 ### `gce`
 
@@ -1460,8 +1479,8 @@ Returns public_ip, private_ip. Build it with linode.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/apt/sources.list,
 /etc/apt/sources.list.d. On rhel: Exists for /etc/apt/sources.list,
-/etc/apt/sources.list.d. With content, it reads more under those paths. gohai
-collector get --name linode shows it in full; linode is its package.
+/etc/apt/sources.list.d. With content, it reads more under those paths. osapi
+agent collector get --name linode shows it in full; linode is its package.
 
 ### `openstack`
 
@@ -1511,7 +1530,7 @@ Use: An example's fake host gives, on debian: Exists for /sys/class/dmi/id,
 /sys/class/dmi/id/product_sku, /sys/class/dmi/id/product_uuid,
 /sys/class/dmi/id/product_version, /sys/class/dmi/id/sys_vendor,
 /sys/firmware/devicetree/base. With content, it reads more under those paths.
-gohai collector get --name dmi shows it in full; dmi is its package.
+osapi agent collector get --name dmi shows it in full; dmi is its package.
 
 ### `gpu`
 
@@ -1519,7 +1538,7 @@ Returns cards. Build it with gpu.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/class/drm. On
 rhel: Exists for /sys/class/drm. With content, it reads more under those paths.
-gohai collector get --name gpu shows it in full; gpu is its package.
+osapi agent collector get --name gpu shows it in full; gpu is its package.
 
 ### `pci`
 
@@ -1530,16 +1549,16 @@ Use: An example's fake host gives, on debian: Exists for /sys/bus/pci/devices,
 /usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On rhel: Exists for
 /sys/bus/pci/devices, /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
 /usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. With content, it reads more
-under those paths. gohai collector get --name pci shows it in full; pci is its
-package.
+under those paths. osapi agent collector get --name pci shows it in full; pci is
+its package.
 
 ### `scsi`
 
 Returns devices. Build it with scsi.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for lsscsi. On rhel: Prints
-for lsscsi. With content, it reads more under those paths. gohai collector get
---name scsi shows it in full; scsi is its package.
+for lsscsi. With content, it reads more under those paths. osapi agent collector
+get --name scsi shows it in full; scsi is its package.
 
 ### `hardware`
 
@@ -1550,24 +1569,25 @@ boot_rom_version, os_loader_version, smc_version_system, storage, battery,
 charger. Build it with hardware.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
-content, it reads more under those paths. gohai collector get --name hardware
-shows it in full; hardware is its package.
+content, it reads more under those paths. osapi agent collector get --name
+hardware shows it in full; hardware is its package.
 
 ### `block_device`
 
 Returns devices. Build it with blockdevice.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/block. On rhel:
-Exists for /sys/block. With content, it reads more under those paths. gohai
-collector get --name block_device shows it in full; blockdevice is its package.
+Exists for /sys/block. With content, it reads more under those paths. osapi
+agent collector get --name block_device shows it in full; blockdevice is its
+package.
 
 ### `command`
 
 Returns ps. Build it with command.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for ps -ef. On rhel: Prints
-for ps -ef. With content, it reads more under those paths. gohai collector get
---name command shows it in full; command is its package.
+for ps -ef. With content, it reads more under those paths. osapi agent collector
+get --name command shows it in full; command is its package.
 
 ### `docker`
 
@@ -1580,7 +1600,7 @@ Use: An example's fake host gives, on debian: Prints for docker images --format
 --format &#123;&#123;json .&#125;&#125;; docker ps -a --no-trunc --format
 &#123;&#123;json .&#125;&#125;; docker version --format
 &#123;&#123;.Server.Version&#125;&#125;. With content, it reads more under those
-paths. gohai collector get --name docker shows it in full; docker is its
+paths. osapi agent collector get --name docker shows it in full; docker is its
 package.
 
 ### `grub2`
@@ -1589,7 +1609,7 @@ Returns environment. Build it with grub2.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /boot/grub/grubenv,
 /boot/grub2/grubenv. On rhel: Exists for /boot/grub/grubenv,
-/boot/grub2/grubenv. With content, it reads more under those paths. gohai
+/boot/grub2/grubenv. With content, it reads more under those paths. osapi agent
 collector get --name grub2 shows it in full; grub2 is its package.
 
 ### `hostnamectl`
@@ -1600,8 +1620,9 @@ operating_system_cpe_name, virtualization, hardware_vendor, hardware_model,
 firmware_version. Build it with hostnamectl.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for hostnamectl. On rhel:
-Prints for hostnamectl. With content, it reads more under those paths. gohai
-collector get --name hostnamectl shows it in full; hostnamectl is its package.
+Prints for hostnamectl. With content, it reads more under those paths. osapi
+agent collector get --name hostnamectl shows it in full; hostnamectl is its
+package.
 
 ### `interrupts`
 
@@ -1609,8 +1630,8 @@ Returns irqs. Build it with interrupts.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/interrupts. On
 rhel: Exists for /proc/interrupts. With content, it reads more under those
-paths. gohai collector get --name interrupts shows it in full; interrupts is its
-package.
+paths. osapi agent collector get --name interrupts shows it in full; interrupts
+is its package.
 
 ### `ipc`
 
@@ -1622,8 +1643,8 @@ Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/shmmni. On rhel: Exists for /proc/sys/kernel/msgmax,
 /proc/sys/kernel/msgmnb, /proc/sys/kernel/msgmni, /proc/sys/kernel/sem,
 /proc/sys/kernel/shmall, /proc/sys/kernel/shmmax, /proc/sys/kernel/shmmni. With
-content, it reads more under those paths. gohai collector get --name ipc shows
-it in full; ipc is its package.
+content, it reads more under those paths. osapi agent collector get --name ipc
+shows it in full; ipc is its package.
 
 ### `languages`
 
@@ -1634,8 +1655,8 @@ Use: An example's fake host gives, on debian: Prints for go version; java
 --version; node --version; perl --version; python3 --version; ruby --version. On
 rhel: Prints for go version; java --version; node --version; perl --version;
 python3 --version; ruby --version. With content, it reads more under those
-paths. gohai collector get --name languages shows it in full; languages is its
-package.
+paths. osapi agent collector get --name languages shows it in full; languages is
+its package.
 
 ### `libvirt`
 
@@ -1645,7 +1666,7 @@ Use: An example's fake host gives, on debian: Prints for virsh -c qemu:///system
 list --all; virsh -c qemu:///system uri; virsh -c qemu:///system version. On
 rhel: Prints for virsh -c qemu:///system list --all; virsh -c qemu:///system
 uri; virsh -c qemu:///system version. With content, it reads more under those
-paths. gohai collector get --name libvirt shows it in full; libvirt is its
+paths. osapi agent collector get --name libvirt shows it in full; libvirt is its
 package.
 
 ### `livepatch`
@@ -1654,16 +1675,16 @@ Returns patches. Build it with livepatch.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /sys/kernel/livepatch.
 On rhel: Exists for /sys/kernel/livepatch. With content, it reads more under
-those paths. gohai collector get --name livepatch shows it in full; livepatch is
-its package.
+those paths. osapi agent collector get --name livepatch shows it in full;
+livepatch is its package.
 
 ### `mdadm`
 
 Returns arrays. Build it with mdadm.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mdstat. On rhel:
-Exists for /proc/mdstat. With content, it reads more under those paths. gohai
-collector get --name mdadm shows it in full; mdadm is its package.
+Exists for /proc/mdstat. With content, it reads more under those paths. osapi
+agent collector get --name mdadm shows it in full; mdadm is its package.
 
 ### `packages`
 
@@ -1673,7 +1694,7 @@ Use: An example's fake host gives, on debian: Prints for dpkg-query -W
 -f=$&#123;Package&#125;\t$&#123;Version&#125;\t$&#123;Architecture&#125;\t$&#123;db:Status-Status&#125;\t$&#123;binary:Summary&#125;\t$&#123;Installed-Size&#125;\n.
 On rhel: Prints for rpm -qa --qf
 %&#123;NAME&#125;\t%|EPOCH?&#123;%&#123;EPOCH&#125;:&#125;:&#123;&#125;|%&#123;VERSION&#125;-%&#123;RELEASE&#125;\t%&#123;ARCH&#125;\t%&#123;SUMMARY&#125;\t%&#123;SIZE&#125;\n.
-With content, it reads more under those paths. gohai collector get --name
+With content, it reads more under those paths. osapi agent collector get --name
 packages shows it in full; packages is its package.
 
 ### `rpm`
@@ -1681,8 +1702,8 @@ packages shows it in full; packages is its package.
 Returns macros. Build it with rpm.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for rpm --showrc. On rhel:
-Prints for rpm --showrc. With content, it reads more under those paths. gohai
-collector get --name rpm shows it in full; rpm is its package.
+Prints for rpm --showrc. With content, it reads more under those paths. osapi
+agent collector get --name rpm shows it in full; rpm is its package.
 
 ### `selinux`
 
@@ -1692,8 +1713,8 @@ selinux.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. With content, it reads more under those paths. gohai
-collector get --name selinux shows it in full; selinux is its package.
+/sys/fs/selinux/enforce. With content, it reads more under those paths. osapi
+agent collector get --name selinux shows it in full; selinux is its package.
 
 ### `apparmor`
 
@@ -1702,8 +1723,8 @@ Returns status, profiles. Build it with apparmor.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Exists for
 /sys/module/apparmor/parameters/enabled. On rhel: Exists for
 /sys/module/apparmor/parameters/enabled. With content, it reads more under those
-paths. gohai collector get --name apparmor shows it in full; apparmor is its
-package.
+paths. osapi agent collector get --name apparmor shows it in full; apparmor is
+its package.
 
 ### `services`
 
@@ -1711,8 +1732,8 @@ Returns services. Build it with services.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /run/systemd/system. On
 rhel: Exists for /run/systemd/system. With content, it reads more under those
-paths. gohai collector get --name services shows it in full; services is its
-package.
+paths. osapi agent collector get --name services shows it in full; services is
+its package.
 
 ### `ssh`
 
@@ -1723,8 +1744,8 @@ Use: An example's fake host gives, on debian: Exists for /etc/passwd,
 /etc/ssh/ssh_host_rsa_key.pub, Prints for getent passwd; sshd -T. On rhel:
 Exists for /etc/passwd, /etc/ssh/ssh_host_ecdsa_key.pub,
 /etc/ssh/ssh_host_ed25519_key.pub, /etc/ssh/ssh_host_rsa_key.pub, Prints for
-getent passwd; sshd -T. With content, it reads more under those paths. gohai
-collector get --name ssh shows it in full; ssh is its package.
+getent passwd; sshd -T. With content, it reads more under those paths. osapi
+agent collector get --name ssh shows it in full; ssh is its package.
 
 ### `sysconf`
 
@@ -1734,7 +1755,7 @@ sysconf.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for getconf CLK_TCK;
 getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. On rhel:
 Prints for getconf CLK_TCK; getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf
-_NPROCESSORS_ONLN. With content, it reads more under those paths. gohai
+_NPROCESSORS_ONLN. With content, it reads more under those paths. osapi agent
 collector get --name sysconf shows it in full; sysconf is its package.
 
 ### `sysctl`
@@ -1742,7 +1763,7 @@ collector get --name sysconf shows it in full; sysconf is its package.
 Returns params. Build it with sysctl.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for sysctl -a. On rhel:
-Prints for sysctl -a. With content, it reads more under those paths. gohai
+Prints for sysctl -a. With content, it reads more under those paths. osapi agent
 collector get --name sysctl shows it in full; sysctl is its package.
 
 ### `systemd_paths`
@@ -1750,8 +1771,8 @@ collector get --name sysctl shows it in full; sysctl is its package.
 Returns paths. Build it with systemdpaths.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for systemd-path. On rhel:
-Prints for systemd-path. With content, it reads more under those paths. gohai
-collector get --name systemd_paths shows it in full; systemdpaths is its
+Prints for systemd-path. With content, it reads more under those paths. osapi
+agent collector get --name systemd_paths shows it in full; systemdpaths is its
 package.
 
 ### `tc`
@@ -1760,7 +1781,7 @@ Returns interfaces. Build it with tc.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for tc -s qdisc show. On
 rhel: Prints for tc -s qdisc show. With content, it reads more under those
-paths. gohai collector get --name tc shows it in full; tc is its package.
+paths. osapi agent collector get --name tc shows it in full; tc is its package.
 
 ### `virtualbox`
 
@@ -1769,8 +1790,8 @@ language_id. Build it with virtualbox.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Prints for VBoxControl
 guestproperty enumerate. On rhel: Prints for VBoxControl guestproperty
-enumerate. With content, it reads more under those paths. gohai collector get
---name virtualbox shows it in full; virtualbox is its package.
+enumerate. With content, it reads more under those paths. osapi agent collector
+get --name virtualbox shows it in full; virtualbox is its package.
 
 ### `vmware`
 
@@ -1780,8 +1801,8 @@ Build it with vmware.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /proc/scsi/scsi, Prints
 for vmware-toolbox-cmd -v. On rhel: Exists for /proc/scsi/scsi, Prints for
-vmware-toolbox-cmd -v. With content, it reads more under those paths. gohai
-collector get --name vmware shows it in full; vmware is its package.
+vmware-toolbox-cmd -v. With content, it reads more under those paths. osapi
+agent collector get --name vmware shows it in full; vmware is its package.
 
 ### `zpools`
 
@@ -1790,7 +1811,7 @@ Returns pools. Build it with zpools.NewWith(h.Sources()).
 Use: An example's fake host gives, on debian: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. On rhel: Prints for zpool list -H -o
 name,size,alloc,free,health,altroot. With content, it reads more under those
-paths. gohai collector get --name zpools shows it in full; zpools is its
+paths. osapi agent collector get --name zpools shows it in full; zpools is its
 package.
 
 ### `ca_certificates`
@@ -1804,7 +1825,7 @@ Use: An example's fake host gives, on debian: Exists for
 /etc/pki/ca-trust/source/blocklist, /usr/share/pki/ca-trust-source,
 /usr/share/pki/ca-trust-source/blacklist,
 /usr/share/pki/ca-trust-source/blocklist. With content, it reads more under
-those paths. gohai collector get --name ca_certificates shows it in full;
+those paths. osapi agent collector get --name ca_certificates shows it in full;
 cacertificates is its package.
 
 ## Types for values

@@ -36,6 +36,7 @@ const (
 	KindTag        = "tag"
 	KindCheck      = "check"
 	KindGenerated  = "generated"
+	KindNotYet     = "not-yet"
 )
 
 // Spec is every term of the endpoint DSL. osapi dsl endpoint spec get
@@ -53,6 +54,7 @@ var Spec = guide.Spec{
 		{Kind: KindTag, Title: "Tags on input and output fields"},
 		{Kind: KindCheck, Title: "What holds a group to its spec"},
 		{Kind: KindGenerated, Title: "Generated, never edited"},
+		{Kind: KindNotYet, Title: "Not supported yet"},
 	},
 	Terms: []guide.Term{
 		{
@@ -657,7 +659,7 @@ var Spec = guide.Spec{
 			Kind: KindCheck,
 			Name: "osapi dsl endpoint create --name <group> --description \"...\"",
 			Does: "Writes a new group under internal/controller/endpoints/<group>: a list and a get, an empty Deps, its types and the tests of its methods, and adds its import to internal/controller/endpoints/all. It builds, validates and passes its tests; endpoint-scaffold-check in just test holds it to that.",
-			When: "To start a new group. Then run go generate ./internal/controller/endpoints/all and just generate, and change it.",
+			When: "To start a new group of an operation of the controller, such as the agents, the jobs or the audit log. For an operation on a host, use osapi dsl behavior create. Then run go generate ./internal/controller/endpoints/all and just generate, and change it.",
 		},
 		{
 			Kind: KindCheck,
@@ -694,6 +696,12 @@ var Spec = guide.Spec{
 			Name: "internal/controller/api/gen/, pkg/sdk/client/*.gen.go, ui/src/sdk/gen/, docs/docs/gen/",
 			Does: "The full spec, the SDK, the UI client and the API pages, from just generate.",
 			When: "Change the definition, then generate. A generated file that is wrong is fixed in the definition or in internal/controller/endpoint/gen.",
+		},
+		{
+			Kind: KindNotYet,
+			Name: "Extensions",
+			Does: "An endpoint in a module other than osapi. osapi loads no endpoint from a different module, and the packages that one needs are under internal/. Build each endpoint in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
+			When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 		},
 	},
 }

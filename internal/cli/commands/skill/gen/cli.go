@@ -14,6 +14,7 @@ var skillListCmd = &cobra.Command{
 	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi skill list\n\x1b[1;38;2;0;213;255mSkills (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME              \x1b[0m\x1b[38;2;10;143;176mINSTALLED BY INIT\x1b[0m\n  \x1b[1mbuild-a-behavior\x1b[0m  no\n  \x1b[1mosapi\x1b[0m             yes\n  \x1b[1mosapi-operations\x1b[0m  yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"build-a-behavior\",\n      \"description\": \"Build or change an osapi dsl behavior.\",\n      \"init\": false,\n      \"references\": [\n        \"references/services.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi\",\n      \"description\": \"Operate a fleet of hosts through osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/behaviors.md\",\n        \"references/targets.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi-operations\",\n      \"description\": \"Run and configure the components of osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/config.md\",\n        \"references/tokens.md\"\n      ]\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi skill list\n  osapi skill list --json",
+	Long:        "`osapi skill get --name <name>` prints one of them.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return clicommand.Run(cmd, skill.Group, "list", skill.ListInput{})
 	},

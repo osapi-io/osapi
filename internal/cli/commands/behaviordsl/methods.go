@@ -577,6 +577,9 @@ func PrivilegesGet(
 			RootEquivalent: s.RootEq,
 			Args:           []string{},
 		}
+		if g.Owner != b.Name && !s.ReadOnly {
+			step.Declare = fmt.Sprintf("behavior.UsesSteps(%s.Behavior, %q)", g.Owner, s.Name)
+		}
 		for _, a := range s.Args {
 			step.Args = append(step.Args, argText(a))
 		}
