@@ -336,9 +336,12 @@ func (s *SystemdPublicTestSuite) TestRelease() {
 			},
 		},
 		{
-			name: "when the reset fails, the release fails",
+			name: "when the reset fails, the release still stops the unit and fails",
 			setup: func(b *mocks.MockBus) {
 				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, errBus)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, nil)
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "release u.service: bus down")
@@ -354,6 +357,19 @@ func (s *SystemdPublicTestSuite) TestRelease() {
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "release u.service: bus down")
+			},
+		},
+		{
+			name: "when the reset and the stop fail, the release gives both errors",
+			setup: func(b *mocks.MockBus) {
+				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, errBus)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, errors.New("timeout"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "release u.service: bus down")
+				s.ErrorContains(err, "release u.service: timeout")
 			},
 		},
 	}

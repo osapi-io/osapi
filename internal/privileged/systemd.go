@@ -279,11 +279,14 @@ func jobID(
 
 // Release removes the unit: it resets a failed unit, and stops a unit that
 // runs or that RemainAfterExit keeps active. systemd then removes the unit.
-// A unit that systemd does not have is removed already.
+// A unit that systemd does not have is removed already. Release sends the
+// stop also when the reset fails, so a systemd that stalls past the reset
+// still gets the stop of a unit that it starts late.
 func (s *systemd) Release(
 	ctx context.Context,
 	unit string,
 ) error {
+	var errs []error
 	for _, method := range []string{"ResetFailedUnit", "StopUnit"} {
 		args := []any{unit}
 		if method == "StopUnit" {
@@ -291,11 +294,11 @@ func (s *systemd) Release(
 		}
 		_, err := s.bus.Call(ctx, managerPath, managerIface+"."+method, args...)
 		if err := unitErr(err); err != nil && !errors.Is(err, ErrNoUnit) {
-			return fmt.Errorf("release %s: %w", unit, err)
+			errs = append(errs, fmt.Errorf("release %s: %w", unit, err))
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // Stop stops the unit, and waits on each tick of pollTicks until it ended,
