@@ -26,6 +26,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -42,35 +46,47 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		name         string
 		noRevoker    bool
 		sendErr      error
-		validateFunc func(reconciler.Result, error)
+		validateFunc func(reconciler.Result, error, []sdktrace.ReadOnlySpan)
 	}{
 		{
-			name: "when the send succeeds, the key is done",
-			validateFunc: func(res reconciler.Result, err error) {
+			name: "when the send succeeds, the key is done in a span",
+			validateFunc: func(res reconciler.Result, err error, spans []sdktrace.ReadOnlySpan) {
 				s.NoError(err)
 				s.Zero(res)
+				s.Require().Len(spans, 1)
+				s.Equal("revocation.send", spans[0].Name())
+				s.Equal(codes.Unset, spans[0].Status().Code)
+				s.Empty(spans[0].Attributes())
 			},
 		},
 		{
-			name:    "when the send fails, the key runs again after a backoff",
+			name:    "when the send fails, the key runs again after a backoff and the span fails",
 			sendErr: errors.New("nats: no responders"),
-			validateFunc: func(_ reconciler.Result, err error) {
+			validateFunc: func(_ reconciler.Result, err error, spans []sdktrace.ReadOnlySpan) {
 				s.EqualError(err, "nats: no responders")
 				s.NotErrorIs(err, reconciler.ErrEnded)
+				s.Require().Len(spans, 1)
+				s.Equal(codes.Error, spans[0].Status().Code)
+				s.Equal("nats: no responders", spans[0].Status().Description)
 			},
 		},
 		{
-			name:      "when the controller has no account JWT, it sends nothing",
+			name:      "when the controller has no account JWT, it sends nothing and starts no span",
 			noRevoker: true,
-			validateFunc: func(res reconciler.Result, err error) {
+			validateFunc: func(res reconciler.Result, err error, spans []sdktrace.ReadOnlySpan) {
 				s.NoError(err)
 				s.Zero(res)
+				s.Empty(spans)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
 			ctrl := gomock.NewController(s.T())
 			deps := revocation.Deps{}
 			if !tc.noRevoker {
@@ -85,7 +101,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				reconciler.Request{Key: reconciler.Tick},
 			)
 
-			tc.validateFunc(res, err)
+			tc.validateFunc(res, err, recorder.Ended())
 		})
 	}
 }
