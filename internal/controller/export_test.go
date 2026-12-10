@@ -222,6 +222,14 @@ func SetProvideFn(
 	provideFn = fn
 }
 
+// ExportProvide is provide.
+func ExportProvide(
+	host hostname.Deps,
+	revoke revocation.Deps,
+) error {
+	return provide(host, revoke)
+}
+
 // SetNewManagerFn replaces how the controller makes the reconciler
 // manager.
 func SetNewManagerFn(

@@ -30,11 +30,13 @@ import (
 )
 
 // Reconciler is the revocation reconciler's definition. osapi dsl reconciler
-// spec get lists every option.
+// spec get lists every option. It runs in each controller: only a controller
+// with the account JWT file has a revoker, so a leader could have none.
 var Reconciler = reconciler.Register(reconciler.Define(
 	"revocation",
 	"Sends the revoked NATS users of the agents to the NATS server each minute, so a server that started again has them.",
 	Reconcile,
 	reconciler.Kind("NATSRevocation"),
 	reconciler.Every(time.Minute),
+	reconciler.Each(),
 ))

@@ -307,12 +307,13 @@ func revocationScenarios() []scenario {
 				},
 				cut("revoked", "agent"),
 				{
-					// The revocation reconciler sends the account at its
-					// start and each minute after it.
-					name: "the revocation reconciler sends the account", on: onFixture,
+					// The revocation reconciler runs in each controller. The
+					// tests of the controller show that it gets the revoker.
+					name: "the revocation reconciler runs in each controller", on: onFixture,
 					cli: []string{"client", "reconciler", "get", "--name", "revocation", "--json"},
 					checks: []check{
 						{path: "kind", op: "==", want: "NATSRevocation"},
+						{path: "mode", op: "==", want: "each"},
 						{path: "results[key=tick].outcome", op: "==", want: "done"},
 					},
 					wait: 90 * time.Second,
