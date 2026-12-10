@@ -44,7 +44,7 @@ func UnitProperties(
 	unit := ""
 	props := []Property{
 		{Name: "Description", Value: strings.Join(cmd, " ")},
-		{Name: "CollectMode", Value: "inactive-or-failed"},
+		{Name: "RemainAfterExit", Value: true},
 	}
 	for _, a := range argv[:end] {
 		switch {

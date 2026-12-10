@@ -42,7 +42,7 @@ func TestUnitPropsPublicTestSuite(
 func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 	head := []privileged.Property{
 		{Name: "Description", Value: "/bin/x a"},
-		{Name: "CollectMode", Value: "inactive-or-failed"},
+		{Name: "RemainAfterExit", Value: true},
 	}
 	exec := privileged.Property{Name: "ExecStart", Value: privileged.ExecStart("/bin/x", "a")}
 	with := func(props ...privileged.Property) []privileged.Property {

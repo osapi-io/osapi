@@ -100,6 +100,7 @@ func props(
 ) {
 	for _, p := range []string{
 		"org.freedesktop.systemd1.Unit.ActiveState", "org.freedesktop.systemd1.Unit.Job",
+		"org.freedesktop.systemd1.Unit.SubState",
 		"org.freedesktop.systemd1.Service.ExecMainCode",
 		"org.freedesktop.systemd1.Service.ExecMainStatus",
 		"org.freedesktop.systemd1.Service.Result",
@@ -125,7 +126,7 @@ func (s *SystemdPublicTestSuite) TestStart() {
 		wantErr string
 	}{
 		{
-			name: "when systemd starts the unit, the broker holds it with AddRef",
+			name: "when systemd starts the unit, the start returns",
 		},
 		{
 			name:    "when systemd refuses the start, the start fails",
@@ -139,7 +140,6 @@ func (s *SystemdPublicTestSuite) TestStart() {
 				DoAndReturn(func(_, _ string, args ...any) ([]any, error) {
 					s.Equal([]privileged.BusProperty{
 						privileged.NewBusProperty("User", "x"),
-						privileged.NewBusProperty("AddRef", true),
 					}, args[2])
 
 					return nil, tc.err
@@ -189,8 +189,39 @@ func (s *SystemdPublicTestSuite) TestState() {
 			name: "when the unit is active, it has not ended",
 			setup: func(b *mocks.MockBus) {
 				found(b)
-				props(b, map[string]any{"ActiveState": "active", "Job": noJob}, nil)
+				props(b, map[string]any{
+					"ActiveState": "active", "Job": noJob, "SubState": "running",
+				}, nil)
 			},
+		},
+		{
+			name: "when the process exited and RemainAfterExit keeps the unit, it ended",
+			setup: func(b *mocks.MockBus) {
+				found(b)
+				props(b, map[string]any{
+					"ActiveState": "active", "Job": noJob, "SubState": "exited",
+					"ExecMainCode": int32(1), "ExecMainStatus": int32(0), "Result": "success",
+				}, nil)
+			},
+			want: privileged.UnitState{Ended: true, Exit: 0, Result: "success"},
+		},
+		{
+			name: "when the unit is deactivating, it has not ended",
+			setup: func(b *mocks.MockBus) {
+				found(b)
+				props(b, map[string]any{
+					"ActiveState": "deactivating", "Job": noJob, "SubState": "exited",
+				}, nil)
+			},
+		},
+		{
+			name: "when the sub-state cannot be read, the state fails",
+			setup: func(b *mocks.MockBus) {
+				found(b)
+				props(b, map[string]any{"ActiveState": "active", "Job": noJob},
+					map[string]error{"SubState": errBus})
+			},
+			wantErr: "the state of u.service: bus down",
 		},
 		{
 			name: "when the unit is inactive with its start job, it has not ended",
@@ -288,37 +319,39 @@ func (s *SystemdPublicTestSuite) TestState() {
 }
 
 func (s *SystemdPublicTestSuite) TestRelease() {
-	unref := "org.freedesktop.systemd1.Unit.Unref"
+	reset := "org.freedesktop.systemd1.Manager.ResetFailedUnit"
+	stopM := "org.freedesktop.systemd1.Manager.StopUnit"
 	tests := []struct {
 		name    string
 		setup   func(b *mocks.MockBus)
 		wantErr string
 	}{
 		{
-			name: "when the unit is there, the broker drops its hold",
+			name: "when the unit ended, the broker resets and stops it",
 			setup: func(b *mocks.MockBus) {
-				found(b)
-				b.EXPECT().Call(unit, unref).Return(nil, nil)
+				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, nil)
+				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
 			},
 		},
 		{
 			name: "when systemd removed the unit, there is nothing to release",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(nil, errNoUnit)
+				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, errNoUnit)
+				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errNoUnit)
 			},
 		},
 		{
-			name: "when the unit cannot be found, the release fails",
+			name: "when the reset fails, the release fails",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(nil, errBus)
+				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, errBus)
 			},
-			wantErr: "find u.service: bus down",
+			wantErr: "release u.service: bus down",
 		},
 		{
-			name: "when the unref fails, the release fails",
+			name: "when the stop fails, the release fails",
 			setup: func(b *mocks.MockBus) {
-				found(b)
-				b.EXPECT().Call(unit, unref).Return(nil, errBus)
+				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, nil)
+				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errBus)
 			},
 			wantErr: "release u.service: bus down",
 		},
@@ -352,13 +385,16 @@ func (s *SystemdPublicTestSuite) TestStop() {
 		wantErr string
 	}{
 		{
-			name: "when the unit ends after a tick, the stop returns",
+			name: "when the unit ends after a tick, the stop resets it",
 			setup: func(b *mocks.MockBus) {
 				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
 				found(b)
 				props(b, active, nil)
 				found(b)
 				props(b, ended, nil)
+				b.EXPECT().Call(mgr, "org.freedesktop.systemd1.Manager.ResetFailedUnit",
+					"u.service").Return(nil, nil)
+				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errNoUnit)
 			},
 		},
 		{
@@ -520,7 +556,7 @@ func (s *SystemdPublicTestSuite) TestBusRun() {
 			wantErr: "bus down",
 		},
 		{
-			name: "when the state cannot be read, the run fails",
+			name: "when the state cannot be read, the run fails and releases the unit",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
@@ -536,7 +572,6 @@ func (s *SystemdPublicTestSuite) TestBusRun() {
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
 				sd.EXPECT().State("u.service").Return(privileged.UnitState{}, nil)
-				sd.EXPECT().Release("u.service").Return(nil)
 			},
 			wantErr: "context deadline exceeded",
 		},
@@ -757,6 +792,13 @@ func (s *SystemdPublicTestSuite) TestNewBus() {
 				return b.Get(unit, "org.freedesktop.systemd1.Unit.ActiveState")
 			},
 			want: "active",
+		},
+		{
+			name: "when the property is not there, the read fails",
+			run: func(b privileged.Bus) (any, error) {
+				return b.Get(unit, "org.freedesktop.systemd1.Unit.Nope")
+			},
+			wantErr: "UnknownProperty",
 		},
 	}
 	for _, tc := range tests {
