@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -43,7 +42,7 @@ const (
 )
 
 // SystemdSocket is the private socket of systemd, on which root talks to
-// the manager without the system bus, as systemd-run and systemctl do.
+// the manager without the system bus, as systemctl does for root.
 var SystemdSocket = "/run/systemd/private"
 
 // ErrNoUnit is the error for a unit that systemd does not have: it ended,
@@ -82,28 +81,29 @@ type UnitState struct {
 // transient unit. The broker is root, so systemd does not ask polkit.
 type Systemd interface {
 	// Start starts the transient unit with props.
-	Start(unit string, props []Property) error
+	Start(ctx context.Context, unit string, props []Property) error
 	// State is the state of the unit.
-	State(unit string) (UnitState, error)
+	State(ctx context.Context, unit string) (UnitState, error)
 	// Release removes the unit after the broker read its state, or when
 	// the broker cannot read it. It stops a unit that still runs.
-	Release(unit string) error
+	Release(ctx context.Context, unit string) error
 	// Stop stops the unit, waits until it ended or ctx ends, and removes
 	// it.
 	Stop(ctx context.Context, unit string) error
 	// Kill sends SIGKILL to each process of the unit.
-	Kill(unit string) error
+	Kill(ctx context.Context, unit string) error
 }
 
 // Bus calls methods and reads properties of the objects of systemd. Each
-// call ends after callTimeout, so a systemd that does not answer does not
-// hold a request of the agent.
+// call ends when ctx ends, or after callTimeout, so a systemd that does not
+// answer does not hold a request of the agent.
 type Bus interface {
 	// Call calls method on the object at path, and gives the body of
 	// the reply.
-	Call(path string, method string, args ...any) ([]any, error)
-	// Get reads the property prop of the object at path.
-	Get(path string, prop string) (any, error)
+	Call(ctx context.Context, path string, method string, args ...any) ([]any, error)
+	// GetAll reads each property of the interface iface of the object at
+	// path, in one call, so the values are of one moment.
+	GetAll(ctx context.Context, path string, iface string) (map[string]any, error)
 }
 
 // NewBus is the Bus of a connection to systemd.
@@ -120,11 +120,12 @@ type godbusBus struct {
 
 // Call calls method on the object at path.
 func (b godbusBus) Call(
+	ctx context.Context,
 	path string,
 	method string,
 	args ...any,
 ) ([]any, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	call := b.conn.Object(systemdName, dbus.ObjectPath(path)).
 		CallWithContext(ctx, method, 0, args...)
@@ -135,21 +136,25 @@ func (b godbusBus) Call(
 // callTimeout is the time that the broker waits for an answer of systemd.
 var callTimeout = StopGrace
 
-// Get reads the property prop of the object at path.
-func (b godbusBus) Get(
+// GetAll reads each property of the interface iface of the object at path.
+func (b godbusBus) GetAll(
+	ctx context.Context,
 	path string,
-	prop string,
-) (any, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	iface string,
+) (map[string]any, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	dot := strings.LastIndex(prop, ".")
-	var v dbus.Variant
+	var all map[string]dbus.Variant
 	if err := b.conn.Object(systemdName, dbus.ObjectPath(path)).CallWithContext(ctx,
-		"org.freedesktop.DBus.Properties.Get", 0, prop[:dot], prop[dot+1:]).Store(&v); err != nil {
+		"org.freedesktop.DBus.Properties.GetAll", 0, iface).Store(&all); err != nil {
 		return nil, err
 	}
+	props := make(map[string]any, len(all))
+	for name, v := range all {
+		props[name] = v.Value()
+	}
 
-	return v.Value(), nil
+	return props, nil
 }
 
 // DialSystemd connects to the private socket of systemd as the user of
@@ -202,6 +207,7 @@ type busAux struct {
 // private socket. The unit has RemainAfterExit=yes instead, so systemd
 // keeps it, and its exit, until Release.
 func (s *systemd) Start(
+	ctx context.Context,
 	unit string,
 	props []Property,
 ) error {
@@ -209,7 +215,7 @@ func (s *systemd) Start(
 	for _, prop := range props {
 		p = append(p, busProperty{Name: prop.Name, Value: dbus.MakeVariant(prop.Value)})
 	}
-	if _, err := s.bus.Call(managerPath, managerIface+".StartTransientUnit",
+	if _, err := s.bus.Call(ctx, managerPath, managerIface+".StartTransientUnit",
 		unit, "fail", p, []busAux{}); err != nil {
 		return fmt.Errorf("start %s: %w", unit, err)
 	}
@@ -221,49 +227,36 @@ func (s *systemd) Start(
 // and it is inactive, failed, or active with the sub-state "exited", as
 // RemainAfterExit keeps it. A unit that systemd did not start yet is
 // inactive too, with its start job.
+//
+// State reads the unit in one call: with two reads, a start job can end
+// between them, and a unit that runs looks inactive with no job.
 func (s *systemd) State(
+	ctx context.Context,
 	unit string,
 ) (UnitState, error) {
-	path, err := s.path(unit)
+	path, err := s.path(ctx, unit)
 	if err != nil {
 		return UnitState{}, err
 	}
-	active, err := s.bus.Get(path, unitIface+".ActiveState")
+	u, err := s.bus.GetAll(ctx, path, unitIface)
 	if err != nil {
 		return UnitState{}, fmt.Errorf("the state of %s: %w", unit, err)
 	}
-	job, err := s.bus.Get(path, unitIface+".Job")
-	if err != nil {
-		return UnitState{}, fmt.Errorf("the job of %s: %w", unit, err)
-	}
-	if jobID(job) != 0 {
+	active, sub := u["ActiveState"], u["SubState"]
+	if jobID(u["Job"]) != 0 || (active != "inactive" && active != "failed" &&
+		(active != "active" || sub != "exited")) {
 		return UnitState{}, nil
 	}
-	if active != "inactive" && active != "failed" {
-		sub, err := s.bus.Get(path, unitIface+".SubState")
-		if err != nil {
-			return UnitState{}, fmt.Errorf("the state of %s: %w", unit, err)
-		}
-		if active != "active" || sub != "exited" {
-			return UnitState{}, nil
-		}
-	}
-	code, err := s.bus.Get(path, serviceIface+".ExecMainCode")
+	// The exit of a unit that ended does not change, so a second read is
+	// of the same exit.
+	svc, err := s.bus.GetAll(ctx, path, serviceIface)
 	if err != nil {
 		return UnitState{}, fmt.Errorf("the exit of %s: %w", unit, err)
-	}
-	status, err := s.bus.Get(path, serviceIface+".ExecMainStatus")
-	if err != nil {
-		return UnitState{}, fmt.Errorf("the exit of %s: %w", unit, err)
-	}
-	result, err := s.bus.Get(path, serviceIface+".Result")
-	if err != nil {
-		return UnitState{}, fmt.Errorf("the result of %s: %w", unit, err)
 	}
 	st := UnitState{Ended: true, Exit: exitException}
-	st.Result, _ = result.(string)
-	if c, _ := code.(int32); c == cldExited {
-		n, _ := status.(int32)
+	st.Result, _ = svc["Result"].(string)
+	if c, _ := svc["ExecMainCode"].(int32); c == cldExited {
+		n, _ := svc["ExecMainStatus"].(int32)
 		st.Exit = int(n)
 	}
 
@@ -288,6 +281,7 @@ func jobID(
 // runs or that RemainAfterExit keeps active. systemd then removes the unit.
 // A unit that systemd does not have is removed already.
 func (s *systemd) Release(
+	ctx context.Context,
 	unit string,
 ) error {
 	for _, method := range []string{"ResetFailedUnit", "StopUnit"} {
@@ -295,7 +289,7 @@ func (s *systemd) Release(
 		if method == "StopUnit" {
 			args = append(args, "replace")
 		}
-		_, err := s.bus.Call(managerPath, managerIface+"."+method, args...)
+		_, err := s.bus.Call(ctx, managerPath, managerIface+"."+method, args...)
 		if err := unitErr(err); err != nil && !errors.Is(err, ErrNoUnit) {
 			return fmt.Errorf("release %s: %w", unit, err)
 		}
@@ -311,19 +305,19 @@ func (s *systemd) Stop(
 	ctx context.Context,
 	unit string,
 ) error {
-	if _, err := s.bus.Call(managerPath, managerIface+".StopUnit", unit,
+	if _, err := s.bus.Call(ctx, managerPath, managerIface+".StopUnit", unit,
 		"replace"); err != nil {
 		return fmt.Errorf("stop %s: %w", unit, unitErr(err))
 	}
 	ticks, stop := pollTicks()
 	defer stop()
 	for {
-		st, err := s.State(unit)
+		st, err := s.State(ctx, unit)
 		if errors.Is(err, ErrNoUnit) {
 			return nil
 		}
 		if st.Ended {
-			return s.Release(unit)
+			return s.Release(ctx, unit)
 		}
 		if err != nil {
 			return err
@@ -338,9 +332,10 @@ func (s *systemd) Stop(
 
 // Kill sends SIGKILL to each process of the unit.
 func (s *systemd) Kill(
+	ctx context.Context,
 	unit string,
 ) error {
-	if _, err := s.bus.Call(managerPath, managerIface+".KillUnit", unit, "all",
+	if _, err := s.bus.Call(ctx, managerPath, managerIface+".KillUnit", unit, "all",
 		int32(9)); err != nil {
 		return fmt.Errorf("kill %s: %w", unit, unitErr(err))
 	}
@@ -350,9 +345,10 @@ func (s *systemd) Kill(
 
 // path is the object path of the unit.
 func (s *systemd) path(
+	ctx context.Context,
 	unit string,
 ) (string, error) {
-	body, err := s.bus.Call(managerPath, managerIface+".GetUnit", unit)
+	body, err := s.bus.Call(ctx, managerPath, managerIface+".GetUnit", unit)
 	if err != nil {
 		return "", fmt.Errorf("find %s: %w", unit, unitErr(err))
 	}
@@ -401,9 +397,11 @@ var pollTicks = func() (<-chan time.Time, func()) {
 // in the syntax of UnitArgv, with sd. It gives the exit of the unit. The
 // output of the unit is in the files that UnitRun gives it.
 //
-// The start does not end with ctx. When Start returns, systemd has the
-// unit, or refused it. Thus a stop after ctx ended finds the unit, and
-// no unit runs after its agent went away (osapi-io/osapi#1971).
+// A cancel does not end the start call, so a stop after ctx ended finds
+// the unit. A start that fails, also by its deadline, releases the unit,
+// because systemd can still start it after the call ended. Thus no unit
+// runs after its agent went away (osapi-io/osapi#1971). A unit that
+// systemd removed, as the stop of UnitRun does, ended with exit 255.
 func BusRun(
 	sd Systemd,
 ) Runner {
@@ -419,22 +417,34 @@ func BusRun(
 		if err := ctx.Err(); err != nil {
 			return Output{}, err
 		}
-		if err := sd.Start(unit, props); err != nil {
+		// The release runs also after ctx ended, so systemd removes the unit.
+		release := func() { _ = sd.Release(context.WithoutCancel(ctx), unit) }
+		// A cancel does not stop the start, so the stop after it finds the
+		// unit (osapi-io/osapi#1971).
+		if err := sd.Start(context.WithoutCancel(ctx), unit, props); err != nil {
+			// systemd can start the unit after the call ran out of time. The
+			// release comes after the start on the connection, so it removes
+			// the unit.
+			release()
+
 			return Output{}, err
 		}
 		ticks, stop := pollTicks()
 		defer stop()
 		for {
-			st, err := sd.State(unit)
+			st, err := sd.State(ctx, unit)
+			if errors.Is(err, ErrNoUnit) {
+				return Output{Exit: exitException}, nil
+			}
 			if err != nil {
 				// The broker cannot follow the unit, and RemainAfterExit
 				// would keep it until a reboot.
-				_ = sd.Release(unit)
+				release()
 
 				return Output{}, err
 			}
 			if st.Ended {
-				_ = sd.Release(unit)
+				release()
 				out := Output{Exit: st.Exit}
 				if st.Exit == exitException && st.Result != "success" {
 					out.Stderr = "systemd: " + unit + " ended with the result " + st.Result + "\n"
@@ -454,8 +464,9 @@ func BusRun(
 // StopUnit is the Stop of a Server that stops a unit with sd. When the
 // stop fails, it writes the failure to the log of the host with record,
 // and kills each process of the unit with SIGKILL. It gives an error only
-// when the kill fails too. A unit that systemd does not have ended
-// already: the stop and the kill take it as stopped.
+// when the kill fails too, or when the unit stays after the kill. A unit
+// that systemd does not have ended already: the stop and the kill take it
+// as stopped.
 func StopUnit(
 	sd Systemd,
 	record func(Entry),
@@ -472,7 +483,19 @@ func StopUnit(
 			What:     "stop " + unit,
 			Result:   "failed: " + stopErr.Error() + "; the broker kills it with SIGKILL",
 		})
-		if err := sd.Kill(unit); err != nil && !errors.Is(err, ErrNoUnit) {
+		// The stop can use up ctx, and the kill must still run.
+		if err := sd.Kill(context.WithoutCancel(ctx), unit); err != nil {
+			if errors.Is(err, ErrNoUnit) {
+				return nil
+			}
+
+			return errors.Join(stopErr, err)
+		}
+		// SIGKILL leaves the unit failed. The stop waits for its end and
+		// removes it, with a grace of its own.
+		removeCtx, cancelRemove := context.WithTimeout(context.WithoutCancel(ctx), StopGrace)
+		defer cancelRemove()
+		if err := sd.Stop(removeCtx, unit); err != nil && !errors.Is(err, ErrNoUnit) {
 			return errors.Join(stopErr, err)
 		}
 

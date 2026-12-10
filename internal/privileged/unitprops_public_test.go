@@ -53,10 +53,9 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 	}
 
 	tests := []struct {
-		name      string
-		argv      []string
-		wantProps []privileged.Property
-		wantErr   string
+		name         string
+		argv         []string
+		validateFunc func(string, []privileged.Property, error)
 	}{
 		{
 			name: "when the unit has each kind of setting, it gets the D-Bus value of each",
@@ -72,115 +71,181 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				"StandardInput=file:/run/in", "StandardOutput=truncate:/run/out",
 				"StandardError=truncate:/run/err",
 			),
-			wantProps: with(
-				privileged.Property{Name: "Type", Value: "exec"},
-				privileged.Property{Name: "NoNewPrivileges", Value: true},
-				privileged.Property{Name: "ProtectKernelTunables", Value: false},
-				privileged.Property{Name: "PrivateTmp", Value: true},
-				privileged.Property{Name: "DynamicUser", Value: false},
-				privileged.Property{Name: "ProtectSystem", Value: "strict"},
-				privileged.Property{Name: "User", Value: "nobody"},
-				privileged.Property{Name: "ReadWritePaths", Value: []string{"-/etc/a", "/etc/b"}},
-				privileged.Property{Name: "Environment", Value: []string{"HOME=/tmp"}},
-				privileged.Property{Name: "CapabilityBoundingSet", Value: uint64(0)},
-				privileged.Property{Name: "AmbientCapabilities", Value: uint64(1<<12 | 1)},
-				privileged.Property{
-					Name:  "RestrictAddressFamilies",
-					Value: privileged.Families(true, "AF_UNIX", "AF_INET"),
-				},
-				privileged.Property{
-					Name:  "TemporaryFileSystem",
-					Value: privileged.Tmpfs("/etc", "ro", "/x", ""),
-				},
-				privileged.Property{Name: "BindReadOnlyPaths", Value: privileged.Binds(
-					privileged.Bind("/a", "/a", true, 16384),
-					privileged.Bind("/b", "/c", false, 16384),
-					privileged.Bind("/d", "/e", false, 0),
-					privileged.Bind("/f", "/g", false, 16384),
-				)},
-				privileged.Property{Name: "RuntimeMaxUSec", Value: uint64(300000000)},
-				privileged.Property{Name: "StandardInputFile", Value: "/run/in"},
-				privileged.Property{Name: "StandardOutputFileToTruncate", Value: "/run/out"},
-				privileged.Property{Name: "StandardErrorFileToTruncate", Value: "/run/err"},
-			),
+			validateFunc: func(unit string, props []privileged.Property, err error) {
+				s.Require().NoError(err)
+				s.Equal("u.service", unit)
+				s.Equal(with(
+					privileged.Property{Name: "Type", Value: "exec"},
+					privileged.Property{Name: "NoNewPrivileges", Value: true},
+					privileged.Property{Name: "ProtectKernelTunables", Value: false},
+					privileged.Property{Name: "PrivateTmp", Value: true},
+					privileged.Property{Name: "DynamicUser", Value: false},
+					privileged.Property{Name: "ProtectSystem", Value: "strict"},
+					privileged.Property{Name: "User", Value: "nobody"},
+					privileged.Property{
+						Name:  "ReadWritePaths",
+						Value: []string{"-/etc/a", "/etc/b"},
+					},
+					privileged.Property{Name: "Environment", Value: []string{"HOME=/tmp"}},
+					privileged.Property{Name: "CapabilityBoundingSet", Value: uint64(0)},
+					privileged.Property{Name: "AmbientCapabilities", Value: uint64(1<<12 | 1)},
+					privileged.Property{
+						Name:  "RestrictAddressFamilies",
+						Value: privileged.Families(true, "AF_UNIX", "AF_INET"),
+					},
+					privileged.Property{
+						Name:  "TemporaryFileSystem",
+						Value: privileged.Tmpfs("/etc", "ro", "/x", ""),
+					},
+					privileged.Property{Name: "BindReadOnlyPaths", Value: privileged.Binds(
+						privileged.Bind("/a", "/a", true, 16384),
+						privileged.Bind("/b", "/c", false, 16384),
+						privileged.Bind("/d", "/e", false, 0),
+						privileged.Bind("/f", "/g", false, 16384),
+					)},
+					privileged.Property{Name: "RuntimeMaxUSec", Value: uint64(300000000)},
+					privileged.Property{Name: "StandardInputFile", Value: "/run/in"},
+					privileged.Property{Name: "StandardOutputFileToTruncate", Value: "/run/out"},
+					privileged.Property{Name: "StandardErrorFileToTruncate", Value: "/run/err"},
+				), props)
+			},
 		},
 		{
 			name: "when a list has a ~, it inverts the capabilities and denies the families",
 			argv: argv("CapabilityBoundingSet=~CAP_SYS_ADMIN",
 				"RestrictAddressFamilies=~AF_INET", "RestrictAddressFamilies=none"),
-			wantProps: with(
-				privileged.Property{Name: "Type", Value: "exec"},
-				privileged.Property{Name: "CapabilityBoundingSet", Value: ^uint64(1 << 21)},
-				privileged.Property{
-					Name:  "RestrictAddressFamilies",
-					Value: privileged.Families(false, "AF_INET"),
-				},
-				privileged.Property{
-					Name:  "RestrictAddressFamilies",
-					Value: privileged.Families(true),
-				},
-			),
+			validateFunc: func(unit string, props []privileged.Property, err error) {
+				s.Require().NoError(err)
+				s.Equal("u.service", unit)
+				s.Equal(with(
+					privileged.Property{Name: "Type", Value: "exec"},
+					privileged.Property{Name: "CapabilityBoundingSet", Value: ^uint64(1 << 21)},
+					privileged.Property{
+						Name:  "RestrictAddressFamilies",
+						Value: privileged.Families(false, "AF_INET"),
+					},
+					privileged.Property{
+						Name:  "RestrictAddressFamilies",
+						Value: privileged.Families(true),
+					},
+				), props)
+			},
 		},
 		{
-			name:    "when the argv has no command, it is refused",
-			argv:    []string{"--unit=u.service", "--"},
-			wantErr: "the unit has no command",
+			name: "when an argument has a $, systemd gets $$, so it does not expand it",
+			argv: privileged.UnitArgv("u.service", nil,
+				[]string{"/bin/sh", "-c", "kill -9 $$", "${HOME}", "$PATH"}),
+			validateFunc: func(_ string, props []privileged.Property, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Property{
+					Name: "ExecStart",
+					Value: privileged.ExecStart(
+						"/bin/sh",
+						"-c",
+						"kill -9 $$$$",
+						"$${HOME}",
+						"$$PATH",
+					),
+				}, props[len(props)-1])
+			},
 		},
 		{
-			name:    "when the argv has no --, it is refused",
-			argv:    []string{"--unit=u.service"},
-			wantErr: "the unit has no command",
+			name: "when the argv has no command, it is refused",
+			argv: []string{"--unit=u.service", "--"},
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the unit has no command")
+			},
 		},
 		{
-			name:    "when the unit has no name, it is refused",
-			argv:    []string{"--", "/bin/x"},
-			wantErr: "the unit has no name",
+			name: "when the argv has no --, it is refused",
+			argv: []string{"--unit=u.service"},
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the unit has no command")
+			},
 		},
 		{
-			name:    "when an option is not one of UnitArgv, it is refused",
-			argv:    []string{"--unit=u.service", "--wait", "--", "/bin/x"},
-			wantErr: `an option that the broker does not know: "--wait"`,
+			name: "when the unit has no name, it is refused",
+			argv: []string{"--", "/bin/x"},
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the unit has no name")
+			},
 		},
 		{
-			name:    "when a setting has no =, it is refused",
-			argv:    argv("NoNewPrivileges"),
-			wantErr: `the setting "NoNewPrivileges" has no value`,
+			name: "when an option is not one of UnitArgv, it is refused",
+			argv: []string{"--unit=u.service", "--wait", "--", "/bin/x"},
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `an option that the broker does not know: "--wait"`)
+			},
 		},
 		{
-			name:    "when a setting is not one that the broker converts, it is refused",
-			argv:    argv("MemoryMax=1G"),
-			wantErr: "the setting MemoryMax is not one that the broker converts",
+			name: "when a setting has no =, it is refused",
+			argv: argv("NoNewPrivileges"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `the setting "NoNewPrivileges" has no value`)
+			},
 		},
 		{
-			name:    "when a boolean is not a boolean, it is refused",
-			argv:    argv("PrivateTmp=maybe"),
-			wantErr: `the setting PrivateTmp: "maybe" is not a boolean`,
+			name: "when a setting is not one that the broker converts, it is refused",
+			argv: argv("MemoryMax=1G"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the setting MemoryMax is not one that the broker converts")
+			},
 		},
 		{
-			name:    "when a capability is not a capability, it is refused",
-			argv:    argv("CapabilityBoundingSet=CAP_NOPE"),
-			wantErr: `the setting CapabilityBoundingSet: "CAP_NOPE" is not a capability`,
+			name: "when a boolean is not a boolean, it is refused",
+			argv: argv("PrivateTmp=maybe"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `the setting PrivateTmp: "maybe" is not a boolean`)
+			},
 		},
 		{
-			name:    "when a bind mount has an option that is not rbind or norbind, it is refused",
-			argv:    argv("BindPaths=/a:/b:ro"),
-			wantErr: `the setting BindPaths: "ro" is not rbind or norbind`,
+			name: "when a capability is not a capability, it is refused",
+			argv: argv("CapabilityBoundingSet=CAP_NOPE"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(
+					err,
+					`the setting CapabilityBoundingSet: "CAP_NOPE" is not a capability`,
+				)
+			},
 		},
 		{
-			name:    "when a bind mount has four parts, it is refused",
-			argv:    argv("BindPaths=/a:/b:rbind:x"),
-			wantErr: `the setting BindPaths: "/a:/b:rbind:x" has more than three parts`,
+			name: "when a bind mount has an option that is not rbind or norbind, it is refused",
+			argv: argv("BindPaths=/a:/b:ro"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `the setting BindPaths: "ro" is not rbind or norbind`)
+			},
 		},
 		{
-			name:    "when a runtime is not a duration, it is refused",
-			argv:    argv("RuntimeMaxSec=5min"),
-			wantErr: "the setting RuntimeMaxSec",
+			name: "when a bind mount has four parts, it is refused",
+			argv: argv("BindPaths=/a:/b:rbind:x"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(
+					err,
+					`the setting BindPaths: "/a:/b:rbind:x" has more than three parts`,
+				)
+			},
 		},
 		{
-			name:    "when a stream is not a file, it is refused",
-			argv:    argv("StandardOutput=journal"),
-			wantErr: "the setting StandardOutput: the broker sets only truncate:<path>",
+			name: "when a runtime is not a duration, it is refused",
+			argv: argv("RuntimeMaxSec=5min"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the setting RuntimeMaxSec")
+			},
 		},
+		{
+			name: "when a stream is not a file, it is refused",
+			argv: argv("StandardOutput=journal"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(
+					err,
+					"the setting StandardOutput: the broker sets only truncate:<path>",
+				)
+			},
+		},
+	}
+	converted := func(unit string, _ []privileged.Property, err error) {
+		s.Require().NoError(err)
+		s.Equal("u.service", unit)
 	}
 	// The broker converts the unit of each call and step that a behavior
 	// grants, so a new setting fails here and not on a host.
@@ -188,27 +253,28 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 		for _, p := range behavior.LinuxFamilies() {
 			for _, c := range b.GrantedCalls(p) {
 				tests = append(tests, struct {
-					name      string
-					argv      []string
-					wantProps []privileged.Property
-					wantErr   string
+					name         string
+					argv         []string
+					validateFunc func(string, []privileged.Property, error)
 				}{
 					name: "when the call " + c.Call.Name + " of " + b.Name + " on " + string(p) +
 						" runs, the broker converts its unit",
 					argv: argv(append(c.From.CallUnit(c.Call, func(string) bool { return false }),
 						"RuntimeMaxSec=1000ms")...),
+					validateFunc: converted,
 				})
 			}
 			for _, g := range b.GrantedSteps(p) {
 				tests = append(tests, struct {
-					name      string
-					argv      []string
-					wantProps []privileged.Property
-					wantErr   string
+					name         string
+					argv         []string
+					validateFunc func(string, []privileged.Property, error)
 				}{
 					name: "when the step " + g.Step.Name + " of " + b.Name + " on " + string(p) +
 						" runs, the broker converts its unit",
-					argv: argv(g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...)...),
+					argv: argv(
+						g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...)...),
+					validateFunc: converted,
 				})
 			}
 		}
@@ -216,16 +282,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			unit, props, err := privileged.UnitProperties(tc.argv)
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal("u.service", unit)
-			if tc.wantProps != nil {
-				s.Equal(tc.wantProps, props)
-			}
+			tc.validateFunc(unit, props, err)
 		})
 	}
 }

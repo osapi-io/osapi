@@ -23,6 +23,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -89,79 +90,78 @@ var (
 func found(
 	b *mocks.MockBus,
 ) {
-	b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(unitPath, nil)
+	b.EXPECT().Call(gomock.Any(), mgr, getUnitArg, "u.service").Return(unitPath, nil)
 }
 
-// props expects the reads of State, with the values that are not nil.
+// props expects the reads of State: one read of the unit, and one of the
+// service when the values have an exit or errs fails it. errs fails the read
+// of "Unit" or of "Service".
 func props(
 	b *mocks.MockBus,
 	values map[string]any,
 	errs map[string]error,
 ) {
-	for _, p := range []string{
-		"org.freedesktop.systemd1.Unit.ActiveState", "org.freedesktop.systemd1.Unit.Job",
-		"org.freedesktop.systemd1.Unit.SubState",
-		"org.freedesktop.systemd1.Service.ExecMainCode",
-		"org.freedesktop.systemd1.Service.ExecMainStatus",
-		"org.freedesktop.systemd1.Service.Result",
-	} {
-		short := p[strings.LastIndex(p, ".")+1:]
-		v, ok := values[short]
-		err := errs[short]
-		if !ok && err == nil {
-			continue
-		}
-		b.EXPECT().Get(unit, p).Return(v, err)
-		if err != nil {
-			return
+	u, svc := map[string]any{}, map[string]any{}
+	for k, v := range values {
+		switch k {
+		case "ExecMainCode", "ExecMainStatus", "Result":
+			svc[k] = v
+		default:
+			u[k] = v
 		}
 	}
+	b.EXPECT().GetAll(gomock.Any(), unit, "org.freedesktop.systemd1.Unit").Return(u, errs["Unit"])
+	if errs["Unit"] != nil || (len(svc) == 0 && errs["Service"] == nil) {
+		return
+	}
+	b.EXPECT().GetAll(gomock.Any(), unit, "org.freedesktop.systemd1.Service").
+		Return(svc, errs["Service"])
 }
 
 func (s *SystemdPublicTestSuite) TestStart() {
 	start := "org.freedesktop.systemd1.Manager.StartTransientUnit"
 	tests := []struct {
-		name    string
-		err     error
-		wantErr string
+		name         string
+		err          error
+		validateFunc func(error)
 	}{
 		{
 			name: "when systemd starts the unit, the start returns",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
-			name:    "when systemd refuses the start, the start fails",
-			err:     errBus,
-			wantErr: "start u.service: bus down",
+			name: "when systemd refuses the start, the start fails",
+			err:  errBus,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "start u.service: bus down")
+			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.bus.EXPECT().Call(mgr, start, "u.service", "fail", gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_, _ string, args ...any) ([]any, error) {
+			s.bus.EXPECT().
+				Call(gomock.Any(), mgr, start, "u.service", "fail", gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, args ...any) ([]any, error) {
 					s.Equal([]privileged.BusProperty{
 						privileged.NewBusProperty("User", "x"),
 					}, args[2])
 
 					return nil, tc.err
 				})
-			err := privileged.NewSystemd(s.bus).Start("u.service",
+			err := privileged.NewSystemd(s.bus).Start(context.Background(), "u.service",
 				[]privileged.Property{{Name: "User", Value: "x"}})
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			tc.validateFunc(err)
 		})
 	}
 }
 
 func (s *SystemdPublicTestSuite) TestState() {
 	tests := []struct {
-		name    string
-		setup   func(b *mocks.MockBus)
-		want    privileged.UnitState
-		wantErr string
+		name         string
+		setup        func(b *mocks.MockBus)
+		validateFunc func(privileged.UnitState, error)
 	}{
 		{
 			name: "when the process exited, the state has its exit and result",
@@ -172,7 +172,10 @@ func (s *SystemdPublicTestSuite) TestState() {
 					"ExecMainStatus": int32(3), "Result": "exit-code",
 				}, nil)
 			},
-			want: privileged.UnitState{Ended: true, Exit: 3, Result: "exit-code"},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.UnitState{Ended: true, Exit: 3, Result: "exit-code"}, got)
+			},
 		},
 		{
 			name: "when a signal ended the process, the exit is 255",
@@ -183,7 +186,10 @@ func (s *SystemdPublicTestSuite) TestState() {
 					"ExecMainStatus": int32(9), "Result": "signal",
 				}, nil)
 			},
-			want: privileged.UnitState{Ended: true, Exit: 255, Result: "signal"},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.UnitState{Ended: true, Exit: 255, Result: "signal"}, got)
+			},
 		},
 		{
 			name: "when the unit is active, it has not ended",
@@ -192,6 +198,10 @@ func (s *SystemdPublicTestSuite) TestState() {
 				props(b, map[string]any{
 					"ActiveState": "active", "Job": noJob, "SubState": "running",
 				}, nil)
+			},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Zero(got)
 			},
 		},
 		{
@@ -203,7 +213,10 @@ func (s *SystemdPublicTestSuite) TestState() {
 					"ExecMainCode": int32(1), "ExecMainStatus": int32(0), "Result": "success",
 				}, nil)
 			},
-			want: privileged.UnitState{Ended: true, Exit: 0, Result: "success"},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.UnitState{Ended: true, Exit: 0, Result: "success"}, got)
+			},
 		},
 		{
 			name: "when the unit is deactivating, it has not ended",
@@ -213,21 +226,30 @@ func (s *SystemdPublicTestSuite) TestState() {
 					"ActiveState": "deactivating", "Job": noJob, "SubState": "exited",
 				}, nil)
 			},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Zero(got)
+			},
 		},
 		{
-			name: "when the sub-state cannot be read, the state fails",
+			name: "when the unit cannot be read, the state fails",
 			setup: func(b *mocks.MockBus) {
 				found(b)
-				props(b, map[string]any{"ActiveState": "active", "Job": noJob},
-					map[string]error{"SubState": errBus})
+				props(b, nil, map[string]error{"Unit": errBus})
 			},
-			wantErr: "the state of u.service: bus down",
+			validateFunc: func(_ privileged.UnitState, err error) {
+				s.ErrorContains(err, "the state of u.service: bus down")
+			},
 		},
 		{
-			name: "when the unit is inactive with its start job, it has not ended",
+			name: "when one read has the unit inactive with its start job, it has not ended",
 			setup: func(b *mocks.MockBus) {
 				found(b)
 				props(b, map[string]any{"ActiveState": "inactive", "Job": startJob}, nil)
+			},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Zero(got)
 			},
 		},
 		{
@@ -239,81 +261,46 @@ func (s *SystemdPublicTestSuite) TestState() {
 					"ExecMainStatus": int32(0), "Result": "success",
 				}, nil)
 			},
-			want: privileged.UnitState{Ended: true, Exit: 0, Result: "success"},
+			validateFunc: func(got privileged.UnitState, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.UnitState{Ended: true, Exit: 0, Result: "success"}, got)
+			},
 		},
 		{
 			name: "when systemd has no unit, the state is ErrNoUnit",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(nil, &errNoUnit)
+				b.EXPECT().Call(gomock.Any(), mgr, getUnitArg, "u.service").Return(nil, &errNoUnit)
 			},
-			wantErr: "systemd has no such unit",
+			validateFunc: func(_ privileged.UnitState, err error) {
+				s.ErrorIs(err, privileged.ErrNoUnit)
+			},
 		},
 		{
 			name: "when GetUnit gives no path, the state fails",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return([]any{"x"}, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, getUnitArg, "u.service").Return([]any{"x"}, nil)
 			},
-			wantErr: "find u.service: systemd gave [x], not a path",
+			validateFunc: func(_ privileged.UnitState, err error) {
+				s.ErrorContains(err, "find u.service: systemd gave [x], not a path")
+			},
 		},
 		{
-			name: "when the active state cannot be read, the state fails",
-			setup: func(b *mocks.MockBus) {
-				found(b)
-				props(b, nil, map[string]error{"ActiveState": errBus})
-			},
-			wantErr: "the state of u.service: bus down",
-		},
-		{
-			name: "when the job cannot be read, the state fails",
-			setup: func(b *mocks.MockBus) {
-				found(b)
-				props(b, map[string]any{"ActiveState": "inactive"},
-					map[string]error{"Job": errBus})
-			},
-			wantErr: "the job of u.service: bus down",
-		},
-		{
-			name: "when the exit code cannot be read, the state fails",
+			name: "when the service cannot be read, the state fails",
 			setup: func(b *mocks.MockBus) {
 				found(b)
 				props(b, map[string]any{"ActiveState": "inactive", "Job": noJob},
-					map[string]error{"ExecMainCode": errBus})
+					map[string]error{"Service": errBus})
 			},
-			wantErr: "the exit of u.service: bus down",
-		},
-		{
-			name: "when the exit status cannot be read, the state fails",
-			setup: func(b *mocks.MockBus) {
-				found(b)
-				props(b, map[string]any{
-					"ActiveState": "inactive", "Job": noJob, "ExecMainCode": int32(1),
-				}, map[string]error{"ExecMainStatus": errBus})
+			validateFunc: func(_ privileged.UnitState, err error) {
+				s.ErrorContains(err, "the exit of u.service: bus down")
 			},
-			wantErr: "the exit of u.service: bus down",
-		},
-		{
-			name: "when the result cannot be read, the state fails",
-			setup: func(b *mocks.MockBus) {
-				found(b)
-				props(b, map[string]any{
-					"ActiveState": "inactive", "Job": noJob, "ExecMainCode": int32(1),
-					"ExecMainStatus": int32(0),
-				}, map[string]error{"Result": errBus})
-			},
-			wantErr: "the result of u.service: bus down",
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup(s.bus)
-			got, err := privileged.NewSystemd(s.bus).State("u.service")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tc.want, got)
+			got, err := privileged.NewSystemd(s.bus).State(context.Background(), "u.service")
+			tc.validateFunc(got, err)
 		})
 	}
 }
@@ -322,50 +309,59 @@ func (s *SystemdPublicTestSuite) TestRelease() {
 	reset := "org.freedesktop.systemd1.Manager.ResetFailedUnit"
 	stopM := "org.freedesktop.systemd1.Manager.StopUnit"
 	tests := []struct {
-		name    string
-		setup   func(b *mocks.MockBus)
-		wantErr string
+		name         string
+		setup        func(b *mocks.MockBus)
+		validateFunc func(error)
 	}{
 		{
 			name: "when the unit ended, the broker resets and stops it",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, nil)
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, stopM, "u.service", "replace").Return(nil, nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
 			},
 		},
 		{
 			name: "when systemd removed the unit, there is nothing to release",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, errNoUnit)
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errNoUnit)
+				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, errNoUnit)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, errNoUnit)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
 			},
 		},
 		{
 			name: "when the reset fails, the release fails",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, errBus)
+				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, errBus)
 			},
-			wantErr: "release u.service: bus down",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "release u.service: bus down")
+			},
 		},
 		{
 			name: "when the stop fails, the release fails",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, reset, "u.service").Return(nil, nil)
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errBus)
+				b.EXPECT().Call(gomock.Any(), mgr, reset, "u.service").Return(nil, nil)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, errBus)
 			},
-			wantErr: "release u.service: bus down",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "release u.service: bus down")
+			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup(s.bus)
-			err := privileged.NewSystemd(s.bus).Release("u.service")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			err := privileged.NewSystemd(s.bus).Release(context.Background(), "u.service")
+			tc.validateFunc(err)
 		})
 	}
 }
@@ -378,57 +374,75 @@ func (s *SystemdPublicTestSuite) TestStop() {
 		"ExecMainStatus": int32(15), "Result": "signal",
 	}
 	tests := []struct {
-		name    string
-		cancel  bool
-		ticker  bool
-		setup   func(b *mocks.MockBus)
-		wantErr string
+		name         string
+		cancel       bool
+		ticker       bool
+		setup        func(b *mocks.MockBus)
+		validateFunc func(error)
 	}{
 		{
 			name: "when the unit ends after a tick, the stop resets it",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, stopM, "u.service", "replace").Return(nil, nil)
 				found(b)
 				props(b, active, nil)
 				found(b)
 				props(b, ended, nil)
-				b.EXPECT().Call(mgr, "org.freedesktop.systemd1.Manager.ResetFailedUnit",
-					"u.service").Return(nil, nil)
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errNoUnit)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, "org.freedesktop.systemd1.Manager.ResetFailedUnit",
+						"u.service").
+					Return(nil, nil)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, errNoUnit)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
 			},
 		},
 		{
 			name:   "when systemd removed the unit, the stop returns",
 			ticker: true,
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(nil, errNoUnit)
+				b.EXPECT().Call(gomock.Any(), mgr, stopM, "u.service", "replace").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, getUnitArg, "u.service").Return(nil, errNoUnit)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
 			},
 		},
 		{
 			name: "when systemd has no unit to stop, the stop is ErrNoUnit",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, errNoUnit)
+				b.EXPECT().
+					Call(gomock.Any(), mgr, stopM, "u.service", "replace").
+					Return(nil, errNoUnit)
 			},
-			wantErr: "systemd has no such unit",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, privileged.ErrNoUnit)
+			},
 		},
 		{
 			name: "when the state cannot be read, the stop fails",
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
-				b.EXPECT().Call(mgr, getUnitArg, "u.service").Return(nil, errBus)
+				b.EXPECT().Call(gomock.Any(), mgr, stopM, "u.service", "replace").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, getUnitArg, "u.service").Return(nil, errBus)
 			},
-			wantErr: "find u.service: bus down",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "find u.service: bus down")
+			},
 		},
 		{
 			name:   "when ctx ends before the unit ends, the stop fails",
 			cancel: true,
 			setup: func(b *mocks.MockBus) {
-				b.EXPECT().Call(mgr, stopM, "u.service", "replace").Return(nil, nil)
+				b.EXPECT().Call(gomock.Any(), mgr, stopM, "u.service", "replace").Return(nil, nil)
 				found(b)
 				props(b, active, nil)
 			},
-			wantErr: "stop u.service: context canceled",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "stop u.service: context canceled")
+			},
 		},
 	}
 	for _, tc := range tests {
@@ -446,12 +460,7 @@ func (s *SystemdPublicTestSuite) TestStop() {
 				privileged.ResetPollTicksFn()
 			}
 			err := privileged.NewSystemd(s.bus).Stop(ctx, "u.service")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			tc.validateFunc(err)
 		})
 	}
 }
@@ -459,29 +468,31 @@ func (s *SystemdPublicTestSuite) TestStop() {
 func (s *SystemdPublicTestSuite) TestKill() {
 	kill := "org.freedesktop.systemd1.Manager.KillUnit"
 	tests := []struct {
-		name    string
-		err     error
-		wantErr string
+		name         string
+		err          error
+		validateFunc func(error)
 	}{
 		{
 			name: "when systemd kills the unit, the kill returns",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
-			name:    "when systemd refuses, the kill fails",
-			err:     errBus,
-			wantErr: "kill u.service: bus down",
+			name: "when systemd refuses, the kill fails",
+			err:  errBus,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "kill u.service: bus down")
+			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.bus.EXPECT().Call(mgr, kill, "u.service", "all", int32(9)).Return(nil, tc.err)
-			err := privileged.NewSystemd(s.bus).Kill("u.service")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			s.bus.EXPECT().
+				Call(gomock.Any(), mgr, kill, "u.service", "all", int32(9)).
+				Return(nil, tc.err)
+			err := privileged.NewSystemd(s.bus).Kill(context.Background(), "u.service")
+			tc.validateFunc(err)
 		})
 	}
 }
@@ -489,91 +500,138 @@ func (s *SystemdPublicTestSuite) TestKill() {
 func (s *SystemdPublicTestSuite) TestBusRun() {
 	argv := privileged.UnitArgv("u.service", []string{"User=x"}, []string{"/bin/x"})
 	tests := []struct {
-		name    string
-		argv    []string
-		cancel  bool
-		noTick  bool
-		setup   func(sd *mocks.MockSystemd)
-		want    privileged.Output
-		wantErr string
+		name         string
+		argv         []string
+		cancel       bool
+		noTick       bool
+		setup        func(sd *mocks.MockSystemd)
+		validateFunc func(privileged.Output, error)
 	}{
 		{
 			name: "when the unit ends after a tick, the run gives its exit",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
-				sd.EXPECT().State("u.service").Return(privileged.UnitState{}, nil)
-				sd.EXPECT().State("u.service").
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").Return(privileged.UnitState{}, nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").
 					Return(privileged.UnitState{Ended: true, Exit: 2, Result: "exit-code"}, nil)
-				sd.EXPECT().Release("u.service").Return(nil)
+				sd.EXPECT().Release(gomock.Any(), "u.service").Return(nil)
 			},
-			want: privileged.Output{Exit: 2},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{Exit: 2}, got)
+			},
 		},
 		{
 			name: "when the process did not exit, the run says the result",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
-				sd.EXPECT().State("u.service").
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").
 					Return(privileged.UnitState{Ended: true, Exit: 255, Result: "resources"}, nil)
-				sd.EXPECT().Release("u.service").Return(errBus)
+				sd.EXPECT().Release(gomock.Any(), "u.service").Return(errBus)
 			},
-			want: privileged.Output{
-				Exit:   255,
-				Stderr: "systemd: u.service ended with the result resources\n",
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{
+					Exit:   255,
+					Stderr: "systemd: u.service ended with the result resources\n",
+				}, got)
 			},
 		},
 		{
 			name: "when the process exited 255, the run gives no result",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
-				sd.EXPECT().State("u.service").
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").
 					Return(privileged.UnitState{Ended: true, Exit: 255, Result: "success"}, nil)
-				sd.EXPECT().Release("u.service").Return(nil)
+				sd.EXPECT().Release(gomock.Any(), "u.service").Return(nil)
 			},
-			want: privileged.Output{Exit: 255},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{Exit: 255}, got)
+			},
 		},
 		{
-			name:    "when the argv is not a unit, the run fails",
-			argv:    []string{"/bin/x"},
-			setup:   func(*mocks.MockSystemd) {},
-			wantErr: "the unit has no command",
+			name:  "when the argv is not a unit, the run fails",
+			argv:  []string{"/bin/x"},
+			setup: func(*mocks.MockSystemd) {},
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "the unit has no command")
+			},
 		},
 		{
-			name:    "when ctx ended before the start, the broker starts no unit",
-			argv:    argv,
-			cancel:  true,
-			setup:   func(*mocks.MockSystemd) {},
-			wantErr: "context canceled",
+			name:   "when ctx ended before the start, the broker starts no unit",
+			argv:   argv,
+			cancel: true,
+			setup:  func(*mocks.MockSystemd) {},
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "context canceled")
+			},
 		},
 		{
-			name: "when the start fails, the run fails",
+			name: "when the start fails, the run releases the unit and fails",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(errBus)
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(errBus)
+				sd.EXPECT().Release(gomock.Any(), "u.service").
+					DoAndReturn(func(ctx context.Context, _ string) error {
+						s.Nil(ctx.Done())
+
+						return nil
+					})
 			},
-			wantErr: "bus down",
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "bus down")
+			},
+		},
+		{
+			name: "when systemd removed the unit, the run ends with exit 255 and no error",
+			argv: argv,
+			setup: func(sd *mocks.MockSystemd) {
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").
+					Return(privileged.UnitState{}, fmt.Errorf("find u.service: %w", privileged.ErrNoUnit))
+			},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{Exit: 255}, got)
+			},
 		},
 		{
 			name: "when the state cannot be read, the run fails and releases the unit",
 			argv: argv,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
-				sd.EXPECT().State("u.service").Return(privileged.UnitState{}, errBus)
-				sd.EXPECT().Release("u.service").Return(nil)
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").Return(privileged.UnitState{}, errBus)
+				sd.EXPECT().Release(gomock.Any(), "u.service").
+					DoAndReturn(func(ctx context.Context, _ string) error {
+						s.Nil(ctx.Done())
+
+						return nil
+					})
 			},
-			wantErr: "bus down",
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "bus down")
+			},
 		},
 		{
 			name:   "when ctx ends while the unit runs, the run returns and leaves the stop",
 			argv:   argv,
 			noTick: true,
 			setup: func(sd *mocks.MockSystemd) {
-				sd.EXPECT().Start("u.service", gomock.Any()).Return(nil)
-				sd.EXPECT().State("u.service").Return(privileged.UnitState{}, nil)
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _ string, _ []privileged.Property) error {
+						s.Nil(ctx.Done())
+
+						return nil
+					})
+				sd.EXPECT().State(gomock.Any(), "u.service").Return(privileged.UnitState{}, nil)
 			},
-			wantErr: "context deadline exceeded",
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "context deadline exceeded")
+			},
 		},
 	}
 	for _, tc := range tests {
@@ -593,13 +651,7 @@ func (s *SystemdPublicTestSuite) TestBusRun() {
 				defer c()
 			}
 			got, err := privileged.BusRun(s.sd)(ctx, tc.argv, "")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tc.want, got)
+			tc.validateFunc(got, err)
 		})
 	}
 }
@@ -607,15 +659,18 @@ func (s *SystemdPublicTestSuite) TestBusRun() {
 func (s *SystemdPublicTestSuite) TestStopUnit() {
 	record := "failed: bus down; the broker kills it with SIGKILL"
 	tests := []struct {
-		name       string
-		setup      func(sd *mocks.MockSystemd)
-		wantRecord string
-		wantErr    string
+		name         string
+		setup        func(sd *mocks.MockSystemd)
+		validateFunc func([]privileged.Entry, error)
 	}{
 		{
 			name: "when systemd stops the unit, the broker does not kill it",
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(nil)
+			},
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Empty(records)
+				s.NoError(err)
 			},
 		},
 		{
@@ -623,31 +678,69 @@ func (s *SystemdPublicTestSuite) TestStopUnit() {
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(privileged.ErrNoUnit)
 			},
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Empty(records)
+				s.NoError(err)
+			},
 		},
 		{
-			name: "when the stop fails, the broker records it and kills the unit",
+			name: "when the stop fails, the broker records it, kills the unit and removes it",
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(errBus)
-				sd.EXPECT().Kill("u.service").Return(nil)
+				sd.EXPECT().Kill(gomock.Any(), "u.service").
+					DoAndReturn(func(ctx context.Context, _ string) error {
+						s.Nil(ctx.Done())
+
+						return nil
+					})
+				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(nil)
 			},
-			wantRecord: record,
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Equal([]privileged.Entry{{
+					Behavior: "broker", What: "stop u.service", Result: record,
+				}}, records)
+				s.NoError(err)
+			},
 		},
 		{
 			name: "when the unit ended before the kill, the kill takes it as stopped",
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(errBus)
-				sd.EXPECT().Kill("u.service").Return(privileged.ErrNoUnit)
+				sd.EXPECT().Kill(gomock.Any(), "u.service").Return(privileged.ErrNoUnit)
 			},
-			wantRecord: record,
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Equal([]privileged.Entry{{
+					Behavior: "broker", What: "stop u.service", Result: record,
+				}}, records)
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the unit stays after the kill, the stop fails",
+			setup: func(sd *mocks.MockSystemd) {
+				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(errBus)
+				sd.EXPECT().Kill(gomock.Any(), "u.service").Return(nil)
+				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(errors.New("still there"))
+			},
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Equal([]privileged.Entry{{
+					Behavior: "broker", What: "stop u.service", Result: record,
+				}}, records)
+				s.EqualError(err, "bus down\nstill there")
+			},
 		},
 		{
 			name: "when the kill fails too, the stop fails",
 			setup: func(sd *mocks.MockSystemd) {
 				sd.EXPECT().Stop(gomock.Any(), "u.service").Return(errBus)
-				sd.EXPECT().Kill("u.service").Return(errors.New("denied"))
+				sd.EXPECT().Kill(gomock.Any(), "u.service").Return(errors.New("denied"))
 			},
-			wantRecord: record,
-			wantErr:    "bus down\ndenied",
+			validateFunc: func(records []privileged.Entry, err error) {
+				s.Equal([]privileged.Entry{{
+					Behavior: "broker", What: "stop u.service", Result: record,
+				}}, records)
+				s.EqualError(err, "bus down\ndenied")
+			},
 		},
 	}
 	for _, tc := range tests {
@@ -657,19 +750,7 @@ func (s *SystemdPublicTestSuite) TestStopUnit() {
 			err := privileged.StopUnit(s.sd, func(e privileged.Entry) {
 				records = append(records, e)
 			})("u.service")
-			if tc.wantRecord == "" {
-				s.Empty(records)
-			} else {
-				s.Equal([]privileged.Entry{{
-					Behavior: "broker", What: "stop u.service", Result: tc.wantRecord,
-				}}, records)
-			}
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			tc.validateFunc(records, err)
 		})
 	}
 }
@@ -687,18 +768,25 @@ func (manager) GetUnit(
 	return dbus.ObjectPath(unit), nil
 }
 
+func (manager) KillUnit(
+	_ string,
+	_ string,
+	_ int32,
+) *dbus.Error {
+	return &dbus.Error{Name: "org.freedesktop.systemd1.NoSuchUnit"}
+}
+
 // properties are the properties of the unit that the peer exports.
 type properties struct{}
 
-func (properties) Get(
-	_ string,
-	prop string,
-) (dbus.Variant, *dbus.Error) {
-	if prop != "ActiveState" {
-		return dbus.Variant{}, &dbus.Error{Name: "org.freedesktop.DBus.Error.UnknownProperty"}
+func (properties) GetAll(
+	iface string,
+) (map[string]dbus.Variant, *dbus.Error) {
+	if iface != "org.freedesktop.systemd1.Unit" {
+		return nil, &dbus.Error{Name: "org.freedesktop.DBus.Error.UnknownInterface"}
 	}
 
-	return dbus.MakeVariant("active"), nil
+	return map[string]dbus.Variant{"ActiveState": dbus.MakeVariant("active")}, nil
 }
 
 // serve answers the handshake of a D-Bus client on r and w as a server
@@ -765,40 +853,54 @@ func (s *SystemdPublicTestSuite) pair() (*dbus.Conn, *dbus.Conn) {
 
 func (s *SystemdPublicTestSuite) TestNewBus() {
 	tests := []struct {
-		name    string
-		run     func(b privileged.Bus) (any, error)
-		want    any
-		wantErr string
+		name         string
+		run          func(b privileged.Bus) (any, error)
+		validateFunc func(any, error)
 	}{
 		{
 			name: "when the broker calls a method, it gets the body of the reply",
 			run: func(b privileged.Bus) (any, error) {
-				return b.Call(mgr, "org.freedesktop.systemd1.Manager.GetUnit", "u.service")
+				return b.Call(
+					context.Background(),
+					mgr,
+					"org.freedesktop.systemd1.Manager.GetUnit",
+					"u.service",
+				)
 			},
-			want: []any{dbus.ObjectPath(unit)},
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal([]any{dbus.ObjectPath(unit)}, got)
+			},
 		},
 		{
 			name: "when systemd has no unit, the error has the name of systemd",
 			run: func(b privileged.Bus) (any, error) {
-				err := privileged.NewSystemd(b).Kill("x.service")
+				err := privileged.NewSystemd(b).Kill(context.Background(), "x.service")
 
 				return nil, err
 			},
-			wantErr: "kill x.service",
+			validateFunc: func(_ any, err error) {
+				s.ErrorIs(err, privileged.ErrNoUnit)
+			},
 		},
 		{
-			name: "when the broker reads a property, it gets its value",
+			name: "when the broker reads an interface, it gets each property",
 			run: func(b privileged.Bus) (any, error) {
-				return b.Get(unit, "org.freedesktop.systemd1.Unit.ActiveState")
+				return b.GetAll(context.Background(), unit, "org.freedesktop.systemd1.Unit")
 			},
-			want: "active",
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]any{"ActiveState": "active"}, got)
+			},
 		},
 		{
-			name: "when the property is not there, the read fails",
+			name: "when the interface is not there, the read fails",
 			run: func(b privileged.Bus) (any, error) {
-				return b.Get(unit, "org.freedesktop.systemd1.Unit.Nope")
+				return b.GetAll(context.Background(), unit, "org.freedesktop.systemd1.Nope")
 			},
-			wantErr: "UnknownProperty",
+			validateFunc: func(_ any, err error) {
+				s.ErrorContains(err, "UnknownInterface")
+			},
 		},
 	}
 	for _, tc := range tests {
@@ -810,37 +912,40 @@ func (s *SystemdPublicTestSuite) TestNewBus() {
 			s.Require().NoError(server.Export(properties{}, unit,
 				"org.freedesktop.DBus.Properties"))
 			got, err := tc.run(privileged.NewBus(client))
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tc.want, got)
+			tc.validateFunc(got, err)
 		})
 	}
 }
 
 func (s *SystemdPublicTestSuite) TestDialSystemd() {
 	tests := []struct {
-		name    string
-		listen  bool
-		reject  bool
-		wantErr string
+		name         string
+		listen       bool
+		reject       bool
+		validateFunc func(privileged.Systemd, func() error, error)
 	}{
 		{
 			name:   "when systemd answers, the broker connects",
 			listen: true,
+			validateFunc: func(sd privileged.Systemd, closeFn func() error, err error) {
+				s.Require().NoError(err)
+				s.NotNil(sd)
+				s.NoError(closeFn())
+			},
 		},
 		{
-			name:    "when no socket is there, the broker cannot connect",
-			wantErr: "connect to systemd",
+			name: "when no socket is there, the broker cannot connect",
+			validateFunc: func(_ privileged.Systemd, _ func() error, err error) {
+				s.ErrorContains(err, "connect to systemd")
+			},
 		},
 		{
-			name:    "when systemd refuses the user, the broker cannot connect",
-			listen:  true,
-			reject:  true,
-			wantErr: "connect to systemd",
+			name:   "when systemd refuses the user, the broker cannot connect",
+			listen: true,
+			reject: true,
+			validateFunc: func(_ privileged.Systemd, _ func() error, err error) {
+				s.ErrorContains(err, "connect to systemd")
+			},
 		},
 	}
 	for _, tc := range tests {
@@ -865,14 +970,7 @@ func (s *SystemdPublicTestSuite) TestDialSystemd() {
 				}()
 			}
 			sd, closeFn, err := privileged.DialSystemd()
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.NotNil(sd)
-			s.NoError(closeFn())
+			tc.validateFunc(sd, closeFn, err)
 		})
 	}
 }

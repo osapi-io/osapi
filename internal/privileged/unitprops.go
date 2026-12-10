@@ -69,7 +69,13 @@ func UnitProperties(
 	if unit == "" {
 		return "", nil, fmt.Errorf("the unit has no name: %q", argv)
 	}
-	exec := []execCommand{{Path: cmd[0], Argv: cmd, IgnoreFailure: false}}
+	// systemd expands $ in the argv of ExecStart, and $$ is a $ to it. Thus
+	// the process gets the argv that the broker approved.
+	args := make([]string, len(cmd))
+	for i, arg := range cmd {
+		args[i] = strings.ReplaceAll(arg, "$", "$$")
+	}
+	exec := []execCommand{{Path: cmd[0], Argv: args, IgnoreFailure: false}}
 
 	return unit, append(props, Property{Name: "ExecStart", Value: exec}), nil
 }

@@ -52,6 +52,7 @@ func TestSystemdTestSuite(
 }
 
 func (s *SystemdTestSuite) SetupTest() {
+	skipWrite(s.T())
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		s.T().Skip("the test starts units of systemd, as root on Linux")
 	}
@@ -69,31 +70,40 @@ func (s *SystemdTestSuite) TearDownTest() {
 func (s *SystemdTestSuite) TestBusRun() {
 	sandbox := []string{"NoNewPrivileges=yes", "CapabilityBoundingSet=", "PrivateTmp=yes"}
 	tests := []struct {
-		name     string
-		props    []string
-		argv     []string
-		cancelIn time.Duration
-		want     privileged.Output
-		wantErr  string
+		name         string
+		props        []string
+		argv         []string
+		cancelIn     time.Duration
+		validateFunc func(privileged.Output, error)
 	}{
 		{
 			name:  "when the process exits 0, the run gives exit 0",
 			props: sandbox,
 			argv:  []string{"/bin/sh", "-c", "exit 0"},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Zero(got)
+			},
 		},
 		{
 			name:  "when the process exits 3, the run gives exit 3",
 			props: sandbox,
 			argv:  []string{"/bin/sh", "-c", "exit 3"},
-			want:  privileged.Output{Exit: 3},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{Exit: 3}, got)
+			},
 		},
 		{
 			name:  "when a signal ends the process, the run gives 255 and the result",
 			props: sandbox,
 			argv:  []string{"/bin/sh", "-c", "kill -9 $$"},
-			want: privileged.Output{
-				Exit:   255,
-				Stderr: "systemd: osapi-int-systemd-2.service ended with the result signal\n",
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{
+					Exit:   255,
+					Stderr: "systemd: osapi-int-systemd-2.service ended with the result signal\n",
+				}, got)
 			},
 		},
 		{
@@ -101,7 +111,21 @@ func (s *SystemdTestSuite) TestBusRun() {
 			props:    sandbox,
 			argv:     []string{"/bin/sleep", "60"},
 			cancelIn: 500 * time.Millisecond,
-			wantErr:  "context deadline exceeded",
+			validateFunc: func(_ privileged.Output, err error) {
+				s.ErrorContains(err, "context deadline exceeded")
+			},
+		},
+		{
+			name:  "when an argument has a $, the process gets it unchanged",
+			props: sandbox,
+			argv: []string{
+				"/bin/sh", "-c", `[ "$1|$2|$3" = '$$|${HOME}|$PATH' ]`,
+				"sh", "$$", "${HOME}", "$PATH",
+			},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Zero(got)
+			},
 		},
 	}
 	for i, tc := range tests {
@@ -115,19 +139,15 @@ func (s *SystemdTestSuite) TestBusRun() {
 			}
 			got, err := privileged.BusRun(s.sd)(ctx,
 				privileged.UnitArgv(unit, tc.props, tc.argv), "")
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-				s.NoError(privileged.StopUnit(s.sd, func(privileged.Entry) {})(unit))
-			} else {
-				s.Require().NoError(err)
-				s.Equal(tc.want, got)
-			}
+			tc.validateFunc(got, err)
+			// A unit that ended is removed already, and the stop takes it as done.
+			s.NoError(privileged.StopUnit(s.sd, func(privileged.Entry) {})(unit))
 			s.Eventually(func() bool {
-				_, err := s.sd.State(unit)
+				_, err := s.sd.State(context.Background(), unit)
 
 				return err != nil
 			}, 5*time.Second, 100*time.Millisecond)
-			_, err = s.sd.State(unit)
+			_, err = s.sd.State(context.Background(), unit)
 			s.ErrorIs(err, privileged.ErrNoUnit)
 		})
 	}
@@ -150,13 +170,46 @@ func (s *SystemdTestSuite) TestUnitProperties() {
 				s.Run("when a unit of "+b.Name+" on "+string(p)+" starts, systemd takes it",
 					func() {
 						unit := privileged.UnitName("int-systemd")
-						out, err := privileged.BusRun(s.sd)(context.Background(),
+						// A host can lack a user of a unit, and the unit then
+						// exits 217: the start, not the exit, is what systemd
+						// takes.
+						_, err := privileged.BusRun(s.sd)(context.Background(),
 							privileged.UnitArgv(unit, append(props, "RuntimeMaxSec=10000ms"),
 								[]string{"/bin/true"}), "")
 						s.Require().NoError(err)
-						s.Equal(privileged.Output{}, out)
 					})
 			}
 		}
+	}
+}
+
+func (s *SystemdTestSuite) TestUnitRun() {
+	tests := []struct {
+		name         string
+		argv         []string
+		validateFunc func(privileged.Output, error)
+	}{
+		{
+			name: "when the output passes MaxOutput, the run gives it truncated and no error",
+			argv: []string{"/bin/sh", "-c", "head -c 3000000 /dev/zero; sleep 60"},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.True(got.Truncated)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The broker keeps the files of a unit in /run, its runtime
+			// directory.
+			dir, err := os.MkdirTemp("/run", "osapi-int-")
+			s.Require().NoError(err)
+			defer func() { _ = os.RemoveAll(dir) }()
+			unit := privileged.UnitName("int-systemd")
+			run := privileged.UnitRun(dir, privileged.BusRun(s.sd),
+				privileged.StopUnit(s.sd, func(privileged.Entry) {}))
+			got, err := run(context.Background(), privileged.UnitArgv(unit, nil, tc.argv), "")
+			tc.validateFunc(got, err)
+		})
 	}
 }

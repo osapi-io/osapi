@@ -42,60 +42,60 @@ func (m *MockSystemd) EXPECT() *MockSystemdMockRecorder {
 }
 
 // Kill mocks base method.
-func (m *MockSystemd) Kill(unit string) error {
+func (m *MockSystemd) Kill(ctx context.Context, unit string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Kill", unit)
+	ret := m.ctrl.Call(m, "Kill", ctx, unit)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Kill indicates an expected call of Kill.
-func (mr *MockSystemdMockRecorder) Kill(unit any) *gomock.Call {
+func (mr *MockSystemdMockRecorder) Kill(ctx, unit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Kill", reflect.TypeOf((*MockSystemd)(nil).Kill), unit)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Kill", reflect.TypeOf((*MockSystemd)(nil).Kill), ctx, unit)
 }
 
 // Release mocks base method.
-func (m *MockSystemd) Release(unit string) error {
+func (m *MockSystemd) Release(ctx context.Context, unit string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Release", unit)
+	ret := m.ctrl.Call(m, "Release", ctx, unit)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Release indicates an expected call of Release.
-func (mr *MockSystemdMockRecorder) Release(unit any) *gomock.Call {
+func (mr *MockSystemdMockRecorder) Release(ctx, unit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Release", reflect.TypeOf((*MockSystemd)(nil).Release), unit)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Release", reflect.TypeOf((*MockSystemd)(nil).Release), ctx, unit)
 }
 
 // Start mocks base method.
-func (m *MockSystemd) Start(unit string, props []privileged.Property) error {
+func (m *MockSystemd) Start(ctx context.Context, unit string, props []privileged.Property) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Start", unit, props)
+	ret := m.ctrl.Call(m, "Start", ctx, unit, props)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Start indicates an expected call of Start.
-func (mr *MockSystemdMockRecorder) Start(unit, props any) *gomock.Call {
+func (mr *MockSystemdMockRecorder) Start(ctx, unit, props any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockSystemd)(nil).Start), unit, props)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockSystemd)(nil).Start), ctx, unit, props)
 }
 
 // State mocks base method.
-func (m *MockSystemd) State(unit string) (privileged.UnitState, error) {
+func (m *MockSystemd) State(ctx context.Context, unit string) (privileged.UnitState, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "State", unit)
+	ret := m.ctrl.Call(m, "State", ctx, unit)
 	ret0, _ := ret[0].(privileged.UnitState)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // State indicates an expected call of State.
-func (mr *MockSystemdMockRecorder) State(unit any) *gomock.Call {
+func (mr *MockSystemdMockRecorder) State(ctx, unit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "State", reflect.TypeOf((*MockSystemd)(nil).State), unit)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "State", reflect.TypeOf((*MockSystemd)(nil).State), ctx, unit)
 }
 
 // Stop mocks base method.
@@ -137,9 +137,9 @@ func (m *MockBus) EXPECT() *MockBusMockRecorder {
 }
 
 // Call mocks base method.
-func (m *MockBus) Call(path, method string, args ...any) ([]any, error) {
+func (m *MockBus) Call(ctx context.Context, path, method string, args ...any) ([]any, error) {
 	m.ctrl.T.Helper()
-	varargs := []any{path, method}
+	varargs := []any{ctx, path, method}
 	for _, a := range args {
 		varargs = append(varargs, a)
 	}
@@ -150,23 +150,23 @@ func (m *MockBus) Call(path, method string, args ...any) ([]any, error) {
 }
 
 // Call indicates an expected call of Call.
-func (mr *MockBusMockRecorder) Call(path, method any, args ...any) *gomock.Call {
+func (mr *MockBusMockRecorder) Call(ctx, path, method any, args ...any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{path, method}, args...)
+	varargs := append([]any{ctx, path, method}, args...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Call", reflect.TypeOf((*MockBus)(nil).Call), varargs...)
 }
 
-// Get mocks base method.
-func (m *MockBus) Get(path, prop string) (any, error) {
+// GetAll mocks base method.
+func (m *MockBus) GetAll(ctx context.Context, path, iface string) (map[string]any, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", path, prop)
-	ret0, _ := ret[0].(any)
+	ret := m.ctrl.Call(m, "GetAll", ctx, path, iface)
+	ret0, _ := ret[0].(map[string]any)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Get indicates an expected call of Get.
-func (mr *MockBusMockRecorder) Get(path, prop any) *gomock.Call {
+// GetAll indicates an expected call of GetAll.
+func (mr *MockBusMockRecorder) GetAll(ctx, path, iface any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockBus)(nil).Get), path, prop)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockBus)(nil).GetAll), ctx, path, iface)
 }
