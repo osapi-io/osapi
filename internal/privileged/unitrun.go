@@ -34,17 +34,16 @@ import (
 	"time"
 )
 
-// UnitRun is the Runner of the broker on Linux. It runs the systemd-run
-// command line of UnitArgv with run, and connects the streams of the
-// transient unit to files in dir, the runtime directory of the broker:
-// the unit reads its standard input from one, and writes its standard
-// output and its standard error to two more. systemd opens each file
-// itself.
+// UnitRun is the Runner of the broker on Linux. It runs the transient unit
+// that UnitArgv describes with run, which is BusRun, and connects the
+// streams of the unit to files in dir, the runtime directory of the
+// broker: the unit reads its standard input from one, and writes its
+// standard output and its standard error to two more. systemd opens each
+// file itself.
 //
-// The broker does not pass its own streams with systemd-run --pipe.
-// systemd 257, as on openSUSE, closes the connection when a service passes
-// it a pipe, and SELinux on Fedora keeps systemd from using a descriptor
-// of the broker. systemd-run then fails with "Connection reset by peer".
+// The broker does not pass its own streams as descriptors. systemd 257, as
+// on openSUSE, closes the connection when a service passes it a pipe, and
+// SELinux on Fedora keeps systemd from using a descriptor of the broker.
 // The standard input is a file, not StandardInputData, because each user
 // of the host can read the properties of a unit, and the input can hold a
 // secret.
@@ -142,7 +141,8 @@ func UnitRun(
 		room := &budget{left: MaxOutput, over: over.Load()}
 		stdout, outErr := readLimited(out, room)
 		if errors.Is(outErr, fs.ErrNotExist) {
-			// The unit did not start: systemd-run says why.
+			// The process of the unit did not start: the exit and the
+			// standard error of BusRun say why.
 			return res, nil
 		}
 		stderr, errErr := readLimited(errOut, room)

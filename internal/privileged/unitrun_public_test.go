@@ -82,7 +82,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			want: privileged.Output{Stdout: "the input", Stderr: "e\n", Exit: 3},
 		},
 		{
-			name: "when the unit does not start, the output is what systemd-run says",
+			name: "when the unit does not start, the output is what the broker says",
 			argv: argv,
 			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{
@@ -168,12 +168,12 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			wantErr: "is a directory",
 		},
 		{
-			name: "when systemd-run cannot run, it fails",
+			name: "when systemd cannot start the unit, it fails",
 			argv: argv,
 			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
-				return privileged.Output{}, errors.New("no systemd-run")
+				return privileged.Output{}, errors.New("no systemd")
 			},
-			wantErr: "no systemd-run",
+			wantErr: "no systemd",
 		},
 		{
 			name:    "when the command line names no unit, it refuses it",

@@ -463,7 +463,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 			answers:  answers{out: privileged.Output{Stdout: "out", Stderr: "err", Exit: 3}},
 			want:     &privileged.Response{Stdout: "out", Stderr: "err", Exit: 3},
 			wantRuns: 1, wantArgvTail: []string{"--", "/usr/sbin/netplan", "get"},
-			wantArgvHas: []string{privileged.SystemdRun, "--property=CapabilityBoundingSet="},
+			wantArgvHas: []string{"--service-type=exec", "--property=CapabilityBoundingSet="},
 			wantStdin:   "data",
 			wantEntries: []privileged.Entry{{
 				Behavior: "privuses", What: "netplan get", Input: "stdin: 4 bytes",
@@ -552,12 +552,12 @@ func (s *ServerPublicTestSuite) TestServe() {
 			name: "when the step does not run", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privtest"},
 			body:    body(noteReq("privtest", note)),
-			answers: answers{err: errors.New("no systemd-run")},
-			wantErr: "no systemd-run", wantRuns: 1,
+			answers: answers{err: errors.New("no systemd")},
+			wantErr: "no systemd", wantRuns: 1,
 			wantEntries: []privileged.Entry{{
 				Behavior: "privtest", What: "privtest note",
 				Input:  `{"hash":"(secret, 3 bytes)","path":"/etc/note","text":"on"}`,
-				Result: "error: no systemd-run",
+				Result: "error: no systemd",
 			}},
 		},
 		{
@@ -669,7 +669,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 				s.Contains(argv, a)
 			}
 			if tc.wantUnit != "" {
-				s.Contains(argv[1], tc.wantUnit)
+				s.Contains(argv[0], tc.wantUnit)
 			}
 		})
 	}
@@ -772,14 +772,13 @@ func (s *ServerPublicTestSuite) TestUnitArgv() {
 		want  []string
 	}{
 		{
-			name:  "when the unit has a property, systemd-run runs the program in it",
+			name:  "when the unit has a property, the argv describes the unit with it",
 			unit:  "u.service",
 			props: []string{"NoNewPrivileges=yes"},
 			argv:  []string{"/bin/x", "a"},
 			want: []string{
-				privileged.SystemdRun, "--unit=u.service", "--wait", "--collect",
-				"--quiet", "--service-type=exec", "--property=NoNewPrivileges=yes", "--",
-				"/bin/x", "a",
+				"--unit=u.service", "--service-type=exec", "--property=NoNewPrivileges=yes",
+				"--", "/bin/x", "a",
 			},
 		},
 	}
@@ -862,95 +861,6 @@ func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
 			defer privileged.SetSELinux(tt.enforce, tt.get)()
 
 			s.Equal(tt.want, privileged.SELinuxRefuses("/etc/shadow"))
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestStopUnit() {
-	stop := []string{privileged.Systemctl, "stop", "--", "u.service"}
-	kill := []string{privileged.Systemctl, "kill", "--signal=SIGKILL", "--", "u.service"}
-	tests := []struct {
-		name string
-		// outs and errs are what each run of systemctl gives, in order.
-		outs       []privileged.Output
-		errs       []error
-		wantArgv   [][]string
-		wantRecord string
-		wantErr    string
-	}{
-		{
-			name:     "when systemctl stops the unit",
-			outs:     []privileged.Output{{}},
-			errs:     []error{nil},
-			wantArgv: [][]string{stop},
-		},
-		{
-			name: "when the unit is not loaded, it ended, and the broker does not kill it",
-			outs: []privileged.Output{{
-				Exit: 5, Stderr: "Failed to stop u.service: Unit u.service not loaded.\n",
-			}},
-			errs:     []error{nil},
-			wantArgv: [][]string{stop},
-		},
-		{
-			name:       "when the stop fails, the broker records it and kills the unit",
-			outs:       []privileged.Output{{Exit: 1, Stderr: "timed out\n"}, {}},
-			errs:       []error{nil, nil},
-			wantArgv:   [][]string{stop, kill},
-			wantRecord: "failed: systemctl stop -- u.service: exit 1: timed out; the broker kills it with SIGKILL",
-		},
-		{
-			name: "when the unit ended before the kill, the kill takes it as stopped",
-			outs: []privileged.Output{{Exit: 1, Stderr: "timed out\n"}, {
-				Exit: 1, Stderr: "Failed to kill unit u.service: Unit u.service not loaded.\n",
-			}},
-			errs:       []error{nil, nil},
-			wantArgv:   [][]string{stop, kill},
-			wantRecord: "failed: systemctl stop -- u.service: exit 1: timed out; the broker kills it with SIGKILL",
-		},
-		{
-			name:       "when systemctl does not run, the kill fails too",
-			outs:       []privileged.Output{{}, {}},
-			errs:       []error{errors.New("no systemctl"), errors.New("no systemctl")},
-			wantArgv:   [][]string{stop, kill},
-			wantRecord: "failed: no systemctl; the broker kills it with SIGKILL",
-			wantErr:    "no systemctl\nno systemctl",
-		},
-		{
-			name:       "when the kill exits with an error, the stop fails",
-			outs:       []privileged.Output{{Exit: 1}, {Exit: 1, Stderr: "denied"}},
-			errs:       []error{nil, nil},
-			wantArgv:   [][]string{stop, kill},
-			wantRecord: "failed: systemctl stop -- u.service: exit 1: ; the broker kills it with SIGKILL",
-			wantErr:    "systemctl kill --signal=SIGKILL -- u.service: exit 1: denied",
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			var argv [][]string
-			var records []privileged.Entry
-			err := privileged.StopUnit(func(_ context.Context, a []string, _ string) (
-				privileged.Output, error,
-			) {
-				i := len(argv)
-				argv = append(argv, a)
-
-				return tc.outs[i], tc.errs[i]
-			}, func(e privileged.Entry) { records = append(records, e) })("u.service")
-			s.Equal(tc.wantArgv, argv)
-			if tc.wantRecord == "" {
-				s.Empty(records)
-			} else {
-				s.Equal([]privileged.Entry{{
-					Behavior: "broker", What: "systemctl stop u.service", Result: tc.wantRecord,
-				}}, records)
-			}
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-
-				return
-			}
-			s.NoError(err)
 		})
 	}
 }

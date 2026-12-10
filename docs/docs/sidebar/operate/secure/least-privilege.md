@@ -166,9 +166,12 @@ declare.
 
 ### The sandbox of a call
 
-The broker starts each call and each step with `systemd-run`. The unit reads its
-input from a file and writes its output to files, in the runtime directory of
-the broker, `/run/osapi/privileged/<instance>`, with mode 0700. systemd opens
+The broker starts each call and each step in a transient unit. It asks systemd
+for the unit on the D-Bus API of systemd, on the private socket
+`/run/systemd/private`. When the agent cancels a call, the broker stops the
+unit. A cancel before systemd has the unit stops the unit too. The unit reads
+its input from a file and writes its output to files, in the runtime directory
+of the broker, `/run/osapi/privileged/<instance>`, with mode 0700. systemd opens
 each file itself. The broker does not pass its own streams: on Fedora and
 openSUSE, systemd refuses them. The unit gets only what the call or the step
 declares:

@@ -25,6 +25,7 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"golang.org/x/sys/unix"
 )
 
@@ -122,3 +123,79 @@ func SetSELinux(
 
 // BrokerSpans is brokerSpans, for the tests of its times.
 var BrokerSpans = brokerSpans
+
+func SetPollTicksFn(
+	fn func() (<-chan time.Time, func()),
+) {
+	pollTicks = fn
+}
+
+var defaultPollTicks = pollTicks
+
+func ResetPollTicksFn() {
+	pollTicks = defaultPollTicks
+}
+
+func SetSystemdSocket(
+	path string,
+) {
+	SystemdSocket = path
+}
+
+var defaultSystemdSocket = SystemdSocket
+
+func ResetSystemdSocket() {
+	SystemdSocket = defaultSystemdSocket
+}
+
+func ExecStart(
+	argv ...string,
+) []execCommand {
+	return []execCommand{{Path: argv[0], Argv: argv}}
+}
+
+func Families(
+	allow bool,
+	names ...string,
+) families {
+	if names == nil {
+		names = []string{}
+	}
+
+	return families{Allow: allow, Families: names}
+}
+
+func Tmpfs(
+	pairs ...string,
+) []tmpfsMount {
+	var out []tmpfsMount
+	for i := 0; i < len(pairs); i += 2 {
+		out = append(out, tmpfsMount{Path: pairs[i], Options: pairs[i+1]})
+	}
+
+	return out
+}
+
+func Bind(
+	src string,
+	dst string,
+	ignore bool,
+	flags uint64,
+) pathMount {
+	return pathMount{Source: src, Destination: dst, IgnoreMissing: ignore, Flags: flags}
+}
+
+func Binds(
+	m ...pathMount,
+) []pathMount {
+	return m
+}
+
+type BusProperty = busProperty
+
+func NewBusProperty(
+	name string,
+	value any,
+) busProperty {
+	return busProperty{Name: name, Value: dbus.MakeVariant(value)}
+}
