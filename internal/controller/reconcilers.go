@@ -22,6 +22,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -33,20 +34,25 @@ import (
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 )
 
-// provideHostnameFn gives the hostname reconciler its deps, and
-// newManagerFn makes the manager. Tests swap them.
+// provideFn gives each reconciler its deps, and newManagerFn makes the
+// manager. Tests swap them.
 var (
-	provideHostnameFn = provideHostname
-	newManagerFn      = reconciler.New
+	provideFn    = provide
+	newManagerFn = reconciler.New
 )
 
-// provideHostname gives the hostname reconciler deps.
-func provideHostname(
-	deps hostname.Deps,
+// provide gives each reconciler its deps.
+func provide(
+	host hostname.Deps,
+	revoke revocation.Deps,
 ) error {
-	return reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return deps })
+	return errors.Join(
+		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
+		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
+	)
 }
 
 // startReconcilers makes the reconcile bucket, gives each reconciler its
@@ -60,12 +66,19 @@ func startReconcilers(
 	namespace string,
 	cfg config.Config,
 	auditLog audit.Writer,
+	enrolled enrollment,
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
 		return nil, fmt.Errorf("create the reconcile KV bucket: %w", err)
 	}
-	if err := provideHostnameFn(hostname.Deps{Jobs: conn.Jobs}); err != nil {
+	// A controller with no account JWT has no revoker, and the revocation
+	// reconciler then sends nothing.
+	revoke := revocation.Deps{}
+	if enrolled.revoker != nil {
+		revoke.Revoker = enrolled.revoker
+	}
+	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()

@@ -173,8 +173,9 @@ func newController(
 	background(ctx, log, "pending confirm", conn.Jobs.ConfirmPending)
 	// The reconcilers, such as hostname: the record of a machine follows
 	// its hostname, which the machine's signed registration reports after a
-	// rename of the host.
-	reconcilers, err := startReconcilers(ctx, log, conn, namespace, cfg, auditLog)
+	// rename of the host. The revocation reconciler sends the revoked NATS
+	// users to the NATS server each minute.
+	reconcilers, err := startReconcilers(ctx, log, conn, namespace, cfg, auditLog, enrolled)
 	if err != nil {
 		return nil, err
 	}

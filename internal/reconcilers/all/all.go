@@ -25,4 +25,5 @@ package all
 import (
 	// Each import registers its reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/revocation"
 )

@@ -37,10 +37,33 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 )
 
 type EnrollmentPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *EnrollmentPublicTestSuite) TearDownSubTest() {
+	controller.ResetReconcilerFns()
+}
+
+func (s *EnrollmentPublicTestSuite) TearDownTest() {
+	controller.ResetReconcilerFns()
+}
+
+// revocationDeps records the deps that the controller gives the revocation
+// reconciler, and gives each reconciler its deps as the controller does.
+func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
+	var got revocation.Deps
+	controller.SetProvideFn(func(host hostname.Deps, revoke revocation.Deps) error {
+		got = revoke
+
+		return controller.ExportProvide(host, revoke)
+	})
+
+	return &got
 }
 
 // issuerFile is a file with the seed of key.
@@ -266,6 +289,7 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			cfg.Controller.Join.AgentTTL = "1h"
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+			revoke := s.revocationDeps()
 
 			c, err := controller.New(ctx, slog.Default(), cfg)
 			if tt.wantErr != "" {
@@ -278,6 +302,7 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			s.Require().NoError(err)
 			s.Require().NoError(c.Start())
 			c.Stop(context.Background())
+			s.NotNil(revoke.Revoker)
 		})
 	}
 }
@@ -296,11 +321,13 @@ func (s *EnrollmentPublicTestSuite) TestNoAccountJWT() {
 	cfg.Controller.Join.Revocation.AccountJWTFile = filepath.Join(s.T().TempDir(), "account.jwt")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	revoke := s.revocationDeps()
 
 	c, err := controller.New(ctx, slog.Default(), cfg)
 	s.Require().NoError(err)
 	s.Require().NoError(c.Start())
 	c.Stop(context.Background())
+	s.Nil(revoke.Revoker)
 }
 
 func (s *EnrollmentPublicTestSuite) TestRevocationConnect() {
