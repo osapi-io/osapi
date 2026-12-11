@@ -644,13 +644,8 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 		Durable:       "test-consumer",
 		DeliverPolicy: jetstream.DeliverNewPolicy,
 	}
-	existing := func(policy jetstream.DeliverPolicy) jetstream.Consumer {
-		c := jobmocks.NewMockConsumer(s.mockCtrl)
-		c.EXPECT().CachedInfo().Return(&jetstream.ConsumerInfo{
-			Config: jetstream.ConsumerConfig{DeliverPolicy: policy},
-		})
-
-		return c
+	existing := func(policy jetstream.DeliverPolicy) *jetstream.ConsumerInfo {
+		return &jetstream.ConsumerInfo{Config: jetstream.ConsumerConfig{DeliverPolicy: policy}}
 	}
 
 	tests := []struct {
@@ -690,10 +685,10 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
 						Return(refused),
 					store.EXPECT().
-						Consumer(gomock.Any(), "test-stream", "test-consumer").
+						ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
 						Return(existing(jetstream.DeliverAllPolicy), nil),
 					store.EXPECT().
-						DeleteConsumer(gomock.Any(), "test-stream", "test-consumer").
+						ConsumerDelete(gomock.Any(), "test-stream", "test-consumer").
 						Return(nil),
 					s.mockNATSClient.EXPECT().
 						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
@@ -713,10 +708,10 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
 						Return(refused),
 					store.EXPECT().
-						Consumer(gomock.Any(), "test-stream", "test-consumer").
+						ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
 						Return(existing(jetstream.DeliverAllPolicy), nil),
 					store.EXPECT().
-						DeleteConsumer(gomock.Any(), "test-stream", "test-consumer").
+						ConsumerDelete(gomock.Any(), "test-stream", "test-consumer").
 						Return(nil),
 					s.mockNATSClient.EXPECT().
 						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
@@ -735,10 +730,10 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 					ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
 					Return(refused)
 				store.EXPECT().
-					Consumer(gomock.Any(), "test-stream", "test-consumer").
+					ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
 					Return(existing(jetstream.DeliverAllPolicy), nil)
 				store.EXPECT().
-					DeleteConsumer(gomock.Any(), "test-stream", "test-consumer").
+					ConsumerDelete(gomock.Any(), "test-stream", "test-consumer").
 					Return(errors.New("delete failed"))
 			},
 			validateFunc: func(err error) {
@@ -754,7 +749,7 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 					ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
 					Return(errors.New("max consumers"))
 				store.EXPECT().
-					Consumer(gomock.Any(), "test-stream", "test-consumer").
+					ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
 					Return(existing(jetstream.DeliverNewPolicy), nil)
 			},
 			validateFunc: func(err error) {
@@ -769,7 +764,7 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 					ConsumerCreateOrUpdate(gomock.Any(), "test-stream", cfg).
 					Return(errors.New("max consumers"))
 				store.EXPECT().
-					Consumer(gomock.Any(), "test-stream", "test-consumer").
+					ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
 					Return(nil, jetstream.ErrConsumerNotFound)
 			},
 			validateFunc: func(err error) {

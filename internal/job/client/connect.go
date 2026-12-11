@@ -110,9 +110,6 @@ func Connect(
 		}
 	}
 
-	// Dial returned a connected client, and a connected client always has
-	// JetStream.
-	js, _ := nc.JetStream()
 	c.Jobs, err = newFn(log, nc, &Options{
 		Timeout:        timeout,
 		JobsBucket:     c.JobsBucket,
@@ -121,7 +118,7 @@ func Connect(
 		StateBucket:    c.StateBucket,
 		StreamName:     job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name),
 		TargetResolver: resolve,
-		Consumers:      js,
+		Consumers:      nc,
 		Purger:         nc,
 	})
 	if err != nil {

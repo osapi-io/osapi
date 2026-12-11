@@ -41,31 +41,31 @@ func (m *MockConsumerStore) EXPECT() *MockConsumerStoreMockRecorder {
 	return m.recorder
 }
 
-// Consumer mocks base method.
-func (m *MockConsumerStore) Consumer(ctx context.Context, stream, consumer string) (jetstream.Consumer, error) {
+// ConsumerDelete mocks base method.
+func (m *MockConsumerStore) ConsumerDelete(ctx context.Context, stream, name string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Consumer", ctx, stream, consumer)
-	ret0, _ := ret[0].(jetstream.Consumer)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Consumer indicates an expected call of Consumer.
-func (mr *MockConsumerStoreMockRecorder) Consumer(ctx, stream, consumer any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Consumer", reflect.TypeOf((*MockConsumerStore)(nil).Consumer), ctx, stream, consumer)
-}
-
-// DeleteConsumer mocks base method.
-func (m *MockConsumerStore) DeleteConsumer(ctx context.Context, stream, consumer string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteConsumer", ctx, stream, consumer)
+	ret := m.ctrl.Call(m, "ConsumerDelete", ctx, stream, name)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteConsumer indicates an expected call of DeleteConsumer.
-func (mr *MockConsumerStoreMockRecorder) DeleteConsumer(ctx, stream, consumer any) *gomock.Call {
+// ConsumerDelete indicates an expected call of ConsumerDelete.
+func (mr *MockConsumerStoreMockRecorder) ConsumerDelete(ctx, stream, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteConsumer", reflect.TypeOf((*MockConsumerStore)(nil).DeleteConsumer), ctx, stream, consumer)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConsumerDelete", reflect.TypeOf((*MockConsumerStore)(nil).ConsumerDelete), ctx, stream, name)
+}
+
+// ConsumerInfo mocks base method.
+func (m *MockConsumerStore) ConsumerInfo(ctx context.Context, stream, name string) (*jetstream.ConsumerInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConsumerInfo", ctx, stream, name)
+	ret0, _ := ret[0].(*jetstream.ConsumerInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ConsumerInfo indicates an expected call of ConsumerInfo.
+func (mr *MockConsumerStoreMockRecorder) ConsumerInfo(ctx, stream, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConsumerInfo", reflect.TypeOf((*MockConsumerStore)(nil).ConsumerInfo), ctx, stream, name)
 }

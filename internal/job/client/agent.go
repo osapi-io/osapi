@@ -211,16 +211,16 @@ func (c *Client) CreateOrUpdateConsumer(
 	}
 
 	name := consumerConfig.Durable
-	existing, lookupErr := c.consumers.Consumer(ctx, streamName, name)
+	existing, lookupErr := c.consumers.ConsumerInfo(ctx, streamName, name)
 	if lookupErr != nil {
 		return err
 	}
-	old := existing.CachedInfo().Config.DeliverPolicy
+	old := existing.Config.DeliverPolicy
 	if old == consumerConfig.DeliverPolicy {
 		return err
 	}
 
-	if err := c.consumers.DeleteConsumer(ctx, streamName, name); err != nil {
+	if err := c.consumers.ConsumerDelete(ctx, streamName, name); err != nil {
 		return fmt.Errorf("delete consumer %s to change its deliver policy: %w", name, err)
 	}
 

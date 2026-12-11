@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -295,6 +296,45 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				for _, subject := range purged {
 					s.True(strings.HasPrefix(subject, "$KV."+c.JobsBucket+"."))
 				}
+			},
+		},
+		{
+			name: "when a consumer's deliver policy changed nats-client reads and deletes it, with a span each",
+			setup: func() (config.NATS, config.NATSConnection) {
+				recorder = tracetest.NewSpanRecorder()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+
+				return s.startServer()
+			},
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
+				s.Require().NoError(c.NATS.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{
+					Name:     "S",
+					Subjects: []string{"s.>"},
+					Storage:  jetstream.MemoryStorage,
+				}))
+				cfg := jetstream.ConsumerConfig{
+					Durable:       "c1",
+					DeliverPolicy: jetstream.DeliverAllPolicy,
+				}
+				s.Require().NoError(c.NATS.ConsumerCreateOrUpdate(ctx, "S", cfg))
+				cfg.DeliverPolicy = jetstream.DeliverNewPolicy
+
+				s.Require().NoError(c.Jobs.CreateOrUpdateConsumer(ctx, "S", cfg))
+				request.End()
+
+				info, err := c.NATS.ConsumerInfo(context.Background(), "S", "c1")
+				s.Require().NoError(err)
+				s.Equal(jetstream.DeliverNewPolicy, info.Config.DeliverPolicy)
+				names := map[string]bool{}
+				for _, sp := range recorder.Ended() {
+					names[sp.Name()] = true
+				}
+				s.True(names["stream.consumer.info"])
+				s.True(names["stream.consumer.delete"])
 			},
 		},
 	}
