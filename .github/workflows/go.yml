@@ -4,33 +4,18 @@ name: Go
 on:
   push:
     branches: [ "main" ]
+  # Each pull request runs this workflow, so that go-ok, the check that
+  # branch protection requires, reports on each one. The changes job decides
+  # whether the Go jobs run.
   pull_request:
     branches: [ "main" ]
-    paths:
-      # Only run when something that can change the result changes. Docs-only
-      # pull requests do not need the Go matrix, and the lint, markdown and
-      # justfile workflows still run on them. No status check here is required
-      # by branch protection, so a skipped run does not block a merge.
-      - '**.go'
-      - '**/go.mod'
-      - '**/go.sum'
-      - '.golangci.yml'
-      - '.coverignore'
-      - 'justfile'
-      - '.mise.toml'
-      - 'ui/**'
-      - '**/gen/api.yaml'
-      - 'internal/controller/api/**/*.yaml'
-      - 'cfg.yaml'
-      - '.github/workflows/go.yml'
-      - '.github/actions/setup/**'
 
 permissions:
   contents: read
 
-# Each job starts at once: no job waits for a plan. The check jobs call the
-# recipes of go_slow_checks, and the quick job checks that this workflow names
-# each of them. The unit shards each run go-unit-plan and take their own
+# Each job waits only for the changes job, a few seconds: no job waits for a
+# plan. The check jobs call the recipes of go_slow_checks, and the quick job
+# checks that this workflow names each of them. The unit shards each run go-unit-plan and take their own
 # packages. .github/actions/setup has the setup of this repository.
 
 # A new push to a pull request cancels its run in progress, so a stale run
@@ -40,6 +25,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # changes says whether the pull request changes a file that can change the
+  # result of the Go jobs. When it does not, as in a pull request of docs
+  # only, the Go jobs are skipped. A push to main runs them all.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.diff.outputs.go }}
+    steps:
+      # On a pull request the checkout is the merge of the pull request into
+      # main. Its first parent is main, so the diff of the two is the change.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Find whether the change is to Go
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          go=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            go=false
+            while read -r f; do
+              case "$f" in
+                *.go | go.mod | */go.mod | go.sum | */go.sum | .golangci.yml | \
+                  .coverignore | justfile | .mise.toml | ui/* | gen/api.yaml | \
+                  */gen/api.yaml | internal/controller/api/*.yaml | cfg.yaml | \
+                  .github/workflows/go.yml | .github/actions/setup/*)
+                  go=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "go=$go" | tee -a "$GITHUB_OUTPUT"
+
   # On main, fill the shared Go cache once a week, or when go.sum changes:
   # compile each package, and each test with the race detector, as the
   # shards do, then save it. Pull requests only restore it.
@@ -79,6 +98,8 @@ jobs:
   # pins: through go tool, a cold runner compiled golangci-lint itself first,
   # which took most of the job.
   lint:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     name: go-vet
     steps:
@@ -98,6 +119,8 @@ jobs:
   # One generation, then a check that nothing changed. This replaces the
   # generation checks, which each regenerated the tree on a runner of its own.
   generated:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     name: generated
     steps:
@@ -119,6 +142,8 @@ jobs:
   # The checks of go_quick_checks, together, and a test that this workflow
   # runs each check of go_slow_checks.
   quick:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     name: quick checks
     steps:
@@ -142,6 +167,8 @@ jobs:
   # Each slow check but go-vet (the lint job) and the generation checks (the
   # generated job).
   check:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -167,6 +194,8 @@ jobs:
   # them again, the same each time, and runs its own; a shard with no
   # packages has nothing to do.
   unit:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -204,6 +233,8 @@ jobs:
   # The tests of the seal and of the agent keys in FIPS 140-3 only mode,
   # which refuses each algorithm that FIPS 140-3 does not approve.
   fips:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     name: fips140=only
     steps:
@@ -217,6 +248,8 @@ jobs:
   # The tests of the DSL checks, which type-check each package. They have no
   # statements to cover, so they run apart from the shards, from the start.
   dslcheck:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     name: dslcheck
     steps:
@@ -226,3 +259,31 @@ jobs:
           js: "false"
       - name: The tests of internal/dslcheck
         run: go test ./internal/dslcheck/
+
+  # go-ok is the check of this workflow that branch protection requires. It
+  # passes when each Go job passed, or when changes found no change to Go and
+  # each one was skipped. Branch protection counts a skipped job as passed,
+  # so it does not require the Go jobs one by one. The cache job runs only on
+  # a push to main, so go-ok does not wait for it.
+  go-ok:
+    if: always()
+    needs: [changes, lint, generated, quick, check, unit, fips, dslcheck]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Each Go job passed, or none had to run
+        env:
+          GO: ${{ needs.changes.outputs.go }}
+          CHANGES: ${{ needs.changes.result }}
+          JOBS: >-
+            ${{ needs.lint.result }} ${{ needs.generated.result }}
+            ${{ needs.quick.result }} ${{ needs.check.result }}
+            ${{ needs.unit.result }} ${{ needs.fips.result }}
+            ${{ needs.dslcheck.result }}
+        run: |
+          echo "changes=$CHANGES go=$GO jobs: $JOBS"
+          [ "$CHANGES" = success ] || exit 1
+          want=skipped
+          [ "$GO" = true ] && want=success
+          for r in $JOBS; do
+            [ "$r" = "$want" ] || { echo "a job is $r, not $want"; exit 1; }
+          done
