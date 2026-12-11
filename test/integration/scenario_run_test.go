@@ -37,6 +37,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -174,6 +175,14 @@ func (r *run) builtin(
 		return target, true
 	case "stamp":
 		return r.stamp, true
+	case "subject":
+		// The suite holds the token that it runs with, so it does not
+		// verify the signature.
+		var claims jwt.RegisteredClaims
+		_, _, err := jwt.NewParser().ParseUnverified(token, &claims)
+		r.s.Require().NoError(err)
+
+		return claims.Subject, true
 	case "dir":
 		dir := filepath.Join(r.base, "agent-"+arg)
 		r.s.Require().NoError(os.MkdirAll(dir, 0o700))

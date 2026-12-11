@@ -362,12 +362,13 @@ func (c check) eval(
 }
 
 // placeholder is a word in braces: a name that a step captured, or one of
-// target, stamp, dir:<name>, wrongfp:<name> and urlq:<name>, the value of
-// name as a URL query escapes it.
+// target, stamp, subject, dir:<name>, wrongfp:<name> and urlq:<name>, the
+// value of name as a URL query escapes it. subject is the subject of the
+// suite's token, which each step that is not on a fixture runs with.
 var placeholder = regexp.MustCompile(`\{([a-z][a-zA-Z0-9]*)(?::([a-zA-Z0-9-]+))?\}`)
 
 // builtins are the placeholders that the runner gives each scenario.
-var builtins = []string{"target", "stamp", "dir", "wrongfp", "urlq"}
+var builtins = []string{"target", "stamp", "subject", "dir", "wrongfp", "urlq"}
 
 // expand fills each placeholder of s from vars, and the others with fn.
 func expand(
