@@ -28,11 +28,11 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
-	"time"
 
 	"github.com/avfs/avfs"
-	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
 )
@@ -94,7 +94,7 @@ func RotateKey(
 	if ns := cfg.Agent.NATS.Namespace; ns != "" {
 		subject = ns + "." + subject
 	}
-	raw, err := natsRequest(ctx, addr, opts, subject, data)
+	raw, err := natsRequest(ctx, log, opts, subject, data)
 	if err != nil {
 		return "", fmt.Errorf(
 			"%s: %w; the new keys stay in %s, and a second rotation sends them again",
@@ -153,32 +153,18 @@ func loadAgentKeys(
 }
 
 // natsDialOptions is the URL and the options of a connection named name
-// to NATS from conn, as nats-client makes them.
+// to NATS from conn.
 func natsDialOptions(
 	name string,
 	conn config.NATSConnection,
-) (string, []nats.Option, error) {
-	tlsConfig, err := conn.TLS.Dial(conn.Host)
+) (string, *natsclient.Options, error) {
+	opts, err := bus.ConnectionOptions(conn, name)
 	if err != nil {
-		return "", nil, fmt.Errorf("nats tls: %w", err)
+		return "", nil, err
 	}
 	scheme := "nats"
-	opts := []nats.Option{nats.Name(name), nats.Timeout(10 * time.Second)}
-	if tlsConfig != nil {
+	if opts.TLS != nil {
 		scheme = "tls"
-		opts = append(opts, nats.Secure(tlsConfig))
-	}
-	switch conn.Auth.Type {
-	case "user_pass":
-		opts = append(opts, nats.UserInfo(conn.Auth.Username, conn.Auth.Password))
-	case "nkey":
-		opt, err := nats.NkeyOptionFromSeed(conn.Auth.NKeyFile)
-		if err != nil {
-			return "", nil, fmt.Errorf("nats nkey: %w", err)
-		}
-		opts = append(opts, opt)
-	case "creds":
-		opts = append(opts, nats.UserCredentials(conn.Auth.CredsFile))
 	}
 
 	return fmt.Sprintf(

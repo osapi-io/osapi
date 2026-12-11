@@ -40,11 +40,12 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
-	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -179,27 +180,33 @@ var newNATSUser = natsjwt.NewUser
 // getIdentity is the machine ID and hostname of the host. Tests swap it.
 var getIdentity = identity.GetIdentity
 
+// natsDialTimeout is the longest that natsRequest waits for the connection.
+const natsDialTimeout = 10 * time.Second
+
 // natsRequestTimeout is the longest that natsRequest waits for a reply.
 const natsRequestTimeout = 15 * time.Second
 
-// natsRequest connects to url with opts, sends data to subject as a
+// natsRequest connects to NATS with opts, sends data to subject as a
 // request, and returns the reply. It ends when ctx ends, so a Stop does not
-// wait for a reply, or after natsRequestTimeout. Tests swap it.
+// wait for a reply, or after natsRequestTimeout. The request is a span of
+// nats-client. Tests swap it.
 var natsRequest = func(
 	ctx context.Context,
-	url string,
-	opts []nats.Option,
+	log *slog.Logger,
+	opts *natsclient.Options,
 	subject string,
 	data []byte,
 ) ([]byte, error) {
-	nc, err := nats.Connect(url, opts...)
+	dialCtx, cancelDial := context.WithTimeout(ctx, natsDialTimeout)
+	defer cancelDial()
+	nc, err := bus.Dial(dialCtx, log, bus.Telemetry(opts, nil))
 	if err != nil {
 		return nil, err
 	}
-	defer nc.Close()
+	defer bus.Close(nc)
 	ctx, cancel := context.WithTimeout(ctx, natsRequestTimeout)
 	defer cancel()
-	msg, err := nc.RequestWithContext(ctx, subject, data)
+	msg, err := nc.Request(ctx, subject, data)
 	if err != nil {
 		return nil, err
 	}
@@ -302,17 +309,21 @@ func joinNow(
 	data, _ := json.Marshal(req)
 
 	var seen []*x509.Certificate
-	opts := []nats.Option{nats.Name("osapi-agent-join"), nats.Timeout(10 * time.Second)}
-	if j.user != "" {
-		opts = append(opts, nats.UserInfo(j.user, j.password))
-	}
-	if len(j.creds) > 0 {
-		opts = append(opts, nats.UserCredentialBytes(j.creds))
-	}
-	// A string with no user is for a server whose auth callout checks the
-	// token itself, or one with no auth, which ignores it.
-	if j.user == "" && len(j.creds) == 0 {
-		opts = append(opts, nats.Token(j.token))
+	opts := &natsclient.Options{Host: j.host, Port: j.port, Name: "osapi-agent-join"}
+	switch {
+	// Creds win over a user: token create never writes both.
+	case len(j.creds) > 0:
+		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: j.creds}
+	case j.user != "":
+		opts.Auth = natsclient.AuthOptions{
+			AuthType: natsclient.UserPassAuth,
+			Username: j.user,
+			Password: j.password,
+		}
+	default:
+		// A string with no user is for a server whose auth callout checks
+		// the token itself, or one with no auth, which ignores it.
+		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.TokenAuth, Token: j.token}
 	}
 	if j.scheme == "tls" {
 		c := tlspolicy.Client()
@@ -324,7 +335,7 @@ func joinNow(
 
 			return verifyPin(j.fingerprint, cs.PeerCertificates)
 		}
-		opts = append(opts, nats.Secure(c))
+		opts.TLS = c
 	}
 	subject := pki.JoinRequestSuffix
 	if j.namespace != "" {
@@ -336,7 +347,7 @@ func joinNow(
 		slog.String("server", addr),
 		slog.String("machine_id", id.MachineID),
 	)
-	raw, err := natsRequest(ctx, addr, opts, subject, data)
+	raw, err := natsRequest(ctx, log, opts, subject, data)
 	if err != nil {
 		return savedJoin{}, fmt.Errorf("%s: %w", addr, err)
 	}

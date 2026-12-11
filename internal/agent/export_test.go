@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/packagemgr"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/virtualization"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -968,7 +969,7 @@ func ExportJoinNATS(
 // sends its request, and returns a func that puts them back.
 func SetJoinNATSFns(
 	id func(avfs.VFS, string) (*identity.Identity, error),
-	req func(context.Context, string, []nats.Option, string, []byte) ([]byte, error),
+	req func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error),
 ) func() {
 	oldID, oldReq := getIdentity, natsRequest
 	if id != nil {
@@ -1196,7 +1197,7 @@ func SendFactsReset(
 // ExportNATSDialOptions calls natsDialOptions with the name of a rotation.
 func ExportNATSDialOptions(
 	conn config.NATSConnection,
-) (string, []nats.Option, error) {
+) (string, *natsclient.Options, error) {
 	return natsDialOptions("osapi-agent-rotate", conn)
 }
 

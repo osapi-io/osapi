@@ -30,10 +30,9 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/jwt/v2"
-	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/pki"
 )
@@ -116,18 +115,17 @@ func (a *Agent) renewIfDue(
 	if err != nil {
 		return fmt.Errorf("the NATS settings of the join: %w", err)
 	}
-	// The renewal connects with the creds that it read, not the file.
-	cfg.Agent.NATS.Auth = config.NATSAuth{Type: "none"}
 	addr, opts, err := natsDialOptions("osapi-agent-renew", cfg.Agent.NATS)
 	if err != nil {
 		return fmt.Errorf("the NATS connection of the renewal: %w", err)
 	}
-	opts = append(opts, nats.UserCredentialBytes(creds))
+	// The renewal connects with the creds that it read, not the file.
+	opts.Auth = natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: creds}
 	subject := pki.RenewRequestSuffix
 	if s.Namespace != "" {
 		subject = s.Namespace + "." + subject
 	}
-	raw, err := natsRequest(ctx, addr, opts, subject, data)
+	raw, err := natsRequest(ctx, a.logger, opts, subject, data)
 	if err != nil {
 		return fmt.Errorf("%s: %w", addr, err)
 	}

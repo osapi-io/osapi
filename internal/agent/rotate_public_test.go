@@ -25,8 +25,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -34,7 +32,7 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -182,12 +180,23 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 	}}
 	// taken is a controller that takes the rotation, after it checks it
-	// against old, the keys that it admitted.
-	taken := func(old *pki.Manager, wantURL, wantSubject string) func(
-		context.Context, string, []nats.Option, string, []byte,
+	// against old, the keys that it admitted, and checks that the agent
+	// connects to host, with TLS when tls is true, as auth.
+	taken := func(
+		old *pki.Manager,
+		host string,
+		tls bool,
+		auth natsclient.AuthOptions,
+		wantSubject string,
+	) func(
+		context.Context, *slog.Logger, *natsclient.Options, string, []byte,
 	) ([]byte, error) {
-		return func(_ context.Context, url string, _ []nats.Option, subject string, data []byte) ([]byte, error) {
-			s.Equal(wantURL, url)
+		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, subject string, data []byte) ([]byte, error) {
+			s.Equal(host, opts.Host)
+			s.Equal(4222, opts.Port)
+			s.Equal("osapi-agent-rotate", opts.Name)
+			s.Equal(tls, opts.TLS != nil)
+			s.Equal(auth, opts.Auth)
 			s.Equal(wantSubject, subject)
 			var req pki.RotateRequest
 			s.Require().NoError(json.Unmarshal(data, &req))
@@ -199,7 +208,12 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			})
 		}
 	}
-	refused := func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+	userPass := natsclient.AuthOptions{
+		AuthType: natsclient.UserPassAuth,
+		Username: "agent",
+		Password: "pw",
+	}
+	refused := func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 		return json.Marshal(pki.RotateReply{Error: "the machine is not admitted"})
 	}
 
@@ -211,7 +225,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		fs      func(avfs.VFS) avfs.VFS
 		cfg     func(config.Config) config.Config
 		id      func(avfs.VFS, string) (*identity.Identity, error)
-		request func(old *pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error)
+		request func(old *pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error)
 		wantErr string
 		// wantNext is whether the new keys stay in agent.next.* after, and
 		// wantRotated whether they are the agent's keys.
@@ -222,15 +236,18 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		{
 			name:   "an agent that joined over tls rotates, as it connects",
 			joined: true,
-			request: func(old *pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return taken(old, "tls://hub:4222", "osapi.join.rotate")
+			request: func(old *pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				return taken(old, "hub", true, natsclient.AuthOptions{
+					AuthType:  natsclient.CredsAuth,
+					CredsFile: "/pki/nats.creds",
+				}, "osapi.join.rotate")
 			},
 			wantRotated: true,
 		},
 		{
 			name: "an agent with the NATS user of its config rotates, with no namespace",
-			request: func(old *pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return taken(old, "nats://nats.example.com:4222", "join.rotate")
+			request: func(old *pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				return taken(old, "nats.example.com", false, userPass, "join.rotate")
 			},
 			wantRotated: true,
 		},
@@ -272,8 +289,8 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name: "the controller does not answer: the new keys stay for a second rotation",
-			request: func(*pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+			request: func(*pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				return func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 					return nil, nats.ErrTimeout
 				}
 			},
@@ -282,8 +299,8 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name: "a reply that is not JSON",
-			request: func(*pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+			request: func(*pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				return func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 					return []byte("{"), nil
 				}
 			},
@@ -292,7 +309,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name: "the controller refuses: the new keys are removed",
-			request: func(*pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+			request: func(*pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 				return refused
 			},
 			wantErr:   "the controller refused the rotation: the machine is not admitted",
@@ -301,7 +318,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		{
 			name: "the controller refuses, and the new keys cannot be removed",
 			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRemove, ".next.key") },
-			request: func(*pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+			request: func(*pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 				return refused
 			},
 			wantErr:   "the controller refused the rotation",
@@ -311,8 +328,8 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		{
 			name: "the controller takes the keys, and they cannot be moved in place",
 			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRename, ".next.ekey") },
-			request: func(old *pki.Manager) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-				return taken(old, "nats://nats.example.com:4222", "join.rotate")
+			request: func(old *pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				return taken(old, "nats.example.com", false, userPass, "join.rotate")
 			},
 			wantErr:  "run the rotation again to move them in place",
 			wantNext: true,
@@ -336,11 +353,11 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			if id == nil {
 				id = identityOf
 			}
-			var req func(context.Context, string, []nats.Option, string, []byte) ([]byte, error)
+			var req func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error)
 			if tt.request != nil {
 				req = tt.request(old)
 			} else {
-				req = func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+				req = func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 					s.Fail("no request is sent")
 
 					return nil, nil
@@ -371,24 +388,24 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 }
 
 func (s *RotatePublicTestSuite) TestNATSDialOptions() {
-	dir := s.T().TempDir()
-	user, _ := nkeys.CreateUser()
-	seed, _ := user.Seed()
-	seedFile := filepath.Join(dir, "agent.nk")
-	s.Require().NoError(os.WriteFile(seedFile, seed, 0o600))
-
 	tests := []struct {
-		name     string
-		conn     config.NATSConnection
-		wantURL  string
-		wantOpts int
-		wantErr  string
+		name         string
+		conn         config.NATSConnection
+		validateFunc func(url string, opts *natsclient.Options, err error)
 	}{
 		{
-			name:     "no auth",
-			conn:     config.NATSConnection{Host: "::1", Port: 4222},
-			wantURL:  "nats://[::1]:4222",
-			wantOpts: 2,
+			name: "no auth",
+			conn: config.NATSConnection{Host: "::1", Port: 4222},
+			validateFunc: func(url string, opts *natsclient.Options, err error) {
+				s.Require().NoError(err)
+				s.Equal("nats://[::1]:4222", url)
+				s.Equal(&natsclient.Options{
+					Host: "::1",
+					Port: 4222,
+					Name: "osapi-agent-rotate",
+					Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+				}, opts)
+			},
 		},
 		{
 			name: "a user and password, with TLS",
@@ -396,24 +413,35 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 				Host: "hub", Port: 4222, TLS: config.ClientTLS{Enabled: true},
 				Auth: config.NATSAuth{Type: "user_pass", Username: "agent", Password: "pw"},
 			},
-			wantURL:  "tls://hub:4222",
-			wantOpts: 4,
+			validateFunc: func(url string, opts *natsclient.Options, err error) {
+				s.Require().NoError(err)
+				s.Equal("tls://hub:4222", url)
+				s.NotNil(opts.TLS)
+				s.Equal(natsclient.AuthOptions{
+					AuthType: natsclient.UserPassAuth,
+					Username: "agent",
+					Password: "pw",
+				}, opts.Auth)
+			},
 		},
 		{
 			name: "an nkey",
 			conn: config.NATSConnection{
-				Host: "hub", Port: 4222, Auth: config.NATSAuth{Type: "nkey", NKeyFile: seedFile},
+				Host: "hub",
+				Port: 4222,
+				Auth: config.NATSAuth{Type: "nkey", NKeyFile: "/pki/agent.nk"},
 			},
-			wantURL:  "nats://hub:4222",
-			wantOpts: 3,
-		},
-		{
-			name: "an nkey that cannot be read",
-			conn: config.NATSConnection{
-				Host: "hub", Port: 4222,
-				Auth: config.NATSAuth{Type: "nkey", NKeyFile: filepath.Join(dir, "missing.nk")},
+			validateFunc: func(url string, opts *natsclient.Options, err error) {
+				s.Require().NoError(err)
+				s.Equal("nats://hub:4222", url)
+				s.Equal(
+					natsclient.AuthOptions{
+						AuthType: natsclient.NKeyAuth,
+						NKeyFile: "/pki/agent.nk",
+					},
+					opts.Auth,
+				)
 			},
-			wantErr: "nats nkey",
 		},
 		{
 			name: "a creds file",
@@ -422,21 +450,32 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 				Port: 4222,
 				Auth: config.NATSAuth{Type: "creds", CredsFile: "/pki/nats.creds"},
 			},
-			wantURL:  "nats://hub:4222",
-			wantOpts: 3,
+			validateFunc: func(url string, opts *natsclient.Options, err error) {
+				s.Require().NoError(err)
+				s.Equal("nats://hub:4222", url)
+				s.Equal(
+					natsclient.AuthOptions{
+						AuthType:  natsclient.CredsAuth,
+						CredsFile: "/pki/nats.creds",
+					},
+					opts.Auth,
+				)
+			},
+		},
+		{
+			name: "a TLS config that does not load",
+			conn: config.NATSConnection{
+				Host: "hub", Port: 4222,
+				TLS: config.ClientTLS{Enabled: true, CAFile: "/nonexistent/ca.pem"},
+			},
+			validateFunc: func(_ string, _ *natsclient.Options, err error) {
+				s.ErrorContains(err, "nats tls")
+			},
 		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			url, opts, err := agent.ExportNATSDialOptions(tt.conn)
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tt.wantURL, url)
-			s.Len(opts, tt.wantOpts)
+			tt.validateFunc(agent.ExportNATSDialOptions(tt.conn))
 		})
 	}
 }
