@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a behavior | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a behavior | OSAPI"><meta data-rh="true" name="description" content="A behavior is one thing that osapi manages on a host, for example kernel"><meta data-rh="true" property="og:description" content="A behavior is one thing that osapi manages on a host, for example kernel"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a behavior","item":"https://osapi-io.github.io/osapi/sidebar/development/behaviors"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -426,8 +426,9 @@ filesystem, a command runner and an in-memory file state store. The command
 runner records what ran and prints what <code>Prints</code> says. The provider of each
 platform also has its own test, <code>&lt;platform&gt;_public_test.go</code>, for what an example
 cannot show, for example the edge cases of a parser or a filesystem error.</p>
-<p>The harness also probes each string input field of each example, one at a time,
-with three hostile values:</p>
+<p>The harness also probes each string of the input of each example. A string is a
+string field, an element of a list of strings, or a key or a value of a map of
+strings. The harness gives each string, one at a time, three hostile values:</p>
 <ul>
 <li class="">a path that goes out of its directory (<code>../../../../osapi-probe</code>)</li>
 <li class="">a value that starts a new line</li>
@@ -437,8 +438,10 @@ with three hostile values:</p>
 or when the method fails, or when it changes nothing that it must not change. A
 probe fails when it writes a file outside the directories that the example
 writes, puts its line in a file with other content, gets to a command as an
-option without a <code>--</code> before it, or gets to a <code>sh -c</code> script. The harness does
-not probe an internal behavior, because its input comes from other behaviors.</p>
+option without a <code>--</code> before it, or gets to a <code>sh -c</code> script. An option in the
+command line of a program that the input names is not a failure. The caller
+writes that whole line, for example with <code>command exec</code>. The harness does not
+probe an internal behavior, because its input comes from other behaviors.</p>
 <p>A method also declares what it refuses, with <code>.Fails(doc, input, errorText)</code> and
 the same host options: an input that it rejects, or a host that it cannot
 change.</p>

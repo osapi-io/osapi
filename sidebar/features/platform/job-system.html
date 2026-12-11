@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Job system | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Job system | OSAPI"><meta data-rh="true" name="description" content="The job system is the base of osapi. Each operation that reads or changes state"><meta data-rh="true" property="og:description" content="The job system is the base of osapi. Each operation that reads or changes state"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Job system","item":"https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -71,8 +71,11 @@ the REST endpoints.</p>
 <p><code>nats.kv.max_bytes</code> limits the job bucket, 512 MiB by default. When a new job
 does not fit, the controller removes the oldest finished jobs, a third of the
 jobs in the bucket, and stores the new job. It never removes a job that is
-submitted or processing. When the bucket has no finished job, the API answers
-503 with the reason <code>job_store_full</code>.</p>
+submitted or processing. It also keeps a finished job that has a status event
+from within the job timeout of the controller. The status of a job counts only
+the hosts that answered. Thus a host of a broadcast that did not answer yet can
+still read the job. When the bucket has no finished job to remove, the API
+answers 503 with the reason <code>job_store_full</code>.</p>
 <p><code>osapi client health status</code> shows the limit of each bucket. Its <code>job_store</code>
 check is an error, and the status is <code>degraded</code>, at 80% of the limit. The
 metrics <code>osapi_job_store_bytes</code> and <code>osapi_job_store_max_bytes</code> give the size

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container | OSAPI"><meta data-rh="true" name="description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><meta data-rh="true" property="og:description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Container","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -568,7 +568,9 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A container</td><td>name=osapitest</td><td>id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=[0.0.0.0:8080-&gt;80/tcp], mounts=[/srv/data:/data:ro], networks=[bridge 172.17.0.2 via 172.17.0.1], env_names=[PATH APP_TOKEN]</td></tr></tbody></table>
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th><th>NOT LIVE</th></tr></thead><tbody><tr><td>A container</td><td>name=osapitest</td><td>id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=[0.0.0.0:8080-&gt;80/tcp], mounts=[/srv/data:/data:ro], networks=[bridge 172.17.0.2 via 172.17.0.1], env_names=[PATH APP_TOKEN]</td><td>the container is the one that the docker write examples make, and their reads back read it</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-create">Method create<a href="#method-create" class="hash-link" aria-label="Direct link to Method create" title="Direct link to Method create" translate="no">​</a></h2>
 
 

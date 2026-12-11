@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Sysctl | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/sysctl"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Sysctl | OSAPI"><meta data-rh="true" name="description" content="The behaviors that sysctl calls, and each call that its examples make."><meta data-rh="true" property="og:description" content="The behaviors that sysctl calls, and each call that its examples make."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/sysctl"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/sysctl" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/sysctl" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Chains","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/"},{"@type":"ListItem","position":3,"name":"Sysctl","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/config/sysctl"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -62,7 +62,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td></td><td>[{&quot;key&quot;:&quot;kernel.panic&quot;,&quot;value&quot;:&quot;0&quot;,&quot;managed&quot;:false},{&quot;key&quot;:&quot;net.ipv4.…</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf</td><td>metadata={&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;:&quot;1&quot;} mode=0644 path=/et…</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td></td><td>[{&quot;key&quot;:&quot;kernel.panic&quot;,&quot;value&quot;:&quot;0&quot;,&quot;managed&quot;:false},{&quot;key&quot;:&quot;net.ipv4.…</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf</td><td>deployed=true record={&quot;metadata&quot;:{&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="one-part-of-the-tree-list">One part of the tree (list)<a href="#one-part-of-the-tree-list" class="hash-link" aria-label="Direct link to One part of the tree (list)" title="Direct link to One part of the tree (list)" translate="no">​</a></h2>
 
 
@@ -84,7 +84,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td>prefix=net.ipv4</td><td>[{&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;:&quot;1&quot;,&quot;managed&quot;:true},{&quot;key&quot;:&quot;net…</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf</td><td>metadata={&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;:&quot;1&quot;} mode=0644 path=/et…</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td>prefix=net.ipv4</td><td>[{&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;:&quot;1&quot;,&quot;managed&quot;:true},{&quot;key&quot;:&quot;net…</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf</td><td>deployed=true record={&quot;metadata&quot;:{&quot;key&quot;:&quot;net.ipv4.ip_forward&quot;,&quot;value&quot;…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-managed-parameter-the-kernel-does-not-have-right-now-list">A managed parameter the kernel does not have right now (list)<a href="#a-managed-parameter-the-kernel-does-not-have-right-now-list" class="hash-link" aria-label="Direct link to A managed parameter the kernel does not have right now (list)" title="Direct link to A managed parameter the kernel does not have right now (list)" translate="no">​</a></h2>
 
 
@@ -106,7 +106,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td>prefix=net.bridge</td><td>[{&quot;key&quot;:&quot;net.bridge.bridge-nf-call-iptables&quot;,&quot;value&quot;:&quot;1&quot;,&quot;managed&quot;:tr…</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf</td><td>metadata={&quot;key&quot;:&quot;net.bridge.bridge-nf-call-iptables&quot;,&quot;value&quot;:&quot;1&quot;} mod…</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl list</td><td>prefix=net.bridge</td><td>[{&quot;key&quot;:&quot;net.bridge.bridge-nf-call-iptables&quot;,&quot;value&quot;:&quot;1&quot;,&quot;managed&quot;:tr…</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf</td><td>deployed=true record={&quot;metadata&quot;:{&quot;key&quot;:&quot;net.bridge.bridge-nf-call-ip…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-parameter-osapi-manages-get">A parameter osapi manages (get)<a href="#a-parameter-osapi-manages-get" class="hash-link" aria-label="Direct link to A parameter osapi manages (get)" title="Direct link to A parameter osapi manages (get)" translate="no">​</a></h2>
 
 
@@ -128,7 +128,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=vm.swappiness</td><td>key=vm.swappiness managed=true value=10</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-vm.swappiness.conf</td><td>metadata={&quot;key&quot;:&quot;vm.swappiness&quot;,&quot;value&quot;:&quot;10&quot;} mode=0644 path=/etc/sys…</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=vm.swappiness</td><td>key=vm.swappiness managed=true value=10</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-vm.swappiness.conf</td><td>deployed=true record={&quot;metadata&quot;:{&quot;key&quot;:&quot;vm.swappiness&quot;,&quot;value&quot;:&quot;10&quot;}…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-parameter-osapi-does-not-manage-get">A parameter osapi does not manage (get)<a href="#a-parameter-osapi-does-not-manage-get" class="hash-link" aria-label="Direct link to A parameter osapi does not manage (get)" title="Direct link to A parameter osapi does not manage (get)" translate="no">​</a></h2>
 
 
@@ -150,7 +150,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=vm.swappiness</td><td>key=vm.swappiness managed=false value=60</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-vm.swappiness.conf</td><td>error: /etc/sysctl.d/osapi-vm.swappiness.conf: not managed</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=vm.swappiness</td><td>key=vm.swappiness managed=false value=60</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-vm.swappiness.conf</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/sysctl.d/osapi-vm…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-value-of-several-fields-get">A value of several fields (get)<a href="#a-value-of-several-fields-get" class="hash-link" aria-label="Direct link to A value of several fields (get)" title="Direct link to A value of several fields (get)" translate="no">​</a></h2>
 
 
@@ -172,7 +172,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=net.ipv4.ping_group_range</td><td>key=net.ipv4.ping_group_range managed=false value=&quot;0 2147483647&quot;</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf</td><td>error: /etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf: not managed</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=net.ipv4.ping_group_range</td><td>key=net.ipv4.ping_group_range managed=false value=&quot;0 2147483647&quot;</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/sysctl.d/osapi-ne…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-managed-parameter-the-kernel-does-not-have-right-now-get">A managed parameter the kernel does not have right now (get)<a href="#a-managed-parameter-the-kernel-does-not-have-right-now-get" class="hash-link" aria-label="Direct link to A managed parameter the kernel does not have right now (get)" title="Direct link to A managed parameter the kernel does not have right now (get)" translate="no">​</a></h2>
 
 
@@ -194,7 +194,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=net.bridge.bridge-nf-call-iptables</td><td>key=net.bridge.bridge-nf-call-iptables managed=true value=1</td></tr><tr><td>└─ managedfile get</td><td>path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf</td><td>metadata={&quot;key&quot;:&quot;net.bridge.bridge-nf-call-iptables&quot;,&quot;value&quot;:&quot;1&quot;} mod…</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>sysctl get</td><td>key=net.bridge.bridge-nf-call-iptables</td><td>key=net.bridge.bridge-nf-call-iptables managed=true value=1</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.bridge.bridge-nf-call-iptables.conf</td><td>deployed=true record={&quot;metadata&quot;:{&quot;key&quot;:&quot;net.bridge.bridge-nf-call-ip…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="turn-on-ip-forwarding-create">Turn on IP forwarding (create)<a href="#turn-on-ip-forwarding-create" class="hash-link" aria-label="Direct link to Turn on IP forwarding (create)" title="Direct link to Turn on IP forwarding (create)" translate="no">​</a></h2>
 
 

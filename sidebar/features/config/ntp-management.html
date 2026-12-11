@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">NTP management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/ntp-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="NTP management | OSAPI"><meta data-rh="true" name="description" content="osapi manages the NTP servers that chrony uses on target hosts. The ntp"><meta data-rh="true" property="og:description" content="osapi manages the NTP servers that chrony uses on target hosts. The ntp"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/ntp-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/ntp-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/ntp-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"NTP management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/ntp-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -53,10 +53,13 @@ agent runs <code>chronyc reload sources</code>. Thus chrony reads the file witho
 restart.</p>
 <p>On SUSE, Fedora and the RHEL family, osapi writes the file to <code>/etc/chrony.d</code>.
 chrony reads that directory through a <code>confdir</code> line, and only when it starts.
-Thus the agent restarts chronyd after the file changes. The stock config of
-openSUSE, <code>/usr/etc/chrony.conf</code>, has the <code>confdir</code> line. The stock config of
-Fedora and RHEL, <code>/etc/chrony.conf</code>, does not have it. On these hosts, the first
-<code>create</code> or <code>update</code> adds these two lines to the end of <code>/etc/chrony.conf</code>:</p>
+Thus the agent restarts chronyd after the file changes. Before the restart, it
+runs <code>systemctl reset-failed chronyd</code>. This clears the start limit of chronyd,
+which is 5 starts in 10 seconds by default. Thus a few changes in a row do not
+stop chronyd. The stock config of openSUSE, <code>/usr/etc/chrony.conf</code>, has the
+<code>confdir</code> line. The stock config of Fedora and RHEL, <code>/etc/chrony.conf</code>, does
+not have it. On these hosts, the first <code>create</code> or <code>update</code> adds these two lines
+to the end of <code>/etc/chrony.conf</code>:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain"># osapi: read the servers of osapi in /etc/chrony.d.</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">confdir /etc/chrony.d</span><br></div></code></pre></div></div>
 <p>The root broker writes a new config and renames it over the old config. Thus
 chrony never reads half a file. The new config keeps the mode, the owner, the

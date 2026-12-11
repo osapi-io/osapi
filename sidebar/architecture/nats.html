@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">NATS subjects and roles | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="NATS subjects and roles | OSAPI"><meta data-rh="true" name="description" content="osapi uses NATS for each message between its processes, and keeps its state in"><meta data-rh="true" property="og:description" content="osapi uses NATS for each message between its processes, and keeps its state in"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"NATS subjects and roles","item":"https://osapi-io.github.io/osapi/sidebar/architecture/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -91,8 +91,9 @@ records each revocation in the enrollment bucket. Its <code>revocation</code>
 while a revocation is left. It runs in each controller, not only in the leader,
 because only a controller with the account JWT file can send the account. A
 revocation older than <code>controller.join.agent_ttl</code> is removed, because each JWT
-that it refuses has expired. A machine that joins again gets a new NATS user, so
-the old revocation does not stop it.</p>
+that it refuses has expired. The audit log has a <code>nats.revocation.remove</code> entry
+for each removal. A machine that joins again gets a new NATS user, so the old
+revocation does not stop it.</p>
 <p>A setup with no <code>controller.join.revocation.account_jwt_file</code> file cuts a
 revoked host only when its JWT expires. The controller renews a JWT only for a
 host that is admitted. Thus <code>controller.join.agent_ttl</code> is then the longest time

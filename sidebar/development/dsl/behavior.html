@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.95f98cd6.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -122,18 +122,19 @@ the fake host fails a test whose command line no declared call matches. The
 rule: name one program and its exact arguments, and internal/rootpath gives its
 absolute path on each platform. Give each argument a shape: a call without one
 is refused, with no exception. Write a call with no argument as NoArgs. Write a
-variable part as Class, a bracket class with a length, or as OneOf: the class
-never holds a space or a control character, and is never negated. A variable
-argument never starts with -: its first segment is a literal that does not start
-with -, or a class that does not hold -. Never declare a shell, an interpreter,
-an editor or a pager, a container runtime, a package manager, a file tool such
-as chown, cp or tee, a user or group tool, or a program that starts another,
-such as env or find: such work is a privileged step, or the call is marked
-RootEquivalent(). Work whose arguments no shape holds is a privileged step that
-builds the argument vector from its typed input. Each path that the root program
-reads as input is in Reads, and the agent does not write it. A read never runs a
-program as root; only a write, an action or a privileged step does. Each shape
-is safe when the agent&#x27;s own checks are skipped.</p>
+variable part as Class, a bracket class with a length, or as OneOf. The class
+never holds a space, a control character or $, and is never negated. systemd
+expands $ in the command line of a unit. A variable argument never starts with
+-: its first segment is a literal that does not start with -, or a class that
+does not hold -. Never declare a shell, an interpreter, an editor or a pager, a
+container runtime, a package manager, a file tool such as chown, cp or tee, a
+user or group tool, or a program that starts another, such as env or find: such
+work is a privileged step, or the call is marked RootEquivalent(). Work whose
+arguments no shape holds is a privileged step that builds the argument vector
+from its typed input. Each path that the root program reads as input is in
+Reads, and the agent does not write it. A read never runs a program as root;
+only a write, an action or a privileged step does. Each shape is safe when the
+agent&#x27;s own checks are skipped.</p>
 <p>Use: For each program that needs root, once for each shape of its arguments,
 such as Root(&quot;netplan&quot;, &quot;apply&quot;).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lits-oneofvalues-classset-n-m-and-argsegments"><code>Lit(s), OneOf(values...), Class(set, n, m) and Arg(segments...)</code><a href="#lits-oneofvalues-classset-n-m-and-argsegments" class="hash-link" aria-label="Direct link to lits-oneofvalues-classset-n-m-and-argsegments" title="Direct link to lits-oneofvalues-classset-n-m-and-argsegments" translate="no">​</a></h3>
@@ -200,9 +201,11 @@ write of it is a kv span.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="relaxessettings"><code>Relaxes(settings...)</code><a href="#relaxessettings" class="hash-link" aria-label="Direct link to relaxessettings" title="Direct link to relaxessettings" translate="no">​</a></h3>
 <p>Turns off settings of the sandbox of the transient unit of each call and step of
 the behavior: ProtectKernelTunables, ProtectHome, ProtectKernelModules,
-ProtectClock, PrivateDevices, ProtectSystem or NoNewPrivileges. validate refuses
-ProtectSystem and NoNewPrivileges on a behavior with no RootEquivalent call or
-step.</p>
+ProtectClock, PrivateDevices, ProtectSystem or NoNewPrivileges. Until
+ProtectClock is off, a unit has no CAP_SYS_TIME and no CAP_WAKE_ALARM, also when
+it needs them. A system call that sets a clock fails with EPERM. validate
+refuses ProtectSystem and NoNewPrivileges on a behavior with no RootEquivalent
+call or step.</p>
 <p>Use: When a step or a declared call cannot do its work in the sandbox of its
 unit, such as sysctl, which writes /proc/sys, or a package manager, which writes
 each file. The privileges page names the cost of each.</p>
