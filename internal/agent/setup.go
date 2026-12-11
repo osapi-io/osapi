@@ -303,12 +303,27 @@ func buildRegistry(
 
 	// Behaviors run beside the categories above.
 	// Each builds its own provider for this platform from what it declares.
-	// A behavior's provider reads the agent's facts and its hostname now as
-	// h.Facts and h.Hostname, so a rename reaches the next job.
+	h := newBehaviorHost(e, cfg, facts)
+	behaviorProviders := BuildBehaviorProviders(h, e.log)
+	r.Register(job.CategoryBehavior, NewBehaviorProcessor(behaviorProviders, e.log))
+
+	return r
+}
+
+// newBehaviorHost is the host that the provider of each behavior gets. A
+// provider reads the agent's facts, its hostname now and its machine ID as
+// h.Facts, h.Hostname and h.MachineID, so a rename reaches the next job, and
+// the machine ID that Start reads reaches each job.
+func newBehaviorHost(
+	e hostEnv,
+	cfg config.Config,
+	facts *agentFacts,
+) host.Host {
 	h := host.Host{
 		Platform:  behavior.PlatformName(e.platform),
 		Container: e.container,
 		Hostname:  facts.hostname,
+		MachineID: facts.machineID,
 		Logger:    e.log,
 		FS:        e.fs,
 		Exec:      e.exec,
@@ -325,8 +340,6 @@ func buildRegistry(
 	// The root broker runs each declared call and each privileged step.
 	broker := privileged.NewClient(h.Platform)
 	h.Root, h.Escalator = broker, broker
-	behaviorProviders := BuildBehaviorProviders(h, e.log)
-	r.Register(job.CategoryBehavior, NewBehaviorProcessor(behaviorProviders, e.log))
 
-	return r
+	return h
 }

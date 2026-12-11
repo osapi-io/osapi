@@ -275,11 +275,11 @@ func newLinux(h host.Host) (Provider, error) {
 ```
 
 The agent gives `host.Host` to the builder when the agent starts. It has the
-platform, the filesystem, the command runner, the file state store, the hostname
-and the settings of the behavior. The agent writes to the log the behaviors that
-it built a provider for. On a platform that the behavior does not declare, or
-when the builder returns `provider.ErrUnsupported`, its methods report
-`skipped`.
+platform, the filesystem, the command runner, the file state store, the
+hostname, the machine ID and the settings of the behavior. The agent writes to
+the log the behaviors that it built a provider for. On a platform that the
+behavior does not declare, or when the builder returns
+`provider.ErrUnsupported`, its methods report `skipped`.
 
 ## What every behavior gets
 

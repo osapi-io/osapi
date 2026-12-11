@@ -28,6 +28,8 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/godbus/dbus/v5"
 	"golang.org/x/sys/unix"
+
+	"github.com/osapi-io/osapi/internal/agent/identity"
 )
 
 // SetJournal sets the socket of the journal, the opener of the system log
@@ -42,6 +44,19 @@ func SetJournal(
 	journalSocket, newSyslog, stderr = socket, open, w
 
 	return func() { journalSocket, newSyslog, stderr = oldSocket, oldOpen, oldW }
+}
+
+// SetGetIdentityFn sets the read of the identity of this host that
+// LocalHost does.
+func SetGetIdentityFn(
+	fn func(avfs.VFS, string) (*identity.Identity, error),
+) {
+	getIdentity = fn
+}
+
+// ResetGetIdentityFn puts back the read of the identity of this host.
+func ResetGetIdentityFn() {
+	getIdentity = identity.GetIdentity
 }
 
 // DefaultSyslog is the opener of the system log that Record uses by

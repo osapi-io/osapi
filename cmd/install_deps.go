@@ -66,7 +66,10 @@ func installDeps() installcmd.Deps {
 // privileged step in this process, which runs as root. The state of each
 // file that it writes goes in the local state, as no NATS runs yet.
 func installProvider() (install.Provider, error) {
-	h := privileged.LocalHost(logger)
+	h, err := privileged.LocalHost(logger)
+	if err != nil {
+		return nil, err
+	}
 	p, err := host.NewBuilder(h).Build(install.Behavior)
 	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
 		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",

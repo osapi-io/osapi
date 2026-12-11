@@ -115,8 +115,9 @@ func ExportFileDeps(
 	nc fileBuckets,
 	objBucket string,
 	stateBucket string,
+	agents fileEndpoint.Agents,
 ) fileEndpoint.Deps {
-	return fileDeps(nc, objBucket, stateBucket)
+	return fileDeps(nc, objBucket, stateBucket, agents)
 }
 
 // ExportSecretDeps calls secretDeps with the vaults.

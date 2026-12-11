@@ -83,13 +83,13 @@ func NewLinuxProvider(
 	stateKV provider.FileState,
 	stateBucket string,
 	execManager host.Exec,
-	hostname func() string,
+	machineID func() string,
 ) *Linux {
 	return &Linux{
 		logger:      logger.With(slog.String("subsystem", "provider.sysctl")),
 		fs:          fs,
 		execManager: execManager,
-		files:       managedfile.NewDebian(fs, stateKV, stateBucket, execManager, hostname),
+		files:       managedfile.NewDebian(fs, stateKV, stateBucket, execManager, machineID),
 		dir:         DefaultDir,
 	}
 }

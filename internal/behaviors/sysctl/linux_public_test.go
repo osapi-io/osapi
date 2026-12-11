@@ -47,8 +47,8 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// testHostname is the name of the host.
-func testHostname() string { return "test-host" }
+// testMachineID is the machine ID of the host.
+func testMachineID() string { return "8d2f4a6c1e3b5d7f9a0c2e4f6b8d0a1c" }
 
 // managedStateJSON returns a JSON-encoded FileState with sysctl metadata.
 func managedStateJSON(
@@ -103,7 +103,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 		suite.memFs,
 		suite.mockStateKV, "file-state",
 		suite.mockExec,
-		testHostname,
+		testMachineID,
 	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 
@@ -142,7 +142,7 @@ func (suite *LinuxPublicTestSuite) TestWithFiles() {
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
 			otherKV := providermocks.NewMockFileState(suite.ctrl)
-			files := managedfile.NewDebian(suite.memFs, otherKV, "file-state", nil, testHostname)
+			files := managedfile.NewDebian(suite.memFs, otherKV, "file-state", nil, testMachineID)
 			p := suite.provider.WithFiles(files)
 			otherKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 				Return(nil, jetstream.ErrKeyNotFound)
@@ -1031,7 +1031,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					vfs,
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
-					testHostname,
+					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
@@ -1077,7 +1077,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					vfs,
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
-					testHostname,
+					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
@@ -1554,7 +1554,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 					vfs,
 					suite.mockStateKV, "file-state",
 					suite.mockExec,
-					testHostname,
+					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
@@ -1679,7 +1679,7 @@ func (suite *LinuxPublicTestSuite) failing(
 		vfs,
 		suite.mockStateKV, "file-state",
 		suite.mockExec,
-		testHostname,
+		testMachineID,
 	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 

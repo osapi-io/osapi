@@ -25,6 +25,8 @@ import (
 	"io"
 
 	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // Deps is what the file group's handlers use.
@@ -35,6 +37,9 @@ type Deps struct {
 	// States is the KV bucket of the deploy state. Nil when it is not set;
 	// stale then answers 503.
 	States States
+	// Agents lists the agents of the registry, which name the host of each
+	// stale deploy by its machine ID.
+	Agents Agents
 }
 
 // Objects is the Object Store bucket of the files.
@@ -50,4 +55,10 @@ type Objects interface {
 type States interface {
 	Keys(ctx context.Context) ([]string, error)
 	Get(ctx context.Context, key string) (jetstream.KeyValueEntry, error)
+}
+
+// Agents lists the agents of the registry, each with its machine ID and its
+// hostname now.
+type Agents interface {
+	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 }

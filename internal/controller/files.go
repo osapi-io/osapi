@@ -102,13 +102,15 @@ func openFileBuckets(
 }
 
 // fileDeps is what the file group uses: the Object Store and the file-state
-// bucket, each bound to its name, and nil when it is not open.
+// bucket, each bound to its name, and nil when it is not open, and the
+// agents of the registry, which name the host of each record.
 func fileDeps(
 	nc fileBuckets,
 	objBucket string,
 	stateBucket string,
+	agents fileEndpoint.Agents,
 ) fileEndpoint.Deps {
-	var d fileEndpoint.Deps
+	d := fileEndpoint.Deps{Agents: agents}
 	if objBucket != "" {
 		d.Objects = objects{nc: nc, bucket: objBucket}
 	}

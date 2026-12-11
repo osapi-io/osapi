@@ -30,6 +30,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -44,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -85,12 +87,14 @@ type MethodsPublicTestSuite struct {
 	ctrl    *gomock.Controller
 	objects *mocks.MockObjects
 	states  *mocks.MockStates
+	agents  *mocks.MockAgents
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.objects = mocks.NewMockObjects(s.ctrl)
 	s.states = mocks.NewMockStates(s.ctrl)
+	s.agents = mocks.NewMockAgents(s.ctrl)
 }
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
@@ -98,7 +102,7 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *MethodsPublicTestSuite) deps() file.Deps {
-	return file.Deps{Objects: s.objects, States: s.states}
+	return file.Deps{Objects: s.objects, States: s.states, Agents: s.agents}
 }
 
 // answered is the status an Answer error names, or 0.
@@ -491,7 +495,13 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 }
 
 func (s *MethodsPublicTestSuite) TestStale() {
-	key := func(host string) string { return host + "." + hexOf([]byte(host)) }
+	// id is the machine ID of host n, which keys its records.
+	id := func(n string) string { return strings.Repeat(n, 32) }
+	key := func(machineID string) string { return machineID + "." + hexOf([]byte(machineID)) }
+	// registry expects the agents of the registry to be listed once.
+	registry := func(agents ...job.AgentInfo) {
+		s.agents.EXPECT().ListAgents(gomock.Any()).Return(agents, nil)
+	}
 	// state is a record of a deploy of object, from an object whose checksum
 	// was objectSHA. The file's checksum is never the object's, as for a
 	// template.
@@ -516,15 +526,15 @@ func (s *MethodsPublicTestSuite) TestStale() {
 			name: "when deploys changed, went, or match, only the changed and the gone are stale",
 			setup: func() {
 				s.states.EXPECT().Keys(gomock.Any()).Return([]string{
-					key("web-01"), key("web-02"), key("web-03"), key("web-04"), "bad", "short",
+					key(id("1")), key(id("2")), key(id("3")), key(id("4")), "bad", "short",
 				}, nil)
-				s.states.EXPECT().Get(gomock.Any(), key("web-01")).
+				s.states.EXPECT().Get(gomock.Any(), key(id("1"))).
 					Return(entry{value: state("svc", "/etc/systemd/system/a.service", "old", false)}, nil)
-				s.states.EXPECT().Get(gomock.Any(), key("web-02")).
+				s.states.EXPECT().Get(gomock.Any(), key(id("2"))).
 					Return(entry{value: state("ca", "/usr/local/share/ca-certificates/a.crt", "x", false)}, nil)
-				s.states.EXPECT().Get(gomock.Any(), key("web-03")).
+				s.states.EXPECT().Get(gomock.Any(), key(id("3"))).
 					Return(entry{value: state("cron", "/etc/cron.d/a", hexOf(content), false)}, nil)
-				s.states.EXPECT().Get(gomock.Any(), key("web-04")).
+				s.states.EXPECT().Get(gomock.Any(), key(id("4"))).
 					Return(entry{value: state("f", "/etc/a", "y", true)}, nil)
 				s.states.EXPECT().Get(gomock.Any(), "bad").Return(entry{value: []byte("{")}, nil)
 				s.states.EXPECT().Get(gomock.Any(), "short").Return(nil, errBoom)
@@ -537,6 +547,10 @@ func (s *MethodsPublicTestSuite) TestStale() {
 				s.objects.EXPECT().
 					Info(gomock.Any(), "cron").
 					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry(
+					job.AgentInfo{MachineID: id("1"), Hostname: "web-01"},
+					job.AgentInfo{MachineID: id("2"), Hostname: "web-02"},
+				)
 			},
 			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
 				s.Require().NoError(err)
@@ -547,6 +561,7 @@ func (s *MethodsPublicTestSuite) TestStale() {
 					CurrentSha: hexOf(content), DeployedAt: "2026-11-17T00:00:00Z",
 				}, got.Items[0])
 				s.Equal("certificate", got.Items[1].Provider)
+				s.Equal("web-02", got.Items[1].Hostname)
 				s.Empty(got.Items[1].CurrentSha)
 			},
 		},
@@ -574,6 +589,7 @@ func (s *MethodsPublicTestSuite) TestStale() {
 				s.objects.EXPECT().
 					Info(gomock.Any(), "t").
 					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry()
 			},
 			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
 				s.Require().NoError(err)
@@ -592,6 +608,7 @@ func (s *MethodsPublicTestSuite) TestStale() {
 				s.objects.EXPECT().
 					Info(gomock.Any(), "t").
 					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry()
 			},
 			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
 				s.Require().NoError(err)
@@ -624,6 +641,55 @@ func (s *MethodsPublicTestSuite) TestStale() {
 			},
 		},
 		{
+			name: "when the host of a deploy is renamed, the deploy names it as the registry does now",
+			setup: func() {
+				s.states.EXPECT().Keys(gomock.Any()).Return([]string{key(id("1"))}, nil)
+				s.states.EXPECT().Get(gomock.Any(), key(id("1"))).
+					Return(entry{value: state("f", "/etc/app.conf", "old", false)}, nil)
+				s.objects.EXPECT().
+					Info(gomock.Any(), "f").
+					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry(job.AgentInfo{MachineID: id("1"), Hostname: "web-03"})
+			},
+			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal("web-03", got.Items[0].Hostname)
+			},
+		},
+		{
+			name: "when no agent in the registry has the machine, the deploy names its machine ID",
+			setup: func() {
+				s.states.EXPECT().Keys(gomock.Any()).Return([]string{key(id("1"))}, nil)
+				s.states.EXPECT().Get(gomock.Any(), key(id("1"))).
+					Return(entry{value: state("f", "/etc/app.conf", "old", false)}, nil)
+				s.objects.EXPECT().
+					Info(gomock.Any(), "f").
+					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry(job.AgentInfo{MachineID: id("2"), Hostname: "web-02"})
+			},
+			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal(id("1"), got.Items[0].Hostname)
+			},
+		},
+		{
+			name: "when the registry cannot be read, it is a 500",
+			setup: func() {
+				s.states.EXPECT().Keys(gomock.Any()).Return([]string{key(id("1"))}, nil)
+				s.states.EXPECT().Get(gomock.Any(), key(id("1"))).
+					Return(entry{value: state("f", "/etc/app.conf", "old", false)}, nil)
+				s.objects.EXPECT().
+					Info(gomock.Any(), "f").
+					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ file.StaleDeploymentsResponse, err error) {
+				s.EqualError(err, "failed to list agents")
+			},
+		},
+		{
 			name:     "when there is no state KV, it is ErrNoState",
 			noStates: true,
 			setup:    func() {},
@@ -652,6 +718,7 @@ func (s *MethodsPublicTestSuite) TestStale() {
 				s.objects.EXPECT().
 					Info(gomock.Any(), "c").
 					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
+				registry()
 			},
 			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
 				s.Require().NoError(err)

@@ -288,8 +288,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Platform behavior.PlatformName, h.Container bool, h.Hostname func() string, h.Name() string",
-			Does: "The platform of the agent as gohai names it, such as debian or fedora; whether the agent runs in a container; and its hostname now. h.Name() reads the hostname from h.Hostname. A rename changes the hostname and does not restart the agent, thus a provider reads h.Name() in each job, not in its builder. The tests build the provider once for each platform that the behavior declares, with behaviortest.Hostname.",
+			Name: "h.Platform behavior.PlatformName, h.Container bool, h.Hostname func() string, h.Name() string, h.MachineID func() string, h.ID() string",
+			Does: "The platform of the agent as gohai names it, such as debian or fedora; whether the agent runs in a container; its hostname now; and its machine ID. h.Name() reads the hostname from h.Hostname, and h.ID() reads the machine ID from h.MachineID. A rename changes the hostname and does not restart the agent, thus a provider reads h.Name() in each job, not in its builder. A rename does not change the machine ID, thus a record that must stay with the host, such as the record of a managed file, is keyed by h.ID(). The agent reads its machine ID after it builds the providers, thus a provider reads h.ID() in each job too. The tests build the provider once for each platform that the behavior declares, with behaviortest.Hostname.",
 			When: "To choose what a builder returns. A builder that cannot manage the host, such as a writer in a container, returns the reader, or ErrUnsupported so the methods report skipped.",
 		},
 		{

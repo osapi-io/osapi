@@ -206,7 +206,9 @@ func Delete(
 // state KV's SHA-256 of the object that an agent deployed against the
 // object's now. A record that names no object, such as a sysctl file, is
 // never stale, and a record without the object's SHA-256 is stale until the
-// next deploy writes it.
+// next deploy writes it. A record is keyed by the machine ID of its host,
+// which a rename does not change, and the registry gives the hostname of
+// each machine now.
 func Stale(
 	ctx context.Context,
 	d Deps,
@@ -255,13 +257,16 @@ func Stale(
 		}
 		stale = append(stale, StaleDeployment{
 			ObjectName:  state.ObjectName,
-			Hostname:    hostnameOf(key),
+			Hostname:    machineOf(key),
 			Provider:    providerOf(state.Path),
 			Path:        state.Path,
 			DeployedSha: state.ObjectSHA256,
 			CurrentSha:  current,
 			DeployedAt:  state.DeployedAt,
 		})
+	}
+	if err := nameHosts(ctx, d.Agents, stale); err != nil {
+		return StaleDeploymentsResponse{}, err
 	}
 
 	return StaleDeploymentsResponse{Items: stale, TotalItems: len(stale)}, nil
@@ -354,9 +359,37 @@ func contentType(
 	return types.ContentType(info.Headers.Get(contentTypeHeader))
 }
 
-// hostnameOf is the hostname of a state key, <hostname>.<sha256 of path>:
+// nameHosts gives each stale deploy, whose Hostname is the machine ID of
+// its host, the hostname of that machine in the registry now. A machine
+// with no agent in the registry keeps its machine ID.
+func nameHosts(
+	ctx context.Context,
+	agents Agents,
+	stale []StaleDeployment,
+) error {
+	if len(stale) == 0 {
+		return nil
+	}
+	list, err := agents.ListAgents(ctx)
+	if err != nil {
+		return endpoint.Internal("failed to list agents", err)
+	}
+	names := make(map[string]string, len(list))
+	for _, a := range list {
+		names[a.MachineID] = a.Hostname
+	}
+	for i := range stale {
+		if name := names[stale[i].Hostname]; name != "" {
+			stale[i].Hostname = name
+		}
+	}
+
+	return nil
+}
+
+// machineOf is the machine ID of a state key, <machine ID>.<sha256 of path>:
 // the key without its dot and 64 hex characters.
-func hostnameOf(
+func machineOf(
 	key string,
 ) string {
 	if len(key) > 65 {

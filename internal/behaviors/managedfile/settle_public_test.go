@@ -163,7 +163,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 				e.EXPECT().Value().Return(b)
 				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
 				s.ErrorContains(
-					managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
+					managedfile.Settle(context.Background(), s.state, "file-state", machineID,
 						path, "job-1", true, time.Now()),
 					"marshal state",
 				)
@@ -202,7 +202,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 
 					return 1, tc.putErr
 				})
-			err := managedfile.Settle(context.Background(), s.state, "file-state", "web-01",
+			err := managedfile.Settle(context.Background(), s.state, "file-state", machineID,
 				path, "job-1", tc.confirmed, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 			tc.validateFunc(written, err)
 		})

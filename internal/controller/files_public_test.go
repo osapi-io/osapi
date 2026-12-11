@@ -30,6 +30,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller"
+	filemocks "github.com/osapi-io/osapi/internal/controller/endpoints/file/mocks"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/templates"
 )
@@ -104,16 +105,19 @@ func (s *FilesPublicTestSuite) TestOpenFileBuckets() {
 
 // TestFileDeps holds the file group's buckets to the names the controller
 // opened: each call goes to its bucket, and a bucket that is not open is nil.
+// The agents of the registry go to the group as they are.
 func (s *FilesPublicTestSuite) TestFileDeps() {
 	ctrl := gomock.NewController(s.T())
 	nc := mocks.NewMockFileBuckets(ctrl)
+	agents := filemocks.NewMockAgents(ctrl)
 	ctx := context.Background()
 
-	none := controller.ExportFileDeps(nc, "", "")
+	none := controller.ExportFileDeps(nc, "", "", agents)
 	s.Nil(none.Objects)
 	s.Nil(none.States)
+	s.Same(agents, none.Agents)
 
-	d := controller.ExportFileDeps(nc, "objects", "state")
+	d := controller.ExportFileDeps(nc, "objects", "state", agents)
 	nc.EXPECT().ObjectPut(ctx, "objects", jetstream.ObjectMeta{Name: "a"}, nil).Return(nil, nil)
 	nc.EXPECT().ObjectInfo(ctx, "objects", "a").Return(nil, nil)
 	nc.EXPECT().ObjectDelete(ctx, "objects", "a").Return(nil)

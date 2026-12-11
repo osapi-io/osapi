@@ -12,7 +12,7 @@ export interface StaleDeployment {
   deployed_at: string;
   /** SHA-256 of the object when it was deployed. */
   deployed_sha: string;
-  /** Host where the file is deployed. */
+  /** Hostname of the host where the file is deployed, or its machine ID when no agent in the registry has that machine. */
   hostname: string;
   /** Name of the object in the Object Store. */
   object_name: string;

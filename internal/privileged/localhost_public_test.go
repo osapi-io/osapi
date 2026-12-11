@@ -22,12 +22,15 @@ package privileged_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/privileged"
 )
@@ -45,24 +48,31 @@ func TestLocalHostPublicTestSuite(
 	suite.Run(t, new(LocalHostPublicTestSuite))
 }
 
+func (s *LocalHostPublicTestSuite) TearDownSubTest() {
+	privileged.ResetGetIdentityFn()
+}
+
 func (s *LocalHostPublicTestSuite) TestLocalHost() {
 	log := slog.New(slog.DiscardHandler)
 
 	tests := []struct {
 		name         string
-		validateFunc func(h host.Host)
+		identityErr  error
+		validateFunc func(h host.Host, err error)
 	}{
 		{
 			name: "when the install escalates, its host runs the step and does not refuse it",
-			validateFunc: func(h host.Host) {
-				_, err := host.Escalate[any](context.Background(), h, "nosuch", "step", nil)
+			validateFunc: func(h host.Host, err error) {
+				s.Require().NoError(err)
+				_, err = host.Escalate[any](context.Background(), h, "nosuch", "step", nil)
 				s.NotErrorIs(err, host.ErrNoEscalator)
 				s.ErrorContains(err, "no behavior nosuch")
 			},
 		},
 		{
 			name: "it is this host, and keeps the state of its files in the local state",
-			validateFunc: func(h host.Host) {
+			validateFunc: func(h host.Host, err error) {
+				s.Require().NoError(err)
 				name, err := os.Hostname()
 				s.Require().NoError(err)
 				s.Equal(name, h.Hostname())
@@ -73,10 +83,32 @@ func (s *LocalHostPublicTestSuite) TestLocalHost() {
 				s.NotNil(h.Now)
 			},
 		},
+		{
+			name: "it keys the records of its files by the machine ID of this host",
+			validateFunc: func(h host.Host, err error) {
+				s.Require().NoError(err)
+				s.Equal("2d8f6b1e4a9c3e7f0b5d8a2c6e1f4b9d", h.ID())
+			},
+		},
+		{
+			name:        "when the machine ID of this host cannot be read, there is no host",
+			identityErr: errors.New("resolve machine-id: the host has none"),
+			validateFunc: func(_ host.Host, err error) {
+				s.EqualError(err, "resolve machine-id: the host has none")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			privileged.SetGetIdentityFn(func(avfs.VFS, string) (*identity.Identity, error) {
+				if tc.identityErr != nil {
+					return nil, tc.identityErr
+				}
+
+				return &identity.Identity{MachineID: "2d8f6b1e4a9c3e7f0b5d8a2c6e1f4b9d"}, nil
+			})
+
 			tc.validateFunc(privileged.LocalHost(log))
 		})
 	}

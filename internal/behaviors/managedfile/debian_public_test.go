@@ -50,6 +50,9 @@ import (
 
 const path = "/etc/osapi/example.conf"
 
+// machineID is the machine ID of the host, which keys each record.
+const machineID = "5f1c3e7a9b2d4f6e8a0c1e3f5a7b9d2c"
+
 type DebianPublicTestSuite struct {
 	suite.Suite
 
@@ -68,8 +71,8 @@ func (s *DebianPublicTestSuite) TearDownSubTest() {
 
 func failMarshal(any) ([]byte, error) { return nil, errors.New("cannot encode") }
 
-// web01 is the name of the host.
-func web01() string { return "web-01" }
+// machine is the machine ID of the host.
+func machine() string { return machineID }
 
 func (s *DebianPublicTestSuite) TestNewDebian() {
 	hostname := "web-01"
@@ -96,21 +99,24 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 			},
 		},
 		{
-			name: "when the host is renamed after the build, a record has the new name",
+			name: "when the host is renamed after a deploy, the file is still managed",
 			h: host.Host{
 				Platform:        "debian",
 				FS:              fs,
 				FileState:       store,
 				FileStateBucket: "file-state",
 				Hostname:        func() string { return hostname },
+				MachineID:       machine,
 			},
 			validateFunc: func(p managedfile.Provider) {
 				_, err := p.Write(context.Background(),
 					managedfile.File{Path: path, Content: []byte("on\n")})
 				s.Require().NoError(err)
-				_, err = store.KVGet(context.Background(), "file-state",
-					managedfile.StateKey("web-02", path))
-				s.NoError(err)
+				hostname = "web-03"
+				got, err := managedfile.Status(context.Background(), p,
+					managedfile.GetInput{Path: path})
+				s.Require().NoError(err)
+				s.Equal(managedfile.StateManaged, got.State)
 			},
 		},
 	}
@@ -119,7 +125,7 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 		s.Run(tc.name, func() {
 			hostname = "web-01"
 			p, err := host.Build(managedfile.Behavior, tc.h)
-			// A rename after the build reaches the next write.
+			// A rename after the build reaches the next job.
 			hostname = "web-02"
 
 			if tc.wantErr != nil {
@@ -191,7 +197,11 @@ func (s *DebianPublicTestSuite) TestWrite() {
 	}
 	// saved is the record of path in st.
 	saved := func(st provider.FileState) managedfile.State {
-		e, err := st.KVGet(context.Background(), "file-state", managedfile.StateKey("web-01", path))
+		e, err := st.KVGet(
+			context.Background(),
+			"file-state",
+			managedfile.StateKey(machineID, path),
+		)
 		s.Require().NoError(err)
 		var got managedfile.State
 		s.Require().NoError(json.Unmarshal(e.Value(), &got))
@@ -228,7 +238,6 @@ func (s *DebianPublicTestSuite) TestWrite() {
 		times        int
 		now          func() time.Time
 		retry        bool
-		rename       string
 		setup        func(fs avfs.VFS) provider.FileState
 		expect       func()
 		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
@@ -273,7 +282,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				e, err := st.KVGet(
 					context.Background(),
 					"file-state",
-					managedfile.StateKey("web-01", path),
+					managedfile.StateKey(machineID, path),
 				)
 				s.Require().NoError(err)
 				s.Contains(string(e.Value()), path)
@@ -334,7 +343,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			validateFunc: func(_ avfs.VFS, st provider.FileState, _ []bool, err error) {
 				s.Error(err)
 				e, err := st.KVGet(context.Background(), "file-state",
-					managedfile.StateKey("web-01", path))
+					managedfile.StateKey(machineID, path))
 				s.Require().NoError(err)
 				var got managedfile.State
 				s.Require().NoError(json.Unmarshal(e.Value(), &got))
@@ -350,7 +359,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				s.Require().NoError(fs.MkdirAll(path, 0o755))
 				st := flaky(fs, 0)
 				_, err := st.KVPut(context.Background(), "file-state",
-					managedfile.StateKey("web-01", path),
+					managedfile.StateKey(machineID, path),
 					record(managedfile.State{
 						Path: path, UndeployedAt: "2026-11-22T00:00:00Z",
 						Metadata: map[string]string{"a": "b"},
@@ -362,7 +371,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			validateFunc: func(_ avfs.VFS, st provider.FileState, _ []bool, err error) {
 				s.Error(err)
 				e, err := st.KVGet(context.Background(), "file-state",
-					managedfile.StateKey("web-01", path))
+					managedfile.StateKey(machineID, path))
 				s.Require().NoError(err)
 				var got managedfile.State
 				s.Require().NoError(json.Unmarshal(e.Value(), &got))
@@ -410,7 +419,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			setup: func(fs avfs.VFS) provider.FileState {
 				st := flaky(fs, 0)
 				_, err := st.KVPut(context.Background(), "file-state",
-					managedfile.StateKey("web-01", path),
+					managedfile.StateKey(machineID, path),
 					record(managedfile.State{Path: path, UndeployedAt: "2026-11-22T00:00:00Z"}))
 				s.Require().NoError(err)
 
@@ -525,7 +534,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				e, err := st.KVGet(
 					context.Background(),
 					"file-state",
-					managedfile.StateKey("web-01", path),
+					managedfile.StateKey(machineID, path),
 				)
 				s.Require().NoError(err)
 				var got managedfile.State
@@ -549,21 +558,6 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				s.Require().NoError(err)
 				s.Equal(os.FileMode(0o600), info.Mode().Perm())
 				s.Equal("0600", saved(st).Mode)
-			},
-		},
-		{
-			name:   "when the host is renamed after the provider is made, the record has the new name",
-			file:   managedfile.File{Path: path, Content: []byte("on\n")},
-			rename: "web-02",
-			setup: func(fs avfs.VFS) provider.FileState {
-				return flaky(fs, 0)
-			},
-			validateFunc: func(_ avfs.VFS, st provider.FileState, changed []bool, err error) {
-				s.Require().NoError(err)
-				s.Equal([]bool{true}, changed)
-				_, err = st.KVGet(context.Background(), "file-state",
-					managedfile.StateKey("web-02", path))
-				s.NoError(err)
 			},
 		},
 		{
@@ -598,23 +592,18 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			if tc.expect != nil {
 				tc.expect()
 			}
-			name := "web-01"
-			hostname := func() string { return name }
-			p := managedfile.NewDebian(fs, st, "file-state", nil, hostname)
+			p := managedfile.NewDebian(fs, st, "file-state", nil, machine)
 			if tc.now != nil {
 				built, err := host.Build(managedfile.Behavior, host.Host{
 					Platform:        "debian",
 					FS:              fs,
 					FileState:       st,
 					FileStateBucket: "file-state",
-					Hostname:        hostname,
+					MachineID:       machine,
 					Now:             tc.now,
 				})
 				s.Require().NoError(err)
 				p = built.(managedfile.Provider)
-			}
-			if tc.rename != "" {
-				name = tc.rename
 			}
 
 			changed := make([]bool, 0, 2)
@@ -673,7 +662,7 @@ func (s *DebianPublicTestSuite) TestRead() {
 				entry := jobmocks.NewMockKeyValueEntry(ctrl)
 				entry.EXPECT().Value().Return(record)
 				state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(entry, nil)
-				p := managedfile.NewDebian(memfs.New(), state, "file-state", nil, web01)
+				p := managedfile.NewDebian(memfs.New(), state, "file-state", nil, machine)
 
 				got, err := p.Read(context.Background(), path)
 
@@ -742,7 +731,7 @@ func (s *DebianPublicTestSuite) TestExists() {
 					})
 				vfs = broken
 			}
-			p := managedfile.NewDebian(vfs, s.state, "file-state", nil, web01)
+			p := managedfile.NewDebian(vfs, s.state, "file-state", nil, machine)
 
 			got, err := p.Exists(context.Background(), path)
 
@@ -796,7 +785,7 @@ func (s *DebianPublicTestSuite) TestRemove() {
 			if tc.marshal {
 				managedfile.SetMarshalJSON(failMarshal)
 			}
-			p := managedfile.NewDebian(fs, s.state, "file-state", nil, web01)
+			p := managedfile.NewDebian(fs, s.state, "file-state", nil, machine)
 
 			changed, err := p.Remove(context.Background(), path)
 
@@ -826,7 +815,7 @@ func (s *DebianPublicTestSuite) TestStoreOutage() {
 			name: "Read fails and does not report the file as not managed",
 			validateFunc: func() {
 				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
-				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, web01)
+				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, machine)
 
 				_, err := p.Read(context.Background(), path)
 
@@ -841,7 +830,7 @@ func (s *DebianPublicTestSuite) TestStoreOutage() {
 				s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
 				s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
 				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, outage)
-				p := managedfile.NewDebian(fs, s.state, "file-state", nil, web01)
+				p := managedfile.NewDebian(fs, s.state, "file-state", nil, machine)
 
 				changed, err := p.Write(
 					context.Background(),
@@ -938,7 +927,7 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 			check: func() {
 				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, errors.New("timeout")).AnyTimes()
-				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, web01)
+				p := managedfile.NewDebian(memfs.New(), s.state, "file-state", nil, machine)
 				_, err := p.Write(rescue.WithJob(context.Background(), s.pendingJob()),
 					managedfile.File{Path: path, Content: []byte("new\n")})
 				s.ErrorContains(err, "read state: timeout")
@@ -955,7 +944,7 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 			}
 			s.store()
 			fs := memfs.New()
-			p := managedfile.NewDebian(fs, s.state, "file-state", nil, web01)
+			p := managedfile.NewDebian(fs, s.state, "file-state", nil, machine)
 			if tc.managed {
 				_, err := p.Write(
 					context.Background(),
@@ -986,7 +975,7 @@ func (s *DebianPublicTestSuite) TestPendingRemove() {
 			validateFunc: func() {
 				s.store()
 				fs := memfs.New()
-				p := managedfile.NewDebian(fs, s.state, "file-state", nil, web01)
+				p := managedfile.NewDebian(fs, s.state, "file-state", nil, machine)
 				_, err := p.Write(
 					context.Background(),
 					managedfile.File{Path: path, Content: []byte("old\n")},
