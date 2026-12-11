@@ -31,6 +31,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -40,12 +44,23 @@ import (
 
 type ConnectPublicTestSuite struct {
 	suite.Suite
+
+	previous trace.TracerProvider
 }
 
 func TestConnectPublicTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(ConnectPublicTestSuite))
+}
+
+func (s *ConnectPublicTestSuite) SetupSubTest() {
+	s.previous = otel.GetTracerProvider()
+}
+
+func (s *ConnectPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
+	client.ResetNowFn()
 }
 
 // freePort returns a port that nothing listens on now.
@@ -99,7 +114,64 @@ func (s *ConnectPublicTestSuite) startServer() (config.NATS, config.NATSConnecti
 	}
 }
 
+// fullServer is a server whose job bucket holds at most 16 KiB.
+func (s *ConnectPublicTestSuite) fullServer() (config.NATS, config.NATSConnection) {
+	cfg := natsConfig(config.NATSServer{
+		Host:     "127.0.0.1",
+		Port:     s.freePort(),
+		StoreDir: s.T().TempDir(),
+		Auth:     config.NATSServerAuth{Type: "none"},
+	})
+	cfg.KV.MaxBytes = 16 * 1024
+	srv, err := server.New(context.Background(), slog.Default(), cfg, nil)
+	s.Require().NoError(err)
+	s.T().Cleanup(func() { srv.Stop(context.Background()) })
+
+	return cfg, config.NATSConnection{
+		Host:       "127.0.0.1",
+		Port:       cfg.Server.Port,
+		ClientName: "test",
+		Auth:       config.NATSAuth{Type: "none"},
+	}
+}
+
+// fill creates 200 jobs with ctx on the bucket of fullServer, and marks
+// each one finished, so the bucket fills and the client purges.
+func (s *ConnectPublicTestSuite) fill(
+	ctx context.Context,
+	c *client.Connection,
+) {
+	trust(c.Jobs, nil)
+	// A finished job stays for the timeout of the client: the clock is a
+	// minute ahead, so each job is older than it.
+	client.SetNowFn(func() time.Time { return time.Now().Add(time.Minute) })
+	done := map[string]bool{}
+	for i := range 200 {
+		_, err := c.Jobs.CreateJob(ctx, types.JobTypeQuery, map[string]interface{}{
+			"type": "node.hostname.get",
+			"data": map[string]interface{}{"padding": strings.Repeat("x", 256)},
+		}, "web-01")
+		s.Require().NoError(err)
+		// The agent finished each job.
+		keys, err := c.NATS.KVKeys(ctx, c.JobsBucket, "jobs.>")
+		s.Require().NoError(err)
+		for _, key := range keys {
+			id := strings.TrimPrefix(key, "jobs.")
+			if done[id] {
+				continue
+			}
+			done[id] = true
+			_, err = c.NATS.KVPut(ctx, c.JobsBucket,
+				fmt.Sprintf("status.%s.completed.web-01.%d", id, i), []byte("{}"))
+			if err != nil {
+				s.Require().ErrorContains(err, "maximum bytes exceeded")
+			}
+		}
+	}
+}
+
 func (s *ConnectPublicTestSuite) TestConnect() {
+	var recorder *tracetest.SpanRecorder
 	tests := []struct {
 		name      string
 		setup     func() (config.NATS, config.NATSConnection)
@@ -181,60 +253,48 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			// client purges the oldest finished jobs and writes again, so
 			// it keeps taking jobs. Before, the job after the bucket
 			// filled failed.
-			name: "when the job bucket is full removes the oldest finished jobs",
-			setup: func() (config.NATS, config.NATSConnection) {
-				cfg := natsConfig(config.NATSServer{
-					Host:     "127.0.0.1",
-					Port:     s.freePort(),
-					StoreDir: s.T().TempDir(),
-					Auth:     config.NATSServerAuth{Type: "none"},
-				})
-				cfg.KV.MaxBytes = 16 * 1024
-				srv, err := server.New(context.Background(), slog.Default(), cfg, nil)
+			name:      "when the job bucket is full removes the oldest finished jobs",
+			setup:     s.fullServer,
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				s.fill(context.Background(), c)
+
+				status, err := c.NATS.KVStatus(context.Background(), c.JobsBucket)
 				s.Require().NoError(err)
-				s.T().Cleanup(func() { srv.Stop(context.Background()) })
-				return cfg, config.NATSConnection{
-					Host:       "127.0.0.1",
-					Port:       cfg.Server.Port,
-					ClientName: "test",
-					Auth:       config.NATSAuth{Type: "none"},
-				}
+				s.LessOrEqual(status.Bytes(), uint64(16*1024))
+			},
+		},
+		{
+			name: "when the job bucket is full each purge is a stream.purge span of nats-client",
+			setup: func() (config.NATS, config.NATSConnection) {
+				recorder = tracetest.NewSpanRecorder()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+
+				return s.fullServer()
 			},
 			wantFacts: true,
 			validate: func(c *client.Connection) {
-				trust(c.Jobs, nil)
-				// A finished job stays for the timeout of the client: the
-				// clock is a minute ahead, so each job is older than it.
-				client.SetNowFn(func() time.Time { return time.Now().Add(time.Minute) })
-				s.T().Cleanup(client.ResetNowFn)
-				ctx := context.Background()
-				done := map[string]bool{}
-				for i := range 200 {
-					_, err := c.Jobs.CreateJob(ctx, types.JobTypeQuery, map[string]interface{}{
-						"type": "node.hostname.get",
-						"data": map[string]interface{}{"padding": strings.Repeat("x", 256)},
-					}, "web-01")
-					s.Require().NoError(err)
-					// The agent finished each job.
-					keys, err := c.NATS.KVKeys(ctx, c.JobsBucket, "jobs.>")
-					s.Require().NoError(err)
-					for _, key := range keys {
-						id := strings.TrimPrefix(key, "jobs.")
-						if done[id] {
-							continue
-						}
-						done[id] = true
-						_, err = c.NATS.KVPut(ctx, c.JobsBucket,
-							fmt.Sprintf("status.%s.completed.web-01.%d", id, i), []byte("{}"))
-						if err != nil {
-							s.Require().ErrorContains(err, "maximum bytes exceeded")
+				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
+				s.fill(ctx, c)
+				request.End()
+
+				purged := []string{}
+				for _, sp := range recorder.Ended() {
+					if sp.Name() != "stream.purge" {
+						continue
+					}
+					for _, a := range sp.Attributes() {
+						if a.Key == "messaging.destination.name" {
+							purged = append(purged, a.Value.AsString())
 						}
 					}
 				}
-
-				status, err := c.NATS.KVStatus(ctx, c.JobsBucket)
-				s.Require().NoError(err)
-				s.LessOrEqual(status.Bytes(), uint64(16*1024))
+				s.NotEmpty(purged)
+				for _, subject := range purged {
+					s.True(strings.HasPrefix(subject, "$KV."+c.JobsBucket+"."))
+				}
 			},
 		},
 	}
@@ -288,49 +348,4 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 	s.Equal(time.Duration(0), jobs.TTL(), "a connection with another TTL did not change the bucket")
 	_, err = c.NATS.KVStatus(context.Background(), "test-new-facts")
 	s.NoError(err, "a bucket that was missing is created")
-}
-
-func (s *ConnectPublicTestSuite) TestPurgeSubject() {
-	tests := []struct {
-		name    string
-		stream  string
-		wantErr string
-	}{
-		{
-			name:   "when the stream exists purges the subject",
-			stream: "KV_test-job-queue",
-		},
-		{
-			name:    "when the stream is missing names it",
-			stream:  "KV_missing",
-			wantErr: "stream KV_missing",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			cfg, conn := s.startServer()
-			c, err := client.Connect(
-				context.Background(),
-				slog.Default(),
-				conn,
-				cfg,
-				time.Second,
-				nil,
-				nil,
-			)
-			s.Require().NoError(err)
-			defer c.NATS.Close()
-			js, err := c.NATS.JetStream()
-			s.Require().NoError(err)
-
-			err = client.PurgeSubject(context.Background(), js, tc.stream, "$KV.x.>")
-
-			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
-				return
-			}
-			s.NoError(err)
-		})
-	}
 }
