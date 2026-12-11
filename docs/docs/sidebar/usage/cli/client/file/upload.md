@@ -24,13 +24,13 @@ The command prints:
 ```ansi
 $ osapi client file upload --name app.conf --file /tmp/app.conf
 [1;38;2;0;213;255mFile:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mName:[0m          app.conf
   [38;2;10;143;176mSHA256:[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5
   [38;2;10;143;176mSize:[0m          1.0 KB
   [38;2;10;143;176mChanged:[0m       yes
   [38;2;10;143;176mContent type:[0m  raw
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:
@@ -50,13 +50,13 @@ The command prints:
 ```ansi
 $ osapi client file upload --name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template
 [1;38;2;0;213;255mFile:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mName:[0m          app.conf.tmpl
   [38;2;10;143;176mSHA256:[0m        7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8
   [38;2;10;143;176mSize:[0m          512 B
   [38;2;10;143;176mChanged:[0m       yes
   [38;2;10;143;176mContent type:[0m  template
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

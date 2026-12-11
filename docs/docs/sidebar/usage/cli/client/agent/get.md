@@ -68,11 +68,11 @@ $ osapi client agent get --hostname web-01
   [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       yes       no         nkeys v0.4.17 makes a key with ed25519.GenerateKey from a seed, which FIPS 140…
 
 [1;38;2;255;0;255mMemory:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;176;48;176mTotal:[0m  8.0 GB
   [38;2;176;48;176mFree:[0m   5.0 GB
   [38;2;176;48;176mUsed:[0m   3.0 GB
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

@@ -478,6 +478,7 @@ func (t TraceTransport) RoundTrip(
 // prints it, as its last line, in gray. --json prints nothing here; the trace
 // is in the traceresponse header.
 func FlushTraceID() {
+	FlushKV()
 	id := pendingTraceID
 	pendingTraceID = ""
 	if id == "" || jsonOutput {
