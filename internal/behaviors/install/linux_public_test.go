@@ -68,6 +68,10 @@ const (
 
 var errBoom = errors.New("boom")
 
+// accounts are the users and the groups of the fake host that a row does
+// not name as missing.
+var accounts = []string{"root", "osapi", "osapi-nats", "osapi-controller", "osapi-admin"}
+
 // host is the fake host of a row: what each provider answers, and the
 // calls that fail.
 type host struct {
@@ -206,18 +210,38 @@ func (s *LinuxPublicTestSuite) provider(
 
 			return group.Account{Name: name, GID: 999}, notFound(name)
 		})
+	groups.EXPECT().List(gomock.Any()).AnyTimes().
+		DoAndReturn(func(context.Context) ([]group.Account, error) {
+			if err := call("group.list", ""); err != nil {
+				return nil, err
+			}
+			var out []group.Account
+			for _, name := range accounts {
+				if !h.missing[name] {
+					out = append(out, group.Account{Name: name, GID: 999})
+				}
+			}
+
+			return out, nil
+		})
 	users := usermocks.NewMockProvider(ctrl)
 	users.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, in user.CreateInput) (bool, error) {
 			return h.changed["user.create"], call("user.create", in.Name)
 		})
-	users.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
-		DoAndReturn(func(_ context.Context, name string) (user.Account, error) {
-			if err := call("user.get", name); err != nil {
-				return user.Account{}, err
+	users.EXPECT().List(gomock.Any()).AnyTimes().
+		DoAndReturn(func(context.Context) ([]user.Account, error) {
+			if err := call("user.list", ""); err != nil {
+				return nil, err
+			}
+			var out []user.Account
+			for _, name := range accounts {
+				if !h.missing["user:"+name] {
+					out = append(out, user.Account{Name: name})
+				}
 			}
 
-			return user.Account{Name: name}, notFound("user:" + name)
+			return out, nil
 		})
 	dirs := dirmocks.NewMockProvider(ctrl)
 	dirs.EXPECT().Set(gomock.Any(), gomock.Any()).AnyTimes().
@@ -271,14 +295,26 @@ func (s *LinuxPublicTestSuite) provider(
 		DoAndReturn(func(_ context.Context, action string, name string) (bool, error) {
 			return h.changed["unit."+action], call("unit."+action, name)
 		})
-	units.EXPECT().Service(gomock.Any(), gomock.Any()).AnyTimes().
-		DoAndReturn(func(_ context.Context, name string) (service.Entry, error) {
-			if err := call("unit.get", name); err != nil {
-				return service.Entry{}, err
+	units.EXPECT().Services(gomock.Any()).AnyTimes().
+		DoAndReturn(func(context.Context) ([]service.Entry, error) {
+			if err := call("unit.list", ""); err != nil {
+				return nil, err
+			}
+			var out []service.Entry
+			for _, u := range []string{"nats", "controller", "agent", "rescue-boot", "privileged.socket"} {
+				if h.missing["unit:"+u] {
+					continue
+				}
+				name, kind := u, "service"
+				if base, ok := strings.CutSuffix(u, ".socket"); ok {
+					name, kind = base, "socket"
+				}
+				out = append(out, service.Entry{
+					Name: name, Kind: kind, State: h.state, Enabled: h.enabled, Managed: true,
+				})
 			}
 
-			return service.Entry{Name: name, State: h.state, Enabled: h.enabled},
-				notFound("unit:" + name)
+			return out, nil
 		})
 	units.EXPECT().Remove(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, name string) (bool, error) {
@@ -1412,7 +1448,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	}
 	fails := make([]getRow, 0, 17)
 	for _, name := range []string{
-		"group.get", "user.get", "dir.get", "unit.get", "sysctl.get",
+		"group.list", "user.list", "dir.get", "unit.list", "sysctl.get",
 	} {
 		for _, c := range all {
 			fails = append(fails, getRow{
@@ -1435,9 +1471,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		name: "when the read of the owner of the SELinux module fails, it is the error",
 		host: host{
 			ping: "0 10", selinux: "loaded",
-			files: map[string]string{install.PolicyFile: "(module)\n"},
-			modes: map[string]fs.FileMode{install.PolicyFile: 0o644},
-			fail:  map[string]error{"user.get:root": errBoom},
+			files:     map[string]string{install.PolicyFile: "(module)\n"},
+			modes:     map[string]fs.FileMode{install.PolicyFile: 0o644},
+			failAgain: map[string]error{"user.list:": errBoom},
 		},
 		policy: func() (string, error) { return "(module)\n", nil },
 		in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
@@ -1448,9 +1484,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		name: "when the read of the owner of the AppArmor profile fails, it is the error",
 		host: host{
 			ping: "0 10", apparmor: "loaded",
-			files: map[string]string{install.ProfileFile: "(module)\n"},
-			modes: map[string]fs.FileMode{install.ProfileFile: 0o644},
-			fail:  map[string]error{"user.get:root": errBoom},
+			files:     map[string]string{install.ProfileFile: "(module)\n"},
+			modes:     map[string]fs.FileMode{install.ProfileFile: 0o644},
+			failAgain: map[string]error{"user.list:": errBoom},
 		},
 		policy: func() (string, error) { return "(module)\n", nil },
 		in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
@@ -1470,7 +1506,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 					natsCert: "c", natsCreds: "c", natsCopy: "cred",
 				},
 				modes:     map[string]fs.FileMode{natsCopy: 0o640},
-				failAgain: map[string]error{"user.get:osapi-controller": errBoom},
+				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{
 				Components: []install.Component{install.Controller}, Binary: bin,
@@ -1483,8 +1519,8 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{
 					privileged.EnabledPath: string(privileged.FormatEnabled([]string{"sysctl"})),
 				},
-				modes: map[string]fs.FileMode{privileged.EnabledPath: 0o644},
-				fail:  map[string]error{"user.get:root": errBoom},
+				modes:     map[string]fs.FileMode{privileged.EnabledPath: 0o644},
+				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{
 				Components: []install.Component{install.Agent}, Binary: bin,
@@ -1496,21 +1532,21 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			host: host{
 				ping:      "0 10",
 				files:     map[string]string{install.AgentConfig: "agent: {}\n"},
-				failAgain: map[string]error{"user.get:osapi": errBoom},
+				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 		},
 		{
 			what: "the service of the rescue at boot",
 			host: host{
-				ping: "0 10", fail: map[string]error{"unit.get:rescue-boot": errBoom},
+				ping: "0 10", fail: map[string]error{"unit.list": errBoom},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 		},
 		{
 			what: "the socket of the broker",
 			host: host{
-				ping: "0 10", fail: map[string]error{"unit.get:privileged.socket": errBoom},
+				ping: "0 10", failAgain: map[string]error{"unit.list:": errBoom},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
 		},
@@ -1524,16 +1560,16 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		})
 	}
-	for _, name := range []string{"user.get:root", "group.get:root"} {
+	for _, name := range []string{"user.list", "group.list"} {
 		fails = append(fails, getRow{
 			name: "when " + name + " fails for the sum of the binary, it is the error",
 			host: host{
-				ping:  "0 10",
-				files: map[string]string{install.BinarySum: binSum},
-				modes: map[string]fs.FileMode{install.BinarySum: 0o644},
-				fail:  map[string]error{name: errBoom},
+				ping:      "0 10",
+				files:     map[string]string{install.BinarySum: binSum},
+				modes:     map[string]fs.FileMode{install.BinarySum: 0o644},
+				failAgain: map[string]error{name + ":": errBoom},
 			},
-			in: install.GetInput{Components: all, Binary: bin},
+			in: install.GetInput{Components: []install.Component{install.NATS}, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
 			},
