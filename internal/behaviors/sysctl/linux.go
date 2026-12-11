@@ -233,9 +233,10 @@ func (d *Linux) deploy(
 
 	// A file the kernel did not take is a failure: the value is not set. A
 	// parameter the kernel does not have right now, such as one whose module
-	// is not loaded, is not: -e skips it, and the file sets it when the module
-	// loads, as a file in sysctl.d does at boot. List and Get report it as
-	// managed, with the value of the file.
+	// is not loaded, is not: -e skips it. The file sets it only when
+	// sysctl --system or systemd-sysctl runs with the module loaded, and
+	// systemd sets a key of a network interface when the interface appears.
+	// List and Get report it as managed, with the value of the file.
 	if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: entry.Key, Value: entry.Value}); execErr != nil {
 		return nil, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, execErr)

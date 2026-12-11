@@ -1,9 +1,9 @@
 # Sysctl management
 
 osapi manages Linux kernel parameters on target hosts with `sysctl`. The agent
-writes each parameter to a drop-in file under `/etc/sysctl.d/` and applies it
-immediately with `sysctl -p`. Thus a change takes effect immediately, and it
-stays after a reboot.
+writes each parameter to a drop-in file under `/etc/sysctl.d/` and sets it in
+the running kernel with `sysctl -e -w`. Thus a change takes effect immediately,
+and it stays after a reboot.
 
 ## How it works
 
@@ -28,10 +28,14 @@ that line:
 net.ipv4.ip_forward = 1
 ```
 
-After the provider writes the file, it runs
-`sysctl -p /etc/sysctl.d/osapi-{key}.conf` to apply the value to the running
-kernel immediately. If `sysctl -p` fails, the operation fails, because the
-kernel does not have the value.
+After the provider writes the file, root runs `sysctl -e -w {key}={value}` to
+set the value in the running kernel. `-e` skips a parameter that the kernel does
+not have now, such as a parameter of a module that is not loaded. The file sets
+it only when `sysctl --system` or systemd-sysctl runs with the module loaded,
+such as at a boot that loads the module first. systemd sets a key of a network
+interface when the interface appears. When `sysctl` fails for a different
+reason, such as a value that the kernel refuses, the operation fails, because
+the value is not set.
 
 Updates are idempotent. The provider calculates the hash of the drop-in **on
 disk**, and writes it again only when it is different. When it is the same, it
@@ -123,7 +127,7 @@ Skipped and failed hosts appear with their error in the output.
 
 Create and update compare the drop-in on disk with the content to write. If the
 drop-in already has the value, the response is `changed: false`. You can run
-these operations many times safely. They do not write files or run `sysctl -p`
+these operations many times safely. They do not write files or run `sysctl`
 without a need.
 
 ## Key naming
