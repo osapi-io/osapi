@@ -93,12 +93,7 @@ func Chains(
 // error. The rule fails for a case that is not here, and for a case here
 // that no example makes now.
 var knownAnswers = map[string]string{
-	`install get → user get: user "osapi": not found`:                   "osapi-io/osapi#2151",
-	`install get → group get: group "osapi-admin": not found`:           "osapi-io/osapi#2151",
-	`install get → service get: service "rescue-boot": not found`:       "osapi-io/osapi#2151",
-	`install get → service get: service "privileged.socket": not found`: "osapi-io/osapi#2151",
-	`install get → service get: service "agent": not found`:             "osapi-io/osapi#2151",
-	`sshkey delete → user get: user "nobody": not found`:                "osapi-io/osapi#2152",
+	`sshkey delete → user get: user "nobody": not found`: "osapi-io/osapi#2152",
 }
 
 // ChainProblems are the problems of the chain rules that need a run of the

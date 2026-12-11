@@ -26,6 +26,8 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
@@ -196,13 +198,15 @@ func (r *run) planEnabled(
 func (r *run) planPing(
 	ctx context.Context,
 ) error {
-	value, err := r.pingRange(ctx)
-	if errors.Is(err, behavior.ErrNotFound) {
-		// With no group of the agent yet, the range is new too.
+	// With no group of the agent yet, the range is new too.
+	if slices.Contains(r.result.Steps, Step{
+		Behavior: "group", Method: "create", Item: initsys.AgentUser, Changed: true,
+	}) {
 		r.step("sysctl", "create", pingRange, true)
 
 		return r.planPolicy(ctx)
 	}
+	value, err := r.pingRange(ctx)
 	if err != nil {
 		return err
 	}
@@ -223,25 +227,30 @@ func (r *run) planPolicy(
 }
 
 // planAccounts is the plan of the accounts of a component: the first is
-// the user of the component, with its group; the others are groups.
+// the user of the component, with its group; the others are groups. It
+// reads the lists, which answer an account that the host does not have,
+// where a get of it fails and leaves a failed call in the chain of the job.
 func (r *run) planAccounts(
 	ctx context.Context,
 	accounts ...string,
 ) error {
+	groups, err := behavior.Call(ctx, group.Behavior, group.List, r.l.groups, group.ListInput{})
+	if err != nil {
+		return err
+	}
+	users, err := behavior.Call(ctx, user.Behavior, user.List, r.l.users, user.ListInput{})
+	if err != nil {
+		return err
+	}
 	for i, a := range accounts {
-		_, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups, group.GetInput{Name: a})
-		if err != nil && !errors.Is(err, behavior.ErrNotFound) {
-			return err
+		r.step("group", "create", a, !slices.ContainsFunc(groups, func(g group.Account) bool {
+			return g.Name == a
+		}))
+		if i == 0 {
+			r.step("user", "create", a, !slices.ContainsFunc(users, func(u user.Account) bool {
+				return u.Name == a
+			}))
 		}
-		r.step("group", "create", a, err != nil)
-		if i > 0 {
-			continue
-		}
-		_, err = behavior.Call(ctx, user.Behavior, user.Get, r.l.users, user.GetInput{Name: a})
-		if err != nil && !errors.Is(err, behavior.ErrNotFound) {
-			return err
-		}
-		r.step("user", "create", a, err != nil)
 	}
 
 	return nil
@@ -307,14 +316,24 @@ func (r *run) planAct(
 	name string,
 	start bool,
 ) error {
-	s, err := behavior.Call(ctx, service.Behavior, service.Get, r.l.units,
-		service.GetInput{Name: name})
-	if err != nil && !errors.Is(err, behavior.ErrNotFound) {
+	// The list answers a unit that the host does not have, as planAccounts
+	// reads the accounts. A unit of the install is osapi's: a socket is
+	// name.socket, and the rest are services.
+	list, err := behavior.Call(ctx, service.Behavior, service.List, r.l.units,
+		service.ListInput{})
+	if err != nil {
 		return err
 	}
-	r.step("service", "enable", name, err != nil || !s.Enabled)
+	base, kind := name, "service"
+	if b, ok := strings.CutSuffix(name, ".socket"); ok {
+		base, kind = b, "socket"
+	}
+	i := slices.IndexFunc(list, func(s service.Entry) bool {
+		return s.Managed && s.Name == base && s.Kind == kind
+	})
+	r.step("service", "enable", name, i < 0 || !list[i].Enabled)
 	if start {
-		running := err == nil && s.State != "dead" && s.State != "failed"
+		running := i >= 0 && list[i].State != "dead" && list[i].State != "failed"
 		r.changed["started:"+name] = !running
 		r.step("service", "start", name, !running)
 	}
@@ -365,24 +384,24 @@ func (r *run) owned(
 	if behavior.OctalMode(info.Mode()) != f.mode {
 		return false, nil
 	}
-	u, err := behavior.Call(ctx, user.Behavior, user.Get, r.l.users, user.GetInput{Name: f.owner})
-	if errors.Is(err, behavior.ErrNotFound) {
-		return false, nil
-	}
+	// The lists answer an owner that the host does not have, as
+	// planAccounts reads them.
+	users, err := behavior.Call(ctx, user.Behavior, user.List, r.l.users, user.ListInput{})
 	if err != nil {
 		return false, err
 	}
-	g, err := behavior.Call(ctx, group.Behavior, group.Get, r.l.groups,
-		group.GetInput{Name: f.group})
-	if errors.Is(err, behavior.ErrNotFound) {
-		return false, nil
-	}
+	groups, err := behavior.Call(ctx, group.Behavior, group.List, r.l.groups, group.ListInput{})
 	if err != nil {
 		return false, err
+	}
+	u := slices.IndexFunc(users, func(u user.Account) bool { return u.Name == f.owner })
+	g := slices.IndexFunc(groups, func(g group.Account) bool { return g.Name == f.group })
+	if u < 0 || g < 0 {
+		return false, nil
 	}
 	st := r.l.fs.ToSysStat(info)
 
-	return st.Uid() == u.UID && st.Gid() == g.GID, nil
+	return st.Uid() == users[u].UID && st.Gid() == groups[g].GID, nil
 }
 
 // Uninstall stops and removes the units of each component of in, and the
