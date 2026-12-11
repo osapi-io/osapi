@@ -259,8 +259,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				s.Equal(map[string]string{"group": "web", "dc": "east"}, got.Agent.Labels)
 				s.Equal("-rw-------", mode(filepath.Join("/pki", agent.NATSJoinFile)))
 				// The agent is admitted.
-				_, err = s.fs.Stat(filepath.Join("/pki", agent.EnrolledControllerKey))
-				s.NoError(err)
+				s.Equal("-rw-r-----", mode(filepath.Join("/pki", agent.EnrolledControllerKey)))
 
 				// A second start reads the join, and does not join again.
 				use(
