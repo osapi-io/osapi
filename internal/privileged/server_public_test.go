@@ -33,6 +33,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -813,11 +815,18 @@ func (s *ServerPublicTestSuite) TestUnitName() {
 }
 
 func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
-	dir := s.T().TempDir()
-	enforcing := filepath.Join(dir, "enforcing")
-	s.Require().NoError(os.WriteFile(enforcing, []byte("1\n"), 0o600))
-	permissive := filepath.Join(dir, "permissive")
-	s.Require().NoError(os.WriteFile(permissive, []byte("0\n"), 0o600))
+	// host is a host whose selinuxfs holds enforce, or a host with no
+	// SELinux when enforce is empty.
+	host := func(enforce string) avfs.VFS {
+		m := memfs.New()
+		if enforce != "" {
+			s.Require().NoError(m.MkdirAll("/sys/fs/selinux", 0o755))
+			s.Require().NoError(m.WriteFile("/sys/fs/selinux/enforce", []byte(enforce), 0o644))
+		}
+
+		return m
+	}
+	enforcing, permissive := "1\n", "0\n"
 	label := func(l string, err error) func(string, string, []byte) (int, error) {
 		return func(_ string, _ string, dest []byte) (int, error) {
 			return copy(dest, l), err
@@ -847,7 +856,7 @@ func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
 		},
 		{
 			name:    "when the host has no SELinux, systemd can hide it",
-			enforce: filepath.Join(dir, "none"),
+			enforce: "",
 			get:     label("system_u:object_r:shadow_t:s0", nil),
 		},
 		{
@@ -858,7 +867,7 @@ func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer privileged.SetSELinux(tt.enforce, tt.get)()
+			defer privileged.SetSELinux(host(tt.enforce), tt.get)()
 
 			s.Equal(tt.want, privileged.SELinuxRefuses("/etc/shadow"))
 		})
