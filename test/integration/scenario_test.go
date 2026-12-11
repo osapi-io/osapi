@@ -38,6 +38,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/cmd"
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -362,15 +365,32 @@ func (c check) eval(
 	return "unknown check " + c.op
 }
 
-// secrets matches the parts of an output that a failure's message must not
-// print: a join string, a token and a password.
-var secrets = regexp.MustCompile(`(?i)("join"\s*:\s*"|token=|pass=|"token"\s*:\s*"|creds=)[^"&\s]*`)
+// secretKeys are the JSON keys whose value a failure's message must not
+// print: each name that the audit redacts, which is its denylist and the
+// secret.Value fields of each behavior and endpoint group, and the secrets
+// that only an output has, a join string, NATS creds, a seed and a JWT.
+var secretKeys = func() []string {
+	keys := audit.SensitiveFields()
+	maps.Copy(keys, endpoint.SecretFields())
+	maps.Copy(keys, behavior.SecretFields())
+	for _, k := range []string{"join", "creds", "seed", "jwt"} {
+		keys[k] = true
+	}
+
+	return slices.Sorted(maps.Keys(keys))
+}()
+
+// secrets matches the value of each secret key, also in escaped JSON, and the
+// token, pass and creds of a join string. A value in escaped JSON is replaced
+// to the end of the string that holds it.
+var secrets = regexp.MustCompile(`(?i)(\\*"(?:` + strings.Join(secretKeys, "|") +
+	`)\\*"\s*:\s*\\*")(?:[^"\\]|\\.)*|((?:token|pass|creds)=)[^"&\s]*`)
 
 // redact is s with each secret replaced.
 func redact(
 	s string,
 ) string {
-	return secrets.ReplaceAllString(s, "${1}[redacted]")
+	return secrets.ReplaceAllString(s, "${1}${2}[redacted]")
 }
 
 // clip is the start of s, for a failure's message or a log line: an input
@@ -661,11 +681,26 @@ func (s *ScenarioTestSuite) TestUnknownPlaceholders() {
 // TestNoValue: the reason of a capture that kept nothing shows the start of
 // the output, with each secret replaced.
 func (s *ScenarioTestSuite) TestNoValue() {
-	tests := []struct {
+	const reason = `no value at "items[0].id" to keep as job, in: `
+	type row struct {
 		name   string
 		output string
 		want   string
-	}{
+	}
+	// Each name that the audit redacts is a row: its denylist, and the
+	// secret.Value fields of each behavior and endpoint group.
+	names := audit.SensitiveFields()
+	maps.Copy(names, endpoint.SecretFields())
+	maps.Copy(names, behavior.SecretFields())
+	keyed := make([]row, 0, len(names))
+	for _, k := range slices.Sorted(maps.Keys(names)) {
+		keyed = append(keyed, row{
+			name:   "the secret key " + k,
+			output: `{"` + k + `":"s3cret"}`,
+			want:   reason + `{"` + k + `":"[redacted]"}`,
+		})
+	}
+	tests := append([]row{
 		{
 			name:   "the output",
 			output: `{"items":[]}`,
@@ -677,12 +712,32 @@ func (s *ScenarioTestSuite) TestNoValue() {
 			want:   `no value at "items[0].id" to keep as job, in: {"token":"[redacted]"}`,
 		},
 		{
+			name:   "a password with a space and a quote",
+			output: `{"password":"a b\"c","id":""}`,
+			want:   reason + `{"password":"[redacted]","id":""}`,
+		},
+		{
+			name:   "a seed, a jwt and creds",
+			output: `{"seed":"SUACSSL3","jwt":"eyJ0eXAi","creds":"LS0tLS1C"}`,
+			want:   reason + `{"seed":"[redacted]","jwt":"[redacted]","creds":"[redacted]"}`,
+		},
+		{
+			name:   "a token in escaped JSON",
+			output: `{"stdout":"{\"token\":\"eyJhbGciOi\"}"}`,
+			want:   reason + `{"stdout":"{\"token\":\"[redacted]"}`,
+		},
+		{
+			name:   "a join string in escaped JSON",
+			output: `{"stdout":"{\"join\":\"tls://nats.example.com:4222?user=u&pass=p\"}"}`,
+			want:   reason + `{"stdout":"{\"join\":\"[redacted]"}`,
+		},
+		{
 			name:   "an output longer than a message takes",
 			output: strings.Repeat("a", 700),
 			want: `no value at "items[0].id" to keep as job, in: ` +
 				strings.Repeat("a", 600) + "...",
 		},
-	}
+	}, keyed...)
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Equal(tt.want, noValue("items[0].id", "job", tt.output))
