@@ -37,9 +37,10 @@ import (
 const AgentUser = "osapi"
 
 // classChars are the characters that a class may hold: each printable
-// character of ASCII but the space. The probes refuse a class that matches
-// a separator such as ; or |.
-const classChars = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`" +
+// character of ASCII but the space and $. systemd expands $ in the command
+// line of a unit. The probes refuse a class that matches a separator such
+// as ; or |.
+const classChars = "!\"#%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`" +
 	"abcdefghijklmnopqrstuvwxyz{|}~"
 
 // denied are the programs that no argument shape makes safe: shells,
@@ -243,7 +244,7 @@ func literalProblems(
 
 // ExpandClass is the set of characters that the bracket class set matches
 // in the C locale, such as "0123456789abcdef" for [0-9a-f]. It refuses a
-// negated class, a class with ] or \, and a set that holds a space or a
+// negated class, a class with ] or \, and a set that holds a space, $ or a
 // character that is not printable ASCII.
 func ExpandClass(
 	set string,
