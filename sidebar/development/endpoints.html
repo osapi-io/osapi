@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building an endpoint | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/endpoints"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building an endpoint | OSAPI"><meta data-rh="true" name="description" content="An endpoint is one operation of the controller itself, such as GET /api/agent"><meta data-rh="true" property="og:description" content="An endpoint is one operation of the controller itself, such as GET /api/agent"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/endpoints"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/endpoints" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/endpoints" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building an endpoint","item":"https://osapi-io.github.io/osapi/sidebar/development/endpoints"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.c996c378.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.e827229b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -24,10 +24,15 @@ request decoders, the part of the OpenAPI spec, and the CLI commands of the
 group. The handlers are typed Go functions.
 <code>internal/controller/endpoints/agent</code> is a complete group.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="steps">Steps<a href="#steps" class="hash-link" aria-label="Direct link to Steps" title="Direct link to Steps" translate="no">​</a></h2>
+<p>Build a group in an osapi checkout.
+<a class="" href="/osapi/sidebar/development#extensions-are-not-supported-yet">Extensions are not supported yet</a>
+tells why. <code>osapi</code> is the installed binary, and <code>go run .</code> is the build of the
+checkout. Only the build of the checkout has the new group. Thus each step that
+writes, generates, checks or tests the group runs in the checkout.</p>
 <ol>
 <li class="">Write the layout: <code>go run . dsl endpoint create --name &lt;group&gt;</code>.</li>
 <li class="">Read the <a class="" href="/osapi/sidebar/development/dsl/endpoint">Endpoint DSL</a> reference, or
-<code>go run . dsl endpoint spec get</code>. It lists each part of the DSL, what it does
+<code>osapi dsl endpoint spec get</code>. It lists each part of the DSL, what it does
 and when to use it.</li>
 <li class="">Change the definition, the types and the handlers.</li>
 <li class="">Run <code>just generate</code>.</li>
@@ -35,9 +40,10 @@ and when to use it.</li>
 <code>--help</code> lists each rule.</li>
 <li class="">Run the tests of the group.</li>
 </ol>
-<p><code>go run . dsl endpoint get --name &lt;group&gt;</code> shows the routes, permissions and
-operationIds of a group. <code>go run . dsl endpoint openapi get --name &lt;group&gt;</code>
-shows the spec that the definition makes.</p>
+<p><code>osapi dsl endpoint get --name &lt;group&gt;</code> shows the routes, permissions and
+operationIds of a group. <code>osapi dsl endpoint openapi get --name &lt;group&gt;</code> shows
+the spec that the definition makes. For the new group, run them with <code>go run .</code>
+in the checkout.</p>
 <p>The <code>build-an-endpoint</code> <a class="" href="/osapi/sidebar/development/skills">skill</a> gives the same steps to an agent.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-of-a-group">Settings of a group<a href="#settings-of-a-group" class="hash-link" aria-label="Direct link to Settings of a group" title="Direct link to Settings of a group" translate="no">​</a></h2>
 <p>A setting that only one group reads, such as a limit of its handlers, is the

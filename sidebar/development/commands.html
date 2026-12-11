@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a command | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/commands"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a command | OSAPI"><meta data-rh="true" name="description" content="A local command runs in the CLI process and calls no API, such as"><meta data-rh="true" property="og:description" content="A local command runs in the CLI process and calls no API, such as"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/commands"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/commands" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/commands" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a command","item":"https://osapi-io.github.io/osapi/sidebar/development/commands"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.c996c378.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.e827229b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -23,23 +23,29 @@ and one import in <code>internal/cli/commands/all</code>. The DSL is in
 flags, the help, the reference page and the checks of each method. The method is
 a typed Go function. <code>internal/cli/commands/token</code> is a complete group.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="steps">Steps<a href="#steps" class="hash-link" aria-label="Direct link to Steps" title="Direct link to Steps" translate="no">​</a></h2>
+<p>Build a group in an osapi checkout.
+<a class="" href="/osapi/sidebar/development#extensions-are-not-supported-yet">Extensions are not supported yet</a>
+tells why. <code>osapi</code> is the installed binary, and <code>go run .</code> is the build of the
+checkout. Only the build of the checkout has the new group. Thus each step that
+writes, generates, checks or tests the group runs in the checkout.</p>
 <ol>
 <li class="">Write the layout:
 <code>go run . dsl command create --name &lt;group&gt; --description &quot;...&quot; --under &lt;word&gt;</code>.
 <code>--under</code> is the word of the root where the group runs: <code>controller</code>, <code>agent</code>
 or <code>nats</code>, or <code>dsl</code> for a command for authors.</li>
 <li class="">Read the <a class="" href="/osapi/sidebar/development/dsl/command">Command DSL</a> reference, or
-<code>go run . dsl command spec get</code>. It lists each part of the DSL, what it does
-and when to use it.</li>
+<code>osapi dsl command spec get</code>. It lists each part of the DSL, what it does and
+when to use it.</li>
 <li class="">Change the definition, the types and the methods.</li>
 <li class="">Run <code>go generate ./internal/cli/commands/all</code> and <code>just cli-docs-generate</code>.</li>
 <li class="">Run <code>go run . dsl command validate</code>. Each problem ends with its fix, and
 <code>--help</code> lists each rule.</li>
 <li class="">Run the tests of the group.</li>
 </ol>
-<p><code>go run . dsl command list</code> shows each command of the binary and the layer that
-made it. <code>go run . dsl command get --name &lt;group&gt;</code> shows the commands, flags and
-refused inputs of a group.</p>
+<p><code>osapi dsl command list</code> shows each command of the binary and the layer that
+made it. <code>osapi dsl command get --name &lt;group&gt;</code> shows the commands, flags and
+refused inputs of a group. For the new group, run them with <code>go run .</code> in the
+checkout.</p>
 <p>The <code>build-a-command</code> <a class="" href="/osapi/sidebar/development/skills">skill</a> gives the same steps to an agent.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/development/endpoints"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Building an endpoint</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/development/reconcilers"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Building a reconciler</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#steps" class="table-of-contents__link toc-highlight">Steps</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
