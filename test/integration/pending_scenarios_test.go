@@ -171,21 +171,20 @@ func pendingScenarios() []scenario {
 					anyExit: true,
 				},
 				// The controller stops waiting before the agent answers, so the
-				// step above prints no job_id. The job list has the job. It is
-				// found by the name of its interface: a different client, or
-				// the restore of a behavior test, can create an interface
-				// after it (osapi-io/osapi#1983), and a run on a different
-				// target of the same controller makes its own. The limit is
-				// the API's maximum, so that the jobs of the other runs do not
-				// push the job off the page (osapi-io/osapi#2104).
+				// step above prints no job_id. The audit entry of the create
+				// has it, when the request ends. Its path has the interface,
+				// whose name has the run's stamp, so the entry is the run's
+				// own. The job list can give the job with no operation while
+				// the rescue rolls it back (osapi-io/osapi#2156).
 				{
-					name: "read the job of the change",
+					name:  "read the job of the change",
+					wait:  15 * time.Second,
+					pause: time.Second,
 					cli: []string{
-						"client", "job", "list", "--limit", "100", "--json",
+						"client", "audit", "list", "--json", "--writes", "--limit", "100",
+						"--operation", "/api/node/{target}/interface/" + cut,
 					},
-					capture: map[string]string{
-						"tried": "items[operation.data.name=" + cut + "].id",
-					},
+					capture: map[string]string{"tried": "items[method=POST].job_id"},
 				},
 				{
 					name:  "the agent answers again after the rescue",
