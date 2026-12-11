@@ -558,7 +558,11 @@ func (d *Linux) managed(
 		if dirEntry.IsDir() || !strings.HasPrefix(dirEntry.Name(), "osapi-") {
 			continue
 		}
-		if entry := d.buildEntryFromState(ctx, d.dir+"/"+dirEntry.Name()); entry != nil {
+		entry, err := d.buildEntryFromState(ctx, d.dir+"/"+dirEntry.Name())
+		if err != nil {
+			return nil, fmt.Errorf("sysctl list: %w", err)
+		}
+		if entry != nil {
 			managed[entry.Key] = entry.Value
 		}
 	}
@@ -584,11 +588,12 @@ func value(
 }
 
 // buildEntryFromState creates an Entry from file-state KV metadata.
-// Returns nil if the entry is not managed or has been undeployed.
+// Returns nil if the entry is not managed or has been undeployed, and the
+// error of a record or a store that cannot be read.
 func (d *Linux) buildEntryFromState(
 	ctx context.Context,
 	path string,
-) *Entry {
+) (*Entry, error) {
 	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
@@ -596,19 +601,18 @@ func (d *Linux) buildEntryFromState(
 		d.files,
 		managedfile.GetInput{Path: path},
 	)
-	if err != nil || !st.Deployed {
-		return nil
+	if err != nil {
+		return nil, err
 	}
-
 	key, ok := st.Record.Metadata["key"]
-	if !ok {
-		return nil
+	if !st.Deployed || !ok {
+		return nil, nil
 	}
 
 	return &Entry{
 		Key:   key,
 		Value: st.Record.Metadata["value"],
-	}
+	}, nil
 }
 
 // confPath returns the conf file path for a sysctl key, such as

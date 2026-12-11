@@ -1805,6 +1805,20 @@ func (suite *LinuxPublicTestSuite) TestList() {
 			wantErr: "sysctl list",
 		},
 		{
+			name: "when the record store cannot be read, it fails",
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "10\n"})
+				suite.Require().NoError(suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("vm.swappiness = 10\n"),
+					0o644,
+				))
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, errors.New("nats: timeout"))
+			},
+			wantErr: "sysctl list: read state: nats: timeout",
+		},
+		{
 			name:    "when the prefix is not a parameter name",
 			prefix:  "../etc",
 			wantErr: "invalid sysctl key",
