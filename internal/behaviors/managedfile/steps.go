@@ -132,7 +132,7 @@ func StepsChecked(
 var ErrSpecialMode = errors.New("the mode has a setuid, setgid or sticky bit")
 
 // ErrNoAccount is the error of an owner or a group that the host does not
-// have.
+// have, as a read of its accounts that worked tells.
 var ErrNoAccount = errors.New("the host has no such user or group")
 
 // WriteStep makes in.Path hold in.Content with its mode, owner and group,
@@ -225,7 +225,7 @@ func IDs(
 	src.Exec = noCommands{}
 	// A read that fails in part keeps what the others read: a name that
 	// it found is good, and a name that it did not find fails with the
-	// error of the read.
+	// error of the read, not ErrNoAccount, as the host can have it.
 	out, readErr := collectUsers(ctx, src)
 	info, _ := out.(*users.Info)
 	if info == nil {
@@ -233,7 +233,7 @@ func IDs(
 	}
 	missing := func(kind string, name string) error {
 		if readErr != nil {
-			return fmt.Errorf("%s %s: %w: read the accounts: %w", kind, name, ErrNoAccount, readErr)
+			return fmt.Errorf("%s %s: read the accounts: %w", kind, name, readErr)
 		}
 
 		return fmt.Errorf("%s %s: %w", kind, name, ErrNoAccount)
