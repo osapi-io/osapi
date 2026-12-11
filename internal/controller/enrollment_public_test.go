@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -33,9 +34,11 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -239,7 +242,7 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 		wantErr string
 	}{
 		{
-			name: "an operator signing key and a system user start the revoker",
+			name: "an operator signing key and a system user start the revoker, with the audit log",
 			key:  func() string { return s.seedFile(nkeys.CreateOperator, nil) },
 		},
 		{
@@ -290,6 +293,18 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			revoke := s.revocationDeps()
+			// A revocation older than agent_ttl, which the revocation
+			// reconciler removes when the controller starts.
+			nc, err := bus.Dial(ctx, slog.Default(), natsOptions(cfg))
+			s.Require().NoError(err)
+			defer nc.Close()
+			enrollment := bus.EnrollmentKV("test", cfg.NATS.Enrollment)
+			s.Require().NoError(nc.KVCreateOrUpdate(ctx, enrollment))
+			user, _ := nkeys.CreateUser()
+			userPub, _ := user.PublicKey()
+			_, err = nc.KVPut(ctx, enrollment.Bucket, "natsrevoked."+userPub,
+				[]byte(strconv.FormatInt(time.Now().Add(-2*time.Hour).Unix(), 10)))
+			s.Require().NoError(err)
 
 			c, err := controller.New(ctx, slog.Default(), cfg)
 			if tt.wantErr != "" {
@@ -301,8 +316,23 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			}
 			s.Require().NoError(err)
 			s.Require().NoError(c.Start())
-			c.Stop(context.Background())
+			defer c.Stop(context.Background())
 			s.NotNil(revoke.Revoker)
+			// The controller gives the revoker its audit log: the removal
+			// is an entry.
+			log := audit.NewStreamStore(slog.Default(), nc,
+				job.ApplyNamespaceToInfraName("test", cfg.NATS.Audit.Stream),
+				job.ApplyNamespaceToSubjects("test", cfg.NATS.Audit.Subject))
+			s.Eventually(func() bool {
+				entries, _, _ := log.List(ctx, 100, 0)
+				for _, e := range entries {
+					if e.Action == "nats.revocation.remove" && e.Target == userPub {
+						return true
+					}
+				}
+
+				return false
+			}, 5*time.Second, 50*time.Millisecond)
 		})
 	}
 }

@@ -183,7 +183,7 @@ func startEnrollment(
 				slog.String("account_jwt_file", f),
 				slog.String("fix", "osapi nats auth operator update"),
 			)
-		} else if revoker, err = startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher); err != nil {
+		} else if revoker, err = startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher, auditLog); err != nil {
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
@@ -366,6 +366,7 @@ func startRevocation(
 	conn *jobclient.Connection,
 	bucket string,
 	watcher *admission.Watcher,
+	auditLog audit.Writer,
 ) (*natsrevoke.Revoker, error) {
 	r := cfg.Controller.Join.Revocation
 	data, err := avfs.ReadFile(hostFS, r.OperatorSigningKeyFile)
@@ -393,6 +394,7 @@ func startRevocation(
 		Signer:         signer,
 		AccountJWTFile: r.AccountJWTFile,
 		TTL:            ttl,
+		Audit:          auditLog,
 		Logger:         log,
 	})
 	watcher.SetRevoker(revoker)

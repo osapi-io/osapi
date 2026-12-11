@@ -39,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,6 +52,8 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
+
+	"github.com/osapi-io/osapi/internal/audit"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
@@ -87,7 +90,10 @@ type Config struct {
 	AccountJWTFile string
 	// TTL is how long a JWT of an agent lasts. A revocation older than TTL
 	// is removed: each JWT that it refuses expired. Zero keeps each one.
-	TTL    time.Duration
+	TTL time.Duration
+	// Audit is the audit log, which has each revocation that the revoker
+	// removes, or nil.
+	Audit  audit.Writer
 	Logger *slog.Logger
 }
 
@@ -215,6 +221,7 @@ func (r *Revoker) revocations(
 			if err := r.cfg.KV.KVDelete(ctx, r.cfg.Bucket, k); err != nil {
 				return nil, fmt.Errorf("remove %s: %w", k, err)
 			}
+			r.audit(ctx, strings.TrimPrefix(k, kvPrefix), at)
 
 			continue
 		}
@@ -222,6 +229,31 @@ func (r *Revoker) revocations(
 	}
 
 	return out, nil
+}
+
+// audit writes the entry of the revocation of user, from the time at,
+// that the revoker removed. Two controllers can remove the same revocation
+// at the same time, and then each one writes an entry. A write that fails
+// is a warning: the revocation is already removed.
+func (r *Revoker) audit(
+	ctx context.Context,
+	user string,
+	at int64,
+) {
+	if r.cfg.Audit == nil {
+		return
+	}
+	e := audit.Change(ctx, audit.ActorSystem, "agent_ttl", "nats.revocation.remove", user,
+		http.StatusOK, "revoked_at="+time.Unix(at, 0).UTC().Format(time.RFC3339)+
+			" agent_ttl="+r.cfg.TTL.String())
+	// The revocation is already removed, so its entry is written also
+	// when ctx ends.
+	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), e); err != nil {
+		r.cfg.Logger.Warn("failed to write an audit entry",
+			slog.String("action", e.Action),
+			slog.String("error", err.Error()),
+		)
+	}
 }
 
 // revocationKey is revoked in a fixed order.
