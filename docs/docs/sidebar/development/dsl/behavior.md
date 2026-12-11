@@ -690,7 +690,7 @@ it against the lab with go test -tags integration before you push.
 
 ## The host a provider gets
 
-### `h.Platform, h.Container, h.Hostname, h.Name()`
+### `h.Platform behavior.PlatformName, h.Container bool, h.Hostname func() string, h.Name() string`
 
 The platform of the agent as gohai names it, such as debian or fedora; whether
 the agent runs in a container; and its hostname now. h.Name() reads the hostname
@@ -703,7 +703,7 @@ Use: To choose what a builder returns. A builder that cannot manage the host,
 such as a writer in a container, returns the reader, or ErrUnsupported so the
 methods report skipped.
 
-### `h.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)`
+### `h.Escalator host.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)`
 
 Runs a privileged step of the behavior as root, with in as its input, and
 decodes its output. The agent sends the request to the root broker, which checks
@@ -715,7 +715,7 @@ that writes only the paths of the step. A read escalates only to a read step.
 Use: For each change that needs root and that no shape of Root makes safe: a
 file in a directory that root owns, a signal, a kernel parameter.
 
-### `h.Root`
+### `h.Root host.Root`
 
 The root broker, which Builder.Build puts behind each RunPrivilegedCmd of
 h.Exec: RunRoot sends the program and its arguments, with the behavior that
@@ -727,7 +727,7 @@ line against the shapes.
 Use: Never directly: a provider runs a program as root through
 h.Exec.RunPrivilegedCmd.
 
-### `h.Facts`
+### `h.Facts func() map[string]any`
 
 The facts that the agent collected last, by their JSON names, as a func that
 returns them. A template that the provider renders with behavior.Render reads
@@ -736,17 +736,17 @@ them as .Facts. The tests give none, so a template example reads only its vars.
 Use: Only to render a template that a person uploaded. A value that the provider
 uses itself comes from a gohai collector.
 
-### `h.FS`
+### `h.FS avfs.VFS`
 
-The filesystem of the host, an avfs.VFS. The agent gives the real one. The tests
-give an in-memory one, so an example says the files before the call with Exists
-and Links, and the files after it with Wrote, MadeDir and Removed.
+The filesystem of the host. The agent gives the real one. The tests give an
+in-memory one, so an example says the files before the call with Exists and
+Links, and the files after it with Wrote, MadeDir and Removed.
 
 Use: For each file that the provider reads or writes itself, never the os
 package. A file that osapi owns goes through managedfile; atomicfile.Write
 writes one in place.
 
-### `h.Exec`
+### `h.Exec host.Exec`
 
 Runs a program: RunCmd as the agent's user, RunPrivilegedCmd as root through the
 broker, RunPrivilegedCmdWithStdin for a secret, RunPrivilegedCmdFull for a
@@ -761,7 +761,7 @@ Use: For a write, such as systemctl start or apt-get install, and for a read of
 what is not a fact of the host, with .NotAFact. A read of a fact goes through
 h.Sources().
 
-### `h.CommandEnabled`
+### `h.CommandEnabled bool`
 
 The agent's agent.command.enabled: false refuses each command that a caller
 names. The tests give true.
@@ -769,7 +769,7 @@ names. The tests give true.
 Use: In a method that runs a command the caller names, such as docker exec:
 refuse the call when it is false, as the command DSL does.
 
-### `h.Sources()`
+### `h.Sources() source.Sources`
 
 The sources that a gohai collector reads the host through: h.FS, h.Exec, h.Now
 and h.Resolver. Thus services.NewWith(h.Sources()).Collect(ctx, nil) reads the
@@ -779,7 +779,7 @@ and the commands of Prints.
 Use: For each read of a fact of the host. The gohai test check fails a read that
 runs a command another way.
 
-### `h.FileState, h.FileStateBucket`
+### `h.FileState provider.FileState, h.FileStateBucket string`
 
 The KV store where osapi keeps a record of each file that it wrote, and its
 bucket. nil when the agent has no store. The tests give an in-memory store.
@@ -787,7 +787,7 @@ bucket. nil when the agent has no store. The tests give an in-memory store.
 Use: Only through managedfile, which declares KeepsState. A provider does not
 read or write records itself.
 
-### `h.Objects`
+### `h.Objects host.Objects`
 
 Reads an object of the Object Store, such as a file that osapi client file
 upload stored. nil when the agent has no store. The tests give the objects of
@@ -795,7 +795,7 @@ Stored.
 
 Use: Only through the object building block, which the behavior requires.
 
-### `h.Settings, h.Required`
+### `h.Settings any, h.Required map[string]any`
 
 The decoded settings of the behavior, which Settings\[T](h) reads, and the
 providers of the behaviors that it requires, which Require reads. The tests give
@@ -804,7 +804,7 @@ same fake host.
 
 Use: Through Settings\[T](h) and Require\[P](h, b), not the fields.
 
-### `h.Now, h.Time()`
+### `h.Now func() time.Time, h.Time() time.Time`
 
 The clock of the host. Time reads it. The tests give behaviortest.Now,
 2026-01-02 03:04:05 UTC.
@@ -812,7 +812,7 @@ The clock of the host. Time reads it. The tests give behaviortest.Now,
 Use: For each time that a provider computes, such as an uptime from a boot time.
 Never time.Now.
 
-### `h.Resolver, h.Logger`
+### `h.Resolver source.Resolver, h.Logger *slog.Logger`
 
 The name resolver that gohai uses, such as for the canonical FQDN, and the
 logger of the agent. The tests give a resolver that answers without the network,
@@ -821,7 +821,7 @@ and a logger that discards.
 Use: The resolver goes to gohai through h.Sources(). Log with h.Logger only what
 a span does not carry.
 
-### `h.ListenICMP`
+### `h.ListenICMP func(string) (net.PacketConn, error)`
 
 Opens an ICMP datagram socket, udp4 or udp6, as the agent, with no root: Linux
 gives one to each group in net.ipv4.ping_group_range. The tests give a socket
