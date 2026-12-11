@@ -101,9 +101,14 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.provider = sysctl.NewLinuxProvider(
 		suite.logger,
 		suite.memFs,
-		suite.mockStateKV, "file-state",
+		managedfile.NewDebian(
+			suite.memFs,
+			suite.mockStateKV,
+			"file-state",
+			suite.mockExec,
+			testMachineID,
+		),
 		suite.mockExec,
-		testMachineID,
 	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 
@@ -130,42 +135,6 @@ func (suite *LinuxPublicTestSuite) recordFirst() {
 			return strings.Contains(string(v), managedfile.Unapplied)
 		})).
 		Return(uint64(1), nil)
-}
-
-func (suite *LinuxPublicTestSuite) TestWithFiles() {
-	tests := []struct {
-		name string
-	}{
-		{name: "when given a managed file provider, the conf files go through it"},
-	}
-
-	for _, tc := range tests {
-		suite.Run(tc.name, func() {
-			otherKV := providermocks.NewMockFileState(suite.ctrl)
-			files := managedfile.NewDebian(suite.memFs, otherKV, "file-state", nil, testMachineID)
-			p := suite.provider.WithFiles(files)
-			otherKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
-				Return(nil, jetstream.ErrKeyNotFound)
-			// The record before the file, and the record after it.
-			otherKV.EXPECT().
-				KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
-				Return(uint64(1), nil).
-				Times(2)
-			suite.mockEsc.EXPECT().
-				Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
-				Return([]byte("{}"), nil)
-
-			result, err := p.Create(
-				context.Background(),
-				sysctl.Entry{Key: "vm.swappiness", Value: "10"},
-			)
-
-			suite.NoError(err)
-			suite.True(
-				result.Changed,
-			)
-		})
-	}
 }
 
 func (suite *LinuxPublicTestSuite) TestWithDir() {
@@ -1029,9 +998,14 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
-					suite.mockStateKV, "file-state",
+					managedfile.NewDebian(
+						vfs,
+						suite.mockStateKV,
+						"file-state",
+						suite.mockExec,
+						testMachineID,
+					),
 					suite.mockExec,
-					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
@@ -1075,9 +1049,14 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
-					suite.mockStateKV, "file-state",
+					managedfile.NewDebian(
+						vfs,
+						suite.mockStateKV,
+						"file-state",
+						suite.mockExec,
+						testMachineID,
+					),
 					suite.mockExec,
-					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
@@ -1552,9 +1531,14 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 				suite.provider = sysctl.NewLinuxProvider(
 					suite.logger,
 					vfs,
-					suite.mockStateKV, "file-state",
+					managedfile.NewDebian(
+						vfs,
+						suite.mockStateKV,
+						"file-state",
+						suite.mockExec,
+						testMachineID,
+					),
 					suite.mockExec,
-					testMachineID,
 				).WithHost(host.Host{Escalator: suite.mockEsc})
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
@@ -1677,9 +1661,8 @@ func (suite *LinuxPublicTestSuite) failing(
 	return sysctl.NewLinuxProvider(
 		suite.logger,
 		vfs,
-		suite.mockStateKV, "file-state",
+		managedfile.NewDebian(vfs, suite.mockStateKV, "file-state", suite.mockExec, testMachineID),
 		suite.mockExec,
-		testMachineID,
 	).WithHost(host.Host{Escalator: suite.mockEsc})
 }
 

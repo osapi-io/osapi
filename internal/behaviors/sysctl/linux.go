@@ -35,7 +35,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	"github.com/osapi-io/osapi/internal/provider"
 )
 
 // ProcDir is where the kernel shows its parameters, one file each, the dots
@@ -76,33 +75,22 @@ type Linux struct {
 	h host.Host
 }
 
-// NewLinuxProvider makes a new Linux provider.
+// NewLinuxProvider makes a new Linux provider, which writes the conf files
+// through files. The sysctl behavior passes the one that the agent built for
+// the managedfile behavior that it requires.
 func NewLinuxProvider(
 	logger *slog.Logger,
 	fs avfs.VFS,
-	stateKV provider.FileState,
-	stateBucket string,
+	files managedfile.Provider,
 	execManager host.Exec,
-	machineID func() string,
 ) *Linux {
 	return &Linux{
 		logger:      logger.With(slog.String("subsystem", "provider.sysctl")),
 		fs:          fs,
 		execManager: execManager,
-		files:       managedfile.NewDebian(fs, stateKV, stateBucket, execManager, machineID),
+		files:       files,
 		dir:         DefaultDir,
 	}
-}
-
-// WithFiles sets the managed file provider the conf files are written
-// through. The sysctl behavior passes the one the agent built for the
-// managedfile behavior it requires.
-func (d *Linux) WithFiles(
-	files managedfile.Provider,
-) *Linux {
-	d.files = files
-
-	return d
 }
 
 // WithHost sets the host whose Escalator runs the privileged steps.
