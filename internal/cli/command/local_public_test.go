@@ -635,13 +635,38 @@ func (s *LocalPublicTestSuite) TestReadBack() {
 }
 
 func (s *LocalPublicTestSuite) TestFlagName() {
-	t := reflect.TypeFor[struct {
+	type in struct {
 		SigningKey string `json:"signing_key,omitempty"`
 		Plain      string
-	}]()
-
-	s.Equal("signing-key", command.FlagName(t.Field(0)))
-	s.Equal("Plain", command.FlagName(t.Field(1)))
+		Hidden     string `json:"-"`
+	}
+	tests := []struct {
+		name         string
+		field        string
+		validateFunc func(got string)
+	}{
+		{
+			name:         "when the json name has an underscore, it is a dash",
+			field:        "SigningKey",
+			validateFunc: func(got string) { s.Equal("signing-key", got) },
+		},
+		{
+			name:         "when the field has no json name, it is the Go name",
+			field:        "Plain",
+			validateFunc: func(got string) { s.Equal("Plain", got) },
+		},
+		{
+			name:         "when JSON leaves the field out, it has no flag",
+			field:        "Hidden",
+			validateFunc: func(got string) { s.Empty(got) },
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			f, _ := reflect.TypeFor[in]().FieldByName(tt.field)
+			tt.validateFunc(command.FlagName(f))
+		})
+	}
 }
 
 func TestLocalPublicTestSuite(

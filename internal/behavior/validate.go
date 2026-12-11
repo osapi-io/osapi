@@ -821,8 +821,8 @@ func unflaggable(
 	var names []string
 	for i := range in.NumField() {
 		f := in.Field(i)
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if !f.IsExported() || name == "" || name == "-" {
+		name := jsontag.Tagged(f)
+		if !f.IsExported() || name == "" {
 			continue
 		}
 		// The CLI owns which types a flag holds; its generator builds each.
@@ -869,7 +869,7 @@ func sentEmpty(
 	var body []reflect.StructField
 	for i := range m.In.NumField() {
 		f := m.In.Field(i)
-		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != m.KeyField {
+		if jsontag.Tagged(f) != m.KeyField {
 			body = append(body, f)
 		}
 	}
@@ -900,11 +900,11 @@ func inputProblems(
 		if !f.IsExported() {
 			continue
 		}
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		switch name {
-		case "-":
+		if jsontag.Name(f) == "" {
 			continue
-		case "":
+		}
+		name := jsontag.Tagged(f)
+		if name == "" {
 			out = append(out, fmt.Sprintf("input field %s has no json name", f.Name))
 
 			continue
@@ -939,8 +939,7 @@ func outputProblems(
 		if !f.IsExported() {
 			continue
 		}
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "" {
+		if jsontag.Name(f) != "" && jsontag.Tagged(f) == "" {
 			problems = append(problems, fmt.Sprintf("output field %s has no json name", f.Name))
 		}
 		if hasArray(f.Type) {

@@ -326,8 +326,8 @@ func FieldShape(
 	var parts []string
 	for i := range t.NumField() {
 		f := t.Field(i)
-		json := strings.Split(f.Tag.Get("json"), ",")[0]
-		if !f.IsExported() || json == "-" || json == "" {
+		json := jsontag.Tagged(f)
+		if !f.IsExported() || json == "" {
 			continue
 		}
 		if input && Required(f) {

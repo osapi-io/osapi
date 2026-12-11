@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -204,7 +205,7 @@ func liveField(
 	name string,
 ) (reflect.Value, bool) {
 	for i := range v.NumField() {
-		if strings.Split(v.Type().Field(i).Tag.Get("json"), ",")[0] == name {
+		if jsontag.Tagged(v.Type().Field(i)) == name {
 			return v.Field(i), true
 		}
 	}

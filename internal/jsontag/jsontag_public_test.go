@@ -156,3 +156,55 @@ func (s *JSONTagPublicTestSuite) TestTagged() {
 		})
 	}
 }
+
+func (s *JSONTagPublicTestSuite) TestHasOption() {
+	tests := []struct {
+		name         string
+		field        reflect.StructField
+		opt          string
+		validateFunc func(got bool)
+	}{
+		{
+			name:         "when the tag has the option after its name, it is true",
+			field:        field("WithOpts"),
+			opt:          "omitempty",
+			validateFunc: func(got bool) { s.True(got) },
+		},
+		{
+			name:         "when the tag has only options, it is true",
+			field:        field("OnlyOpts"),
+			opt:          "omitempty",
+			validateFunc: func(got bool) { s.True(got) },
+		},
+		{
+			name:         "when the tag has a different option, it is false",
+			field:        field("WithOpts"),
+			opt:          "omitzero",
+			validateFunc: func(got bool) { s.False(got) },
+		},
+		{
+			name:         "when the tag has no options, it is false",
+			field:        field("Named"),
+			opt:          "omitempty",
+			validateFunc: func(got bool) { s.False(got) },
+		},
+		{
+			name:         "when the name is the option, it is false",
+			field:        reflect.StructField{Name: "N", Tag: `json:"omitempty"`},
+			opt:          "omitempty",
+			validateFunc: func(got bool) { s.False(got) },
+		},
+		{
+			name:         "when the field has no json tag, it is false",
+			field:        field("Untagged"),
+			opt:          "omitempty",
+			validateFunc: func(got bool) { s.False(got) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(jsontag.HasOption(tc.field, tc.opt))
+		})
+	}
+}

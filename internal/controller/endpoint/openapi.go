@@ -547,8 +547,7 @@ func (b *builder) object(
 		}
 		required := validates(f, "required")
 		if response {
-			tag := f.Tag.Get("json")
-			required = !strings.Contains(tag, ",omitempty") && !strings.Contains(tag, ",omitzero")
+			required = !jsontag.HasOption(f, "omitempty") && !jsontag.HasOption(f, "omitzero")
 		}
 		if required {
 			s.Required = append(s.Required, name)

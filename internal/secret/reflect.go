@@ -383,8 +383,8 @@ func plainFields(
 	keep := make([]bool, len(all))
 	byName := map[string][]int{}
 	for i, f := range all {
-		name, ok := jsonKey(f.StructField)
-		if !ok {
+		name := jsontag.Name(f.StructField)
+		if name == "" {
 			keep[i] = true
 
 			continue
@@ -415,23 +415,6 @@ func plainFields(
 	return out, changed
 }
 
-// jsonKey is the JSON name of f: its tag name, or its Go name. It is false
-// for a field with the tag "-", which JSON leaves out.
-func jsonKey(
-	f reflect.StructField,
-) (string, bool) {
-	tag := f.Tag.Get("json")
-	if tag == "-" {
-		return "", false
-	}
-	name, _, _ := strings.Cut(tag, ",")
-	if name == "" {
-		return f.Name, true
-	}
-
-	return name, true
-}
-
 // dominant is the field of idx, the fields of one JSON name, that JSON
 // keeps: the one shallowest field, or of the shallowest, the one with a JSON
 // name in its tag.
@@ -449,7 +432,7 @@ func dominant(
 			continue
 		}
 		at = append(at, i)
-		if name, _, _ := strings.Cut(all[i].Tag.Get("json"), ","); name != "" {
+		if jsontag.Tagged(all[i].StructField) != "" {
 			tagged = append(tagged, i)
 		}
 	}
@@ -479,11 +462,10 @@ func depthFields(
 	changed := false
 	for f := range t.Fields() {
 		embedded := f.Anonymous && f.Type.Kind() == reflect.Struct
-		tagName, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		// JSON promotes the fields of an embedded struct with no JSON
 		// name, so the copy has them as its own fields. reflect.StructOf
 		// cannot embed a type with methods, which an exported one can have.
-		if embedded && tagName == "" {
+		if embedded && jsontag.Name(f) != "" && jsontag.Tagged(f) == "" {
 			inner, c := depthFields(f.Type, depth+1)
 			out = append(out, inner...)
 			changed = changed || c

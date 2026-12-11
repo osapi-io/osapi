@@ -35,6 +35,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
@@ -519,12 +520,9 @@ func stepFields(
 		if !f.IsExported() {
 			continue
 		}
-		name := strings.Split(f.Tag.Get("json"), ",")[0]
-		if name == "-" {
-			continue
-		}
+		name := jsontag.Name(f)
 		if name == "" {
-			name = f.Name
+			continue
 		}
 		switch x := v.Field(i).Interface().(type) {
 		case FileMode:

@@ -28,11 +28,11 @@ import (
 	"net/http"
 	"reflect"
 	"regexp"
-	"strings"
 	"sync"
 
 	"github.com/labstack/echo/v5"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -166,11 +166,7 @@ func patternsOf(
 
 			break
 		}
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "" {
-			name = f.Name
-		}
-		ps.fields = append(ps.fields, pattern{index: i, name: name, re: re})
+		ps.fields = append(ps.fields, pattern{index: i, name: jsontag.Name(f), re: re})
 	}
 	patterns[t] = ps
 
@@ -199,7 +195,7 @@ func Form(
 		if f.Tag.Get("in") != "form" {
 			continue
 		}
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		name := jsontag.Tagged(f)
 		if f.Type == reflect.TypeFor[[]byte]() {
 			file, _, err := req.FormFile(name)
 			if errors.Is(err, http.ErrMissingFile) {

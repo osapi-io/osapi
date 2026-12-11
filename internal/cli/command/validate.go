@@ -32,6 +32,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -555,7 +556,7 @@ func structFields(
 	}
 	var out []reflect.StructField
 	for f := range t.Fields() {
-		if f.IsExported() && !strings.HasPrefix(f.Tag.Get("json"), "-") {
+		if f.IsExported() && jsontag.Name(f) != "" {
 			out = append(out, f)
 		}
 	}
@@ -568,7 +569,7 @@ func flagProblems(
 	f reflect.StructField,
 ) []string {
 	var out []string
-	if n, _, _ := strings.Cut(f.Tag.Get("json"), ","); n == "" {
+	if jsontag.Tagged(f) == "" {
 		out = append(out, "input field "+f.Name+" has no json name.")
 	}
 	if fl, ok := f.Tag.Lookup("flag"); ok && fl != FlagName(f) {

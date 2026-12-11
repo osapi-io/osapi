@@ -26,6 +26,7 @@ package jsontag
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -52,6 +53,17 @@ func Tagged(
 	name, _ := tagName(f)
 
 	return name
+}
+
+// HasOption is whether the json tag of f has the option opt after its
+// name, such as omitempty or omitzero.
+func HasOption(
+	f reflect.StructField,
+	opt string,
+) bool {
+	_, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+
+	return slices.Contains(strings.Split(opts, ","), opt)
 }
 
 // tagName is the part of the json tag of f before its first comma, and

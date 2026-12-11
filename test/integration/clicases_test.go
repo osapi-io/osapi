@@ -37,6 +37,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // cliCase is one CLI command from its definition: its words, its examples
@@ -384,7 +385,7 @@ func (s *CLICasesTestSuite) TestEachLiveFieldIsAField() {
 					found := false
 					for i := range t.NumField() {
 						f := t.Field(i)
-						if strings.Split(f.Tag.Get("json"), ",")[0] != l.Field {
+						if jsontag.Tagged(f) != l.Field {
 							continue
 						}
 						found = true

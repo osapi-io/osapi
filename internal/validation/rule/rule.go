@@ -32,6 +32,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // Extension is the OpenAPI extension that carries a field's whole validate
@@ -387,12 +389,9 @@ func Untagged(
 	var out []string
 	for i := range t.NumField() {
 		f := t.Field(i)
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if !f.IsExported() || name == "-" {
+		name := jsontag.Name(f)
+		if !f.IsExported() || name == "" {
 			continue
-		}
-		if name == "" {
-			name = f.Name
 		}
 		if _, ok := f.Tag.Lookup("validate"); !ok {
 			out = append(out, name)
@@ -534,7 +533,7 @@ func Needs(
 	var out []Need
 	for i := range t.NumField() {
 		f := t.Field(i)
-		if !f.IsExported() || strings.HasPrefix(f.Tag.Get("json"), "-") {
+		if !f.IsExported() || jsontag.Name(f) == "" {
 			continue
 		}
 		tag := f.Tag.Get("validate")
