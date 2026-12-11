@@ -135,7 +135,7 @@ func (s *UsesPublicTestSuite) TestOnlyModeIsTested() {
 		{use: cryptoreport.Signatures, pkg: "./internal/pki/"},
 		{use: cryptoreport.Seal, pkg: "./internal/secret/seal/"},
 		{use: cryptoreport.Vault, pkg: "./internal/secret/vault/natsvault/"},
-		{use: cryptoreport.NATSAuth, pkg: "./internal/cryptoreport/"},
+		{use: cryptoreport.NATSAuth, pkg: "./internal/natsauth/"},
 		{use: cryptoreport.Store, pkg: "./internal/cryptoreport/"},
 	}
 	for _, tc := range tests {
