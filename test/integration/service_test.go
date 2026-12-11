@@ -125,6 +125,16 @@ func startServer() error {
 				return fmt.Errorf("start %s: %w", c, err)
 			}
 			serverProcesses = append(serverProcesses, cmd)
+			// The controller and the agent read the certificate that NATS
+			// makes at its first start (osapi-io/osapi#2142).
+			cert := filepath.Join(keyDirOf(tempDir, "nats"), "tls", "nats.crt")
+			if c == "nats" && !waitFor(30*time.Second, func() bool {
+				_, err := os.Stat(cert)
+
+				return err == nil
+			}) {
+				return fmt.Errorf("NATS made no certificate %s", cert)
+			}
 		}
 
 		return nil
