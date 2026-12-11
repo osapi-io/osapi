@@ -73,7 +73,7 @@ type secretIn struct {
 	Env      map[string]secret.Value `json:"env"      validate:"omitempty"`
 	Vars     map[string]secret.Value `json:"vars"`
 	Tags     []string                `json:"tags"     validate:"omitempty,max=3,dive,max=9"`
-	Free     map[string]any          `json:"free"     validate:"omitempty,dive,max=9"`
+	Free     map[string]any          `json:"free"     validate:"omitempty,dive,required"`
 	Keyed    map[string]string       `json:"keyed"    validate:"omitempty,dive,keys,max=9,endkeys,max=8"`
 }
 

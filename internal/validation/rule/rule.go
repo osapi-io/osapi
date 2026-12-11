@@ -254,6 +254,10 @@ func Apply(
 			return false, fmt.Errorf(
 				"validate oneof on %s: the type has Values; use validate enum", typ)
 		case flags[name]:
+		case (name == "min" || name == "max" || name == "len") && !bounded(typ):
+			return false, fmt.Errorf(
+				"validate %s on %s: it must be on a string, a number, a slice, an array or a map",
+				name, typ)
 		case name == "min" || name == "max" || name == "len":
 			n, err := strconv.ParseFloat(param, 64)
 			if err != nil {
@@ -296,6 +300,27 @@ func Apply(
 	}
 
 	return Has(tag, "required"), nil
+}
+
+// bounded reports whether the validator can check min, max and len on a
+// value of typ, through each pointer: the length of a string, a slice, an
+// array or a map, or the value of a number. It panics on each other kind,
+// such as a bool, or an interface that holds one.
+func bounded(
+	typ reflect.Type,
+) bool {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	switch typ.Kind() {
+	case reflect.String, reflect.Slice, reflect.Array, reflect.Map,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64:
+		return true
+	default:
+		return false
+	}
 }
 
 // Options are the values that a field of type typ with the validate tag

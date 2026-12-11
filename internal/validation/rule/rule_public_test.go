@@ -275,6 +275,60 @@ func (s *RulePublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when a bound is on a value of any type, it is an error",
+			tag:  "omitempty,dive,max=9",
+			typ:  reflect.TypeFor[map[string]any](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate max on interface {}: "+
+					"it must be on a string, a number, a slice, an array or a map")
+			},
+		},
+		{
+			name: "when a bound is on a pointer to any, it is an error",
+			tag:  "max=9",
+			typ:  reflect.TypeFor[*any](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate max on *interface {}: "+
+					"it must be on a string, a number, a slice, an array or a map")
+			},
+		},
+		{
+			name: "when a bound is on an item that is a pointer to any, it is an error",
+			tag:  "dive,max=9",
+			typ:  reflect.TypeFor[[]*any](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate max on *interface {}: "+
+					"it must be on a string, a number, a slice, an array or a map")
+			},
+		},
+		{
+			name: "when a bound is on a bool, it is an error",
+			tag:  "max=1",
+			typ:  reflect.TypeFor[bool](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate max on bool: "+
+					"it must be on a string, a number, a slice, an array or a map")
+			},
+		},
+		{
+			name: "when a bound is on a struct, it is an error",
+			tag:  "min=1",
+			typ:  reflect.TypeFor[retry](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate min on rule_test.retry: "+
+					"it must be on a string, a number, a slice, an array or a map")
+			},
+		},
+		{
+			name: "when a bound is on a pointer to a number, it is set",
+			tag:  "omitempty,min=1,max=9",
+			typ:  reflect.TypeFor[*int](),
+			validateFunc: func(g *got, _ bool, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]float64{"min": 1, "max": 9}, g.bounds)
+			},
+		},
+		{
 			name: "when dive is on a type with no items, it is an error",
 			tag:  "dive,max=3",
 			validateFunc: func(_ *got, _ bool, err error) {
