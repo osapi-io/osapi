@@ -777,9 +777,12 @@ func (s *ValidatePublicTestSuite) TestCommandFlags() {
 		MaxJobs  int    `json:"max_jobs"`
 		Body     body   `                                        in:"body"`
 		Hidden   string `json:"-"`
+		Dashed   string `json:"-x"`
 	}
-	s.Equal(map[string]bool{"target": true, "T": true, "max-jobs": true, "reason": true},
-		command.InputFlags(reflect.TypeFor[in]()))
+	s.Equal(
+		map[string]bool{"target": true, "T": true, "max-jobs": true, "reason": true, "-x": true},
+		command.InputFlags(reflect.TypeFor[in]()),
+	)
 }
 
 func TestValidatePublicTestSuite(

@@ -34,6 +34,7 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // Printer is how the output of a method prints: the headings, blocks and
@@ -161,9 +162,9 @@ func Columns(
 
 	cols := make([]Column, 0, out.NumField())
 	for f := range out.Fields() {
-		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+		name := jsontag.Tagged(f)
 		render := f.Tag.Get("render")
-		if !f.IsExported() || name == "" || name == "-" || render == RenderHidden {
+		if !f.IsExported() || name == "" || render == RenderHidden {
 			continue
 		}
 		label := f.Tag.Get("label")
@@ -179,7 +180,7 @@ func Columns(
 			None:      f.Tag.Get("none"),
 			Empty:     f.Tag.Get("empty"),
 			Prefix:    f.Tag.Get("prefix"),
-			OmitEmpty: strings.Contains(opts, "omitempty") || strings.Contains(opts, "omitzero"),
+			OmitEmpty: jsontag.HasOption(f, "omitempty") || jsontag.HasOption(f, "omitzero"),
 			NoTable:   f.Tag.Get("table") == "-",
 			Blocks:    f.Tag.Get("table") == TableBlocks,
 			Sections:  f.Tag.Get("table") == TableSections,
@@ -720,8 +721,7 @@ func keyOf(
 	v := reflect.ValueOf(in)
 	if key != "" && v.Kind() == reflect.Struct {
 		for i := range v.NumField() {
-			name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
-			if name == key {
+			if jsontag.Tagged(v.Type().Field(i)) == key {
 				return fmt.Sprint(v.Field(i).Interface())
 			}
 		}

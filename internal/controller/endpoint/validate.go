@@ -565,14 +565,14 @@ func SentEmpty(
 ) []string {
 	var out []string
 	for _, f := range fs {
-		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "" || name == "-" {
+		name := jsontag.Tagged(f)
+		if name == "" {
 			continue
 		}
 		if !slices.Contains(strings.Split(f.Tag.Get("validate"), ","), "omitempty") {
 			continue
 		}
-		if !slices.Contains(strings.Split(opts, ","), "omitempty") {
+		if !jsontag.HasOption(f, "omitempty") {
 			out = append(out, name)
 		}
 	}

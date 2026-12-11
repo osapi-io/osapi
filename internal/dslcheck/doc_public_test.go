@@ -46,6 +46,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // definitions are the packages that define behaviors, endpoint groups and
@@ -358,11 +359,8 @@ func stringFields(
 	seen[t] = true
 	var out []string
 	for f := range t.Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "" {
-			name = f.Name
-		}
-		if !f.IsExported() || name == "-" {
+		name := jsontag.Name(f)
+		if !f.IsExported() || name == "" {
 			continue
 		}
 		if f.Type == reflect.TypeFor[string]() && names[strings.ToLower(name)] {

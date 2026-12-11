@@ -32,6 +32,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/spf13/cobra"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
 )
@@ -247,14 +248,10 @@ func problem(
 	}
 }
 
-// FlagName is the flag of an input field: its json name, with _ as -.
+// FlagName is the flag of an input field: its json name, with _ as -. It
+// is "" for a field that JSON leaves out, which has no flag.
 func FlagName(
 	f reflect.StructField,
 ) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		name = f.Name
-	}
-
-	return strings.ReplaceAll(name, "_", "-")
+	return strings.ReplaceAll(jsontag.Name(f), "_", "-")
 }
