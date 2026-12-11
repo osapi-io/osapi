@@ -34,10 +34,10 @@ func NewLinux(
 	objects object.Provider,
 	files managedfile.Provider,
 	fs avfs.VFS,
-	hostname string,
+	hostname func() string,
 	facts map[string]any,
 ) Provider {
-	l := &linux{objects: objects, files: files, h: host.Host{FS: fs}, hostname: hostname}
+	l := &linux{objects: objects, files: files, h: host.Host{FS: fs, Hostname: hostname}}
 	if facts != nil {
 		l.facts = func() map[string]any { return facts }
 	}

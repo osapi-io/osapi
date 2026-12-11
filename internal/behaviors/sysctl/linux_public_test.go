@@ -47,7 +47,8 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-const testHostname = "test-host"
+// testHostname is the name of the host.
+func testHostname() string { return "test-host" }
 
 // managedStateJSON returns a JSON-encoded FileState with sysctl metadata.
 func managedStateJSON(

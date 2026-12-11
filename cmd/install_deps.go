@@ -90,11 +90,10 @@ func installProvider() (install.Provider, error) {
 // installHost is the host of the install: this host, with the Escalator
 // that runs each privileged step in this process.
 func installHost() host.Host {
-	hostname, _ := os.Hostname()
 	fs := osfs.NewWithNoIdm()
 	h := host.Host{
 		Platform:        behavior.PlatformName(family.Detect()),
-		Hostname:        hostname,
+		Hostname:        func() string { name, _ := os.Hostname(); return name },
 		Logger:          logger,
 		FS:              fs,
 		Exec:            osapiexec.New(logger),

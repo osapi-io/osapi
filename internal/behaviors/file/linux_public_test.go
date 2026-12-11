@@ -62,6 +62,7 @@ func (s *LinuxPublicTestSuite) TearDownTest() {
 // TestNewLinux: an agent with no file state or no object store has no
 // nil provider to call, so a method returns an error and does not panic.
 func (s *LinuxPublicTestSuite) TestNewLinux() {
+	hostname := "web-01"
 	tests := []struct {
 		name         string
 		required     map[string]any
@@ -103,6 +104,25 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 				s.True(r.Changed)
 			},
 		},
+		{
+			name:     "when the host is renamed after the build, a template renders the new name",
+			required: map[string]any{managedfile.Behavior.Name: s.files},
+			setup: func() {
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Equal("web-02", string(f.Content))
+
+						return true, nil
+					})
+			},
+			validateFunc: func(p file.Provider, err error) {
+				s.Require().NoError(err)
+				_, err = p.Deploy(context.Background(), file.UpdateInput{
+					Content: "{{ .Hostname }}", Path: "/etc/a", ContentType: "template",
+				})
+				s.NoError(err)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -110,10 +130,14 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 			if tc.setup != nil {
 				tc.setup()
 			}
+			hostname = "web-01"
 			p, err := file.Behavior.Provider(behavior.PlatformLinux, host.Host{
 				FS:       memfs.New(),
 				Required: tc.required,
+				Hostname: func() string { return hostname },
 			})
+			// A rename after the build reaches the next deploy.
+			hostname = "web-02"
 			fp, _ := p.(file.Provider)
 			tc.validateFunc(fp, err)
 		})
@@ -183,6 +207,23 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			},
 		},
 		{
+			name: "when the host is renamed after the provider is made, a template renders the new name",
+			in: file.UpdateInput{
+				Content:     "{{ .Hostname }}",
+				Path:        "/etc/t",
+				ContentType: "template",
+			},
+			setup: func() {
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Equal("web-02", string(f.Content))
+
+						return true, nil
+					})
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.NoError(err) },
+		},
+		{
 			name: "when the object is not there it fails",
 			in:   file.UpdateInput{ObjectName: "a", Path: "/etc/a"},
 			setup: func() {
@@ -220,7 +261,11 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			p := file.NewLinux(s.objects, s.files, memfs.New(), "web-01", tc.facts)
+			name := "web-01"
+			p := file.NewLinux(s.objects, s.files, memfs.New(),
+				func() string { return name }, tc.facts)
+			// A rename after the build reaches the next deploy.
+			name = "web-02"
 			tc.validateFunc(p.Deploy(context.Background(), tc.in))
 		})
 	}
@@ -235,7 +280,7 @@ func (s *LinuxPublicTestSuite) TestUndeploy() {
 			name: "when the remove fails, it fails",
 			validateFunc: func() {
 				s.files.EXPECT().Remove(gomock.Any(), "/etc/a").Return(false, errors.New("busy"))
-				p := file.NewLinux(s.objects, s.files, memfs.New(), "web-01", nil)
+				p := file.NewLinux(s.objects, s.files, memfs.New(), nil, nil)
 				_, err := p.Undeploy(context.Background(), "/etc/a")
 				s.ErrorContains(err, "busy")
 			},
@@ -448,7 +493,7 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				)
 				vfs = broken
 			}
-			got, err := file.NewLinux(s.objects, s.files, vfs, "web-01", nil).
+			got, err := file.NewLinux(s.objects, s.files, vfs, nil, nil).
 				Status(context.Background(), "/etc/a")
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)

@@ -76,7 +76,7 @@ func (s *ReaderPublicTestSuite) TestWrites() {
 func (s *ReaderPublicTestSuite) TestReadOnly() {
 	for _, h := range []host.Host{
 		{Platform: behavior.PlatformDebian},
-		{Platform: "alpine", Required: map[string]any{"managedfile": managedfile.NewDebian(nil, nil, "", nil, "")}},
+		{Platform: "alpine", Required: map[string]any{"managedfile": managedfile.NewDebian(nil, nil, "", nil, nil)}},
 	} {
 		p, err := certificate.NewWriter(h)
 		s.Require().NoError(err)

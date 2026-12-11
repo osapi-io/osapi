@@ -74,7 +74,7 @@ type linux struct {
 	services service.Provider
 	exec     host.Exec
 	fs       avfs.VFS
-	hostname string
+	hostname func() string
 	facts    func() map[string]any
 }
 
@@ -98,7 +98,7 @@ func newLinux(
 		services: services,
 		exec:     h.Exec,
 		fs:       h.FS,
-		hostname: h.Hostname,
+		hostname: h.Name,
 		facts:    h.Facts,
 	}, nil
 }
@@ -325,7 +325,7 @@ func (d *linux) command(
 	}
 	content := obj.Content
 	if or(or(s.contentType, obj.ContentType), types.ContentRaw) == types.ContentTemplate {
-		data := behavior.TemplateData{Vars: s.vars, Hostname: d.hostname}
+		data := behavior.TemplateData{Vars: s.vars, Hostname: d.hostname()}
 		if d.facts != nil {
 			data.Facts = d.facts()
 		}

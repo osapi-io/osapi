@@ -98,18 +98,18 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			name:     "when only linux is declared, a distribution without its own provider gets it",
 			declared: "linux",
 			platform: "rocky",
-			host:     host.Host{Hostname: "web-01"},
+			host:     host.Host{Hostname: func() string { return "web-01" }},
 			build: func(h host.Host) (testProvider, error) {
-				return testProvider{prefix: h.Hostname}, nil
+				return testProvider{prefix: h.Name()}, nil
 			},
 			want: testProvider{prefix: "web-01"},
 		},
 		{
 			name:     "when the platform is declared, its builder gets the host",
 			platform: "debian",
-			host:     host.Host{Hostname: "web-01"},
+			host:     host.Host{Hostname: func() string { return "web-01" }},
 			build: func(h host.Host) (testProvider, error) {
-				return testProvider{prefix: h.Hostname}, nil
+				return testProvider{prefix: h.Name()}, nil
 			},
 			want: testProvider{prefix: "web-01"},
 		},

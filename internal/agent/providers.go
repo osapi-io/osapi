@@ -42,7 +42,6 @@ type hostEnv struct {
 	exec      exec.Manager
 	platform  string
 	container bool
-	hostname  string
 	// fileState and fileStateBucket record the files that the providers
 	// deploy. fileState is nil when the agent has no file-state bucket.
 	fileState       provider.FileState

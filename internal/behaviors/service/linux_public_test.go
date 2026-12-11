@@ -667,7 +667,7 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
 				}).AnyTimes()
 			files, err := host.Build(managedfile.Behavior, host.Host{
 				Platform: "debian", FS: s.fs, FileState: state,
-				FileStateBucket: "file-state", Hostname: "web-01",
+				FileStateBucket: "file-state", Hostname: func() string { return "web-01" },
 			})
 			s.Require().NoError(err)
 			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{

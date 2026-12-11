@@ -122,14 +122,12 @@ func Setup(
 	}
 
 	execManager := exec.New(log)
-	hostname, _ := job.GetAgentHostname(cfg.Agent.Hostname)
 	e := hostEnv{
 		log:       log,
 		fs:        fs,
 		exec:      execManager,
 		platform:  plat,
 		container: containerFn(ctx),
-		hostname:  hostname,
 	}
 	e.fileStateBucket, e.objects = openFiles(ctx, e, conn.NATS, namespace, cfg.NATS)
 	if e.fileStateBucket != "" {
@@ -141,9 +139,9 @@ func Setup(
 	memoryProvider := e.memory()
 	loadProvider := e.load()
 
-	// A behavior's provider reads the agent's facts through h.Facts. The
-	// registry is made before the agent, thus facts reads the agent when it
-	// is set below.
+	// A behavior's provider reads the agent's facts and its hostname now
+	// through h.Facts and h.Hostname. The registry is made before the agent,
+	// thus facts reads the agent when it is set below.
 	facts := &agentFacts{}
 	a := New(
 		fs,
@@ -156,7 +154,7 @@ func Setup(
 		memoryProvider,
 		loadProvider,
 		process.New(),
-		buildRegistry(e, cfg, facts.get),
+		buildRegistry(e, cfg, facts),
 		conn.RegistryBucket,
 		conn.FactsBucket,
 		execManager,
@@ -297,7 +295,7 @@ func subComponents(
 func buildRegistry(
 	e hostEnv,
 	cfg config.Config,
-	facts func() map[string]any,
+	facts *agentFacts,
 ) *ProviderRegistry {
 	r := NewProviderRegistry()
 
@@ -305,11 +303,12 @@ func buildRegistry(
 
 	// Behaviors run beside the categories above.
 	// Each builds its own provider for this platform from what it declares.
-	// A behavior's provider reads the agent's facts as h.Facts.
+	// A behavior's provider reads the agent's facts and its hostname now as
+	// h.Facts and h.Hostname, so a rename reaches the next job.
 	h := host.Host{
 		Platform:  behavior.PlatformName(e.platform),
 		Container: e.container,
-		Hostname:  e.hostname,
+		Hostname:  facts.hostname,
 		Logger:    e.log,
 		FS:        e.fs,
 		Exec:      e.exec,
@@ -319,7 +318,7 @@ func buildRegistry(
 		FileState:       e.fileState,
 		FileStateBucket: e.fileStateBucket,
 		Objects:         e.objects,
-		Facts:           facts,
+		Facts:           facts.get,
 		Now:             time.Now,
 		ListenICMP:      host.ListenICMP,
 	}

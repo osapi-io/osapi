@@ -142,13 +142,13 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryPartOfTheDSL() {
 	}
 }
 
-// TestSpecHasEveryHostService: each field of host.Host, and Sources and
-// Time, has a term of the kind host, so an author learns each service that a
+// TestSpecHasEveryHostService: each field of host.Host, and Sources, Time
+// and Name, has a term of the kind host, so an author learns each service that a
 // provider gets and how the tests fake it.
 func (s *SpecPublicTestSuite) TestSpecHasEveryHostService() {
 	t := reflect.TypeFor[host.Host]()
-	names := make([]string, 0, 2+t.NumField())
-	names = append(names, "Sources()", "Time()")
+	names := make([]string, 0, 3+t.NumField())
+	names = append(names, "Sources()", "Time()", "Name()")
 	for i := range t.NumField() {
 		names = append(names, t.Field(i).Name)
 	}

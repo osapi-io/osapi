@@ -522,6 +522,35 @@ func (s *FactsPublicTestSuite) TestAgentFacts() {
 	}
 }
 
+func (s *FactsPublicTestSuite) TestAgentFactsHostname() {
+	tests := []struct {
+		name  string
+		agent *agent.Agent
+		want  string
+	}{
+		{
+			name:  "when the agent is not made yet returns no name",
+			agent: nil,
+			want:  "",
+		},
+		{
+			name:  "when the agent is renamed after the host is made returns the new name",
+			agent: s.testAgent,
+			want:  "web-02",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			agent.SetAgentHostname(s.testAgent, "web-01")
+			hostname := agent.ExportAgentHostname(tt.agent)
+			agent.SetAgentHostname(s.testAgent, "web-02")
+
+			s.Equal(tt.want, hostname())
+		})
+	}
+}
+
 func TestFactsPublicTestSuite(
 	t *testing.T,
 ) {

@@ -32,7 +32,7 @@ and what to copy.
 | A building block, through `behavior.Requires` and `host.Require`                               | The building block's real provider, on the same fake host                        | Whatever that provider's own calls need; its `dsl behavior get` lists them                     |
 | `h.Time()`, never `time.Now`                                                                   | `behaviortest.Now`, 2026-01-02 03:04:05 UTC                                      | An output computed from that time, such as an uptime from a boot time                          |
 | `host.Settings[Settings](h)`                                                                   | The defaults                                                                     |                                                                                                |
-| `h.Platform`, `h.Hostname`                                                                     | Each platform the behavior declares; `behaviortest.Hostname`                     |                                                                                                |
+| `h.Platform`, `h.Name()`                                                                       | Each platform the behavior declares; `behaviortest.Hostname`                     |                                                                                                |
 
 In a provider test, the mock of a required behavior is the mock of its provider,
 from `internal/behaviors/<that>/mocks`. It has the methods of that provider,
