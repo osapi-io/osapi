@@ -40,6 +40,6 @@ export interface FileUpdateRequest {
      * @pattern ^/
      */
   path: string;
-  /** Variables of a template, as .Vars, each as key=value */
+  /** The vars of a template, as key=value; a value has no line breaks */
   vars?: FileUpdateRequestVars;
 }

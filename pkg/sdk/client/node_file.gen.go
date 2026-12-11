@@ -64,7 +64,7 @@ type NodeFileUpdateInput struct {
 	// Absolute path of the file on the host.
 	Path string `json:"path"`
 
-	// Variables of a template, as .Vars, each as key=value.
+	// The vars of a template, as key=value; a value has no line breaks.
 	Vars map[string]string `json:"vars,omitempty"`
 }
 
