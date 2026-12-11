@@ -24,7 +24,16 @@
     "branch": "main",
     "enforce_admins": true,
     "required_status_checks": {
-      "strict": true
+      "strict": true,
+      "contexts": [
+        "Conventional Commits",
+        "dependency-review",
+        "docusaurus-lint",
+        "go-ok",
+        "just-lint",
+        "markdown-lint",
+        "Test build website"
+      ]
     },
     "required_pull_request_reviews": {
       "required_approving_review_count": 0
