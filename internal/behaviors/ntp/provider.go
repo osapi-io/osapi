@@ -75,10 +75,10 @@ func newLinux(
 	switch h.Platform {
 	case behavior.PlatformDebian:
 		p.file = debSourcesFile
-		p.apply = []string{"chronyc", "reload", "sources"}
+		p.apply = [][]string{{"chronyc", "reload", "sources"}}
 	default:
 		p.file = confFile
-		p.apply = []string{"systemctl", "restart", "chronyd"}
+		p.apply = [][]string{resetFailed, restart}
 		p.check = true
 	}
 

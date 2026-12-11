@@ -42,12 +42,13 @@ type NTPCreateInput struct {
 // /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc
 // reload sources. On SUSE and the RHEL family, it writes
 // /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that
-// directory only at its start. The stock config of openSUSE reads
-// /etc/chrony.d. The stock config of the RHEL family does not, so the write
-// adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config
-// keeps its mode, its owner and its SELinux label, and the line stays after a
-// delete. A file that has the same servers does not change, and reports
-// changed: false.
+// directory only at its start. systemctl reset-failed chronyd runs before the
+// restart, so that a few changes in a row do not reach the start limit of
+// chronyd. The stock config of openSUSE reads /etc/chrony.d. The stock config
+// of the RHEL family does not, so the write adds the line confdir
+// /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its
+// owner and its SELinux label, and the line stays after a delete. A file that
+// has the same servers does not change, and reports changed: false.
 //
 // It sends POST /api/node/{hostname}/ntp, and needs the permission ntp:write.
 func (s *NTPService) Create(

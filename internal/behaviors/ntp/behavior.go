@@ -86,8 +86,13 @@ var (
 	}
 )
 
-// restart is the command that makes chrony read confFile.
-var restart = []string{"systemctl", "restart", "chronyd"}
+// restart is the command that makes chrony read confFile. resetFailed runs
+// before it: it clears the start limit of chronyd, 5 starts in 10 seconds
+// by default, which a few changes in a row reach.
+var (
+	restart     = []string{"systemctl", "restart", "chronyd"}
+	resetFailed = []string{"systemctl", "reset-failed", "chronyd"}
+)
 
 // Behavior is the ntp definition. chronyc reads the sync status, which is
 // the live state of chrony and not a fact of the host; the servers that
@@ -116,6 +121,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Writes("/run/chrony/*"),
 	// chronyc reload sources reads a directory of sources only. On SUSE and
 	// the RHEL family, chrony reads confDir at its start only.
+	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "reset-failed", "chronyd"),
+	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "reset-failed", "chronyd"),
 	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "restart", "chronyd"),
 	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "restart", "chronyd"),
 	behavior.Writes(debSourcesFile, confFile, chronyConf),
@@ -155,7 +162,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Writes a server line for each server. On the Debian family, it writes "+
 			debSourcesFile+" and reloads the sources with chronyc reload sources. On SUSE "+
 			"and the RHEL family, it writes "+confFile+" and restarts chronyd, because "+
-			"chrony reads that directory only at its start. The stock config of openSUSE "+
+			"chrony reads that directory only at its start. systemctl reset-failed chronyd "+
+			"runs before the restart, so that a few changes in a row do not reach the start "+
+			"limit of chronyd. The stock config of openSUSE "+
 			"reads "+confDir+". The stock config of the RHEL family does not, so the write "+
 			"adds the line confdir "+confDir+" to "+chronyConf+" one time. The config "+
 			"keeps its mode, its owner and its SELinux label, and the line stays after a "+
@@ -172,6 +181,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Changed: true},
 			append(onSUSE,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -182,6 +192,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(onStockRHEL,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
 				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -192,6 +203,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(onRHEL,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
 				behavior.Wrote(chronyConf, stockRHEL+confdir),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -237,6 +249,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(onSUSE,
 				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -246,6 +259,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(onRHEL,
 				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -280,6 +294,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(onSUSE,
 				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 				behavior.Removed(confFile),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
@@ -290,6 +305,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
 				behavior.Removed(confFile),
 				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
+				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
