@@ -147,22 +147,13 @@ func joinTrust(
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leaf.Raw})), ""
 }
 
-// isNATSJoin reports whether s is a join string for NATS.
-func isNATSJoin(
-	s string,
-) bool {
-	u, err := url.Parse(s)
-
-	return err == nil && (u.Scheme == "nats" || u.Scheme == "tls")
-}
-
 // parseNATSJoin parses s:
 // nats|tls://<host>:<port>?token=<t>&user=<u>&pass=<p>&fp=SHA256:<hex>&ns=<ns>.
 // A tls:// string needs fp, which the agent pins.
 func parseNATSJoin(
 	s string,
 ) (natsJoinString, error) {
-	// joinNATS calls it only with a string that isNATSJoin parsed.
+	// joinNATS calls it only with a string that config.IsNATSJoin parsed.
 	u, _ := url.Parse(s)
 	host, portStr, err := net.SplitHostPort(u.Host)
 	port, portErr := strconv.Atoi(portStr)
@@ -227,7 +218,7 @@ func joinNATS(
 	fs avfs.VFS,
 	cfg config.Config,
 ) (config.Config, error) {
-	if !isNATSJoin(cfg.Agent.Join) {
+	if !config.IsNATSJoin(cfg.Agent.Join) {
 		return cfg, nil
 	}
 	keyDir := cfg.Agent.PKI.KeyDir

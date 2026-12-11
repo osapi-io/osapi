@@ -31,11 +31,14 @@ import (
 // certificate in its key directory: the CLI the API's api.crt, and the
 // controller and the agent the NATS server's nats.crt. A server with its own
 // cert_file, or one on another host, needs ca_file, or the pin of a join
-// string. An agent with agent.join is left as it is: its join gives it its
-// NATS server, its user and what it trusts (osapi#1491).
+// string. An agent with a join over NATS, nats:// or tls://, is left as it
+// is: its join gives it its NATS server, its user and what it trusts
+// (osapi#1491). An osapi:// join only admits the agent and gives it no NATS
+// settings, so that agent trusts this host as an agent with no join does.
 func TrustLocal(
 	c Config,
 ) Config {
+	agentLocal := !IsNATSJoin(c.Agent.Join)
 	if u, err := url.Parse(c.Controller.Client.URL); err == nil &&
 		u.Scheme == "https" && isLocal(u.Hostname()) &&
 		c.Controller.Client.TLS.CAFile == "" && c.Controller.API.TLS.CertFile == "" {
@@ -48,7 +51,7 @@ func TrustLocal(
 	if auth.Type == "operator" && auth.ResolverFile == "" {
 		dir := NATSAuthDir(c.NATS.Server.KeyDir)
 		creds := map[*NATSConnection]string{&c.Controller.NATS: "controller.creds"}
-		if c.Agent.Join == "" {
+		if agentLocal {
 			creds[&c.Agent.NATS] = "agent.creds"
 		}
 		for n, file := range creds {
@@ -70,7 +73,7 @@ func TrustLocal(
 	}
 	natsCA, _ := SelfSignedFiles(NATSTLSDir(c.NATS.Server.KeyDir), "nats")
 	clients := []*NATSConnection{&c.Controller.NATS}
-	if c.Agent.Join == "" {
+	if agentLocal {
 		clients = append(clients, &c.Agent.NATS)
 	}
 	for _, n := range clients {
@@ -100,6 +103,17 @@ func NATSTLSDir(
 	keyDir string,
 ) string {
 	return filepath.Join(keyDir, "tls")
+}
+
+// IsNATSJoin is whether s is a join string over NATS, nats:// or tls://.
+// The agent joins over NATS only with such a string. An osapi:// join goes
+// through the API of the controller, and gives the agent no NATS settings.
+func IsNATSJoin(
+	s string,
+) bool {
+	u, err := url.Parse(s)
+
+	return err == nil && (u.Scheme == "nats" || u.Scheme == "tls")
 }
 
 // isLocal is whether host is this host by its loopback name or address.
