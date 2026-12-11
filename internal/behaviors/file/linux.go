@@ -22,6 +22,7 @@ package file
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -200,7 +201,8 @@ func (l *linux) Status(
 
 // owned reports whether now has the owner and the group of record. An empty
 // owner or group in the record is one that the write kept, which each file
-// has. The names resolve as the write step resolves them.
+// has. The names resolve as the write step resolves them. An owner or a
+// group that the host no longer has is not the owner of the file.
 func (l *linux) owned(
 	ctx context.Context,
 	record managedfile.Record,
@@ -210,6 +212,9 @@ func (l *linux) owned(
 		return true, nil
 	}
 	uid, gid, err := managedfile.IDs(ctx, l.h, record.Owner, record.Group)
+	if errors.Is(err, managedfile.ErrNoAccount) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

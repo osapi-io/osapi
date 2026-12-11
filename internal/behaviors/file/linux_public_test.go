@@ -255,14 +255,17 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 		statusGroup  = "root:x:0:\nalice:x:1000:\n"
 	)
 	tests := []struct {
-		name      string
-		onDisk    string
-		dir       bool
-		noRead    bool
-		record    managedfile.Record
-		recordErr error
-		wantState string
-		wantErr   string
+		name   string
+		onDisk string
+		dir    bool
+		noRead bool
+		// noAccounts makes /etc/passwd a directory, so the read of the
+		// accounts fails.
+		noAccounts bool
+		record     managedfile.Record
+		recordErr  error
+		wantState  string
+		wantErr    string
 	}{
 		{
 			name:   "when the file changed after the deploy it drifted",
@@ -308,10 +311,23 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Drifted,
 		},
 		{
-			name:    "when the host has no owner of the record it fails",
-			onDisk:  "changed by hand\n",
-			record:  managedfile.Record{SHA256: changedSum, Owner: "bob"},
-			wantErr: "read the owner of /etc/a: owner bob",
+			name:      "when the host has no owner of the record it drifted",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Owner: "bob"},
+			wantState: file.Drifted,
+		},
+		{
+			name:      "when the host has no group of the record it drifted",
+			onDisk:    "changed by hand\n",
+			record:    managedfile.Record{SHA256: changedSum, Group: "bob"},
+			wantState: file.Drifted,
+		},
+		{
+			name:       "when the accounts of the host cannot be read it fails",
+			onDisk:     "changed by hand\n",
+			noAccounts: true,
+			record:     managedfile.Record{SHA256: changedSum, Owner: "bob"},
+			wantErr:    "read the owner of /etc/a: owner bob: read the accounts: ",
 		},
 		{
 			name:   "when a change of it waits for the confirm it is pending, not drifted",
@@ -394,7 +410,11 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 		s.Run(tc.name, func() {
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/etc", 0o755))
-			s.Require().NoError(fs.WriteFile("/etc/passwd", []byte(statusPasswd), 0o644))
+			if tc.noAccounts {
+				s.Require().NoError(fs.MkdirAll("/etc/passwd", 0o755))
+			} else {
+				s.Require().NoError(fs.WriteFile("/etc/passwd", []byte(statusPasswd), 0o644))
+			}
 			s.Require().NoError(fs.WriteFile("/etc/group", []byte(statusGroup), 0o644))
 			if tc.onDisk != "" {
 				s.Require().NoError(fs.WriteFile("/etc/a", []byte(tc.onDisk), 0o644))
