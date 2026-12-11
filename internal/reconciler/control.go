@@ -32,6 +32,9 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // control is the value of control.<name>.pause: a person paused the
@@ -186,7 +189,9 @@ type Details struct {
 // reconciler that no controller ran yet has only its definition.
 func (m *Manager) List(
 	ctx context.Context,
-) ([]Status, error) {
+) (_ []Status, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.list")
+	defer func() { _ = opspan.End(span, err) }()
 	out := make([]Status, 0, len(m.cfg.Definitions))
 	for _, d := range m.cfg.Definitions {
 		st, err := m.status(ctx, d)
@@ -205,7 +210,10 @@ func (m *Manager) List(
 func (m *Manager) Get(
 	ctx context.Context,
 	name string,
-) (Details, error) {
+) (_ Details, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.get",
+		attribute.String("osapi.reconciler.name", name))
+	defer func() { _ = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return Details{}, err
@@ -250,7 +258,11 @@ func (m *Manager) Pause(
 	ctx context.Context,
 	name string,
 	paused bool,
-) error {
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.pause",
+		attribute.String("osapi.reconciler.name", name),
+		attribute.Bool("osapi.reconciler.paused", paused))
+	defer func() { _ = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return err
@@ -274,7 +286,11 @@ func (m *Manager) Run(
 	ctx context.Context,
 	name string,
 	key string,
-) error {
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.run",
+		attribute.String("osapi.reconciler.name", name),
+		attribute.String("osapi.reconciler.key", key))
+	defer func() { _ = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return err
