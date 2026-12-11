@@ -79,9 +79,12 @@ var serviceUnits = map[string]string{
 }
 
 // serviceAgent is whether the suite's own agent runs under its real units:
-// the suite runs as root and against its own server, as in CI.
+// the suite runs as root and against its own server, as in CI. With
+// OSAPI_INTEGRATION_AGENT_SERVICE=1 the suite runs its server as processes,
+// so that a scenario with rootLinux installs the agent's service.
 func serviceAgent() bool {
-	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == ""
+	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == "" &&
+		os.Getenv("OSAPI_INTEGRATION_AGENT_SERVICE") != "1"
 }
 
 // keyDirOf is the key directory of component, such as nats, of the server
