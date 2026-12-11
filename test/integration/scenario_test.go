@@ -400,17 +400,69 @@ var secretKeys = func() []string {
 	return slices.Sorted(maps.Keys(keys))
 }()
 
-// secrets matches the value of each secret key, also in escaped JSON, and the
-// token, pass and creds of a join string. A value in escaped JSON is replaced
-// to the end of the string that holds it.
+// secrets matches each string value of a secret key, also in escaped JSON,
+// and the token, pass and creds of a join string. A value in escaped JSON is
+// replaced to the end of the string that holds it.
 var secrets = regexp.MustCompile(`(?i)(\\*"(?:` + strings.Join(secretKeys, "|") +
 	`)\\*"\s*:\s*\\*")(?:[^"\\]|\\.)*|((?:token|pass|creds)=)[^"&\s]*`)
 
-// redact is s with each secret replaced.
+// secretValues matches a secret key and the first character of a value that
+// is not a string: an object, an array, a number, a bool or null. Group 1 is
+// the backslashes before the key, which escaped JSON has.
+var secretValues = regexp.MustCompile(`(?i)(\\*)"(?:` + strings.Join(secretKeys, "|") +
+	`)\\*"\s*:\s*[^\s"\\]`)
+
+// redact is s with each secret replaced. A value of a secret key that is not
+// a string is replaced whole, not leaf by leaf: the replacement needs no
+// knowledge of its shape, so it holds for each JSON type and for a value
+// that clip cut.
 func redact(
 	s string,
 ) string {
-	return secrets.ReplaceAllString(s, "${1}${2}[redacted]")
+	s = secrets.ReplaceAllString(s, "${1}${2}[redacted]")
+	var b strings.Builder
+	for {
+		m := secretValues.FindStringSubmatchIndex(s)
+		if m == nil {
+			return b.String() + s
+		}
+		start := m[1] - 1
+		b.WriteString(s[:start] + "[redacted]")
+		s = s[start+valueLen(s[start:], m[3] > m[2]):]
+	}
+}
+
+// valueLen is the length of the JSON value at the start of s that is not a
+// string: to its closing bracket, or to the comma or bracket after a number,
+// a bool or null. In escaped JSON it is to the end of the string that holds
+// it, as for a string value. A value that clip cut goes to the end of s.
+func valueLen(
+	s string,
+	escaped bool,
+) int {
+	depth, inString := 0, false
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\\':
+			i++
+		case escaped && c == '"':
+			return i
+		case escaped:
+		case c == '"':
+			inString = !inString
+		case inString:
+		case c == '{' || c == '[':
+			depth++
+		case (c == '}' || c == ']') && depth == 0, c == ',' && depth == 0:
+			return i
+		case c == '}' || c == ']':
+			if depth--; depth == 0 {
+				return i + 1
+			}
+		}
+	}
+
+	return len(s)
 }
 
 // clip is the start of s, for a failure's message or a log line: an input
@@ -750,6 +802,31 @@ func (s *ScenarioTestSuite) TestNoValue() {
 			name:   "a join string in escaped JSON",
 			output: `{"stdout":"{\"join\":\"tls://nats.example.com:4222?user=u&pass=p\"}"}`,
 			want:   reason + `{"stdout":"{\"join\":\"[redacted]"}`,
+		},
+		{
+			name:   "a secret key with an object",
+			output: `{"env":{"K":"v,}","L":{"M":"w"}},"id":"x"}`,
+			want:   reason + `{"env":[redacted],"id":"x"}`,
+		},
+		{
+			name:   "a secret key with an array",
+			output: `{"env":["v",["w"]],"id":"x"}`,
+			want:   reason + `{"env":[redacted],"id":"x"}`,
+		},
+		{
+			name:   "a secret key with a number and a bool",
+			output: `{"password":1234,"token":true}`,
+			want:   reason + `{"password":[redacted],"token":[redacted]}`,
+		},
+		{
+			name:   "a secret key with an object in escaped JSON",
+			output: `{"stdout":"{\"env\":{\"K\":\"v\"},\"id\":\"x\"}","id":"y"}`,
+			want:   reason + `{"stdout":"{\"env\":[redacted]","id":"y"}`,
+		},
+		{
+			name:   "a secret key with an object that the clip cut",
+			output: `{"env":{"K":"v"`,
+			want:   reason + `{"env":[redacted]`,
 		},
 		{
 			name:   "an output longer than a message takes",
