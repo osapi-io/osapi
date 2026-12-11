@@ -21,6 +21,7 @@
 package install
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -33,6 +34,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -43,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/safefile"
@@ -62,6 +65,14 @@ var ErrJoinHasConfig = errors.New("the host has the config of the agent, so the 
 
 // ErrNoJoin is an install of the agent with no join string and no config.
 var ErrNoJoin = errors.New("the agent has no config: give its join string")
+
+// ErrConfigNoJoin is a config of the agent on the host with no join string
+// and no NATS of its own. Such an agent reads the certificate and the
+// credentials of the NATS server of this host, which only NATS and the
+// controller can read, so it cannot connect.
+var ErrConfigNoJoin = errors.New("the config of the agent has no join string, and the agent " +
+	"cannot read the certificate and the credentials of the NATS server of this host: add " +
+	"agent.join, a join string of osapi controller join token create, to the config")
 
 // ErrNATSNotReady is a NATS server that did not make its files in time.
 var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +
@@ -223,11 +234,12 @@ func (r *run) restarts(
 }
 
 // checkJoin refuses a join string for a host that has the config of the
-// agent, and an agent with neither.
+// agent, an agent with neither, and a config with no join string that
+// would read the files of the NATS server of this host.
 func (l *linux) checkJoin(
 	in UpdateInput,
 ) error {
-	_, err := l.fs.Stat(AgentConfig)
+	data, err := l.fs.ReadFile(AgentConfig)
 	switch {
 	case err == nil && !in.Join.IsZero():
 		return fmt.Errorf("%s: %w", AgentConfig, ErrJoinHasConfig)
@@ -235,6 +247,39 @@ func (l *linux) checkJoin(
 		return ErrNoJoin
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("read %s: %w", AgentConfig, err)
+	case err == nil:
+		return checkTrust(data)
+	}
+
+	return nil
+}
+
+// checkTrust refuses data, the config of the agent, when TrustLocal gives
+// the agent a file of the NATS server of this host: nats.crt as its
+// ca_file, or agent.creds as its credentials. TrustLocal does that for an
+// agent with no join string and no NATS of its own. The agent reads only
+// its own file, so data is read over the default of each key.
+func checkTrust(
+	data []byte,
+) error {
+	v := viper.New()
+	v.SetConfigType("yaml")
+	for _, k := range config.Keys() {
+		if k.Default != nil {
+			v.SetDefault(k.Name, k.Default)
+		}
+	}
+	var c config.Config
+	err := v.ReadConfig(bytes.NewReader(data))
+	if err == nil {
+		err = v.Unmarshal(&c)
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", AgentConfig, err)
+	}
+	if trusted := config.TrustLocal(c).Agent.NATS; trusted.TLS.CAFile != c.Agent.NATS.TLS.CAFile ||
+		trusted.Auth != c.Agent.NATS.Auth {
+		return fmt.Errorf("%s: %w", AgentConfig, ErrConfigNoJoin)
 	}
 
 	return nil

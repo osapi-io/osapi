@@ -55,7 +55,10 @@ import (
 )
 
 const (
-	bin       = "/usr/local/bin/osapi"
+	bin = "/usr/local/bin/osapi"
+	// agentYAML is the config of an agent that the install wrote: it has
+	// its join string.
+	agentYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
 	// natsCopy is the copy of the credentials of NATS that the controller
@@ -454,7 +457,7 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 func (s *LinuxPublicTestSuite) TestInstall() {
 	all := []install.Component{install.NATS, install.Controller, install.Agent}
 	agent := []install.Component{install.Agent}
-	withConfig := map[string]string{install.AgentConfig: "agent: {}\n"}
+	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
 	tests := []updateRow{
 		{
@@ -490,7 +493,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c",
-					install.BinarySum: binSum, install.AgentConfig: "agent: {}\n",
+					install.BinarySum: binSum, install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
 				ping: "0 2147483647", state: "running", enabled: true,
@@ -507,14 +510,20 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the host has a config, it keeps its content and sets its owner",
 			host: host{
-				files: map[string]string{install.AgentConfig: "agent: {mine: true}\n"},
-				ping:  "0 2147483647", deployed: deployed,
+				files: map[string]string{
+					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", mine: true}\n",
+				},
+				ping:     "0 2147483647",
+				deployed: deployed,
 			},
 			in: install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.has(got, "file.deploy:"+install.AgentConfig)
-				s.Equal("agent: {mine: true}\n", deployed[install.AgentConfig])
+				s.Equal(
+					"agent: {join: \"tls://nats.example.com:4222?token=t\", mine: true}\n",
+					deployed[install.AgentConfig],
+				)
 				s.Equal("osapi:osapi 0600", deployed[install.AgentConfig+"#owner"])
 			},
 		},
@@ -556,7 +565,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c",
-					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
 				ping: "0 2147483647", state: "running", enabled: true,
@@ -573,7 +582,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c",
-					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
 				ping: "0 2147483647", state: "running", enabled: true,
@@ -591,7 +600,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					natsCert: "c", natsCreds: "c",
-					install.BinarySum: "old\n", install.AgentConfig: "agent: {}\n",
+					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
 				ping: "0 2147483647", state: "running", enabled: true,
@@ -690,7 +699,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the enabled list cannot be read, it is an error",
 			host: host{files: map[string]string{
-				install.AgentConfig: "agent: {}\n", privileged.EnabledPath + "/x": "",
+				install.AgentConfig: agentYAML, privileged.EnabledPath + "/x": "",
 			}},
 			in: install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -715,6 +724,33 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrJoinHasConfig)
+			},
+		},
+		{
+			name: "when the config of the agent has no join string and no NATS of its own, it is refused",
+			host: host{files: map[string]string{install.AgentConfig: "agent: {}\n"}},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrConfigNoJoin)
+			},
+		},
+		{
+			name: "when the config of the agent has its own ca_file and credentials, it is kept",
+			host: host{ping: "0 10", files: map[string]string{
+				install.AgentConfig: "agent: {nats: {tls: {ca_file: /etc/osapi/ca.pem}, " +
+					"auth: {type: creds, creds_file: /etc/osapi/agent.creds}}}\n",
+			}},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the config of the agent does not parse, it is an error",
+			host: host{files: map[string]string{install.AgentConfig: "agent: [\n"}},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+install.AgentConfig)
 			},
 		},
 		{
@@ -804,7 +840,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the module is loaded and its file is the same, it does not load it again",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(module)\n",
+					install.AgentConfig: agentYAML, install.PolicyFile: "(module)\n",
 				},
 				ping: "0 10", selinux: "loaded",
 			},
@@ -822,7 +858,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the module is loaded and its file differs, it loads it again",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(old)\n",
+					install.AgentConfig: agentYAML, install.PolicyFile: "(old)\n",
 				},
 				ping: "0 10", selinux: "loaded",
 			},
@@ -837,7 +873,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when a load failed, the next install loads the module again",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.PolicyFile: "(old)\n",
+					install.AgentConfig: agentYAML, install.PolicyFile: "(old)\n",
 				},
 				ping: "0 10", selinux: "loaded",
 				failOnce: map[string]error{"semodule-i": errBoom},
@@ -853,7 +889,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the stage of the module cannot be made, it is an error",
 			host: host{
-				files: map[string]string{install.AgentConfig: "agent: {}\n", install.StageDir: "x"},
+				files: map[string]string{install.AgentConfig: agentYAML, install.StageDir: "x"},
 				ping:  "0 10", selinux: "on",
 			},
 			in: install.UpdateInput{Components: agent, Binary: bin},
@@ -865,7 +901,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the staged module cannot be written, it is an error",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.StageDir + "/osapi.cil" + "/x": "",
+					install.AgentConfig: agentYAML, install.StageDir + "/osapi.cil" + "/x": "",
 				},
 				ping: "0 10", selinux: "on",
 			},
@@ -937,7 +973,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the profile is loaded and its file is the same, it does not load it again",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.ProfileFile: "(module)\n",
+					install.AgentConfig: agentYAML, install.ProfileFile: "(module)\n",
 				},
 				ping: "0 10", apparmor: "loaded",
 			},
@@ -955,7 +991,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the file of the profile is the same and the kernel lost it, it loads it again",
 			host: host{
 				files: map[string]string{
-					install.AgentConfig: "agent: {}\n", install.ProfileFile: "(module)\n",
+					install.AgentConfig: agentYAML, install.ProfileFile: "(module)\n",
 				},
 				ping: "0 10", apparmor: "on",
 			},
@@ -1167,7 +1203,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	running := host{
 		files: map[string]string{
 			natsCert: "c", natsCreds: "c", install.BinarySum: "nats old\n",
-			install.AgentConfig: "agent: {}\n", privileged.EnabledPath: "sysctl\n",
+			install.AgentConfig: agentYAML, privileged.EnabledPath: "sysctl\n",
 		},
 		ping: "0 10", state: "running", enabled: true,
 		changed: map[string]bool{"unit.restart": true, "file.deploy": true},
@@ -1211,7 +1247,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{
 					install.BinarySum:      "c08a7dd9a4fa6d0ba1d3e04bac93fbdb1a3c5c12b78a1a8fc7a44abc0afe8d9e\n",
 					privileged.EnabledPath: "dns\n",
-					install.AgentConfig:    "agent: {}\n",
+					install.AgentConfig:    agentYAML,
 				},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
@@ -1310,7 +1346,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when a config has another mode, the plan sets it",
 			host: host{
 				ping: "0 10", state: "running", enabled: true,
-				files: map[string]string{install.AgentConfig: "agent: {}\n"},
+				files: map[string]string{install.AgentConfig: agentYAML},
 				modes: map[string]fs.FileMode{install.AgentConfig: 0o644},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
@@ -1531,7 +1567,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			what: "the owner of the config of the agent",
 			host: host{
 				ping:      "0 10",
-				files:     map[string]string{install.AgentConfig: "agent: {}\n"},
+				files:     map[string]string{install.AgentConfig: agentYAML},
 				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
