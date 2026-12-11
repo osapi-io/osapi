@@ -126,8 +126,8 @@ var (
 	}
 	fileSettings = map[string]struct{ prefix, name string }{
 		"StandardInput":  {"file:", "StandardInputFile"},
-		"StandardOutput": {"truncate:", "StandardOutputFileToTruncate"},
-		"StandardError":  {"truncate:", "StandardErrorFileToTruncate"},
+		"StandardOutput": {"file:", "StandardOutputFile"},
+		"StandardError":  {"file:", "StandardErrorFile"},
 	}
 )
 
