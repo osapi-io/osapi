@@ -6230,7 +6230,7 @@ paths:
         - doc: A dummy interface with a static address
           input:
             addresses:
-              - 10.0.1.5/24
+              - 198.51.100.5/24
             hostname: web-01
             name: osapi0
             type: dummy
@@ -6387,7 +6387,7 @@ paths:
       x-osapi-examples:
         - doc: One of two routes
           input:
-            destination: 198.51.100.0/24
+            destination: 203.0.113.0/24
             hostname: web-01
             name: osapi0
       x-osapi-method: delete
@@ -6522,10 +6522,10 @@ paths:
       x-osapi-examples:
         - doc: A route
           input:
-            destination: 198.51.100.0/24
+            destination: 203.0.113.0/24
             hostname: web-01
             name: osapi0
-            via: 192.0.2.1
+            via: 198.51.100.1
         - doc: A second route, with a metric
           input:
             destination: 2001:db8:1::/48
@@ -6599,11 +6599,11 @@ paths:
       x-osapi-examples:
         - doc: A new gateway and metric
           input:
-            destination: 198.51.100.0/24
+            destination: 203.0.113.0/24
             hostname: web-01
             metric: 10
             name: osapi0
-            via: 192.0.2.2
+            via: 198.51.100.2
       x-osapi-method: update
   /api/node/{hostname}/load:
     get:
@@ -14940,7 +14940,7 @@ components:
     InterfaceCreateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 10.0.0.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
           items:
             format: cidr
             type: string
@@ -15129,7 +15129,7 @@ components:
     InterfaceUpdateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 10.0.0.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
           items:
             format: cidr
             type: string
@@ -15220,7 +15220,7 @@ components:
     InterfaceRouteCreateRequest:
       properties:
         destination:
-          description: Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route
+          description: Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route
           format: cidr
           type: string
           x-oapi-codegen-extra-tags:
@@ -15266,7 +15266,7 @@ components:
     InterfaceRouteDeleteRequest:
       properties:
         destination:
-          description: The destination of the route, in CIDR notation, such as 10.0.0.0/8
+          description: The destination of the route, in CIDR notation, such as 203.0.113.0/24
           format: cidr
           type: string
           x-oapi-codegen-extra-tags:
@@ -15358,7 +15358,7 @@ components:
     InterfaceRouteUpdateRequest:
       properties:
         destination:
-          description: Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route
+          description: Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route
           format: cidr
           type: string
           x-oapi-codegen-extra-tags:
@@ -17474,7 +17474,7 @@ components:
           description: Hostname of the agent that produced this result.
           type: string
         options:
-          description: The options before the key, such as from="10.0.0.0/8"
+          description: The options before the key, such as from="192.0.2.0/24"
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'

@@ -171,33 +171,33 @@ func (s *AgentPublicTestSuite) TestNoteFacts() {
 	}{
 		{
 			name:     "a new address against the facts before the start",
-			previous: facts("eth0", "10.0.0.5"),
+			previous: facts("eth0", "192.0.2.5"),
 			bucket:   "facts",
-			facts:    []job.FactsRegistration{facts("eth0", "10.0.0.9")},
-			want:     []string{"address_changed: eth0 10.0.0.5 → eth0 10.0.0.9"},
+			facts:    []job.FactsRegistration{facts("eth0", "192.0.2.9")},
+			want:     []string{"address_changed: eth0 192.0.2.5 → eth0 192.0.2.9"},
 		},
 		{
 			name:   "the same address writes nothing",
 			bucket: "facts",
-			facts:  []job.FactsRegistration{facts("eth0", "10.0.0.5"), facts("eth0", "10.0.0.5")},
+			facts:  []job.FactsRegistration{facts("eth0", "192.0.2.5"), facts("eth0", "192.0.2.5")},
 		},
 		{
 			name:   "facts with no primary address keep the address",
 			bucket: "facts",
 			facts: []job.FactsRegistration{
-				facts("eth0", "10.0.0.5"), {PrimaryInterface: "eth0"}, facts("eth0", "10.0.0.5"),
+				facts("eth0", "192.0.2.5"), {PrimaryInterface: "eth0"}, facts("eth0", "192.0.2.5"),
 			},
 		},
 		{
 			name:     "previous facts that are not JSON are no baseline",
 			previous: "not facts",
 			bucket:   "facts",
-			facts:    []job.FactsRegistration{facts("eth0", "10.0.0.5")},
+			facts:    []job.FactsRegistration{facts("eth0", "192.0.2.5")},
 		},
 		{
 			name:  "an agent with no facts bucket starts from its first facts",
-			facts: []job.FactsRegistration{facts("eth0", "10.0.0.5"), facts("eth1", "10.0.0.6")},
-			want:  []string{"address_changed: eth0 10.0.0.5 → eth1 10.0.0.6"},
+			facts: []job.FactsRegistration{facts("eth0", "192.0.2.5"), facts("eth1", "192.0.2.6")},
+			want:  []string{"address_changed: eth0 192.0.2.5 → eth1 192.0.2.6"},
 		},
 	}
 	got := s.events()

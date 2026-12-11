@@ -280,7 +280,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 		},
 		{
 			name:     "when the handler returns an Internal error, the caller gets only its message",
-			deps:     deps{err: endpoint.Internal("could not read", errors.New("dial 10.0.0.9"))},
+			deps:     deps{err: endpoint.Internal("could not read", errors.New("dial 192.0.2.9"))},
 			method:   http.MethodGet,
 			path:     "/api/thing/web",
 			token:    token("thing:read"),

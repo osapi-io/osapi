@@ -102,10 +102,10 @@ None. Declare them with behavior.Config.
 
 ### Examples (2)
 
-| EXAMPLE                     | INPUT     | OUTPUT                                                                                                                                                                                                                                                                                                                    | NOT LIVE                                                          |
-| --------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| An interface with routes    | name=eth0 | \[destination=default, family=inet, gateway=10.0.0.1, interface=eth0, metric=100, proto=dhcp, scope=] \[destination=10.0.0.0/24, family=inet, gateway=, interface=eth0, metric=0, proto=kernel, scope=link] \[destination=10.20.0.0/16, family=inet, gateway=10.0.0.254, interface=eth0, metric=50, proto=static, scope=] |                                                                   |
-| An interface with no routes | name=eth1 |                                                                                                                                                                                                                                                                                                                           | a second interface with no routes, which a real host may not have |
+| EXAMPLE                     | INPUT     | OUTPUT                                                                                                                                                                                                                                                                                                                         | NOT LIVE                                                          |
+| --------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| An interface with routes    | name=eth0 | \[destination=default, family=inet, gateway=192.0.2.1, interface=eth0, metric=100, proto=dhcp, scope=] \[destination=192.0.2.0/24, family=inet, gateway=, interface=eth0, metric=0, proto=kernel, scope=link] \[destination=203.0.113.0/24, family=inet, gateway=192.0.2.254, interface=eth0, metric=50, proto=static, scope=] |                                                                   |
+| An interface with no routes | name=eth1 |                                                                                                                                                                                                                                                                                                                                | a second interface with no routes, which a real host may not have |
 
 ## Method create
 
@@ -127,7 +127,7 @@ None. Declare them with behavior.Config.
 | FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route                                                       |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route                                                   |
 | via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1                                                              |
 | metric       | integer | no       | min 0, max 4294967295                                                        | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
 | rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
@@ -141,11 +141,11 @@ None. Declare them with behavior.Config.
 
 ### Examples (3)
 
-| EXAMPLE                       | INPUT                                                                 | OUTPUT                                     |
-| ----------------------------- | --------------------------------------------------------------------- | ------------------------------------------ |
-| A route                       | name=osapi0, destination=198.51.100.0/24, via=192.0.2.1               | destination=198.51.100.0/24, changed=true  |
-| A second route, with a metric | name=osapi0, destination=2001:db8:1::/48, via=2001:db8::1, metric=200 | destination=2001:db8:1::/48, changed=true  |
-| A route osapi already has     | name=osapi0, destination=198.51.100.0/24, via=192.0.2.1               | destination=198.51.100.0/24, changed=false |
+| EXAMPLE                       | INPUT                                                                 | OUTPUT                                    |
+| ----------------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
+| A route                       | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=true  |
+| A second route, with a metric | name=osapi0, destination=2001:db8:1::/48, via=2001:db8::1, metric=200 | destination=2001:db8:1::/48, changed=true |
+| A route osapi already has     | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=false |
 
 ## Method update
 
@@ -167,7 +167,7 @@ None. Declare them with behavior.Config.
 | FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route                                                       |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route                                                   |
 | via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.168.1.1                                                              |
 | metric       | integer | no       | min 0, max 4294967295                                                        | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
 | rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
@@ -181,9 +181,9 @@ None. Declare them with behavior.Config.
 
 ### Examples (1)
 
-| EXAMPLE                  | INPUT                                                              | OUTPUT                                    |
-| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------- |
-| A new gateway and metric | name=osapi0, destination=198.51.100.0/24, via=192.0.2.2, metric=10 | destination=198.51.100.0/24, changed=true |
+| EXAMPLE                  | INPUT                                                                | OUTPUT                                   |
+| ------------------------ | -------------------------------------------------------------------- | ---------------------------------------- |
+| A new gateway and metric | name=osapi0, destination=203.0.113.0/24, via=198.51.100.2, metric=10 | destination=203.0.113.0/24, changed=true |
 
 ## Method delete
 
@@ -205,7 +205,7 @@ None. Declare them with behavior.Config.
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| destination  | string | yes      | format cidr                                                                  | The destination of the route, in CIDR notation, such as 10.0.0.0/8                                                                    |
+| destination  | string | yes      | format cidr                                                                  | The destination of the route, in CIDR notation, such as 203.0.113.0/24                                                                |
 | rescue_after | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
@@ -217,8 +217,8 @@ None. Declare them with behavior.Config.
 
 ### Examples (3)
 
-| EXAMPLE                     | INPUT                                    | OUTPUT                                     |
-| --------------------------- | ---------------------------------------- | ------------------------------------------ |
-| One of two routes           | name=osapi0, destination=198.51.100.0/24 | destination=198.51.100.0/24, changed=true  |
-| The last route              | name=osapi0, destination=198.51.100.0/24 | destination=198.51.100.0/24, changed=true  |
-| A route osapi does not have | name=osapi0, destination=198.51.100.0/24 | destination=198.51.100.0/24, changed=false |
+| EXAMPLE                     | INPUT                                   | OUTPUT                                    |
+| --------------------------- | --------------------------------------- | ----------------------------------------- |
+| One of two routes           | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
+| The last route              | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
+| A route osapi does not have | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=false |

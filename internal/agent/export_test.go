@@ -787,8 +787,8 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 				{
 					Name: "eth0", State: "up", MAC: "02:42:ac:11:00:02", Flags: []string{"up"},
 					Addresses: []network.Address{
-						{Addr: "10.0.0.5", Family: "inet"},
-						{Addr: "10.0.0.6", Family: "inet"},
+						{Addr: "192.0.2.5", Family: "inet"},
+						{Addr: "192.0.2.6", Family: "inet"},
 						{Addr: "fe80::1", Family: "inet6"},
 					},
 				},
@@ -806,11 +806,11 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 				{
 					Destination: "default",
 					Family:      "inet",
-					Gateway:     "10.0.0.1",
+					Gateway:     "192.0.2.1",
 					Interface:   "eth0",
 					Metric:      100,
 				},
-				{Destination: "10.0.0.0/24", Family: "inet", Interface: "eth0"},
+				{Destination: "192.0.2.0/24", Family: "inet", Interface: "eth0"},
 				{Destination: "127", Family: "inet", Gateway: "127.0.0.1", Interface: "lo"},
 				{Destination: "default", Family: "inet6", Gateway: "fe80::1", Interface: "eth0"},
 			},

@@ -323,7 +323,7 @@ func interfacesFromGohai(
 }
 
 // routesFromGohai is each IPv4 route, its destination split from its
-// mask: "10.0.0.0/24" is "10.0.0.0" and "/24", and the default route is
+// mask: "192.0.2.0/24" is "192.0.2.0" and "/24", and the default route is
 // "0.0.0.0" and "/0".
 func routesFromGohai(
 	routes []network.Route,

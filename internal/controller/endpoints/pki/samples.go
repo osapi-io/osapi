@@ -32,7 +32,7 @@ var (
 	sampleCert     = Cert{
 		Hostname: "web-01", Name: "agent-metrics", State: "ok", Component: "agent",
 		Source: "self-signed", File: "/var/lib/osapi/agent/pki/agent-metrics.crt",
-		Names:       []string{"web-01", "10.0.0.11"},
+		Names:       []string{"web-01", "192.0.2.11"},
 		Expires:     time.Date(2027, 2, 12, 19, 40, 1, 0, time.UTC),
 		DaysLeft:    &sampleDays,
 		Fingerprint: "SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",

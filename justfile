@@ -84,7 +84,7 @@ test: linux-tune
 # both, so a check that the go module adds later runs here too. In CI the
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
-go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check"
+go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
@@ -220,6 +220,32 @@ go-fips-test:
 # had when the check came: osapi-io/osapi#2021 and #2022 remove them.
 test-shape-check:
     go run ./internal/testshape
+
+# The pathspecs of the files that example-address-check does not read: a file
+# that tests a private range on purpose, each in the form ':!<path>'. No file
+# does today.
+example_address_allow := ""
+
+# Fail on an address that starts with 10. in a file of the repository
+#
+# A test, a sample, a comment and a page use example addresses (Test file
+# conventions in CONTRIBUTING.md). A private address can be a copy from a real
+# host, and 137 lines of tests and pages had one (osapi-io/osapi#2191). The
+# Docusaurus Lint workflow runs this check too, because the Go jobs do not run
+# for a change of docs only.
+example-address-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rc=0
+    git grep -nIE '(^|[^0-9.])10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}' -- . {{ example_address_allow }} || rc=$?
+    case "$rc" in
+        0)
+            echo "use an address from 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24" >&2
+            exit 1
+            ;;
+        1) ;;
+        *) exit "$rc" ;;
+    esac
 
 # Fail when anything under pkg/ reaches internal/
 #

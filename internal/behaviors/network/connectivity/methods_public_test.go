@@ -68,10 +68,10 @@ func (s *MethodsPublicTestSuite) TestPing() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.mock.EXPECT().Ping(gomock.Any(), "10.0.0.1").Return(tc.result, tc.err)
+			s.mock.EXPECT().Ping(gomock.Any(), "192.0.2.1").Return(tc.result, tc.err)
 
 			got, err := connectivity.Ping(
-				context.Background(), s.mock, connectivity.PingInput{Address: "10.0.0.1"})
+				context.Background(), s.mock, connectivity.PingInput{Address: "192.0.2.1"})
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)

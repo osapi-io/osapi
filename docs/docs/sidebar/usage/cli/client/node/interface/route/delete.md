@@ -13,13 +13,13 @@ osapi client node interface route delete [flags]
 
 ```bash
 # One of two routes
-osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 
 # The last route
-osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 
 # A route osapi does not have
-osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 ```
 
 ## Result
@@ -27,10 +27,10 @@ osapi client node interface route delete --target web-01 --name osapi0 --destina
 One of two routes, on one host:
 
 ```ansi
-$ osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -38,11 +38,11 @@ $ osapi client node interface route delete --target web-01 --name osapi0 --desti
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node interface route delete --target _all --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target _all --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -58,7 +58,7 @@ With `--json`, the API's response:
   "results": [
     {
       "changed": true,
-      "destination": "198.51.100.0/24",
+      "destination": "203.0.113.0/24",
       "hostname": "web-01",
       "status": "ok"
     }
@@ -69,10 +69,10 @@ With `--json`, the API's response:
 The last route, on one host:
 
 ```ansi
-$ osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -80,11 +80,11 @@ $ osapi client node interface route delete --target web-01 --name osapi0 --desti
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node interface route delete --target _all --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target _all --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -100,7 +100,7 @@ With `--json`, the API's response:
   "results": [
     {
       "changed": true,
-      "destination": "198.51.100.0/24",
+      "destination": "203.0.113.0/24",
       "hostname": "web-01",
       "status": "ok"
     }
@@ -111,10 +111,10 @@ With `--json`, the API's response:
 A route osapi does not have, on one host:
 
 ```ansi
-$ osapi client node interface route delete --target web-01 --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      203.0.113.0/24
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -122,11 +122,11 @@ $ osapi client node interface route delete --target web-01 --name osapi0 --desti
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node interface route delete --target _all --name osapi0 --destination 198.51.100.0/24
+$ osapi client node interface route delete --target _all --name osapi0 --destination 203.0.113.0/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      198.51.100.0/24
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      203.0.113.0/24
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      203.0.113.0/24
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -142,7 +142,7 @@ With `--json`, the API's response:
   "results": [
     {
       "changed": false,
-      "destination": "198.51.100.0/24",
+      "destination": "203.0.113.0/24",
       "hostname": "web-01",
       "status": "ok"
     }
@@ -159,12 +159,12 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                  | Flags                                                             | Fails with      |
-| ------------------------------------- | ----------------------------------------------------------------- | --------------- |
-| A destination that is not CIDR        | `--name osapi0 --destination 10.0.0.0`                            | destination     |
-| A name that is not an interface name  | `--name 'eth0;reboot' --destination 198.51.100.0/24`              | name            |
-| A rescue delay that is not a duration | `--name osapi0 --destination 198.51.100.0/24 --rescue-after soon` | rescue_after    |
-| A rescue delay under 15s              | `--name osapi0 --destination 198.51.100.0/24 --rescue-after 5s`   | from 15s to 10m |
+| Call                                  | Flags                                                            | Fails with      |
+| ------------------------------------- | ---------------------------------------------------------------- | --------------- |
+| A destination that is not CIDR        | `--name osapi0 --destination 192.0.2.0`                          | destination     |
+| A name that is not an interface name  | `--name 'eth0;reboot' --destination 203.0.113.0/24`              | name            |
+| A rescue delay that is not a duration | `--name osapi0 --destination 203.0.113.0/24 --rescue-after soon` | rescue_after    |
+| A rescue delay under 15s              | `--name osapi0 --destination 203.0.113.0/24 --rescue-after 5s`   | from 15s to 10m |
 
 ## Permission
 
@@ -175,7 +175,7 @@ It needs the `interface:write` permission.
 
 | Flag             | Description                                                                                                                           | Default |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--destination`  | The destination of the route, in CIDR notation, such as 10.0.0.0/8 (required)                                                         |         |
+| `--destination`  | The destination of the route, in CIDR notation, such as 203.0.113.0/24 (required)                                                     |         |
 | `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
 | `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
 | `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                     |         |

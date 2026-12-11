@@ -93,10 +93,10 @@ func (s *APIPublicTestSuite) TestList() {
 				"server1",
 				"interface.list",
 				iface.ListInput{},
-				servertest.Completed("server1", `[{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"10.0.0.5","ipv6":"2001:db8::5","addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}]`),
+				servertest.Completed("server1", `[{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"192.0.2.5","ipv6":"2001:db8::5","addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}]`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"192.0.2.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"}]}`,
 		},
 		{
 			Name: "when the example \"A Linux host\" is broadcast, every host's result is returned",
@@ -109,12 +109,12 @@ func (s *APIPublicTestSuite) TestList() {
 				"_all",
 				"interface.list",
 				iface.ListInput{},
-				servertest.Completed("server1", `[{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"10.0.0.5","ipv6":"2001:db8::5","addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}]`),
+				servertest.Completed("server1", `[{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"192.0.2.5","ipv6":"2001:db8::5","addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}]`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"192.0.2.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
@@ -275,10 +275,10 @@ func (s *APIPublicTestSuite) TestGet() {
 				"server1",
 				"interface.get",
 				iface.GetInput{Name: "eth0"},
-				servertest.Completed("server1", `{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"10.0.0.5","ipv6":"2001:db8::5","addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}`),
+				servertest.Completed("server1", `{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"192.0.2.5","ipv6":"2001:db8::5","addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"192.0.2.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"}]}`,
 		},
 		{
 			Name: "when the example \"An interface with a DHCP address\" is broadcast, every host's result is returned",
@@ -291,12 +291,12 @@ func (s *APIPublicTestSuite) TestGet() {
 				"_all",
 				"interface.get",
 				iface.GetInput{Name: "eth0"},
-				servertest.Completed("server1", `{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"10.0.0.5","ipv6":"2001:db8::5","addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}`),
+				servertest.Completed("server1", `{"name":"eth0","state":"up","mac":"52:54:00:12:34:56","mtu":1500,"ipv4":"192.0.2.5","ipv6":"2001:db8::5","addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"primary":true}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"addresses":["10.0.0.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"10.0.0.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"addresses":["192.0.2.5/24","2001:db8::5/64","fe80::5054:ff:fe12:3456/64"],"dhcp4":true,"hostname":"server1","ipv4":"192.0.2.5","ipv6":"2001:db8::5","mac":"52:54:00:12:34:56","mtu":1500,"name":"eth0","primary":true,"state":"up","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
@@ -483,14 +483,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -504,14 +504,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -621,14 +621,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -642,14 +642,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -665,14 +665,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -686,14 +686,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -707,14 +707,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -728,14 +728,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -747,14 +747,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/_all/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -766,14 +766,14 @@ func (s *APIPublicTestSuite) TestCreate() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -792,7 +792,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/nowhere/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -802,7 +802,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node//interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -832,7 +832,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","addresses":["10.0.1.5"]}`,
+				Body:   `{"name":"osapi0","addresses":["198.51.100.5"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -842,7 +842,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","addresses":["10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","addresses":["198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -862,7 +862,7 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","gateway6":"10.0.1.1"}`,
+				Body:   `{"name":"osapi0","gateway6":"198.51.100.1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -958,7 +958,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -968,7 +968,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -978,7 +978,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -988,7 +988,7 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -998,14 +998,14 @@ func (s *APIPublicTestSuite) TestCreateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","type":"dummy","addresses":["10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"interface.create",
 				iface.CreateInput{
-					Addresses: []string{"10.0.1.5/24"},
+					Addresses: []string{"198.51.100.5/24"},
 					Name:      "osapi0",
 					Type:      types.InterfaceType("dummy"),
 				},
@@ -1237,7 +1237,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","addresses":["10.0.1.5"]}`,
+				Body:   `{"name":"osapi0","addresses":["198.51.100.5"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1247,7 +1247,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","addresses":["10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24","10.0.1.5/24"]}`,
+				Body:   `{"name":"osapi0","addresses":["198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24","198.51.100.5/24"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1267,7 +1267,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   `{"name":"osapi0","gateway6":"10.0.1.1"}`,
+				Body:   `{"name":"osapi0","gateway6":"198.51.100.1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

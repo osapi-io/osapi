@@ -18,7 +18,7 @@ type UserSshkeyKey struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
-	// The options before the key, such as from="10.0.0.0/8".
+	// The options before the key, such as from="192.0.2.0/24".
 	Options string `json:"options,omitempty"`
 
 	// What happened on the host: ok, the operation ran and succeeded; failed, it

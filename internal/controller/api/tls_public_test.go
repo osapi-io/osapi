@@ -67,7 +67,7 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 				cert := s.leaf(filepath.Join(dir, api.SelfSignedCert))
 				s.Contains(cert.DNSNames, "localhost")
 				s.Contains(cert.DNSNames, "osapi.example.com")
-				s.Len(cert.IPAddresses, 3, "127.0.0.1, ::1 and 10.0.0.1")
+				s.Len(cert.IPAddresses, 3, "127.0.0.1, ::1 and 192.0.2.1")
 				info, err := os.Stat(filepath.Join(dir, api.SelfSignedKey))
 				s.Require().NoError(err)
 				s.Equal(os.FileMode(0o600), info.Mode().Perm())
@@ -189,7 +189,7 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 				c,
 				keyDir,
 				"https://osapi.example.com:8443",
-				"http://10.0.0.1:8080",
+				"http://192.0.2.1:8080",
 				"::bad",
 			)
 			tc.validateFunc(dir, err)

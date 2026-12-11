@@ -119,13 +119,13 @@ var Behavior = behavior.Register(behavior.Define(
 					Type:        "ssh-ed25519",
 					Fingerprint: fp2,
 					Comment:     "other@example",
-					Options:     `from="10.0.0.0/8"`,
+					Options:     `from="192.0.2.0/24"`,
 				},
 			},
 			append(slices.Clone(osapitest),
 				behavior.Exists(
 					authorizedKeys,
-					key1+"\n# a comment\n"+`from="10.0.0.0/8" `+key2+"\n",
+					key1+"\n# a comment\n"+`from="192.0.2.0/24" `+key2+"\n",
 				), behavior.Live("name", behavior.FactUser))...).
 		Example("A user outside /home with keys, read as the agent", ListInput{Name: "osapitest"},
 			[]Key{{

@@ -268,11 +268,11 @@ func (s *DebianPublicTestSuite) TestYAML() {
 	}{
 		{
 			name: "when the interface has gateways, each is a default route",
-			in:   iface.Config{Name: "eth1", Gateway4: "10.0.1.1", Gateway6: "2001:db8::1"},
+			in:   iface.Config{Name: "eth1", Gateway4: "198.51.100.1", Gateway6: "2001:db8::1"},
 			want: "network:\n  version: 2\n  ethernets:\n    eth1:\n" +
 				"      dhcp4: false\n      dhcp6: false\n" +
 				"      routes:\n" +
-				"        - to: default\n          via: 10.0.1.1\n" +
+				"        - to: default\n          via: 198.51.100.1\n" +
 				"        - to: default\n          via: 2001:db8::1\n",
 		},
 	}

@@ -8,7 +8,7 @@ import type { InterfaceType } from './interfaceType';
 
 export interface InterfaceUpdateRequest {
   /**
-     * The static addresses, in CIDR notation, such as 10.0.0.5/24
+     * The static addresses, in CIDR notation, such as 192.0.2.5/24
      * @maxItems 16
      */
   addresses?: string[];

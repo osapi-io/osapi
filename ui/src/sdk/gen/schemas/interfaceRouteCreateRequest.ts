@@ -6,7 +6,7 @@
  */
 
 export interface InterfaceRouteCreateRequest {
-  /** Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route */
+  /** Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route */
   destination: string;
   /**
      * The metric, from 0 to 4294967295; none when it is 0

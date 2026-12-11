@@ -72,9 +72,9 @@ func runCreate(
 	target string,
 ) error {
 	resp, err := c.InterfaceRoute.Create(ctx, target, client.InterfaceRouteCreateInput{
-		Destination: "198.51.100.0/24",
+		Destination: "203.0.113.0/24",
 		Name:        "osapi0",
-		Via:         "192.0.2.1",
+		Via:         "198.51.100.1",
 	})
 	if err != nil {
 		return err
@@ -109,10 +109,10 @@ func runUpdate(
 	target string,
 ) error {
 	resp, err := c.InterfaceRoute.Update(ctx, target, client.InterfaceRouteUpdateInput{
-		Destination: "198.51.100.0/24",
+		Destination: "203.0.113.0/24",
 		Metric:      10,
 		Name:        "osapi0",
-		Via:         "192.0.2.2",
+		Via:         "198.51.100.2",
 	})
 	if err != nil {
 		return err
@@ -128,7 +128,7 @@ func runDelete(
 	target string,
 ) error {
 	resp, err := c.InterfaceRoute.Delete(ctx, target, client.InterfaceRouteDeleteInput{
-		Destination: "198.51.100.0/24",
+		Destination: "203.0.113.0/24",
 		Name:        "osapi0",
 	})
 	if err != nil {

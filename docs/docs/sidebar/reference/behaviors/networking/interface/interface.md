@@ -103,9 +103,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE      | INPUT  | OUTPUT                                                                                                                                                                                 |
-| ------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A Linux host | (none) | \[addresses=\[10.0.0.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, ipv4=10.0.0.5, ipv6=2001:db8::5, mac=52:54:00:12:34:56, mtu=1500, name=eth0, primary=true, state=up] |
+| EXAMPLE      | INPUT  | OUTPUT                                                                                                                                                                                   |
+| ------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Linux host | (none) | \[addresses=\[192.0.2.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, ipv4=192.0.2.5, ipv6=2001:db8::5, mac=52:54:00:12:34:56, mtu=1500, name=eth0, primary=true, state=up] |
 
 ## Method get
 
@@ -145,9 +145,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE                          | INPUT     | OUTPUT                                                                                                                                                                              |
-| -------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An interface with a DHCP address | name=eth0 | name=eth0, state=up, mac=52:54:00:12:34:56, mtu=1500, ipv4=10.0.0.5, ipv6=2001:db8::5, addresses=\[10.0.0.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, primary=true |
+| EXAMPLE                          | INPUT     | OUTPUT                                                                                                                                                                                |
+| -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An interface with a DHCP address | name=eth0 | name=eth0, state=up, mac=52:54:00:12:34:56, mtu=1500, ipv4=192.0.2.5, ipv6=2001:db8::5, addresses=\[192.0.2.5/24 2001:db8::5/64 fe80::5054:ff:fe12:3456/64], dhcp4=true, primary=true |
 
 ## Method create
 
@@ -172,7 +172,7 @@ None. The method takes no input; its command needs only --target.
 | type         | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes                     |
 | dhcp4        | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                                        |
 | dhcp6        | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                                        |
-| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                                           |
+| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 192.0.2.5/24                                                                          |
 | gateway4     | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                                              |
 | gateway6     | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                                              |
 | mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |
@@ -191,10 +191,10 @@ None. The method takes no input; its command needs only --target.
 
 | EXAMPLE                                 | INPUT                                                                                                     | OUTPUT                     | NOT LIVE                                     |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------- |
-| A dummy interface with a static address | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=true  |                                              |
+| A dummy interface with a static address | name=osapi0, type=dummy, addresses=\[198.51.100.5/24]                                                     | name=osapi0, changed=true  |                                              |
 | Each setting                            | name=osapi0, type=dummy, dhcp6=true, addresses=\[2001:db8::5/64], mtu=9000, mac_address=52:54:00:aa:bb:cc | name=osapi0, changed=true  |                                              |
 | An interface the host has               | name=eth1, dhcp4=true, wakeonlan=true                                                                     | name=eth1, changed=true    | it configures an interface that the host has |
-| An interface osapi already configures   | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=false |                                              |
+| An interface osapi already configures   | name=osapi0, type=dummy, addresses=\[198.51.100.5/24]                                                     | name=osapi0, changed=false |                                              |
 
 ## Method update
 
@@ -219,7 +219,7 @@ None. The method takes no input; its command needs only --target.
 | type         | string  | no       | one of ethernet dummy                                                        | The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes                     |
 | dhcp4        | boolean | no       |                                                                              | Take an IPv4 address from DHCP                                                                                                        |
 | dhcp6        | boolean | no       |                                                                              | Take an IPv6 address from DHCP                                                                                                        |
-| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 10.0.0.5/24                                                                           |
+| addresses    | array   | no       |                                                                              | The static addresses, in CIDR notation, such as 192.0.2.5/24                                                                          |
 | gateway4     | string  | no       | format ipv4                                                                  | The IPv4 default gateway                                                                                                              |
 | gateway6     | string  | no       | format ipv6                                                                  | The IPv6 default gateway                                                                                                              |
 | mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |

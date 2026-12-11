@@ -54,7 +54,7 @@ func TestCertPublicTestSuite(t *testing.T) {
 var certNotBefore = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
 // certPEM is a self-signed certificate of key, signed with alg, valid for
-// a day from now, for web-01 and 10.0.0.1. FIPS 140-3 mode does not make a
+// a day from now, for web-01 and 192.0.2.1. FIPS 140-3 mode does not make a
 // certificate with an algorithm that it does not approve, so a test that
 // runs with GODEBUG=fips140=only makes it without the enforcement.
 func (s *CertPublicTestSuite) certPEM(
@@ -66,7 +66,7 @@ func (s *CertPublicTestSuite) certPEM(
 		NotBefore:          certNotBefore,
 		Subject:            pkix.Name{CommonName: "web-01"},
 		SignatureAlgorithm: alg, DNSNames: []string{"web-01"},
-		IPAddresses: []net.IP{net.ParseIP("10.0.0.1")},
+		IPAddresses: []net.IP{net.ParseIP("192.0.2.1")},
 	}
 	var der []byte
 	var err error
@@ -111,7 +111,7 @@ func (s *CertPublicTestSuite) TestReadCert() {
 			s.Equal(tt.want, got.Key)
 			s.Equal(tt.fips, *got.FIPS)
 			s.Equal("self-signed", got.Source)
-			s.Equal([]string{"web-01", "10.0.0.1"}, got.Names)
+			s.Equal([]string{"web-01", "192.0.2.1"}, got.Names)
 			s.Equal("CN=web-01", got.Subject)
 			s.Equal("CN=web-01", got.Issuer)
 			s.Equal(certNotBefore, got.NotBefore)

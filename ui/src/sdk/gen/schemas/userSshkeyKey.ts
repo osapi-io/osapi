@@ -15,7 +15,7 @@ export interface UserSshkeyKey {
   fingerprint?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
-  /** The options before the key, such as from="10.0.0.0/8" */
+  /** The options before the key, such as from="192.0.2.0/24" */
   options?: string;
   status: RowStatus;
   /** The key type, such as ssh-ed25519 */

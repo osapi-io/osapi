@@ -185,7 +185,7 @@ osapi client node interface delete \
 # Create a dummy interface with a static address, and delete it
 osapi client node interface create \
   --target web-01 --name osapi0 --type dummy \
-  --addresses 10.0.1.5/24
+  --addresses 198.51.100.5/24
 osapi client node interface delete \
   --target web-01 --name osapi0
 
@@ -194,17 +194,17 @@ osapi client node interface route list --target web-01 --name eth0
 
 # Add static routes, one a call
 osapi client node interface route create --target web-01 --name eth1 \
-  --destination 10.0.0.0/8 --via 192.168.1.1
+  --destination 203.0.113.0/24 --via 192.168.1.1
 osapi client node interface route create --target web-01 --name eth1 \
   --destination 172.16.0.0/12 --via 192.168.1.1 --metric 100
 
 # Change the metric of a route
 osapi client node interface route update --target web-01 --name eth1 \
-  --destination 10.0.0.0/8 --via 192.168.1.1 --metric 50
+  --destination 203.0.113.0/24 --via 192.168.1.1 --metric 50
 
 # Drop a route
 osapi client node interface route delete --target web-01 --name eth1 \
-  --destination 10.0.0.0/8
+  --destination 203.0.113.0/24
 
 # Delete DNS config for an interface
 osapi client node dns delete \

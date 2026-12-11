@@ -74,7 +74,7 @@ func runCreate(
 	target string,
 ) error {
 	resp, err := c.Interface.Create(ctx, target, client.InterfaceCreateInput{
-		Addresses: []string{"10.0.1.5/24"},
+		Addresses: []string{"198.51.100.5/24"},
 		Name:      "osapi0",
 		Type:      types.InterfaceType("dummy"),
 	})

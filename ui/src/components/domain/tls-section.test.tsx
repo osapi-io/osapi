@@ -19,7 +19,7 @@ const nats: PKITLSSection = {
       name: "nats",
       state: "ok",
       subject: "CN=hub",
-      names: ["hub.lab", "10.0.0.1"],
+      names: ["hub.lab", "192.0.2.1"],
       issuer: "CN=osapi CA",
       source: "self-signed",
       not_before: "2026-01-01T00:00:00Z",
@@ -84,7 +84,7 @@ describe("TLSSection", () => {
     render(<TLSSection section={nats} />);
     expect(screen.getByText("TLS of the nats on hub")).toBeDefined();
     expect(screen.getByText(/refuses JetStream store/)).toBeDefined();
-    expect(screen.getByText("hub.lab, 10.0.0.1")).toBeDefined();
+    expect(screen.getByText("hub.lab, 192.0.2.1")).toBeDefined();
     expect(screen.getByText("CN=osapi CA")).toBeDefined();
     expect(
       screen.getByText(

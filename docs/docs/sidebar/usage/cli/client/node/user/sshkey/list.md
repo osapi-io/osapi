@@ -40,9 +40,9 @@ A user with keys, on one host:
 ```ansi
 $ osapi client node user sshkey list --target web-01 --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTYPE         [0m[38;2;10;143;176mFINGERPRINT                                         [0m[38;2;10;143;176mCOMMENT            [0m[38;2;10;143;176mOPTIONS            [0m[38;2;10;143;176mWARNINGS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                     -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="10.0.0.0/8"  -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTYPE         [0m[38;2;10;143;176mFINGERPRINT                                         [0m[38;2;10;143;176mCOMMENT            [0m[38;2;10;143;176mOPTIONS              [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                       -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="192.0.2.0/24"  -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -52,11 +52,11 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node user sshkey list --target _all --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTYPE         [0m[38;2;10;143;176mFINGERPRINT                                         [0m[38;2;10;143;176mCOMMENT            [0m[38;2;10;143;176mOPTIONS            [0m[38;2;10;143;176mWARNINGS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                     -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="10.0.0.0/8"  -
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                     -
-  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="10.0.0.0/8"  -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTYPE         [0m[38;2;10;143;176mFINGERPRINT                                         [0m[38;2;10;143;176mCOMMENT            [0m[38;2;10;143;176mOPTIONS              [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                       -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="192.0.2.0/24"  -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk  osapitest@example                       -
+  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh-ed25519[0m  SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE  other@example      from="192.0.2.0/24"  -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -81,7 +81,7 @@ With `--json`, the API's response:
       "comment": "other@example",
       "fingerprint": "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE",
       "hostname": "web-01",
-      "options": "from=\"10.0.0.0/8\"",
+      "options": "from=\"192.0.2.0/24\"",
       "status": "ok",
       "type": "ssh-ed25519"
     }

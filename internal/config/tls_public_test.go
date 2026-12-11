@@ -446,7 +446,7 @@ func (s *TLSPublicTestSuite) TestDial() {
 			tls: func(tlsFixture) config.ClientTLS {
 				return config.ClientTLS{Enabled: true, ServerName: "hub.lab"}
 			},
-			host: "10.0.0.1",
+			host: "192.0.2.1",
 			validateFunc: func(got *tls.Config, err error, _ tlsFixture) {
 				s.Require().NoError(err)
 				s.Equal("hub.lab", got.ServerName)
