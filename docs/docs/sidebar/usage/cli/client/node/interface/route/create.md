@@ -197,7 +197,7 @@ It needs the `interface:write` permission.
 | `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
 | `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
 | `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                     |         |
-| `--via`          | The gateway, an address of the destination's family, such as 192.168.1.1 (required)                                                   |         |
+| `--via`          | The gateway, an address of the destination's family, such as 192.0.2.1 (required)                                                     |         |
 
 ## Global flags
 

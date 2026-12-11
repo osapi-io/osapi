@@ -10977,7 +10977,7 @@ components:
         family:
           $ref: '#/components/schemas/AddressFamily'
         ipv4:
-          example: 192.168.1.10
+          example: 192.0.2.10
           type: string
         ipv6:
           example: fe80::1
@@ -11032,7 +11032,7 @@ components:
           type: string
         gateway:
           description: Gateway address.
-          example: 192.168.1.1
+          example: 192.0.2.1
           type: string
         interface:
           description: Network interface name.
@@ -11126,7 +11126,7 @@ components:
           type: array
         source_ip:
           description: Client IP address.
-          example: 192.168.1.100
+          example: 192.0.2.100
           type: string
         steps:
           description: The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. Absent when no host made a call.
@@ -15238,7 +15238,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,go_duration
         via:
-          description: The gateway, an address of the destination's family, such as 192.168.1.1
+          description: The gateway, an address of the destination's family, such as 192.0.2.1
           format: ip
           type: string
           x-oapi-codegen-extra-tags:
@@ -15376,7 +15376,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,go_duration
         via:
-          description: The gateway, an address of the destination's family, such as 192.168.1.1
+          description: The gateway, an address of the destination's family, such as 192.0.2.1
           format: ip
           type: string
           x-oapi-codegen-extra-tags:

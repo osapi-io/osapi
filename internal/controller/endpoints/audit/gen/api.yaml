@@ -59,7 +59,7 @@ components:
           type: array
         source_ip:
           description: Client IP address.
-          example: 192.168.1.100
+          example: 192.0.2.100
           type: string
         steps:
           description: The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. Absent when no host made a call.

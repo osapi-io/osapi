@@ -164,8 +164,8 @@ osapi client node interface get \
 # Create a static interface config
 osapi client node interface create \
   --target web-01 --name eth1 \
-  --addresses 192.168.1.100/24 \
-  --gateway4 192.168.1.1
+  --addresses 192.0.2.100/24 \
+  --gateway4 192.0.2.1
 
 # Create an interface with DHCP
 osapi client node interface create \
@@ -174,8 +174,8 @@ osapi client node interface create \
 # Update an interface (replace config)
 osapi client node interface update \
   --target web-01 --name eth1 \
-  --addresses 192.168.1.200/24 \
-  --gateway4 192.168.1.1 \
+  --addresses 192.0.2.200/24 \
+  --gateway4 192.0.2.1 \
   --mtu 9000
 
 # Delete an interface config
@@ -194,13 +194,13 @@ osapi client node interface route list --target web-01 --name eth0
 
 # Add static routes, one a call
 osapi client node interface route create --target web-01 --name eth1 \
-  --destination 203.0.113.0/24 --via 192.168.1.1
+  --destination 203.0.113.0/24 --via 192.0.2.1
 osapi client node interface route create --target web-01 --name eth1 \
-  --destination 172.16.0.0/12 --via 192.168.1.1 --metric 100
+  --destination 198.51.100.0/24 --via 192.0.2.1 --metric 100
 
 # Change the metric of a route
 osapi client node interface route update --target web-01 --name eth1 \
-  --destination 203.0.113.0/24 --via 192.168.1.1 --metric 50
+  --destination 203.0.113.0/24 --via 192.0.2.1 --metric 50
 
 # Drop a route
 osapi client node interface route delete --target web-01 --name eth1 \

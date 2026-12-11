@@ -50,7 +50,7 @@ type InterfaceRouteCreateInput struct {
 	// to 10m, such as 2m; agent.pending.rescue_after when empty.
 	RescueAfter string `json:"rescue_after,omitempty"`
 
-	// The gateway, an address of the destination's family, such as 192.168.1.1.
+	// The gateway, an address of the destination's family, such as 192.0.2.1.
 	Via string `json:"via"`
 }
 
@@ -96,7 +96,7 @@ type InterfaceRouteUpdateInput struct {
 	// to 10m, such as 2m; agent.pending.rescue_after when empty.
 	RescueAfter string `json:"rescue_after,omitempty"`
 
-	// The gateway, an address of the destination's family, such as 192.168.1.1.
+	// The gateway, an address of the destination's family, such as 192.0.2.1.
 	Via string `json:"via"`
 }
 

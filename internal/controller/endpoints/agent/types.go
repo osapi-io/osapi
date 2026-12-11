@@ -126,7 +126,7 @@ type MemoryResponse struct {
 // NetworkInterfaceResponse is one network interface of the host.
 type NetworkInterfaceResponse struct {
 	Name   string              `json:"name"             example:"eth0"`
-	IPv4   string              `json:"ipv4,omitempty"   example:"192.168.1.10"`
+	IPv4   string              `json:"ipv4,omitempty"   example:"192.0.2.10"`
 	IPv6   string              `json:"ipv6,omitempty"   example:"fe80::1"`
 	MAC    string              `json:"mac,omitempty"    example:"00:11:22:33:44:55"`
 	Family types.AddressFamily `json:"family,omitempty" example:"dual"              doc:"IP address family." validate:"enum"`
@@ -142,7 +142,7 @@ type NodeCondition struct {
 // RouteResponse is one entry of the host's routing table.
 type RouteResponse struct {
 	Destination string `json:"destination"      doc:"Destination network address."   example:"0.0.0.0"`
-	Gateway     string `json:"gateway"          doc:"Gateway address."               example:"192.168.1.1"`
+	Gateway     string `json:"gateway"          doc:"Gateway address."               example:"192.0.2.1"`
 	Interface   string `json:"interface"        doc:"Network interface name."        example:"eth0"`
 	Mask        string `json:"mask,omitempty"   doc:"Network mask in CIDR notation." example:"/0"`
 	Metric      int    `json:"metric,omitempty" doc:"Route metric."                  example:"100"`

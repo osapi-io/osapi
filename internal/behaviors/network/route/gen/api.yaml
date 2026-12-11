@@ -85,7 +85,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,go_duration
         via:
-          description: The gateway, an address of the destination's family, such as 192.168.1.1
+          description: The gateway, an address of the destination's family, such as 192.0.2.1
           format: ip
           type: string
           x-oapi-codegen-extra-tags:
@@ -223,7 +223,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,go_duration
         via:
-          description: The gateway, an address of the destination's family, such as 192.168.1.1
+          description: The gateway, an address of the destination's family, such as 192.0.2.1
           format: ip
           type: string
           x-oapi-codegen-extra-tags:
