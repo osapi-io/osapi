@@ -29,7 +29,7 @@ import (
 // UpdateInput is a file to write and keep a record of.
 type UpdateInput struct {
 	Path     string            `json:"path"     validate:"required,startswith=/"  doc:"Absolute path of the file"                                                                      telemetry:"attr"`
-	Content  string            `json:"content"  validate:"required"               doc:"The file's whole content"`
+	Content  string            `json:"content"  validate:"required"               doc:"The file's whole content"                                                                                        form:"text"`
 	Mode     string            `json:"mode"     validate:"omitempty,file_mode"    doc:"Permissions in octal, such as 0600; when empty, a file keeps its mode and a new file gets 0644"`
 	Owner    string            `json:"owner"    validate:"omitempty,account_name" doc:"User that owns the file; left as written when empty"`
 	Group    string            `json:"group"    validate:"omitempty,account_name" doc:"Group that owns the file; left as written when empty"`
