@@ -385,24 +385,23 @@ func (d *Linux) Get(
 		return nil, fmt.Errorf("sysctl get: %w", err)
 	}
 
-	record, err := behavior.Call(
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: d.confPath(key)},
 	)
-	if errors.Is(err, managedfile.ErrUnreadable) {
-		return nil, fmt.Errorf("sysctl entry %q: read state: %w", key, err)
+	if err != nil {
+		return nil, fmt.Errorf("sysctl entry %q: %w", key, err)
 	}
-	isManaged := err == nil && !record.Undeployed
 
 	data, readErr := d.fs.ReadFile(ProcDir + "/" + strings.ReplaceAll(key, ".", "/"))
 	switch {
 	case readErr == nil:
-		return &Entry{Key: key, Value: value(data), Managed: isManaged}, nil
-	case isManaged:
-		return &Entry{Key: key, Value: record.Metadata["value"], Managed: true}, nil
+		return &Entry{Key: key, Value: value(data), Managed: st.Deployed}, nil
+	case st.Deployed:
+		return &Entry{Key: key, Value: st.Record.Metadata["value"], Managed: true}, nil
 	case errors.Is(readErr, fs.ErrNotExist):
 		return nil, fmt.Errorf("sysctl entry %q: %w", key, behavior.ErrNotFound)
 	default:
@@ -453,18 +452,18 @@ func (d *Linux) restore(
 	}
 	// Only a file that osapi records as deployed is its own: the delete
 	// leaves any other file, so it puts back nothing for it.
-	record, err := behavior.Call(
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: confPath},
 	)
-	if errors.Is(err, managedfile.ErrNotManaged) || (err == nil && record.Undeployed) {
-		return nil
-	}
 	if err != nil {
-		return fmt.Errorf("restore %s: read state: %w", key, err)
+		return fmt.Errorf("restore %s: %w", key, err)
+	}
+	if !st.Deployed {
+		return nil
 	}
 	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: key, Value: before}); err != nil {
@@ -589,25 +588,25 @@ func (d *Linux) buildEntryFromState(
 	ctx context.Context,
 	path string,
 ) *Entry {
-	record, err := behavior.Call(
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: path},
 	)
-	if err != nil || record.Undeployed {
+	if err != nil || !st.Deployed {
 		return nil
 	}
 
-	key, ok := record.Metadata["key"]
+	key, ok := st.Record.Metadata["key"]
 	if !ok {
 		return nil
 	}
 
 	return &Entry{
 		Key:   key,
-		Value: record.Metadata["value"],
+		Value: st.Record.Metadata["value"],
 	}
 }
 

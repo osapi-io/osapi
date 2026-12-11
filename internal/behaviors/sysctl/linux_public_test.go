@@ -36,6 +36,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
@@ -43,6 +44,7 @@ import (
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 const testHostname = "test-host"
@@ -79,6 +81,9 @@ type LinuxPublicTestSuite struct {
 	mockExec    *execmocks.MockManager
 	mockEsc     *hostmocks.MockEscalator
 	provider    *sysctl.Linux
+	// steps records the calls of the provider to other behaviors, as the
+	// chain of a job records them.
+	steps *behavior.Step
 }
 
 func (suite *LinuxPublicTestSuite) SetupTest() {
@@ -88,6 +93,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.mockStateKV = providermocks.NewMockFileState(suite.ctrl)
 	suite.mockExec = execmocks.NewMockManager(suite.ctrl)
 	suite.mockEsc = hostmocks.NewMockEscalator(suite.ctrl)
+	suite.steps = &behavior.Step{}
 
 	suite.Require().NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 
@@ -1270,6 +1276,11 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			) {
 				suite.NoError(err)
 				suite.False(result.Changed)
+				// A file with no record is an answer, not a failed read.
+				suite.Equal(
+					"(managedfile status, managedfile delete)",
+					types.FormatSteps(suite.steps.Wire()),
+				)
 			},
 		},
 		{
@@ -1320,7 +1331,8 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 				result *sysctl.DeleteResult,
 				err error,
 			) {
-				suite.ErrorContains(err, "sysctl delete: restore vm.swappiness: read state: ")
+				suite.ErrorContains(err, "sysctl delete: restore vm.swappiness: "+
+					"/etc/sysctl.d/osapi-vm.swappiness.conf: record unreadable")
 				suite.Nil(result)
 			},
 		},
@@ -1635,7 +1647,10 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 		suite.Run(tc.name, func() {
 			tc.setup()
 
-			result, err := suite.provider.Delete(context.Background(), tc.key)
+			result, err := suite.provider.Delete(
+				behavior.Record(context.Background(), suite.steps),
+				tc.key,
+			)
 
 			tc.validateFunc(result, err)
 		})
@@ -1695,11 +1710,12 @@ func (suite *LinuxPublicTestSuite) manage(
 
 func (suite *LinuxPublicTestSuite) TestList() {
 	tests := []struct {
-		name    string
-		setup   func()
-		prefix  string
-		want    []sysctl.Entry
-		wantErr string
+		name      string
+		setup     func()
+		prefix    string
+		want      []sysctl.Entry
+		wantErr   string
+		wantSteps string
 	}{
 		{
 			name: "when the kernel has parameters and osapi manages one",
@@ -1748,6 +1764,21 @@ func (suite *LinuxPublicTestSuite) TestList() {
 			want: []sysctl.Entry{{Key: "kernel.panic", Value: "10"}},
 		},
 		{
+			name: "when a file has the name of osapi and no record, it is not managed and its read is no failed step",
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "60\n"})
+				suite.Require().NoError(suite.memFs.WriteFile(
+					"/etc/sysctl.d/osapi-vm.swappiness.conf",
+					[]byte("vm.swappiness = 10\n"),
+					0o644,
+				))
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			want:      []sysctl.Entry{{Key: "vm.swappiness", Value: "60"}},
+			wantSteps: "managedfile status",
+		},
+		{
 			name: "when a parameter cannot be read, it is left out",
 			setup: func() {
 				suite.kernel(map[string]string{
@@ -1786,8 +1817,14 @@ func (suite *LinuxPublicTestSuite) TestList() {
 				tc.setup()
 			}
 
-			got, err := suite.provider.List(context.Background(), tc.prefix)
+			got, err := suite.provider.List(
+				behavior.Record(context.Background(), suite.steps),
+				tc.prefix,
+			)
 
+			if tc.wantSteps != "" {
+				suite.Equal(tc.wantSteps, types.FormatSteps(suite.steps.Wire()))
+			}
 			if tc.wantErr != "" {
 				suite.ErrorContains(err, tc.wantErr)
 
@@ -1801,11 +1838,12 @@ func (suite *LinuxPublicTestSuite) TestList() {
 
 func (suite *LinuxPublicTestSuite) TestGet() {
 	tests := []struct {
-		name    string
-		setup   func()
-		key     string
-		want    *sysctl.Entry
-		wantErr string
+		name      string
+		setup     func()
+		key       string
+		want      *sysctl.Entry
+		wantErr   string
+		wantSteps string
 	}{
 		{
 			name: "when osapi manages it, the kernel's value is returned",
@@ -1815,6 +1853,17 @@ func (suite *LinuxPublicTestSuite) TestGet() {
 			},
 			key:  "vm.swappiness",
 			want: &sysctl.Entry{Key: "vm.swappiness", Value: "30", Managed: true},
+		},
+		{
+			name: "when osapi does not manage it, the read of its record is no failed step",
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "60\n"})
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			key:       "vm.swappiness",
+			want:      &sysctl.Entry{Key: "vm.swappiness", Value: "60"},
+			wantSteps: "managedfile status",
 		},
 		{
 			name: "when the kernel's value cannot be read",
@@ -1836,8 +1885,20 @@ func (suite *LinuxPublicTestSuite) TestGet() {
 					KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(entry, nil)
 			},
+			key: "vm.swappiness",
+			wantErr: `sysctl entry "vm.swappiness": ` +
+				`/etc/sysctl.d/osapi-vm.swappiness.conf: record unreadable`,
+		},
+		{
+			name: "when the record store cannot be read, it fails",
+			setup: func() {
+				suite.kernel(map[string]string{"/proc/sys/vm/swappiness": "60\n"})
+				suite.mockStateKV.EXPECT().
+					KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, errors.New("nats: timeout"))
+			},
 			key:     "vm.swappiness",
-			wantErr: `sysctl entry "vm.swappiness": read state: `,
+			wantErr: `sysctl entry "vm.swappiness": read state: nats: timeout`,
 		},
 	}
 
@@ -1847,8 +1908,14 @@ func (suite *LinuxPublicTestSuite) TestGet() {
 				tc.setup()
 			}
 
-			got, err := suite.provider.Get(context.Background(), tc.key)
+			got, err := suite.provider.Get(
+				behavior.Record(context.Background(), suite.steps),
+				tc.key,
+			)
 
+			if tc.wantSteps != "" {
+				suite.Equal(tc.wantSteps, types.FormatSteps(suite.steps.Wire()))
+			}
 			if tc.wantErr != "" {
 				suite.ErrorContains(err, tc.wantErr)
 
