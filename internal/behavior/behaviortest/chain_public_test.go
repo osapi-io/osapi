@@ -221,9 +221,7 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	tests := []struct {
 		name string
 		b    *behavior.Behavior
-		// known are the known cases of the answer rule for the row.
-		known map[string]string
-		want  []behavior.Problem
+		want []behavior.Problem
 	}{
 		{
 			name: "when a requirement is never called, it is the used rule",
@@ -270,27 +268,6 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 			}},
 		},
 		{
-			name: "when a known case of the answer rule occurs, it is not a problem",
-			b: behavior.Define("lenient", "Answers a failure of echo", behavior.Node,
-				behavior.Requires(echo),
-				behavior.Platform("debian", func(host.Host) (echoP, error) { return echoP{}, nil }),
-				behavior.Read("get", lenientGet).
-					Example("No text", echoIn{}, echoOut{Text: "none"}),
-			),
-			known: map[string]string{"lenient get → echo get: refused": "osapi-io/osapi#1"},
-		},
-		{
-			name:  "when a known case of the answer rule no longer occurs, it is a problem",
-			b:     caller("user", true, behavior.Requires(echo)),
-			known: map[string]string{"user get → echo get: refused": "osapi-io/osapi#1"},
-			want: []behavior.Problem{{
-				Behavior: "user", Rule: behavior.RuleAnswer,
-				Message: "user get → echo get: refused is a known case of the answer rule " +
-					"(osapi-io/osapi#1), and no example makes it now",
-				Fix: "Remove it from knownAnswers in internal/behavior/behaviortest/chain.go.",
-			}},
-		},
-		{
 			name: "when a call goes to a behavior that is not required, it is the called rule",
 			b:    caller("rogue", true),
 			want: []behavior.Problem{{
@@ -304,9 +281,6 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			behavior.Register(tc.b)
-			if tc.known != nil {
-				defer behaviortest.SetKnownAnswers(tc.known)()
-			}
 			s.Equal(tc.want, behaviortest.ChainProblems(tc.b))
 		})
 	}

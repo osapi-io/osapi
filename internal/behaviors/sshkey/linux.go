@@ -26,9 +26,11 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/user"
 )
 
 // The modes that sshd's StrictModes accepts.
@@ -106,19 +108,22 @@ func (l *linux) Add(
 
 // Remove drops each line of the key with the fingerprint, as root in the
 // privileged step remove, and keeps the others as they are. A user that the
-// host does not have has no key to remove.
+// host does not have has no key to remove: the user list answers it, where
+// a get of the user fails and leaves a failed call in the chain of the job.
 func (l *linux) Remove(
 	ctx context.Context,
 	name string,
 	fp string,
 ) (bool, error) {
-	u, err := l.user(ctx, name)
-	if errors.Is(err, behavior.ErrNotFound) {
-		return false, nil
-	}
+	users, err := behavior.Call(ctx, user.Behavior, user.List, l.users, user.ListInput{})
 	if err != nil {
 		return false, err
 	}
+	i := slices.IndexFunc(users, func(u user.Account) bool { return u.Name == name })
+	if i < 0 {
+		return false, nil
+	}
+	u := users[i]
 	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
 		// The step changes only the file of a user in /home. A user outside
 		// it, such as a system user, with no such key has none to remove.

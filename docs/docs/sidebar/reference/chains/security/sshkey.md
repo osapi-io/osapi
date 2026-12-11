@@ -76,21 +76,21 @@ The behaviors that sshkey calls, and each call that its examples make.
 
 ## Remove a key (delete)
 
-| CALL          | SENDS                                                                  | GETS                                                                   |
-| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| sshkey delete | fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk name=o… | changed=true fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPL… |
-| └─ user get   | name=osapitest                                                         | gid=1001 home=/home/osapitest locked=true name=osapitest shell=/bin/s… |
+| CALL          | SENDS                                                                  | GETS                                                                         |
+| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| sshkey delete | fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk name=o… | changed=true fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPL…       |
+| └─ user list  |                                                                        | \[&#123;"name":"osapitest","uid":1001,"gid":1001,"home":"/home/osapitest","… |
 
 ## A key the user does not have (delete)
 
-| CALL          | SENDS                                                                  | GETS                                                                   |
-| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| sshkey delete | fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE name=o… | changed=false fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9uj… |
-| └─ user get   | name=osapitest                                                         | gid=1001 home=/home/osapitest locked=true name=osapitest shell=/bin/s… |
+| CALL          | SENDS                                                                  | GETS                                                                         |
+| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| sshkey delete | fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE name=o… | changed=false fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9uj…       |
+| └─ user list  |                                                                        | \[&#123;"name":"osapitest","uid":1001,"gid":1001,"home":"/home/osapitest","… |
 
 ## A user that the host does not have (delete)
 
-| CALL          | SENDS                                                                  | GETS                                                                   |
-| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| sshkey delete | fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk name=n… | changed=false fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNP… |
-| └─ user get   | name=nobody                                                            | error: user "nobody": not found                                        |
+| CALL          | SENDS                                                                  | GETS                                                                         |
+| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| sshkey delete | fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk name=n… | changed=false fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNP…       |
+| └─ user list  |                                                                        | \[&#123;"name":"osapitest","uid":1001,"gid":1001,"home":"/home/osapitest","… |
