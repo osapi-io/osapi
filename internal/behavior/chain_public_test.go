@@ -287,6 +287,54 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	}
 }
 
+func (s *ChainPublicTestSuite) TestRunChainChecks() {
+	rules := map[string]bool{}
+	for _, c := range behavior.RunChainChecks() {
+		rules[c.Rule] = true
+	}
+	tests := []struct {
+		name         string
+		rule         string
+		validateFunc func(in bool)
+	}{
+		{
+			name:         "when a provider calls a behavior, the run shows it",
+			rule:         behavior.RuleCalled,
+			validateFunc: func(in bool) { s.True(in) },
+		},
+		{
+			name:         "when an example calls each required behavior, the run shows it",
+			rule:         behavior.RuleUsed,
+			validateFunc: func(in bool) { s.True(in) },
+		},
+		{
+			name:         "when a call gives a secret, the run shows it",
+			rule:         behavior.RuleSecret,
+			validateFunc: func(in bool) { s.True(in) },
+		},
+		{
+			name:         "when a call fails in an example that succeeds, the run shows it",
+			rule:         behavior.RuleAnswer,
+			validateFunc: func(in bool) { s.True(in) },
+		},
+		{
+			name:         "when a required behavior is not registered, the build shows it",
+			rule:         behavior.RuleRequires,
+			validateFunc: func(in bool) { s.False(in) },
+		},
+		{
+			name:         "when no behavior requires an internal one, the build shows it",
+			rule:         behavior.RuleInternal,
+			validateFunc: func(in bool) { s.False(in) },
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(rules[tt.rule])
+		})
+	}
+}
+
 func (s *ChainPublicTestSuite) TestTree() {
 	files := behavior.Define("files", "x")
 	netcfg := behavior.Define("netcfg", "x", behavior.Requires(files))
