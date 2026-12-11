@@ -19,9 +19,15 @@ group. The handlers are typed Go functions.
 
 ## Steps
 
+Build a group in an osapi checkout.
+[Extensions are not supported yet](development.md#extensions-are-not-supported-yet)
+tells why. `osapi` is the installed binary, and `go run .` is the build of the
+checkout. Only the build of the checkout has the new group. Thus each step that
+writes, generates, checks or tests the group runs in the checkout.
+
 1. Write the layout: `go run . dsl endpoint create --name <group>`.
 2. Read the [Endpoint DSL](dsl/endpoint.md) reference, or
-   `go run . dsl endpoint spec get`. It lists each part of the DSL, what it does
+   `osapi dsl endpoint spec get`. It lists each part of the DSL, what it does
    and when to use it.
 3. Change the definition, the types and the handlers.
 4. Run `just generate`.
@@ -29,9 +35,10 @@ group. The handlers are typed Go functions.
    `--help` lists each rule.
 6. Run the tests of the group.
 
-`go run . dsl endpoint get --name <group>` shows the routes, permissions and
-operationIds of a group. `go run . dsl endpoint openapi get --name <group>`
-shows the spec that the definition makes.
+`osapi dsl endpoint get --name <group>` shows the routes, permissions and
+operationIds of a group. `osapi dsl endpoint openapi get --name <group>` shows
+the spec that the definition makes. For the new group, run them with `go run .`
+in the checkout.
 
 The `build-an-endpoint` [skill](skills.md) gives the same steps to an agent.
 

@@ -15,11 +15,10 @@ neither exists. Only CI runs the real commands: its `Integration` step runs the
 write examples as root on a throwaway Linux runner.
 
 `osapi dsl behavior spec get` lists each service of the host under "The host a
-provider gets", and a test fails when a service has no entry there.
-`go doc ./internal/behavior/host Host` tells what each service is.
-`dsl behavior get --name <name>` tells what a building block accepts. This page
-tells the two things that they do not tell: how the tests replace each service,
-and what to copy.
+provider gets", with its Go type, and a test fails when a service has no entry
+there. `osapi dsl behavior get --name <name>` tells what a building block
+accepts. This page tells the two things that they do not tell: how the tests
+replace each service, and what to copy.
 
 ## How the tests fake each service
 
@@ -40,9 +39,9 @@ such as `Write`, `Read` and `Remove` of `managedfile.Provider`. It does not have
 the methods of the behavior, such as `update` and `get`. `behavior.Call` maps
 the method of the behavior to the provider. Thus expect the provider's method:
 `s.files.EXPECT().Read(gomock.Any(), path)`, as
-`internal/behaviors/file/linux_public_test.go` does. `go doc` on the provider
-interface, such as `go doc ./internal/behaviors/managedfile Provider`, lists
-them.
+`internal/behaviors/file/linux_public_test.go` does. In the checkout, `go doc`
+on the provider interface, such as
+`go doc ./internal/behaviors/managedfile Provider`, lists them.
 
 The platform does these without code in the behavior. Thus do not write code for
 them:

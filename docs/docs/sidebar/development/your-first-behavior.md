@@ -29,8 +29,14 @@ and one setting, `behaviors.motd.path`, the file it manages.
 You need a checkout of osapi with its tools, as [Contributing](contributing.md)
 tells. A checkout is a clone of `osapi-io/osapi`. `dsl behavior create` writes
 only into a directory whose `go.mod` is the module `github.com/osapi-io/osapi`.
-osapi has no extensions yet, so the binary alone cannot build a behavior. In a
-new checkout, run these once:
+osapi has no extensions yet, so the binary alone cannot build a behavior.
+
+`osapi` on this page is the installed binary. It reads the DSL and the behaviors
+that it has. `go run .` is the build of the checkout, which has `motd`. Thus
+each step that writes, generates, checks or tests `motd` runs in the checkout,
+with `go run .`, `go generate` or `just`.
+
+In a new checkout, run these once:
 
 ```bash
 mise trust
@@ -55,7 +61,7 @@ Reading on is how you review what it wrote.
 Before you write anything, ask the binary what it has:
 
 ```bash
-go run . dsl behavior list
+osapi dsl behavior list
 ```
 
 The list comes from the registry of the binary, so it is always current. If a
@@ -249,7 +255,7 @@ A provider declares each program that it runs. Use
 exact shape of its arguments. The root broker runs only a command line that the
 shape matches. Use `behavior.Runs("program")` for a program that it runs as the
 agent's user. The tests fail when a program runs without its declaration.
-`go run . dsl behavior spec get` has each of them, under "Root", "Privileged",
+`osapi dsl behavior spec get` has each of them, under "Root", "Privileged",
 "Writes" and "UsesSteps".
 
 ## The examples
