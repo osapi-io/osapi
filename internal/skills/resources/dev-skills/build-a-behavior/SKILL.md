@@ -31,9 +31,9 @@ code around it.
 ## Before anything
 
 A behavior is built in an osapi checkout: a clone of `osapi-io/osapi`, whose
-`go.mod` starts with `module github.com/osapi-io/osapi`. osapi has no extensions
-yet. Thus with only the binary, you can read what osapi has, but you cannot
-build a behavior.
+`go.mod` has the first line `module github.com/osapi-io/osapi`. osapi has no
+extensions yet. Thus with only the binary, you can read what osapi has, but you
+cannot build a behavior.
 
 `osapi` in this skill is the binary. Its catalogs, such as
 `osapi dsl behavior spec get`, answer each question about the DSL and about the

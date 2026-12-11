@@ -27,6 +27,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	// Each behavior registers itself, so these commands read them.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
+	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/guide"
 )
@@ -136,7 +137,7 @@ var Group = command.Register(command.Define(
 			"field of the provider. You write each `behavior.Call`: until an example\n"+
 			"calls a required behavior, the tests fail the rule `used`.\n\n"+
 			"`--root` is an osapi checkout: a directory with a `go.mod` whose first line is\n"+
-			"`module github.com/osapi-io/osapi`, such as a clone of osapi-io/osapi. It\n"+
+			"`"+checkout.Marker+"`, such as a clone of osapi-io/osapi. It\n"+
 			"refuses a different directory with `is not an osapi checkout`. osapi cannot\n"+
 			"load a behavior from a different module yet, so the binary alone cannot\n"+
 			"build a behavior.").

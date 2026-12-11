@@ -268,7 +268,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			setup:   func() string { return s.T().TempDir() },
 			bname:   "motd",
 			doc:     "x",
-			wantErr: "is not an osapi checkout",
+			wantErr: `is not an osapi checkout: the first line of its go.mod must be "module github.com/osapi-io/osapi"`,
 		},
 		{
 			name: "when root is another module",
@@ -281,7 +281,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			},
 			bname:   "motd",
 			doc:     "x",
-			wantErr: "is not an osapi checkout",
+			wantErr: `is not an osapi checkout: the first line of its go.mod must be "module github.com/osapi-io/osapi"`,
 		},
 		{
 			name:    "when the behavior exists",

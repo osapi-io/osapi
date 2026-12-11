@@ -24,7 +24,10 @@
 // command, which the generated code imports.
 package commanddsl
 
-import "github.com/osapi-io/osapi/internal/cli/command"
+import (
+	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/cli/command"
+)
 
 // notAParent is a word that no group goes under, for the Fails of create.
 const notAParent = "client"
@@ -91,7 +94,9 @@ var Group = command.Register(command.Define(
 			"component, or `dsl` for a command for authors. The\n"+
 			"group has a list and a get, an empty `Deps` and the tests of its methods.\n"+
 			"Then run the steps that it prints. While its `Deps` is empty, the CLI\n"+
-			"needs no wiring. `osapi dsl command spec get` lists each part of the DSL.").
+			"needs no wiring. `osapi dsl command spec get` lists each part of the DSL."+
+			"\n\nThe current directory must be an osapi checkout: a directory with a `go.mod`\n"+
+			"whose first line is `"+checkout.Marker+"`.").
 		Example(`--name widget --description "The widgets of this host" --under controller`).
 		Prints(sampleCreate).
 		Fails("no name", CreateInput{Description: "x", Under: command.ParentDSL}).

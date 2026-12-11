@@ -8,6 +8,9 @@ an Every source, an empty `Deps` and the test of its handler. Then run the steps
 that it prints. While its `Deps` is empty, the controller needs no wiring.
 `osapi dsl reconciler spec get` lists each part of the DSL.
 
+The current directory must be an osapi checkout: a directory with a `go.mod`
+whose first line is `module github.com/osapi-io/osapi`.
+
 ```bash
 osapi dsl reconciler create [flags]
 ```

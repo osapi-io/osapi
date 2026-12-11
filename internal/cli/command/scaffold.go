@@ -33,14 +33,12 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/checkout"
 )
 
 // hostFS is the filesystem that the generator reads and writes, which a
 // test replaces.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
-
-// module is the module a scaffold is written into.
-const module = "github.com/osapi-io/osapi"
 
 // allFile registers every local group, one blank import each.
 const allFile = "internal/cli/commands/all/all.go"
@@ -90,9 +88,8 @@ func Scaffold(
 		return nil, errors.New("description must be one line")
 	}
 
-	mod, err := avfs.ReadFile(hostFS, filepath.Join(root, "go.mod"))
-	if err != nil || !strings.HasPrefix(string(mod), "module "+module+"\n") {
-		return nil, fmt.Errorf("%s is not an osapi checkout", root)
+	if err := checkout.Check(hostFS, root); err != nil {
+		return nil, err
 	}
 
 	dir := filepath.Join("internal", "cli", "commands", group)
@@ -150,7 +147,7 @@ func register(
 		return nil, fmt.Errorf("%s has no import block", allFile)
 	}
 	end := i + bytes.Index(src[i:], []byte("\n)")) + 1
-	line := "\t_ \"" + module + "/internal/cli/commands/" + name + "\"\n"
+	line := "\t_ \"" + checkout.Module + "/internal/cli/commands/" + name + "\"\n"
 
 	out := make([]byte, 0, len(src)+len(line))
 	out = append(out, src[:end]...)

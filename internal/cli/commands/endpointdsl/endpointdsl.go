@@ -25,6 +25,7 @@
 package endpointdsl
 
 import (
+	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	// Each endpoint group registers itself, so these commands read them.
@@ -94,7 +95,9 @@ var Group = command.Register(command.Define(
 			"`internal/controller/endpoints/all`. The group has a list and a get, an\n"+
 			"empty `Deps` and the tests of its methods. Then run the steps that it\n"+
 			"prints. While its `Deps` is empty, the controller needs no wiring.\n"+
-			"`osapi dsl endpoint spec get` lists each part of the DSL.").
+			"`osapi dsl endpoint spec get` lists each part of the DSL."+
+			"\n\nThe current directory must be an osapi checkout: a directory with a `go.mod`\n"+
+			"whose first line is `"+checkout.Marker+"`.").
 		Example(`--name trace --description "The traces of the controller"`).
 		Prints(sampleCreate).
 		Fails("no name", CreateInput{Description: "x"}).

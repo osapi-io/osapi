@@ -36,14 +36,12 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/checkout"
 )
 
 // hostFS is the filesystem that the generator reads and writes, which a
 // test replaces.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
-
-// module is the module a scaffold is written into.
-const module = "github.com/osapi-io/osapi"
 
 // allFile registers every behavior, one blank import each.
 const allFile = "internal/behaviors/all/all.go"
@@ -97,9 +95,8 @@ func Scaffold(
 		return nil, err
 	}
 
-	mod, err := avfs.ReadFile(hostFS, filepath.Join(root, "go.mod"))
-	if err != nil || !strings.HasPrefix(string(mod), "module "+module+"\n") {
-		return nil, fmt.Errorf("%s is not an osapi checkout", root)
+	if err := checkout.Check(hostFS, root); err != nil {
+		return nil, err
 	}
 
 	path := goPackage
@@ -232,7 +229,7 @@ func register(
 	// The new line goes last in the block, after any comment that heads it,
 	// and formatting sorts it among the others.
 	end := i + bytes.Index(src[i:], []byte("\n)")) + 1
-	imp := `"` + module + "/internal/behaviors/" + path + `"`
+	imp := `"` + checkout.Module + "/internal/behaviors/" + path + `"`
 	// gofmt keeps a duplicate import, so the check is here: a stale line
 	// for a package whose directory was removed.
 	if bytes.Contains(src, []byte(imp)) {
