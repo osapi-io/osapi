@@ -56,7 +56,7 @@ const (
 	versionCmd = "docker version --format {{.Server.Version}}"
 	psCmd      = "docker ps -a --no-trunc --format {{json .}}"
 	inspectCmd = "docker inspect " + id
-	createCmd  = "docker create --name osapitest alpine:3.20 sleep 300"
+	createCmd  = "docker create --name osapitest -- alpine:3.20 sleep 300"
 )
 
 // ps is what docker ps prints for the container in state.
@@ -266,7 +266,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Run a command", ExecInput{Name: name, Command: []string{"echo", "hello"}},
 			ExecResult{Stdout: "hello\n", Changed: true},
 			answers, made, created, started, details,
-			behavior.Prints("docker exec osapitest echo hello", "hello\n"),
+			behavior.Prints("docker exec -- osapitest echo hello", "hello\n"),
 			behavior.After(toRun),
 			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "exec"),
 		).
