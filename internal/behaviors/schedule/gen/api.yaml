@@ -113,10 +113,10 @@ components:
         vars:
           additionalProperties:
             type: string
-          description: The vars of a template, as key=value; a value has no line breaks
+          description: The vars of a template, as key=value; a key or a value has no line breaks
           type: object
           x-oapi-codegen-extra-tags:
-            validate: omitempty,dive,no_linebreak
+            validate: omitempty,dive,keys,no_linebreak,endkeys,no_linebreak
       required:
         - name
         - object
@@ -242,10 +242,10 @@ components:
         vars:
           additionalProperties:
             type: string
-          description: The vars of a template, as key=value; a value has no line breaks
+          description: The vars of a template, as key=value; a key or a value has no line breaks
           type: object
           x-oapi-codegen-extra-tags:
-            validate: omitempty,dive,no_linebreak
+            validate: omitempty,dive,keys,no_linebreak,endkeys,no_linebreak
       type: object
     ScheduleUpdateResponse:
       properties:

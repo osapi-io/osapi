@@ -165,6 +165,13 @@ var Behavior = behavior.Register(behavior.Define(
 				Path:       path,
 				Vars:       map[string]string{"port": "8080\nlisten = 0.0.0.0"},
 			},
+			"line breaks").
+		Fails("A var name with a line break, which would add a line to the file",
+			UpdateInput{
+				ObjectName: "example.conf.tmpl",
+				Path:       path,
+				Vars:       map[string]string{"port\nlisten = 0.0.0.0": "8080"},
+			},
 			"line breaks"),
 	behavior.Write("delete", Delete).AdminOnly().
 		Describe("Remove a file that osapi deployed").

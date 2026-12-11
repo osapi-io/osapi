@@ -34,23 +34,23 @@ type GetInput struct {
 // the object store, run as user at the times of the calendar, as the units
 // osapi-<name>.service and osapi-<name>.timer.
 type CreateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The schedule, and the name of its units, such as backup for osapi-backup.timer"                                       telemetry:"attr"`
-	Object      string            `json:"object"                 validate:"required,min=1,max=255"        doc:"The object that holds the command, from osapi client file upload"`
-	Schedule    string            `json:"schedule"               validate:"required,calendar"             doc:"A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily"`
-	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the command runs as; root when empty"`
-	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"   doc:"The vars of a template, as key=value; a value has no line breaks"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name"                         doc:"The schedule, and the name of its units, such as backup for osapi-backup.timer"                                       telemetry:"attr"`
+	Object      string            `json:"object"                 validate:"required,min=1,max=255"                                doc:"The object that holds the command, from osapi client file upload"`
+	Schedule    string            `json:"schedule"               validate:"required,calendar"                                     doc:"A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily"`
+	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"                                doc:"The user the command runs as; root when empty"`
+	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                        doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak" doc:"The vars of a template, as key=value; a key or a value has no line breaks"`
 }
 
 // UpdateInput is a new object, or new settings, for a schedule that osapi
 // deployed. An empty field keeps what the schedule has.
 type UpdateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name" doc:"The schedule, such as backup"                                     telemetry:"attr"`
-	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255"       doc:"The object of the command; the schedule's own when empty"`
-	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,calendar"            doc:"A new calendar; the schedule's own when empty"`
-	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"        doc:"The user the command runs as; the schedule's own when empty"`
-	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                doc:"The content type, raw or template; the object's own when empty"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"   doc:"The vars of a template, as key=value; a value has no line breaks"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name"                         doc:"The schedule, such as backup"                                              telemetry:"attr"`
+	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255"                               doc:"The object of the command; the schedule's own when empty"`
+	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,calendar"                                    doc:"A new calendar; the schedule's own when empty"`
+	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"                                doc:"The user the command runs as; the schedule's own when empty"`
+	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                        doc:"The content type, raw or template; the object's own when empty"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak" doc:"The vars of a template, as key=value; a key or a value has no line breaks"`
 }
 
 // DeleteInput names the schedule that osapi removes.
