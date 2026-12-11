@@ -25,7 +25,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 
@@ -134,10 +136,36 @@ func finished(
 	}
 }
 
+// recent is the ID of each job with a status event younger than within.
+// The time of an event is the last token of its key:
+// status.<id>.<event>.<host>.<unix nano>.
+func recent(
+	keys []string,
+	within time.Duration,
+) map[string]bool {
+	out := map[string]bool{}
+	now := nowFn()
+	for _, key := range keys {
+		parts := strings.SplitN(key, ".", 5)
+		if len(parts) < 5 || parts[0] != "status" {
+			continue
+		}
+		at, err := strconv.ParseInt(parts[4], 10, 64)
+		if err == nil && now.Sub(time.Unix(0, at)) < within {
+			out[parts[1]] = true
+		}
+	}
+
+	return out
+}
+
 // evictFinished removes the oldest finished jobs, a third of the jobs in
 // the bucket, and at least one: each job's record, its status events and
-// its responses. A job that is submitted or processing stays. It returns
-// how many jobs it removed.
+// its responses. A job that is submitted or processing stays. A finished
+// job with a status event in the timeout of the client stays too: its
+// status counts only the hosts that wrote an event, so a host of a
+// broadcast that has not acknowledged it yet can still read it. It
+// returns how many jobs it removed.
 func (c *Client) evictFinished(
 	ctx context.Context,
 ) (int, error) {
@@ -148,6 +176,7 @@ func (c *Client) evictFinished(
 
 	// Newest first, so the oldest are at the end.
 	ids, statuses := computeStatusFromKeyNames(keys)
+	young := recent(keys, c.timeout)
 	want := max(len(ids)/evictShare, 1)
 	stream := "KV_" + c.jobsBucket
 	prefix := "$KV." + c.jobsBucket + "."
@@ -156,7 +185,7 @@ func (c *Client) evictFinished(
 	for i := len(ids) - 1; i >= 0 && evicted < want; i-- {
 		id := ids[i]
 		info, ok := statuses[id]
-		if !ok || !finished(info.Status) {
+		if !ok || !finished(info.Status) || young[id] {
 			continue
 		}
 		for _, subject := range []string{

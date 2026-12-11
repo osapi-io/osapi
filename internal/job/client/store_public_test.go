@@ -23,6 +23,7 @@ package client_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -140,6 +141,37 @@ func (s *StorePublicTestSuite) TestPutJob() {
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 						Return(uint64(0), errFull),
 					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil),
+					s.purger.EXPECT().
+						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
+						Return(nil),
+					s.purger.EXPECT().
+						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
+						Return(nil),
+					s.purger.EXPECT().
+						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
+						Return(nil),
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(3), nil),
+				)
+			},
+		},
+		{
+			name: "a finished job with a status event in the timeout stays, so a host that has not acknowledged it can read it",
+			setupMocks: func() {
+				now := strconv.FormatInt(time.Now().UnixNano(), 10)
+				gomock.InOrder(
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(0), errFull).
+						Times(2),
+					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{
+						"jobs.broadcast",
+						"status.broadcast.completed.web-01." + now,
+						"jobs.old",
+						"status.old.completed.web-01.1",
+						"status.old.bad.web-01.soon",
+					}, nil),
 					s.purger.EXPECT().
 						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
 						Return(nil),
