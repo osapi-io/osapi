@@ -214,7 +214,7 @@ func writeControllerKey(
 	key ed25519.PublicKey,
 ) error {
 	pubPEM := pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
-	if err := atomicfile.Write(ctx, fsys, path, pubPEM, 0o644); err != nil {
+	if err := atomicfile.Write(ctx, fsys, path, pubPEM, 0o640); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 
