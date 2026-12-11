@@ -37,6 +37,7 @@ type got struct {
 	text    string
 	bounds  map[string]float64
 	items   *got
+	keys    *got
 }
 
 func (g *got) Enum(values []string)      { g.enum = values }
@@ -52,6 +53,14 @@ func (g *got) Items() rule.Target {
 	}
 
 	return g.items
+}
+
+func (g *got) Keys() rule.Target {
+	if g.keys == nil {
+		g.keys = newGot()
+	}
+
+	return g.keys
 }
 
 // shade is a closed set, as an enum of pkg/sdk/types is.
@@ -125,6 +134,59 @@ func (s *RulePublicTestSuite) TestApply() {
 				s.Require().NotNil(g.items)
 				s.Equal(map[string]float64{"max": 255}, g.items.bounds, "each item is at most 255")
 				s.Equal([]string{"light", "dark"}, g.items.enum)
+			},
+		},
+		{
+			name: "when a map has keys after dive, the rules up to endkeys are each key's",
+			tag:  "omitempty,max=4,dive,keys,enum,max=9,endkeys,test_format",
+			typ:  reflect.TypeFor[map[shade]string](),
+			validateFunc: func(g *got, _ bool, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]float64{"max": 4}, g.bounds)
+				s.Require().NotNil(g.keys)
+				s.Equal([]string{"light", "dark"}, g.keys.enum)
+				s.Equal(map[string]float64{"max": 9}, g.keys.bounds)
+				s.Empty(g.keys.format)
+				s.Require().NotNil(g.items)
+				s.Equal("hostname", g.items.format)
+				s.Empty(g.items.enum)
+			},
+		},
+		{
+			name: "when keys does not follow dive on a map, it is an error",
+			tag:  "dive,keys,max=9,endkeys",
+			typ:  reflect.TypeFor[[]string](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate keys on string: it must follow dive on a map")
+			},
+		},
+		{
+			name: "when a key is a list, endkeys goes back to the map that keys went into",
+			tag:  "dive,keys,dive,max=3,endkeys,max=9",
+			typ:  reflect.TypeFor[map[[2]string]string](),
+			validateFunc: func(g *got, _ bool, err error) {
+				s.Require().NoError(err)
+				s.Require().NotNil(g.keys)
+				s.Require().NotNil(g.keys.items)
+				s.Equal(map[string]float64{"max": 3}, g.keys.items.bounds)
+				s.Require().NotNil(g.items)
+				s.Equal(map[string]float64{"max": 9}, g.items.bounds)
+			},
+		},
+		{
+			name: "when endkeys has no keys before it, it is an error",
+			tag:  "dive,endkeys,max=9",
+			typ:  reflect.TypeFor[map[string]string](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate endkeys on string: it must follow keys")
+			},
+		},
+		{
+			name: "when keys is not just after dive on a map, it is an error",
+			tag:  "dive,max=3,keys,max=9,endkeys",
+			typ:  reflect.TypeFor[map[string]string](),
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(err, "validate keys on string: it must follow dive on a map")
 			},
 		},
 		{
@@ -328,16 +390,17 @@ type needsBody struct {
 }
 
 type needsInput struct {
-	Key    string    `json:"key"   in:"path" validate:"required,min=1,max=255"`
-	Name   string    `json:"name"            validate:"required,min=1,uuid"`
-	Note   string    `json:"note"            validate:"min=1"`
-	Count  int       `json:"count"           validate:"omitempty,min=1"`
-	Tags   []string  `json:"tags"            validate:"required,min=1,dive"`
-	Bad    string    `json:"bad"             validate:"min=x"`
-	Skip   string    `json:"-"               validate:"max=1"`
-	Free   string    `json:"free"`
-	hidden string    //nolint:unused
-	Body   needsBody `             in:"body" validate:"required"`
+	Key    string            `json:"key"   in:"path" validate:"required,min=1,max=255"`
+	Name   string            `json:"name"            validate:"required,min=1,uuid"`
+	Note   string            `json:"note"            validate:"min=1"`
+	Count  int               `json:"count"           validate:"omitempty,min=1"`
+	Tags   []string          `json:"tags"            validate:"required,min=1,dive"`
+	Vars   map[string]string `json:"vars"            validate:"omitempty,dive,keys,max=9,endkeys,min=2"`
+	Bad    string            `json:"bad"             validate:"min=x"`
+	Skip   string            `json:"-"               validate:"max=1"`
+	Free   string            `json:"free"`
+	hidden string            //nolint:unused
+	Body   needsBody         `             in:"body" validate:"required"`
 }
 
 // TestNeeds names each rule that needs a bad input, and leaves out what a
@@ -350,7 +413,8 @@ func (s *RulePublicTestSuite) TestNeeds() {
 	}
 
 	s.Equal([]string{
-		"Key:max", "Name:uuid", "Note:min", "Count:min", "Tags:min", "Bad:min", "Body.Target:max",
+		"Key:max", "Name:uuid", "Note:min", "Count:min", "Tags:min", "Vars:max", "Vars:min",
+		"Bad:min", "Body.Target:max",
 	}, keys)
 	s.Equal(rule.Need{Field: "Key", Rule: "max=255"}, got[0])
 	s.Nil(rule.Needs(reflect.TypeFor[string](), false))
@@ -427,6 +491,17 @@ func (s *RulePublicTestSuite) TestOptions() {
 			tag:  "omitempty,max=3,dive,enum",
 			typ:  reflect.TypeFor[[]shade](),
 			want: []string{"light", "dark"},
+		},
+		{
+			name: "when a map has enum after endkeys, they are each value's values",
+			tag:  "omitempty,dive,keys,max=9,endkeys,enum",
+			typ:  reflect.TypeFor[map[string]shade](),
+			want: []string{"light", "dark"},
+		},
+		{
+			name: "when a map has enum on its keys only, there are none",
+			tag:  "omitempty,dive,keys,enum,endkeys",
+			typ:  reflect.TypeFor[map[shade]string](),
 		},
 		{
 			name: "when the field has neither, there are none",

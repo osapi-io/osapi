@@ -673,6 +673,13 @@ func (t target) Items() rule.Target {
 	return target{t.s.Items.Value}
 }
 
+// Keys is the target of each key of a map. OpenAPI 3.0 has no
+// propertyNames, so the rules go to a schema nobody reads: the spec carries
+// them in the whole tag, and the server checks them.
+func (target) Keys() rule.Target {
+	return target{openapi3.NewStringSchema()}
+}
+
 // Bound sets min, max or len as the constraint that fits the type: the
 // length of a string, the items of an array, the value of a number.
 func (t target) Bound(

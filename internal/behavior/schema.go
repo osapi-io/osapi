@@ -42,6 +42,7 @@ type Schema struct {
 	Required             []string `json:"required,omitempty"`
 	Items                *Schema  `json:"items,omitempty"`
 	AdditionalProperties *Schema  `json:"additionalProperties,omitempty"`
+	PropertyNames        *Schema  `json:"propertyNames,omitempty"`
 	Enum                 []string `json:"enum,omitempty"`
 	Pattern              string   `json:"pattern,omitempty"`
 	Format               string   `json:"format,omitempty"`
@@ -214,6 +215,15 @@ func (t target) Items() rule.Target {
 	}
 
 	return target{t.s.Items}
+}
+
+// Keys is the target of each key of the map, its propertyNames.
+func (t target) Keys() rule.Target {
+	if t.s.PropertyNames == nil {
+		t.s.PropertyNames = &Schema{Type: "string"}
+	}
+
+	return target{t.s.PropertyNames}
 }
 
 // Bound sets min, max or len as the constraint that fits the type: length

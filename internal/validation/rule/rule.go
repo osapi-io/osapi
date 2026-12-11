@@ -56,6 +56,9 @@ type Target interface {
 	// Items is the target of each item of an array, which the rules after
 	// dive apply to.
 	Items() Target
+	// Keys is the target of each key of a map, which the rules between keys
+	// and endkeys apply to.
+	Keys() Target
 }
 
 var (
@@ -204,19 +207,41 @@ func Apply(
 		return false, nil
 	}
 
+	// m is the map of the last dive, and km the map that keys went into,
+	// whose values follow endkeys. The validator panics on keys that is not
+	// just after dive, and on endkeys with no keys before it, so each is
+	// refused here.
+	var (
+		m, km       Target
+		mtyp, kmtyp reflect.Type
+		prev        string
+		keyed       bool
+	)
 	for _, r := range strings.Split(tag, ",") {
 		name, param, _ := strings.Cut(r, "=")
 		values, closed := Values(typ)
 		switch {
 		case name == "dive":
 			// The rules after dive are each item's, not the array's.
-			t = t.Items()
 			for typ.Kind() == reflect.Pointer {
 				typ = typ.Elem()
 			}
+			m, mtyp = nil, nil
+			if typ.Kind() == reflect.Map {
+				m, mtyp = t, typ
+			}
+			t = t.Items()
 			if k := typ.Kind(); k == reflect.Slice || k == reflect.Array || k == reflect.Map {
 				typ = typ.Elem()
 			}
+		case name == "keys" && (m == nil || prev != "dive"):
+			return false, fmt.Errorf("validate keys on %s: it must follow dive on a map", typ)
+		case name == "keys":
+			t, typ, keyed, km, kmtyp = m.Keys(), mtyp.Key(), true, m, mtyp
+		case name == "endkeys" && !keyed:
+			return false, fmt.Errorf("validate endkeys on %s: it must follow keys", typ)
+		case name == "endkeys":
+			t, typ, keyed = km.Items(), kmtyp.Elem(), false
 		case name == Enum && !closed:
 			return false, fmt.Errorf(
 				"validate enum on %s: the type has no Values and Valid", typ)
@@ -264,6 +289,7 @@ func Apply(
 			}
 			apply(t)
 		}
+		prev = name
 	}
 
 	return Has(tag, "required"), nil
@@ -323,6 +349,10 @@ func (*options) Describe(
 
 // Items is the target of each item of a list.
 func (o *options) Items() Target { return o }
+
+// Keys is the target of each key of a map, whose values are not the
+// options of the field.
+func (*options) Keys() Target { return &options{} }
 
 // Has reports whether the validate tag has the rule.
 func Has(
@@ -483,13 +513,13 @@ func (n Need) Key() string {
 }
 
 // Needs is each rule of t's input fields that needs a bad input: each rule
-// but omitempty and dive. A min of 1 or less on a string that is optional,
-// in the path or required is not one: its only bad value is empty, which the
-// tag lets through, the route cannot carry, or required refuses first. A
-// path field's required is not one either: the route cannot carry an empty
-// key. Required is one only when withRequired: the behavior DSL's generated
-// tests leave each required field out, and the endpoint DSL has no such
-// tests.
+// but omitempty, dive, keys and endkeys. A min of 1 or less on a string that
+// is optional, in the path or required is not one: its only bad value is
+// empty, which the tag lets through, the route cannot carry, or required
+// refuses first. A path field's required is not one either: the route cannot
+// carry an empty key. Required is one only when withRequired: the behavior
+// DSL's generated tests leave each required field out, and the endpoint DSL
+// has no such tests.
 func Needs(
 	t reflect.Type,
 	withRequired bool,
@@ -511,8 +541,8 @@ func Needs(
 		for _, r := range strings.Split(tag, ",") {
 			name, param, _ := strings.Cut(r, "=")
 			switch {
-			case r == "", name == "omitempty", name == "dive",
-				emptyOnly(f, tag, name, param):
+			case r == "", name == "omitempty", name == "dive", name == "keys",
+				name == "endkeys", emptyOnly(f, tag, name, param):
 				continue
 			case name == "required" && (!withRequired || f.Tag.Get("in") == "path"):
 				continue
