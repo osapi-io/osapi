@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -675,7 +676,7 @@ func withText(
 	v := reflect.New(reflect.TypeOf(input)).Elem()
 	v.Set(reflect.ValueOf(input))
 	for i := range v.NumField() {
-		if behavior.JSONName(v.Type().Field(i)) == name {
+		if jsontag.Name(v.Type().Field(i)) == name {
 			v.Field(i).SetString(value)
 		}
 	}

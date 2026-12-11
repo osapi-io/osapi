@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/genutil"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 const (
@@ -129,11 +130,11 @@ func Decoders(
 		}
 		for _, fld := range path {
 			body = append(body, check(jen.Qual(serverPath, "Param").Call(
-				jen.Id("c"), jen.Lit(genutil.JSONName(fld)), jen.Op("&").Id("in").Dot(fld.Name))))
+				jen.Id("c"), jen.Lit(jsontag.Name(fld)), jen.Op("&").Id("in").Dot(fld.Name))))
 		}
 		for _, fld := range query {
 			body = append(body, check(jen.Qual(serverPath, "Query").Call(
-				jen.Id("c"), jen.Lit(genutil.JSONName(fld)), jen.Op("&").Id("in").Dot(fld.Name))))
+				jen.Id("c"), jen.Lit(jsontag.Name(fld)), jen.Op("&").Id("in").Dot(fld.Name))))
 		}
 		if len(genutil.StructFields(m.In)) > 0 {
 			body = append(

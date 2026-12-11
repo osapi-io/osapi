@@ -35,6 +35,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -97,7 +98,7 @@ func (m *Method) SpanInputs() []string {
 		if !f.IsExported() || Secret(f) {
 			continue
 		}
-		name := JSONName(f)
+		name := jsontag.Name(f)
 		switch {
 		case m.InPath(name):
 			keys = append(keys, name)
@@ -314,7 +315,7 @@ func InputAttributes(
 		f := t.Field(i)
 		// A secret is never recorded, whatever its telemetry tag says;
 		// dsl behavior validate refuses that pairing.
-		name := JSONName(f)
+		name := jsontag.Name(f)
 		if !f.IsExported() || Secret(f) || !slices.Contains(fields, name) {
 			continue
 		}
@@ -410,7 +411,7 @@ func Changed(
 	t := v.Type()
 	for i := range t.NumField() {
 		f := t.Field(i)
-		if JSONName(f) == "changed" && f.Type.Kind() == reflect.Bool {
+		if jsontag.Name(f) == "changed" && f.Type.Kind() == reflect.Bool {
 			return v.Field(i).Bool(), true
 		}
 	}

@@ -28,6 +28,8 @@ import (
 	"strings"
 	"text/template"
 	"text/template/parse"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // TemplateData is what a template that a behavior renders can read. A field
@@ -96,9 +98,9 @@ func TemplateFields(
 		if !ok || !f.IsExported() {
 			continue
 		}
-		tf := TemplateField{Field: JSONName(f), Vars: vars, index: f.Index}
+		tf := TemplateField{Field: jsontag.Name(f), Vars: vars, index: f.Index}
 		for j := range t.NumField() {
-			if v := t.Field(j); JSONName(v) == vars {
+			if v := t.Field(j); jsontag.Name(v) == vars {
 				tf.vars = v.Index
 			}
 		}

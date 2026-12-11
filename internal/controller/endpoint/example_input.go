@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // ExamplesExtension is the extension of an operation of the spec that has
@@ -105,7 +106,7 @@ func exampleInputs(
 		if tag := f.Tag.Get("flag"); tag != "" {
 			name = tag
 		}
-		v := exampleInput{name: jsonName(f), typ: f.Type}
+		v := exampleInput{name: jsontag.Name(f), typ: f.Type}
 		out[name] = v
 		if short := f.Tag.Get("short"); short != "" {
 			out[short] = v

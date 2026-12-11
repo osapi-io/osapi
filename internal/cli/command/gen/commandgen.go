@@ -37,6 +37,7 @@ import (
 	"github.com/dave/jennifer/jen"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
@@ -88,7 +89,7 @@ func Commands(
 		// the field's json name with _ as -, or its flag tag, with the
 		// shorthand of its short tag.
 		flagFor := func(fld reflect.StructField) jen.Code {
-			flag := strings.ReplaceAll(jsonName(fld), "_", "-")
+			flag := strings.ReplaceAll(jsontag.Name(fld), "_", "-")
 			if f := fld.Tag.Get("flag"); f != "" {
 				flag = f
 			}
@@ -404,22 +405,10 @@ func structFields(
 	}
 	var out []reflect.StructField
 	for f := range t.Fields() {
-		if f.IsExported() && jsonName(f) != "-" {
+		if f.IsExported() && jsontag.Name(f) != "" {
 			out = append(out, f)
 		}
 	}
 
 	return out
-}
-
-// jsonName is the name of f in JSON: its json tag's, or the field's.
-func jsonName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }

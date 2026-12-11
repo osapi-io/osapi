@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -109,7 +110,7 @@ func hasField(
 		t = t.Elem()
 	}
 	for _, f := range fields(t) {
-		if jsonName(f) == name {
+		if jsontag.Name(f) == name {
 			return true
 		}
 	}
@@ -125,11 +126,11 @@ func pagesFields(
 	next string,
 ) bool {
 	in := slices.IndexFunc(fields(m.In), func(f reflect.StructField) bool {
-		return jsonName(f) == after && f.Type.Kind() == reflect.String &&
+		return jsontag.Name(f) == after && f.Type.Kind() == reflect.String &&
 			f.Tag.Get("in") == "query"
 	})
 	out := slices.IndexFunc(fields(m.Out), func(f reflect.StructField) bool {
-		return jsonName(f) == next && f.Type.Kind() == reflect.String
+		return jsontag.Name(f) == next && f.Type.Kind() == reflect.String
 	})
 
 	return in >= 0 && out >= 0
@@ -346,12 +347,12 @@ func Validate(
 			if v, ok := f.Tag.Lookup("in"); ok && !slices.Contains(inValues, v) {
 				add(m.Name, RuleIn, fmt.Sprintf(
 					"input field %s is tagged in:%q; the values are path, query, form and body.",
-					jsonName(f), v))
+					jsontag.Name(f), v))
 			}
 			if holdsAny(f.Type, map[reflect.Type]bool{}) {
 				add(m.Name, RuleSecret, fmt.Sprintf(
 					"input field %s holds a value of type any; a secret in it is sealed but never resolved.",
-					jsonName(f),
+					jsontag.Name(f),
 				))
 			}
 			if !secret.Is(f.Type) {
@@ -359,12 +360,15 @@ func Validate(
 			}
 			if in := f.Tag.Get("in"); in == "path" || in == "query" {
 				add(m.Name, RuleSecret, fmt.Sprintf(
-					"input field %s is a secret in the %s; a URL goes in logs.", jsonName(f), in))
+					"input field %s is a secret in the %s; a URL goes in logs.",
+					jsontag.Name(f),
+					in,
+				))
 			}
 			if f.Tag.Get("telemetry") == "attr" {
 				add(m.Name, RuleSecret, fmt.Sprintf(
 					"input field %s is a secret and tagged telemetry:\"attr\"; a secret is never recorded on a span.",
-					jsonName(f),
+					jsontag.Name(f),
 				))
 			}
 		}
@@ -418,7 +422,7 @@ func Validate(
 		paths := map[string]reflect.StructField{}
 		for _, f := range fields(m.In) {
 			if f.Tag.Get("in") == "path" {
-				paths[jsonName(f)] = f
+				paths[jsontag.Name(f)] = f
 			}
 		}
 		for _, msg := range keyProblems(m, paths) {

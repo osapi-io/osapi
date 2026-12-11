@@ -41,6 +41,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
@@ -148,24 +149,12 @@ func withField[In any](
 ) In {
 	v := reflect.ValueOf(&in).Elem()
 	for i := range v.NumField() {
-		if jsonField(v.Type().Field(i)) == name {
+		if jsontag.Name(v.Type().Field(i)) == name {
 			v.Field(i).SetString(value)
 		}
 	}
 
 	return in
-}
-
-// jsonField is the name of f in JSON.
-func jsonField(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // Build is the request that sends in to method m of g: the key in the path,
@@ -190,11 +179,8 @@ func Build(
 			if !f.IsExported() {
 				continue
 			}
-			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			name := jsontag.Name(f)
 			if name == "" {
-				name = f.Name
-			}
-			if name == "-" {
 				continue
 			}
 			value := v.Field(i)

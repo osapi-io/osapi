@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -117,7 +118,7 @@ func readBackProblem(
 	var out []string
 	names := map[string]bool{}
 	for i := range row.NumField() {
-		names[JSONName(row.Field(i))] = true
+		names[jsontag.Name(row.Field(i))] = true
 	}
 	for _, f := range rb.Fields {
 		if !names[f] {

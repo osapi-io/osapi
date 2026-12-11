@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -501,7 +502,7 @@ func readBackWant(
 		v := reflect.ValueOf(rb.Want)
 		for i := range v.NumField() {
 			if !v.Field(i).IsZero() {
-				names = append(names, behavior.JSONName(v.Type().Field(i)))
+				names = append(names, jsontag.Name(v.Type().Field(i)))
 			}
 		}
 	}
@@ -761,7 +762,7 @@ func renameObjects(
 	c.Set(reflect.ValueOf(v))
 	for i := range c.NumField() {
 		f := c.Type().Field(i)
-		name := behavior.JSONName(f)
+		name := jsontag.Name(f)
 		if f.Type.Kind() != reflect.String || (name != "object" && name != "object_name") {
 			continue
 		}
@@ -856,7 +857,7 @@ func (s *BehaviorSmokeSuite) deleteResults(
 	s.Require().NoError(json.Unmarshal(data, &fields))
 	keep := map[string]any{}
 	for i := range del.In.NumField() {
-		name := behavior.JSONName(del.In.Field(i))
+		name := jsontag.Name(del.In.Field(i))
 		v, ok := fields[name]
 		if !ok || v == nil || v == "" {
 			// A delete that the example's input cannot name has nothing

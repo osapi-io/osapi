@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -313,7 +314,7 @@ func strs(
 	case reflect.Struct:
 		for i := range v.NumField() {
 			if f := v.Type().Field(i); f.IsExported() {
-				strs(v.Field(i), strings.TrimPrefix(path+"."+JSONName(f), "."), fn)
+				strs(v.Field(i), strings.TrimPrefix(path+"."+jsontag.Name(f), "."), fn)
 			}
 		}
 	case reflect.Slice, reflect.Array:

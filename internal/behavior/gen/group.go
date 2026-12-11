@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -242,8 +243,8 @@ func requestFields(
 	var body []jen.Code
 	for i := range m.In.NumField() {
 		fld := m.In.Field(i)
-		name := behavior.JSONName(fld)
-		if !fld.IsExported() || name == "-" || behavior.SetByBefore(fld) {
+		name := jsontag.Name(fld)
+		if !fld.IsExported() || name == "" || behavior.SetByBefore(fld) {
 			continue
 		}
 		tags := map[string]string{"json": fld.Tag.Get("json")}
@@ -293,7 +294,7 @@ func paramName(
 	rules := func(o *behavior.Method) string {
 		for i := range o.In.NumField() {
 			fld := o.In.Field(i)
-			if behavior.JSONName(fld) == name {
+			if jsontag.Name(fld) == name {
 				return fld.Tag.Get("validate") + "\x00" + fld.Tag.Get("pattern")
 			}
 		}
@@ -331,8 +332,8 @@ func rowType(
 	}
 	for i := range elem.NumField() {
 		fld := elem.Field(i)
-		name := behavior.JSONName(fld)
-		if !fld.IsExported() || name == "-" || name == "hostname" || name == "status" ||
+		name := jsontag.Name(fld)
+		if !fld.IsExported() || name == "" || name == "hostname" || name == "status" ||
 			name == "error" {
 			continue
 		}
@@ -385,8 +386,8 @@ func input(
 	var values []jen.Code
 	for i := range m.In.NumField() {
 		fld := m.In.Field(i)
-		name := behavior.JSONName(fld)
-		if !fld.IsExported() || name == "-" || behavior.SetByBefore(fld) {
+		name := jsontag.Name(fld)
+		if !fld.IsExported() || name == "" || behavior.SetByBefore(fld) {
 			continue
 		}
 		from := jen.Id("in").Dot(fld.Name)

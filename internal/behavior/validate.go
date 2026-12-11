@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -579,24 +580,24 @@ func ValidateBehavior(
 						m.Name,
 						RuleSecret,
 						"input field %s is secret and tagged telemetry:\"attr\"; a secret is never recorded on a span",
-						JSONName(f),
+						jsontag.Name(f),
 					)
 				}
 				switch {
 				case !Secret(f) || !b.API:
-				case m.InPath(JSONName(f)):
+				case m.InPath(jsontag.Name(f)):
 					add(
 						m.Name,
 						RuleSecret,
 						"input field %s is secret and the key of the method; the key goes in the URL, which logs keep",
-						JSONName(f),
+						jsontag.Name(f),
 					)
 				case m.Verb == types.VerbRead:
 					add(
 						m.Name,
 						RuleSecret,
 						"input field %s is secret and an input of a read; a read sends its input in the query, which logs keep",
-						JSONName(f),
+						jsontag.Name(f),
 					)
 				}
 				if f.IsExported() && !Secret(f) {

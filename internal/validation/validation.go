@@ -37,6 +37,7 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -751,7 +752,7 @@ func fieldPath(
 		}
 		parent = t
 		t = deref(f.Type)
-		if f.Anonymous && jsonName(f) == "" && t.Kind() == reflect.Struct {
+		if f.Anonymous && jsontag.Tagged(f) == "" && t.Kind() == reflect.Struct {
 			continue
 		}
 		parts = append(parts, siblingName(parent, name)+index)
@@ -819,24 +820,11 @@ func siblingName(
 	if !ok {
 		return name
 	}
-	if j := jsonName(f); j != "" {
+	if j := jsontag.Tagged(f); j != "" {
 		return j
 	}
 
 	return name
-}
-
-// jsonName is the name of f in JSON, or empty when its json tag gives none
-// or leaves it out.
-func jsonName(
-	f reflect.StructField,
-) string {
-	j, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if j == "-" {
-		return ""
-	}
-
-	return j
 }
 
 // Hint is what a failure of a custom validate tag means, such as what a
