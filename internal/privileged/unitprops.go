@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -102,8 +103,8 @@ type tmpfsMount struct {
 	Options string
 }
 
-// families is RestrictAddressFamilies, the signature (bas): an allow list,
-// or a deny list when Allow is false.
+// families is RestrictAddressFamilies or SystemCallFilter, the signature
+// (bas): an allow list, or a deny list when Allow is false.
 type families struct {
 	Allow    bool
 	Families []string
@@ -117,8 +118,7 @@ const msRec = 16384
 var (
 	boolSettings = []string{
 		"DynamicUser", "NoNewPrivileges", "PrivateDevices", "PrivateTmp",
-		"ProtectClock", "ProtectControlGroups", "ProtectKernelModules",
-		"ProtectKernelTunables",
+		"ProtectControlGroups", "ProtectKernelModules", "ProtectKernelTunables",
 	}
 	stringSettings = []string{"ProtectHome", "ProtectSystem", "User"}
 	listSettings   = []string{
@@ -161,8 +161,15 @@ func unitProperty(
 		}
 
 		return Property{Name: key, Value: mask}, nil
-	case key == "RestrictAddressFamilies":
+	case key == "RestrictAddressFamilies" || key == "SystemCallFilter":
 		return Property{Name: key, Value: addressFamilies(value)}, nil
+	case key == "SystemCallErrorNumber":
+		// The units name only EPERM, which is 1 on each architecture of Linux.
+		if value != "EPERM" {
+			return bad(fmt.Errorf("%q is not EPERM", value))
+		}
+
+		return Property{Name: key, Value: int32(syscall.EPERM)}, nil
 	case key == "TemporaryFileSystem":
 		var mounts []tmpfsMount
 		for _, w := range words(value) {
@@ -245,8 +252,8 @@ func capabilityMask(
 	return mask, nil
 }
 
-// addressFamilies is RestrictAddressFamilies of s: the families, a ~
-// before them for a deny list, or none for no family.
+// addressFamilies is RestrictAddressFamilies or SystemCallFilter of s: the
+// names, a ~ before them for a deny list, or none for no family.
 func addressFamilies(
 	s string,
 ) families {

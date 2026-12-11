@@ -173,21 +173,28 @@ unit. A cancel before systemd has the unit stops the unit too. The unit reads
 its input from a file and writes its output to files, in the runtime directory
 of the broker, `/run/osapi/privileged/<instance>`, with mode 0700. systemd opens
 each file itself. The broker does not pass its own streams: on Fedora and
-openSUSE, systemd refuses them. The unit gets only what the call or the step
-declares:
+openSUSE, systemd refuses them.
 
-| Property                                                             | Value                                                                                                    |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `RuntimeMaxSec=`                                                     | the runtime of the call or the step, 5 minutes by default                                                |
-| `ProtectSystem=`                                                     | `strict`, or `no` when the behavior turns it off                                                         |
-| `ReadWritePaths=-<dir>`                                              | the directory of each path that the call or the step writes                                              |
-| `CapabilityBoundingSet=`                                             | only the capabilities that the call or the step needs, else empty                                        |
-| `NoNewPrivileges=`                                                   | `yes`, unless a root-equivalent behavior turns it off                                                    |
-| `PrivateTmp=yes`                                                     | always                                                                                                   |
-| `Environment=HOME=/tmp`                                              | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp` |
-| `ProtectHome=`, `ProtectKernel*`, `ProtectClock=`, `PrivateDevices=` | `yes`, unless the behavior or the step turns it off                                                      |
-| `ProtectControlGroups=yes`                                           | always                                                                                                   |
-| `RestrictAddressFamilies=`                                           | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                    |
+The broker needs systemd 239 or later, as on RHEL 8. systemd 239 has no
+`truncate:`, so the broker makes the output files empty, and systemd opens them
+with `file:`. systemd 239 also has no `ProtectClock=`. Thus the unit gets what
+`ProtectClock=yes` does, in a form that 239 takes. It has no `CAP_SYS_TIME` and
+no `CAP_WAKE_ALARM`. A filter fails each system call that sets a clock, with
+`EPERM`. The unit gets only what the call or the step declares:
+
+| Property                                                  | Value                                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RuntimeMaxSec=`                                          | the runtime of the call or the step, 5 minutes by default                                                                                                         |
+| `ProtectSystem=`                                          | `strict`, or `no` when the behavior turns it off                                                                                                                  |
+| `ReadWritePaths=-<dir>`                                   | the directory of each path that the call or the step writes                                                                                                       |
+| `CapabilityBoundingSet=`                                  | only the capabilities that the call or the step needs, else empty. It has no `CAP_SYS_TIME` and no `CAP_WAKE_ALARM`, unless the behavior turns off `ProtectClock` |
+| `NoNewPrivileges=`                                        | `yes`, unless a root-equivalent behavior turns it off                                                                                                             |
+| `PrivateTmp=yes`                                          | always                                                                                                                                                            |
+| `Environment=HOME=/tmp`                                   | always: the home of root is closed, so a program such as `docker` reads its config in the private `/tmp`                                                          |
+| `ProtectHome=`, `ProtectKernel*`, `PrivateDevices=`       | `yes`, unless the behavior or the step turns it off                                                                                                               |
+| `ProtectControlGroups=yes`                                | always                                                                                                                                                            |
+| `RestrictAddressFamilies=`                                | `AF_UNIX AF_NETLINK AF_INET AF_INET6`                                                                                                                             |
+| `SystemCallFilter=~@clock`, `SystemCallErrorNumber=EPERM` | always, unless the behavior or the step turns off `ProtectClock`                                                                                                  |
 
 For a call that is not root-equivalent, the unit also gets these properties:
 
@@ -390,8 +397,9 @@ PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectClock=yes
+SystemCallFilter=~@clock syslog
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/proc/kmsg -/dev/kmsg
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 StateDirectory=osapi/agent
@@ -406,6 +414,15 @@ AppArmorProfile=-osapi-agent
 - `NoNewPrivileges=yes` stops each set-user-ID program, sudo too.
 - The empty bounding set stops each capability. A program that the agent starts
   has none either.
+- `SystemCallFilter=`, `SystemCallErrorNumber=` and `InaccessiblePaths=` do what
+  `ProtectClock=yes` and `ProtectKernelLogs=yes` do, in a form that systemd 239
+  takes. Those two settings need systemd 245 and 244. A system call that sets a
+  clock or reads the kernel log fails with `EPERM`, and the unit hides
+  `/proc/kmsg` and `/dev/kmsg`.
+- `RestrictSUIDSGID=yes` refuses a set-user-ID or set-group-ID file that the
+  agent makes. systemd before 242 ignores it, so on such a host the agent can
+  make one in the directories that it writes. The systemd 239 of RHEL 8 has the
+  setting.
 - `ProtectSystem=strict` keeps the host read-only for the agent. It writes only
   under `/var/lib/osapi/agent`, its key directory `/var/lib/osapi/agent/pki`
   included. Root owns `/var/lib/osapi` with mode 0755, so the agent cannot

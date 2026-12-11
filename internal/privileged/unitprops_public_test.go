@@ -65,6 +65,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				"ReadWritePaths=-/etc/a /etc/b", "Environment=HOME=/tmp",
 				"CapabilityBoundingSet=", "AmbientCapabilities=CAP_NET_ADMIN cap_chown",
 				"RestrictAddressFamilies=AF_UNIX AF_INET",
+				"SystemCallFilter=~@clock syslog", "SystemCallErrorNumber=EPERM",
 				"TemporaryFileSystem=/etc:ro /x",
 				"BindReadOnlyPaths=-/a /b:/c /d:/e:norbind /f:/g:rbind",
 				"RuntimeMaxSec=300000ms",
@@ -93,6 +94,11 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 						Name:  "RestrictAddressFamilies",
 						Value: privileged.Families(true, "AF_UNIX", "AF_INET"),
 					},
+					privileged.Property{
+						Name:  "SystemCallFilter",
+						Value: privileged.Families(false, "@clock", "syslog"),
+					},
+					privileged.Property{Name: "SystemCallErrorNumber", Value: int32(1)},
 					privileged.Property{
 						Name:  "TemporaryFileSystem",
 						Value: privileged.Tmpfs("/etc", "ro", "/x", ""),
@@ -196,6 +202,13 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 			argv: argv("PrivateTmp=maybe"),
 			validateFunc: func(_ string, _ []privileged.Property, err error) {
 				s.ErrorContains(err, `the setting PrivateTmp: "maybe" is not a boolean`)
+			},
+		},
+		{
+			name: "when an error number is not EPERM, it is refused",
+			argv: argv("SystemCallErrorNumber=EACCES"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `the setting SystemCallErrorNumber: "EACCES" is not EPERM`)
 			},
 		},
 		{
