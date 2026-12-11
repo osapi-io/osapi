@@ -28,14 +28,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
-	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/job"
@@ -78,24 +81,34 @@ var errNoNATSURL = errors.New(
 // errNATSFingerprint is a tls:// server whose certificate create could not read.
 var errNATSFingerprint = errors.New("read the certificate of the NATS server")
 
+// natsFingerprintTimeout is the longest that natsFingerprint waits for the
+// connection.
+const natsFingerprintTimeout = 10 * time.Second
+
 // natsFingerprint is the SHA-256 fingerprint of the certificate of the NATS
-// server at url, which it connects to with auth, the bootstrap user, to read
-// it. Tests swap it.
+// server of opts, which it connects to as the user of opts, the bootstrap
+// user, to read it. Tests swap it.
 var natsFingerprint = func(
-	url string,
-	auth []nats.Option,
+	ctx context.Context,
+	opts *natsclient.Options,
 ) (string, error) {
 	var fp string
-	opts := []nats.Option{
-		nats.Name("osapi-join-token"),
-		nats.Timeout(10 * time.Second),
-		nats.Secure(fingerprintTLS(&fp)),
-	}
-	nc, err := nats.Connect(url, append(opts, auth...)...)
+	opts.TLS = fingerprintTLS(&fp)
+	ctx, cancel := context.WithTimeout(ctx, natsFingerprintTimeout)
+	defer cancel()
+	// The probe only reads the certificate, and returns the error of its
+	// connection: the logs of the connection would only add to the output
+	// of the command.
+	nc, err := bus.Dial(ctx, slog.New(slog.DiscardHandler), opts)
 	if err != nil {
-		return "", fmt.Errorf("%w at %s: %w", errNATSFingerprint, url, err)
+		return "", fmt.Errorf(
+			"%w at tls://%s: %w",
+			errNATSFingerprint,
+			net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port)),
+			err,
+		)
 	}
-	nc.Close()
+	bus.Close(nc)
 
 	return fp, nil
 }
@@ -104,6 +117,7 @@ var natsFingerprint = func(
 // nats|tls://host:port?token=&user=&pass=&fp=&ns=. It checks the settings,
 // and reads the server's certificate, before a token is made.
 func natsJoin(
+	ctx context.Context,
 	d Deps,
 	expires time.Time,
 ) (func(token string) string, error) {
@@ -113,33 +127,41 @@ func natsJoin(
 		return nil, errNoNATSURL
 	}
 	q := url.Values{}
-	var auth []nats.Option
+	// The probe of the certificate dials the port of the URL, or the port
+	// of NATS when the URL has none, as nats.go does.
+	port := nats.DefaultPort
+	if p := u.Port(); p != "" {
+		// url.Parse refuses a port that is not digits.
+		port, _ = strconv.Atoi(p)
+	}
+	opts := &natsclient.Options{Host: u.Hostname(), Port: port, Name: "osapi-join-token"}
 	if d.Config.Controller.Join.SigningKeyFile != "" {
 		creds, err := bootstrapCreds(d, expires)
 		if err != nil {
 			return nil, err
 		}
 		q.Set("creds", base64.RawURLEncoding.EncodeToString(creds))
-		auth = append(auth, nats.UserCredentialBytes(creds))
+		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: creds}
 	} else if user, _ := d.Config.JoinUsers(); user.Username != "" {
 		q.Set("user", user.Username)
 		q.Set("pass", user.Password)
-		auth = append(auth, nats.UserInfo(user.Username, user.Password))
+		opts.Auth = natsclient.AuthOptions{
+			AuthType: natsclient.UserPassAuth,
+			Username: user.Username,
+			Password: user.Password,
+		}
 	} else if c := d.Config.Controller.Join.Callout; c.IssuerKeyFile != "" {
 		// With auth callout the string carries no user: the agent connects
 		// with its token. This command reads the server's certificate as
-		// the callout user, which the callout does not decide.
-		opt, err := calloutAuth(c.Auth)
-		if err != nil {
-			return nil, err
-		}
-		auth = append(auth, opt)
+		// the callout user, which the callout does not decide, as the
+		// controller connects as it.
+		opts.Auth = bus.AuthOptions(c.Auth)
 	}
 	// The string carries the namespace also when it is empty: an agent
 	// takes its own config's only when the string has none (#1563).
 	q.Set("ns", d.Config.Controller.NATS.Namespace)
 	if u.Scheme == "tls" {
-		fp, err := natsFingerprint(raw, auth)
+		fp, err := natsFingerprint(ctx, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +183,7 @@ func Create(
 ) (CreateOutput, error) {
 	if in.Transport == "nats" {
 		expires, _ := time.ParseDuration(in.Expires)
-		join, err := natsJoin(d, d.Now().Add(expires))
+		join, err := natsJoin(ctx, d, d.Now().Add(expires))
 		if err != nil {
 			return CreateOutput{}, err
 		}
@@ -295,23 +317,6 @@ func bootstrapCreds(
 	}
 
 	return signer.NewCreds("osapi-join", perms, expires)
-}
-
-// calloutAuth is the NATS option of the callout user: an nkey, or a user
-// and a password.
-func calloutAuth(
-	a config.NATSAuth,
-) (nats.Option, error) {
-	if a.Type == "nkey" {
-		opt, err := nats.NkeyOptionFromSeed(a.NKeyFile)
-		if err != nil {
-			return nil, fmt.Errorf("the callout user's nkey: %w", err)
-		}
-
-		return opt, nil
-	}
-
-	return nats.UserInfo(a.Username, a.Password), nil
 }
 
 // fingerprintTLS is the TLS config of the connection that reads the NATS

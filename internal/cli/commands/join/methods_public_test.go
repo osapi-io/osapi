@@ -41,9 +41,9 @@ import (
 	"github.com/nats-io/jwt/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	natstest "github.com/nats-io/nats-server/v2/test"
-	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -277,16 +277,48 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(func(url string, auth []nats.Option) (string, error) {
-					s.Equal("tls://hub:4222", url)
-					s.Len(auth, 1)
+				defer join.SetNATSFingerprint(
+					func(_ context.Context, opts *natsclient.Options) (string, error) {
+						s.Equal(&natsclient.Options{
+							Host: "hub",
+							Port: 4222,
+							Name: "osapi-join-token",
+							Auth: natsclient.AuthOptions{
+								AuthType: natsclient.UserPassAuth,
+								Username: "join",
+								Password: "jp",
+							},
+						}, opts)
 
-					return "SHA256:ab", nil
-				})()
+						return "SHA256:ab", nil
+					},
+				)()
 				got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
 				s.Require().NoError(err)
 				u, _ := url.Parse(got.Join)
 				s.Equal("SHA256:ab", u.Query().Get("fp"))
+			},
+		},
+		{
+			name: "a tls:// server with no port: the probe dials the port of NATS",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.NATS.Server.URL = "tls://[2001:db8::1]"
+				defer join.SetNATSFingerprint(
+					func(_ context.Context, opts *natsclient.Options) (string, error) {
+						s.Equal("2001:db8::1", opts.Host)
+						s.Equal(4222, opts.Port)
+
+						return "SHA256:ab", nil
+					},
+				)()
+				_, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
 			},
 		},
 		{
@@ -305,11 +337,17 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
-					s.Len(auth, 1)
+				defer join.SetNATSFingerprint(
+					func(_ context.Context, opts *natsclient.Options) (string, error) {
+						s.Equal(natsclient.AuthOptions{
+							AuthType: natsclient.UserPassAuth,
+							Username: "callout",
+							Password: "cp",
+						}, opts.Auth)
 
-					return "SHA256:ab", nil
-				})()
+						return "SHA256:ab", nil
+					},
+				)()
 				d := natsDeps("tls://hub:4222")
 				d.Config.NATS.Server.Auth.Users = nil
 				d.Config.Controller.Join.Callout = config.JoinCallout{
@@ -348,11 +386,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				u, _ := nkeys.CreateUser()
 				raw, _ := u.Seed()
 				s.Require().NoError(os.WriteFile(seed, raw, 0o600))
-				defer join.SetNATSFingerprint(func(_ string, auth []nats.Option) (string, error) {
-					s.Len(auth, 1)
+				restore := join.SetNATSFingerprint(
+					func(_ context.Context, opts *natsclient.Options) (string, error) {
+						s.Equal(
+							natsclient.AuthOptions{AuthType: natsclient.NKeyAuth, NKeyFile: seed},
+							opts.Auth,
+						)
 
-					return "SHA256:ab", nil
-				})()
+						return "SHA256:ab", nil
+					},
+				)
 				d := natsDeps("tls://hub:4222")
 				d.Config.NATS.Server.Auth.Users = nil
 				d.Config.Controller.Join.Callout = config.JoinCallout{
@@ -361,10 +404,15 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				_, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
+				restore()
 
+				// The probe reads the seed before it dials.
 				d.Config.Controller.Join.Callout.Auth.NKeyFile = "/no/such/seed"
 				_, err = join.Create(ctx, d, in)
-				s.ErrorContains(err, "the callout user's nkey")
+				s.ErrorContains(
+					err,
+					"read the certificate of the NATS server at tls://hub:4222: connect to NATS: failed to read nkey seed file",
+				)
 			},
 		},
 		{
@@ -383,9 +431,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(func(string, []nats.Option) (string, error) {
-					return "", errors.New("refused")
-				})()
+				defer join.SetNATSFingerprint(
+					func(context.Context, *natsclient.Options) (string, error) {
+						return "", errors.New("refused")
+					},
+				)()
 				before, err := join.List(ctx, s.deps(), join.ListInput{})
 				s.Require().NoError(err)
 				_, err = join.Create(ctx, natsDeps("tls://hub:4222"), in)

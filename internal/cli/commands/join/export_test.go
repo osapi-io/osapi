@@ -20,12 +20,16 @@
 
 package join
 
-import "github.com/nats-io/nats.go"
+import (
+	"context"
+
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
+)
 
 // SetNATSFingerprint swaps how create reads the certificate of the NATS
 // server, and returns a func that puts it back.
 func SetNATSFingerprint(
-	fn func(url string, auth []nats.Option) (string, error),
+	fn func(ctx context.Context, opts *natsclient.Options) (string, error),
 ) func() {
 	old := natsFingerprint
 	natsFingerprint = fn

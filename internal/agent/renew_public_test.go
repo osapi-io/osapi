@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -129,10 +131,19 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			) {
 				s.Require().NoError(err)
 				s.Require().Len(calls, 1)
-				s.Equal("tls://hub:4222", calls[0].url)
+				s.Equal("hub", calls[0].opts.Host)
+				s.Equal(4222, calls[0].opts.Port)
+				s.Equal("osapi-agent-renew", calls[0].opts.Name)
 				s.Equal("osapi.join.renew", calls[0].subject)
-				s.NoError(calls[0].optsErr)
-				s.Equal("nats.example.com", calls[0].opts.TLSConfig.ServerName)
+				s.Equal("nats.example.com", calls[0].opts.TLS.ServerName)
+				// The renewal connects with the creds that it read, not the
+				// file.
+				s.Equal(natsclient.CredsAuth, calls[0].opts.Auth.AuthType)
+				s.Empty(calls[0].opts.Auth.CredsFile)
+				old, _ := jwt.ParseDecoratedJWT(calls[0].opts.Auth.Creds)
+				oldClaims, err := jwt.DecodeUserClaims(old)
+				s.Require().NoError(err)
+				s.Equal(userKey, oldClaims.Subject)
 				s.Equal(userKey, calls[0].req.NATSUserKey)
 				s.Equal("m-1", calls[0].req.MachineID)
 				s.True(calls[0].req.Verify(m.PublicKey()))
@@ -315,13 +326,8 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			var calls []renewCall
 			agent.SetJoinNATSFns(
 				nil,
-				func(_ context.Context, url string, opts []nats.Option, subject string, data []byte) ([]byte, error) {
-					call := renewCall{url: url, subject: subject}
-					for _, o := range opts {
-						if err := o(&call.opts); err != nil {
-							call.optsErr = err
-						}
-					}
+				func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, subject string, data []byte) ([]byte, error) {
+					call := renewCall{opts: opts, subject: subject}
 					_ = json.Unmarshal(data, &call.req)
 					calls = append(calls, call)
 					if tt.reply == nil {
@@ -346,13 +352,11 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 	}
 }
 
-// renewCall is one request of a renewal: its URL, its subject, the options
-// applied to a nats.Options, and the request that it sent.
+// renewCall is one request of a renewal: the options of its connection,
+// its subject, and the request that it sent.
 type renewCall struct {
-	url     string
+	opts    *natsclient.Options
 	subject string
-	opts    nats.Options
-	optsErr error
 	req     pki.RenewRequest
 }
 
@@ -395,7 +399,7 @@ func (s *AgentPublicTestSuite) TestStartRenewal() {
 				calls := make(chan struct{}, 10)
 				agent.SetJoinNATSFns(
 					nil,
-					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 						calls <- struct{}{}
 
 						return nil, nats.ErrTimeout

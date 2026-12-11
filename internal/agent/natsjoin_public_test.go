@@ -45,7 +45,11 @@ import (
 	natstest "github.com/nats-io/nats-server/v2/test"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/agent/identity"
@@ -83,8 +87,8 @@ func id(avfs.VFS, string) (*identity.Identity, error) {
 func (s *NATSJoinPublicTestSuite) reply(
 	r pki.JoinReply,
 	wantSubject string,
-) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-	return func(_ context.Context, _ string, _ []nats.Option, subject string, data []byte) ([]byte, error) {
+) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+	return func(_ context.Context, _ *slog.Logger, _ *natsclient.Options, subject string, data []byte) ([]byte, error) {
 		s.Equal(wantSubject, subject)
 		var req pki.JoinRequest
 		s.Require().NoError(json.Unmarshal(data, &req))
@@ -107,7 +111,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	// func keeps the real one.
 	use := func(
 		i func(avfs.VFS, string) (*identity.Identity, error),
-		r func(context.Context, string, []nats.Option, string, []byte) ([]byte, error),
+		r func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error),
 	) {
 		s.T().Cleanup(agent.SetJoinNATSFns(i, r))
 	}
@@ -115,8 +119,8 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	// the request goes to subject.
 	pinned := func(
 		subject string,
-	) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
-		return func(_ context.Context, _ string, _ []nats.Option, got string, _ []byte) ([]byte, error) {
+	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+		return func(_ context.Context, _ *slog.Logger, _ *natsclient.Options, got string, _ []byte) ([]byte, error) {
 			s.Equal(subject, got)
 
 			return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
@@ -130,13 +134,9 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		s.cfg.Agent.Join = "tls://10.0.0.1:4222?token=t&fp=SHA256:" + hex.EncodeToString(sum[:])
 		use(
 			id,
-			func(_ context.Context, _ string, opts []nats.Option, _ string, _ []byte) ([]byte, error) {
-				o := nats.GetDefaultOptions()
-				for _, opt := range opts {
-					s.Require().NoError(opt(&o))
-				}
+			func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
 				s.Require().
-					NoError(o.TLSConfig.VerifyConnection(tls.ConnectionState{PeerCertificates: chain}))
+					NoError(opts.TLS.VerifyConnection(tls.ConnectionState{PeerCertificates: chain}))
 
 				return json.Marshal(pki.JoinReply{ControllerPublicKey: make([]byte, 32)})
 			},
@@ -153,7 +153,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		s.T().Cleanup(agent.SetJoinRoots(roots))
 	}
 	// callout answers a join of a server that has auth callout.
-	callout := func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+	callout := func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 		return json.Marshal(pki.JoinReply{
 			ControllerPublicKey: make([]byte, 32),
 			NATS:                pki.JoinNATS{Callout: true},
@@ -190,16 +190,14 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	operatorJoin := func(
 		acct nkeys.KeyPair,
 		boot bool,
-	) func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 		acctPub, _ := acct.PublicKey()
 
-		return func(_ context.Context, _ string, opts []nats.Option, _ string, data []byte) ([]byte, error) {
+		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 			if boot {
-				o := nats.GetDefaultOptions()
-				for _, opt := range opts {
-					s.Require().NoError(opt(&o))
-				}
-				s.NotNil(o.UserJWT)
+				s.Equal(natsclient.CredsAuth, opts.Auth.AuthType)
+				_, err := jwt.ParseDecoratedJWT(opts.Auth.Creds)
+				s.NoError(err)
 			}
 			var req pki.JoinRequest
 			s.Require().NoError(json.Unmarshal(data, &req))
@@ -216,6 +214,24 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			})
 		}
 	}
+	// connects answers a join after it checks that the join connects to
+	// hub:4222 as auth.
+	connects := func(
+		auth natsclient.AuthOptions,
+	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+			s.Equal(&natsclient.Options{
+				Host: "hub",
+				Port: 4222,
+				Name: "osapi-agent-join",
+				Auth: auth,
+			}, opts)
+
+			return json.Marshal(admitted)
+		}
+	}
+	// recorder records each span of the row.
+	var recorder *tracetest.SpanRecorder
 	// mode is the permissions of the file at path.
 	mode := func(
 		path string,
@@ -264,7 +280,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				// A second start reads the join, and does not join again.
 				use(
 					nil,
-					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 						s.Fail("a second start does not join again")
 
 						return nil, nil
@@ -281,6 +297,62 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			},
 		},
 		{
+			name: "when the string has a user it connects as the user",
+			setup: func() {
+				use(
+					id,
+					connects(
+						natsclient.AuthOptions{
+							AuthType: natsclient.UserPassAuth,
+							Username: "join",
+							Password: "jp",
+						},
+					),
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the string has no user it connects with the token",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://hub:4222?token=osapi_jt_t1.secret"
+				use(
+					id,
+					connects(
+						natsclient.AuthOptions{
+							AuthType: natsclient.TokenAuth,
+							Token:    "osapi_jt_t1.secret",
+						},
+					),
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the string has a user and creds it connects with the creds",
+			setup: func() {
+				s.cfg.Agent.Join += "&creds=" + base64.RawURLEncoding.EncodeToString(
+					[]byte("boot-creds"),
+				)
+				use(
+					id,
+					connects(
+						natsclient.AuthOptions{
+							AuthType: natsclient.CredsAuth,
+							Creds:    []byte("boot-creds"),
+						},
+					),
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
 			name: "when a tls join pins the server it trusts the certificate after",
 			setup: func() {
 				cert := selfSigned(s.T())
@@ -289,13 +361,9 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 					hex.EncodeToString(sum[:])
 				use(
 					id,
-					func(_ context.Context, _ string, opts []nats.Option, subject string, _ []byte) ([]byte, error) {
+					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, subject string, _ []byte) ([]byte, error) {
 						s.Equal("prod.join.request", subject)
-						o := nats.GetDefaultOptions()
-						for _, opt := range opts {
-							s.Require().NoError(opt(&o))
-						}
-						verify := o.TLSConfig.VerifyConnection
+						verify := opts.TLS.VerifyConnection
 						// A server with no certificate fails the pin.
 						s.Error(verify(tls.ConnectionState{}))
 						s.Require().
@@ -446,7 +514,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			setup: func() {
 				use(
 					id,
-					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 						return nil, nats.ErrTimeout
 					},
 				)
@@ -460,7 +528,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			setup: func() {
 				use(
 					id,
-					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 						return []byte("{"), nil
 					},
 				)
@@ -474,7 +542,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			setup: func() {
 				use(
 					id,
-					func(context.Context, string, []nats.Option, string, []byte) ([]byte, error) {
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 						return json.Marshal(pki.JoinReply{Error: "join token has expired"})
 					},
 				)
@@ -619,6 +687,30 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			validateFunc: func(got config.Config, err error) {
 				s.Require().NoError(err)
 				s.Equal("agent", got.Agent.NATS.Auth.Username)
+			},
+		},
+		{
+			name: "when it joins a real NATS server the request is a span of nats-client with no secret",
+			setup: func() {
+				recorder = tracetest.NewSpanRecorder()
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+				s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
+				server(true, &admitted)
+				s.cfg.Agent.Join += "-secret&user=join&pass=jp-secret"
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Require().NoError(err)
+				names := make([]string, 0, len(recorder.Ended()))
+				for _, sp := range recorder.Ended() {
+					names = append(names, sp.Name())
+					for _, a := range sp.Attributes() {
+						s.NotContains(a.Value.String(), "secret")
+					}
+				}
+				s.Contains(names, "nats.request")
 			},
 		},
 		{
