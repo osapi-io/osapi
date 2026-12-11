@@ -20,6 +20,3 @@ one, run:
 ```bash
 go run . skill get --name build-a-behavior --reference references/services.md
 ```
-
-The binary embeds the UI. Thus, in a new checkout, run `mise exec -- just build`
-one time before `go run .` works.

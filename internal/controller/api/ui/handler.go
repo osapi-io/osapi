@@ -43,6 +43,10 @@ func Handler(
 	}
 }
 
+// noUI is the page of a build of osapi that has no UI: a go build with no
+// build of the UI in ui/dist.
+const noUI = "This build of osapi has no UI. To build osapi with its UI, run just build in the repository."
+
 // Register mounts the UI assets on the Echo router. Static files are served
 // directly; all other non-/api paths fall back to index.html so React Router
 // can handle client-side routing.
@@ -55,7 +59,7 @@ func Register(
 	serveIndex := func(w http.ResponseWriter, _ *http.Request) {
 		index, err := fs.ReadFile(distFS, "index.html")
 		if err != nil {
-			http.Error(w, "index.html not found", http.StatusInternalServerError)
+			http.Error(w, noUI, http.StatusNotFound)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

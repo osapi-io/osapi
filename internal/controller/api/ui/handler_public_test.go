@@ -45,8 +45,8 @@ func populatedFS() fstest.MapFS {
 	}
 }
 
-// emptyFS returns a filesystem with no files, used to exercise the
-// "index.html not found" error path in serveIndex.
+// emptyFS returns a filesystem with no files, as the embedded files of a
+// build with no UI.
 func emptyFS() fstest.MapFS {
 	return fstest.MapFS{}
 }
@@ -205,13 +205,14 @@ func (s *HandlerPublicTestSuite) TestRegister() {
 			},
 		},
 		{
-			name:   "returns 500 when index.html is missing from the filesystem",
+			name:   "when the build has no UI it says so, and how to build it",
 			distFS: emptyFS(),
 			method: http.MethodGet,
 			path:   "/",
 			validateFunc: func(rec *httptest.ResponseRecorder) {
-				s.Equal(http.StatusInternalServerError, rec.Code)
-				s.Contains(rec.Body.String(), "index.html not found")
+				s.Equal(http.StatusNotFound, rec.Code)
+				s.Contains(rec.Body.String(), "This build of osapi has no UI.")
+				s.Contains(rec.Body.String(), "run just build")
 			},
 		},
 	}

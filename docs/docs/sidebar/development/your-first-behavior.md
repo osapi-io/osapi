@@ -42,7 +42,6 @@ In a new checkout, run these once:
 mise trust
 mise exec -- just fetch   # the shared recipes, in .just/remote
 mise exec -- just deps    # the Go tools, and the packages of docs/ and ui/
-mise exec -- just build   # the binary embeds the UI, so go run . needs it
 mise exec -- just test
 ```
 

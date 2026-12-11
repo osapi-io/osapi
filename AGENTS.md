@@ -28,13 +28,6 @@ The symptom is a check that fails here but passes in CI, on a file that nobody
 changed. If this occurs, find the version that ran. Do this before you accept
 the failure as real.
 
-## Do not build with the Go toolchain directly
-
-`go build ./...` and `go test ./...` fail in this repository. The build embeds
-the UI through `//go:embed dist/*`. Thus `ui/dist/` must hold files at compile
-time. Use `just build`, `just test` or `just ready`. Each one builds the UI
-first. Refer to [CONTRIBUTING.md](CONTRIBUTING.md#building-and-running).
-
 ## Test in the lab
 
 A change that a real host can show needs a test in the lab.
