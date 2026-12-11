@@ -197,6 +197,7 @@ func newController(
 
 	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
 	checker := newHealthChecker(conn.NATS, conn.JobsBucket)
+	host := heartbeatHost(log)
 	metricsProvider := newMetricsProvider(
 		conn.NATS,
 		job.ApplyNamespaceToInfraName(namespace, cfg.NATS.Stream.Name),
@@ -204,6 +205,7 @@ func newController(
 		configuredObjectBuckets(namespace, cfg.NATS),
 		conn.Jobs,
 		conn.RegistryBucket,
+		host,
 	)
 
 	// The controller's sub-components come to the health answer with its
@@ -242,6 +244,7 @@ func newController(
 	startHeartbeat(
 		ctx,
 		log,
+		host,
 		conn.NATS,
 		conn.RegistryBucket,
 		o.version,

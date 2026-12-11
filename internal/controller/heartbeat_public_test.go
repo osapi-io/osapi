@@ -21,11 +21,14 @@
 package controller_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,6 +43,29 @@ import (
 
 type HeartbeatPublicTestSuite struct {
 	suite.Suite
+}
+
+// lockedLog is a log that the goroutines of a controller write. It is a
+// double of io.Writer, the first exception of CONTRIBUTING's Test doubles.
+type lockedLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLog) Write(
+	p []byte,
+) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.String()
 }
 
 func TestHeartbeatPublicTestSuite(
@@ -82,6 +108,30 @@ func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
 		s.Require().NotNil(reg.Crypto)
 		s.NotEmpty(reg.Crypto.Go)
 		s.Equal("API tokens", reg.Crypto.Algorithms[0].Name)
+	})
+
+	s.Run("the registry read of the status reads the key that the heartbeat writes", func() {
+		controller.SetHostnameFn(func() (string, error) { return "hub-01", nil })
+		defer controller.ResetHostnameFn()
+		cfg := startServer(s.T())
+		var log lockedLog
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		c, err := controller.New(ctx, slog.New(slog.NewTextHandler(&log, nil)), cfg)
+		s.Require().NoError(err)
+		defer c.Stop(context.Background())
+
+		// The first read of the metrics runs before the heartbeat writes,
+		// so it can leave out the key of the controller: only that key.
+		s.Eventually(func() bool {
+			return strings.Contains(log.String(), "metrics cache initialized")
+		}, 5*time.Second, 20*time.Millisecond)
+		for _, line := range strings.Split(log.String(), "\n") {
+			if strings.Contains(line, "left a registry entry out of status") {
+				s.Contains(line, "key=controller.hub_01")
+			}
+		}
 	})
 }
 

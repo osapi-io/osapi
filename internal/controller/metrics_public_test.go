@@ -77,6 +77,7 @@ func (s *MetricsPublicTestSuite) provider(
 		[]string{"obj-missing", "obj-broken", "obj-ok"},
 		s.jobs,
 		registryBucket,
+		"ctl-01",
 	)
 }
 
@@ -346,7 +347,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 
 	s.Run("when the registry has components returns each one, sorted", func() {
 		s.nc.EXPECT().KVKeys(gomock.Any(), "registry").Return([]string{
-			"agents.web-01", "agents.bad-json", "controller.ctl-01",
+			"agents.web-01", "agents.bad-json", "controller.ctl_01",
 			"nats.bad-json", "nodot", "unknown.x", "agents.gone", "agents.app-01",
 			"agents.drain-01",
 		}, nil)
@@ -388,7 +389,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 			}), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.bad-json").Return(s.entry("{"), nil)
 		s.nc.EXPECT().
-			KVGet(gomock.Any(), "registry", "controller.ctl-01").
+			KVGet(gomock.Any(), "registry", "controller.ctl_01").
 			Return(s.entry(job.ComponentRegistration{
 				Type:          "controller",
 				Hostname:      "ctl-01",
@@ -442,12 +443,35 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal(types.FIPSOff, got[2].Crypto.Mode, "a controller's entry has its crypto")
 	})
 
-	s.Run("when the registry is empty returns no components", func() {
+	s.Run("when the list of keys misses the controller's own key reads that key", func() {
 		s.nc.EXPECT().KVKeys(gomock.Any(), "registry").Return([]string{}, nil)
+		s.nc.EXPECT().
+			KVGet(gomock.Any(), "registry", "controller.ctl_01").
+			Return(s.entry(job.ComponentRegistration{
+				Type:     "controller",
+				Hostname: "ctl-01",
+				Crypto:   &cryptoreport.Report{Mode: types.FIPSOff},
+			}), nil)
 
 		got, err := s.provider("registry").ComponentRegistryFn(context.Background())
 
 		s.Require().NoError(err)
+		s.Require().Len(got, 1)
+		s.Equal("ctl-01", got[0].Hostname)
+		s.Equal(types.FIPSOff, got[0].Crypto.Mode)
+	})
+
+	s.Run("when the controller's own key is not there skips it", func() {
+		s.nc.EXPECT().KVKeys(gomock.Any(), "registry").Return([]string{}, nil)
+		s.nc.EXPECT().
+			KVGet(gomock.Any(), "registry", "controller.ctl_01").
+			Return(nil, jetstream.ErrKeyNotFound)
+
+		got, err := s.provider("registry").ComponentRegistryFn(context.Background())
+
+		var skipped *health.SkippedEntriesError
+		s.Require().ErrorAs(err, &skipped)
+		s.ErrorIs(skipped.Keys["controller.ctl_01"], jetstream.ErrKeyNotFound)
 		s.Empty(got)
 	})
 
