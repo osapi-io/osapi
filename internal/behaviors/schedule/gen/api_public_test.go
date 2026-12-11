@@ -1060,6 +1060,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a var name with a line break, which would add a line to the unit, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/schedule",
+				Body:   `{"name":"osapitest","object":"osapitest.tmpl","schedule":"*-*-* 02:00:00","content_type":"template","vars":{"target\nExecStartPost=/tmp/x":"/srv"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1529,6 +1539,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/schedule/osapitest",
 				Body:   `{"name":"osapitest","vars":{"target":"/srv\nExecStartPost=/tmp/x"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a var name with a line break, which would add a line to the unit, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/schedule/osapitest",
+				Body:   `{"name":"osapitest","vars":{"target\nExecStartPost=/tmp/x":"/srv"}}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

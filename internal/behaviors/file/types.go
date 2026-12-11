@@ -32,7 +32,7 @@ type UpdateInput struct {
 	Owner       string            `json:"owner,omitempty"        validate:"omitempty,account_name"                                                     doc:"User that owns the file; left as written when empty"`
 	Group       string            `json:"group,omitempty"        validate:"omitempty,account_name"                                                     doc:"Group that owns the file; left as written when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                                             doc:"How the object or the content is written: raw as it is, or template rendered with .Facts, .Vars and .Hostname; the object's own when empty, or raw for content"`
-	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,no_linebreak"                                                doc:"The vars of a template, as key=value; a value has no line breaks"`
+	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak"                      doc:"The vars of a template, as key=value; a key or a value has no line breaks"`
 }
 
 // UpdateResult is the file that update wrote.

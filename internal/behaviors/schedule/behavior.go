@@ -278,6 +278,15 @@ var Behavior = behavior.Register(behavior.Define(
 				ContentType: types.ContentTemplate,
 				Vars:        map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
 			},
+			"line breaks").
+		Fails("A var name with a line break, which would add a line to the unit",
+			CreateInput{
+				Name:        "osapitest",
+				Object:      "osapitest.tmpl",
+				Schedule:    daily,
+				ContentType: types.ContentTemplate,
+				Vars:        map[string]string{"target\nExecStartPost=/tmp/x": "/srv"},
+			},
 			"line breaks"),
 	behavior.Write("update", Update).Key("name").
 		AdminOnly().
@@ -335,6 +344,12 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{
 				Name: "osapitest",
 				Vars: map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
+			},
+			"line breaks").
+		Fails("A var name with a line break, which would add a line to the unit",
+			UpdateInput{
+				Name: "osapitest",
+				Vars: map[string]string{"target\nExecStartPost=/tmp/x": "/srv"},
 			},
 			"line breaks"),
 	behavior.Write("delete", Delete).Key("name").

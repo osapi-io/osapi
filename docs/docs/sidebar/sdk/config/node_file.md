@@ -186,7 +186,7 @@ A `string`, one of `raw`, `template`.
 | `ObjectName`  | `string`            | The object of the object store, from osapi client file list; give it or content.                                                              |
 | `Owner`       | `string`            | User that owns the file; left as written when empty.                                                                                          |
 | `Path`        | `string`            | Absolute path of the file on the host.                                                                                                        |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value; a value has no line breaks.                                                                             |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                    |
 
 ### RowStatus
 
