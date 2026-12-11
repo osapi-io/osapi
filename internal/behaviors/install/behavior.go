@@ -134,8 +134,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"file update, service create or update, service enable and start, and for the agent "+
 			"sysctl create for the range of ping. It waits for NATS to make its certificate "+
 			"and its credentials, and copies the credentials that the controller uses. It "+
-			"writes the config of a component only when the host does not have it, and "+
-			"refuses a join string when the host has the config of the agent. It restarts a "+
+			"writes the config of a component only when the host does not have it. It "+
+			"refuses a join string when the host has the config of the agent, and a config "+
+			"of the agent with no join string and no NATS of its own, as such an agent cannot "+
+			"read the certificate and the credentials of the NATS server of the host. It restarts a "+
 			"service whose unit or config changed, each one when the binary changed, and "+
 			"each one with restart.").
 		Fails("No component", UpdateInput{Binary: "/usr/local/bin/osapi"}, "components").
