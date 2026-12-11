@@ -135,6 +135,21 @@ var unitArg = behavior.Arg(
 	behavior.OneOf(".service", ".socket", ".timer"),
 )
 
+// instanceArg is a running instance of a template that osapi deployed,
+// which a delete of the template stops. systemd names the instance of an
+// Accept=yes socket after its connection: %u-%s:%u-%s:%u for TCP, with an
+// IPv6 address in no brackets, such as
+// osapi-app@3-192.0.2.1:8080-192.0.2.2:5555.service, and %u-%lu-%lu for a
+// unix socket. So the instance takes : too, which no other unit takes. The
+// name of the template has no @.
+var instanceArg = behavior.Arg(
+	behavior.Lit(prefix),
+	behavior.Class("[a-zA-Z0-9_.-]", 1, 239),
+	behavior.Lit("@"),
+	behavior.Class("[a-zA-Z0-9_.:-]", 1, 239),
+	behavior.Lit(".service"),
+)
+
 // Behavior is the systemd services of the host. gohai reads every service.
 // osapi writes and acts on the services it deploys only: each has a unit file
 // /etc/systemd/system/osapi-<name>.service that managedfile has a record of,
@@ -163,6 +178,7 @@ var Behavior = behavior.Register(behavior.Define(
 		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
 		Named("action").
 		RootEquivalent(),
+	behavior.Root("systemctl", "stop", instanceArg).Named("stop-instance").RootEquivalent(),
 	behavior.Read("list", List).
 		Describe("List the services of the host").
 		Explain("Lists each service that systemd has loaded, with its state, whether it "+
@@ -343,6 +359,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "app", Changed: true},
 			behavior.Stored("app.service", unitText, types.ContentRaw),
 			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
+			behavior.Links("/etc/systemd/system/multi-user.target.wants/osapi-app.service", appPath),
 			behavior.Removed(appPath),
 			behavior.Ran("systemctl", "disable", "--now", "osapi-app.service"),
 			behavior.Ran("systemctl", "daemon-reload"),

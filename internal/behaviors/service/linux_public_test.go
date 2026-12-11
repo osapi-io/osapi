@@ -21,6 +21,7 @@
 package service_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -395,10 +396,11 @@ func (s *LinuxPublicTestSuite) TestFor() {
 	}
 }
 
-// TestRemove: systemctl disable fails on a unit that systemd cannot load,
-// such as one with a bad line. Such a unit was never enabled and does not
-// run, so its file is removed. A unit with a link that systemctl enable
-// made, or a unit that still runs because its stop failed, keeps its file.
+// TestRemove: a unit with no link that does not run, such as one that
+// systemd cannot load because of a bad line, has nothing to disable, so no
+// disable runs and its file is removed. A unit with a link that systemctl
+// enable made, or a unit that still runs because its stop failed, keeps its
+// file when the disable fails.
 func (s *LinuxPublicTestSuite) TestRemove() {
 	// removeWithoutTheUnitFileRow is a case of a record of a unit whose file is not on the host, such as the record that a VM built again with the same name keeps, is dropped, and the remove changes nothing.
 	type removeWithoutTheUnitFileRow struct {
@@ -423,11 +425,26 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 		s.NoError(err)
 	}
 
+	// rootCall is a call of systemctl as root, and its error.
+	type rootCall struct {
+		args []string
+		err  error
+	}
 	tests := []struct {
 		name         string
 		disable      error
-		links        []string
-		noUnitDir    bool
+		skipsDisable bool
+		// calls, when not nil, are the calls of systemctl as root before
+		// the remove, in place of disable --now.
+		calls []rootCall
+		// service is the name of the service, app when it is empty.
+		service string
+		links   []string
+		// symlinks are the links below /etc/systemd/system, by their path
+		// in it, to their targets.
+		symlinks map[string]string
+		// unreadable is a directory that cannot be read.
+		unreadable   string
 		units        string
 		unitsErr     error
 		removes      bool
@@ -436,8 +453,8 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 		check func()
 	}{
 		{
-			name:    "when the disable works, the unit is removed",
-			links:   []string{"multi-user.target.wants"},
+			name:    "when the unit has a link and the disable works, the unit is removed",
+			links:   []string{"multi-user.target.wants/osapi-app.service"},
 			removes: true,
 			validateFunc: func(changed bool, err error) {
 				s.Require().NoError(err)
@@ -445,9 +462,25 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			},
 		},
 		{
-			name:    "when the disable fails and the unit has no link, the unit is removed",
-			disable: errors.New("exit status 1"),
-			links:   []string{"multi-user.target.wants/other.service", "osapi-app.service.d"},
+			name:  "when the unit has an alias and the disable works, the unit is removed",
+			links: []string{"multi-user.target.wants"},
+			symlinks: map[string]string{
+				"app.service": "/etc/systemd/system/osapi-app.service",
+			},
+			removes: true,
+			validateFunc: func(changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:         "when the unit has no link and does not run, no disable runs and it is removed",
+			skipsDisable: true,
+			links:        []string{"multi-user.target.wants/other.service", "osapi-app.service.d"},
+			symlinks: map[string]string{
+				"other-alias.service":                       "/etc/systemd/system/other.service",
+				"multi-user.target.wants/other@web.service": "/etc/systemd/system/other@.service",
+			},
 			removes: true,
 			validateFunc: func(changed bool, err error) {
 				s.Require().NoError(err)
@@ -464,9 +497,89 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			},
 		},
 		{
-			name:      "when the disable fails and a link cannot be read, it fails",
-			disable:   errors.New("exit status 1"),
-			noUnitDir: true,
+			name:    "when a template has an enabled instance, it is disabled with no stop and removed",
+			service: "app@",
+			links:   []string{"multi-user.target.wants"},
+			symlinks: map[string]string{
+				"multi-user.target.wants/osapi-app@web.service": "/etc/systemd/system/osapi-app@.service",
+			},
+			calls:   []rootCall{{args: []string{"disable", "osapi-app@.service"}}},
+			removes: true,
+			validateFunc: func(changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:    "when the disable of a template with an enabled instance fails, it fails",
+			service: "app@",
+			links:   []string{"multi-user.target.wants"},
+			symlinks: map[string]string{
+				"multi-user.target.wants/osapi-app@web.service": "/etc/systemd/system/osapi-app@.service",
+			},
+			calls: []rootCall{{
+				args: []string{"disable", "osapi-app@.service"}, err: errors.New("exit status 1"),
+			}},
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+			},
+		},
+		{
+			name:    "when an instance of a template runs with no link, it is stopped and the template removed",
+			service: "app@",
+			units: "osapi-app@web.service loaded active running App\n" +
+				"osapi-app@3-192.0.2.1:8080-192.0.2.2:5555.service loaded active running App\n" +
+				"osapi-app@db.service loaded inactive dead App\n" +
+				"osapi-app@web.socket loaded active listening App\n" +
+				"osapi-app.service loaded active running App\n" +
+				"osapi-other@web.service loaded active running Other\n",
+			calls: []rootCall{
+				{args: []string{"stop", "osapi-app@web.service"}},
+				{args: []string{"stop", "osapi-app@3-192.0.2.1:8080-192.0.2.2:5555.service"}},
+			},
+			removes: true,
+			validateFunc: func(changed bool, err error) {
+				s.Require().NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:    "when the stop of an instance fails, the template keeps its file",
+			service: "app@",
+			units:   "osapi-app@web.service loaded active running App\n",
+			calls: []rootCall{{
+				args: []string{"stop", "osapi-app@web.service"}, err: errors.New("exit status 1"),
+			}},
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl stop: exit status 1")
+				s.False(changed)
+			},
+		},
+		{
+			name:     "when the instances of a template cannot be read, it fails",
+			service:  "app@",
+			unitsErr: errors.New("bus is down"),
+			calls:    []rootCall{},
+			validateFunc: func(changed bool, err error) {
+				s.ErrorContains(err, "bus is down")
+				s.False(changed)
+			},
+		},
+		{
+			name:       "when the disable fails and a .wants directory cannot be read, it fails",
+			disable:    errors.New("exit status 1"),
+			links:      []string{"multi-user.target.wants"},
+			unreadable: "/etc/systemd/system/multi-user.target.wants",
+			validateFunc: func(changed bool, err error) {
+				s.EqualError(err, "systemctl disable: exit status 1")
+				s.False(changed)
+			},
+		},
+		{
+			name:       "when the disable fails and a link cannot be read, it fails",
+			disable:    errors.New("exit status 1"),
+			unreadable: "/etc/systemd/system",
 			validateFunc: func(changed bool, err error) {
 				s.EqualError(err, "systemctl disable: exit status 1")
 				s.False(changed)
@@ -518,9 +631,15 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 
 				return
 			}
-			s.Require().NoError(s.fs.WriteFile(unitPath, []byte(unitText), 0o644))
+			name := cmp.Or(tc.service, "app")
+			unit := "osapi-" + name + ".service"
+			path := "/etc/systemd/system/" + unit
+			s.Require().NoError(s.fs.WriteFile(path, []byte(unitText), 0o644))
 			for _, l := range tc.links {
 				s.Require().NoError(s.fs.MkdirAll(s.fs.Join("/etc/systemd/system", l), 0o755))
+			}
+			for link, to := range tc.symlinks {
+				s.Require().NoError(s.fs.Symlink(to, s.fs.Join("/etc/systemd/system", link)))
 			}
 			if tc.units != "" || tc.unitsErr != nil {
 				// systemd booted the host, so the state of the unit is read
@@ -540,11 +659,11 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 				}
 			}
 			fsys := s.fs
-			if tc.noUnitDir {
+			if tc.unreadable != "" {
 				broken := failfs.New(s.fs)
 				_ = broken.SetFailFunc(
-					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
-						if f == avfs.FnReadDir {
+					func(_ avfs.VFSBase, f avfs.FnVFS, p *failfs.FailParam) error {
+						if f == avfs.FnReadDir && p.Path == tc.unreadable {
 							return errors.New("permission denied")
 						}
 
@@ -552,13 +671,21 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 					})
 				fsys = broken
 			}
-			s.files.EXPECT().Read(gomock.Any(), unitPath).
-				Return(managedfile.Record{Path: unitPath}, nil)
-			s.exec.EXPECT().RunPrivilegedCmd(
-				gomock.Any(), "systemctl", []string{"disable", "--now", "osapi-app.service"},
-			).Return("", tc.disable)
+			s.files.EXPECT().Read(gomock.Any(), path).
+				Return(managedfile.Record{Path: path}, nil)
+			switch {
+			case tc.calls != nil:
+				for _, c := range tc.calls {
+					s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", c.args).
+						Return("", c.err)
+				}
+			case !tc.skipsDisable:
+				s.exec.EXPECT().RunPrivilegedCmd(
+					gomock.Any(), "systemctl", []string{"disable", "--now", unit},
+				).Return("", tc.disable)
+			}
 			if tc.removes {
-				s.files.EXPECT().Remove(gomock.Any(), unitPath).Return(true, nil)
+				s.files.EXPECT().Remove(gomock.Any(), path).Return(true, nil)
 				s.exec.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"})
 			}
@@ -572,7 +699,7 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			})
 			s.Require().NoError(err)
 
-			changed, err := p.(service.Provider).Remove(context.Background(), "app")
+			changed, err := p.(service.Provider).Remove(context.Background(), name)
 
 			tc.validateFunc(changed, err)
 		})
@@ -611,9 +738,6 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRemove() {
 				Path: unitPath, Metadata: map[string]string{"object": "app.service"},
 				ObjectSHA256: "abc",
 			}, nil)
-			s.exec.EXPECT().RunPrivilegedCmd(
-				gomock.Any(), "systemctl", []string{"disable", "--now", "osapi-app.service"},
-			)
 			s.files.EXPECT().Remove(gomock.Any(), unitPath).Return(true, nil)
 			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"}).
 				Return("", errors.New("bus is down"))

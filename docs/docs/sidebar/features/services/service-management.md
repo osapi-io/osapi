@@ -41,8 +41,17 @@ service that osapi did not deploy is not found.
   are their own actions.
 - **Update** writes a different object over the unit file of a service that
   osapi deployed.
-- **Delete** runs `systemctl disable --now`, removes the unit file and reloads
-  systemd. A service with no unit file reports `changed: false`.
+- **Delete** runs `systemctl disable --now` for a service that is enabled or
+  that runs, removes the unit file and reloads systemd. A service with no link
+  of `systemctl enable` that does not run, such as one that systemd cannot load,
+  has nothing to stop or disable. No disable runs for it. A template, such as
+  `app@`, runs only as its instances. For a template, delete runs
+  `systemctl disable` when it has a link, and `systemctl stop` for each instance
+  that runs. The name of the instance of an `Accept=yes` socket holds its
+  connection, such as `osapi-app@3-192.0.2.1:8080-192.0.2.2:5555.service`. The
+  root broker permits the stop of such a name too. Delete does not use `--now`,
+  because the stop of a template fails on systemd 253 and older. A service with
+  no unit file reports `changed: false`.
 
 When `systemctl daemon-reload` fails, a retry with the same input reloads
 systemd again. After a create or an update, the unit file stays, and its record
