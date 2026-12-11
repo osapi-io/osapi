@@ -19,9 +19,12 @@ For example, setting `net.ipv4.ip_forward` writes:
 /etc/sysctl.d/osapi-net.ipv4.ip_forward.conf
 ```
 
-File content is a single `key = value` line:
+File content is a `key = value` line. A `# Before:` line above it keeps the
+value that the kernel had before osapi first set the parameter. An update keeps
+that line:
 
 ```
+# Before: 0
 net.ipv4.ip_forward = 1
 ```
 
@@ -42,10 +45,13 @@ that is only partly written.
 
 ### Delete behavior
 
-When you delete a sysctl entry, the agent removes the drop-in file
-`/etc/sysctl.d/osapi-{key}.conf`. The running kernel keeps the value. It stays
-until the next reboot, or until you set a new value. To go back to the default,
-set the default value before you delete the file.
+When you delete a sysctl entry, the agent sets the parameter to the value of the
+`# Before:` line. Then it removes the drop-in file
+`/etc/sysctl.d/osapi-{key}.conf` and reloads with `sysctl --system`.
+
+When a different file that `sysctl --system` reads sets the key, the agent puts
+back nothing, and the reload sets the value of that file. Without a `# Before:`
+line, the running kernel keeps the value until the next reboot.
 
 ### List and get
 
