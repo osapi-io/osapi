@@ -29,7 +29,6 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/guide"
 )
 
 // Group is the behavior group's definition.
@@ -172,23 +171,9 @@ var Group = command.Register(command.Define(
 			"`go test` runs the examples and refusals of each behavior on a fake host,\n"+
 			"and checks these. Each failure ends with its fix:\n\n"+behavior.TestChecks.Help()+
 			"\n`go test` also checks the chain rules that need a run of the examples.\n"+
-			"`osapi dsl chain validate` checks them too:\n\n"+runChainChecks().Help()).
+			"`osapi dsl chain validate` checks them too:\n\n"+behavior.RunChainChecks().Help()).
 		Example("").
 		Prints(sampleValidate).
 		Example("--json").
 		Handle(Validate),
 ))
-
-// runChainChecks are the chain rules that need a run of the examples, which
-// go test checks for each behavior.
-func runChainChecks() guide.Checks {
-	var out guide.Checks
-	for _, c := range behavior.ChainChecks {
-		if c.Rule == behavior.RuleCalled || c.Rule == behavior.RuleUsed ||
-			c.Rule == behavior.RuleSecret {
-			out = append(out, c)
-		}
-	}
-
-	return out
-}

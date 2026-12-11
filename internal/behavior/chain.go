@@ -39,10 +39,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// The chain rules, by the name a problem reports. RuleRequires and
-// RuleInternal hold when the behaviors are built; RuleCalled, RuleUsed and
-// RuleAnswer hold when the examples run, because only a run shows which
-// behaviors a provider calls.
+// The chain rules, by the name a problem reports. The rules that builtRules
+// names hold when the behaviors are built. Each other rule of ChainChecks
+// holds when the examples run, because only a run shows which behaviors a
+// provider calls and what it gives them.
 const (
 	// RuleCalled: each call of a provider goes to a behavior that its
 	// behavior requires.
@@ -91,12 +91,31 @@ var ChainChecks = guide.Checks{
 	},
 }
 
+// builtRules are the chain rules that hold when the behaviors are built.
+// Each other rule of ChainChecks needs a run of the examples.
+var builtRules = []string{RuleRequires, RuleInternal}
+
+// RunChainChecks are the rules of ChainChecks that need a run of the
+// examples, which go test checks for each behavior: each rule but the ones
+// that hold when the behaviors are built. Thus a new rule is in it unless
+// builtRules names it.
+func RunChainChecks() guide.Checks {
+	var out guide.Checks
+	for _, c := range ChainChecks {
+		if !slices.Contains(builtRules, c.Rule) {
+			out = append(out, c)
+		}
+	}
+
+	return out
+}
+
 // ChainProblems are the problems of the chain rules that hold when the
 // behaviors are built: RuleRequires and RuleInternal.
 func ChainProblems() []Problem {
 	var problems []Problem
 	for _, p := range chainProblems(All()) {
-		if p.Rule == RuleRequires || p.Rule == RuleInternal {
+		if slices.Contains(builtRules, p.Rule) {
 			p.Fix = ChainChecks.Fix(p.Rule)
 			problems = append(problems, p)
 		}
