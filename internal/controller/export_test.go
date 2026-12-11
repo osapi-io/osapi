@@ -59,8 +59,9 @@ func ExportNewMetricsProvider(
 	objBuckets []string,
 	jc jobclient.JobClient,
 	registryBucket string,
+	host string,
 ) *health.ClosureMetricsProvider {
-	return newMetricsProvider(nc, streamName, kvBuckets, objBuckets, jc, registryBucket)
+	return newMetricsProvider(nc, streamName, kvBuckets, objBuckets, jc, registryBucket, host)
 }
 
 // ExportNewHealthChecker calls newHealthChecker.

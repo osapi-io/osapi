@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -162,7 +163,7 @@ func configuredObjectBuckets(
 }
 
 // newMetricsProvider reads the state of NATS, the jobs and the components for
-// the health status endpoint.
+// the health status endpoint. host is the host of this controller.
 func newMetricsProvider(
 	nc natsStatus,
 	streamName string,
@@ -170,6 +171,7 @@ func newMetricsProvider(
 	objBuckets []string,
 	jc jobclient.JobClient,
 	registryBucket string,
+	host string,
 ) *health.ClosureMetricsProvider {
 	return &health.ClosureMetricsProvider{
 		NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
@@ -288,6 +290,13 @@ func newMetricsProvider(
 			keys, err := nc.KVKeys(fnCtx, registryBucket)
 			if err != nil {
 				return nil, fmt.Errorf("list registry keys: %w", err)
+			}
+			// The controller reads its own key also when the list misses
+			// it: a list can miss a key that exists, with no error
+			// (osapi-io/osapi#2111). A key that is not there is left out,
+			// so the status of the read is not cached.
+			if own := "controller." + job.SanitizeHostname(host); !slices.Contains(keys, own) {
+				keys = append(keys, own)
 			}
 
 			entries := make([]health.ComponentEntry, 0, len(keys))
