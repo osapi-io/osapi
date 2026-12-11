@@ -150,13 +150,13 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (5)
 
-| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                                               |
-| --------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A running service                                               | name=ssh         | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |
-| A name with .service                                            | name=ssh.service | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |
-| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |
-| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |
-| A socket unit, by its name with .socket                         | name=ssh.socket  | name=ssh, kind=socket, state=listening, enabled=false, description=OpenBSD Secure Shell server socket, managed=false |
+| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                                               | NOT LIVE                                                 |
+| --------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| A running service                                               | name=ssh         | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |                                                          |
+| A name with .service                                            | name=ssh.service | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |                                                          |
+| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |                                                          |
+| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |                                                          |
+| A socket unit, by its name with .socket                         | name=ssh.socket  | name=ssh, kind=socket, state=listening, enabled=false, description=OpenBSD Secure Shell server socket, managed=false | the lab VMs and the runner of CI have no ssh.socket unit |
 
 ## Method create
 

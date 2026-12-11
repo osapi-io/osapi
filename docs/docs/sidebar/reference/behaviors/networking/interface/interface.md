@@ -189,12 +189,12 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (4)
 
-| EXAMPLE                                 | INPUT                                                                                                     | OUTPUT                     |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
-| A dummy interface with a static address | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=true  |
-| Each setting                            | name=osapi0, type=dummy, dhcp6=true, addresses=\[2001:db8::5/64], mtu=9000, mac_address=52:54:00:aa:bb:cc | name=osapi0, changed=true  |
-| An interface the host has               | name=eth1, dhcp4=true, wakeonlan=true                                                                     | name=eth1, changed=true    |
-| An interface osapi already configures   | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=false |
+| EXAMPLE                                 | INPUT                                                                                                     | OUTPUT                     | NOT LIVE                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------- |
+| A dummy interface with a static address | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=true  |                                              |
+| Each setting                            | name=osapi0, type=dummy, dhcp6=true, addresses=\[2001:db8::5/64], mtu=9000, mac_address=52:54:00:aa:bb:cc | name=osapi0, changed=true  |                                              |
+| An interface the host has               | name=eth1, dhcp4=true, wakeonlan=true                                                                     | name=eth1, changed=true    | it configures an interface that the host has |
+| An interface osapi already configures   | name=osapi0, type=dummy, addresses=\[10.0.1.5/24]                                                         | name=osapi0, changed=false |                                              |
 
 ## Method update
 

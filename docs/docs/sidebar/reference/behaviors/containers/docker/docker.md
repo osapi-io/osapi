@@ -152,9 +152,9 @@ None. Declare them with behavior.Config.
 
 ### Examples (1)
 
-| EXAMPLE     | INPUT          | OUTPUT                                                                                                                                                                                                                                                                                                               |
-| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A container | name=osapitest | id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=\[0.0.0.0:8080-&gt;80/tcp], mounts=\[/srv/data:/data:ro], networks=\[bridge 172.17.0.2 via 172.17.0.1], env_names=\[PATH APP_TOKEN] |
+| EXAMPLE     | INPUT          | OUTPUT                                                                                                                                                                                                                                                                                                               | NOT LIVE                                                                                   |
+| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A container | name=osapitest | id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=\[0.0.0.0:8080-&gt;80/tcp], mounts=\[/srv/data:/data:ro], networks=\[bridge 172.17.0.2 via 172.17.0.1], env_names=\[PATH APP_TOKEN] | the container is the one that the docker write examples make, and their reads back read it |
 
 ## Method create
 

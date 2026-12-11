@@ -429,6 +429,27 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 			},
 		},
 		{
+			name: "a refusal that does not run on a live host says why, in a column of its own",
+			validateFunc: func() {
+				del := behavior.Write("delete", write).Describe("Delete one").
+					Fails("A key that is gone", input{Key: "k"}, "not found").
+					Fails("A key that is busy", input{Key: "b"}, "busy",
+						behavior.NotLive("no key is busy on a live host"))
+
+				result := command.Annotations(b, del)[reference.Result]
+
+				s.Contains(
+					result,
+					"| Call | Flags | Fails with | Not live |\n| --- | --- | --- | --- |\n",
+				)
+				s.Contains(result, "| A key that is gone | `--key k` | not found |  |")
+				s.Contains(
+					result,
+					"| A key that is busy | `--key b` | busy | no key is busy on a live host |",
+				)
+			},
+		},
+		{
 			name: "a behavior that the API does not serve needs no permission, and a bare example runs the command bare",
 			validateFunc: func() {
 				// A behavior that is not served by the API needs no permission, and an

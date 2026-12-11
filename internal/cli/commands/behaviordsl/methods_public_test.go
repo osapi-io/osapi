@@ -228,6 +228,14 @@ func (s *MethodsPublicTestSuite) TestMethodGet() {
 			},
 		},
 		{
+			name: "when an example does not run on a live host, its row says why",
+			in:   behaviordsl.MethodInput{Name: "updates", Method: "update"},
+			validateFunc: func(got behaviordsl.MethodOutput, err error) {
+				s.Require().NoError(err)
+				s.Contains(got.Examples[0].NotLive, "a mirror can publish new metadata")
+			},
+		},
+		{
 			name: "when the method lists, its output is described by its element",
 			in:   behaviordsl.MethodInput{Name: "sysctl", Method: "list"},
 			validateFunc: func(got behaviordsl.MethodOutput, err error) {
