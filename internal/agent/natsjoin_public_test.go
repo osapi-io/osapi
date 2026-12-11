@@ -311,6 +311,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				s.Equal("none", got.Agent.NATS.Auth.Type)
 				s.True(got.Agent.NATS.TLS.Enabled)
 				s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
+				s.Equal("-rw-r-----", mode("/pki/nats-join-ca.pem"))
 			},
 		},
 		{
