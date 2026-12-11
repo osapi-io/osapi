@@ -69,6 +69,18 @@ func ResetWaits() {
 	rewatchDelay, pendingWait = time.Second, 10*time.Second
 }
 
+// SetNow replaces the clock that New gives a manager, for testing.
+func SetNow(
+	fn func() time.Time,
+) {
+	nowFn = fn
+}
+
+// ResetNow puts the real clock of a manager back.
+func ResetNow() {
+	nowFn = time.Now
+}
+
 // SetScaffoldNow replaces the clock of the scaffold, for testing.
 func SetScaffoldNow(
 	fn func() time.Time,

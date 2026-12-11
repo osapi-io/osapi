@@ -52,38 +52,50 @@ type ListResponse struct {
 // Reconciler is the status of one reconciler.
 type Reconciler struct {
 	_         struct{}   `schema:"ReconcilerStatus"`
-	Name      string     `                          json:"name"                 doc:"The reconciler."                                                                          example:"hostname"`
-	Kind      string     `                          json:"kind"                 doc:"The thing that it owns."                                                                  example:"AgentHostname"`
-	Mode      string     `                          json:"mode"                 doc:"leader: only the controller that holds its lease runs it. each: each controller runs it." example:"leader"`
-	Leader    string     `                          json:"leader,omitempty"     doc:"The host of the controller that holds the lease, or each."                                example:"controller-01" none:"none"`
+	Name      string     `                          json:"name"                 doc:"The reconciler."                                                                                       example:"hostname"`
+	Kind      string     `                          json:"kind"                 doc:"The thing that it owns."                                                                               example:"AgentHostname"`
+	Mode      string     `                          json:"mode"                 doc:"leader: only the controller that holds its lease runs it. each: each controller runs it."              example:"leader"`
+	Leader    string     `                          json:"leader,omitempty"     doc:"The host of the controller that holds the lease, or each."                                             example:"controller-01" none:"none"`
 	Paused    bool       `                          json:"paused"               doc:"Whether a person paused it."`
-	Queue     int        `                          json:"queue"                doc:"The keys that wait in its queue."                                                         example:"0"`
-	Keys      int        `                          json:"keys"                 doc:"The keys that its sources saw."                                                           example:"3"`
-	LastRun   *time.Time `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                                   none:"never" render:"age"`
-	LastError string     `                          json:"last_error,omitempty" doc:"The error of its last reconcile that failed."                                                                                               table:"-"`
+	Queue     int        `                          json:"queue"                doc:"The keys that wait in its queue."                                                                      example:"0"`
+	Keys      int        `                          json:"keys"                 doc:"The keys that its sources saw."                                                                        example:"3"`
+	LastRun   *time.Time `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                                                none:"never" render:"age"`
+	LastError string     `                          json:"last_error,omitempty" doc:"The error of its last reconcile that failed. In mode each, it starts with the host of the controller."                                                   table:"-"`
 }
 
 // Detail is one reconciler, and the result of each of its keys.
 type Detail struct {
-	_         struct{}    `schema:"ReconcilerDetail"`
-	Name      string      `                          json:"name"                 doc:"The reconciler."                                           example:"hostname"`
-	Kind      string      `                          json:"kind"                 doc:"The thing that it owns."                                   example:"AgentHostname"`
-	Mode      string      `                          json:"mode"                 doc:"leader or each."                                           example:"leader"`
-	Leader    string      `                          json:"leader,omitempty"     doc:"The host of the controller that holds the lease, or each." example:"controller-01" none:"none"`
-	Paused    bool        `                          json:"paused"               doc:"Whether a person paused it."`
-	Queue     int         `                          json:"queue"                doc:"The keys that wait in its queue."                          example:"0"`
-	Keys      int         `                          json:"keys"                 doc:"The keys that its sources saw."                            example:"3"`
-	LastRun   *time.Time  `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                    none:"never" render:"age"`
-	LastError string      `                          json:"last_error,omitempty" doc:"The error of its last reconcile that failed."`
-	Results   []KeyResult `                          json:"results"              doc:"The result of the last reconcile of each key, by key."                                                       empty:"No key was reconciled yet." table:"sections"`
+	_           struct{}     `schema:"ReconcilerDetail"`
+	Name        string       `                          json:"name"                  doc:"The reconciler."                                                                                                example:"hostname"`
+	Kind        string       `                          json:"kind"                  doc:"The thing that it owns."                                                                                        example:"AgentHostname"`
+	Mode        string       `                          json:"mode"                  doc:"leader or each."                                                                                                example:"leader"`
+	Leader      string       `                          json:"leader,omitempty"      doc:"The host of the controller that holds the lease, or each."                                                      example:"controller-01" none:"none"`
+	Paused      bool         `                          json:"paused"                doc:"Whether a person paused it."`
+	Queue       int          `                          json:"queue"                 doc:"The keys that wait in its queue."                                                                               example:"0"`
+	Keys        int          `                          json:"keys"                  doc:"The keys that its sources saw."                                                                                 example:"3"`
+	LastRun     *time.Time   `                          json:"last_run,omitempty"    doc:"When it last reconciled a key."                                                                                                         none:"never" render:"age"`
+	LastError   string       `                          json:"last_error,omitempty"  doc:"The error of its last reconcile that failed. In mode each, it starts with the host of the controller."`
+	Controllers []Controller `                          json:"controllers,omitempty" doc:"In mode each, the status of each controller that runs it, by host."`
+	Results     []KeyResult  `                          json:"results"               doc:"The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller."                                                   empty:"No key was reconciled yet." table:"sections"`
+}
+
+// Controller is the status of a reconciler in mode each in one controller.
+type Controller struct {
+	_         struct{}   `schema:"ReconcilerController"`
+	Host      string     `                              json:"host"                 doc:"The host of the controller."                  example:"controller-01"`
+	Queue     int        `                              json:"queue"                doc:"The keys that wait in its queue."             example:"0"`
+	Keys      int        `                              json:"keys"                 doc:"The keys that its sources saw."               example:"3"`
+	LastRun   *time.Time `                              json:"last_run,omitempty"   doc:"When it last reconciled a key."                                       none:"never" render:"age"`
+	LastError string     `                              json:"last_error,omitempty" doc:"The error of its last reconcile that failed."`
 }
 
 // KeyResult is the result of the last reconcile of one key.
 type KeyResult struct {
-	_       struct{}  `schema:"ReconcilerKeyResult"`
-	Key     string    `                             json:"key"             doc:"The key."                                                                                      example:"agents.web-01"`
-	Outcome string    `                             json:"outcome"         doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)." example:"done"`
-	Error   string    `                             json:"error,omitempty" doc:"The error of the reconcile."                                                                                           none:"none"`
-	Retries int       `                             json:"retries"         doc:"The failures since the last success."                                                          example:"0"`
-	Time    time.Time `                             json:"time"            doc:"When it ran."                                                                                                                      render:"age"`
+	_          struct{}  `schema:"ReconcilerKeyResult"`
+	Key        string    `                             json:"key"                  doc:"The key."                                                                                      example:"agents.web-01"`
+	Controller string    `                             json:"controller,omitempty" doc:"The host of the controller that ran it."                                                       example:"controller-01"`
+	Outcome    string    `                             json:"outcome"              doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)." example:"done"`
+	Error      string    `                             json:"error,omitempty"      doc:"The error of the reconcile."                                                                                           none:"none"`
+	Retries    int       `                             json:"retries"              doc:"The failures since the last success."                                                          example:"0"`
+	Time       time.Time `                             json:"time"                 doc:"When it ran."                                                                                                                      render:"age"`
 }

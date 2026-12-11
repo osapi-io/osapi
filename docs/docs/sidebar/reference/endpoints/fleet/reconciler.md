@@ -29,10 +29,10 @@ shows the same.
 
 ### Types (5)
 
-| NAME   | INPUT                          | OUTPUT                                                                                            |
-| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| list   | ListInput                      | ListResponse &#123; total_items, items &#125;                                                     |
-| get    | NameInput &#123; name\* &#125; | Detail &#123; name, kind, mode, leader, paused, queue, keys, last_run, last_error, results &#125; |
-| pause  | NameInput &#123; name\* &#125; |                                                                                                   |
-| resume | NameInput &#123; name\* &#125; |                                                                                                   |
-| run    | RunInput &#123; name\* &#125;  |                                                                                                   |
+| NAME   | INPUT                          | OUTPUT                                                                                                         |
+| ------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| list   | ListInput                      | ListResponse &#123; total_items, items &#125;                                                                  |
+| get    | NameInput &#123; name\* &#125; | Detail &#123; name, kind, mode, leader, paused, queue, keys, last_run, last_error, controllers, results &#125; |
+| pause  | NameInput &#123; name\* &#125; |                                                                                                                |
+| resume | NameInput &#123; name\* &#125; |                                                                                                                |
+| run    | RunInput &#123; name\* &#125;  |                                                                                                                |

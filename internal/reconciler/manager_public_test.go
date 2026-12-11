@@ -608,6 +608,76 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the mode is each, each controller keeps its own status and results, and get shows each one",
+			validateFunc: func(nc *natsclient.Client) {
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				// The second controller cannot send: its reconcile fails.
+				failing := reconciler.Define("web", "Does a thing.", run, reconciler.Each(),
+					reconciler.Watch(reconciler.BucketRegistry, "agents.>"))
+				s.Require().NoError(reconciler.Provide(failing, func() runDeps {
+					return runDeps{calls: &calls{}, answer: map[string]error{
+						"agents.web-01": errors.New("no account"),
+					}}
+				}))
+				startManager(&s.Suite, nc, reconcileBucket, "controller-02.example.com", failing)
+
+				var got reconciler.Details
+				s.Eventually(func() bool {
+					got, err = m.Get(context.Background(), "web")
+
+					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+				}, wait, 10*time.Millisecond)
+				s.Equal("controller-01", got.Status.Controllers[0].Controller)
+				s.Equal("controller-02.example.com", got.Status.Controllers[1].Controller)
+				s.Equal("controller-02.example.com: no account", got.Status.LastErr)
+				s.Equal("controller-01", got.Results[0].Controller)
+				s.Equal(reconciler.OutcomeDone, got.Results[0].Outcome)
+				s.Equal("controller-02.example.com", got.Results[1].Controller)
+				s.Equal(reconciler.OutcomeError, got.Results[1].Outcome)
+				keys, err := nc.KVKeys(context.Background(), reconcileBucket, "result.web.>")
+				s.Require().NoError(err)
+				s.ElementsMatch([]string{
+					"result.web.controller-01.agents.web-01",
+					"result.web.controller-02_example_com.agents.web-01",
+				}, keys)
+			},
+		},
+		{
+			name: "when the clock of a controller is ahead, its get still shows each controller of mode each",
+			validateFunc: func(nc *natsclient.Client) {
+				defer reconciler.ResetNow()
+				_, err := nc.KVPut(context.Background(), registryBucket, "agents.err", []byte("{}"))
+				s.Require().NoError(err)
+				startManager(&s.Suite, nc, reconcileBucket, "ctl-a",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				reconciler.SetNow(func() time.Time { return time.Now().Add(20 * time.Second) })
+				ahead, _ := startManager(&s.Suite, nc, reconcileBucket, "ctl-b",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				reconciler.ResetNow()
+
+				var got reconciler.Details
+				s.Eventually(func() bool {
+					got, err = ahead.Get(context.Background(), "web")
+
+					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+				}, wait, 10*time.Millisecond)
+				s.Equal("ctl-a: boom", got.Status.LastErr)
+				s.Equal("ctl-a", got.Results[0].Controller)
+				s.Equal(reconciler.OutcomeError, got.Results[0].Outcome)
+			},
+		},
+		{
 			name: "when the leader stops, another controller takes the lease and runs it",
 			validateFunc: func(nc *natsclient.Client) {
 				first, second := &calls{}, &calls{}

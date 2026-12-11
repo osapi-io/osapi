@@ -4,14 +4,17 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ReconcilerController } from './reconcilerController';
 import type { ReconcilerKeyResult } from './reconcilerKeyResult';
 
 export interface ReconcilerDetail {
+  /** In mode each, the status of each controller that runs it, by host. */
+  controllers?: ReconcilerController[];
   /** The keys that its sources saw. */
   keys: number;
   /** The thing that it owns. */
   kind: string;
-  /** The error of its last reconcile that failed. */
+  /** The error of its last reconcile that failed. In mode each, it starts with the host of the controller. */
   last_error?: string;
   /** When it last reconciled a key. */
   last_run?: string;
@@ -25,6 +28,6 @@ export interface ReconcilerDetail {
   paused: boolean;
   /** The keys that wait in its queue. */
   queue: number;
-  /** The result of the last reconcile of each key, by key. */
+  /** The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller. */
   results: ReconcilerKeyResult[];
 }

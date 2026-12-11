@@ -32,9 +32,15 @@ a desired state, such as the record of each agent's hostname. A key whose
 outcome is `ended` runs again only when the key changes. A pause stops each fix
 until a resume, in each controller.
 
+A reconciler in mode `each` runs in each controller. `reconciler get` shows the
+status of each controller in `controllers`, and each result names its
+`controller`. In `list`, its `last_error` starts with the host of the
+controller.
+
 ```sh
 osapi client reconciler list --json               # each one: mode, leader, paused, queue, last_error
 osapi client reconciler get --name hostname --json # the result of each key
+osapi client reconciler get --name revocation --json # mode each: controllers, and the controller of each result
 osapi client reconciler pause --name hostname     # admin only; resume to continue
 osapi client reconciler run --name hostname --key agents.web-01
 osapi dsl reconciler list --json                  # the reconcilers this binary defines

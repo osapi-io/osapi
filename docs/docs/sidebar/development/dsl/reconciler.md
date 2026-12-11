@@ -148,7 +148,12 @@ The manager keeps each lease, status, result and control in the reconcile
 bucket, which only the controller role writes. The holder of a lease renews it
 each five seconds. Another controller takes it when it does not change for
 fifteen seconds of its own clock. A pause and a run are keys that each
-controller watches, so a pause holds after a restart.
+controller watches, so a pause holds after a restart. A reconciler in mode each
+has a status and results for each controller, under its host. A status that the
+NATS server stored more than fifteen seconds before the newest status is of a
+controller that stopped. List and get do not show that status or its results.
+The times are from the server, so the clocks of the controllers are not
+important.
 
 Use: `osapi client reconciler list`, `get`, `pause`, `resume` and `run` read and
 change them.
