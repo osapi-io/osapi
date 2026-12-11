@@ -308,14 +308,7 @@ func (d *linux) Remove(
 
 		return false, err
 	}
-	unit := unitName(name)
-	disable := initsys.SystemdDisable(unit)
-	if err := d.run(ctx, disable[0]); err != nil &&
-		(d.enabled(unit) || d.running(ctx, unit)) {
-		// systemctl disable fails on a unit that systemd cannot load, such
-		// as one with a bad line. Such a unit was never enabled and does not
-		// run, so its file is removed. A unit that is enabled, or that still
-		// runs because its stop failed, keeps its file and its links.
+	if err := d.stop(ctx, unitName(name)); err != nil {
 		return false, err
 	}
 	previous, readErr := d.fs.ReadFile(path)
@@ -343,6 +336,50 @@ func (d *linux) Remove(
 	}
 
 	return true, nil
+}
+
+// stop disables unit and stops it before a remove takes its file. A unit
+// that is enabled or that runs keeps its file and its links when this
+// fails. A unit with no link that does not run has nothing to disable or
+// stop, so no disable runs: on a unit that systemd cannot load, such as one
+// with a bad line, systemctl disable fails.
+//
+// A template, such as osapi-app@.service, runs only as its instances.
+// systemctl disable --now of a template fails on the stop of the template
+// up to systemd 253 (systemd#15620), and stops no instance. So a template
+// with a link is disabled with no stop, and each instance that runs is
+// stopped by its name. A read of the instances that fails is the error.
+func (d *linux) stop(
+	ctx context.Context,
+	unit string,
+) error {
+	base, kind := split(unit)
+	if !strings.HasSuffix(base, "@") {
+		if !d.enabled(unit) && !d.running(ctx, unit) {
+			return nil
+		}
+
+		return d.run(ctx, initsys.SystemdDisable(unit)[0])
+	}
+	if d.enabled(unit) {
+		if err := d.run(ctx, initsys.SystemdAct("disable", unit)); err != nil {
+			return err
+		}
+	}
+	list, err := d.reader.Services(ctx)
+	if err != nil && len(list) == 0 {
+		return err
+	}
+	for _, s := range list {
+		if s.Kind == kind && strings.HasPrefix(s.Name, base) && s.Name != base &&
+			s.State != "dead" && s.State != "failed" {
+			if err := d.run(ctx, initsys.SystemdAct("stop", s.Name+"."+kind)); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 // Act runs action on the service, unless the service is already where the
@@ -425,10 +462,12 @@ func (d *linux) record(
 	return st.Record, st.Deployed, nil
 }
 
-// enabled is whether unit has a link in a .wants, .requires or .upholds
-// directory of the units of the administrator, as systemctl enable makes.
-// A directory that cannot be read counts as a link, so that a remove does
-// not take the file of an enabled unit.
+// enabled is whether unit has a link that systemctl enable makes: a link
+// in a .wants, .requires or .upholds directory of the units of the
+// administrator, by its name or, for an instance of a template, by its
+// target, or an Alias= link beside its file. A directory or a link that
+// cannot be read counts as a link, so that a remove does not take the file
+// of an enabled unit.
 func (d *linux) enabled(
 	unit string,
 ) bool {
@@ -438,17 +477,41 @@ func (d *linux) enabled(
 	}
 	for _, e := range entries {
 		n := e.Name()
+		if e.Type()&fs.ModeSymlink != 0 {
+			if d.linksTo(d.fs.Join(initsys.SystemdDir, n), unit) {
+				return true
+			}
+
+			continue
+		}
 		if !e.IsDir() || !strings.HasSuffix(n, ".wants") &&
 			!strings.HasSuffix(n, ".requires") && !strings.HasSuffix(n, ".upholds") {
 			continue
 		}
-		_, err := d.fs.Lstat(d.fs.Join(initsys.SystemdDir, n, unit))
-		if !errors.Is(err, fs.ErrNotExist) {
+		links, err := d.fs.ReadDir(d.fs.Join(initsys.SystemdDir, n))
+		if err != nil {
 			return true
+		}
+		for _, l := range links {
+			if l.Name() == unit || l.Type()&fs.ModeSymlink != 0 &&
+				d.linksTo(d.fs.Join(initsys.SystemdDir, n, l.Name()), unit) {
+				return true
+			}
 		}
 	}
 
 	return false
+}
+
+// linksTo is whether the link at path points to the file of unit, or
+// cannot be read.
+func (d *linux) linksTo(
+	path string,
+	unit string,
+) bool {
+	to, err := d.fs.Readlink(path)
+
+	return err != nil || filepath.Base(to) == unit
 }
 
 // running is whether systemd reports unit as active. A unit that systemd

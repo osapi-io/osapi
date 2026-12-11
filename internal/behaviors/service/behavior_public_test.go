@@ -45,6 +45,140 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	behaviortest.Run(s.T(), service.Behavior)
 }
 
+// TestRootCalls holds the shape of the stop of an instance of a template:
+// systemd names the instance of an Accept=yes socket after its connection,
+// with a :, which action does not take.
+func (s *BehaviorPublicTestSuite) TestRootCalls() {
+	const (
+		tcp4 = "osapi-app@3-192.0.2.1:8080-192.0.2.2:5555.service"
+		tcp6 = "osapi-app@4-2001:db8::1:22-2001:db8::2:5555.service"
+	)
+	tests := []struct {
+		name         string
+		call         string
+		args         []string
+		validateFunc func(matched bool)
+	}{
+		{
+			name: "when a delete stops the instance of a TCP socket, stop-instance takes it",
+			call: "stop-instance",
+			args: []string{"stop", tcp4},
+			validateFunc: func(matched bool) {
+				s.True(matched)
+			},
+		},
+		{
+			name: "when a delete stops the instance of an IPv6 socket, stop-instance takes it",
+			call: "stop-instance",
+			args: []string{"stop", tcp6},
+			validateFunc: func(matched bool) {
+				s.True(matched)
+			},
+		},
+		{
+			name: "when a delete stops the instance of a unix socket, stop-instance takes it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@0-1234-1000.service"},
+			validateFunc: func(matched bool) {
+				s.True(matched)
+			},
+		},
+		{
+			name: "when the instance has a :, action does not take it",
+			call: "action",
+			args: []string{"stop", tcp4},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the call is not a stop, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"start", tcp4},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the instance has a ;, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@x;y.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the instance has a /, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@x/y.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the name has a /, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-a/b@x.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the instance has a space, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@x y.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the instance is empty, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the name has an @, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-a@b@x.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the unit is not a service, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "osapi-app@x.socket"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+		{
+			name: "when the unit is not osapi's, stop-instance refuses it",
+			call: "stop-instance",
+			args: []string{"stop", "ssh@x.service"},
+			validateFunc: func(matched bool) {
+				s.False(matched)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var call *behavior.RootCall
+			for _, c := range service.Behavior.RootCalls {
+				if c.Name == tc.call {
+					call = c
+				}
+			}
+			s.Require().NotNil(call)
+			s.Equal("systemctl", call.Program)
+			tc.validateFunc(call.Matches(tc.args))
+		})
+	}
+}
+
 func TestBehaviorPublicTestSuite(
 	t *testing.T,
 ) {
