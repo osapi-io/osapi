@@ -399,6 +399,8 @@ StateDirectoryMode=0711
 ConfigurationDirectory=osapi
 UMask=0077
 Environment=HOME=/var/lib/osapi/agent
+SELinuxContext=-system_u:system_r:osapi_agent_t:s0
+AppArmorProfile=-osapi-agent
 ```
 
 - `NoNewPrivileges=yes` stops each set-user-ID program, sudo too.
