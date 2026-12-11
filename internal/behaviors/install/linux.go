@@ -66,6 +66,15 @@ var ErrJoinHasConfig = errors.New("the host has the config of the agent, so the 
 // ErrNoJoin is an install of the agent with no join string and no config.
 var ErrNoJoin = errors.New("the agent has no config: give its join string")
 
+// ErrJoinNotNATS is a join string that is not a NATS join string (nats://
+// or tls://) for an agent with no config. An osapi:// join gives the agent
+// no NATS settings, and the agent cannot read the certificate and the
+// credentials of the NATS server of this host, so it cannot connect, and the
+// next install refuses its config with ErrConfigNoJoin.
+var ErrJoinNotNATS = errors.New("the join string is not a NATS join string (nats:// or " +
+	"tls://), and an osapi:// join gives the agent no NATS settings: give a NATS join string " +
+	"of osapi controller join token create")
+
 // ErrConfigNoJoin is a config of the agent on the host with no NATS join
 // string (nats:// or tls://) and no NATS of its own. An osapi:// join gives
 // the agent no NATS settings. Such an agent reads the certificate and the
@@ -237,8 +246,9 @@ func (r *run) restarts(
 }
 
 // checkJoin refuses a join string for a host that has the config of the
-// agent, an agent with neither, and a config with no NATS join string
-// (nats:// or tls://) that would read the files of the NATS server of
+// agent, an agent with neither, a join string that is not a NATS join
+// string (nats:// or tls://) for an agent with no config, and a config
+// with no NATS join string that would read the files of the NATS server of
 // this host.
 func (l *linux) checkJoin(
 	in UpdateInput,
@@ -249,6 +259,8 @@ func (l *linux) checkJoin(
 		return fmt.Errorf("%s: %w", AgentConfig, ErrJoinHasConfig)
 	case errors.Is(err, fs.ErrNotExist) && in.Join.IsZero():
 		return ErrNoJoin
+	case errors.Is(err, fs.ErrNotExist) && !config.IsNATSJoin(in.Join.Reveal()):
+		return ErrJoinNotNATS
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("read %s: %w", AgentConfig, err)
 	case err == nil:

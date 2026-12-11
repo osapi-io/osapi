@@ -94,15 +94,15 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag           | Description                                                                                                                                                                                              | Default |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--agent`      | Install only the agent, which joins the controller of --join                                                                                                                                             |         |
-| `--dry-run`    | Print each step that the install would change, and change nothing                                                                                                                                        |         |
-| `--join`       | The join string that osapi controller join token create printed, with --agent. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
-| `--labels`     | Labels of the host, as key=value, beside the labels of the join token                                                                                                                                    |         |
-| `--privileged` | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                    |         |
-| `--restart`    | Restart each component, also when nothing changed                                                                                                                                                        |         |
-| `--url`        | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent                                                                                     |         |
+| Flag           | Description                                                                                                                                                                                                                                                                    | Default |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--agent`      | Install only the agent, which joins the controller of --join                                                                                                                                                                                                                   |         |
+| `--dry-run`    | Print each step that the install would change, and change nothing                                                                                                                                                                                                              |         |
+| `--join`       | The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
+| `--labels`     | Labels of the host, as key=value, beside the labels of the join token                                                                                                                                                                                                          |         |
+| `--privileged` | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                                                                                          |         |
+| `--restart`    | Restart each component, also when nothing changed                                                                                                                                                                                                                              |         |
+| `--url`        | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent                                                                                                                                                           |         |
 
 ## Global flags
 

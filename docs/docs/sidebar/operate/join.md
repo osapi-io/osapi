@@ -130,13 +130,17 @@ or the binary changed. `--restart` restarts it:
 1. It writes `/etc/osapi/osapi.yaml` with mode 0600, owned by the agent's user,
    only when the host does not have it. With `--join`, a host that has the
    config refuses: remove the config, or run `osapi uninstall --purge` first.
-   Without `--join`, the install also checks a config with no NATS join string
-   (`nats://` or `tls://`) whose agent connects to NATS at `localhost` or a
-   loopback address. An `osapi://` join gives the agent no NATS settings, thus
-   the install checks a config with that join too. It refuses the config when
-   the config has no auth of its own, or no `ca_file` while its TLS is on. Such
-   an agent uses the certificate or the credentials of the NATS server of this
-   host, and it cannot read them. Set `agent.join` to a NATS join string of
+   The install also refuses a join string that is not a NATS join string
+   (`nats://` or `tls://`). An `osapi://` join gives the agent no NATS settings,
+   and the agent cannot read the files of the NATS server of this host. Give a
+   NATS join string of `osapi controller join token create`. Without `--join`,
+   the install also checks a config with no NATS join string (`nats://` or
+   `tls://`) whose agent connects to NATS at `localhost` or a loopback address.
+   An `osapi://` join gives the agent no NATS settings, thus the install checks
+   a config with that join too. It refuses the config when the config has no
+   auth of its own, or no `ca_file` while its TLS is on. Such an agent uses the
+   certificate or the credentials of the NATS server of this host, and it cannot
+   read them. Set `agent.join` to a NATS join string of
    `osapi controller join token create`, or give the agent a `ca_file` and an
    auth of its own that it can read.
 1. It makes the state directory of the agent, `/var/lib/osapi/agent`, owned by

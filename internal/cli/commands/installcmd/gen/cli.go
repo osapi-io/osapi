@@ -50,7 +50,7 @@ var installUninstallCmd = &cobra.Command{
 
 func init() {
 	installInstallCmd.Flags().Bool("agent", false, "Install only the agent, which joins the controller of --join")
-	installInstallCmd.Flags().String("join", "", "The join string that osapi controller join token create printed, with --agent. Give - to read it from standard input (a secret: secret://<vault>/<key>, or - to read it from standard input)")
+	installInstallCmd.Flags().String("join", "", "The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input (a secret: secret://<vault>/<key>, or - to read it from standard input)")
 	installInstallCmd.Flags().String("url", "", "Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent")
 	installInstallCmd.Flags().StringSlice("privileged", nil, "The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list")
 	installInstallCmd.Flags().StringToString("labels", nil, "Labels of the host, as key=value, beside the labels of the join token")
