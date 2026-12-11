@@ -27,8 +27,39 @@ components:
           example: not_found
           type: string
       type: object
+    ReconcilerController:
+      properties:
+        host:
+          description: The host of the controller.
+          example: controller-01
+          type: string
+        keys:
+          description: The keys that its sources saw.
+          example: 3
+          type: integer
+        last_error:
+          description: The error of its last reconcile that failed.
+          type: string
+        last_run:
+          description: When it last reconciled a key.
+          format: date-time
+          type: string
+        queue:
+          description: The keys that wait in its queue.
+          example: 0
+          type: integer
+      required:
+        - host
+        - queue
+        - keys
+      type: object
     ReconcilerDetail:
       properties:
+        controllers:
+          description: In mode each, the status of each controller that runs it, by host.
+          items:
+            $ref: '#/components/schemas/ReconcilerController'
+          type: array
         keys:
           description: The keys that its sources saw.
           example: 3
@@ -38,7 +69,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -64,7 +95,7 @@ components:
           example: 0
           type: integer
         results:
-          description: The result of the last reconcile of each key, by key.
+          description: The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller.
           items:
             $ref: '#/components/schemas/ReconcilerKeyResult'
           type: array
@@ -79,6 +110,10 @@ components:
       type: object
     ReconcilerKeyResult:
       properties:
+        controller:
+          description: The host of the controller that ran it.
+          example: controller-01
+          type: string
         error:
           description: The error of the reconcile.
           type: string
@@ -140,7 +175,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -286,6 +321,9 @@ paths:
         - doc: Get a reconciler
           input:
             name: hostname
+        - doc: Get a reconciler, with --name revocation
+          input:
+            name: revocation
       x-osapi-method: get
   /api/reconciler/{name}/pause:
     post:

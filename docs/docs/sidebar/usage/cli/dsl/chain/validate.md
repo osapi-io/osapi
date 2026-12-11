@@ -29,6 +29,12 @@ The rules:
   the value in its chain record, its span or an audit entry. The examples run
   each chain, so their tests check it. Fix: Give the field of the called
   behavior the type secret.Value, and read it there with Reveal.
+- `answer`: No call fails in an example that succeeds. A call fails only when a
+  read or a write fails. An answer, such as a path that osapi does not manage,
+  is an output of the called method, not an error that the caller handles.
+  Otherwise the chain of a job shows a normal read as a failed step. Fix: Give
+  the answer as the output of the called method, as managedfile status gives the
+  state of a path. Keep the error for a read or a write that fails.
 
 ```bash
 osapi dsl chain validate

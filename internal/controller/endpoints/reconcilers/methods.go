@@ -68,10 +68,17 @@ func Get(
 		Queue: r.Queue, Keys: r.Keys, LastRun: r.LastRun, LastError: r.LastError,
 		Results: make([]KeyResult, 0, len(got.Results)),
 	}
+	for _, c := range got.Status.Controllers {
+		cr := reconcilerOf(c)
+		out.Controllers = append(out.Controllers, Controller{
+			Host: c.Controller, Queue: cr.Queue, Keys: cr.Keys, LastRun: cr.LastRun,
+			LastError: cr.LastError,
+		})
+	}
 	for _, res := range got.Results {
 		out.Results = append(out.Results, KeyResult{
-			Key: res.Key, Outcome: string(res.Outcome), Error: res.Error,
-			Retries: res.Retries, Time: res.Time,
+			Key: res.Key, Controller: res.Controller, Outcome: string(res.Outcome),
+			Error: res.Error, Retries: res.Retries, Time: res.Time,
 		})
 	}
 

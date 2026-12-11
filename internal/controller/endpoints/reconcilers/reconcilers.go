@@ -69,10 +69,13 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Get a reconciler",
 			"The results have each key that the reconciler reconciled: done, requeue,\n"+
 				"error, which runs again after a backoff, or ended, which runs again only\n"+
-				"when the key changes.").
+				"when the key changes. A reconciler in mode each has the status and the\n"+
+				"results of each controller.").
 		Example("--name hostname").
 		Prints(sampleDetail).
 		Example("--name hostname --json").
+		Example("--name revocation").
+		Prints(sampleEach).
 		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
 	endpoint.Post[NameInput, struct{}]("pause").
 		AdminOnly().

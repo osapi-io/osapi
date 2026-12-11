@@ -351,8 +351,9 @@ runner records what ran and prints what `Prints` says. The provider of each
 platform also has its own test, `<platform>_public_test.go`, for what an example
 cannot show, for example the edge cases of a parser or a filesystem error.
 
-The harness also probes each string input field of each example, one at a time,
-with three hostile values:
+The harness also probes each string of the input of each example. A string is a
+string field, an element of a list of strings, or a key or a value of a map of
+strings. The harness gives each string, one at a time, three hostile values:
 
 - a path that goes out of its directory (`../../../../osapi-probe`)
 - a value that starts a new line
@@ -362,8 +363,10 @@ A probe passes when the `validate` tags of the field refuse it, as the API does,
 or when the method fails, or when it changes nothing that it must not change. A
 probe fails when it writes a file outside the directories that the example
 writes, puts its line in a file with other content, gets to a command as an
-option without a `--` before it, or gets to a `sh -c` script. The harness does
-not probe an internal behavior, because its input comes from other behaviors.
+option without a `--` before it, or gets to a `sh -c` script. An option in the
+command line of a program that the input names is not a failure. The caller
+writes that whole line, for example with `command exec`. The harness does not
+probe an internal behavior, because its input comes from other behaviors.
 
 A method also declares what it refuses, with `.Fails(doc, input, errorText)` and
 the same host options: an input that it rejects, or a host that it cannot

@@ -173,6 +173,6 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE        | INPUT                 | OUTPUT                              |
-| -------------- | --------------------- | ----------------------------------- |
-| Stop a process | pid=1234, signal=TERM | pid=1234, signal=TERM, changed=true |
+| EXAMPLE        | INPUT                 | OUTPUT                              | NOT LIVE                                                     |
+| -------------- | --------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| Stop a process | pid=1234, signal=TERM | pid=1234, signal=TERM, changed=true | no method of process starts a process for the signal to stop |

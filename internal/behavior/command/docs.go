@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -77,19 +78,29 @@ func Annotations(
 	}
 
 	if len(m.Refusals) > 0 {
+		// A refusal that the integration test does not run on a live host
+		// says why, in a column that only such a method has.
+		notLive := slices.ContainsFunc(m.Refusals, func(r behavior.Refusal) bool {
+			return r.NotLive != ""
+		})
+		header := "| Call | Flags | Fails with |\n| --- | --- | --- |"
+		if notLive {
+			header = "| Call | Flags | Fails with | Not live |\n| --- | --- | --- | --- |"
+		}
 		rows := make([]string, 0, len(m.Refusals))
 		for _, r := range m.Refusals {
 			flags := commandLine(Args(r.Input))
 			if flags != "" {
 				flags = codeSpan(flags)
 			}
-			rows = append(
-				rows,
-				fmt.Sprintf("| %s | %s | %s |", cell(r.Doc), cell(flags), cell(r.Error)),
-			)
+			row := fmt.Sprintf("| %s | %s | %s |", cell(r.Doc), cell(flags), cell(r.Error))
+			if notLive {
+				row += " " + cell(r.NotLive) + " |"
+			}
+			rows = append(rows, row)
 		}
 		parts = append(parts, "The command fails in these cases:\n\n"+
-			"| Call | Flags | Fails with |\n| --- | --- | --- |\n"+strings.Join(rows, "\n"))
+			header+"\n"+strings.Join(rows, "\n"))
 	}
 	if len(parts) > 0 {
 		out[reference.Result] = strings.Join(parts, "\n\n")

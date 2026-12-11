@@ -34,10 +34,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
+
+// tracerName is the tracer of the reconciler framework.
+const tracerName = "osapi-reconciler"
 
 // The waits of a runner. Tests shorten them.
 var (
@@ -188,6 +193,17 @@ func token(
 	}
 
 	return strings.Join(parts, ".")
+}
+
+// own is the part of a status key or a result key that names the
+// controller in ModeEach, where each controller writes its own: the host
+// as one token. It is empty in ModeLeader, where only the leader writes.
+func (r *runner) own() string {
+	if r.def.Mode != ModeEach {
+		return ""
+	}
+
+	return "." + token(strings.ReplaceAll(r.m.cfg.Host, ".", "_"))
 }
 
 // runner runs one reconciler in one controller.
@@ -413,19 +429,26 @@ func (r *runner) work(
 }
 
 // reconcile runs the handler on key, puts the key in the queue again as
-// its result asks, and writes the result.
+// its result asks, and writes the result. It is a reconciler.reconcile
+// span of its own: a watch, a timer or a resync starts it, not a request.
 func (r *runner) reconcile(
 	ctx context.Context,
 	q *queue,
 	key string,
 ) {
-	res, err := r.def.handle(ctx, r.deps, Request{Key: key, def: r.def, env: r.m.env})
+	ctx, span := opspan.Root(ctx, tracerName, "reconciler.reconcile",
+		attribute.String("osapi.reconciler.name", r.def.Name),
+		attribute.String("osapi.reconciler.key", key))
+	var err error
+	defer func() { _ = opspan.End(span, err) }()
+	var res Result
+	res, err = r.def.handle(ctx, r.deps, Request{Key: key, def: r.def, env: r.m.env})
 	if ctx.Err() != nil {
 		// The lease ended or the controller stops: the next holder runs
 		// the key again.
 		return
 	}
-	out := KeyResult{Key: key, Time: r.m.now().UTC()}
+	out := KeyResult{Key: key, Controller: r.m.cfg.Host, Time: r.m.now().UTC()}
 	switch {
 	case errors.Is(err, ErrEnded):
 		q.forget(key)
@@ -454,7 +477,7 @@ func (r *runner) reconcile(
 	r.mu.Unlock()
 	data, _ := json.Marshal(out)
 	if _, werr := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
-		keyResult+r.def.Name+"."+token(key), data); werr != nil {
+		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
 		r.m.cfg.Log.Warn("write the result of a reconcile", slog.String("name", r.def.Name),
 			slog.String("error", werr.Error()))
 	}
@@ -469,14 +492,19 @@ func (r *runner) writeStatus(
 	st := Status{
 		Name: r.def.Name, Kind: r.def.Kind, Mode: r.def.Mode, Leader: leader,
 		Paused: r.paused, Keys: len(r.known), LastRun: r.lastRun, LastErr: r.lastErr,
-		Updated: r.m.now().UTC(),
+		Updated: r.m.now().UTC(), Controller: r.m.cfg.Host,
 	}
 	if r.q != nil {
 		st.Queue = r.q.length()
 	}
 	r.mu.Unlock()
 	data, _ := json.Marshal(st)
-	if _, err := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket, keyStatus+r.def.Name, data); err != nil &&
+	if _, err := r.m.cfg.KV.KVPut(
+		ctx,
+		r.m.cfg.Bucket,
+		keyStatus+r.def.Name+r.own(),
+		data,
+	); err != nil &&
 		ctx.Err() == nil {
 		r.m.cfg.Log.Warn("write the status of a reconciler", slog.String("name", r.def.Name),
 			slog.String("error", err.Error()))

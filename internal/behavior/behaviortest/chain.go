@@ -24,7 +24,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -85,10 +87,25 @@ func Chains(
 	return runs
 }
 
+// knownAnswers are the calls that failed in an example that succeeds when
+// the answer rule came, each with the issue that removes it. Each one reads
+// ErrNotFound of a get as its answer. A key is the caller, the call and its
+// error. The rule fails for a case that is not here, and for a case here
+// that no example makes now.
+var knownAnswers = map[string]string{
+	`install get → user get: user "osapi": not found`:                   "osapi-io/osapi#2151",
+	`install get → group get: group "osapi-admin": not found`:           "osapi-io/osapi#2151",
+	`install get → service get: service "rescue-boot": not found`:       "osapi-io/osapi#2151",
+	`install get → service get: service "privileged.socket": not found`: "osapi-io/osapi#2151",
+	`install get → service get: service "agent": not found`:             "osapi-io/osapi#2151",
+	`sshkey delete → user get: user "nobody": not found`:                "osapi-io/osapi#2152",
+}
+
 // ChainProblems are the problems of the chain rules that need a run of the
 // examples of b: a call to a behavior that the caller does not require, a
-// call that gives a secret to a field that is not a secret.Value, and a
-// requirement of b that no example calls. osapi dsl chain validate
+// call that gives a secret to a field that is not a secret.Value, a call
+// that fails in an example that succeeds, and a requirement of b that no
+// example calls. osapi dsl chain validate
 // reports them, and Run fails the tests of b on them.
 func ChainProblems(
 	b *behavior.Behavior,
@@ -101,6 +118,7 @@ func ChainProblems(
 		})
 	}
 	called := map[string]bool{}
+	known := map[string]bool{}
 	var walk func(s *behavior.Step, run ChainRun)
 	walk = func(s *behavior.Step, run ChainRun) {
 		caller := behavior.Lookup(s.Behavior)
@@ -115,6 +133,23 @@ func ChainProblems(
 					fmt.Sprintf("example %q: %s", run.Example, leak),
 				)
 			}
+			if run.Root.Error == "" && c.Error != "" {
+				key := fmt.Sprintf("%s %s → %s %s: %s",
+					s.Behavior, s.Method, c.Behavior, c.Method, c.Error)
+				if _, ok := knownAnswers[key]; ok {
+					known[key] = true
+				} else {
+					add(run.Method, behavior.RuleAnswer, fmt.Sprintf(
+						"example %q: %s %s calls %s %s, which fails with %q, and the example succeeds",
+						run.Example,
+						s.Behavior,
+						s.Method,
+						c.Behavior,
+						c.Method,
+						c.Error,
+					))
+				}
+			}
 			if caller != nil &&
 				!slices.ContainsFunc(caller.Requires, func(r *behavior.Behavior) bool {
 					return r.Name == c.Behavior
@@ -128,6 +163,16 @@ func ChainProblems(
 	}
 	for _, r := range Chains(b) {
 		walk(r.Root, r)
+	}
+	for _, key := range slices.Sorted(maps.Keys(knownAnswers)) {
+		if strings.HasPrefix(key, b.Name+" ") && !known[key] {
+			problems = append(problems, behavior.Problem{
+				Behavior: b.Name, Rule: behavior.RuleAnswer,
+				Message: fmt.Sprintf("%s is a known case of the answer rule (%s), "+
+					"and no example makes it now", key, knownAnswers[key]),
+				Fix: "Remove it from knownAnswers in internal/behavior/behaviortest/chain.go.",
+			})
+		}
 	}
 	for _, r := range b.Requires {
 		if r != nil && !called[r.Name] {

@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // List is each endpoint group, with the names of its methods.
@@ -195,7 +196,7 @@ func MethodGet(
 		if in == "" {
 			in = "body"
 		}
-		where[jsonName(f)] = in
+		where[jsontag.Name(f)] = in
 	}
 	for _, f := range behaviordsl.Fields(input) {
 		// A field tagged in:"body" that is a struct is the whole body, so
@@ -235,24 +236,12 @@ func fields(
 ) []reflect.StructField {
 	var out []reflect.StructField
 	for f := range t.Fields() {
-		if f.IsExported() && jsonName(f) != "-" {
+		if f.IsExported() && jsontag.Name(f) != "" {
 			out = append(out, f)
 		}
 	}
 
 	return out
-}
-
-// jsonName is the json name of f, or its Go name when it has none.
-func jsonName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // Create writes a new endpoint group in the checkout, and is its files and

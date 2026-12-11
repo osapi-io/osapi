@@ -60,3 +60,14 @@ func ExportClock() time.Time {
 
 // ExportListenEcho opens the ICMP socket of the fake host.
 var ExportListenEcho = listenEcho
+
+// SetKnownAnswers sets the known cases of the answer rule, and returns a
+// function that puts them back.
+func SetKnownAnswers(
+	known map[string]string,
+) func() {
+	previous := knownAnswers
+	knownAnswers = known
+
+	return func() { knownAnswers = previous }
+}

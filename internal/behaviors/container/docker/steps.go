@@ -164,7 +164,7 @@ func containersStep(
 
 // createStep runs docker create, as root. The env file goes on docker's
 // standard input, not in its arguments, which each user of the host can
-// read.
+// read. -- ends the options before the image.
 func createStep(
 	ctx context.Context,
 	h host.Host,
@@ -186,10 +186,10 @@ func createStep(
 	var out string
 	var err error
 	if in.Env != "" {
-		args = append(append(args, "--env-file", "/dev/stdin", in.Image), in.Command...)
+		args = append(append(args, "--env-file", "/dev/stdin", "--", in.Image), in.Command...)
 		out, err = h.Exec.RunPrivilegedCmdWithStdin(ctx, "docker", args, in.Env)
 	} else {
-		args = append(append(args, in.Image), in.Command...)
+		args = append(append(args, "--", in.Image), in.Command...)
 		out, err = h.Exec.RunCmd(ctx, "docker", args)
 	}
 	if err != nil {
@@ -203,6 +203,7 @@ func createStep(
 // execStep runs docker exec, as root. A command that exits with a code
 // other than 0 is an answer, not an error. Without -i, docker exec gives
 // the container no standard input, so docker reads all of the env file.
+// -- ends the options before the container.
 func execStep(
 	ctx context.Context,
 	h host.Host,
@@ -215,7 +216,7 @@ func execStep(
 	if in.WorkingDir != "" {
 		args = append(args, "-w", in.WorkingDir)
 	}
-	args = append(append(args, in.Name), in.Command...)
+	args = append(append(args, "--", in.Name), in.Command...)
 	if in.Env != "" {
 		stdout, stderr, code, err := h.Exec.RunPrivilegedCmdFull(ctx, "docker", args, in.Env)
 		if err != nil {

@@ -38,6 +38,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -1796,7 +1797,9 @@ func controllerSigned(
 // signingNATS is the NATS of the tests, with each value signed as the
 // controller and the agents write it: a job record (jobs.<id>) by the
 // controller, a response (responses.*) by its agent. The tests give the
-// mock plain JSON.
+// mock plain JSON. It is the second exception of CONTRIBUTING's Test
+// doubles: it wraps the generated mock with a real implementation of the
+// behavior under test, signatures from the key pairs that the test makes.
 type signingNATS struct {
 	*jobmocks.MockNATSClient
 }
@@ -1925,19 +1928,23 @@ func (s *AgentPublicTestSuite) base() job.AgentRegistration {
 	}
 }
 
-// auditLog keeps each audit entry that the client writes.
-type auditLog struct {
-	entries []audit.Entry
-	err     error
-}
+// auditLog is an audit writer that keeps each entry that the client writes
+// in entries, and answers err.
+func auditLog(
+	ctrl *gomock.Controller,
+	entries *[]audit.Entry,
+	err error,
+) *auditmocks.MockWriter {
+	w := auditmocks.NewMockWriter(ctrl)
+	w.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			*entries = append(*entries, e)
 
-func (l *auditLog) Write(
-	_ context.Context,
-	e audit.Entry,
-) error {
-	l.entries = append(l.entries, e)
+			return err
+		}).
+		AnyTimes()
 
-	return l.err
+	return w
 }
 
 // TestFollowHostname is a host whose hostname changed: its record follows a
@@ -2112,8 +2119,8 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 				tc.setupStore(store)
 				c.SetAgentKeyStore(store)
 			}
-			log := &auditLog{err: tc.auditErr}
-			c.SetAudit(log)
+			var entries []audit.Entry
+			c.SetAudit(auditLog(s.mockCtrl, &entries, tc.auditErr))
 			if tc.value != nil || tc.getErr != nil {
 				var entry jetstream.KeyValueEntry
 				if tc.value != nil {
@@ -2135,7 +2142,7 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 			default:
 				s.NoError(err)
 			}
-			tc.validateFunc(log.entries)
+			tc.validateFunc(entries)
 		})
 	}
 }

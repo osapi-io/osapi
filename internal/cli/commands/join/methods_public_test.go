@@ -65,7 +65,10 @@ type entry struct {
 func (e entry) Value() []byte    { return e.value }
 func (e entry) Revision() uint64 { return 1 }
 
-// bucket is the enrollment bucket in memory.
+// bucket is the enrollment bucket in memory. It is the second exception of
+// CONTRIBUTING's Test doubles: a double with a real implementation of the
+// behavior under test, a key-value store, so a test checks what the store
+// keeps rather than the calls it gets.
 type bucket struct {
 	data map[string][]byte
 	err  error

@@ -233,9 +233,10 @@ func (d *Linux) deploy(
 
 	// A file the kernel did not take is a failure: the value is not set. A
 	// parameter the kernel does not have right now, such as one whose module
-	// is not loaded, is not: -e skips it, and the file sets it when the module
-	// loads, as a file in sysctl.d does at boot. List and Get report it as
-	// managed, with the value of the file.
+	// is not loaded, is not: -e skips it. The file sets it only when
+	// sysctl --system or systemd-sysctl runs with the module loaded, and
+	// systemd sets a key of a network interface when the interface appears.
+	// List and Get report it as managed, with the value of the file.
 	if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: entry.Key, Value: entry.Value}); execErr != nil {
 		return nil, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, execErr)
@@ -385,24 +386,23 @@ func (d *Linux) Get(
 		return nil, fmt.Errorf("sysctl get: %w", err)
 	}
 
-	record, err := behavior.Call(
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: d.confPath(key)},
 	)
-	if errors.Is(err, managedfile.ErrUnreadable) {
-		return nil, fmt.Errorf("sysctl entry %q: read state: %w", key, err)
+	if err != nil {
+		return nil, fmt.Errorf("sysctl entry %q: %w", key, err)
 	}
-	isManaged := err == nil && !record.Undeployed
 
 	data, readErr := d.fs.ReadFile(ProcDir + "/" + strings.ReplaceAll(key, ".", "/"))
 	switch {
 	case readErr == nil:
-		return &Entry{Key: key, Value: value(data), Managed: isManaged}, nil
-	case isManaged:
-		return &Entry{Key: key, Value: record.Metadata["value"], Managed: true}, nil
+		return &Entry{Key: key, Value: value(data), Managed: st.Deployed}, nil
+	case st.Deployed:
+		return &Entry{Key: key, Value: st.Record.Metadata["value"], Managed: true}, nil
 	case errors.Is(readErr, fs.ErrNotExist):
 		return nil, fmt.Errorf("sysctl entry %q: %w", key, behavior.ErrNotFound)
 	default:
@@ -453,18 +453,18 @@ func (d *Linux) restore(
 	}
 	// Only a file that osapi records as deployed is its own: the delete
 	// leaves any other file, so it puts back nothing for it.
-	record, err := behavior.Call(
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: confPath},
 	)
-	if errors.Is(err, managedfile.ErrNotManaged) || (err == nil && record.Undeployed) {
-		return nil
-	}
 	if err != nil {
-		return fmt.Errorf("restore %s: read state: %w", key, err)
+		return fmt.Errorf("restore %s: %w", key, err)
+	}
+	if !st.Deployed {
+		return nil
 	}
 	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: key, Value: before}); err != nil {
@@ -558,7 +558,11 @@ func (d *Linux) managed(
 		if dirEntry.IsDir() || !strings.HasPrefix(dirEntry.Name(), "osapi-") {
 			continue
 		}
-		if entry := d.buildEntryFromState(ctx, d.dir+"/"+dirEntry.Name()); entry != nil {
+		entry, err := d.buildEntryFromState(ctx, d.dir+"/"+dirEntry.Name())
+		if err != nil {
+			return nil, fmt.Errorf("sysctl list: %w", err)
+		}
+		if entry != nil {
 			managed[entry.Key] = entry.Value
 		}
 	}
@@ -584,31 +588,31 @@ func value(
 }
 
 // buildEntryFromState creates an Entry from file-state KV metadata.
-// Returns nil if the entry is not managed or has been undeployed.
+// Returns nil if the entry is not managed or has been undeployed, and the
+// error of a record or a store that cannot be read.
 func (d *Linux) buildEntryFromState(
 	ctx context.Context,
 	path string,
-) *Entry {
-	record, err := behavior.Call(
+) (*Entry, error) {
+	st, err := behavior.Call(
 		ctx,
 		managedfile.Behavior,
-		managedfile.Get,
+		managedfile.Status,
 		d.files,
 		managedfile.GetInput{Path: path},
 	)
-	if err != nil || record.Undeployed {
-		return nil
+	if err != nil {
+		return nil, err
 	}
-
-	key, ok := record.Metadata["key"]
-	if !ok {
-		return nil
+	key, ok := st.Record.Metadata["key"]
+	if !st.Deployed || !ok {
+		return nil, nil
 	}
 
 	return &Entry{
 		Key:   key,
-		Value: record.Metadata["value"],
-	}
+		Value: st.Record.Metadata["value"],
+	}, nil
 }
 
 // confPath returns the conf file path for a sysctl key, such as

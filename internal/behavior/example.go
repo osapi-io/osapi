@@ -188,8 +188,9 @@ func (n exampleNoReadBack) applyExample(
 // for one whose state a real host cannot be given through the behavior's
 // own methods, such as the process that a signal stops: After can only call
 // the behavior's methods, and none of process's starts a process. why says
-// so, and the docs page shows it. The provider tests still run it on the
-// fake host.
+// so: osapi dsl behavior method get and the reference page of the behavior
+// show it with an example, and the CLI page of the method with a refusal.
+// The provider tests still run it on the fake host.
 func NotLive(
 	why string,
 ) HostOption {

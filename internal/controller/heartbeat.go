@@ -42,11 +42,30 @@ import (
 // hostnameFn returns the name of the host (injectable for testing).
 var hostnameFn = os.Hostname
 
-// startHeartbeat writes the registration of the controller to registryKV
-// until ctx ends. Then the heartbeat removes it.
+// heartbeatHost is the name of the host that the controller registers
+// under: unknown when the host has no name.
+func heartbeatHost(
+	log *slog.Logger,
+) string {
+	hostname, err := hostnameFn()
+	if err != nil {
+		log.Warn(
+			"failed to resolve hostname for controller heartbeat, using 'unknown'",
+			slog.String("error", err.Error()),
+		)
+
+		return "unknown"
+	}
+
+	return hostname
+}
+
+// startHeartbeat writes the registration of the controller on hostname to
+// registryKV until ctx ends. Then the heartbeat removes it.
 func startHeartbeat(
 	ctx context.Context,
 	log *slog.Logger,
+	hostname string,
 	registry heartbeat.RegistryStore,
 	registryBucket string,
 	version string,
@@ -54,15 +73,6 @@ func startHeartbeat(
 	conditions config.ProcessConditions,
 	crypto *cryptoreport.Report,
 ) {
-	hostname, err := hostnameFn()
-	if err != nil {
-		log.Warn(
-			"failed to resolve hostname for controller heartbeat, using 'unknown'",
-			slog.String("error", err.Error()),
-		)
-		hostname = "unknown"
-	}
-
 	hb := heartbeat.New(log, heartbeat.Options{
 		KV:             registry,
 		RegistryBucket: registryBucket,

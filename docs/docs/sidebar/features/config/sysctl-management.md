@@ -1,9 +1,9 @@
 # Sysctl management
 
 osapi manages Linux kernel parameters on target hosts with `sysctl`. The agent
-writes each parameter to a drop-in file under `/etc/sysctl.d/` and applies it
-immediately with `sysctl -p`. Thus a change takes effect immediately, and it
-stays after a reboot.
+writes each parameter to a drop-in file under `/etc/sysctl.d/` and sets it in
+the running kernel with `sysctl -e -w`. Thus a change takes effect immediately,
+and it stays after a reboot.
 
 ## How it works
 
@@ -19,16 +19,23 @@ For example, setting `net.ipv4.ip_forward` writes:
 /etc/sysctl.d/osapi-net.ipv4.ip_forward.conf
 ```
 
-File content is a single `key = value` line:
+File content is a `key = value` line. A `# Before:` line above it keeps the
+value that the kernel had before osapi first set the parameter. An update keeps
+that line:
 
 ```
+# Before: 0
 net.ipv4.ip_forward = 1
 ```
 
-After the provider writes the file, it runs
-`sysctl -p /etc/sysctl.d/osapi-{key}.conf` to apply the value to the running
-kernel immediately. If `sysctl -p` fails, the operation fails, because the
-kernel does not have the value.
+After the provider writes the file, root runs `sysctl -e -w {key}={value}` to
+set the value in the running kernel. `-e` skips a parameter that the kernel does
+not have now, such as a parameter of a module that is not loaded. The file sets
+it only when `sysctl --system` or systemd-sysctl runs with the module loaded,
+such as at a boot that loads the module first. systemd sets a key of a network
+interface when the interface appears. When `sysctl` fails for a different
+reason, such as a value that the kernel refuses, the operation fails, because
+the value is not set.
 
 Updates are idempotent. The provider calculates the hash of the drop-in **on
 disk**, and writes it again only when it is different. When it is the same, it
@@ -42,10 +49,13 @@ that is only partly written.
 
 ### Delete behavior
 
-When you delete a sysctl entry, the agent removes the drop-in file
-`/etc/sysctl.d/osapi-{key}.conf`. The running kernel keeps the value. It stays
-until the next reboot, or until you set a new value. To go back to the default,
-set the default value before you delete the file.
+When you delete a sysctl entry, the agent sets the parameter to the value of the
+`# Before:` line. Then it removes the drop-in file
+`/etc/sysctl.d/osapi-{key}.conf` and reloads with `sysctl --system`.
+
+When a different file that `sysctl --system` reads sets the key, the agent puts
+back nothing, and the reload sets the value of that file. Without a `# Before:`
+line, the running kernel keeps the value until the next reboot.
 
 ### List and get
 
@@ -117,7 +127,7 @@ Skipped and failed hosts appear with their error in the output.
 
 Create and update compare the drop-in on disk with the content to write. If the
 drop-in already has the value, the response is `changed: false`. You can run
-these operations many times safely. They do not write files or run `sysctl -p`
+these operations many times safely. They do not write files or run `sysctl`
 without a need.
 
 ## Key naming

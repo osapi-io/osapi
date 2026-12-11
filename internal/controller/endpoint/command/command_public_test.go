@@ -34,11 +34,13 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/command/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
@@ -104,35 +106,52 @@ var group = endpoint.Define("thing", "Things",
 		Answers(http.StatusServiceUnavailable, "Not ready."),
 )
 
-// caller records the request, and answers with body or err. With pages,
-// it answers each call with the next of them, and records each path.
-type caller struct {
-	method, path string
-	paths        []string
-	contentType  string
-	body         []byte
-	answer       []byte
-	pages        [][]byte
-	err          error
+// answers is what the caller of a row answers: with pages, the next of
+// them for each call, then the last; with err, the error.
+type answers struct {
+	answer []byte
+	pages  [][]byte
+	err    error
 }
 
-func (c *caller) Send(
-	_ context.Context,
-	method string,
-	path string,
-	contentType string,
-	body []byte,
-) (*client.Response[json.RawMessage], error) {
-	c.method, c.path, c.contentType, c.body = method, path, contentType, body
-	c.paths = append(c.paths, path)
-	if c.err != nil {
-		return nil, c.err
-	}
-	if len(c.pages) > 0 {
-		c.answer, c.pages = c.pages[0], c.pages[1:]
-	}
+// sent is what the caller of a row was sent: the last request, and the
+// path of each one.
+type sent struct {
+	method, path, contentType string
+	body                      []byte
+	paths                     []string
+}
 
-	return client.NewResponse(json.RawMessage(c.answer), c.answer), nil
+// caller is a Caller that keeps what it is sent in got, and answers as a
+// says.
+func caller(
+	ctrl *gomock.Controller,
+	a answers,
+	got *sent,
+) *mocks.MockCaller {
+	m := mocks.NewMockCaller(ctrl)
+	m.EXPECT().Send(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(
+			_ context.Context,
+			method string,
+			path string,
+			contentType string,
+			body []byte,
+		) (*client.Response[json.RawMessage], error) {
+			got.method, got.path, got.contentType, got.body = method, path, contentType, body
+			got.paths = append(got.paths, path)
+			if a.err != nil {
+				return nil, a.err
+			}
+			if len(a.pages) > 0 {
+				a.answer, a.pages = a.pages[0], a.pages[1:]
+			}
+
+			return client.NewResponse(json.RawMessage(a.answer), a.answer), nil
+		}).
+		AnyTimes()
+
+	return m
 }
 
 type CommandPublicTestSuite struct {
@@ -257,39 +276,39 @@ func (s *CommandPublicTestSuite) TestRun() {
 		method       string
 		in           any
 		json         bool
-		caller       *caller
-		validateFunc func(c *caller, out string, err error)
+		answers      answers
+		validateFunc func(c *sent, out string, err error)
 	}{
 		{
-			name:   "when the call answers, it sends the method's verb",
-			method: "get",
-			in:     getInput{Name: "web"},
-			json:   true,
-			caller: &caller{answer: []byte(`{"name":"web-01"}`)},
-			validateFunc: func(c *caller, out string, err error) {
+			name:    "when the call answers, it sends the method's verb",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			json:    true,
+			answers: answers{answer: []byte(`{"name":"web-01"}`)},
+			validateFunc: func(c *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Equal("GET", c.method)
 				s.Contains(out, `"web-01"`)
 			},
 		},
 		{
-			name:   "when --json is given, the body prints as it came",
-			method: "get",
-			in:     getInput{Name: "web"},
-			json:   true,
-			caller: &caller{answer: []byte(`{"name":"web-01"}`)},
-			validateFunc: func(_ *caller, out string, err error) {
+			name:    "when --json is given, the body prints as it came",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			json:    true,
+			answers: answers{answer: []byte(`{"name":"web-01"}`)},
+			validateFunc: func(_ *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Contains(out, `"web-01"`)
 			},
 		},
 		{
-			name:   "when the input has a body, the request sends it",
-			method: "retry",
-			in:     retryInput{Body: Retry{Reason: "flaky"}},
-			json:   true,
-			caller: &caller{answer: []byte(`{"name":"web-03"}`)},
-			validateFunc: func(c *caller, out string, err error) {
+			name:    "when the input has a body, the request sends it",
+			method:  "retry",
+			in:      retryInput{Body: Retry{Reason: "flaky"}},
+			json:    true,
+			answers: answers{answer: []byte(`{"name":"web-03"}`)},
+			validateFunc: func(c *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Contains(string(c.body), `"flaky"`)
 				s.Contains(out, `"web-03"`)
@@ -300,30 +319,30 @@ func (s *CommandPublicTestSuite) TestRun() {
 			method: "probe",
 			in:     getInput{Name: "web"},
 			json:   true,
-			caller: &caller{err: &client.APIError{
+			answers: answers{err: &client.APIError{
 				StatusCode: http.StatusServiceUnavailable,
 				Body:       []byte(`{"name":"not ready"}`),
 			}},
-			validateFunc: func(_ *caller, out string, err error) {
+			validateFunc: func(_ *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Contains(out, `"not ready"`)
 			},
 		},
 		{
-			name:   "when a status is not one the method answers, it is the error",
-			method: "probe",
-			in:     getInput{Name: "web"},
-			caller: &caller{err: &client.APIError{StatusCode: http.StatusNotFound}},
-			validateFunc: func(_ *caller, _ string, err error) {
+			name:    "when a status is not one the method answers, it is the error",
+			method:  "probe",
+			in:      getInput{Name: "web"},
+			answers: answers{err: &client.APIError{StatusCode: http.StatusNotFound}},
+			validateFunc: func(_ *sent, _ string, err error) {
 				s.Error(err)
 			},
 		},
 		{
-			name:   "when the method answers, a method with no output fields prints the body as JSON",
-			method: "set",
-			in:     setInput{Name: "web"},
-			caller: &caller{answer: []byte(`{"name":"web-02"}`)},
-			validateFunc: func(c *caller, out string, err error) {
+			name:    "when the method answers, a method with no output fields prints the body as JSON",
+			method:  "set",
+			in:      setInput{Name: "web"},
+			answers: answers{answer: []byte(`{"name":"web-02"}`)},
+			validateFunc: func(c *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Equal("PUT", c.method)
 				s.Contains(out, `"web-02"`)
@@ -334,12 +353,12 @@ func (s *CommandPublicTestSuite) TestRun() {
 			method: "pages",
 			in:     pageInput{},
 			json:   true,
-			caller: &caller{pages: [][]byte{
+			answers: answers{pages: [][]byte{
 				[]byte(`{"names":["a"],"next":"7"}`),
 				[]byte(`{"names":["b"],"next":"3"}`),
 				[]byte(`{"names":["c"]}`),
 			}},
-			validateFunc: func(c *caller, out string, err error) {
+			validateFunc: func(c *sent, out string, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{
 					"/api/thing/pages",
@@ -356,11 +375,11 @@ func (s *CommandPublicTestSuite) TestRun() {
 			method: "untagged",
 			in:     untaggedPageInput{},
 			json:   true,
-			caller: &caller{pages: [][]byte{
+			answers: answers{pages: [][]byte{
 				[]byte(`{"names":["a"],"next":"7"}`),
 				[]byte(`{"names":["b"]}`),
 			}},
-			validateFunc: func(c *caller, _ string, err error) {
+			validateFunc: func(c *sent, _ string, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{
 					"/api/thing/untagged",
@@ -369,41 +388,41 @@ func (s *CommandPublicTestSuite) TestRun() {
 			},
 		},
 		{
-			name:   "when a page fails, the error is reported and no more pages are read",
-			method: "pages",
-			in:     pageInput{},
-			caller: &caller{err: errors.New("api error (500): failed")},
-			validateFunc: func(c *caller, _ string, err error) {
+			name:    "when a page fails, the error is reported and no more pages are read",
+			method:  "pages",
+			in:      pageInput{},
+			answers: answers{err: errors.New("api error (500): failed")},
+			validateFunc: func(c *sent, _ string, err error) {
 				s.EqualError(err, "api error (500): failed")
 				s.Len(c.paths, 1)
 			},
 		},
 		{
-			name:   "when a method does not page, a next in its answer reads no more",
-			method: "get",
-			in:     getInput{Name: "web"},
-			json:   true,
-			caller: &caller{answer: []byte(`{"name":"web-01","next":"7"}`)},
-			validateFunc: func(c *caller, _ string, err error) {
+			name:    "when a method does not page, a next in its answer reads no more",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			json:    true,
+			answers: answers{answer: []byte(`{"name":"web-01","next":"7"}`)},
+			validateFunc: func(c *sent, _ string, err error) {
 				s.Require().NoError(err)
 				s.Len(c.paths, 1)
 			},
 		},
 		{
-			name:   "when the call fails, the error is reported",
-			method: "get",
-			in:     getInput{Name: "web"},
-			caller: &caller{err: errors.New("api error (404): not found")},
-			validateFunc: func(_ *caller, _ string, err error) {
+			name:    "when the call fails, the error is reported",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			answers: answers{err: errors.New("api error (404): not found")},
+			validateFunc: func(_ *sent, _ string, err error) {
 				s.EqualError(err, "api error (404): not found")
 			},
 		},
 		{
-			name:   "when the request cannot be built, the error is reported",
-			method: "bad",
-			in:     badBody{Body: func() {}},
-			caller: &caller{},
-			validateFunc: func(_ *caller, _ string, err error) {
+			name:    "when the request cannot be built, the error is reported",
+			method:  "bad",
+			in:      badBody{Body: func() {}},
+			answers: answers{},
+			validateFunc: func(_ *sent, _ string, err error) {
 				s.Error(err)
 			},
 		},
@@ -413,7 +432,9 @@ func (s *CommandPublicTestSuite) TestRun() {
 		s.Run(tc.name, func() {
 			var gotErr error
 			parent := &cobra.Command{Use: "client"}
-			endpointcommand.Use(func() endpointcommand.Caller { return tc.caller })
+			got := &sent{}
+			c := caller(gomock.NewController(s.T()), tc.answers, got)
+			endpointcommand.Use(func() endpointcommand.Caller { return c })
 			s.Require().NoError(clicommand.Attach(parent, clicommand.Deps{
 				JSON:      func() bool { return tc.json },
 				Error:     func(err error) { gotErr = err },
@@ -439,8 +460,8 @@ func (s *CommandPublicTestSuite) TestRun() {
 				}
 			})
 
-			tc.validateFunc(tc.caller, out, gotErr)
-			// The fake answers with no traceresponse header, so the call
+			tc.validateFunc(got, out, gotErr)
+			// The caller answers with no traceresponse header, so the call
 			// has no trace to print.
 			s.Empty(clicommand.TraceID())
 		})

@@ -34,14 +34,19 @@ permissions:
 
 
 # A new push to a pull request cancels its run in progress, so a stale run
-# holds no runner. A push to main is never cancelled.
+# holds no runner. A push to main is never cancelled. A label other than
+# integration runs nothing, so its run has a group of its own and cancels
+# nothing (osapi-io/osapi#2054).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'integration') && github.run_id || github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   integration:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'integration')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'integration') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'integration'))
     runs-on: ubuntu-latest
     # The suite runs one time for each client: the CLI, and the SDK, which
     # gets each request of the CLI through its typed method for the
@@ -89,3 +94,13 @@ jobs:
       - name: Privileged
         if: matrix.client == 'cli'
         run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m -run=TestBehaviorSmokeSuite/TestPrivileged" OSAPI_INTEGRATION_PRIVILEGED=1 just go-unit-int
+      # The scenario of the agent's service installs osapi-agent, which is
+      # the suite's own agent in the steps above. Thus it runs alone, after
+      # them, with the suite's server as processes. A skip of the scenario
+      # fails the step, because no other run tests it.
+      - name: Agent service
+        if: matrix.client == 'cli'
+        shell: bash
+        run: |
+          sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=20m -run=TestScenarioSuite/TestScenarios/install_and_uninstall_the_agent" OSAPI_INTEGRATION_AGENT_SERVICE=1 OSAPI_INTEGRATION_WRITE_AGENT_SERVICE=1 just go-unit-int | tee agent-service.log
+          grep -- '--- PASS: TestScenarioSuite/TestScenarios/install_and_uninstall_the_agent' agent-service.log

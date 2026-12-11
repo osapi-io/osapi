@@ -175,8 +175,9 @@ func checkConf(
 }
 
 // applyStep sets one kernel parameter, as root. A parameter that the kernel
-// does not have right now is not an error: -e skips it, and its file sets it
-// when the module loads.
+// does not have right now is not an error: -e skips it. Its file sets it
+// only when sysctl --system or systemd-sysctl runs with the module loaded,
+// and systemd sets a key of a network interface when the interface appears.
 func applyStep(
 	ctx context.Context,
 	h host.Host,

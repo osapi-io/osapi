@@ -41,6 +41,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/natsauth"
@@ -215,7 +217,10 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		// kv sets the store's expectations.
 		kv func(kv *mocks.MockKV)
 		// conn sets the expectations of the system user's connection.
-		conn    func(c *mocks.MockConn)
+		conn func(c *mocks.MockConn)
+		// audit sets the expectations of the audit log, or is nil for a
+		// controller that keeps none.
+		audit   func(w *auditmocks.MockWriter)
 		ttl     time.Duration
 		signer  func(op nkeys.KeyPair) nkeys.KeyPair
 		account func(path string)
@@ -247,13 +252,42 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			},
 		},
 		{
-			name: "a revocation older than the TTL is removed and not sent",
+			name: "a revocation older than the TTL is removed, audited and not sent",
 			ttl:  time.Hour,
 			kv: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
 					Return(entry(s.ctrl, []byte("1799990000")), nil)
 				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(nil)
+			},
+			audit: func(w *auditmocks.MockWriter) {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						s.Equal(audit.ActorSystem, e.Actor)
+						s.Equal("agent_ttl", e.User)
+						s.Equal("nats.revocation.remove", e.Action)
+						s.Equal(userPub, e.Target)
+						s.Equal(200, e.ResponseCode)
+						s.Equal(
+							"revoked_at=2027-01-15T05:13:20Z agent_ttl=1h0m0s",
+							e.RequestSummary,
+						)
+
+						return nil
+					})
+			},
+		},
+		{
+			name: "a removed revocation whose audit entry is not written stays removed",
+			ttl:  time.Hour,
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(entry(s.ctrl, []byte("1799990000")), nil)
+				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(nil)
+			},
+			audit: func(w *auditmocks.MockWriter) {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errBoom)
 			},
 		},
 		{
@@ -389,9 +423,15 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			if tt.conn != nil {
 				tt.conn(conn)
 			}
+			var log audit.Writer
+			if tt.audit != nil {
+				w := auditmocks.NewMockWriter(s.ctrl)
+				tt.audit(w)
+				log = w
+			}
 			r := natsrevoke.New(natsrevoke.Config{
 				KV: kv, Bucket: bucket, Conn: conn, Signer: signer,
-				AccountJWTFile: path, TTL: tt.ttl,
+				AccountJWTFile: path, TTL: tt.ttl, Audit: log,
 				Logger: slog.New(slog.DiscardHandler),
 			})
 

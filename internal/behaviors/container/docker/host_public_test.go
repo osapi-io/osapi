@@ -330,7 +330,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 		p := s.provider("", true, func(m, root *hostmocks.MockExec) {
 			root.EXPECT().RunPrivilegedCmdWithStdin(gomock.Any(), "docker", []string{
 				"create", "--name", "web", "--hostname", "box", "--dns", "1.1.1.1",
-				"-p", "8080:80", "-v", "/a:/b", "--env-file", "/dev/stdin", "nginx", "run",
+				"-p", "8080:80", "-v", "/a:/b", "--env-file", "/dev/stdin", "--", "nginx", "run",
 			}, "A=1\nB=2\n").Return(cid+"\n", nil)
 			m.EXPECT().
 				RunPrivilegedCmd(gomock.Any(), "docker", []string{"start", "web"}).
@@ -343,7 +343,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 	s.Run("a name that the ID of another container starts with is still made", func() {
 		p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
 			root.EXPECT().RunCmd(gomock.Any(), "docker",
-				[]string{"create", "--name", "abc", "nginx"}).Return("fff999\n", nil)
+				[]string{"create", "--name", "abc", "--", "nginx"}).Return("fff999\n", nil)
 		})
 		created, err := p.Create(ctx, docker.CreateInput{Name: "abc", Image: "nginx"})
 		s.Require().NoError(err)
@@ -417,7 +417,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 			in:   docker.CreateInput{Name: "new", Image: "alpine"},
 			expect: func(_, root *hostmocks.MockExec) {
 				root.EXPECT().
-					RunCmd(gomock.Any(), "docker", []string{"create", "--name", "new", "alpine"}).
+					RunCmd(gomock.Any(), "docker", []string{"create", "--name", "new", "--", "alpine"}).
 					Return("abc\n", nil)
 			},
 			validateFunc: func(got docker.Result, err error) {
@@ -510,7 +510,7 @@ func (s *HostPublicTestSuite) TestExec() {
 			validateFunc: func() {
 				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
 					root.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "docker", []string{
-						"exec", "--env-file", "/dev/stdin", "-w", "/tmp", "web", "false",
+						"exec", "--env-file", "/dev/stdin", "-w", "/tmp", "--", "web", "false",
 					}, "A=1\nB=2\n").Return("out", "err", 1, nil)
 				})
 				got, err := p.Exec(ctx, docker.ExecInput{
@@ -529,7 +529,7 @@ func (s *HostPublicTestSuite) TestExec() {
 			validateFunc: func() {
 				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
 					root.EXPECT().
-						RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "true"}, "", 0).
+						RunCmdFull(gomock.Any(), "docker", []string{"exec", "--", "web", "true"}, "", 0).
 						Return(&exec.CmdResult{Stdout: "ok"}, nil)
 				})
 				got, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"true"}})
@@ -566,7 +566,7 @@ func (s *HostPublicTestSuite) TestExec() {
 				boom := errors.New("boom")
 				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
 					root.EXPECT().
-						RunCmdFull(gomock.Any(), "docker", []string{"exec", "web", "x"}, "", 0).
+						RunCmdFull(gomock.Any(), "docker", []string{"exec", "--", "web", "x"}, "", 0).
 						Return(nil, boom)
 				})
 				_, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"x"}})

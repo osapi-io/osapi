@@ -92,6 +92,9 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				data, err := avfs.ReadFile(s.appFs, nextPath)
 				s.Require().NoError(err)
 				s.Equal(keyFile(next), data)
+				info, err := s.appFs.Stat(nextPath)
+				s.Require().NoError(err)
+				s.Equal("-rw-r-----", info.Mode().Perm().String())
 			},
 		},
 		{

@@ -71,9 +71,10 @@ With `--json`, the command prints:
         "PrivateDevices=yes",
         "ProtectKernelTunables=no",
         "ProtectKernelModules=yes",
-        "ProtectClock=yes",
         "ProtectControlGroups=yes",
-        "RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6"
+        "RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
+        "SystemCallFilter=~@clock",
+        "SystemCallErrorNumber=EPERM"
       ],
       "read": false,
       "root_equivalent": true,

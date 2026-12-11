@@ -412,7 +412,7 @@ func keepJoin(
 	keyPEM := pem.EncodeToMemory(
 		&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: reply.ControllerPublicKey},
 	)
-	if err := write(filepath.Join(keyDir, EnrolledControllerKey), keyPEM, 0o644); err != nil {
+	if err := write(filepath.Join(keyDir, EnrolledControllerKey), keyPEM, 0o640); err != nil {
 		return savedJoin{}, err
 	}
 	s := savedJoin{
@@ -476,7 +476,7 @@ func applyJoin(
 				fs,
 				ca,
 				[]byte(s.CA),
-				0o644,
+				0o640,
 			); err != nil {
 				return cfg, err
 			}

@@ -66,6 +66,10 @@ const (
 // removes.
 var installed bool
 
+// installedAt is when the suite installed the services. The journal that
+// a failure prints starts there.
+var installedAt time.Time
+
 // serviceUnits are the units of the components under their real units, and
 // the user that each runs as.
 var serviceUnits = map[string]string{
@@ -75,9 +79,12 @@ var serviceUnits = map[string]string{
 }
 
 // serviceAgent is whether the suite's own agent runs under its real units:
-// the suite runs as root and against its own server, as in CI.
+// the suite runs as root and against its own server, as in CI. With
+// OSAPI_INTEGRATION_AGENT_SERVICE=1 the suite runs its server as processes,
+// so that a scenario with rootLinux installs the agent's service.
 func serviceAgent() bool {
-	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == ""
+	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == "" &&
+		os.Getenv("OSAPI_INTEGRATION_AGENT_SERVICE") != "1"
 }
 
 // keyDirOf is the key directory of component, such as nats, of the server
@@ -121,6 +128,16 @@ func startServer() error {
 				return fmt.Errorf("start %s: %w", c, err)
 			}
 			serverProcesses = append(serverProcesses, cmd)
+			// The controller and the agent read the certificate that NATS
+			// makes at its first start (osapi-io/osapi#2142).
+			cert := filepath.Join(keyDirOf(tempDir, "nats"), "tls", "nats.crt")
+			if c == "nats" && !waitFor(30*time.Second, func() bool {
+				_, err := os.Stat(cert)
+
+				return err == nil
+			}) {
+				return fmt.Errorf("NATS made no certificate %s", cert)
+			}
 		}
 
 		return nil
@@ -129,6 +146,7 @@ func startServer() error {
 		return err
 	}
 	installed = true
+	installedAt = time.Now()
 	for _, file := range []string{install.NATSConfig, install.ControllerConfig} {
 		if err := writeServerConfig(file); err != nil {
 			return err
@@ -394,14 +412,16 @@ func addAgentSettings() error {
 }
 
 // printAgentJournal prints the journal of NATS, the controller, the agent
-// and the root broker, so a failure in CI shows what the services did.
+// and the root broker since the install, so a failure in CI shows what the
+// services did for each job of the run, not only at its end
+// (osapi-io/osapi#2112).
 func printAgentJournal() {
 	if !installed {
 		return
 	}
 	out, _ := exec.Command("journalctl", "-u", "osapi-nats", "-u", "osapi-controller",
 		"-u", "osapi-agent", "-u", "osapi-privileged@*",
-		"--no-pager", "-n", "400").CombinedOutput()
+		"--no-pager", "--since", fmt.Sprintf("@%d", installedAt.Unix())).CombinedOutput()
 	fmt.Fprintf(os.Stderr, "\nthe journal of the services:\n%s\n", redact(string(out)))
 }
 

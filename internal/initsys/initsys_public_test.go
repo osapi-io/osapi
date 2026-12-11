@@ -180,10 +180,26 @@ func (s *InitsysPublicTestSuite) TestAgentSandbox() {
 			},
 		},
 		{
+			name: "the agent cannot set a clock or read the kernel log, also with systemd 239",
+			validateFunc: func(got []string) {
+				s.Contains(got, "SystemCallFilter=~@clock syslog")
+				s.Contains(got, "SystemCallErrorNumber=EPERM")
+				s.Contains(got, "InaccessiblePaths=-/proc/kmsg -/dev/kmsg")
+				s.NotContains(strings.Join(got, "\n"), "ProtectClock=")
+				s.NotContains(strings.Join(got, "\n"), "ProtectKernelLogs=")
+			},
+		},
+		{
 			name: "the agent runs in its domain and its profile, and starts without them",
 			validateFunc: func(got []string) {
 				s.Contains(got, "SELinuxContext=-system_u:system_r:osapi_agent_t:s0")
 				s.Contains(got, "AppArmorProfile=-osapi-agent")
+			},
+		},
+		{
+			name: "a program that the agent runs has its state directory as its home",
+			validateFunc: func(got []string) {
+				s.Contains(got, "Environment=HOME=/var/lib/osapi/agent")
 			},
 		},
 		{

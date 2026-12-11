@@ -33,7 +33,10 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 )
 
-// recorder is a Printer that writes what it is asked to print as text.
+// recorder is a Printer that writes what it is asked to print as text. It
+// is the second exception of CONTRIBUTING's Test doubles: a real
+// implementation of the behavior under test, a text Printer, so a test
+// checks the text that Render writes rather than the calls it makes.
 type recorder struct {
 	b strings.Builder
 }

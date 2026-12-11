@@ -21,8 +21,6 @@ The command prints:
 ```ansi
 $ osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5
 [1;38;2;0;213;255mAdmission:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mMachine ID:[0m      d530664edc1c431eb5ef1e9dfd6617a5
   [38;2;10;143;176mHostname:[0m        web-03
   [38;2;10;143;176mState:[0m           pending
@@ -31,6 +29,8 @@ $ osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5
   [38;2;10;143;176mFingerprint:[0m     SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a
   [38;2;10;143;176mEncryption key:[0m  BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs
   [38;2;10;143;176mRequested at:[0m    20m
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

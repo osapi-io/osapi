@@ -124,6 +124,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, "+
 			"which refuse the parameters that make the kernel run a program as root, such as "+
 			"kernel.core_pattern. To set a kernel parameter is root equivalent. "+
+			"The file keeps the value that the kernel had before osapi first set the parameter, "+
+			"on a # Before: line. A delete puts that value back. "+
 			"It fails when sysctl -w fails, because the value is not set. "+
 			"A second run with the same value changes nothing and reports changed: false. "+
 			"If the kernel has a different value, for example after a failed apply, "+
@@ -178,9 +180,11 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").
 		Describe("Stop the management of a kernel parameter").
-		Explain("Removes the file that osapi wrote for it and reloads with sysctl --system. "+
-			"Then a setting for the key in a different file takes effect. If there is no "+
-			"such setting, the parameter keeps its current value until the next reboot. "+
+		Explain("Sets the parameter back to the value on the # Before: line of the file that "+
+			"osapi wrote for it. Then it removes the file and reloads with sysctl --system. "+
+			"When a different file that sysctl --system reads sets the key, the delete puts "+
+			"back nothing, and the reload sets the value of that file. Without a # Before: "+
+			"line, the parameter keeps its current value until the next reboot. "+
 			"A delete of a parameter that osapi does not manage reports changed: false.").
 		Example("Remove a parameter", DeleteInput{Key: "vm.swappiness"},
 			MutationResult{Key: "vm.swappiness", Changed: true},

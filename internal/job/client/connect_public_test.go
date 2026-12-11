@@ -203,6 +203,10 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			wantFacts: true,
 			validate: func(c *client.Connection) {
 				trust(c.Jobs, nil)
+				// A finished job stays for the timeout of the client: the
+				// clock is a minute ahead, so each job is older than it.
+				client.SetNowFn(func() time.Time { return time.Now().Add(time.Minute) })
+				s.T().Cleanup(client.ResetNowFn)
 				ctx := context.Background()
 				done := map[string]bool{}
 				for i := range 200 {

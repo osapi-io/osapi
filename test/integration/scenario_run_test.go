@@ -31,12 +31,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -57,6 +57,8 @@ type run struct {
 	stamp string
 	vars  map[string]string
 	procs map[string]*fixtureProc
+	// bin is the binary of an onFixtureHost step.
+	bin string
 	// bg is each command of a background step, which the end stops.
 	bg []*exec.Cmd
 }
@@ -81,8 +83,8 @@ func (s *ScenarioSuite) runScenario(
 	case sc.rootLinux && (runtime.GOOS != "linux" || os.Geteuid() != 0):
 		t.Skip("needs root on Linux, as on the CI runner")
 	case sc.rootLinux && serviceAgent():
-		t.Skip("the suite's own agent is the service of this host: the suite installs " +
-			"it at its start and removes it at its end")
+		t.Skip("the suite's own agent is the service of this host: " +
+			"set OSAPI_INTEGRATION_AGENT_SERVICE=1, as the step Agent service of go-int.yml does")
 	}
 	if sc.rootLinux {
 		if _, err := exec.LookPath("systemctl"); err != nil {
@@ -95,6 +97,14 @@ func (s *ScenarioSuite) runScenario(
 	r := &run{
 		s: s, vars: map[string]string{}, procs: map[string]*fixtureProc{},
 		stamp: fmt.Sprintf("%08d", time.Now().UnixNano()%100000000),
+		bin:   binaryPath,
+	}
+	if sc.rootLinux {
+		// The units of an install run the binary as their own users, and the
+		// suite's temporary directory is root's alone.
+		s.Require().NoError(copyFile(binaryPath, serviceBinary, 0o755))
+		defer func() { _ = os.Remove(serviceBinary) }()
+		r.bin = serviceBinary
 	}
 	r.base = t.TempDir()
 	if sc.fixture {
@@ -174,6 +184,14 @@ func (r *run) builtin(
 		return target, true
 	case "stamp":
 		return r.stamp, true
+	case "subject":
+		// The suite holds the token that it runs with, so it does not
+		// verify the signature.
+		var claims jwt.RegisteredClaims
+		_, _, err := jwt.NewParser().ParseUnverified(token, &claims)
+		r.s.Require().NoError(err)
+
+		return claims.Subject, true
 	case "dir":
 		dir := filepath.Join(r.base, "agent-"+arg)
 		r.s.Require().NoError(os.MkdirAll(dir, 0o700))
@@ -345,7 +363,7 @@ func (r *run) judge(
 		}
 		vals := r.values(p, stdout, stderr)
 		if len(vals) == 0 {
-			return fmt.Sprintf("no value at %q to keep as %s", p, name)
+			return noValue(p, name, stdout+stderr)
 		}
 		r.vars[name] = vals[0]
 	}
@@ -439,20 +457,21 @@ func (r *run) command(
 
 		return r.f.cli(args...)
 	case onFixtureHost:
-		return runFixtureHost(in, args...)
+		return runFixtureHost(r.bin, in, args...)
 	case onSuite:
 	}
 
 	return runCLIStdin(in, args...)
 }
 
-// runFixtureHost runs the binary on the fixture's host with no config file
-// and no OSAPI_ environment, as osapi install runs.
+// runFixtureHost runs bin on the fixture's host with no config file and no
+// OSAPI_ environment, as osapi install runs.
 func runFixtureHost(
+	bin string,
 	stdin string,
 	args ...string,
 ) (string, string, int) {
-	cmd := exec.Command(binaryPath, args...)
+	cmd := exec.Command(bin, args...)
 	cmd.Env = fixtureBaseEnv()
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
@@ -467,29 +486,6 @@ func runFixtureHost(
 	default:
 		return stdout.String(), err.Error(), -1
 	}
-}
-
-// secrets matches the parts of an output that a failure's message must not
-// print: a join string, a token and a password.
-var secrets = regexp.MustCompile(`(?i)("join"\s*:\s*"|token=|pass=|"token"\s*:\s*"|creds=)[^"&\s]*`)
-
-// redact is s with each secret replaced.
-func redact(
-	s string,
-) string {
-	return secrets.ReplaceAllString(s, "${1}[redacted]")
-}
-
-// clip is the start of s, for a failure's message or a log line: an input
-// such as content over 1 MiB would print a line that the CI log cannot take.
-func clip(
-	s string,
-) string {
-	if len(s) > 600 {
-		return s[:600] + "..."
-	}
-
-	return s
 }
 
 // runAgentCLI runs the binary as a command on the agent's host: with the

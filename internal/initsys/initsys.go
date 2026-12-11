@@ -99,6 +99,7 @@ func (s Sandbox) Lines() []string {
 		"NoNewPrivileges=yes",
 		"CapabilityBoundingSet=",
 		"AmbientCapabilities=",
+		// systemd before 242 ignores this line. The 239 of RHEL 8 has it.
 		"RestrictSUIDSGID=yes",
 		"ProtectSystem=strict",
 		"ProtectHome=yes",
@@ -106,8 +107,14 @@ func (s Sandbox) Lines() []string {
 		"PrivateDevices=yes",
 		"ProtectKernelTunables=yes",
 		"ProtectKernelModules=yes",
-		"ProtectKernelLogs=yes",
-		"ProtectClock=yes",
+		// ProtectKernelLogs=yes and ProtectClock=yes in a form that systemd 239
+		// takes: they need 244 and 245. The empty bounding set holds no
+		// CAP_SYSLOG, CAP_SYS_TIME or CAP_WAKE_ALARM. A call that sets a clock
+		// or reads the kernel log fails with EPERM, and the files of the
+		// kernel log are hidden.
+		"SystemCallFilter=~@clock syslog",
+		"SystemCallErrorNumber=EPERM",
+		"InaccessiblePaths=-/proc/kmsg -/dev/kmsg",
 		"ProtectControlGroups=yes",
 		// The broker and the journal on Unix sockets, the routes and the
 		// addresses of the host on netlink, and NATS and HTTP on IP.
@@ -142,6 +149,9 @@ func AgentSandbox(
 	return append(Sandbox{
 		User: AgentUser, Groups: groups, StateDirectory: "osapi/agent", StateMode: "0711",
 	}.Lines(),
+		// A program that the agent runs, such as dnf5, writes its state under
+		// HOME. The home of osapi does not exist, and ProtectHome=yes hides it.
+		"Environment=HOME=/var/lib/osapi/agent",
 		"SELinuxContext=-system_u:system_r:osapi_agent_t:s0",
 		"AppArmorProfile=-osapi-agent",
 	)

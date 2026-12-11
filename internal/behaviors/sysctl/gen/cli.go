@@ -52,7 +52,7 @@ var sysctlCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Turn on IP forwarding\n  osapi client node sysctl create --target web-01 --key net.ipv4.ip_forward --value 1",
-	Long:    "Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.",
+	Long:    "Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		key, _ := cmd.Flags().GetString("key")
@@ -90,7 +90,7 @@ var sysctlDeleteCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Remove a parameter\n  osapi client node sysctl delete --target web-01 --key vm.swappiness\n\n  # A parameter osapi does not manage\n  osapi client node sysctl delete --target web-01 --key vm.swappiness\n\n  # A parameter osapi already stopped managing\n  osapi client node sysctl delete --target web-01 --key vm.swappiness",
-	Long:    "Removes the file that osapi wrote for it and reloads with sysctl --system. Then a setting for the key in a different file takes effect. If there is no such setting, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.",
+	Long:    "Sets the parameter back to the value on the # Before: line of the file that osapi wrote for it. Then it removes the file and reloads with sysctl --system. When a different file that sysctl --system reads sets the key, the delete puts back nothing, and the reload sets the value of that file. Without a # Before: line, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		key, _ := cmd.Flags().GetString("key")

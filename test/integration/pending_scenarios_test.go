@@ -48,6 +48,11 @@ func hasNetplan() step {
 // confirm on a lab VM: a good change is confirmed, and a change that cuts
 // the agent off from NATS is rolled back by the rescue on the host.
 func pendingScenarios() []scenario {
+	// cut is the interface that cuts the agent off. Its name has the run's
+	// stamp, so the run finds its own job when the runs on other targets of
+	// the same controller make the same change.
+	cut := "osapi{stamp}"
+
 	return []scenario{
 		{
 			name: "a good netplan change is pending, then confirmed", writeOp: "NETPLAN",
@@ -155,29 +160,31 @@ func pendingScenarios() []scenario {
 				}(),
 				shell("arm a safety net that removes the change in 5 minutes",
 					"systemd-run --on-active=300 --unit osapi-int-safety sh -c "+
-						"'rm -f /etc/netplan/osapi-osapi8.yaml; netplan apply; ip link del osapi8'"),
+						"'rm -f /etc/netplan/osapi-"+cut+".yaml; netplan apply; ip link del "+cut+"'"),
 				{
 					name: "give the dummy interface the address of NATS, which cuts the agent off",
 					cli: []string{
 						"client", "node", "interface", "create", "--target", "{target}", "--json",
-						"--name", "osapi8", "--type", "dummy", "--addresses", "{nats}/32",
+						"--name", cut, "--type", "dummy", "--addresses", "{nats}/32",
 						"--rescue-after", "30s",
 					},
 					anyExit: true,
 				},
 				// The controller stops waiting before the agent answers, so the
-				// step above prints no job_id. The job list has the job. It is
-				// found by the name of its interface: a different client, or
-				// the restore of a behavior test, can create an interface
-				// after it (osapi-io/osapi#1983).
+				// step above prints no job_id. The audit entry of the create
+				// has it, when the request ends. Its path has the interface,
+				// whose name has the run's stamp, so the entry is the run's
+				// own. The job list can give the job with no operation while
+				// the rescue rolls it back (osapi-io/osapi#2156).
 				{
-					name: "read the job of the change",
+					name:  "read the job of the change",
+					wait:  15 * time.Second,
+					pause: time.Second,
 					cli: []string{
-						"client", "job", "list", "--limit", "20", "--json",
+						"client", "audit", "list", "--json", "--writes", "--limit", "100",
+						"--operation", "/api/node/{target}/interface/" + cut,
 					},
-					capture: map[string]string{
-						"tried": "items[operation.data.name=osapi8].id",
-					},
+					capture: map[string]string{"tried": "items[method=POST].job_id"},
 				},
 				{
 					name:  "the agent answers again after the rescue",
@@ -185,7 +192,7 @@ func pendingScenarios() []scenario {
 					pause: 5 * time.Second,
 					cli: []string{
 						"client", "node", "command", "shell", "--target", "{target}", "--json",
-						"--command", "ip -br link show osapi8 2>&1 || true",
+						"--command", "ip -br link show " + cut + " 2>&1 || true",
 					},
 					checks: []check{
 						{path: "results[0].stdout", op: "contains", want: "does not exist"},
@@ -205,7 +212,7 @@ func pendingScenarios() []scenario {
 				func() step {
 					st := shell(
 						"the file is gone",
-						"test -e /etc/netplan/osapi-osapi8.yaml && echo present || echo absent",
+						"test -e /etc/netplan/osapi-"+cut+".yaml && echo present || echo absent",
 					)
 					st.checks = []check{{path: "results[0].stdout", op: "==", want: "absent"}}
 
@@ -215,7 +222,7 @@ func pendingScenarios() []scenario {
 					name: "the path has no file",
 					cli: []string{
 						"client", "node", "file", "get", "--target", "{target}", "--json",
-						"--path", "/etc/netplan/osapi-osapi8.yaml",
+						"--path", "/etc/netplan/osapi-" + cut + ".yaml",
 					},
 					checks: []check{{path: "results[0].state", op: "==", want: "missing"}},
 				},
@@ -237,7 +244,7 @@ func pendingScenarios() []scenario {
 					pause: 20 * time.Second,
 					cli: []string{
 						"client", "node", "command", "shell", "--target", "{target}", "--json",
-						"--command", "ip -br link show osapi8 2>&1 || true",
+						"--command", "ip -br link show " + cut + " 2>&1 || true",
 					},
 					checks: []check{
 						{path: "results[0].stdout", op: "contains", want: "does not exist"},

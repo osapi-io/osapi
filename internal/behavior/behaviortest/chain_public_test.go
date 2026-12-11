@@ -92,6 +92,20 @@ func leakyGet(
 	return behavior.Call(ctx, echo, echoGet, p, echoIn{Text: in.Key.Reveal()})
 }
 
+// lenientGet reads "fail" through echo and answers its failure as "none":
+// an error used as an answer.
+func lenientGet(
+	ctx context.Context,
+	p echoP,
+	_ echoIn,
+) (echoOut, error) {
+	if _, err := behavior.Call(ctx, echo, echoGet, p, echoIn{Text: "fail"}); err != nil {
+		return echoOut{Text: "none"}, nil
+	}
+
+	return echoOut{}, nil
+}
+
 func caller(
 	name string,
 	calls bool,
@@ -207,16 +221,18 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	tests := []struct {
 		name string
 		b    *behavior.Behavior
-		want behavior.Problem
+		// known are the known cases of the answer rule for the row.
+		known map[string]string
+		want  []behavior.Problem
 	}{
 		{
 			name: "when a requirement is never called, it is the used rule",
 			b:    caller("unused", false, behavior.Requires(echo)),
-			want: behavior.Problem{
+			want: []behavior.Problem{{
 				Behavior: "unused", Rule: behavior.RuleUsed,
 				Message: "unused requires echo, and no example calls it",
 				Fix:     behavior.ChainChecks.Fix(behavior.RuleUsed),
-			},
+			}},
 		},
 		{
 			name: "when a call gives a secret to a field that is not a secret, it is the secret rule",
@@ -226,29 +242,72 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 				behavior.Read("get", leakyGet).
 					Example("A key", keyIn{Key: "PRIVATE-KEY"}, echoOut{Text: "PRIVATE-KEY"}),
 			),
-			want: behavior.Problem{
-				Behavior: "leaky",
-				Method:   "get",
-				Rule:     behavior.RuleSecret,
-				Message:  `example "A key": leaky get gives its secret key to echo get field text, which is not a secret.Value`,
-				Fix:      behavior.ChainChecks.Fix(behavior.RuleSecret),
+			want: []behavior.Problem{
+				{
+					Behavior: "leaky",
+					Method:   "get",
+					Rule:     behavior.RuleSecret,
+					Message:  `example "A key": leaky get gives its secret key to echo get field text, which is not a secret.Value`,
+					Fix:      behavior.ChainChecks.Fix(behavior.RuleSecret),
+				},
 			},
+		},
+		{
+			name: "when a call fails in an example that succeeds, it is the answer rule",
+			b: behavior.Define("lenient", "Answers a failure of echo", behavior.Node,
+				behavior.Requires(echo),
+				behavior.Platform("debian", func(host.Host) (echoP, error) { return echoP{}, nil }),
+				behavior.Read("get", lenientGet).
+					Example("No text", echoIn{}, echoOut{Text: "none"}),
+			),
+			want: []behavior.Problem{{
+				Behavior: "lenient",
+				Method:   "get",
+				Rule:     behavior.RuleAnswer,
+				Message: `example "No text": lenient get calls echo get, which fails with ` +
+					`"refused", and the example succeeds`,
+				Fix: behavior.ChainChecks.Fix(behavior.RuleAnswer),
+			}},
+		},
+		{
+			name: "when a known case of the answer rule occurs, it is not a problem",
+			b: behavior.Define("lenient", "Answers a failure of echo", behavior.Node,
+				behavior.Requires(echo),
+				behavior.Platform("debian", func(host.Host) (echoP, error) { return echoP{}, nil }),
+				behavior.Read("get", lenientGet).
+					Example("No text", echoIn{}, echoOut{Text: "none"}),
+			),
+			known: map[string]string{"lenient get → echo get: refused": "osapi-io/osapi#1"},
+		},
+		{
+			name:  "when a known case of the answer rule no longer occurs, it is a problem",
+			b:     caller("user", true, behavior.Requires(echo)),
+			known: map[string]string{"user get → echo get: refused": "osapi-io/osapi#1"},
+			want: []behavior.Problem{{
+				Behavior: "user", Rule: behavior.RuleAnswer,
+				Message: "user get → echo get: refused is a known case of the answer rule " +
+					"(osapi-io/osapi#1), and no example makes it now",
+				Fix: "Remove it from knownAnswers in internal/behavior/behaviortest/chain.go.",
+			}},
 		},
 		{
 			name: "when a call goes to a behavior that is not required, it is the called rule",
 			b:    caller("rogue", true),
-			want: behavior.Problem{
+			want: []behavior.Problem{{
 				Behavior: "rogue", Method: "get", Rule: behavior.RuleCalled,
 				Message: `example "A text": rogue get calls echo get, which rogue does not require`,
 				Fix:     behavior.ChainChecks.Fix(behavior.RuleCalled),
-			},
+			}},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			behavior.Register(tc.b)
-			s.Equal([]behavior.Problem{tc.want}, behaviortest.ChainProblems(tc.b))
+			if tc.known != nil {
+				defer behaviortest.SetKnownAnswers(tc.known)()
+			}
+			s.Equal(tc.want, behaviortest.ChainProblems(tc.b))
 		})
 	}
 

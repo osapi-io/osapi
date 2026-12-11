@@ -23,8 +23,6 @@ The command prints:
 ```ansi
 $ osapi client pki cert get --name agent-metrics --hostname web-01
 [1;38;2;0;213;255mCert:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mHostname:[0m       web-01
   [38;2;10;143;176mName:[0m           agent-metrics
   [38;2;10;143;176mState:[0m          ok
@@ -38,6 +36,8 @@ $ osapi client pki cert get --name agent-metrics --hostname web-01
   [38;2;10;143;176mKey:[0m            ECDSA P-256
   [38;2;10;143;176mSignature:[0m      ECDSA-SHA256
   [38;2;10;143;176mFIPS approved:[0m  yes
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

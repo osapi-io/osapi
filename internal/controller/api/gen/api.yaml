@@ -2804,6 +2804,9 @@ paths:
         - doc: Get a reconciler
           input:
             name: hostname
+        - doc: Get a reconciler, with --name revocation
+          input:
+            name: revocation
       x-osapi-method: get
   /api/reconciler/{name}/pause:
     post:
@@ -7007,7 +7010,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     post:
-      description: 'Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false.'
+      description: 'Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. systemctl reset-failed chronyd runs before the restart, so that a few changes in a row do not reach the start limit of chronyd. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false.'
       operationId: PostNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9271,7 +9274,7 @@ paths:
             prefix: net.bridge
       x-osapi-method: list
     post:
-      description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'
+      description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'
       operationId: PostNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -9340,7 +9343,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/sysctl/{key}:
     delete:
-      description: 'Removes the file that osapi wrote for it and reloads with sysctl --system. Then a setting for the key in a different file takes effect. If there is no such setting, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.'
+      description: 'Sets the parameter back to the value on the # Before: line of the file that osapi wrote for it. Then it removes the file and reloads with sysctl --system. When a different file that sysctl --system reads sets the key, the delete puts back nothing, and the reload sets the value of that file. Without a # Before: line, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.'
       operationId: DeleteNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -12881,8 +12884,39 @@ components:
         - fips
         - expiry
       type: object
+    ReconcilerController:
+      properties:
+        host:
+          description: The host of the controller.
+          example: controller-01
+          type: string
+        keys:
+          description: The keys that its sources saw.
+          example: 3
+          type: integer
+        last_error:
+          description: The error of its last reconcile that failed.
+          type: string
+        last_run:
+          description: When it last reconciled a key.
+          format: date-time
+          type: string
+        queue:
+          description: The keys that wait in its queue.
+          example: 0
+          type: integer
+      required:
+        - host
+        - queue
+        - keys
+      type: object
     ReconcilerDetail:
       properties:
+        controllers:
+          description: In mode each, the status of each controller that runs it, by host.
+          items:
+            $ref: '#/components/schemas/ReconcilerController'
+          type: array
         keys:
           description: The keys that its sources saw.
           example: 3
@@ -12892,7 +12926,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -12918,7 +12952,7 @@ components:
           example: 0
           type: integer
         results:
-          description: The result of the last reconcile of each key, by key.
+          description: The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller.
           items:
             $ref: '#/components/schemas/ReconcilerKeyResult'
           type: array
@@ -12933,6 +12967,10 @@ components:
       type: object
     ReconcilerKeyResult:
       properties:
+        controller:
+          description: The host of the controller that ran it.
+          example: controller-01
+          type: string
         error:
           description: The error of the reconcile.
           type: string
@@ -12994,7 +13032,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -14449,10 +14487,10 @@ components:
         vars:
           additionalProperties:
             type: string
-          description: Variables of a template, as .Vars, each as key=value
+          description: The vars of a template, as key=value; a value has no line breaks
           type: object
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,dive,no_linebreak
       required:
         - path
       type: object

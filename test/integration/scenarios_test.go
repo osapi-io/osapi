@@ -671,7 +671,7 @@ func sealScenarios() []scenario {
 					},
 					checks: []check{
 						{path: "items[method=POST].path", op: "has", want: "/api/secret/default"},
-						{path: "items[method=POST].user", op: "nonempty"},
+						{path: "items[method=POST].user", op: "==", want: "{subject}"},
 						{path: "", op: "absent", want: auditValue},
 					},
 					wait:  15 * time.Second,

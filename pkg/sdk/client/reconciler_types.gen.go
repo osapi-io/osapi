@@ -4,15 +4,37 @@ package client
 
 import "time"
 
+// ReconcilerController is the ReconcilerController of the spec.
+type ReconcilerController struct {
+	// The host of the controller.
+	Host string `json:"host"`
+
+	// The keys that its sources saw.
+	Keys int `json:"keys"`
+
+	// The error of its last reconcile that failed.
+	LastError string `json:"last_error,omitempty"`
+
+	// When it last reconciled a key.
+	LastRun time.Time `json:"last_run,omitzero"`
+
+	// The keys that wait in its queue.
+	Queue int `json:"queue"`
+}
+
 // ReconcilerDetail is the ReconcilerDetail of the spec.
 type ReconcilerDetail struct {
+	// In mode each, the status of each controller that runs it, by host.
+	Controllers []ReconcilerController `json:"controllers,omitempty"`
+
 	// The keys that its sources saw.
 	Keys int `json:"keys"`
 
 	// The thing that it owns.
 	Kind string `json:"kind"`
 
-	// The error of its last reconcile that failed.
+	// The error of its last reconcile that failed. In mode each, it starts with
+	// the host of the controller.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.
@@ -33,12 +55,16 @@ type ReconcilerDetail struct {
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
 
-	// The result of the last reconcile of each key, by key.
+	// The result of the last reconcile of each key, by key. In mode each, the
+	// result of each key in each controller.
 	Results []ReconcilerKeyResult `json:"results"`
 }
 
 // ReconcilerKeyResult is the ReconcilerKeyResult of the spec.
 type ReconcilerKeyResult struct {
+	// The host of the controller that ran it.
+	Controller string `json:"controller,omitempty"`
+
 	// The error of the reconcile.
 	Error string `json:"error,omitempty"`
 
@@ -73,7 +99,8 @@ type ReconcilerStatus struct {
 	// The thing that it owns.
 	Kind string `json:"kind"`
 
-	// The error of its last reconcile that failed.
+	// The error of its last reconcile that failed. In mode each, it starts with
+	// the host of the controller.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.

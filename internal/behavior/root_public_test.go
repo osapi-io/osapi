@@ -432,6 +432,12 @@ func (s *RootPublicTestSuite) TestProblems() {
 				"the argument can be an option"},
 		},
 		{
+			name: "when a class holds $, which systemd expands",
+			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z$]", 1))),
+			want: []string{"ip: argument 1: the class [a-z$] holds '$', which an argument " +
+				"must not hold"},
+		},
+		{
 			name: "when a class has no length",
 			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z]", 0))),
 			want: []string{"ip: argument 1: the class [a-z] needs a length of at least 1, or " +
@@ -525,6 +531,7 @@ func (s *RootPublicTestSuite) TestExpandClass() {
 		{set: "[aa]", want: "a"},
 		{set: "[+--]", want: "+,-"},
 		{set: "[ -~]", wantErr: "holds ' '"},
+		{set: "[#-%]", wantErr: "holds '$'"},
 		{set: "[!a]", wantErr: "is negated"},
 		{set: "[^a]", wantErr: "is negated"},
 		{set: `[a\]`, wantErr: "holds ], [ or \\"},

@@ -2,10 +2,12 @@
 
 Stop the management of a kernel parameter.
 
-Removes the file that osapi wrote for it and reloads with sysctl --system. Then
-a setting for the key in a different file takes effect. If there is no such
-setting, the parameter keeps its current value until the next reboot. A delete
-of a parameter that osapi does not manage reports changed: false.
+Sets the parameter back to the value on the # Before: line of the file that
+osapi wrote for it. Then it removes the file and reloads with sysctl --system.
+When a different file that sysctl --system reads sets the key, the delete puts
+back nothing, and the reload sets the value of that file. Without a # Before:
+line, the parameter keeps its current value until the next reboot. A delete of a
+parameter that osapi does not manage reports changed: false.
 
 ```bash
 osapi client node sysctl delete [flags]

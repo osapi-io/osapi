@@ -50,12 +50,45 @@ var (
 		Keys:    2,
 		LastRun: &sampleTime,
 		Results: []KeyResult{
-			{Key: "agents.web-01", Outcome: "done", Time: sampleTime},
+			{Key: "agents.web-01", Controller: "controller-01", Outcome: "done", Time: sampleTime},
 			{
-				Key:     "agents.web-02",
-				Outcome: "ended",
-				Error:   "the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held",
-				Time:    sampleTime,
+				Key:        "agents.web-02",
+				Controller: "controller-01",
+				Outcome:    "ended",
+				Error:      "the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held",
+				Time:       sampleTime,
+			},
+		},
+	}
+
+	// sampleEach is a reconciler in mode each, in two controllers, where
+	// one cannot send.
+	sampleEach = Detail{
+		Name:      "revocation",
+		Kind:      "NATSRevocation",
+		Mode:      "each",
+		Leader:    "each",
+		Keys:      1,
+		LastRun:   &sampleTime,
+		LastError: "controller-02: read the account: file does not exist",
+		Controllers: []Controller{
+			{Host: "controller-01", Keys: 1, LastRun: &sampleTime},
+			{
+				Host:      "controller-02",
+				Keys:      1,
+				LastRun:   &sampleTime,
+				LastError: "read the account: file does not exist",
+			},
+		},
+		Results: []KeyResult{
+			{Key: "tick", Controller: "controller-01", Outcome: "done", Time: sampleTime},
+			{
+				Key:        "tick",
+				Controller: "controller-02",
+				Outcome:    "error",
+				Error:      "read the account: file does not exist",
+				Retries:    3,
+				Time:       sampleTime,
 			},
 		},
 	}

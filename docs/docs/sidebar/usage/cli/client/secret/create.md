@@ -25,13 +25,13 @@ Read the value from standard input:
 ```ansi
 $ osapi client secret create --vault default --key registry-token --value -
 [1;38;2;0;213;255mSecret:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mVault:[0m    default
   [38;2;10;143;176mKey:[0m      registry-token
   [38;2;10;143;176mVersion:[0m  1
   [38;2;10;143;176mChanged:[0m  2026-01-15 10:00:00
   [38;2;10;143;176mBy:[0m       ops@example.com
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

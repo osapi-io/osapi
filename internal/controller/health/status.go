@@ -158,6 +158,38 @@ func check(
 	return api.Check{Name: name, Status: "ok"}
 }
 
+// lost is each component that the last read of the registry had and
+// entries do not, by type.hostname, and keeps entries as the last read. A
+// list of keys can miss a key that exists, with no error
+// (osapi-io/osapi#2147): a read that lost a component is not cached, and
+// the next read without it, as after the component left, is. A read with a
+// skip keeps the components of the last read, as its skip can be one.
+func (h *Health) lost(
+	entries []ComponentEntry,
+	skip bool,
+) []string {
+	now := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		now[e.Type+"."+e.Hostname] = true
+	}
+	h.metricsCacheMu.Lock()
+	defer h.metricsCacheMu.Unlock()
+	var out []string
+	for key := range h.lastRegistry {
+		switch {
+		case now[key]:
+		case skip:
+			now[key] = true
+		default:
+			out = append(out, key)
+		}
+	}
+	h.lastRegistry = now
+	slices.Sort(out)
+
+	return out
+}
+
 // populateMetrics enriches the response with system metrics. All calls
 // run concurrently with per-metric timeouts. If one fails, log and skip.
 // complete is false when the registry read failed, or left out an entry,
@@ -274,9 +306,16 @@ func (h *Health) populateMetrics(
 			h.logger.Warn("failed to get component registry for status", slog.Any("error", err))
 			return
 		}
+		lost := h.lost(entries, skipped != nil)
+		for _, key := range lost {
+			h.logger.Info(
+				"a registry read lost a component that the last read had; it is not cached",
+				slog.String("key", key),
+			)
+		}
 		mu.Lock()
 		componentEntries = entries
-		registryRead = skipped == nil
+		registryRead = skipped == nil && len(lost) == 0
 		mu.Unlock()
 	})
 

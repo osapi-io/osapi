@@ -63,8 +63,8 @@ type linux struct {
 	fs     avfs.VFS
 	// file is the file that osapi writes the servers to.
 	file string
-	// apply is the command that makes chrony use the file.
-	apply []string
+	// apply is the commands, in order, that make chrony use the file.
+	apply [][]string
 	// check is true when a write must first make chrony read confDir.
 	check bool
 	// h is the host, whose root broker adds the confdir line.
@@ -158,15 +158,17 @@ func (d *linux) write(
 	return changed, nil
 }
 
-// reload runs the command that makes chrony use the file. A failure is a
+// reload runs the commands that make chrony use the file. A failure is a
 // warning: the file is written, and chrony reads it at its next start.
 func (d *linux) reload(
 	ctx context.Context,
 ) {
-	if _, err := d.exec.RunPrivilegedCmd(ctx, d.apply[0], d.apply[1:]); err != nil {
-		d.logger.Warn("chrony reload failed",
-			slog.String("command", strings.Join(d.apply, " ")),
-			slog.String("error", err.Error()))
+	for _, cmd := range d.apply {
+		if _, err := d.exec.RunPrivilegedCmd(ctx, cmd[0], cmd[1:]); err != nil {
+			d.logger.Warn("chrony reload failed",
+				slog.String("command", strings.Join(cmd, " ")),
+				slog.String("error", err.Error()))
+		}
 	}
 }
 

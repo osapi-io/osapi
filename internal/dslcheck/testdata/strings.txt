@@ -363,6 +363,7 @@ reconciler.Definition.Name string	identity	a name that the registry, the route o
 reconciler.Fix(method string)	identity	a name that the registry, the route or the command path holds
 reconciler.Fix(target string)	checked	a target that dispatch.Run checks as the API does
 reconciler.Fixed.JobID string	boundary	a record that a check or a chain prints
+reconciler.KeyResult.Controller string	boundary	a record that a check or a chain prints
 reconciler.KeyResult.Error string	boundary	a record that a check or a chain prints
 reconciler.KeyResult.Key string	identity	a name that the registry, the route or the command path holds
 reconciler.Kind(kind string)	identity	a name that the registry, the route or the command path holds
@@ -380,6 +381,7 @@ reconciler.Scaffold(does string)	free text	prose for a page or a message
 reconciler.Scaffold(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Scaffold(root string)	path pattern	a path or a path.Match pattern
 reconciler.Source.Pattern string	path pattern	a path or a path.Match pattern
+reconciler.Status.Controller string	boundary	a record that a check or a chain prints
 reconciler.Status.Kind string	boundary	a record that a check or a chain prints
 reconciler.Status.LastErr string	boundary	a record that a check or a chain prints
 reconciler.Status.Leader string	boundary	a record that a check or a chain prints

@@ -111,15 +111,22 @@ type Status struct {
 	LastRun time.Time `json:"last_run,omitzero"`
 	LastErr string    `json:"last_error,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
+	// Controller is the host of the controller that wrote the status.
+	Controller string `json:"controller,omitempty"`
+	// Controllers is the status of each controller that runs a reconciler
+	// in ModeEach, by host. The manager fills it when it reads.
+	Controllers []Status `json:"controllers,omitempty"`
 }
 
 // KeyResult is the result of the last reconcile of one key.
 type KeyResult struct {
-	Key     string    `json:"key"`
-	Outcome Outcome   `json:"outcome"`
-	Error   string    `json:"error,omitempty"`
-	Retries int       `json:"retries"`
-	Time    time.Time `json:"time"`
+	Key string `json:"key"`
+	// Controller is the host of the controller that ran the reconcile.
+	Controller string    `json:"controller,omitempty"`
+	Outcome    Outcome   `json:"outcome"`
+	Error      string    `json:"error,omitempty"`
+	Retries    int       `json:"retries"`
+	Time       time.Time `json:"time"`
 }
 
 // KV is the access to NATS that the manager uses. A *natsclient.Client is

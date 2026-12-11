@@ -26,6 +26,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // valueType is the type of a secret.
@@ -71,10 +73,10 @@ func fields(
 	}
 	seen[t] = true
 	for f := range t.Fields() {
-		name := jsonName(f)
+		name := jsontag.Name(f)
 		// JSON reads the fields of an embedded struct, also of one whose
 		// type is not exported.
-		if (!f.IsExported() && !f.Anonymous) || name == "-" {
+		if (!f.IsExported() && !f.Anonymous) || name == "" {
 			continue
 		}
 		if Is(f.Type) {
@@ -84,18 +86,6 @@ func fields(
 		}
 		fields(f.Type, seen, names)
 	}
-}
-
-// jsonName is the name of f in JSON: its json tag's, or the field's.
-func jsonName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // ErrInAny is the error of Map and Resolve when x holds a Value that is not

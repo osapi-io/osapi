@@ -36,6 +36,12 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
@@ -90,9 +96,12 @@ type calls struct {
 	// running and most are the reconciles that run now, and the most
 	// that ran at one time.
 	running, most int
+	// spans are the span that the ctx of each reconcile had, by key.
+	spans map[string]trace.SpanContext
 }
 
 func (c *calls) add(
+	ctx context.Context,
 	key string,
 ) {
 	c.mu.Lock()
@@ -100,10 +109,22 @@ func (c *calls) add(
 	c.keys = append(c.keys, key)
 	if c.times == nil {
 		c.times = map[string][]time.Time{}
+		c.spans = map[string]trace.SpanContext{}
 	}
 	c.times[key] = append(c.times[key], time.Now())
+	c.spans[key] = trace.SpanContextFromContext(ctx)
 	c.running++
 	c.most = max(c.most, c.running)
+}
+
+// span is the span that the ctx of the last reconcile of key had.
+func (c *calls) span(
+	key string,
+) trace.SpanContext {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.spans[key]
 }
 
 // done ends a reconcile that add started.
@@ -159,11 +180,11 @@ type runDeps struct {
 
 // run records the key, and answers the error of the key, or done.
 func run(
-	_ context.Context,
+	ctx context.Context,
 	d runDeps,
 	r reconciler.Request,
 ) (reconciler.Result, error) {
-	d.calls.add(r.Key)
+	d.calls.add(ctx, r.Key)
 	defer d.calls.done()
 	if strings.HasPrefix(r.Key, "agents.slow") {
 		time.Sleep(100 * time.Millisecond)
@@ -240,6 +261,25 @@ func statusOf(
 	got, _ := m.Get(context.Background(), name)
 
 	return got.Status
+}
+
+// reconcileSpan is the ended span of a reconcile of key, or nil.
+func reconcileSpan(
+	recorder *tracetest.SpanRecorder,
+	key string,
+) sdktrace.ReadOnlySpan {
+	for _, sp := range recorder.Ended() {
+		if sp.Name() != "reconciler.reconcile" {
+			continue
+		}
+		for _, a := range sp.Attributes() {
+			if a.Key == "osapi.reconciler.key" && a.Value.AsString() == key {
+				return sp
+			}
+		}
+	}
+
+	return nil
 }
 
 type ManagerPublicTestSuite struct {
@@ -415,6 +455,40 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when a key reconciles, the reconcile is a root span that names it, and a failure fails it",
+			validateFunc: func(nc *natsclient.Client) {
+				recorder := tracetest.NewSpanRecorder()
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+				defer otel.SetTracerProvider(previous)
+				for _, k := range []string{"agents.web-01", "agents.err"} {
+					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
+					s.Require().NoError(err)
+				}
+				c := &calls{}
+				startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+
+				s.Eventually(func() bool {
+					return reconcileSpan(recorder, "agents.web-01") != nil &&
+						reconcileSpan(recorder, "agents.err") != nil
+				}, wait, 10*time.Millisecond)
+				done := reconcileSpan(recorder, "agents.web-01")
+				s.False(done.Parent().IsValid())
+				// The handler runs in the span, so its reads and writes are
+				// in the trace.
+				s.Equal(done.SpanContext().SpanID(), c.span("agents.web-01").SpanID())
+				s.Equal(codes.Unset, done.Status().Code)
+				s.Contains(done.Attributes(), attribute.String("osapi.reconciler.name", "web"))
+				failed := reconcileSpan(recorder, "agents.err")
+				s.Equal(codes.Error, failed.Status().Code)
+				s.Equal("boom", failed.Status().Description)
+			},
+		},
+		{
 			name: "when the resync passes, each key that the reconciler saw runs again",
 			validateFunc: func(nc *natsclient.Client) {
 				c := &calls{}
@@ -531,6 +605,76 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					10*time.Millisecond,
 				)
 				s.Equal("each", statusOf(m, "web").Leader)
+			},
+		},
+		{
+			name: "when the mode is each, each controller keeps its own status and results, and get shows each one",
+			validateFunc: func(nc *natsclient.Client) {
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				// The second controller cannot send: its reconcile fails.
+				failing := reconciler.Define("web", "Does a thing.", run, reconciler.Each(),
+					reconciler.Watch(reconciler.BucketRegistry, "agents.>"))
+				s.Require().NoError(reconciler.Provide(failing, func() runDeps {
+					return runDeps{calls: &calls{}, answer: map[string]error{
+						"agents.web-01": errors.New("no account"),
+					}}
+				}))
+				startManager(&s.Suite, nc, reconcileBucket, "controller-02.example.com", failing)
+
+				var got reconciler.Details
+				s.Eventually(func() bool {
+					got, err = m.Get(context.Background(), "web")
+
+					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+				}, wait, 10*time.Millisecond)
+				s.Equal("controller-01", got.Status.Controllers[0].Controller)
+				s.Equal("controller-02.example.com", got.Status.Controllers[1].Controller)
+				s.Equal("controller-02.example.com: no account", got.Status.LastErr)
+				s.Equal("controller-01", got.Results[0].Controller)
+				s.Equal(reconciler.OutcomeDone, got.Results[0].Outcome)
+				s.Equal("controller-02.example.com", got.Results[1].Controller)
+				s.Equal(reconciler.OutcomeError, got.Results[1].Outcome)
+				keys, err := nc.KVKeys(context.Background(), reconcileBucket, "result.web.>")
+				s.Require().NoError(err)
+				s.ElementsMatch([]string{
+					"result.web.controller-01.agents.web-01",
+					"result.web.controller-02_example_com.agents.web-01",
+				}, keys)
+			},
+		},
+		{
+			name: "when the clock of a controller is ahead, its get still shows each controller of mode each",
+			validateFunc: func(nc *natsclient.Client) {
+				defer reconciler.ResetNow()
+				_, err := nc.KVPut(context.Background(), registryBucket, "agents.err", []byte("{}"))
+				s.Require().NoError(err)
+				startManager(&s.Suite, nc, reconcileBucket, "ctl-a",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				reconciler.SetNow(func() time.Time { return time.Now().Add(20 * time.Second) })
+				ahead, _ := startManager(&s.Suite, nc, reconcileBucket, "ctl-b",
+					define(&s.Suite, "web", &calls{}, reconciler.Each(),
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+				reconciler.ResetNow()
+
+				var got reconciler.Details
+				s.Eventually(func() bool {
+					got, err = ahead.Get(context.Background(), "web")
+
+					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+				}, wait, 10*time.Millisecond)
+				s.Equal("ctl-a: boom", got.Status.LastErr)
+				s.Equal("ctl-a", got.Results[0].Controller)
+				s.Equal(reconciler.OutcomeError, got.Results[0].Outcome)
 			},
 		},
 		{

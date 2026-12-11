@@ -56,6 +56,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 )
 
@@ -251,7 +252,7 @@ func declaredTypes(
 				case *ast.TypeSpec:
 					out[spec.Name.Name] = &goType{}
 					if st, ok := spec.Type.(*ast.StructType); ok {
-						out[spec.Name.Name] = &goType{Struct: true, Names: jsonNames(st)}
+						out[spec.Name.Name] = &goType{Struct: true, Names: fieldNames(st)}
 					}
 				case *ast.ValueSpec:
 					if gd.Tok == token.CONST {
@@ -282,26 +283,21 @@ func declaredTypes(
 	return out, nil
 }
 
-// jsonNames is the JSON name of each field of st that JSON has: the name
-// that its json tag gives, or the field's own name.
-func jsonNames(
+// fieldNames is the JSON name of each field of st that JSON has, as jsontag
+// reads the json tag of a field.
+func fieldNames(
 	st *ast.StructType,
 ) []string {
 	var out []string
 	for _, f := range st.Fields.List {
-		tag := ""
+		var tag reflect.StructTag
 		if f.Tag != nil {
 			text, _ := strconv.Unquote(f.Tag.Value)
-			tag, _, _ = strings.Cut(reflect.StructTag(text).Get("json"), ",")
-		}
-		if tag == "-" {
-			continue
+			tag = reflect.StructTag(text)
 		}
 		for _, n := range f.Names {
-			if tag != "" {
-				out = append(out, tag)
-			} else {
-				out = append(out, n.Name)
+			if name := jsontag.Name(reflect.StructField{Name: n.Name, Tag: tag}); name != "" {
+				out = append(out, name)
 			}
 		}
 	}

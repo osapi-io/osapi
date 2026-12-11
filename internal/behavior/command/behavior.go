@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -70,9 +71,9 @@ func Flags(
 	flags := make([]Flag, 0, in.NumField())
 	for i := range in.NumField() {
 		f := in.Field(i)
-		name := behavior.JSONName(f)
+		name := jsontag.Name(f)
 		// A field that the controller step sets is not the caller's to send.
-		if !f.IsExported() || f.Tag.Get("json") == "" || name == "-" || behavior.SetByBefore(f) {
+		if !f.IsExported() || f.Tag.Get("json") == "" || name == "" || behavior.SetByBefore(f) {
 			continue
 		}
 

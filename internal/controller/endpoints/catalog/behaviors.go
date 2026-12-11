@@ -27,6 +27,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -213,8 +214,8 @@ func fields(
 	}
 	for i := range t.NumField() {
 		f := t.Field(i)
-		name := behavior.JSONName(f)
-		if !f.IsExported() || name == "-" || behavior.SetByBefore(f) {
+		name := jsontag.Name(f)
+		if !f.IsExported() || name == "" || behavior.SetByBefore(f) {
 			continue
 		}
 		in := types.FieldInBody
@@ -278,7 +279,7 @@ func columns(
 	docs := map[string]string{}
 	if e.Kind() == reflect.Struct {
 		for f := range e.Fields() {
-			docs[behavior.JSONName(f)] = f.Tag.Get("doc")
+			docs[jsontag.Name(f)] = f.Tag.Get("doc")
 		}
 	}
 

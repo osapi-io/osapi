@@ -65,11 +65,12 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				"ReadWritePaths=-/etc/a /etc/b", "Environment=HOME=/tmp",
 				"CapabilityBoundingSet=", "AmbientCapabilities=CAP_NET_ADMIN cap_chown",
 				"RestrictAddressFamilies=AF_UNIX AF_INET",
+				"SystemCallFilter=~@clock syslog", "SystemCallErrorNumber=EPERM",
 				"TemporaryFileSystem=/etc:ro /x",
 				"BindReadOnlyPaths=-/a /b:/c /d:/e:norbind /f:/g:rbind",
 				"RuntimeMaxSec=300000ms",
-				"StandardInput=file:/run/in", "StandardOutput=truncate:/run/out",
-				"StandardError=truncate:/run/err",
+				"StandardInput=file:/run/in", "StandardOutput=file:/run/out",
+				"StandardError=file:/run/err",
 			),
 			validateFunc: func(unit string, props []privileged.Property, err error) {
 				s.Require().NoError(err)
@@ -94,6 +95,11 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 						Value: privileged.Families(true, "AF_UNIX", "AF_INET"),
 					},
 					privileged.Property{
+						Name:  "SystemCallFilter",
+						Value: privileged.Families(false, "@clock", "syslog"),
+					},
+					privileged.Property{Name: "SystemCallErrorNumber", Value: int32(1)},
+					privileged.Property{
 						Name:  "TemporaryFileSystem",
 						Value: privileged.Tmpfs("/etc", "ro", "/x", ""),
 					},
@@ -105,8 +111,8 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 					)},
 					privileged.Property{Name: "RuntimeMaxUSec", Value: uint64(300000000)},
 					privileged.Property{Name: "StandardInputFile", Value: "/run/in"},
-					privileged.Property{Name: "StandardOutputFileToTruncate", Value: "/run/out"},
-					privileged.Property{Name: "StandardErrorFileToTruncate", Value: "/run/err"},
+					privileged.Property{Name: "StandardOutputFile", Value: "/run/out"},
+					privileged.Property{Name: "StandardErrorFile", Value: "/run/err"},
 				), props)
 			},
 		},
@@ -199,6 +205,13 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 			},
 		},
 		{
+			name: "when an error number is not EPERM, it is refused",
+			argv: argv("SystemCallErrorNumber=EACCES"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, `the setting SystemCallErrorNumber: "EACCES" is not EPERM`)
+			},
+		},
+		{
 			name: "when a capability is not a capability, it is refused",
 			argv: argv("CapabilityBoundingSet=CAP_NOPE"),
 			validateFunc: func(_ string, _ []privileged.Property, err error) {
@@ -238,7 +251,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 			validateFunc: func(_ string, _ []privileged.Property, err error) {
 				s.ErrorContains(
 					err,
-					"the setting StandardOutput: the broker sets only truncate:<path>",
+					"the setting StandardOutput: the broker sets only file:<path>",
 				)
 			},
 		},
