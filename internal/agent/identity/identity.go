@@ -85,8 +85,10 @@ func GetIdentity(
 		return nil, fmt.Errorf("resolve machine-id: %w", err)
 	}
 
-	// GetAgentHostname never returns an error. It falls back to "unknown"
-	// on any failure. The error return exists for interface consistency.
+	// When the host gives no name, GetAgentHostname returns "unknown" and an
+	// error. The agent starts with that name, because the machine ID is its
+	// identity. The log of the start shows the name, and the heartbeat reads
+	// the name again and logs each read that fails.
 	hostname, _ := job.GetAgentHostname(configHostname)
 
 	return &Identity{
