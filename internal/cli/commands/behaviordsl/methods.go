@@ -237,6 +237,7 @@ func MethodGet(
 	for _, ex := range m.Examples {
 		out.Examples = append(out.Examples, ExampleRow{
 			Example: ex.Doc, Input: pairs(ex.Input), Output: pairs(ex.Output),
+			NotLive: ex.NotLive,
 		})
 	}
 

@@ -63,11 +63,11 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call                                | Flags                                      | Fails with   |
-| ----------------------------------- | ------------------------------------------ | ------------ |
-| A group that the host does not have | `--name nobody`                            | not found    |
-| A name that is an option            | `--name -r`                                | account_name |
-| A name longer than 32 characters    | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
+| Call                                | Flags                                      | Fails with   | Not live                                            |
+| ----------------------------------- | ------------------------------------------ | ------------ | --------------------------------------------------- |
+| A group that the host does not have | `--name nobody`                            | not found    | a real host can have a group nobody, as Fedora does |
+| A name that is an option            | `--name -r`                                | account_name |                                                     |
+| A name longer than 32 characters    | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |                                                     |
 
 ## Permission
 

@@ -230,11 +230,14 @@ type Result struct {
 	Description string `json:"description"`
 }
 
-// ExampleRow is one example of a method: its input and output, as fields.
+// ExampleRow is one example of a method: its input and output, as fields,
+// and why it does not run on the live host of the integration test, when
+// it does not.
 type ExampleRow struct {
 	Example string `json:"example"`
 	Input   string `json:"input"`
 	Output  string `json:"output"`
+	NotLive string `json:"not_live,omitempty" label:"Not live"`
 }
 
 // CreateInput is the behavior to create, and where.

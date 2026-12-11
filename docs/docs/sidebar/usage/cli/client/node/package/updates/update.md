@@ -154,9 +154,9 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call                                     | Flags | Fails with     |
-| ---------------------------------------- | ----- | -------------- |
-| Another process holds the lock of zypper |       | zypper is busy |
+| Call                                     | Flags | Fails with     | Not live                                      |
+| ---------------------------------------- | ----- | -------------- | --------------------------------------------- |
+| Another process holds the lock of zypper |       | zypper is busy | no other process holds the lock on the runner |
 
 ## Permission
 

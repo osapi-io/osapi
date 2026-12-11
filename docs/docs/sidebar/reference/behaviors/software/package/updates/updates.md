@@ -123,8 +123,8 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (3)
 
-| EXAMPLE                                               | INPUT  | OUTPUT        |
-| ----------------------------------------------------- | ------ | ------------- |
-| The repositories are unchanged since the last refresh | (none) | changed=false |
-| The repositories are unchanged on SUSE                | (none) | changed=false |
-| The repositories are unchanged on the RHEL family     | (none) | changed=false |
+| EXAMPLE                                               | INPUT  | OUTPUT        | NOT LIVE                                                                                                   |
+| ----------------------------------------------------- | ------ | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| The repositories are unchanged since the last refresh | (none) | changed=false | a mirror can publish new metadata between two refreshes, and the second refresh then reports changed: true |
+| The repositories are unchanged on SUSE                | (none) | changed=false | a mirror can publish new metadata between two refreshes, and the second refresh then reports changed: true |
+| The repositories are unchanged on the RHEL family     | (none) | changed=false | a mirror can publish new metadata between two refreshes, and the second refresh then reports changed: true |
