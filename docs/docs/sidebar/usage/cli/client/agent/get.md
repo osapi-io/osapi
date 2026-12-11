@@ -62,10 +62,10 @@ $ osapi client agent get --hostname web-01
   [1mmetrics[0m  yes  TLS 1.2      TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256  crypto/tls default  no
 
 [1;38;2;0;213;255mAlgorithms (3):[0m
-  [38;2;10;143;176mNAME                                  [0m[38;2;10;143;176mALGORITHM                             [0m[38;2;10;143;176mAPPROVED  [0m[38;2;10;143;176mONLY MODE  [0m[38;2;10;143;176mREASON[0m
+  [38;2;10;143;176mNAME                                  [0m[38;2;10;143;176mALGORITHM                             [0m[38;2;10;143;176mAPPROVED  [0m[38;2;10;143;176mONLY MODE[0m
   [1mjob, join and admission signatures[0m    Ed25519                               yes       yes
   [1msecrets sealed to agents[0m              ECDH P-256, HKDF-SHA256, AES-256-GCM  yes       yes
-  [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       yes       no         nkeys v0.4.17 makes a key with ed25519.GenerateKey from a seed, which FIPS 140…
+  [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       yes       yes
 
 [1;38;2;255;0;255mMemory:[0m
 
@@ -130,8 +130,7 @@ With `--json`, the API's response:
         "name": "NATS operator, account and user JWTs",
         "algorithm": "Ed25519 (nkeys)",
         "approved": true,
-        "only_mode": false,
-        "reason": "nkeys v0.4.17 makes a key with ed25519.GenerateKey from a seed, which FIPS 140-3 only mode refuses (osapi#1527)"
+        "only_mode": true
       }
     ],
     "gaps": [

@@ -90,8 +90,7 @@ With `--json`, the API's response:
             "name": "NATS operator, account and user JWTs",
             "algorithm": "Ed25519 (nkeys)",
             "approved": true,
-            "only_mode": false,
-            "reason": "nkeys v0.4.17 makes a key with ed25519.GenerateKey from a seed, which FIPS 140-3 only mode refuses (osapi#1527)"
+            "only_mode": true
           }
         ],
         "gaps": [

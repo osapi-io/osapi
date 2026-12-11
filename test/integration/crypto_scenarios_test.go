@@ -77,8 +77,8 @@ func cryptoScenarios() []scenario {
 							op:   "has",
 							want: "nats",
 						},
-						// NATS signs with nkeys, which FIPS 140-3 only mode
-						// refuses until osapi#1527.
+						// The lab encrypts the JetStream store, which FIPS
+						// 140-3 only mode refuses until osapi#1549.
 						{
 							path: "registry[type=nats].crypto.algorithms[*].only_mode",
 							op:   "has",
@@ -123,8 +123,8 @@ func cryptoScenarios() []scenario {
 						{
 							path: "items[component=nats].reasons[*]",
 							op:   "has",
-							want: "FIPS 140-3 only mode refuses " + cryptoreport.NATSAuth.Name + ": " +
-								cryptoreport.NATSAuth.Reason,
+							want: "FIPS 140-3 only mode refuses " + cryptoreport.Store.Name + ": " +
+								cryptoreport.Store.Reason,
 						},
 					},
 				},

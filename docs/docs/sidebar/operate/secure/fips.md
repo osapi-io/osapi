@@ -62,13 +62,9 @@ GOFIPS140=v1.0.0 go build -o osapi-fips .
 ## FIPS 140-3 only mode
 
 With `GODEBUG=fips140=only`, Go refuses each algorithm that is not approved,
-with an error or a panic. Do not use this mode for osapi now. These parts of
-osapi do not operate in it:
+with an error or a panic. Do not use this mode for osapi now. This part of osapi
+does not operate in it:
 
-- **NATS authentication.** osapi signs each NATS JWT with an nkeys Ed25519 key.
-  nkeys v0.4.17 makes the key from its seed with a reader that is not
-  `crypto/rand.Reader`, and only mode refuses that. Thus the controller and the
-  agents cannot authenticate to NATS (osapi-io/osapi#1527).
 - **The JetStream store encryption.** With `nats.server.jetstream.key_file`, the
   embedded NATS server encrypts its store with AES-256-GCM, an approved
   algorithm. But the server makes the GCM with a nonce that it selects, which
@@ -76,8 +72,8 @@ osapi do not operate in it:
   mode (osapi-io/osapi#1549). A store with no `key_file` is not encrypted, and
   operates in only mode.
 
-The `go-fips-test` recipe runs the tests of the seal, the NATS vault and the
-agent keys in only mode. CI runs it in the `fips140=only` job.
+The `go-fips-test` recipe runs the tests of the seal, the NATS vault, the NATS
+JWTs and the agent keys in only mode. CI runs it in the `fips140=only` job.
 
 ## The crypto of each process
 
@@ -111,7 +107,7 @@ The report of a process has:
   suites. A client that has no approved suite or group cannot connect.
 
 - **Each algorithm that the process uses**, with `approved` and `only_mode`. An
-  approved algorithm can still fail in only mode, as NATS authentication does.
+  approved algorithm can still fail in only mode, as the JetStream store does.
   `only_mode` says so, and `reason` names the issue.
 - **The gaps:** each reason that the process is not in FIPS 140-3 mode with only
   approved algorithms.
@@ -147,10 +143,9 @@ A section has these parts:
   `unknown`, because that certificate can expire first.
 - **FIPS 140-3:** the mode, and each reason as a sentence, with what closes it.
   A reason can name an issue. In FIPS 140-3 only mode, the NATS server refuses
-  two algorithms that FIPS 140-3 approves. The nkeys library signs NATS JWTs
-  (osapi-io/osapi#1527), and nats-server makes its own GCM nonce for the
-  JetStream store (osapi-io/osapi#1549). Thus the section of the NATS server
-  shows both as reasons until those issues close.
+  an algorithm that FIPS 140-3 approves: nats-server makes its own GCM nonce for
+  an encrypted JetStream store (osapi-io/osapi#1549). Thus the section of the
+  NATS server shows it as a reason until that issue closes.
 - **Certificates:** each certificate that the component serves, from
   `pki cert list`. Each has its subject, its names, its issuer, its validity and
   the days left. Its expiry is `ok`, `soon` (30 days or less), `expired`, or
@@ -161,7 +156,7 @@ A section has these parts:
   Cryptographic Module, and each algorithm with whether FIPS 140-3 approves it.
 
 A test holds `only_mode` to what the code does. Each algorithm that claims to
-operate in only mode is in a package that the `fips140=only` job tests. For NATS
-authentication and the JetStream store, the job runs the same call that nkeys
-and nats-server make, and expects it to fail. When a fix upstream makes that
-call operate, the test fails until the report says so.
+operate in only mode is in a package that the `fips140=only` job tests. For the
+JetStream store, the job runs the same call that nats-server makes, and expects
+it to fail. When a fix upstream makes that call operate, the test fails until
+the report says so.

@@ -79,7 +79,7 @@ func (s *ReportPublicTestSuite) TestNew() {
 		{
 			name: "when a use fails in only mode, the process is not enforceable",
 			mode: types.FIPSOn,
-			uses: []cryptoreport.Algorithm{cryptoreport.Seal, cryptoreport.NATSAuth},
+			uses: []cryptoreport.Algorithm{cryptoreport.Seal, cryptoreport.Store},
 			validateFunc: func(r cryptoreport.Report) {
 				s.Empty(r.Gaps, "an approved algorithm is no gap")
 				s.False(r.Enforceable)
@@ -295,13 +295,13 @@ func (s *ReportPublicTestSuite) TestReasons() {
 			name: "when an approved algorithm fails in only mode, it follows the gaps, with its issue",
 			report: cryptoreport.Report{
 				Gaps:       []string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"},
-				Algorithms: []cryptoreport.Algorithm{cryptoreport.Seal, cryptoreport.NATSAuth},
+				Algorithms: []cryptoreport.Algorithm{cryptoreport.Seal, cryptoreport.Store},
 			},
 			validateFunc: func(reasons []string) {
 				s.Equal([]string{
 					"FIPS 140-3 mode is off: set GODEBUG=fips140=on",
-					"FIPS 140-3 only mode refuses NATS operator, account and user JWTs: " +
-						cryptoreport.NATSAuth.Reason,
+					"FIPS 140-3 only mode refuses JetStream store: " +
+						cryptoreport.Store.Reason,
 				}, reasons)
 			},
 		},

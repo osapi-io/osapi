@@ -49,9 +49,7 @@ var (
 	// NATSAuth signs and verifies the NATS operator, account and user JWTs.
 	NATSAuth = Algorithm{
 		Name: "NATS operator, account and user JWTs", Algorithm: "Ed25519 (nkeys)",
-		Approved: true,
-		Reason: "nkeys v0.4.17 makes a key with ed25519.GenerateKey from a seed, " +
-			"which FIPS 140-3 only mode refuses (osapi#1527)",
+		Approved: true, OnlyMode: true,
 	}
 	// Store encrypts the JetStream store of the NATS server.
 	Store = Algorithm{
