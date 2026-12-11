@@ -262,7 +262,13 @@ const hostnameUpdate = job.OperationType(job.CategoryBehavior + ".hostname.updat
 // followRename records the new name of a host that an operator renamed
 // through osapi, so the agent's later answers and registrations, which carry
 // the new name, verify. The answer of the update itself carries the old
-// name, which the stored record still has.
+// name, which the stored record still has. The record takes the new name
+// only when the agent's registration has it: an agent that follows the
+// host's name registers it before it answers, and an agent whose config
+// pins agent.hostname keeps its name, which a renamed record would refuse
+// until the hostname reconciler put it back (osapi-io/osapi#2118). A
+// registration that cannot be read renames nothing: the reconciler follows
+// the next one.
 func (c *Client) followRename(
 	ctx context.Context,
 	req *job.Request,
@@ -276,6 +282,20 @@ func (c *Client) followRename(
 	}
 	if err := json.Unmarshal(r.Data, &out); err != nil || out.Name == "" ||
 		out.Name == r.Hostname {
+		return
+	}
+	entry, err := c.natsClient.KVGet(ctx, c.registryBucket,
+		"agents."+job.SanitizeHostname(r.MachineID))
+	if err != nil {
+		c.logger.WarnContext(ctx, "read the registration of a renamed host",
+			slog.String("machine_id", r.MachineID),
+			slog.String("error", err.Error()),
+		)
+
+		return
+	}
+	var reg job.AgentRegistration
+	if json.Unmarshal(entry.Value(), &reg) != nil || reg.Hostname != out.Name {
 		return
 	}
 	if err := c.agentKeyStore.RenameAgentKey(ctx, r.MachineID, out.Name); err != nil {
