@@ -23,7 +23,10 @@ package ui
 
 import "embed"
 
-// Assets contains the embedded React management dashboard built assets.
+// Assets holds dist/, the build of the UI, when it exists. The pattern also
+// matches dist.keep, which is in git, so the package builds with no build of
+// the UI, and the controller then serves a page that says so. The file is
+// beside dist/, not in it, because each build of the UI empties dist/.
 //
-//go:embed dist/*
+//go:embed dist*
 var Assets embed.FS

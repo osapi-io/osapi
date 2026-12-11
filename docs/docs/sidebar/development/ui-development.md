@@ -39,8 +39,9 @@ publish it. All other links on this page are relative.
 The recipes are in the justfile, not on this page. `just --list` shows each
 recipe. The recipes of this directory start with `react-`, and the list shows
 them under `[react]`. Build with `just build`, `just ready` or `just test`, not
-with a `react-` recipe directly. Each of them builds the UI before the binary.
-The binary embeds the UI, so the UI must exist first.
+with a `react-` recipe directly. Each of them builds the UI before the binary,
+so the binary embeds the UI. A binary that has no UI serves a page that tells
+how to build it.
 
 ## Related
 

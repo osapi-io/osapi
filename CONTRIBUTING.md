@@ -186,7 +186,8 @@ just deps
     `osapi skill` serves to a checkout of osapi.
   - `internal/agent/resources/templates/`: the protected `osapi/` objects that
     the agent puts in the object store.
-  - `ui/dist/`: the build of the UI, which `ui` embeds.
+  - `ui/dist/`: the build of the UI, which `ui` embeds. `ui/dist.keep` is in
+    git, so that `ui` builds when `ui/dist/` does not exist.
 
 [Architecture][system-architecture] tells how the processes work together. The
 [specifications](https://github.com/osapi-io/specs/tree/main/components/osapi)
@@ -529,7 +530,7 @@ again, and checks that the result is valid.
 just test           # Run all tests (lint + unit + coverage + markdown format)
 just go-unit       # Run unit tests only
 just go-unit-cov   # Generate coverage report
-go test -run TestName -v ./internal/job/...  # Run a single test
+go test -run TestName -v ./...  # Run a single test
 ```
 
 The coverage target is 100%. `just test` fails when the total coverage is less
@@ -848,11 +849,9 @@ export OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=$(./osapi controller token 
 The environment variable overrides the value in the file. [Configuration] tells
 how `OSAPI_` environment variables map to configuration keys.
 
-**Always build through `just`.** The `//go:embed dist/*` directive in
-`ui/embed.go` requires files in `ui/dist/` at compile time. `just build` runs
-`just react-build` first to make these files. Thus `go build ./...` and
-`go test ./...` fail if you run them directly. `just build`, `just test` and
-`just ready` all build the UI first.
+`just build` builds the UI before the binary, so the binary embeds the UI.
+`go build` and `go test` work with no build of the UI. A binary that has no UI
+serves a page that tells how to build it.
 
 ## Input validation
 

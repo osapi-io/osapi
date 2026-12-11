@@ -20,6 +20,3 @@ Run this command, and obey its output:
 ```bash
 go run . skill get --name build-a-reconciler
 ```
-
-The binary embeds the UI. Thus, in a new checkout, run `mise exec -- just build`
-one time before `go run .` works.

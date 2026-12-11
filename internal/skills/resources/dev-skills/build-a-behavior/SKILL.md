@@ -51,8 +51,6 @@ In a new checkout, do these once, in this order:
 3. `mise exec -- just deps`, which installs the Go tools, the docs packages and
    the `ui/` packages. Without the `ui/` packages, `just generate` fails in
    `react-generate`.
-4. `mise exec -- just build`. The binary embeds the UI, so `go run .` fails
-   until the UI is built once.
 
 Run tools through `mise exec --`, as the repository's AGENTS.md says.
 
