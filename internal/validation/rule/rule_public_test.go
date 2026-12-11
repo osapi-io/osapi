@@ -398,6 +398,7 @@ type needsInput struct {
 	Count  int               `json:"count"           validate:"omitempty,min=1"`
 	Tags   []string          `json:"tags"            validate:"required,min=1,dive"`
 	Vars   map[string]string `json:"vars"            validate:"omitempty,dive,keys,max=9,endkeys,min=2"`
+	Pairs  map[[2]string]int `json:"pairs"           validate:"omitempty,dive,keys,dive,max=3,endkeys"`
 	Bad    string            `json:"bad"             validate:"min=x"`
 	Skip   string            `json:"-"               validate:"max=1"`
 	Dashed string            `json:"-x"              validate:"max=1"`
@@ -416,10 +417,11 @@ func (s *RulePublicTestSuite) TestNeeds() {
 	}
 
 	s.Equal([]string{
-		"Key:max", "Name:uuid", "Note:min", "Count:min", "Tags:min", "Vars:max", "Vars:min",
-		"Bad:min", "Dashed:max", "Body.Target:max",
+		"Key:max", "Name:uuid", "Note:min", "Count:min", "Tags:min", "Vars:keys:max", "Vars:min",
+		"Pairs:keys:max", "Bad:min", "Dashed:max", "Body.Target:max",
 	}, keys)
 	s.Equal(rule.Need{Field: "Key", Rule: "max=255"}, got[0])
+	s.Equal(rule.Need{Field: "Vars", Rule: "keys:max=9"}, got[5])
 	s.Nil(rule.Needs(reflect.TypeFor[string](), false))
 
 	required := []string{}

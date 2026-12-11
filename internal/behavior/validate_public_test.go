@@ -157,6 +157,18 @@ func readLimited(context.Context, testProvider, limitedIn) (entry, error) {
 	return entry{}, nil
 }
 
+type keyedIn struct {
+	Vars map[string]string `json:"vars" validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak" doc:"test"`
+}
+
+func readKeyed(
+	context.Context,
+	testProvider,
+	keyedIn,
+) (entry, error) {
+	return entry{}, nil
+}
+
 func readUntagged(context.Context, testProvider, untaggedIn) (entry, error) {
 	return entry{}, nil
 }
@@ -717,6 +729,25 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
 				behavior.Read("get", readLimited).Describe("Get").
 					Fails("a name over 3 characters", limitedIn{Name: "abcd"}, "too long"),
+			),
+		},
+		{
+			name: "when only a value of a map breaks a rule that its keys have too",
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
+				behavior.Read("get", readKeyed).Describe("Get").
+					Fails("a value with a line break", keyedIn{Vars: map[string]string{"k": "a\nb"}},
+						"line breaks"),
+			),
+			wantRules: []string{behavior.RuleFails},
+		},
+		{
+			name: "when a key and a value of a map each break the rule",
+			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
+				behavior.Read("get", readKeyed).Describe("Get").
+					Fails("a value with a line break", keyedIn{Vars: map[string]string{"k": "a\nb"}},
+						"line breaks").
+					Fails("a key with a line break", keyedIn{Vars: map[string]string{"a\nb": "v"}},
+						"line breaks"),
 			),
 		},
 		{

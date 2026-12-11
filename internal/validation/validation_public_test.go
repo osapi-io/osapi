@@ -65,6 +65,15 @@ type breaksItems struct {
 	Vars  map[string]string `validate:"omitempty,dive,no_linebreak"`
 }
 
+type breaksKeys struct {
+	Vars  map[string]string   `validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak"`
+	Lists map[string][]string `validate:"omitempty,dive,keys,max=3,endkeys,dive,max=1"`
+}
+
+type breaksKeysBody struct {
+	Body *breaksKeys
+}
+
 type breaksUnknown struct {
 	Name string `validate:"breaks_not_registered"`
 }
@@ -94,6 +103,26 @@ func (s *ValidationPublicTestSuite) TestBreaks() {
 				Vars:  map[string]string{"target": "a\nb"},
 			},
 			want: []string{"Names:max", "Vars:no_linebreak"},
+		},
+		{
+			name: "when a key of a map breaks a rule of the keys, the rule of the keys is named",
+			in:   breaksKeysBody{Body: &breaksKeys{Vars: map[string]string{"a\nb": "v"}}},
+			want: []string{"Body.Vars:keys:no_linebreak"},
+		},
+		{
+			name: "when a value of a map breaks a rule that the keys have too, the value's is named",
+			in:   breaksKeys{Vars: map[string]string{"k": "a\nb"}},
+			want: []string{"Vars:no_linebreak"},
+		},
+		{
+			name: "when a key and its value break the same rule, each is named",
+			in:   breaksKeys{Vars: map[string]string{"a\nb": "a\nb"}},
+			want: []string{"Vars:keys:no_linebreak", "Vars:no_linebreak"},
+		},
+		{
+			name: "when a key and an item of its list each break a rule, each is named",
+			in:   breaksKeys{Lists: map[string][]string{"abcd": {"ab"}}},
+			want: []string{"Lists:keys:max", "Lists:max"},
 		},
 		{
 			name: "when the input is not a struct, it breaks nothing",

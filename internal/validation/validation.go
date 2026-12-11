@@ -904,8 +904,10 @@ func registerRule(
 
 // Breaks is each rule that in breaks, as "<field>:<tag>", with the field as
 // its Go path below in, such as "Name:max" or "Body.Target:valid_target". A
-// method's declared bad inputs are checked against it, so each rule of an
-// input has an input that breaks it.
+// rule on the keys of a map, between keys and endkeys, is
+// "<field>:keys:<tag>", as rule.Need names it. A method's declared bad
+// inputs are checked against it, so each rule of an input has an input that
+// breaks it.
 func Breaks(
 	in any,
 ) (out []string) {
@@ -926,12 +928,54 @@ func Breaks(
 		return nil
 	}
 
+	seen := map[string]bool{}
 	for _, fe := range errs {
 		_, field, _ := strings.Cut(fe.StructNamespace(), ".")
 		// A rule after dive breaks an item, Servers[0] or Vars[target]: it
 		// is the rule of the field, which a refusal names.
-		out = append(out, itemIndex.ReplaceAllString(field, "")+":"+fe.Tag())
+		name := itemIndex.ReplaceAllString(field, "")
+		// The validator names a broken key and a broken value of one map
+		// item the same, and checks the key first: so the first error of an
+		// item whose key breaks the key rules is the key's.
+		if !seen[field] && keyBroken(in, field) {
+			name += ":keys"
+		}
+		seen[field] = true
+		out = append(out, name+":"+fe.Tag())
 	}
 
 	return out
+}
+
+// keyBroken reports whether field, a map item below in such as
+// Body.Vars[target], has a key that breaks the rules between keys and
+// endkeys of the map's validate tag.
+func keyBroken(
+	in any,
+	field string,
+) bool {
+	path, key, ok := strings.Cut(strings.TrimSuffix(field, "]"), "[")
+	if !ok {
+		return false
+	}
+	// The path before the first [ is struct fields only.
+	v := reflect.Indirect(reflect.ValueOf(in))
+	var tag []string
+	for name := range strings.SplitSeq(path, ".") {
+		f, _ := v.Type().FieldByName(name)
+		v = reflect.Indirect(v.FieldByIndex(f.Index))
+		tag = strings.Split(f.Tag.Get("validate"), ",")
+	}
+	start, end := slices.Index(tag, "keys"), slices.Index(tag, "endkeys")
+	if v.Kind() != reflect.Map || start < 0 || end <= start+1 {
+		return false
+	}
+	for _, k := range v.MapKeys() {
+		// The validator names the item with the key as %v prints it.
+		if fmt.Sprint(k) == key {
+			return instance.Var(k.Interface(), strings.Join(tag[start+1:end], ",")) != nil
+		}
+	}
+
+	return false
 }
