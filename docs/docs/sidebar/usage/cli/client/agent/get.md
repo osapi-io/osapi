@@ -24,7 +24,7 @@ The command prints:
 $ osapi client agent get --hostname web-01
 [1;38;2;0;213;255mAgent:[0m
   [38;2;176;48;176mHostname:[0m           web-01
-  [38;2;176;48;176mMachine ID:[0m         4c4c4544-0035-4b10-8031-b4c04f4d3332
+  [38;2;176;48;176mMachine ID:[0m         d530664edc1c431eb5ef1e9dfd6617a5
   [38;2;176;48;176mState:[0m              [38;2;103;234;147mReady[0m
   [38;2;176;48;176mLabels:[0m             group:web
   [38;2;176;48;176mAge:[0m                2d 3h
@@ -80,7 +80,7 @@ With `--json`, the API's response:
 ```json
 {
   "hostname": "web-01",
-  "machine_id": "4c4c4544-0035-4b10-8031-b4c04f4d3332",
+  "machine_id": "d530664edc1c431eb5ef1e9dfd6617a5",
   "state": "Ready",
   "labels": {
     "group": "web"

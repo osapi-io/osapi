@@ -36,7 +36,7 @@ var (
 
 	sampleWeb01 = Info{
 		Hostname:     "web-01",
-		MachineID:    "4c4c4544-0035-4b10-8031-b4c04f4d3332",
+		MachineID:    "d530664edc1c431eb5ef1e9dfd6617a5",
 		State:        types.AgentReady,
 		Labels:       map[string]string{"group": "web"},
 		StartedAt:    sampleStarted,
