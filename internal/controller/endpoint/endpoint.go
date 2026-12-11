@@ -36,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -1050,8 +1051,8 @@ func (m *Method) Keys() []string {
 		return m.keys
 	}
 	for _, f := range fields(m.In) {
-		if f.Tag.Get("in") == "path" && !slices.Contains(m.prefix, jsonName(f)) {
-			return []string{jsonName(f)}
+		if f.Tag.Get("in") == "path" && !slices.Contains(m.prefix, jsontag.Name(f)) {
+			return []string{jsontag.Name(f)}
 		}
 	}
 

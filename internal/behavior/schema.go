@@ -26,6 +26,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
@@ -131,8 +132,8 @@ func structSchema(
 			continue
 		}
 
-		name := JSONName(f)
-		if name == "-" {
+		name := jsontag.Name(f)
+		if name == "" {
 			continue
 		}
 
@@ -163,22 +164,6 @@ func structSchema(
 	}
 
 	return s, nil
-}
-
-// JSONName is the field's name in JSON: the json tag's name, or the Go name.
-func JSONName(
-	f reflect.StructField,
-) string {
-	tag := f.Tag.Get("json")
-	if tag == "" {
-		return f.Name
-	}
-	name, _, _ := strings.Cut(tag, ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // Required reports whether the validate tag of the field has the rule

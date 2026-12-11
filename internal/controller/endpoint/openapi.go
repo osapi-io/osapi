@@ -31,6 +31,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -212,7 +213,7 @@ func (b *builder) operation(
 				return nil, fmt.Errorf("%s: %w", f.Name, err)
 			}
 			p := &openapi3.Parameter{
-				Name:        jsonName(f),
+				Name:        jsontag.Name(f),
 				In:          in,
 				Required:    in == "path" || validates(f, "required"),
 				Description: f.Tag.Get("doc"),
@@ -533,7 +534,7 @@ func (b *builder) object(
 	s := openapi3.NewObjectSchema()
 	s.Properties = openapi3.Schemas{}
 	for _, f := range fs {
-		name := jsonName(f)
+		name := jsontag.Name(f)
 		fs, err := b.field(f)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Name, err)
@@ -723,24 +724,12 @@ func fields(
 	}
 	var out []reflect.StructField
 	for f := range t.Fields() {
-		if f.IsExported() && jsonName(f) != "-" {
+		if f.IsExported() && jsontag.Name(f) != "" {
 			out = append(out, f)
 		}
 	}
 
 	return out
-}
-
-// jsonName is the field's name in JSON: the json tag's name, or the Go name.
-func jsonName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // upper is s with its first letter in upper case, and "" for "".

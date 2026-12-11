@@ -26,13 +26,14 @@ package genutil
 
 import (
 	"reflect"
-	"strings"
 
 	"github.com/dave/jennifer/jen"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // StructFields are the fields of t that a schema has: each exported one
-// whose json name is not "-". A type that is not a struct has none.
+// that JSON does not leave out. A type that is not a struct has none.
 func StructFields(
 	t reflect.Type,
 ) []reflect.StructField {
@@ -41,25 +42,12 @@ func StructFields(
 	}
 	var out []reflect.StructField
 	for f := range t.Fields() {
-		if f.IsExported() && JSONName(f) != "-" {
+		if f.IsExported() && jsontag.Name(f) != "" {
 			out = append(out, f)
 		}
 	}
 
 	return out
-}
-
-// JSONName is the name of f in JSON: the name of its json tag, or its Go
-// name.
-func JSONName(
-	f reflect.StructField,
-) string {
-	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" {
-		return f.Name
-	}
-
-	return name
 }
 
 // Multi lays out a group one item to a line, as the house style writes

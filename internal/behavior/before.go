@@ -28,6 +28,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // TagBefore is the struct tag of an input field that the controller step of
@@ -109,13 +111,13 @@ func beforeProblems(
 		for i := range m.In.NumField() {
 			f := m.In.Field(i)
 			if v, ok := f.Tag.Lookup(TagBefore); ok {
-				set = append(set, JSONName(f))
+				set = append(set, jsontag.Name(f))
 				if v != "set" {
 					out = append(
 						out,
 						fmt.Sprintf(
 							"input field %s is tagged before:%q; the only value is \"set\"",
-							JSONName(f),
+							jsontag.Name(f),
 							v,
 						),
 					)
