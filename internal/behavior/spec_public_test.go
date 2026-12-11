@@ -142,21 +142,25 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryPartOfTheDSL() {
 	}
 }
 
-// TestSpecHasEveryHostService: each field of host.Host, and Sources, Time
-// and Name, has a term of the kind host, so an author learns each service that a
-// provider gets and how the tests fake it.
+// TestSpecHasEveryHostService: each field and each method of host.Host has
+// a term of the kind host, with its Go type, so an author with only the
+// binary learns each service that a provider gets and how the tests fake it.
 func (s *SpecPublicTestSuite) TestSpecHasEveryHostService() {
 	t := reflect.TypeFor[host.Host]()
-	names := make([]string, 0, 3+t.NumField())
-	names = append(names, "Sources()", "Time()", "Name()")
+	decls := make([]string, 0, t.NumField()+t.NumMethod())
 	for i := range t.NumField() {
-		names = append(names, t.Field(i).Name)
+		f := t.Field(i)
+		decls = append(decls,
+			"h."+f.Name+" "+strings.ReplaceAll(f.Type.String(), "interface {}", "any"))
 	}
-	for _, name := range names {
-		s.Run(name, func() {
-			word := regexp.MustCompile(
-				`(^|[^A-Za-z])h\.` + regexp.QuoteMeta(name) + `([^A-Za-z(]|$)`,
-			)
+	for i := range t.NumMethod() {
+		m := t.Method(i)
+		params := strings.TrimPrefix(strings.TrimPrefix(m.Type.String(), "func(host.Host"), ", ")
+		decls = append(decls, "h."+m.Name+"("+params)
+	}
+	for _, decl := range decls {
+		s.Run(decl, func() {
+			word := regexp.MustCompile(`(^|[^A-Za-z])` + regexp.QuoteMeta(decl) + `(,|\s|$)`)
 			found := false
 			for _, term := range behavior.Spec.Terms {
 				if term.Kind == behavior.KindHost && word.MatchString(term.Name) {
