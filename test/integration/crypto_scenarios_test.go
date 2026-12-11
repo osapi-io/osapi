@@ -77,14 +77,23 @@ func cryptoScenarios() []scenario {
 							op:   "has",
 							want: "nats",
 						},
-						// The lab encrypts the JetStream store, which FIPS
-						// 140-3 only mode refuses until osapi#1549.
+						// NATS's JWTs work in FIPS 140-3 only mode (osapi#1527).
+						// An encrypted JetStream store, which the lab's hub has
+						// and CI's NATS does not, is the use that only mode
+						// refuses (osapi#1549). Thus enforceable is true in CI
+						// and false in the lab, and no row checks it.
 						{
-							path: "registry[type=nats].crypto.algorithms[*].only_mode",
-							op:   "has",
-							want: "false",
+							path: "registry[type=nats].crypto.algorithms[name=" +
+								cryptoreport.NATSAuth.Name + "].only_mode",
+							op:   "==",
+							want: "true",
 						},
-						{path: "registry[type=nats].crypto.enforceable", op: "==", want: "false"},
+						{
+							path: "registry[type=nats].crypto.algorithms[name=" +
+								cryptoreport.Store.Name + "].only_mode",
+							op:   "lacks",
+							want: "true",
+						},
 					},
 				},
 				{
@@ -119,12 +128,12 @@ func cryptoScenarios() []scenario {
 							op:   "==",
 							want: "ok",
 						},
-						// NATS's only-mode limit is a reason, with its issue.
+						// NATS's JWTs are not a reason. The store is a reason
+						// only where it is encrypted, as in the lab.
 						{
 							path: "items[component=nats].reasons[*]",
-							op:   "has",
-							want: "FIPS 140-3 only mode refuses " + cryptoreport.Store.Name + ": " +
-								cryptoreport.Store.Reason,
+							op:   "absent",
+							want: cryptoreport.NATSAuth.Name,
 						},
 					},
 				},
