@@ -63,18 +63,39 @@ func (s *ControlPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 }
 
-// mocked is a manager of the reconciler web, in leader mode, on the mock.
-func (s *ControlPublicTestSuite) mocked() *reconciler.Manager {
+// mocked is a manager of the reconciler web on the mock, in leader mode,
+// or in each mode when each is true.
+func (s *ControlPublicTestSuite) mocked(
+	each bool,
+) *reconciler.Manager {
+	opts := []reconciler.Option{reconciler.Every(time.Hour)}
+	if each {
+		opts = append(opts, reconciler.Each())
+	}
 	m, err := reconciler.New(reconciler.Config{
-		KV:     s.kv,
-		Bucket: reconcileBucket,
-		Definitions: []*reconciler.Definition{
-			define(&s.Suite, "web", &calls{}, reconciler.Every(time.Hour)),
-		},
+		KV:          s.kv,
+		Bucket:      reconcileBucket,
+		Definitions: []*reconciler.Definition{define(&s.Suite, "web", &calls{}, opts...)},
 	})
 	s.Require().NoError(err)
 
 	return m
+}
+
+// status is the entry of the status that the controller host wrote, with
+// the fields of rest, which the NATS server stored at stored.
+func (s *ControlPublicTestSuite) status(
+	host string,
+	stored time.Time,
+	rest string,
+) jetstream.KeyValueEntry {
+	e := mocks.NewMockKeyValueEntry(s.ctrl)
+	e.EXPECT().Value().Return([]byte(
+		`{"name":"web","mode":"each","leader":"each","controller":"` + host + `"` + rest + `}`,
+	)).AnyTimes()
+	e.EXPECT().Created().Return(stored).AnyTimes()
+
+	return e
 }
 
 // entry is an entry with value.
@@ -89,12 +110,77 @@ func (s *ControlPublicTestSuite) entry(
 
 func (s *ControlPublicTestSuite) TestList() {
 	errBoom := errors.New("boom")
+	now := time.Now()
+	ran := now.Add(-time.Minute).UTC().Truncate(time.Second)
 	tests := []struct {
 		name         string
+		each         bool
 		setup        func()
 		wantErr      error
 		validateFunc func(got []reconciler.Status)
 	}{
+		{
+			name: "when the mode is each, the status has each controller that runs it now, and the first error with its controller",
+			each: true,
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "status.web.>").
+					Return([]string{
+						"status.web.controller-02", "status.web.controller-01",
+						"status.web.gone", "status.web.stopped", "status.web.bad",
+					}, nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-01").
+					Return(s.status("controller-01", now, `,"queue":1,"keys":3,"last_run":"`+
+						ran.Add(-time.Hour).Format(time.RFC3339)+`"`), nil)
+				// The clock of controller-02 is an hour behind: the server
+				// stored its status 100 ms before the newest, so it runs.
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-02").
+					Return(s.status("controller-02", now.Add(-100*time.Millisecond),
+						`,"queue":2,"keys":2,"last_run":"`+ran.Format(time.RFC3339)+
+							`","last_error":"no account","updated":"`+
+							now.Add(-time.Hour).UTC().Format(time.RFC3339)+`"`), nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.gone").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.stopped").
+					Return(s.status("controller-03", now.Add(-time.Hour),
+						`,"last_error":"old"`), nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.bad").
+					Return(s.entry("{"), nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "control.web.pause").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(got []reconciler.Status) {
+				s.Require().Len(got, 1)
+				s.Equal("each", got[0].Leader)
+				s.Equal(3, got[0].Queue)
+				s.Equal(3, got[0].Keys)
+				s.Equal(ran, got[0].LastRun)
+				s.Equal("controller-02: no account", got[0].LastErr)
+				s.Require().Len(got[0].Controllers, 2)
+				s.Equal("controller-01", got[0].Controllers[0].Controller)
+				s.Equal("controller-02", got[0].Controllers[1].Controller)
+				s.Equal("no account", got[0].Controllers[1].LastErr)
+			},
+		},
+		{
+			name: "when the mode is each and the status of each controller cannot be listed, it is the error",
+			each: true,
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "status.web.>").
+					Return(nil, errBoom)
+			},
+			wantErr: errBoom,
+		},
+		{
+			name: "when the mode is each and the status of a controller cannot be read, it is the error",
+			each: true,
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "status.web.>").
+					Return([]string{"status.web.controller-01"}, nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-01").
+					Return(nil, errBoom)
+			},
+			wantErr: errBoom,
+		},
 		{
 			name: "when the bucket has the status, the pause and the lease, the status has each",
 			setup: func() {
@@ -162,7 +248,7 @@ func (s *ControlPublicTestSuite) TestList() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			got, err := s.mocked().List(context.Background())
+			got, err := s.mocked(tc.each).List(context.Background())
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
@@ -181,13 +267,52 @@ func (s *ControlPublicTestSuite) TestGet() {
 		s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, gomock.Any()).
 			Return(nil, jetstream.ErrKeyNotFound).Times(3)
 	}
+	now := time.Now()
 	tests := []struct {
 		name         string
 		reconciler   string
+		each         bool
 		setup        func()
 		wantErr      error
 		validateFunc func(got reconciler.Details)
 	}{
+		{
+			name:       "when the mode is each, the results are of each controller that runs it now, by key and controller",
+			reconciler: "web",
+			each:       true,
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "status.web.>").
+					Return([]string{"status.web.controller-01", "status.web.controller-02"}, nil)
+				for _, host := range []string{"controller-01", "controller-02"} {
+					s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web."+host).
+						Return(s.status(host, now, ""), nil)
+				}
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "control.web.pause").
+					Return(nil, jetstream.ErrKeyNotFound)
+				results := map[string]string{
+					"result.web.controller-02.a": `{"key":"a","controller":"controller-02","outcome":"error"}`,
+					"result.web.controller-01.b": `{"key":"b","controller":"controller-01","outcome":"done"}`,
+					"result.web.controller-01.a": `{"key":"a","controller":"controller-01","outcome":"done"}`,
+					"result.web.controller-03.a": `{"key":"a","controller":"controller-03","outcome":"error"}`,
+				}
+				keys := make([]string, 0, len(results))
+				for k, v := range results {
+					keys = append(keys, k)
+					s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, k).Return(s.entry(v), nil)
+				}
+				s.kv.EXPECT().
+					KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return(keys, nil)
+			},
+			validateFunc: func(got reconciler.Details) {
+				s.Len(got.Status.Controllers, 2)
+				s.Equal([]reconciler.KeyResult{
+					{Key: "a", Controller: "controller-01", Outcome: reconciler.OutcomeDone},
+					{Key: "a", Controller: "controller-02", Outcome: reconciler.OutcomeError},
+					{Key: "b", Controller: "controller-01", Outcome: reconciler.OutcomeDone},
+				}, got.Results)
+			},
+		},
 		{
 			name:       "when it has results, they are in key order, with no entry that is gone or not JSON",
 			reconciler: "web",
@@ -272,7 +397,7 @@ func (s *ControlPublicTestSuite) TestGet() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			got, err := s.mocked().Get(context.Background(), tc.reconciler)
+			got, err := s.mocked(tc.each).Get(context.Background(), tc.reconciler)
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
@@ -378,7 +503,7 @@ func (s *ControlPublicTestSuite) TestPause() {
 			name: "when no reconciler has the name, it is ErrNoReconciler",
 			validateFunc: func() {
 				s.ErrorIs(
-					s.mocked().Pause(context.Background(), "nosuch", true),
+					s.mocked(false).Pause(context.Background(), "nosuch", true),
 					reconciler.ErrNoReconciler,
 				)
 			},
@@ -390,7 +515,7 @@ func (s *ControlPublicTestSuite) TestPause() {
 					KVPut(gomock.Any(), reconcileBucket, "control.web.pause", gomock.Any()).
 					Return(uint64(0), errBoom)
 
-				s.ErrorIs(s.mocked().Pause(context.Background(), "web", true), errBoom)
+				s.ErrorIs(s.mocked(false).Pause(context.Background(), "web", true), errBoom)
 			},
 		},
 	}
@@ -505,7 +630,7 @@ func (s *ControlPublicTestSuite) TestRun() {
 			name: "when no reconciler has the name, it is ErrNoReconciler",
 			validateFunc: func() {
 				s.ErrorIs(
-					s.mocked().Run(context.Background(), "nosuch", ""),
+					s.mocked(false).Run(context.Background(), "nosuch", ""),
 					reconciler.ErrNoReconciler,
 				)
 			},
@@ -516,7 +641,7 @@ func (s *ControlPublicTestSuite) TestRun() {
 				s.kv.EXPECT().KVPut(gomock.Any(), reconcileBucket, "control.web.run", gomock.Any()).
 					Return(uint64(0), errBoom)
 
-				s.ErrorIs(s.mocked().Run(context.Background(), "web", ""), errBoom)
+				s.ErrorIs(s.mocked(false).Run(context.Background(), "web", ""), errBoom)
 			},
 		},
 	}

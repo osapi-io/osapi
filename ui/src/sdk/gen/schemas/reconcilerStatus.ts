@@ -10,7 +10,7 @@ export interface ReconcilerStatus {
   keys: number;
   /** The thing that it owns. */
   kind: string;
-  /** The error of its last reconcile that failed. */
+  /** The error of its last reconcile that failed. In mode each, it starts with the host of the controller. */
   last_error?: string;
   /** When it last reconciled a key. */
   last_run?: string;

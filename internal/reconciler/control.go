@@ -21,12 +21,13 @@
 package reconciler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -199,6 +200,8 @@ func (m *Manager) List(
 }
 
 // Get is the status of the reconciler name, and the result of each key.
+// In ModeEach, it has the result of each key in each controller that runs
+// it now.
 func (m *Manager) Get(
 	ctx context.Context,
 	name string,
@@ -215,6 +218,10 @@ func (m *Manager) Get(
 	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
 		return Details{}, fmt.Errorf("list the results of %s: %w", name, err)
 	}
+	live := map[string]bool{}
+	for _, c := range st.Controllers {
+		live[c.Controller] = true
+	}
 	out := Details{Status: st, Results: []KeyResult{}}
 	for _, k := range keys {
 		entry, err := m.cfg.KV.KVGet(ctx, m.cfg.Bucket, k)
@@ -225,12 +232,14 @@ func (m *Manager) Get(
 			return Details{}, fmt.Errorf("read the result %s: %w", k, err)
 		}
 		var res KeyResult
-		if json.Unmarshal(entry.Value(), &res) == nil {
-			out.Results = append(out.Results, res)
+		if json.Unmarshal(entry.Value(), &res) != nil ||
+			d.Mode == ModeEach && !live[res.Controller] {
+			continue
 		}
+		out.Results = append(out.Results, res)
 	}
-	sort.Slice(out.Results, func(i, j int) bool {
-		return strings.Compare(out.Results[i].Key, out.Results[j].Key) < 0
+	slices.SortFunc(out.Results, func(a, b KeyResult) int {
+		return cmp.Or(strings.Compare(a.Key, b.Key), strings.Compare(a.Controller, b.Controller))
 	})
 
 	return out, nil
@@ -291,21 +300,29 @@ func (m *Manager) lookup(
 	return nil, fmt.Errorf("%w: %q", ErrNoReconciler, name)
 }
 
-// status is the status of d: what its runner wrote, the pause, and the
-// holder of its lease.
+// status is the status of d: what its runner wrote, or what each
+// controller wrote in ModeEach, the pause, and the holder of its lease.
 func (m *Manager) status(
 	ctx context.Context,
 	d *Definition,
 ) (Status, error) {
 	st := Status{Name: d.Name, Kind: d.Kind, Mode: d.Mode}
-	entry, err := m.read(ctx, keyStatus+d.Name)
-	if err != nil {
-		return Status{}, err
+	if d.Mode == ModeEach {
+		each, err := m.controllers(ctx, d)
+		if err != nil {
+			return Status{}, err
+		}
+		st = merged(st, each)
+	} else {
+		entry, err := m.read(ctx, keyStatus+d.Name)
+		if err != nil {
+			return Status{}, err
+		}
+		if entry != nil {
+			_ = json.Unmarshal(entry.Value(), &st)
+		}
 	}
-	if entry != nil {
-		_ = json.Unmarshal(entry.Value(), &st)
-	}
-	entry, err = m.read(ctx, keyControl+d.Name+controlPause)
+	entry, err := m.read(ctx, keyControl+d.Name+controlPause)
 	if err != nil {
 		return Status{}, err
 	}
@@ -324,6 +341,76 @@ func (m *Manager) status(
 	}
 
 	return st, nil
+}
+
+// controllers is the status that each controller that runs d in ModeEach
+// wrote, by host. A controller writes its status each renew of a lease: a
+// status that the NATS server stored more than the expiry of a lease
+// before the newest one is of a controller that stopped, and is left out.
+// The times are the server's, as the lease does not compare the clocks of
+// two hosts.
+func (m *Manager) controllers(
+	ctx context.Context,
+	d *Definition,
+) ([]Status, error) {
+	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, keyStatus+d.Name+".>")
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, fmt.Errorf("list the status of %s: %w", d.Name, err)
+	}
+	var (
+		read   []Status
+		stored []time.Time
+		newest time.Time
+	)
+	for _, k := range keys {
+		entry, err := m.read(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		var st Status
+		if entry == nil || json.Unmarshal(entry.Value(), &st) != nil {
+			continue
+		}
+		read, stored = append(read, st), append(stored, entry.Created())
+		if entry.Created().After(newest) {
+			newest = entry.Created()
+		}
+	}
+	out := []Status{}
+	for i, st := range read {
+		if newest.Sub(stored[i]) <= m.expire {
+			out = append(out, st)
+		}
+	}
+	slices.SortFunc(
+		out,
+		func(a, b Status) int { return strings.Compare(a.Controller, b.Controller) },
+	)
+
+	return out, nil
+}
+
+// merged is st with the status of each controller of a ModeEach
+// reconciler: the keys that wait in each queue, the most keys that one
+// saw, the last run, and the error of the first controller whose last
+// reconcile failed.
+func merged(
+	st Status,
+	each []Status,
+) Status {
+	st.Leader, st.Controllers = string(ModeEach), each
+	for _, c := range each {
+		st.Queue += c.Queue
+		st.Keys = max(st.Keys, c.Keys)
+		if c.LastRun.After(st.LastRun) {
+			st.LastRun = c.LastRun
+		}
+		if st.LastErr == "" && c.LastErr != "" {
+			st.LastErr = c.Controller + ": " + c.LastErr
+		}
+	}
+
+	return st
 }
 
 // read is the entry of key in the reconcile bucket, or nil when the bucket

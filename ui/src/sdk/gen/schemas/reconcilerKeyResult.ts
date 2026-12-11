@@ -6,6 +6,8 @@
  */
 
 export interface ReconcilerKeyResult {
+  /** The host of the controller that ran it. */
+  controller?: string;
   /** The error of the reconcile. */
   error?: string;
   /** The key. */

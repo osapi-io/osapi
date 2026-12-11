@@ -171,6 +171,42 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the mode is each, it has each controller, and each result names its controller",
+			setup: func() {
+				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
+					Status: reconciler.Status{
+						Name: "hostname", Mode: reconciler.ModeEach, Queue: 1,
+						LastErr: "controller-02: boom",
+						Controllers: []reconciler.Status{
+							{Controller: "controller-01", Mode: reconciler.ModeEach, Keys: 2},
+							{
+								Controller: "controller-02", Mode: reconciler.ModeEach, Queue: 1,
+								LastRun: runAt, LastErr: "boom",
+							},
+						},
+					},
+					Results: []reconciler.KeyResult{
+						{
+							Key:        "agents.web-01",
+							Controller: "controller-02",
+							Outcome:    reconciler.OutcomeError,
+						},
+					},
+				}, nil)
+			},
+			want: reconcilers.Detail{
+				Name: "hostname", Mode: "each", Leader: "each", Queue: 1,
+				LastError: "controller-02: boom",
+				Controllers: []reconcilers.Controller{
+					{Host: "controller-01", Keys: 2},
+					{Host: "controller-02", Queue: 1, LastRun: &runAt, LastError: "boom"},
+				},
+				Results: []reconcilers.KeyResult{
+					{Key: "agents.web-01", Controller: "controller-02", Outcome: "error"},
+				},
+			},
+		},
+		{
 			name: "when no reconciler has the name, it is ErrNotFound",
 			setup: func() {
 				s.recs.EXPECT().
