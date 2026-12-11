@@ -25,15 +25,16 @@ import (
 	"crypto/tls"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/avfs/avfs"
 )
 
 // certReloader serves the certificate of a server from its files, and reads
-// them again, at most once each CertCheckInterval, at a handshake: a rotation
-// renames a new certificate into place, and the server serves it at a
-// handshake after it, with no restart. It compares the content of the
+// them again at each handshake: a rotation renames a new certificate into
+// place, and the server serves it at the next handshake, with no restart.
+// A client whose ca_file is that certificate reads it at each handshake too,
+// so a cache here would serve the old one to a client that trusts only the
+// new one (osapi-io/osapi#2169). It compares the content of the
 // files, not their times, so a copy that keeps the time, such as rsync -t
 // or cp -p, is read too. A pair that does not load, such as a key that is
 // written before its certificate, leaves the last one in place.
@@ -45,12 +46,7 @@ type certReloader struct {
 	cert    *tls.Certificate
 	certPEM []byte
 	keyPEM  []byte
-	checked time.Time
 }
-
-// CertCheckInterval is the most often that a handshake reads the files of
-// its certificate again. A test sets it to 0.
-var CertCheckInterval = time.Second
 
 // newCertReloader loads the pair, which must load at the start.
 func newCertReloader(
@@ -63,7 +59,7 @@ func newCertReloader(
 	if err != nil {
 		return nil, fmt.Errorf("load the server certificate: %w", err)
 	}
-	r.cert, r.certPEM, r.keyPEM, r.checked = &cert, certPEM, keyPEM, time.Now()
+	r.cert, r.certPEM, r.keyPEM = &cert, certPEM, keyPEM
 
 	return r, nil
 }
@@ -84,11 +80,6 @@ func (r *certReloader) certificate(
 ) (*tls.Certificate, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	now := time.Now()
-	if now.Sub(r.checked) < CertCheckInterval {
-		return r.cert, nil
-	}
-	r.checked = now
 	certPEM, keyPEM := r.read()
 	if bytes.Equal(certPEM, r.certPEM) && bytes.Equal(keyPEM, r.keyPEM) {
 		return r.cert, nil

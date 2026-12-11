@@ -208,14 +208,6 @@ func handshake(
 	return err
 }
 
-func (s *TLSPublicTestSuite) SetupTest() {
-	config.CertCheckInterval = 0
-}
-
-func (s *TLSPublicTestSuite) TearDownTest() {
-	config.CertCheckInterval = time.Second
-}
-
 func (s *TLSPublicTestSuite) TearDownSubTest() {
 	config.ResetSystemCertPoolFn()
 }
@@ -284,7 +276,6 @@ func (s *TLSPublicTestSuite) fixture(
 func (s *TLSPublicTestSuite) TestServerConfig() {
 	tests := []struct {
 		name         string
-		interval     time.Duration
 		tls          func(cert, key string) config.ServerTLS
 		change       func(cert, key string)
 		validateFunc func(got *tls.Config, err error, first []byte)
@@ -334,7 +325,7 @@ func (s *TLSPublicTestSuite) TestServerConfig() {
 			},
 		},
 		{
-			name: "when the certificate is replaced, it serves the new one at the next handshake",
+			name: "when the certificate is replaced right after a handshake, the next handshake serves the new one",
 			tls:  enabledServer,
 			change: func(cert, key string) {
 				other, otherKey := writeCert(s.T())
@@ -390,23 +381,9 @@ func (s *TLSPublicTestSuite) TestServerConfig() {
 				s.NotEqual(first, s.leaf(got))
 			},
 		},
-		{
-			name:     "when the files change within the interval, it reads no file until the next check",
-			interval: time.Hour,
-			tls:      enabledServer,
-			change: func(cert, key string) {
-				other, otherKey := writeCert(s.T())
-				s.replace(other, otherKey, cert, key)
-			},
-			validateFunc: func(got *tls.Config, err error, first []byte) {
-				s.Require().NoError(err)
-				s.Equal(first, s.leaf(got))
-			},
-		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			config.CertCheckInterval = tc.interval
 			cert, key := writeCert(s.T())
 			got, err := tc.tls(cert, key).Config()
 			first := s.leaf(got)
@@ -563,6 +540,23 @@ func (s *TLSPublicTestSuite) TestDial() {
 				s.Require().NoError(err)
 				s.replace(f.next, f.nextKey, f.cert, f.key)
 				s.Require().NoError(os.WriteFile(f.ca, append(current, nextPEM...), 0o600))
+			},
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			// A rotation renames the new pair into place, and a client on the
+			// host trusts the new file as its ca_file (osapi-io/osapi#2169).
+			name: "when the certificate and ca_file are rotated together, the next handshake trusts the new one at once",
+			tls:  caClient,
+			host: "localhost",
+			change: func(f tlsFixture) {
+				s.replace(f.next, f.nextKey, f.cert, f.key)
+				nextPEM, err := os.ReadFile(f.next)
+				s.Require().NoError(err)
+				s.Require().NoError(os.WriteFile(f.ca, nextPEM, 0o600))
 			},
 			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
 				s.Require().NoError(err)
