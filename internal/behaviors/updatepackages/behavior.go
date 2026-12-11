@@ -30,6 +30,11 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
 )
 
+// mirrorPublishes is why a refresh that changes nothing is not run on a live
+// host.
+const mirrorPublishes = "a mirror can publish new metadata between two refreshes, " +
+	"and the second refresh then reports changed: true"
+
 // Behavior is the updates the package index has for the host, under the
 // packages: package updates. They are not facts about the host but what its
 // repositories have, so the package manager reads them, not gohai: apt on the
@@ -132,26 +137,27 @@ var Behavior = behavior.Register(behavior.Define(
 			"each repository was unchanged. zypper and dnf do not wait for a lock that "+
 			"another process holds: the refresh then fails at once, and says that the "+
 			"package manager is busy.").
-		// The integration test runs this on CI's runner, whose index the
-		// workflow has just refreshed. A refresh that gets new data is in
-		// the provider tests: what the mirrors have is not an example.
-		// After refreshes first, as a live host can run it: the runner's index
-		// can be out of date, and then its first refresh gets new data.
+		// A refresh that gets new data is in the provider tests: what the
+		// mirrors have is not an example. For the same reason, no example
+		// runs on a live host, where a mirror can publish at any time.
 		Example("The repositories are unchanged since the last refresh", UpdateInput{}, Result{},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.After(UpdateInput{}),
 			behavior.Prints("apt-get update", "Hit:1 http://archive.ubuntu.com/ubuntu noble-updates InRelease\n"),
+			behavior.NotLive(mirrorPublishes),
 		).
 		Example("The repositories are unchanged on SUSE", UpdateInput{}, Result{},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.After(UpdateInput{}),
 			behavior.Prints("zypper --non-interactive refresh",
 				"Repository 'repo-oss' is up to date.\nAll repositories have been refreshed.\n"),
+			behavior.NotLive(mirrorPublishes),
 		).
 		Example("The repositories are unchanged on the RHEL family", UpdateInput{}, Result{},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.After(UpdateInput{}),
 			behavior.Prints("dnf makecache --refresh", "Metadata cache created.\n"),
+			behavior.NotLive(mirrorPublishes),
 		).
 		Fails("Another process holds the lock of zypper", UpdateInput{}, "zypper is busy",
 			behavior.OnPlatform(behavior.PlatformSUSE),
