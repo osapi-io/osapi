@@ -34,10 +34,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
+
+// tracerName is the tracer of the reconciler framework.
+const tracerName = "osapi-reconciler"
 
 // The waits of a runner. Tests shorten them.
 var (
@@ -413,13 +418,20 @@ func (r *runner) work(
 }
 
 // reconcile runs the handler on key, puts the key in the queue again as
-// its result asks, and writes the result.
+// its result asks, and writes the result. It is a reconciler.reconcile
+// span of its own: a watch, a timer or a resync starts it, not a request.
 func (r *runner) reconcile(
 	ctx context.Context,
 	q *queue,
 	key string,
 ) {
-	res, err := r.def.handle(ctx, r.deps, Request{Key: key, def: r.def, env: r.m.env})
+	ctx, span := opspan.Root(ctx, tracerName, "reconciler.reconcile",
+		attribute.String("osapi.reconciler.name", r.def.Name),
+		attribute.String("osapi.reconciler.key", key))
+	var err error
+	defer func() { _ = opspan.End(span, err) }()
+	var res Result
+	res, err = r.def.handle(ctx, r.deps, Request{Key: key, def: r.def, env: r.m.env})
 	if ctx.Err() != nil {
 		// The lease ended or the controller stops: the next holder runs
 		// the key again.

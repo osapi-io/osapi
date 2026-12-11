@@ -38,6 +38,13 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation/mocks"
 )
 
+// reconcileSpan is the span of the reconcile that the manager starts.
+var reconcileSpan = trace.NewSpanContext(trace.SpanContextConfig{
+	TraceID:    trace.TraceID{1},
+	SpanID:     trace.SpanID{1},
+	TraceFlags: trace.FlagsSampled,
+})
+
 type ReconcilePublicTestSuite struct {
 	suite.Suite
 }
@@ -50,7 +57,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		validateFunc func(reconciler.Result, error, []sdktrace.ReadOnlySpan, trace.SpanContext)
 	}{
 		{
-			name: "when the send succeeds, the key is done and the send runs in a span",
+			name: "when the send succeeds, the key is done and the send runs in a span under the reconcile",
 			validateFunc: func(
 				res reconciler.Result,
 				err error,
@@ -61,6 +68,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.Zero(res)
 				s.Require().Len(spans, 1)
 				s.Equal("revocation.send", spans[0].Name())
+				s.Equal(reconcileSpan.SpanID(), spans[0].Parent().SpanID())
 				s.Equal(codes.Unset, spans[0].Status().Code)
 				s.Empty(spans[0].Attributes())
 				s.Equal(spans[0].SpanContext().SpanID(), sent.SpanID())
@@ -78,6 +86,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.EqualError(err, "nats: no responders")
 				s.NotErrorIs(err, reconciler.ErrEnded)
 				s.Require().Len(spans, 1)
+				s.Equal(reconcileSpan.SpanID(), spans[0].Parent().SpanID())
 				s.Equal(codes.Error, spans[0].Status().Code)
 				s.Equal("nats: no responders", spans[0].Status().Description)
 				s.Equal(spans[0].SpanContext().SpanID(), sent.SpanID())
@@ -119,8 +128,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				deps.Revoker = sender
 			}
 
+			// The manager runs Reconcile in the span of the reconcile.
+			ctx := trace.ContextWithSpanContext(context.Background(), reconcileSpan)
 			res, err := revocation.Reconcile(
-				context.Background(),
+				ctx,
 				deps,
 				reconciler.Request{Key: reconciler.Tick},
 			)

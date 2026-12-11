@@ -42,6 +42,11 @@ state, and fixes the difference. Its result tells the framework what to do next:
 A handler must be safe to run again with the same key. The resync runs each key
 again, and a key can change while the handler runs.
 
+The framework runs each reconcile in a root span, `reconciler.reconcile`, with
+the name of the reconciler and the key as attributes. An error of the handler
+marks the span failed. Thus the ctx of the handler has a span: start the span of
+an operation with `opspan.Start`, not `opspan.Root`.
+
 `osapi client reconciler list|get|pause|resume|run` shows and changes the
 reconcilers that a controller runs. The `build-a-reconciler` [skill](skills.md)
 gives the same steps to an agent.

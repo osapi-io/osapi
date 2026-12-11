@@ -31,9 +31,8 @@ import (
 const tracerName = "osapi-revocation"
 
 // Reconcile sends the account with its revocations to the NATS server, in a
-// revocation.send span of its own: a timer starts it, not a request. A
-// failed send runs again after a backoff, and the next minute sends again
-// in any case.
+// revocation.send span under the span of the reconcile. A failed send runs
+// again after a backoff, and the next minute sends again in any case.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
@@ -42,7 +41,7 @@ func Reconcile(
 	if d.Revoker == nil {
 		return reconciler.Result{}, nil
 	}
-	ctx, span := opspan.Root(ctx, tracerName, "revocation.send")
+	ctx, span := opspan.Start(ctx, tracerName, "revocation.send")
 
 	return reconciler.Result{}, opspan.End(span, d.Revoker.Send(ctx))
 }
