@@ -25,7 +25,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -269,17 +268,15 @@ func prepare(
 
 				continue
 			}
-			h.setup = true
-			_ = h.FS.MkdirAll(filepath.Dir(g.Path), 0o755)
-			_ = h.FS.WriteFile(g.Path, []byte(g.Content), 0o644)
-			h.setup = false
+			if err := h.given(g); err != nil {
+				return nil, nil, fmt.Sprintf("no Given file %s on the fake host: %v", g.Path, err)
+			}
 		case behavior.GivenObject:
 			h.objects[g.Path] = g
 		case behavior.GivenLink:
-			h.setup = true
-			_ = h.FS.MkdirAll(filepath.Dir(g.Path), 0o755)
-			_ = h.FS.Symlink(g.Content, g.Path)
-			h.setup = false
+			if err := h.given(g); err != nil {
+				return nil, nil, fmt.Sprintf("no Given link %s on the fake host: %v", g.Path, err)
+			}
 		case behavior.GivenOutput:
 			switch {
 			case g.ExitCode != 0:
