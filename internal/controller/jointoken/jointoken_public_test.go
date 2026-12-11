@@ -49,7 +49,10 @@ func (e entry) Value() []byte    { return e.value }
 func (e entry) Revision() uint64 { return e.rev }
 
 // bucket is the enrollment bucket in memory, with an error to return for
-// each call that a test sets.
+// each call that a test sets. It is the second exception of
+// CONTRIBUTING's Test doubles: a double with a real implementation of the
+// behavior under test, a key-value store with revisions, so a test checks
+// what the store keeps rather than the calls it gets.
 type bucket struct {
 	data                                          map[string]entry
 	getErr, createErr, updateErr, delErr, keysErr error
