@@ -28,11 +28,13 @@ import (
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
+
+	"github.com/osapi-io/osapi/internal/checkout"
 )
 
 const (
-	endpointPath = module + "/internal/controller/endpoint"
-	areaPath     = module + "/internal/area"
+	endpointPath = checkout.Module + "/internal/controller/endpoint"
+	areaPath     = checkout.Module + "/internal/area"
 	suitePath    = "github.com/stretchr/testify/suite"
 )
 
@@ -82,7 +84,7 @@ type groupScaffold struct {
 }
 
 func (sc groupScaffold) pkg() string {
-	return module + "/internal/controller/endpoints/" + sc.name
+	return checkout.Module + "/internal/controller/endpoints/" + sc.name
 }
 
 // typeName is a type of the group. Go reads it with the package in front,
@@ -127,7 +129,7 @@ func renderGo(
 	if err := f.Render(&buf); err != nil {
 		return nil, err
 	}
-	imports.LocalPrefix = module
+	imports.LocalPrefix = checkout.Module
 
 	return imports.Process("scaffold.go", buf.Bytes(), &imports.Options{
 		Comments: true, TabIndent: true, TabWidth: 8, FormatOnly: true,

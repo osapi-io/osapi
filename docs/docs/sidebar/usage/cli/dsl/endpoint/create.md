@@ -11,6 +11,9 @@ The group has a list and a get, an empty `Deps` and the tests of its methods.
 Then run the steps that it prints. While its `Deps` is empty, the controller
 needs no wiring. `osapi dsl endpoint spec get` lists each part of the DSL.
 
+The current directory must be an osapi checkout: a directory with a `go.mod`
+whose first line is `module github.com/osapi-io/osapi`.
+
 ```bash
 osapi dsl endpoint create [flags]
 ```

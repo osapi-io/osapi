@@ -28,10 +28,12 @@ import (
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
+
+	"github.com/osapi-io/osapi/internal/checkout"
 )
 
 const (
-	reconcilerPath = module + "/internal/reconciler"
+	reconcilerPath = checkout.Module + "/internal/reconciler"
 	suitePath      = "github.com/stretchr/testify/suite"
 )
 
@@ -80,7 +82,7 @@ type reconcilerScaffold struct {
 }
 
 func (sc reconcilerScaffold) pkg() string {
-	return module + "/internal/reconcilers/" + sc.name
+	return checkout.Module + "/internal/reconcilers/" + sc.name
 }
 
 // kind is the name in Kind: the name with a capital letter.
@@ -112,7 +114,7 @@ func renderGo(
 	if err := f.Render(&buf); err != nil {
 		return nil, err
 	}
-	imports.LocalPrefix = module
+	imports.LocalPrefix = checkout.Module
 
 	return imports.Process("scaffold.go", buf.Bytes(), &imports.Options{
 		Comments: true, TabIndent: true, TabWidth: 8, FormatOnly: true,

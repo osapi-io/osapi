@@ -30,14 +30,16 @@ import (
 
 	"github.com/dave/jennifer/jen"
 	"golang.org/x/tools/imports"
+
+	"github.com/osapi-io/osapi/internal/checkout"
 )
 
 const (
-	behaviorPath     = module + "/internal/behavior"
-	areaPath         = module + "/internal/area"
-	behaviortestPath = module + "/internal/behavior/behaviortest"
-	hostPath         = module + "/internal/behavior/host"
-	atomicfilePath   = module + "/internal/atomicfile"
+	behaviorPath     = checkout.Module + "/internal/behavior"
+	areaPath         = checkout.Module + "/internal/area"
+	behaviortestPath = checkout.Module + "/internal/behavior/behaviortest"
+	hostPath         = checkout.Module + "/internal/behavior/host"
+	atomicfilePath   = checkout.Module + "/internal/atomicfile"
 	avfsPath         = "github.com/avfs/avfs"
 	memfsPath        = "github.com/avfs/avfs/vfs/memfs"
 	gomockPath       = "go.uber.org/mock/gomock"
@@ -97,7 +99,7 @@ type scaffold struct {
 
 // pkg is the import path of the new behavior's package.
 func (sc scaffold) pkg() string {
-	return module + "/internal/behaviors/" + sc.path
+	return checkout.Module + "/internal/behaviors/" + sc.path
 }
 
 // scaffoldSources builds the files of a new behavior; a test swaps it.
@@ -129,7 +131,7 @@ func renderGo(
 	if err := f.Render(&buf); err != nil {
 		return nil, err
 	}
-	imports.LocalPrefix = module
+	imports.LocalPrefix = checkout.Module
 
 	return imports.Process("scaffold.go", buf.Bytes(), &imports.Options{
 		Comments:   true,

@@ -184,7 +184,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			setup:   func() string { return s.T().TempDir() },
 			rname:   "stale",
 			does:    "x",
-			wantErr: "is not an osapi checkout",
+			wantErr: `is not an osapi checkout: the first line of its go.mod must be "module github.com/osapi-io/osapi"`,
 		},
 		{
 			name: "when the reconciler exists already",

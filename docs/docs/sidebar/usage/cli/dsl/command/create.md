@@ -14,6 +14,9 @@ tests of its methods. Then run the steps that it prints. While its `Deps` is
 empty, the CLI needs no wiring. `osapi dsl command spec get` lists each part of
 the DSL.
 
+The current directory must be an osapi checkout: a directory with a `go.mod`
+whose first line is `module github.com/osapi-io/osapi`.
+
 ```bash
 osapi dsl command create [flags]
 ```

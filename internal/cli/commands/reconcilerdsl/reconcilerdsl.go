@@ -25,6 +25,7 @@
 package reconcilerdsl
 
 import (
+	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	// Each reconciler registers itself, so these commands read them.
@@ -66,7 +67,9 @@ var Group = command.Register(command.Define(
 			"reconciler has an Every source, an empty `Deps` and the test of its\n"+
 			"handler. Then run the steps that it prints. While its `Deps` is empty, the\n"+
 			"controller needs no wiring. `osapi dsl reconciler spec get` lists each part\n"+
-			"of the DSL.").
+			"of the DSL."+
+			"\n\nThe current directory must be an osapi checkout: a directory with a `go.mod`\n"+
+			"whose first line is `"+checkout.Marker+"`.").
 		Example(`--name stale --description "Deletes each machine that is offline for too long."`).
 		Prints(sampleCreate).
 		Fails("no name", CreateInput{Description: "x"}).
