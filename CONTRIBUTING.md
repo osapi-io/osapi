@@ -70,7 +70,8 @@ mise install
   site and the React UI.
 - **[uv].** A Python package runner. `just md-fmt` uses it to run [mdformat]. It
   installs nothing into the repository.
-- **[just].** The task runner. Use it to build, test and format.
+- **[just].** The task runner. Use it to build, test and format. Without mise,
+  install it with `brew install just`.
 - **[NATS CLI].** Command-line tools for NATS. Use them to debug and monitor
   during development. Install them with `brew install nats-io/nats-tools/nats`.
 
@@ -217,38 +218,29 @@ module versions. `go.mod` has no `replace` directive.
 
 ## Code style
 
-[golangci-lint] formats the Go code with the formatters that `.golangci.yml`
-enables: gci, [gofumpt] and golines. It also examines the Go code for problems.
-`just go-fmt` formats, and `just go-fmt-check` checks. CI makes sure that the
-format and the lint pass.
+[gofumpt] formats the Go code. [golangci-lint] examines the Go code for
+problems. CI makes sure that both pass.
 
 ```bash
 just go-fmt-check   # Check formatting
 just go-fmt         # Auto-fix formatting
 just go-vet         # Run linter
+just go-dead-check  # Fail on functions that nothing reaches
 ```
-
-Do not write `//nolint:revive`. It hides a problem. Fix the name or the code. A
-type whose API name must differ from its Go name gets an explicit name, as a
-field gets one with `json`: the controller's endpoint types use the `schema` tag
-(`osapi dsl endpoint spec` describes it).
-
-Do not write an em dash, in a page or in a Go comment. The generated docs come
-from the comments, so a comment is a page too.
 
 `.golangci.yml` lists the linters that run. Read the list there. A copy of the
 list in a page becomes incorrect when the configuration changes. Formatting does
 not apply to generated files (`*.gen.go`, `*.pb.go`).
 
-[Prettier] formats the TypeScript and the CSS in `ui/`. [ESLint] examines them
-for problems. `just test` checks the format, so CI makes sure that it is
-correct.
+Do not write `//nolint:revive`. It hides a problem and does not fix it. Fix the
+name or the code. When a name must be different in an API, give it an explicit
+name, such as a struct tag.
 
-```bash
-just react-fmt-check   # Check UI formatting
-just react-fmt         # Auto-fix UI formatting
-just react-lint        # Run ESLint
-```
+Do not write an em dash, in a page or in a Go comment. The generated docs come
+from the comments, so a comment is a page too.
+
+`go-dead-check` runs `deadcode`. It fails on each function that no `main` and no
+test reaches, which no linter finds. Remove the function, or call it.
 
 ### Documentation
 
@@ -373,6 +365,10 @@ that file.
 - Read and write files through [avfs], so that a test can use a file system in
   memory. This applies to tools that run at build time too: generators,
   scaffolders and the tools that write docs.
+- Use NATS through [nats-client](https://github.com/osapi-io/nats-client). A
+  package may import `nats.go` or `jetstream` for their types. A call that
+  connects, creates a stream, a KV bucket or an object store, publishes or
+  subscribes goes through nats-client. nats-client itself is the exception.
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Then the chain names each
   layer. `errors.Is` and `errors.As` can examine the chain.
 - Return early. Do not put the successful path inside conditions.
@@ -410,12 +406,8 @@ that file.
 
 ### NATS access
 
-- Call NATS only through the methods of
-  [nats-client](https://github.com/osapi-io/nats-client). A package may import
-  `nats.go` or `jetstream` for their types. A call that connects, creates a
-  stream, a KV bucket or an object store, publishes or subscribes goes through
-  nats-client, and no package keeps a JetStream handle. Each method makes the
-  span and the metric of its call. Thus a direct call is not in a trace, and the
+- No package keeps a JetStream handle. Each method of nats-client makes the span
+  and the metric of its call. Thus a direct call is not in a trace, and the
   trace does not show that it is missing.
 - Give each method the `ctx` of the work, and the name of the bucket or the
   stream. A bucket goes into a package as its name, not as a handle.
@@ -602,7 +594,6 @@ again, and checks that the result is valid.
 just test           # Run all tests (lint + unit + coverage + markdown format)
 just go-unit       # Run unit tests only
 just go-unit-cov   # Generate coverage report
-just go-unit-int   # Run integration tests
 go test -run TestName -v ./internal/job/...  # Run a single test
 ```
 
@@ -1035,7 +1026,9 @@ type prints as a tree. The group's commands need no file in `cmd/`: the group's
 one line, `CommandLong` and `SubDoc` give the help of its command and of each
 `.Sub` segment. A new group starts from `osapi dsl endpoint create`, and
 `just endpoint-scaffold-check` holds what it writes to its tests. The
-`build-an-endpoint` skill has the steps.
+`build-an-endpoint` skill has the steps. A type whose API name is different from
+its Go name gets the `schema` tag, as a field gets `json`.
+`osapi dsl endpoint spec get` describes the tag.
 
 ### Rules a domain has to follow
 
@@ -1097,6 +1090,16 @@ binary. [UI Development][ui-development] gives the prerequisites, the
 development server, the code style and the component conventions.
 [UI Architecture][ui-architecture] tells how the binary embeds the UI. It also
 gives the component layers and the flow that generates the SDK.
+
+[Prettier] formats the TypeScript and the CSS in `ui/`. [ESLint] examines them
+for problems. `just test` checks the format, so CI makes sure that it is
+correct.
+
+```bash
+just react-fmt-check   # Check UI formatting
+just react-fmt         # Auto-fix UI formatting
+just react-lint        # Run ESLint
+```
 
 ## Documentation
 
