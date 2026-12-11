@@ -30,7 +30,7 @@ var (
 		Name: "agent", Kind: KindSigning, Component: "agent", State: StateOK,
 		File: "/var/lib/osapi/agent/pki/agent.key", Algorithm: "Ed25519", Approved: true,
 		Fingerprint: "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
-		Admit: "osapi client admission admit --machine-id 4c4c4544-0035-4b10-8031-b4c04f4d3332 " +
+		Admit: "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 " +
 			"--fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
 	}
 	sampleJetStream = Key{
