@@ -5,7 +5,7 @@ import type { Admission } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
 const record: Admission = {
-  machine_id: "d530664edc1c431eb5ef1e9dfd6617a5",
+  machine_id: "eccbc87e4b5ce2fe28308fd9f2a7baf3",
   hostname: "web-03",
   state: "pending",
   online: true,

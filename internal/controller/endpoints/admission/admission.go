@@ -78,7 +78,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Explain("Returns one machine's admission record by machine ID.").
 		Returns("The admission record.").
 		Command("Get a machine's admission record", "").
-		Example("--machine-id d530664edc1c431eb5ef1e9dfd6617a5").
+		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
 		Prints(samplePending).
 		Errors(endpoint.NotFound(ErrNotFound, "No admission record for the machine.")),
 	endpoint.Post[AdmitInput, struct{}]("admit").
@@ -99,7 +99,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"Run `osapi pki key get --name agent` on the machine, and give the fingerprint that it\n"+
 				"prints. The controller admits the machine only when the fingerprint is the\n"+
 				"one of the key in its request.").
-		Example("--machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:1f53dea6...").
+		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...").
 		Errors(
 			endpoint.NotFound(ErrNotFound, "No pending request from the machine."),
 			endpoint.Conflict(ErrMismatch, "The fingerprint does not match the request."),
@@ -117,7 +117,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"machine that asks again is flagged.").
 		Returns("The machine is rejected.").
 		Command("Reject a pending machine", "").
-		Example("--machine-id d530664edc1c431eb5ef1e9dfd6617a5 --reason \"unknown host\"").
+		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --reason \"unknown host\"").
 		Errors(endpoint.NotFound(ErrNotFound, "No pending request from the machine.")),
 	endpoint.Post[MachineInput, struct{}]("revoke").
 		AdminOnly().
@@ -133,7 +133,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Revoke an admitted machine",
 			"The controller removes the key of the machine. Its responses and its\n"+
 				"registration stop verifying at once, so a target does not find it.").
-		Example("--machine-id d530664edc1c431eb5ef1e9dfd6617a5").
+		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
 		Errors(endpoint.NotFound(ErrNotFound, "No admitted machine with the ID.")),
 	endpoint.Delete[MachineInput, struct{}]("delete").
 		AdminOnly().
@@ -150,7 +150,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"The controller removes the key of the machine and each record of it. Unlike\n"+
 				"revoke, it keeps no record, so a machine that asks again is new. Use it\n"+
 				"before a machine is rebuilt or removed.").
-		Example("--machine-id d530664edc1c431eb5ef1e9dfd6617a5").
+		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
 		Errors(endpoint.NotFound(ErrNotFound, "No record of the machine.")),
 ))
 

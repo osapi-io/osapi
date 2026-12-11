@@ -15,7 +15,7 @@ import (
 var admissionListCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission list\n\x1b[1;38;2;0;213;255mAdmissions (2):\x1b[0m\n  \x1b[38;2;10;143;176mMACHINE ID                        \x1b[0m\x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE     \x1b[0m\x1b[38;2;10;143;176mONLINE  \x1b[0m\x1b[38;2;10;143;176mLAST SEEN  \x1b[0m\x1b[38;2;10;143;176mFINGERPRINT\x1b[0m\n  \x1b[38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5\x1b[0m  \x1b[1mweb-03\x1b[0m    pending   yes     8s         SHA256:1f53dea6b0c3e...\n  \x1b[38;2;138;138;138m8f14e45fceea167a5a36dedd4bea2543\x1b[0m  \x1b[1mweb-01\x1b[0m    admitted  yes     8s         SHA256:9a7c3e1b5d2f4...\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"total_items\": 2,\n  \"items\": [\n    {\n      \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n      \"hostname\": \"web-03\",\n      \"state\": \"pending\",\n      \"online\": true,\n      \"last_seen\": \"2026-01-15T09:59:52Z\",\n      \"fingerprint\": \"SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\",\n      \"encryption_key\": \"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\",\n      \"requested_at\": \"2026-01-15T09:40:00Z\"\n    },\n    {\n      \"machine_id\": \"8f14e45fceea167a5a36dedd4bea2543\",\n      \"hostname\": \"web-01\",\n      \"state\": \"admitted\",\n      \"online\": true,\n      \"last_seen\": \"2026-01-15T09:59:52Z\",\n      \"fingerprint\": \"SHA256:9a7c3e1b5d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f1a3c\",\n      \"encryption_key\": \"BMZNeoFQM2Jn2FyzAJvsHXrFT1T8vNHfsPS1c09_uxIyhom9_kn_vJIRmuDL3MYmZjkWWwSbXSjzJEZOKzQrots\",\n      \"admitted_at\": \"2026-01-15T09:40:00Z\"\n    }\n  ]\n}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission list\n\x1b[1;38;2;0;213;255mAdmissions (2):\x1b[0m\n  \x1b[38;2;10;143;176mMACHINE ID                        \x1b[0m\x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE     \x1b[0m\x1b[38;2;10;143;176mONLINE  \x1b[0m\x1b[38;2;10;143;176mLAST SEEN  \x1b[0m\x1b[38;2;10;143;176mFINGERPRINT\x1b[0m\n  \x1b[38;2;138;138;138meccbc87e4b5ce2fe28308fd9f2a7baf3\x1b[0m  \x1b[1mweb-03\x1b[0m    pending   yes     8s         SHA256:1f53dea6b0c3e...\n  \x1b[38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5\x1b[0m  \x1b[1mweb-01\x1b[0m    admitted  yes     8s         SHA256:9a7c3e1b5d2f4...\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"total_items\": 2,\n  \"items\": [\n    {\n      \"machine_id\": \"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\n      \"hostname\": \"web-03\",\n      \"state\": \"pending\",\n      \"online\": true,\n      \"last_seen\": \"2026-01-15T09:59:52Z\",\n      \"fingerprint\": \"SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\",\n      \"encryption_key\": \"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\",\n      \"requested_at\": \"2026-01-15T09:40:00Z\"\n    },\n    {\n      \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n      \"hostname\": \"web-01\",\n      \"state\": \"admitted\",\n      \"online\": true,\n      \"last_seen\": \"2026-01-15T09:59:52Z\",\n      \"fingerprint\": \"SHA256:9a7c3e1b5d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f1a3c\",\n      \"encryption_key\": \"BMZNeoFQM2Jn2FyzAJvsHXrFT1T8vNHfsPS1c09_uxIyhom9_kn_vJIRmuDL3MYmZjkWWwSbXSjzJEZOKzQrots\",\n      \"admitted_at\": \"2026-01-15T09:40:00Z\"\n    }\n  ]\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client admission list\n  osapi client admission list --state pending",
@@ -32,10 +32,10 @@ var admissionListCmd = &cobra.Command{
 var admissionGetCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5\n\x1b[1;38;2;0;213;255mAdmission:\x1b[0m\n  \x1b[38;2;10;143;176mMachine ID:\x1b[0m      d530664edc1c431eb5ef1e9dfd6617a5\n  \x1b[38;2;10;143;176mHostname:\x1b[0m        web-03\n  \x1b[38;2;10;143;176mState:\x1b[0m           pending\n  \x1b[38;2;10;143;176mOnline:\x1b[0m          yes\n  \x1b[38;2;10;143;176mLast seen:\x1b[0m       8s\n  \x1b[38;2;10;143;176mFingerprint:\x1b[0m     SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\n  \x1b[38;2;10;143;176mEncryption key:\x1b[0m  BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\n  \x1b[38;2;10;143;176mRequested at:\x1b[0m    20m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n  \"hostname\": \"web-03\",\n  \"state\": \"pending\",\n  \"online\": true,\n  \"last_seen\": \"2026-01-15T09:59:52Z\",\n  \"fingerprint\": \"SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\",\n  \"encryption_key\": \"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\",\n  \"requested_at\": \"2026-01-15T09:40:00Z\"\n}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission get --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3\n\x1b[1;38;2;0;213;255mAdmission:\x1b[0m\n  \x1b[38;2;10;143;176mMachine ID:\x1b[0m      eccbc87e4b5ce2fe28308fd9f2a7baf3\n  \x1b[38;2;10;143;176mHostname:\x1b[0m        web-03\n  \x1b[38;2;10;143;176mState:\x1b[0m           pending\n  \x1b[38;2;10;143;176mOnline:\x1b[0m          yes\n  \x1b[38;2;10;143;176mLast seen:\x1b[0m       8s\n  \x1b[38;2;10;143;176mFingerprint:\x1b[0m     SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\n  \x1b[38;2;10;143;176mEncryption key:\x1b[0m  BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\n  \x1b[38;2;10;143;176mRequested at:\x1b[0m    20m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"machine_id\": \"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\n  \"hostname\": \"web-03\",\n  \"state\": \"pending\",\n  \"online\": true,\n  \"last_seen\": \"2026-01-15T09:59:52Z\",\n  \"fingerprint\": \"SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a\",\n  \"encryption_key\": \"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs\",\n  \"requested_at\": \"2026-01-15T09:40:00Z\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5",
+	Example: "  osapi client admission get --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3",
 	Long:    "Returns one machine's admission record by machine ID.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
@@ -49,10 +49,10 @@ var admissionGetCmd = &cobra.Command{
 var admissionAdmitCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:1f53dea6...\n\x1b[38;2;103;234;147m✓\x1b[0m d530664edc1c431eb5ef1e9dfd6617a5 admitted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"d530664edc1c431eb5ef1e9dfd6617a5\",\"result\":\"admitted\"}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission admit --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...\n\x1b[38;2;103;234;147m✓\x1b[0m eccbc87e4b5ce2fe28308fd9f2a7baf3 admitted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\"result\":\"admitted\"}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:1f53dea6...",
+	Example: "  osapi client admission admit --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...",
 	Long:    "Run `osapi pki key get --name agent` on the machine, and give the fingerprint that it\nprints. The controller admits the machine only when the fingerprint is the\none of the key in its request.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
@@ -67,10 +67,10 @@ var admissionAdmitCmd = &cobra.Command{
 var admissionRejectCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission reject --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --reason \"unknown host\"\n\x1b[38;2;103;234;147m✓\x1b[0m d530664edc1c431eb5ef1e9dfd6617a5 rejected\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"d530664edc1c431eb5ef1e9dfd6617a5\",\"result\":\"rejected\"}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission reject --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --reason \"unknown host\"\n\x1b[38;2;103;234;147m✓\x1b[0m eccbc87e4b5ce2fe28308fd9f2a7baf3 rejected\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\"result\":\"rejected\"}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client admission reject --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --reason \"unknown host\"",
+	Example: "  osapi client admission reject --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --reason \"unknown host\"",
 	Long:    "Rejects a pending machine, and keeps a record of the decision, so a machine that asks again is flagged.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
@@ -85,10 +85,10 @@ var admissionRejectCmd = &cobra.Command{
 var admissionRevokeCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission revoke --machine-id d530664edc1c431eb5ef1e9dfd6617a5\n\x1b[38;2;103;234;147m✓\x1b[0m d530664edc1c431eb5ef1e9dfd6617a5 revoked\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"d530664edc1c431eb5ef1e9dfd6617a5\",\"result\":\"revoked\"}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission revoke --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3\n\x1b[38;2;103;234;147m✓\x1b[0m eccbc87e4b5ce2fe28308fd9f2a7baf3 revoked\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\"result\":\"revoked\"}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client admission revoke --machine-id d530664edc1c431eb5ef1e9dfd6617a5",
+	Example: "  osapi client admission revoke --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3",
 	Long:    "The controller removes the key of the machine. Its responses and its\nregistration stop verifying at once, so a target does not find it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
@@ -102,10 +102,10 @@ var admissionRevokeCmd = &cobra.Command{
 var admissionDeleteCmd = &cobra.Command{
 	Annotations: map[string]string{
 		reference.Permission: "admission:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5\n\x1b[38;2;103;234;147m✓\x1b[0m d530664edc1c431eb5ef1e9dfd6617a5 deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"d530664edc1c431eb5ef1e9dfd6617a5\",\"result\":\"deleted\"}\n```",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client admission delete --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3\n\x1b[38;2;103;234;147m✓\x1b[0m eccbc87e4b5ce2fe28308fd9f2a7baf3 deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"machine_id\":\"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\"result\":\"deleted\"}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5",
+	Example: "  osapi client admission delete --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3",
 	Long:    "The controller removes the key of the machine and each record of it. Unlike\nrevoke, it keeps no record, so a machine that asks again is new. Use it\nbefore a machine is rebuilt or removed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
