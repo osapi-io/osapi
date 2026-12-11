@@ -630,11 +630,15 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				}))
 				startManager(&s.Suite, nc, reconcileBucket, "controller-02.example.com", failing)
 
+				// A reconcile writes its result before the status that holds
+				// its error: wait for both.
 				var got reconciler.Details
 				s.Eventually(func() bool {
 					got, err = m.Get(context.Background(), "web")
 
-					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+					return err == nil && len(got.Status.Controllers) == 2 &&
+						len(got.Results) == 2 &&
+						got.Status.LastErr != ""
 				}, wait, 10*time.Millisecond)
 				s.Equal("controller-01", got.Status.Controllers[0].Controller)
 				s.Equal("controller-02.example.com", got.Status.Controllers[1].Controller)
