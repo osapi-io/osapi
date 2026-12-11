@@ -281,6 +281,17 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 			},
 			want: []string{"running it again reports changed: true"},
 		},
+		{
+			name: "when the file of ExistsAfter is under a file",
+			given: []behavior.HostOption{
+				behavior.Exists("/var/lib/pkg/tree", "not-installed"),
+				behavior.ExistsAfter("apt-get install -- tree", "/var/lib/pkg/tree/x", "installed"),
+			},
+			want: []string{
+				`no Given file /var/lib/pkg/tree/x on the fake host after "apt-get install -- tree"`,
+				"running it again reports changed: true",
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -553,6 +564,33 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{}),
 			},
 			want: []string{"no provider on the fake host"},
+		},
+		{
+			name:     "when a Given file is under a Given file",
+			platform: onDebian(nil),
+			methods: []behavior.Option{
+				behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{},
+					behavior.Exists("/etc/a", "x"), behavior.Exists("/etc/a/b", "y")),
+			},
+			want: []string{"no Given file /etc/a/b on the fake host"},
+		},
+		{
+			name:     "when a Given file is a Given directory",
+			platform: onDebian(nil),
+			methods: []behavior.Option{
+				behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{},
+					behavior.Exists("/etc/a/b", "x"), behavior.Exists("/etc/a", "y")),
+			},
+			want: []string{"no Given file /etc/a on the fake host"},
+		},
+		{
+			name:     "when a Given link is a Given file",
+			platform: onDebian(nil),
+			methods: []behavior.Option{
+				behavior.Read("get", getNote).Example("The note", getIn{}, noteOut{},
+					behavior.Exists("/etc/a", "x"), behavior.Links("/etc/a", "/etc/b")),
+			},
+			want: []string{"no Given link /etc/a on the fake host"},
 		},
 		{
 			name:     "when After names an input no method takes",

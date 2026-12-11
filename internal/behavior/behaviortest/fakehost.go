@@ -416,6 +416,23 @@ func (h *fakeHost) Fatalf(
 	h.Errorf(format, args...)
 }
 
+// given makes the file or the link that g declares. It is the setup of an
+// example, not a write of the behavior.
+func (h *fakeHost) given(
+	g behavior.Given,
+) error {
+	h.setup = true
+	defer func() { h.setup = false }()
+	if err := h.FS.MkdirAll(filepath.Dir(g.Path), 0o755); err != nil {
+		return err
+	}
+	if g.Kind == behavior.GivenLink {
+		return h.FS.Symlink(g.Content, g.Path)
+	}
+
+	return h.FS.WriteFile(g.Path, []byte(g.Content), 0o644)
+}
+
 // next counts a call and fails the one numbered failAt.
 func (h *fakeHost) next() error {
 	h.calls++
@@ -471,11 +488,12 @@ func (h *fakeHost) commands(
 		h.ran = append(h.ran, line)
 		h.history = append(h.history, line)
 		for _, g := range h.laterFiles {
-			if g.After == line {
-				h.setup = true
-				_ = h.FS.MkdirAll(filepath.Dir(g.Path), 0o755)
-				_ = h.FS.WriteFile(g.Path, []byte(g.Content), 0o644)
-				h.setup = false
+			if g.After != line {
+				continue
+			}
+			if err := h.given(g); err != nil {
+				h.report(fmt.Sprintf(
+					"no Given file %s on the fake host after %q: %v", g.Path, line, err))
 			}
 		}
 
