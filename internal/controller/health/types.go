@@ -185,6 +185,9 @@ type Health struct {
 	// querying NATS on every poll cycle.
 	metricsCache   *cachedMetrics
 	metricsCacheMu sync.RWMutex
+	// lastRegistry is each component of the last read of the registry, by
+	// type.hostname. metricsCacheMu guards it.
+	lastRegistry map[string]bool
 
 	// MetricsRefreshInterval overrides the default metrics cache TTL
 	// for the background refresh goroutine. Zero uses metricsCacheTTL.

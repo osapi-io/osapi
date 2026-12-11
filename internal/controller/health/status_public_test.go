@@ -662,12 +662,12 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 	}
 	tests := []struct {
 		name         string
-		registry     func() ([]health.ComponentEntry, error)
+		registry     func(read int) ([]health.ComponentEntry, error)
 		validateFunc func(handler *health.Health, reads *int, log *bytes.Buffer)
 	}{
 		{
 			name: "when cache is fresh serves cached metrics",
-			registry: func() ([]health.ComponentEntry, error) {
+			registry: func(int) ([]health.ComponentEntry, error) {
 				return []health.ComponentEntry{webEntry}, nil
 			},
 			validateFunc: func(handler *health.Health, reads *int, _ *bytes.Buffer) {
@@ -683,7 +683,7 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 		},
 		{
 			name: "when the registry read left out an entry, it logs the key and is not cached",
-			registry: func() ([]health.ComponentEntry, error) {
+			registry: func(int) ([]health.ComponentEntry, error) {
 				return []health.ComponentEntry{webEntry}, &health.SkippedEntriesError{
 					Keys: map[string]error{"controller.ctl-01": errors.New("kv: timeout")},
 				}
@@ -701,8 +701,43 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 			},
 		},
 		{
+			name: "when a registry read lost a component that the last read had, it is not cached",
+			registry: func(read int) ([]health.ComponentEntry, error) {
+				ctl := health.ComponentEntry{Type: "controller", Hostname: "ctl-01"}
+				skip := &health.SkippedEntriesError{
+					Keys: map[string]error{"nats.nats-01": errors.New("kv: timeout")},
+				}
+				switch read {
+				case 1:
+					return []health.ComponentEntry{webEntry, ctl}, skip
+				case 2:
+					// A read with a skip keeps the components of the last
+					// read, as its skip can be one of them.
+					return []health.ComponentEntry{webEntry}, skip
+				default:
+					return []health.ComponentEntry{webEntry}, nil
+				}
+			},
+			validateFunc: func(handler *health.Health, reads *int, log *bytes.Buffer) {
+				handler.Status(s.ctx)
+				handler.Status(s.ctx)
+
+				// The third read lost ctl-01: it is not cached.
+				resp := handler.Status(s.ctx)
+				s.Require().Len(resp.Registry, 1)
+				s.Contains(log.String(), "a registry read lost a component that the last read had")
+				s.Contains(log.String(), "key=controller.ctl-01")
+
+				// The fourth read has the components of the third: it is
+				// cached, as after a component left.
+				handler.Status(s.ctx)
+				handler.Status(s.ctx)
+				s.Equal(4, *reads)
+			},
+		},
+		{
 			name: "when the registry read failed, it is not cached",
-			registry: func() ([]health.ComponentEntry, error) {
+			registry: func(int) ([]health.ComponentEntry, error) {
 				return nil, errors.New("list registry keys: boom")
 			},
 			validateFunc: func(handler *health.Health, reads *int, _ *bytes.Buffer) {
@@ -744,7 +779,7 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 				ComponentRegistryFn: func(_ context.Context) ([]health.ComponentEntry, error) {
 					reads++
 
-					return tc.registry()
+					return tc.registry(reads)
 				},
 			}
 			var log bytes.Buffer
