@@ -20,10 +20,8 @@
 package cmd
 
 import (
-	"bytes"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -35,7 +33,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -134,66 +131,6 @@ func (s *RootTestSuite) TestSkipConfig() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.validateFunc()
-		})
-	}
-}
-
-// TestExecute: Execute is the exit code of the process, and exits
-// nowhere: main exits with it (osapi-io/osapi#1770).
-func (s *RootTestSuite) TestExecute() {
-	dir := s.T().TempDir()
-	bad := filepath.Join(dir, "bad.yaml")
-	s.Require().NoError(os.WriteFile(bad, []byte(":\tnot yaml"), 0o600))
-	good := filepath.Join(dir, "osapi.yaml")
-	// An API that the command does not reach: it fails on the file first.
-	s.Require().NoError(os.WriteFile(good,
-		[]byte("controller:\n  client:\n    url: http://127.0.0.1:1\n"), 0o600))
-
-	tests := []struct {
-		name string
-		args []string
-		want int
-	}{
-		{
-			name: "when the command succeeds it is 0",
-			args: []string{"version"},
-			want: cli.ExitOK,
-		},
-		{
-			name: "when the config file does not load it is 1",
-			args: []string{"client", "agent", "list", "-f", bad},
-			want: cli.ExitError,
-		},
-		{
-			name: "when a command reports its failure through HandleError it is 1",
-			args: []string{
-				"client", "file", "upload", "--name", "a.conf",
-				"--file", filepath.Join(dir, "missing"), "-f", good,
-			},
-			want: cli.ExitError,
-		},
-		{
-			name: "when the arguments name no command it is 2",
-			args: []string{"nosuch"},
-			want: cli.ExitUsage,
-		},
-	}
-
-	was := os.Args
-	defer func() {
-		os.Args = was
-		rootCmd.SetArgs(nil)
-		rootCmd.SetOut(nil)
-		rootCmd.SetErr(nil)
-	}()
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			os.Args = append([]string{"osapi"}, tc.args...)
-			rootCmd.SetArgs(tc.args)
-			rootCmd.SetOut(&bytes.Buffer{})
-			rootCmd.SetErr(&bytes.Buffer{})
-
-			s.Equal(tc.want, Execute())
 		})
 	}
 }

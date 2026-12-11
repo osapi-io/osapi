@@ -128,8 +128,8 @@ On that host, nothing serves an object or the file-state bucket:
 The behavior calls the behaviors that it requires, such as `group`, `user`,
 `directory`, `file` and `service`, with `behavior.Call`, as a served behavior
 does. `internal/behaviors/install` is the worked example, and
-`cmd/install_deps.go` builds its host. `Local` is in
-`docs/docs/sidebar/development/dsl/behavior.md`.
+`privileged.LocalHost`, in `internal/privileged/localhost.go`, builds its host.
+`Local` is in `docs/docs/sidebar/development/dsl/behavior.md`.
 
 ## Types, not strings
 

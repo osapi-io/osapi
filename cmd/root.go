@@ -22,13 +22,8 @@
 package cmd
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
@@ -40,7 +35,6 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
-	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 var (
@@ -85,48 +79,7 @@ func Root() *cobra.Command {
 // process. main exits with it: Execute does not exit, so the deferred work
 // runs.
 func Execute() int {
-	// A mistake in how the commands are put together, such as a group
-	// registered twice, is reported while they register. osapi stops here
-	// with each of them.
-	if err := wiring.Take(); err != nil {
-		fmt.Fprintln(os.Stderr, "osapi is built wrong:", err)
-
-		return cli.ExitError
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Handle interrupt signals
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-sigChan
-		cancel()
-	}()
-
-	cli.GuardGroups(rootCmd)
-
-	cmd, err := rootCmd.ExecuteContextC(ctx)
-	cli.FlushKV()
-	// Cobra skips PersistentPostRun after an error, so the span of a client
-	// command ends, and its tracer flushes, here.
-	endCommandTrace()
-	if err == nil {
-		// A command that reported its failure through cli.HandleError
-		// returned no error.
-		return cli.Reported()
-	}
-	var fatal *cli.FatalError
-	switch {
-	case errors.As(err, &fatal):
-		cli.PrintFatal(fatal)
-	case !errors.Is(err, command.FailedError{}):
-		// A command whose output says what failed has printed it already.
-		cli.PrintError(os.Stderr, cmd, err, jsonOutput)
-	}
-
-	return cli.ExitCode(err)
+	return cli.Execute(rootCmd, os.Stderr, func() bool { return jsonOutput }, endCommandTrace)
 }
 
 func init() {
@@ -167,25 +120,8 @@ func init() {
 }
 
 // skipConfig reports whether the command being run needs no config file.
-//
-// It asks Cobra which command the arguments resolve to rather than reading
-// os.Args[1] directly. Reading the raw argument missed `help` and `completion`,
-// which Cobra adds itself, so both exited 1 on a host with no config file. It
-// also misses a flag before the subcommand, and a subcommand of one that is
-// skipped, which is why the resolved command's parents are checked too.
 func skipConfig() bool {
-	cmd, _, err := rootCmd.Find(os.Args[1:])
-	if err != nil || cmd == nil {
-		return false
-	}
-
-	for c := cmd; c != nil; c = c.Parent() {
-		if skipConfigCmds[c.CommandPath()] {
-			return true
-		}
-	}
-
-	return false
+	return cli.SkipsConfig(rootCmd, os.Args[1:], skipConfigCmds)
 }
 
 // initConfig reads the config file into appConfig. A file that does not
