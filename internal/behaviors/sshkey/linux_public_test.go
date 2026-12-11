@@ -141,9 +141,10 @@ func (s *LinuxPublicTestSuite) TestKeys() {
 }
 
 // TestRemove: a user that the user behavior cannot read is the error, not
-// a key that is not there. A user outside /home, whose file the steps do not
-// write, has nothing to remove when it has no such key, and an error when it
-// has one.
+// a key that is not there, and a user that the list does not have has no
+// key to remove. A user outside /home, whose file the steps do not write,
+// has nothing to remove when it has no such key, and an error when it has
+// one.
 func (s *LinuxPublicTestSuite) TestRemove() {
 	tests := []struct {
 		name       string
@@ -154,6 +155,10 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 		wantErr    string
 	}{
 		{name: "when the user behavior fails", userErr: errors.New("boom"), wantErr: "boom"},
+		{
+			name:    "when the host does not have the user, nothing is removed",
+			account: user.Account{Name: "alice", UID: 1000, Home: "/home/alice"},
+		},
 		{
 			name:    "when a user outside /home has no such key",
 			account: user.Account{Name: "osapitest", UID: 999, Home: "/nonexistent"},
@@ -176,7 +181,7 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			users := usermocks.NewMockProvider(ctrl)
-			users.EXPECT().Get(gomock.Any(), "osapitest").Return(tc.account, tc.userErr)
+			users.EXPECT().List(gomock.Any()).Return([]user.Account{tc.account}, tc.userErr)
 			defer sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
 				if tc.collectErr != nil {
 					return nil, tc.collectErr
