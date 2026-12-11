@@ -25,6 +25,7 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/godbus/dbus/v5"
 	"golang.org/x/sys/unix"
 )
@@ -109,16 +110,16 @@ func SetWatch(
 	return func() { watchTicks, afterRun = oldTicks, oldAfter }
 }
 
-// SetSELinux points the check of SELinux at the file enforce and reads
+// SetSELinux points the check of SELinux at the host host and reads
 // labels with get, and gives what puts them back.
 func SetSELinux(
-	enforce string,
+	host avfs.VFS,
 	get func(path string, attr string, dest []byte) (int, error),
 ) func() {
-	oldEnforce, oldGet := selinuxEnforce, getxattr
-	selinuxEnforce, getxattr = enforce, get
+	oldHost, oldGet := hostFS, getxattr
+	hostFS, getxattr = host, get
 
-	return func() { selinuxEnforce, getxattr = oldEnforce, oldGet }
+	return func() { hostFS, getxattr = oldHost, oldGet }
 }
 
 // BrokerSpans is brokerSpans, for the tests of its times.

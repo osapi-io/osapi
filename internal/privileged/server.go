@@ -42,6 +42,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rootpath"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
@@ -478,23 +479,20 @@ func refuse(
 }
 
 // SELinuxRefuses reports whether SELinux keeps systemd from mounting over
-// path: SELinux enforces, and path has the type shadow_t, as /etc/shadow
-// and /etc/gshadow have on Fedora and openSUSE.
+// path: path has the type shadow_t, as /etc/shadow and /etc/gshadow have
+// on Fedora and openSUSE, and SELinux enforces, as gohai reads it.
 func SELinuxRefuses(
 	path string,
 ) bool {
-	data, err := avfs.ReadFile(hostFS, selinuxEnforce)
-	if err != nil || strings.TrimSpace(string(data)) != "1" {
-		return false
-	}
 	label := make([]byte, 256)
 	n, err := getxattr(path, "security.selinux", label)
+	if err != nil || !strings.Contains(string(label[:n]), ":shadow_t:") {
+		return false
+	}
 
-	return err == nil && strings.Contains(string(label[:n]), ":shadow_t:")
+	// Unmountable has no ctx, and gohai reads only files here.
+	return securitypolicy.Mode(context.Background(), hostFS) == securitypolicy.Enforcing
 }
-
-// selinuxEnforce is the file that holds 1 when SELinux enforces.
-var selinuxEnforce = "/sys/fs/selinux/enforce"
 
 // getxattr reads an extended attribute of a file.
 var getxattr = unix.Getxattr
