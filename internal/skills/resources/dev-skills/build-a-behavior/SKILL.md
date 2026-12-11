@@ -21,8 +21,7 @@ tells about itself:
 
 A behavior is work on a host. An operation that runs on the controller itself,
 such as the agents, the jobs or the audit log, is an endpoint. The
-build-an-endpoint skill covers it:
-`go run . skill get --name build-an-endpoint`.
+build-an-endpoint skill covers it: `osapi skill get --name build-an-endpoint`.
 
 Ask these tools. Do not use your memory. If a tool and this skill do not agree,
 the tool is correct. If the platform does not have what you need, stop and say
@@ -33,11 +32,16 @@ code around it.
 
 A behavior is built in an osapi checkout: a clone of `osapi-io/osapi`, whose
 `go.mod` starts with `module github.com/osapi-io/osapi`. osapi has no extensions
-yet. Thus with only the binary, you can read `osapi dsl behavior spec get`, but
-you cannot build a behavior. The commands below that start with `go run .`,
-`just`, `mise` or `go doc` need the checkout. With the binary, `osapi dsl ...`
-gives the same answers as `go run . dsl ...`, for the behaviors in the binary
-only.
+yet. Thus with only the binary, you can read what osapi has, but you cannot
+build a behavior.
+
+`osapi` in this skill is the binary. Its catalogs, such as
+`osapi dsl behavior spec get`, answer each question about the DSL and about the
+behaviors in the binary. In the checkout, run `go run .` in place of `osapi`.
+The build of the checkout has the behavior that you build, and the installed
+binary does not. A step that writes, generates, checks or tests the new behavior
+needs the checkout. It starts with `go run .`, `go generate`, `go test`, `just`,
+`mise` or `go doc`.
 
 In a new checkout, do these once, in this order:
 
@@ -57,20 +61,20 @@ Run tools through `mise exec --`, as the repository's AGENTS.md says.
 Ask the code and the binary before you read prose. Each one answers one
 question:
 
-| Question                                                                                                    | Ask                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| What options, methods, example parts and tags exist, and when to use each                                   | `go run . dsl behavior spec get`                                                                                       |
-| What rules and test checks a behavior must pass, and the fix of each                                        | `go run . dsl behavior validate --help`                                                                                |
-| What a provider builder gets from the agent                                                                 | `go doc ./internal/behavior/host Host`                                                                                 |
-| Which facts of the host gohai reads, how a provider builds each collector, and what an example must give it | `go run . dsl behavior spec get`, under "gohai collectors"                                                             |
-| What behaviors exist already                                                                                | `go run . dsl behavior list`                                                                                           |
-| Which building blocks do generic work, such as a managed file, and when to make a new one                   | `go run . dsl chain spec get`, under "Building on other behaviors" and "Building blocks"                               |
-| What a behavior that requires others sends to them, and gets back                                           | `go run . dsl chain get --name <name>`: each example's calls, with their inputs and outputs; `--json` has them in full |
-| What one accepts and does: routes, fields, platforms, root, what it uses                                    | `go run . dsl behavior get --name <name> --json`, building blocks included                                             |
-| Whether a definition breaks a rule                                                                          | `go run . dsl behavior validate`                                                                                       |
-| A complete example of every part                                                                            | `internal/behaviors/sysctl`                                                                                            |
-| How tests fake each host service, and which pattern to copy for each kind of state                          | [references/services.md](references/services.md)                                                                       |
-| The walkthrough, with a worked behavior                                                                     | `docs/docs/sidebar/development/your-first-behavior.md`                                                                 |
+| Question                                                                                                    | Ask                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| What options, methods, example parts and tags exist, and when to use each                                   | `osapi dsl behavior spec get`                                                                                       |
+| What rules and test checks a behavior must pass, and the fix of each                                        | `osapi dsl behavior validate --help`                                                                                |
+| What a provider builder gets from the agent                                                                 | `osapi dsl behavior spec get`, under "The host a provider gets", with the Go type of each field                     |
+| Which facts of the host gohai reads, how a provider builds each collector, and what an example must give it | `osapi dsl behavior spec get`, under "gohai collectors"                                                             |
+| What behaviors exist already                                                                                | `osapi dsl behavior list`                                                                                           |
+| Which building blocks do generic work, such as a managed file, and when to make a new one                   | `osapi dsl chain spec get`, under "Building on other behaviors" and "Building blocks"                               |
+| What a behavior that requires others sends to them, and gets back                                           | `osapi dsl chain get --name <name>`: each example's calls, with their inputs and outputs; `--json` has them in full |
+| What one accepts and does: routes, fields, platforms, root, what it uses                                    | `osapi dsl behavior get --name <name> --json`, building blocks included                                             |
+| Whether a definition breaks a rule                                                                          | `go run . dsl behavior validate`                                                                                    |
+| A complete example of every part                                                                            | `osapi dsl behavior get --name sysctl --json`; its code is `internal/behaviors/sysctl` in the checkout              |
+| How tests fake each host service, and which pattern to copy for each kind of state                          | [references/services.md](references/services.md)                                                                    |
+| The walkthrough, with a worked behavior                                                                     | `docs/docs/sidebar/development/your-first-behavior.md`                                                              |
 
 ## Every Linux family
 
@@ -134,8 +138,8 @@ does. `internal/behaviors/install` is the worked example, and
 A value of a closed set has a type, never a string:
 
 - **The type of `pkg/sdk/types`**, when it has one.
-  `go run . dsl behavior spec get` lists each under "Types for values", and
-  `go run . sdk get --name <Type>` shows its values. The permissions
+  `osapi dsl behavior spec get` lists each under "Types for values", and
+  `osapi sdk get --name <Type>` shows its values. The permissions
   (`types.Perm...`), the roles (`types.Role...`), the verbs (`types.Verb...`)
   and the targets (`types.TargetAll`, `types.TargetAny`) are constants there
   too.
@@ -158,7 +162,7 @@ recommendation with each question. Say which declaration the answer becomes.
 | Ask                                                                                                                                                                                                        | Why it matters                                                                                                                                                                        | Answer becomes                                                                                                                                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Does the work occur on a host, or on the controller, such as reading the registry or the job queue?                                                                                                        | A behavior changes or reads a host; the controller's own operations are endpoints                                                                                                     | This skill, or the build-an-endpoint skill                                                                                                                                                                                                                                                                                                                          |
-| Is there one close already? Check `go run . dsl behavior list --json`.                                                                                                                                     | Two behaviors managing the same thing disagree about its state                                                                                                                        | Extend that one: a method, a field or a platform                                                                                                                                                                                                                                                                                                                    |
+| Is there one close already? Check `osapi dsl behavior list --json`.                                                                                                                                        | Two behaviors managing the same thing disagree about its state                                                                                                                        | Extend that one: a method, a field or a platform                                                                                                                                                                                                                                                                                                                    |
 | Who calls it: operators, or only other behaviors? Would an operator ever call it from the CLI or the API? Is it only a piece of work other behaviors share, such as writing a file or reloading a service? | An operator needs routes, commands and permissions; a building block must not have them. `dsl behavior validate` fails an internal behavior that no behavior requires                 | `behavior.API` and `behavior.CLI` when an operator calls it, or `behavior.Internal` when only other behaviors do                                                                                                                                                                                                                                                    |
 | Which hosts does it run on?                                                                                                                                                                                | Each Linux family that osapi supports: Debian, SUSE, Fedora and RHEL. `dsl behavior validate` and the integration run fail a method that does not run on each                         | `behavior.Platform(behavior.PlatformLinux, newLinux)` for each Linux host, and `behavior.Platform(behavior.PlatformDebian, ...)` or `PlatformSUSE` only where a family differs. `ntp` is the example                                                                                                                                                                |
 | Does one method run on fewer families than the others?                                                                                                                                                     | The method reports `skipped` on the other families, and its examples run only on its families                                                                                         | Only while a provider for the other families waits on other work: `.On(behavior.PlatformDebian)` and `.Limited("reason")` with the issue. `netplan` is the example                                                                                                                                                                                                  |
@@ -272,8 +276,8 @@ that a match defines. `netplan status` lists only the interfaces that netplan
 manages, so a behavior asks gohai whether the host has an interface.
 
 A provider reads the host through gohai, never directly. Find the fact under
-"gohai collectors" in `go run . dsl behavior spec get`. Build that collector in
-the builder with the constructor that the spec gives, such as
+"gohai collectors" in `osapi dsl behavior spec get`. Build that collector in the
+builder with the constructor that the spec gives, such as
 `dns.NewWith(h.Sources())`, so the provider reads the host that the agent or the
 test gives. Each example's fake host gives what the collector reads: an `Exists`
 for each file and a `Prints` for each command that the spec lists for the
@@ -282,9 +286,9 @@ platform. A fact that no collector has is a change to gohai first, by its
 to work around a missing fact.
 
 The behaviors that a behavior calls, and the ones that they call, are its chain.
-`go run . dsl chain list` shows each chain, and `go run . dsl chain validate`
-checks it: each requirement is called by an example, and a provider calls only
-the behaviors that it requires.
+`osapi dsl chain list` shows each chain, and `go run . dsl chain validate` in
+the checkout checks it: each requirement is called by an example, and a provider
+calls only the behaviors that it requires.
 
 A write example runs on a live host in the integration tests. Thus it uses an
 item that it cannot harm, such as `osapi0`, a dummy interface that the
@@ -338,15 +342,15 @@ write example with none of them.
    on the mocked provider, and `<platform>_public_test.go` for what an example
    cannot show. After you change `provider.go`, run
    `go generate ./internal/behaviors/<name>/mocks`.
-5. When the behavior needs root, read `go run . dsl behavior spec get` for
-   `Root`, `Privileged`, `Writes`, `Reads`, `UsesSteps` and `UsesCalls`. The
-   agent has no root. The root broker runs only what the behavior declares.
-   Declare each call, step and path there. Then run
-   `go run . dsl behavior validate`. A behavior that writes a file the agent
-   does not own, such as one under `/etc`, requires `managedfile`. It declares
-   its own steps with `behavior.Options(managedfile.Steps(false, paths...)...)`
-   (`true` when a write to the path gives root, such as a unit file). Its
-   builder makes the provider with
+5. When the behavior needs root, read `osapi dsl behavior spec get` for `Root`,
+   `Privileged`, `Writes`, `Reads`, `UsesSteps` and `UsesCalls`. The agent has
+   no root. The root broker runs only what the behavior declares. Declare each
+   call, step and path there. Then run `go run . dsl behavior validate`. A
+   behavior that writes a file the agent does not own, such as one under `/etc`,
+   requires `managedfile`. It declares its own steps with
+   `behavior.Options(managedfile.Steps(false, paths...)...)` (`true` when a
+   write to the path gives root, such as a unit file). Its builder makes the
+   provider with
    `managedfile.Through(host.Require[managedfile.Provider](h, managedfile.Behavior), h, Name)`.
    `UsesSteps` is for the steps of another behavior that this one calls, as
    `schedule` uses the `write` and `remove` steps of `service`. The tutorial
@@ -412,8 +416,8 @@ the state the example needs. A behavior with no `delete` gets its item back
 after each example, through `get` and `update`.
 
 A failure of `dsl behavior validate` or of a behavior's tests ends with its fix.
-`go run . dsl behavior validate --help` lists each rule and each test check
-before you break one. The failures below come from elsewhere:
+`osapi dsl behavior validate --help` lists each rule and each test check before
+you break one. The failures below come from elsewhere:
 
 | Failure names                                     | It means                                                                                                                                                                                                                                        |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
