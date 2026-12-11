@@ -27,6 +27,7 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -498,29 +499,11 @@ func (s *ScenarioTestSuite) checkStep(
 			st.exec[0],
 		)
 	}
-	all := slices.Clone(st.checks)
-	if st.skipIf != nil {
-		all = append(all, *st.skipIf)
-	}
-	known := func(words ...string) {
-		for _, w := range words {
-			for _, m := range placeholder.FindAllStringSubmatch(w, -1) {
-				s.T().Logf("%s: %s: %s is not a builtin, and no step captured it before",
-					sc.name,
-					st.name,
-					m[0])
-				s.True(
-					slices.Contains(builtins, m[1]) || captured[m[1]],
-				)
-			}
-		}
-	}
-	known(
-		append(append(append([]string{}, st.cli...), st.exec...), st.keyDir, st.join, st.stdin)...)
-	// A step's captures come before its checks, so a check can name a file
-	// that the same step's output gives.
-	for name, path := range st.capture {
-		captured[name] = true
+	s.T().Logf("%s: %s: placeholders that are not a builtin, and that no step captured before",
+		sc.name,
+		st.name)
+	s.Empty(unknownPlaceholders(st, captured))
+	for _, path := range st.capture {
 		// The job list of a shared controller has the jobs of each run and of
 		// each other client. Thus a job is found by its own input, not as the
 		// newest job of a type. A fixture has a controller of its own.
@@ -529,10 +512,116 @@ func (s *ScenarioTestSuite) checkStep(
 			s.Contains(path, "[operation.data.")
 		}
 	}
+	all := slices.Clone(st.checks)
+	if st.skipIf != nil {
+		all = append(all, *st.skipIf)
+	}
 	for _, c := range all {
 		s.T().Logf("%s: %s: an unknown check", sc.name, st.name)
 		s.Contains(checkOps, c.op)
+	}
+}
+
+// unknownPlaceholders is each placeholder of st that is not a builtin and
+// that no step before it captured. It adds the captures of st to captured.
+// A check of st can read them, but its command and its capture paths
+// cannot: the runner keeps them after the command, in no fixed order.
+func unknownPlaceholders(
+	st step,
+	captured map[string]bool,
+) []string {
+	var unknown []string
+	known := func(words ...string) {
+		for _, w := range words {
+			for _, m := range placeholder.FindAllStringSubmatch(w, -1) {
+				if !slices.Contains(builtins, m[1]) && !captured[m[1]] {
+					unknown = append(unknown, m[0])
+				}
+			}
+		}
+	}
+	known(
+		append(append(append([]string{}, st.cli...), st.exec...), st.keyDir, st.join, st.stdin)...)
+	for _, path := range st.capture {
+		known(path)
+	}
+	for name := range st.capture {
+		captured[name] = true
+	}
+	all := slices.Clone(st.checks)
+	if st.skipIf != nil {
+		all = append(all, *st.skipIf)
+	}
+	for _, c := range all {
 		known(c.path, c.want)
+	}
+
+	return unknown
+}
+
+// TestUnknownPlaceholders: a placeholder of a step is a builtin, or a name
+// that a step before it captured.
+func (s *ScenarioTestSuite) TestUnknownPlaceholders() {
+	tests := []struct {
+		name     string
+		captured map[string]bool
+		st       step
+		want     []string
+	}{
+		{
+			name: "a builtin in a command",
+			st:   step{cli: []string{"client", "agent", "get", "--hostname", "{target}"}},
+		},
+		{
+			name:     "a name that a step before captured, in a command",
+			captured: map[string]bool{"job": true},
+			st:       step{cli: []string{"client", "job", "get", "--id", "{job}"}},
+		},
+		{
+			name: "a name that no step captured, in a command",
+			st:   step{cli: []string{"client", "job", "get", "--id", "{nosuch}"}},
+			want: []string{"{nosuch}"},
+		},
+		{
+			name: "a builtin in a capture path",
+			st: step{
+				capture: map[string]string{"job": "items[operation.data.name=osapi{stamp}].id"},
+			},
+		},
+		{
+			name: "a name that no step captured, in a capture path",
+			st:   step{capture: map[string]string{"job": "items[operation.data.name={nosuch}].id"}},
+			want: []string{"{nosuch}"},
+		},
+		{
+			name: "a capture path that names a capture of its own step",
+			st:   step{capture: map[string]string{"job": "items[id={job}].id"}},
+			want: []string{"{job}"},
+		},
+		{
+			name: "a check that reads a capture of its own step",
+			st: step{
+				capture: map[string]string{"job": "id"},
+				checks:  []check{{path: "id", op: "==", want: "{job}"}},
+			},
+		},
+		{
+			name: "a name that no step captured, in a check",
+			st:   step{checks: []check{{path: "items[id={nosuch}].id", op: "nonempty"}}},
+			want: []string{"{nosuch}"},
+		},
+		{
+			name: "a name that no step captured, in a skip",
+			st:   step{skipIf: &check{path: "id", op: "==", want: "{nosuch}"}},
+			want: []string{"{nosuch}"},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			captured := map[string]bool{}
+			maps.Copy(captured, tt.captured)
+			s.Equal(tt.want, unknownPlaceholders(tt.st, captured))
+		})
 	}
 }
 
