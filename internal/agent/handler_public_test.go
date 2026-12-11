@@ -255,6 +255,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			setupMocks: func() {
 				s.expectNotAnswered("test-job-123")
+				agent.SetAgentHostname(s.testAgent, "web-01")
 
 				// Mock job data retrieval
 				s.mockJobClient.EXPECT().
@@ -267,15 +268,15 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						}
 					}`), nil)
 
-				// Mock status event writes
+				// Each status event names the host of the agent.
 				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
+					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusAcknowledged, "web-01", gomock.Any()).
 					Return(nil)
 
 				// The version of the agent is in its registration, not in each
 				// started event.
 				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
+					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusStarted, "web-01", gomock.Any()).
 					DoAndReturn(func(_ context.Context, _ string, _ types.AgentJobStatus, _ string, data map[string]interface{}) error {
 						s.NotContains(data, "agent_version")
 						s.Contains(data, "pid")
@@ -284,7 +285,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					})
 
 				s.mockJobClient.EXPECT().
-					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
+					WriteStatusEvent(gomock.Any(), "test-job-123", types.AgentJobStatusCompleted, "web-01", gomock.Any()).
 					Return(nil)
 
 				// Mock response write
