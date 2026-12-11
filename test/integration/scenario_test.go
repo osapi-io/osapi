@@ -362,6 +362,39 @@ func (c check) eval(
 	return "unknown check " + c.op
 }
 
+// secrets matches the parts of an output that a failure's message must not
+// print: a join string, a token and a password.
+var secrets = regexp.MustCompile(`(?i)("join"\s*:\s*"|token=|pass=|"token"\s*:\s*"|creds=)[^"&\s]*`)
+
+// redact is s with each secret replaced.
+func redact(
+	s string,
+) string {
+	return secrets.ReplaceAllString(s, "${1}[redacted]")
+}
+
+// clip is the start of s, for a failure's message or a log line: an input
+// such as content over 1 MiB would print a line that the CI log cannot take.
+func clip(
+	s string,
+) string {
+	if len(s) > 600 {
+		return s[:600] + "..."
+	}
+
+	return s
+}
+
+// noValue is why a capture kept nothing: no value at path, with the start
+// of the output, so the failure shows what the command printed.
+func noValue(
+	path string,
+	name string,
+	output string,
+) string {
+	return fmt.Sprintf("no value at %q to keep as %s, in: %s", path, name, redact(clip(output)))
+}
+
 // placeholder is a word in braces: a name that a step captured, or one of
 // target, stamp, subject, dir:<name>, wrongfp:<name> and urlq:<name>, the
 // value of name as a URL query escapes it. subject is the subject of the
@@ -621,6 +654,38 @@ func (s *ScenarioTestSuite) TestUnknownPlaceholders() {
 			captured := map[string]bool{}
 			maps.Copy(captured, tt.captured)
 			s.Equal(tt.want, unknownPlaceholders(tt.st, captured))
+		})
+	}
+}
+
+// TestNoValue: the reason of a capture that kept nothing shows the start of
+// the output, with each secret replaced.
+func (s *ScenarioTestSuite) TestNoValue() {
+	tests := []struct {
+		name   string
+		output string
+		want   string
+	}{
+		{
+			name:   "the output",
+			output: `{"items":[]}`,
+			want:   `no value at "items[0].id" to keep as job, in: {"items":[]}`,
+		},
+		{
+			name:   "a token in the output",
+			output: `{"token":"eyJhbGciOi"}`,
+			want:   `no value at "items[0].id" to keep as job, in: {"token":"[redacted]"}`,
+		},
+		{
+			name:   "an output longer than a message takes",
+			output: strings.Repeat("a", 700),
+			want: `no value at "items[0].id" to keep as job, in: ` +
+				strings.Repeat("a", 600) + "...",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, noValue("items[0].id", "job", tt.output))
 		})
 	}
 }

@@ -31,7 +31,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -364,7 +363,7 @@ func (r *run) judge(
 		}
 		vals := r.values(p, stdout, stderr)
 		if len(vals) == 0 {
-			return fmt.Sprintf("no value at %q to keep as %s", p, name)
+			return noValue(p, name, stdout+stderr)
 		}
 		r.vars[name] = vals[0]
 	}
@@ -487,29 +486,6 @@ func runFixtureHost(
 	default:
 		return stdout.String(), err.Error(), -1
 	}
-}
-
-// secrets matches the parts of an output that a failure's message must not
-// print: a join string, a token and a password.
-var secrets = regexp.MustCompile(`(?i)("join"\s*:\s*"|token=|pass=|"token"\s*:\s*"|creds=)[^"&\s]*`)
-
-// redact is s with each secret replaced.
-func redact(
-	s string,
-) string {
-	return secrets.ReplaceAllString(s, "${1}[redacted]")
-}
-
-// clip is the start of s, for a failure's message or a log line: an input
-// such as content over 1 MiB would print a line that the CI log cannot take.
-func clip(
-	s string,
-) string {
-	if len(s) > 600 {
-		return s[:600] + "..."
-	}
-
-	return s
 }
 
 // runAgentCLI runs the binary as a command on the agent's host: with the
