@@ -771,6 +771,16 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the agent has no config and an osapi:// join string, it is refused",
+			in: install.UpdateInput{
+				Components: agent, Binary: bin,
+				Join: "osapi://controller.example.com:8080?token=t&fp=SHA256:00",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrJoinNotNATS)
+			},
+		},
+		{
 			name: "when the binary is not there, it is an error",
 			in: install.UpdateInput{
 				Components: []install.Component{install.NATS}, Binary: "/nosuch",
