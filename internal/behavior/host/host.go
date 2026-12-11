@@ -66,7 +66,12 @@ type Host struct {
 	// next job without a restart. A provider reads it for each job, with
 	// Name.
 	Hostname func() string
-	Logger   *slog.Logger
+	// MachineID is the agent's machine ID, which a rename does not change.
+	// It keys the record of each file that osapi deploys. The agent reads
+	// it when it starts, after it builds the providers, thus a provider
+	// reads it for each job, with ID.
+	MachineID func() string
+	Logger    *slog.Logger
 	// FS is the filesystem a provider reads and writes through.
 	FS avfs.VFS
 	// Exec runs commands. When Root is set, the host that Builder gives a
@@ -235,6 +240,15 @@ func (h Host) Name() string {
 	}
 
 	return h.Hostname()
+}
+
+// ID is the host's machine ID: h.MachineID, or "" when the host gives none.
+func (h Host) ID() string {
+	if h.MachineID == nil {
+		return ""
+	}
+
+	return h.MachineID()
 }
 
 // Exec is what a provider needs of the agent's command runner. It is

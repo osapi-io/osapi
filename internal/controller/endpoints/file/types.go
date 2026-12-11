@@ -95,13 +95,13 @@ type UploadResponse struct {
 
 // StaleDeployment is a deploy whose object changed since.
 type StaleDeployment struct {
-	ObjectName  string `json:"object_name"  doc:"Name of the object in the Object Store."           example:"hello-echo"                                   label:"Object"`
-	Hostname    string `json:"hostname"     doc:"Host where the file is deployed."                  example:"web-01"`
-	Provider    string `json:"provider"     doc:"Provider that manages this deployment."            example:"service"`
-	DeployedAt  string `json:"deployed_at"  doc:"When the file was last deployed."                  example:"2026-04-01T18:00:00Z"                         label:"Deployed" render:"time"`
-	Path        string `json:"path"         doc:"Deployment path on the target host."               example:"/etc/systemd/system/osapi-hello-echo.service"                                    table:"-"`
-	DeployedSha string `json:"deployed_sha" doc:"SHA-256 of the object when it was deployed."       example:"abc123def456"                                                  render:"short=12"`
-	CurrentSha  string `json:"current_sha"  doc:"SHA-256 hash of the current object store content." example:"789abc012def"                                                  render:"short=12"           none:"(deleted)"`
+	ObjectName  string `json:"object_name"  doc:"Name of the object in the Object Store."                                                                            example:"hello-echo"                                   label:"Object"`
+	Hostname    string `json:"hostname"     doc:"Hostname of the host where the file is deployed, or its machine ID when no agent in the registry has that machine." example:"web-01"`
+	Provider    string `json:"provider"     doc:"Provider that manages this deployment."                                                                             example:"service"`
+	DeployedAt  string `json:"deployed_at"  doc:"When the file was last deployed."                                                                                   example:"2026-04-01T18:00:00Z"                         label:"Deployed" render:"time"`
+	Path        string `json:"path"         doc:"Deployment path on the target host."                                                                                example:"/etc/systemd/system/osapi-hello-echo.service"                                    table:"-"`
+	DeployedSha string `json:"deployed_sha" doc:"SHA-256 of the object when it was deployed."                                                                        example:"abc123def456"                                                  render:"short=12"`
+	CurrentSha  string `json:"current_sha"  doc:"SHA-256 hash of the current object store content."                                                                  example:"789abc012def"                                                  render:"short=12"           none:"(deleted)"`
 }
 
 // StaleDeploymentsResponse is each stale deploy.

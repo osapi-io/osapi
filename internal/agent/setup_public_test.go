@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -216,6 +217,38 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			defer bus.Close(conn.NATS)
 			s.NotNil(a)
 			s.Contains(a.SubComponents(), "agent.heartbeat")
+		})
+	}
+}
+
+func (s *SetupPublicTestSuite) TestNewBehaviorHost() {
+	tests := []struct {
+		name         string
+		validateFunc func(h host.Host)
+	}{
+		{
+			name: "the host reads the machine ID that the agent reads when it starts",
+			validateFunc: func(h host.Host) {
+				s.Equal("7c2e9a4f1b6d3e8a0c5f2b9d4e7a1c3f", h.ID())
+			},
+		},
+		{
+			name: "the host reads the hostname of the agent now",
+			validateFunc: func(h host.Host) {
+				s.Equal("web-02", h.Name())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			a := newTestAgent(newTestAgentParams{})
+			h := agent.ExportNewBehaviorHost(a)
+			// The agent reads its identity after the host is made.
+			agent.SetAgentMachineID(a, "7c2e9a4f1b6d3e8a0c5f2b9d4e7a1c3f")
+			agent.SetAgentHostname(a, "web-02")
+
+			tc.validateFunc(h)
 		})
 	}
 }

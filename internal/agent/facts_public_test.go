@@ -551,6 +551,39 @@ func (s *FactsPublicTestSuite) TestAgentFactsHostname() {
 	}
 }
 
+func (s *FactsPublicTestSuite) TestAgentFactsMachineID() {
+	tests := []struct {
+		name         string
+		agent        *agent.Agent
+		validateFunc func(machineID string)
+	}{
+		{
+			name:  "when the agent is not made yet returns no machine ID",
+			agent: nil,
+			validateFunc: func(machineID string) {
+				s.Empty(machineID)
+			},
+		},
+		{
+			name:  "when the agent reads its machine ID after the host is made returns it",
+			agent: s.testAgent,
+			validateFunc: func(machineID string) {
+				s.Equal("3b8e1f0a6c2d4e5f9a7b1c3d5e7f9a0b", machineID)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			agent.SetAgentMachineID(s.testAgent, "")
+			machineID := agent.ExportAgentMachineID(tt.agent)
+			agent.SetAgentMachineID(s.testAgent, "3b8e1f0a6c2d4e5f9a7b1c3d5e7f9a0b")
+
+			tt.validateFunc(machineID())
+		})
+	}
+}
+
 func TestFactsPublicTestSuite(
 	t *testing.T,
 ) {

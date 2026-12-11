@@ -465,7 +465,7 @@ var Spec = guide.Spec{
 			Kind: KindDeps,
 			Name: "Agents",
 			Does: "Lists the agents, each with what its registration reports, such as its certificates. The job client is one; a test gives a mockgen mock.",
-			When: "For the pki group, which lists each agent's certificates.",
+			When: "For the pki group, which lists each agent's certificates, and the file group, which names the host of each stale deploy by its machine ID.",
 		},
 		{
 			Kind: KindDeps,

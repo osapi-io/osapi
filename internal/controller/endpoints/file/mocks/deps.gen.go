@@ -15,6 +15,7 @@ import (
 	reflect "reflect"
 
 	jetstream "github.com/nats-io/nats.go/jetstream"
+	job "github.com/osapi-io/osapi/internal/job"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -153,4 +154,43 @@ func (m *MockStates) Keys(ctx context.Context) ([]string, error) {
 func (mr *MockStatesMockRecorder) Keys(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Keys", reflect.TypeOf((*MockStates)(nil).Keys), ctx)
+}
+
+// MockAgents is a mock of Agents interface.
+type MockAgents struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgentsMockRecorder
+	isgomock struct{}
+}
+
+// MockAgentsMockRecorder is the mock recorder for MockAgents.
+type MockAgentsMockRecorder struct {
+	mock *MockAgents
+}
+
+// NewMockAgents creates a new mock instance.
+func NewMockAgents(ctrl *gomock.Controller) *MockAgents {
+	mock := &MockAgents{ctrl: ctrl}
+	mock.recorder = &MockAgentsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgents) EXPECT() *MockAgentsMockRecorder {
+	return m.recorder
+}
+
+// ListAgents mocks base method.
+func (m *MockAgents) ListAgents(ctx context.Context) ([]job.AgentInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAgents", ctx)
+	ret0, _ := ret[0].([]job.AgentInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAgents indicates an expected call of ListAgents.
+func (mr *MockAgentsMockRecorder) ListAgents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgents", reflect.TypeOf((*MockAgents)(nil).ListAgents), ctx)
 }

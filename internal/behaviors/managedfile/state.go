@@ -62,13 +62,14 @@ type PendingState struct {
 	RescueAt string            `json:"rescue_at"`
 }
 
-// StateKey is where a file's State is kept: the host's name and the SHA-256
-// of the file's path, so a path's characters never reach the key.
+// StateKey is where a file's State is kept: the host's machine ID, which a
+// rename does not change, and the SHA-256 of the file's path, so a path's
+// characters never reach the key.
 func StateKey(
-	hostname string,
+	machineID string,
 	path string,
 ) string {
 	sum := sha256.Sum256([]byte(path))
 
-	return hostname + "." + hex.EncodeToString(sum[:])
+	return machineID + "." + hex.EncodeToString(sum[:])
 }

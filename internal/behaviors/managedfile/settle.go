@@ -36,18 +36,19 @@ import (
 // becomes the managed version: its content and metadata, or the file's
 // removal. A change that is not confirmed is dropped, and the managed version
 // stays as it was. A record with no pending change of job is left as it is.
-// The times of the record are now, the time of the host's clock.
+// The times of the record are now, the time of the host's clock. The
+// host's machine ID keys the record.
 func Settle(
 	ctx context.Context,
 	state provider.FileState,
 	bucket string,
-	hostname string,
+	machineID string,
 	path string,
 	job string,
 	confirmed bool,
 	now time.Time,
 ) error {
-	key := StateKey(hostname, path)
+	key := StateKey(machineID, path)
 	entry, err := state.KVGet(ctx, bucket, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil

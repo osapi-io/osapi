@@ -41,6 +41,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
@@ -58,6 +59,9 @@ const (
 	pendingJobID = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 	// holderJobID is a job whose change pendingJobID repeats.
 	holderJobID = "7e1d4c8a-2b3f-4a9c-8d5e-6f0a1b2c3d4e"
+	// pendingMachineID is the machine ID of the agent, which keys its file
+	// records. A rename does not change it.
+	pendingMachineID = "3b8e1f0a6c2d4e5f9a7b1c3d5e7f9a0b"
 )
 
 type PendingPublicTestSuite struct {
@@ -95,6 +99,8 @@ func (s *PendingPublicTestSuite) SetupSubTest() {
 		processProvider: processMocks.NewDefaultMockProvider(s.ctrl),
 	})
 	s.agent.SetPending(s.store, time.Minute, s.state, "file-state")
+	agent.SetAgentMachineID(s.agent, pendingMachineID)
+	agent.SetAgentHostname(s.agent, "web-01")
 }
 
 func (s *PendingPublicTestSuite) TearDownSubTest() {
@@ -112,11 +118,13 @@ func (s *PendingPublicTestSuite) begin() {
 	s.Require().NoError(s.fs.MkdirAll(rescue.RescueDir+"/"+pendingJobID+"/before", 0o700))
 }
 
-// settled expects the record of /etc/netplan/osapi-x.yaml to be read, with no pending change.
+// settled expects the record of /etc/netplan/osapi-x.yaml to be read, with no
+// pending change, by the machine ID of the agent, not its hostname.
 func (s *PendingPublicTestSuite) settled(
 	err error,
 ) {
-	s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(nil, err)
+	key := managedfile.StateKey(pendingMachineID, "/etc/netplan/osapi-x.yaml")
+	s.state.EXPECT().KVGet(gomock.Any(), "file-state", key).Return(nil, err)
 }
 
 func (s *PendingPublicTestSuite) msg(

@@ -34,22 +34,22 @@ type StatePublicTestSuite struct {
 
 func (s *StatePublicTestSuite) TestStateKey() {
 	tests := []struct {
-		name     string
-		hostname string
-		path     string
-		want     string
+		name      string
+		machineID string
+		path      string
+		want      string
 	}{
 		{
-			name:     "when a path is keyed, the key is the host and the path's checksum",
-			hostname: "web-01",
-			path:     "/etc/motd",
-			want:     "web-01.a5017c23a9f6ed2d1b4e08408fedf24e39aab24bacd1d1597c1432e80497614b",
+			name:      "when a path is keyed, the key is the machine ID and the path's checksum",
+			machineID: machineID,
+			path:      "/etc/motd",
+			want:      machineID + ".a5017c23a9f6ed2d1b4e08408fedf24e39aab24bacd1d1597c1432e80497614b",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got := managedfile.StateKey(tc.hostname, tc.path)
+			got := managedfile.StateKey(tc.machineID, tc.path)
 
 			s.Equal(tc.want, got)
 		})

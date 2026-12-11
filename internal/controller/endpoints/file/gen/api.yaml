@@ -139,7 +139,7 @@ components:
           example: abc123def456
           type: string
         hostname:
-          description: Host where the file is deployed.
+          description: Hostname of the host where the file is deployed, or its machine ID when no agent in the registry has that machine.
           example: web-01
           type: string
         object_name:

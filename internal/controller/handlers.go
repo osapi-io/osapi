@@ -119,7 +119,7 @@ func handlers(
 			auditEndpoint.Deps{Store: d.auditStore},
 			jobEndpoint.Deps{Jobs: d.jobs},
 			healthEndpoint.Deps{Health: reporter},
-			fileDeps(d.nats, d.objBucket, d.fileStateBucket),
+			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),
 			pkiDeps(d),

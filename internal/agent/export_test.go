@@ -533,6 +533,24 @@ func ExportAgentHostname(
 	return (&agentFacts{agent: a}).hostname
 }
 
+// ExportNewBehaviorHost is the host that the behaviors of the agent a get,
+// on a host with no file state. A nil a is an agent that is not made yet.
+func ExportNewBehaviorHost(
+	a *Agent,
+) behaviorHost.Host {
+	e := hostEnv{log: slog.Default(), fs: memfs.New()}
+
+	return newBehaviorHost(e, config.Config{}, &agentFacts{agent: a})
+}
+
+// ExportAgentMachineID returns the machine ID that a behavior's host reads,
+// for the agent a. A nil a is an agent that is not made yet.
+func ExportAgentMachineID(
+	a *Agent,
+) func() string {
+	return (&agentFacts{agent: a}).machineID
+}
+
 // GetAgentState returns the agent's state field for testing.
 func GetAgentState(
 	a *Agent,

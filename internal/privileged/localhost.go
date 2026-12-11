@@ -28,11 +28,16 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 )
+
+// getIdentity reads the machine ID and the hostname of this host. Tests
+// swap it.
+var getIdentity = identity.GetIdentity
 
 // localStateBucket is the bucket of the local state of the files that
 // LocalHost writes, in localstate.DefaultDir.
@@ -41,14 +46,22 @@ const localStateBucket = "file-state"
 // LocalHost is this host for a command that runs as root before a broker
 // exists, such as osapi install. It has no Root, and its Escalator is Local,
 // which runs each privileged step in this process. The state of each file
-// that it writes goes in the local state, as no NATS runs yet.
+// that it writes goes in the local state, as no NATS runs yet, under the
+// machine ID of this host, which a rename does not change. It reads the
+// machine ID one time, and a host whose machine ID it cannot read is the
+// error: the records of the files need the key.
 func LocalHost(
 	log *slog.Logger,
-) host.Host {
+) (host.Host, error) {
 	fs := osfs.NewWithNoIdm()
+	ident, err := getIdentity(fs, "")
+	if err != nil {
+		return host.Host{}, err
+	}
 	h := host.Host{
 		Platform:        behavior.PlatformName(family.Detect()),
 		Hostname:        func() string { name, _ := os.Hostname(); return name },
+		MachineID:       func() string { return ident.MachineID },
 		Logger:          log,
 		FS:              fs,
 		Exec:            exec.New(log),
@@ -58,5 +71,5 @@ func LocalHost(
 	}
 	h.Escalator = Local{Host: h}
 
-	return h
+	return h, nil
 }

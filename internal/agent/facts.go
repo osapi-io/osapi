@@ -215,8 +215,9 @@ func (a *Agent) GetFacts() map[string]any {
 	return result
 }
 
-// agentFacts gives a behavior's host the facts and the hostname of an agent
-// that is made after the host. Each is empty until agent is set.
+// agentFacts gives a behavior's host the facts, the hostname and the machine
+// ID of an agent that is made after the host. Each is empty until agent is
+// set.
 type agentFacts struct {
 	agent *Agent
 }
@@ -238,6 +239,16 @@ func (f *agentFacts) hostname() string {
 	}
 
 	return f.agent.currentHostname()
+}
+
+// machineID returns the agent's machine ID, which Start reads, or "" when the
+// agent is not set.
+func (f *agentFacts) machineID() string {
+	if f.agent == nil {
+		return ""
+	}
+
+	return f.agent.machineID
 }
 
 // factsKey returns the KV key for an agent's facts entry.

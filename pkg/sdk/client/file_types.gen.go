@@ -79,7 +79,8 @@ type StaleDeployment struct {
 	// SHA-256 of the object when it was deployed.
 	DeployedSHA string `json:"deployed_sha"`
 
-	// Host where the file is deployed.
+	// Hostname of the host where the file is deployed, or its machine ID when no
+	// agent in the registry has that machine.
 	Hostname string `json:"hostname"`
 
 	// Name of the object in the Object Store.

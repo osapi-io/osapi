@@ -283,6 +283,10 @@ the file-state KV, which records what osapi deployed, with the Object Store,
 which has the current content. Use `osapi client node file update` to update
 stale deployments.
 
+Each deployment in the list shows the hostname that the agent registry has for
+its machine now. When no agent in the registry has the machine, the list shows
+the machine ID.
+
 Stale detection includes all providers that use the file provider:
 
 - Service unit files
@@ -296,7 +300,9 @@ File management uses two NATS parts in addition to the general job system:
 - **Object Store** (`nats.objects`) keeps the uploaded file content. Configure
   its bucket name, maximum size, storage backend and chunk size.
 - **File State KV** (`nats.file_state`) records the deploy state (SHA-256, path,
-  times) for each host. It has no TTL. Thus the state stays until you remove it.
+  times) for each host. The machine ID of the host is the key of each record. A
+  rename of the host does not change the machine ID, thus the records stay with
+  the host. The KV has no TTL. Thus the state stays until you remove it.
 
 Refer to [Configuration](../../operate/plan.md#the-config-file) for all the
 settings.

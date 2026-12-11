@@ -170,6 +170,34 @@ func (s *HostPublicTestSuite) TestName() {
 	}
 }
 
+func (s *HostPublicTestSuite) TestID() {
+	tests := []struct {
+		name         string
+		h            host.Host
+		validateFunc func(id string)
+	}{
+		{
+			name: "a host gives the machine ID that it reads when it starts",
+			h:    host.Host{MachineID: func() string { return "9e4b2d7a1c6f3e8b5a0d2c4f6e8a1b3d" }},
+			validateFunc: func(id string) {
+				s.Equal("9e4b2d7a1c6f3e8b5a0d2c4f6e8a1b3d", id)
+			},
+		},
+		{
+			name: "a host with no machine ID gives none",
+			validateFunc: func(id string) {
+				s.Empty(id)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(tc.h.ID())
+		})
+	}
+}
+
 func (s *HostPublicTestSuite) TestSettings() {
 	tests := []struct {
 		name string

@@ -244,15 +244,15 @@ A `string`, one of `raw`, `template`.
 
 ### StaleDeployment
 
-| Field         | Type     | Description                                       |
-| ------------- | -------- | ------------------------------------------------- |
-| `CurrentSHA`  | `string` | SHA-256 hash of the current object store content. |
-| `DeployedAt`  | `string` | When the file was last deployed.                  |
-| `DeployedSHA` | `string` | SHA-256 of the object when it was deployed.       |
-| `Hostname`    | `string` | Host where the file is deployed.                  |
-| `ObjectName`  | `string` | Name of the object in the Object Store.           |
-| `Path`        | `string` | Deployment path on the target host.               |
-| `Provider`    | `string` | Provider that manages this deployment.            |
+| Field         | Type     | Description                                                                                                        |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `CurrentSHA`  | `string` | SHA-256 hash of the current object store content.                                                                  |
+| `DeployedAt`  | `string` | When the file was last deployed.                                                                                   |
+| `DeployedSHA` | `string` | SHA-256 of the object when it was deployed.                                                                        |
+| `Hostname`    | `string` | Hostname of the host where the file is deployed, or its machine ID when no agent in the registry has that machine. |
+| `ObjectName`  | `string` | Name of the object in the Object Store.                                                                            |
+| `Path`        | `string` | Deployment path on the target host.                                                                                |
+| `Provider`    | `string` | Provider that manages this deployment.                                                                             |
 
 ### StaleDeploymentsResponse
 

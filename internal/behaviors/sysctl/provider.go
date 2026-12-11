@@ -56,7 +56,7 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return NewLinuxProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Name).
+	return NewLinuxProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.ID).
 		WithDir(host.Settings[Settings](h).Dir).
 		WithHost(h).
 		// The conf files are written by root, through the steps of sysctl,
