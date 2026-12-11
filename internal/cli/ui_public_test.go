@@ -260,7 +260,8 @@ func captureStdout(
 }
 
 // TestFlushTraceID: a trace that no summary line printed is the last line,
-// once; a summary line that printed it leaves nothing; --json prints none.
+// once, after a key-value block that waits to print; a summary line that
+// printed it leaves nothing; --json prints none.
 func (suite *UIPublicTestSuite) TestFlushTraceID() {
 	const id = "26e448c9dbe1c4a8d216a98c675079c9"
 
@@ -268,6 +269,13 @@ func (suite *UIPublicTestSuite) TestFlushTraceID() {
 	out := captureStdout(cli.FlushTraceID)
 	suite.Contains(out, "trace "+id)
 	suite.Empty(captureStdout(cli.FlushTraceID))
+
+	cli.PrintTraceID(id)
+	out = captureStdout(func() {
+		cli.PrintKV("Outcome", "ended")
+		cli.FlushTraceID()
+	})
+	suite.Regexp(`(?s)Outcome:.*ended.*trace `+id, out)
 
 	cli.PrintTraceID(id)
 	captureStdout(func() {

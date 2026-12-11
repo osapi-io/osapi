@@ -43,13 +43,13 @@ $ osapi client reconciler get --name hostname
   [38;2;176;143;0mTime:[0m        30s
 
 [1;38;2;255;209;0magents.web-02:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;176;143;0mController:[0m  controller-01
   [38;2;176;143;0mOutcome:[0m     ended
   [38;2;176;143;0mError:[0m       the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held
   [38;2;176;143;0mRetries:[0m     0
   [38;2;176;143;0mTime:[0m        30s
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:
@@ -112,13 +112,13 @@ $ osapi client reconciler get --name revocation
   [38;2;58;143;20mTime:[0m        30s
 
 [1;38;2;69;174;23mtick:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;58;143;20mController:[0m  controller-02
   [38;2;58;143;20mOutcome:[0m     error
   [38;2;58;143;20mError:[0m       read the account: file does not exist
   [38;2;58;143;20mRetries:[0m     3
   [38;2;58;143;20mTime:[0m        30s
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:

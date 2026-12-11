@@ -13,7 +13,7 @@ import (
 )
 
 var healthLivenessCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi client health liveness\n\x1b[1;38;2;0;213;255mHealth:\x1b[0m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n  \x1b[38;2;10;143;176mStatus:\x1b[0m  \x1b[38;2;103;234;147mok\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"status\": \"ok\"\n}\n```"},
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi client health liveness\n\x1b[1;38;2;0;213;255mHealth:\x1b[0m\n  \x1b[38;2;10;143;176mStatus:\x1b[0m  \x1b[38;2;103;234;147mok\x1b[0m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"status\": \"ok\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi client health liveness\n  osapi client health liveness --json",
 	Long:        "Returns 200 if the process is alive. No checks performed.",
@@ -25,7 +25,7 @@ var healthLivenessCmd = &cobra.Command{
 }
 
 var healthReadyCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi client health ready\n\x1b[1;38;2;0;213;255mHealth:\x1b[0m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n  \x1b[38;2;10;143;176mStatus:\x1b[0m  \x1b[38;2;103;234;147mready\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"status\": \"ready\"\n}\n```"},
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi client health ready\n\x1b[1;38;2;0;213;255mHealth:\x1b[0m\n  \x1b[38;2;10;143;176mStatus:\x1b[0m  \x1b[38;2;103;234;147mready\x1b[0m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"status\": \"ready\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi client health ready\n  osapi client health ready --json",
 	Long:        "The command checks that the controller can reach NATS and the KV buckets.",

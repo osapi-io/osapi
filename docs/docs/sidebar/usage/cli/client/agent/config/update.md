@@ -25,14 +25,14 @@ The command prints:
 ```ansi
 $ osapi client agent config update --hostname web-01 --labels group=web --labels dc=east --max-jobs 4 --log-level debug --facts-interval 5m
 [1;38;2;0;213;255mAgent config:[0m
-
-  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
   [38;2;10;143;176mVersion:[0m         2
   [38;2;10;143;176mLabels:[0m          dc:east, group:web
   [38;2;10;143;176mMax jobs:[0m        4
   [38;2;10;143;176mLog level:[0m       debug
   [38;2;10;143;176mFacts interval:[0m  5m
   [38;2;10;143;176mUpdated:[0m         2026-11-25 12:00:00
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
 With `--json`, the API's response:
