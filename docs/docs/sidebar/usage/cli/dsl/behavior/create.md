@@ -22,6 +22,12 @@ writes `behavior.Requires`, the `host.Require` in the builder and a field of the
 provider. You write each `behavior.Call`: until an example calls a required
 behavior, the tests fail the rule `used`.
 
+`--root` is an osapi checkout: a directory with a `go.mod` whose first line is
+`module github.com/osapi-io/osapi`, such as a clone of osapi-io/osapi. It
+refuses a different directory with `is not an osapi checkout`. osapi cannot load
+a behavior from a different module yet, so the binary alone cannot build a
+behavior.
+
 ```bash
 osapi dsl behavior create [flags]
 ```
