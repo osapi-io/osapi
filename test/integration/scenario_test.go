@@ -297,13 +297,28 @@ func (c check) eval(
 	vals []string,
 	exists func(string) bool,
 ) string {
+	// show is a value as the reason prints it. The reason goes to a CI log,
+	// so a value at a secret key, such as a join string or a revealed
+	// value, and the value that the check wants there, are never printed,
+	// and redact takes each secret out of another value.
+	key := c.path[strings.LastIndex(c.path, ".")+1:]
+	atSecret := slices.ContainsFunc(secretKeys, func(k string) bool {
+		return strings.EqualFold(k, key)
+	})
+	show := func(s string) string {
+		if atSecret {
+			return "[redacted]"
+		}
+
+		return redact(s)
+	}
 	each := func(ok func(string) bool) string {
 		if len(vals) == 0 {
 			return fmt.Sprintf("%q has no value", c.path)
 		}
 		for _, v := range vals {
 			if !ok(v) {
-				return fmt.Sprintf("%q is %q: not %s %q", c.path, v, c.op, c.want)
+				return fmt.Sprintf("%q is %q: not %s %q", c.path, show(v), c.op, show(c.want))
 			}
 		}
 
@@ -331,7 +346,7 @@ func (c check) eval(
 	case "absent":
 		for _, v := range vals {
 			if strings.Contains(v, c.want) {
-				return fmt.Sprintf("%q has %q", c.path, c.want)
+				return fmt.Sprintf("%q has %q", c.path, show(c.want))
 			}
 		}
 
@@ -341,13 +356,18 @@ func (c check) eval(
 			return ""
 		}
 
-		return fmt.Sprintf("%q is %q: it has no %q", c.path, vals, c.want)
+		shown := make([]string, len(vals))
+		for i, v := range vals {
+			shown[i] = show(v)
+		}
+
+		return fmt.Sprintf("%q is %q: it has no %q", c.path, shown, show(c.want))
 	case "lacks":
 		if !slices.Contains(vals, c.want) {
 			return ""
 		}
 
-		return fmt.Sprintf("%q has %q", c.path, c.want)
+		return fmt.Sprintf("%q has %q", c.path, show(c.want))
 	case "file":
 		if exists(c.want) {
 			return ""
@@ -750,13 +770,17 @@ func (s *ScenarioTestSuite) TestChecks() {
 	var doc any
 	s.Require().NoError(json.Unmarshal([]byte(`{"items":[
 		{"hostname":"a.local","state":"Ready","n":2,"ok":true,"op":{"type":"node.x.create"}},
-		{"hostname":"b","state":"Pending","n":3,"ok":false,"op":{"type":"node.y.create"}}]}`), &doc))
+		{"hostname":"b","state":"Pending","n":3,"ok":false,"op":{"type":"node.y.create"}}],
+		"join":"tls://nats.example.com:4222?token=SECRET-TOKEN&user=u&pass=SECRET-PASS&fp=old",
+		"value":"glpat-SECRET",
+		"note":"token=SECRET-TOKEN"}`), &doc))
 	none := func(string) bool { return false }
 	tests := []struct {
-		name string
-		path string
-		c    check
-		fail bool
+		name   string
+		path   string
+		c      check
+		fail   bool
+		reason string
 	}{
 		{
 			name: "a filter, a value with a dot",
@@ -792,6 +816,24 @@ func (s *ScenarioTestSuite) TestChecks() {
 		{name: "absent", path: "items[*].state", c: check{op: "absent", want: "Ready"}, fail: true},
 		{name: "nofile", c: check{op: "nofile", want: "/nothing/here"}},
 		{name: "file", c: check{op: "file", want: "/nothing/here"}, fail: true},
+		{
+			name:   "a join string that fails a check is not printed",
+			path:   "join",
+			c:      check{op: "contains", want: "fp=new"},
+			reason: `"join" is "[redacted]": not contains "[redacted]"`,
+		},
+		{
+			name:   "a revealed value that fails a check is not printed, nor the value it wants",
+			path:   "value",
+			c:      check{op: "==", want: "glpat-OTHER"},
+			reason: `"value" is "[redacted]": not == "[redacted]"`,
+		},
+		{
+			name:   "a secret in a value of another key is redacted",
+			path:   "note",
+			c:      check{op: "==", want: "x"},
+			reason: `"note" is "token=[redacted]": not == "x"`,
+		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
@@ -801,9 +843,12 @@ func (s *ScenarioTestSuite) TestChecks() {
 			}
 			tt.c.path = tt.path
 			got := tt.c.eval(vals, none)
-			if tt.fail {
+			switch {
+			case tt.reason != "":
+				s.Equal(tt.reason, got)
+			case tt.fail:
 				s.NotEmpty(got)
-			} else {
+			default:
 				s.Empty(got)
 			}
 		})
