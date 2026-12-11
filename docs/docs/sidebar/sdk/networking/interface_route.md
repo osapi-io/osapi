@@ -171,7 +171,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Destination` | `string` | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route.                                                   |
 | `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                                                                   |
 | `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
-| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                                                              |
+| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.0.2.1.                                                                |
 
 ### InterfaceRouteDeleteInput
 
@@ -215,7 +215,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Destination` | `string` | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route.                                                   |
 | `Metric`      | `int`    | The metric, from 0 to 4294967295; none when it is 0.                                                                                   |
 | `RescueAfter` | `string` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
-| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.168.1.1.                                                              |
+| `Via`         | `string` | The gateway, an address of the destination's family, such as 192.0.2.1.                                                                |
 
 ### RowStatus
 

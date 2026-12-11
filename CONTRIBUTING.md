@@ -635,10 +635,10 @@ osapi-io/osapi#2022 remove them. Remove or change the line of each break that
 you fix, because the check fails for a line that does not match.
 
 `just example-address-check` finds the address part of the example values rule.
-It fails an address that starts with `10.` in a file of the repository. Use an
-address from `192.0.2.0/24`, `198.51.100.0/24` or `203.0.113.0/24`. A file that
-tests a private range on purpose goes in `example_address_allow` in the
-justfile.
+It fails an address of a private range in a file of the repository: an address
+that starts with `10.`, `172.16.` to `172.31.`, or `192.168.`. Use an address
+from `192.0.2.0/24`, `198.51.100.0/24` or `203.0.113.0/24`. A file that tests a
+private range on purpose goes in `example_address_allow` in the justfile.
 
 ### Test layers
 

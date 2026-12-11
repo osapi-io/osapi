@@ -189,14 +189,14 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 		{
 			name: "when no fact references params unchanged",
 			params: map[string]any{
-				"address":        "192.168.1.1",
+				"address":        "192.0.2.1",
 				"count":          4,
 				"interface_name": "eth0",
 			},
 			facts:    &job.FactsRegistration{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
-				s.Equal("192.168.1.1", result["address"])
+				s.Equal("192.0.2.1", result["address"])
 				s.Equal(4, result["count"])
 				s.Equal("eth0", result["interface_name"])
 			},

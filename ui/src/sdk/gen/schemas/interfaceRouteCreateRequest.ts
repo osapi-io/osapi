@@ -16,6 +16,6 @@ export interface InterfaceRouteCreateRequest {
   metric?: number;
   /** How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty */
   rescue_after?: string;
-  /** The gateway, an address of the destination's family, such as 192.168.1.1 */
+  /** The gateway, an address of the destination's family, such as 192.0.2.1 */
   via: string;
 }

@@ -73,7 +73,7 @@ const inspected = `[{"Id":"` + id + `","Created":"2026-11-22T10:00:00Z","State":
 	`"Config":{"Env":["PATH=/usr/local/bin:/usr/bin","APP_TOKEN=x"]},` +
 	`"Mounts":[{"Type":"bind","Source":"/srv/data","Destination":"/data","RW":false}],` +
 	`"NetworkSettings":{"Ports":{"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"8080"}]},` +
-	`"Networks":{"bridge":{"IPAddress":"172.17.0.2","Gateway":"172.17.0.1"}}}}]`
+	`"Networks":{"bridge":{"IPAddress":"198.51.100.2","Gateway":"198.51.100.1"}}}}]`
 
 // The host's docker, and the container's state on it.
 var (
@@ -102,7 +102,8 @@ var (
 var web = Entry{
 	ID: id, Name: name, Image: image, State: "running", Summary: "Up 2 minutes",
 	Created: "2026-11-22T10:00:00Z", Ports: []string{"0.0.0.0:8080->80/tcp"},
-	Mounts: []string{"/srv/data:/data:ro"}, Networks: []string{"bridge 172.17.0.2 via 172.17.0.1"},
+	Mounts:   []string{"/srv/data:/data:ro"},
+	Networks: []string{"bridge 198.51.100.2 via 198.51.100.1"},
 	EnvNames: []string{"PATH", "APP_TOKEN"},
 }
 

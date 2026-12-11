@@ -29,7 +29,7 @@ type ListInput struct {
 type Route struct {
 	Name        string `json:"name"                   validate:"required,interface_name"        doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"                                                                telemetry:"attr"`
 	Destination string `json:"destination"            validate:"required,cidr"                  doc:"Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route"                                                   telemetry:"attr"`
-	Via         string `json:"via"                    validate:"required,ip"                    doc:"The gateway, an address of the destination's family, such as 192.168.1.1"`
+	Via         string `json:"via"                    validate:"required,ip"                    doc:"The gateway, an address of the destination's family, such as 192.0.2.1"`
 	Metric      int    `json:"metric,omitempty"       validate:"omitempty,min=0,max=4294967295" doc:"The metric, from 0 to 4294967295; none when it is 0"`
 	RescueAfter string `json:"rescue_after,omitempty" validate:"omitempty,go_duration"          doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }

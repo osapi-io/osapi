@@ -51,14 +51,14 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 			name: "when all fields are set",
 			iface: job.NetworkInterface{
 				Name:   "eth0",
-				IPv4:   "192.168.1.100",
+				IPv4:   "192.0.2.100",
 				IPv6:   "fe80::1",
 				MAC:    "00:1a:2b:3c:4d:5e",
 				Family: "dual",
 			},
 			validateFunc: func(result job.NetworkInterface) {
 				suite.Equal("eth0", result.Name)
-				suite.Equal("192.168.1.100", result.IPv4)
+				suite.Equal("192.0.2.100", result.IPv4)
 				suite.Equal("fe80::1", result.IPv6)
 				suite.Equal("00:1a:2b:3c:4d:5e", result.MAC)
 				suite.Equal("dual", result.Family)
@@ -123,7 +123,7 @@ func (suite *TypesPublicTestSuite) TestFactsRegistrationJSONRoundTrip() {
 				Interfaces: []job.NetworkInterface{
 					{
 						Name: "eth0",
-						IPv4: "192.168.1.100",
+						IPv4: "192.0.2.100",
 						MAC:  "00:1a:2b:3c:4d:5e",
 					},
 					{
@@ -147,7 +147,7 @@ func (suite *TypesPublicTestSuite) TestFactsRegistrationJSONRoundTrip() {
 				suite.Equal("apt", result.PackageMgr)
 				suite.Len(result.Interfaces, 2)
 				suite.Equal("eth0", result.Interfaces[0].Name)
-				suite.Equal("192.168.1.100", result.Interfaces[0].IPv4)
+				suite.Equal("192.0.2.100", result.Interfaces[0].IPv4)
 				suite.Equal("00:1a:2b:3c:4d:5e", result.Interfaces[0].MAC)
 				suite.Equal("lo", result.Interfaces[1].Name)
 				suite.Equal("127.0.0.1", result.Interfaces[1].IPv4)

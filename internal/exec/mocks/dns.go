@@ -60,8 +60,8 @@ func NewGetResolvConfMockManager(
 	output := `
 Current Scopes: DNS
 Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
-Current DNS Server: 192.168.1.1
-DNS Servers: 192.168.1.1 8.8.8.8 8.8.4.4 2001:4860:4860::8888 2001:4860:4860::8844
+Current DNS Server: 192.0.2.1
+DNS Servers: 192.0.2.1 8.8.8.8 8.8.4.4 2001:4860:4860::8888 2001:4860:4860::8844
 DNS Domain: example.com local.lan
 `
 
@@ -80,8 +80,8 @@ func NewGetResolvConfNoDNSDomainMockManager(
 	output := `
 Current Scopes: DNS
 Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
-Current DNS Server: 192.168.1.1
-DNS Servers: 192.168.1.1 8.8.8.8 8.8.4.4 2001:4860:4860::8888 2001:4860:4860::8844
+Current DNS Server: 192.0.2.1
+DNS Servers: 192.0.2.1 8.8.8.8 8.8.4.4 2001:4860:4860::8888 2001:4860:4860::8844
 `
 
 	mock := NewMockManager(ctrl)
@@ -121,7 +121,7 @@ func NewSetResolvConfPreserveDNSServersMockManager(
 	output := `
 Current Scopes: DNS
 Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
-Current DNS Server: 192.168.1.1
+Current DNS Server: 192.0.2.1
 DNS Servers: 1.1.1.1 2.2.2.2
 DNS Domain: example.com local.lan
 `
@@ -143,7 +143,7 @@ func NewSetResolvConfPreserveDNSDomainMockManager(
 	output := `
 Current Scopes: DNS
 Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
-Current DNS Server: 192.168.1.1
+Current DNS Server: 192.0.2.1
 DNS Servers: 1.1.1.1 2.2.2.2
 DNS Domain: foo.example.com bar.example.com
 `
@@ -165,7 +165,7 @@ func NewSetResolvConfFiltersRootDNSDomainMockManager(
 	output := `
 Current Scopes: DNS
 Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
-Current DNS Server: 192.168.1.1
+Current DNS Server: 192.0.2.1
 DNS Servers: 1.1.1.1 2.2.2.2
 `
 

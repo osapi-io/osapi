@@ -226,18 +226,19 @@ test-shape-check:
 # does today.
 example_address_allow := ""
 
-# Fail on an address that starts with 10. in a file of the repository
+# Fail on an address of a private range in a file of the repository
 #
 # A test, a sample, a comment and a page use example addresses (Test file
 # conventions in CONTRIBUTING.md). A private address can be a copy from a real
-# host, and 137 lines of tests and pages had one (osapi-io/osapi#2191). The
+# host. The ranges are the three of RFC 1918, and more than 200 lines of tests,
+# samples and pages had one (osapi-io/osapi#2191, osapi-io/osapi#2201). The
 # Docusaurus Lint workflow runs this check too, because the Go jobs do not run
 # for a change of docs only.
 example-address-check:
     #!/usr/bin/env bash
     set -euo pipefail
     rc=0
-    git grep -nIE '(^|[^0-9.])10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}' -- . {{ example_address_allow }} || rc=$?
+    git grep -nIE '(^|[^0-9.])(10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9]{1,3}\.[0-9]{1,3}' -- . {{ example_address_allow }} || rc=$?
     case "$rc" in
         0)
             echo "use an address from 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24" >&2

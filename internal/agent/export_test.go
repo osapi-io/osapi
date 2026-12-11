@@ -799,7 +799,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 				},
 				{
 					Name: "eth2", State: "up",
-					Addresses: []network.Address{{Addr: "192.168.1.2", Family: "inet"}},
+					Addresses: []network.Address{{Addr: "198.51.100.2", Family: "inet"}},
 				},
 			},
 			Routes: []network.Route{
