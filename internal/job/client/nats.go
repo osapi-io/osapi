@@ -65,11 +65,11 @@ type NATSClient interface {
 	) (<-chan jetstream.KeyValueEntry, error)
 }
 
-// ConsumerStore looks up and removes a JetStream consumer. The JetStream
-// API of a *natsclient.Client (its ExtJS) is one.
+// ConsumerStore looks up and removes a JetStream consumer. A
+// *natsclient.Client is one.
 type ConsumerStore interface {
-	Consumer(ctx context.Context, stream string, consumer string) (jetstream.Consumer, error)
-	DeleteConsumer(ctx context.Context, stream string, consumer string) error
+	ConsumerInfo(ctx context.Context, stream string, name string) (*jetstream.ConsumerInfo, error)
+	ConsumerDelete(ctx context.Context, stream string, name string) error
 }
 
 // StorePurger removes each message of one subject from a stream. A purge
@@ -84,3 +84,6 @@ var _ NATSClient = (*natsclient.Client)(nil)
 
 // Ensure natsclient.Client implements StorePurger interface.
 var _ StorePurger = (*natsclient.Client)(nil)
+
+// Ensure natsclient.Client implements ConsumerStore interface.
+var _ ConsumerStore = (*natsclient.Client)(nil)
