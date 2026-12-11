@@ -571,7 +571,7 @@ func PrintKV(
 }
 
 // FlushKV prints the pending key-value block. Every other printer calls it
-// first, and cmd's Execute calls it when a command returns, so a block always
+// first, and Execute calls it when a command returns, so a block always
 // prints before whatever follows it.
 func FlushKV() {
 	if len(kvBlock) == 0 {

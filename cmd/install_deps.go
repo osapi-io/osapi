@@ -29,8 +29,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/avfs/avfs/vfs/osfs"
-	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -39,14 +37,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	"github.com/osapi-io/osapi/internal/config"
-	osapiexec "github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
-	"github.com/osapi-io/osapi/internal/provider/localstate"
 )
-
-// installState is the bucket of the local state of the files that the
-// install writes, in localstate.DefaultDir.
-const installState = "file-state"
 
 // joinWait is how long the install tries to make the join token of its
 // agent: the controller makes the bucket of the tokens at its first start.
@@ -74,7 +66,7 @@ func installDeps() installcmd.Deps {
 // privileged step in this process, which runs as root. The state of each
 // file that it writes goes in the local state, as no NATS runs yet.
 func installProvider() (install.Provider, error) {
-	h := installHost()
+	h := privileged.LocalHost(logger)
 	p, err := host.NewBuilder(h).Build(install.Behavior)
 	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
 		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",
@@ -85,25 +77,6 @@ func installProvider() (install.Provider, error) {
 	}
 
 	return p.(install.Provider), nil
-}
-
-// installHost is the host of the install: this host, with the Escalator
-// that runs each privileged step in this process.
-func installHost() host.Host {
-	fs := osfs.NewWithNoIdm()
-	h := host.Host{
-		Platform:        behavior.PlatformName(family.Detect()),
-		Hostname:        func() string { name, _ := os.Hostname(); return name },
-		Logger:          logger,
-		FS:              fs,
-		Exec:            osapiexec.New(logger),
-		FileState:       localstate.New(fs, localstate.DefaultDir),
-		FileStateBucket: installState,
-		Now:             time.Now,
-	}
-	h.Escalator = privileged.Local{Host: h}
-
-	return h
 }
 
 // installConfig is the config of the controller that the install wrote.

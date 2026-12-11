@@ -89,6 +89,11 @@ just deps
 
 - **`cmd/`.** The root command, the wiring of the CLI, and the Cobra commands
   that no definition makes yet (`node agent`, `controller start`, `nats start`).
+  Its tests check only what it composes: the tree of commands, for example that
+  each command that runs on hosts has a `--target`, and the wiring, for example
+  which commands of the tree read no config file, or that the install reads the
+  file system of the process. A function with logic of its own goes in
+  `internal/`, with its tests. Thus `.coverignore` leaves out `cmd/`.
 - **`internal/cli/command/`.** The command DSL: a definition of a group of local
   commands, which run in the CLI and call no API, and the runtime of each
   generated command. The endpoint and behavior commands use its runtime too.
@@ -171,7 +176,7 @@ just deps
   `Exec`, the part of the command runner that a provider calls. It does not use
   the type of the agent.
 - **Code returns an error. Only `main` ends the process.** A command returns its
-  error. `cmd.Execute` prints it and returns the exit code, and `main` calls
+  error. `cli.Execute` prints it and returns the exit code, and `main` calls
   `os.Exit` with it. Nothing else calls `os.Exit`.
 - **`cmd/` only parses flags and calls `internal/`.** A start command reads its
   flags and the config, calls `controller.New`, `agent.Setup` or `server.New`,

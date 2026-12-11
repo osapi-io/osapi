@@ -21,18 +21,14 @@
 package cmd
 
 import (
-	"context"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
-
-	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// InstallDepsTestSuite holds that osapi install runs each privileged step
-// in its own process. A host with no Escalator refused each one, such as
-// group create, before a broker existed (osapi-io/osapi#2043).
+// InstallDepsTestSuite checks what installDeps wires: osapi install reads
+// the file system of the process.
 type InstallDepsTestSuite struct {
 	suite.Suite
 }
@@ -72,30 +68,6 @@ func (s *InstallDepsTestSuite) TestInstallDeps() {
 			appFs = fs
 
 			s.Equal(tc.want, installDeps().Exists(tc.path))
-		})
-	}
-}
-
-func (s *InstallDepsTestSuite) TestInstallHost() {
-	tests := []struct {
-		name         string
-		behavior     string
-		validateFunc func(err error)
-	}{
-		{
-			name:     "when the install escalates, its host runs the step and does not refuse it",
-			behavior: "nosuch",
-			validateFunc: func(err error) {
-				s.NotErrorIs(err, host.ErrNoEscalator)
-				s.ErrorContains(err, "no behavior nosuch")
-			},
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			_, err := host.Escalate[any](context.Background(), installHost(), tc.behavior,
-				"step", nil)
-			tc.validateFunc(err)
 		})
 	}
 }

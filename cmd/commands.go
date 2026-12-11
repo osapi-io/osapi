@@ -23,7 +23,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"os"
 	"runtime"
 	"time"
@@ -372,73 +371,24 @@ func joinDial(
 	}
 }
 
-// controllerInFile reports whether the config file sets the controller. An
-// agent host's file sets only agent: its join gives it the agent's NATS
-// connection, and no controller.nats to write an audit entry with
-// (osapi-io/osapi#1552). A test replaces it.
-var controllerInFile = func() bool { return viper.InConfig("controller") }
-
 // localAuditTimeout bounds the write of the audit entry of a local
 // command. The ctx of a command has no deadline, and NATS can be down when
 // the command runs, such as for osapi agent rescue: the command must not
-// wait on a log that it cannot reach (osapi-io/osapi#1940). A test
-// replaces it.
-var localAuditTimeout = 5 * time.Second
+// wait on a log that it cannot reach (osapi-io/osapi#1940).
+const localAuditTimeout = 5 * time.Second
 
-// localAudit writes e to the audit log of the controller, with a connection
-// to NATS as the controller makes it. The controller keeps no audit log when
-// nats.audit.stream is empty. An agent host keeps no local audit log: the
-// controller audits what reaches it, such as agent.key.rotate.
+// localAudit writes e to the audit log of the controller, with the config
+// that osapi read.
 func localAudit(
 	ctx context.Context,
 	e audit.Entry,
 ) error {
-	if !controllerInFile() {
-		logger.Info("an agent host keeps no local audit log: the controller audits what reaches it",
-			slog.String("action", e.Action),
-		)
-
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, localAuditTimeout)
-	defer cancel()
-	err := writeLocalAudit(ctx, e)
-	if err != nil {
-		// The change was made. Say that the audit log does not have it,
-		// such as for nats auth create before NATS starts.
-		logger.Warn("the change is not in the audit log: NATS could not be reached",
-			slog.String("action", e.Action),
-			slog.String("error", err.Error()),
-		)
-	}
-
-	return err
-}
-
-// writeLocalAudit is localAudit without the warning.
-func writeLocalAudit(
-	ctx context.Context,
-	e audit.Entry,
-) error {
-	a := appConfig.NATS.Audit
-	if a.Stream == "" {
-		return nil
-	}
-	n := appConfig.Controller.NATS
-	opts, err := bus.ConnectionOptions(n, "osapi-audit")
-	if err != nil {
-		return err
-	}
-	nc, err := bus.Dial(ctx, logger, opts)
-	if err != nil {
-		return err
-	}
-	defer bus.Close(nc)
-	store := audit.NewStreamStore(logger, nc,
-		job.ApplyNamespaceToInfraName(n.Namespace, a.Stream),
-		job.ApplyNamespaceToSubjects(n.Namespace, a.Subject))
-
-	return store.Write(ctx, e)
+	return audit.Local{
+		Logger:     logger,
+		Config:     appConfig,
+		Controller: viper.InConfig("controller"),
+		Timeout:    localAuditTimeout,
+	}.Write(ctx, e)
 }
 
 // pkiKeyDeps is what osapi pki key uses: the file system, the config, the
