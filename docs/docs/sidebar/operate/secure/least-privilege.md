@@ -398,6 +398,7 @@ StateDirectory=osapi/agent
 StateDirectoryMode=0711
 ConfigurationDirectory=osapi
 UMask=0077
+Environment=HOME=/var/lib/osapi/agent
 ```
 
 - `NoNewPrivileges=yes` stops each set-user-ID program, sudo too.
@@ -407,6 +408,10 @@ UMask=0077
   under `/var/lib/osapi/agent`, its key directory `/var/lib/osapi/agent/pki`
   included. Root owns `/var/lib/osapi` with mode 0755, so the agent cannot
   rename a directory of root beside its own.
+- `Environment=HOME=` gives each program that the agent runs a home that it can
+  write: the state directory of the agent. dnf5 on Fedora writes its state under
+  `$HOME/.local/state`. The `osapi` user has no home, and `ProtectHome=yes`
+  hides `/home`.
 
 The unit is the same for each host. When an enabled behavior reads through a
 group, such as `systemd-journal` for the logs, the unit gets

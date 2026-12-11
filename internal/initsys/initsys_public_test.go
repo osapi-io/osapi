@@ -187,6 +187,12 @@ func (s *InitsysPublicTestSuite) TestAgentSandbox() {
 			},
 		},
 		{
+			name: "a program that the agent runs has its state directory as its home",
+			validateFunc: func(got []string) {
+				s.Contains(got, "Environment=HOME=/var/lib/osapi/agent")
+			},
+		},
+		{
 			name:   "when the agent has groups, each is a supplementary group once, in order",
 			groups: []string{"systemd-journal", "adm", "adm"},
 			validateFunc: func(got []string) {
