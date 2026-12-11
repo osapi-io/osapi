@@ -70,8 +70,12 @@ var errFault = errors.New("injected fault")
 
 // fakeHost is one host for one example: an in-memory filesystem, a command
 // runner that records each command line and prints what the example's Prints
-// says, and an in-memory file state store. The runner and the store are the
-// generated mocks, configured here.
+// says, and in-memory stores. The runner is the generated host.Exec mock,
+// configured here. fakeHost is the second exception of CONTRIBUTING's Test
+// doubles: a double with a real implementation of the behavior under test.
+// Escalate runs a privileged step as the broker runs it. The files and the
+// stores keep what an example writes, so a check reads the host that the
+// example leaves, not the calls that it makes.
 type fakeHost struct {
 	host.Host
 
