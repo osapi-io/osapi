@@ -115,6 +115,7 @@ func (s *RulePublicTestSuite) TestApply() {
 		{
 			name: "when the tag has the standard rules, each is set",
 			tag:  "required,min=1,max=255,len=3,startswith=/etc,omitempty,dive",
+			typ:  reflect.TypeFor[[]string](),
 			validateFunc: func(g *got, required bool, err error) {
 				s.Require().NoError(err)
 				s.True(required)
@@ -274,12 +275,13 @@ func (s *RulePublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when dive is on a type with no items, the rules after it keep the type",
-			tag:  "dive,enum",
-			typ:  reflect.TypeFor[shade](),
-			validateFunc: func(g *got, _ bool, err error) {
-				s.Require().NoError(err)
-				s.Equal([]string{"light", "dark"}, g.items.enum)
+			name: "when dive is on a type with no items, it is an error",
+			tag:  "dive,max=3",
+			validateFunc: func(_ *got, _ bool, err error) {
+				s.EqualError(
+					err,
+					"validate dive on string: it must be on a slice, an array or a map",
+				)
 			},
 		},
 		{
