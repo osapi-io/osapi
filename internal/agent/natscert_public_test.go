@@ -57,6 +57,8 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 		setup    func(a *agent.Agent, priv ed25519.PrivateKey)
 		want     string
 		wantFile []byte
+		// wantMode is the mode of the file that the agent wrote.
+		wantMode string
 	}{
 		{
 			name:   "a rotation that started: the agent trusts both certificates, and reports next",
@@ -72,6 +74,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			},
 			want:     pki.CertFingerprint(next),
 			wantFile: append(append([]byte{}, current...), next...),
+			wantMode: "-rw-r-----",
 		},
 		{
 			name:   "the switch: the agent trusts the new certificate alone",
@@ -83,6 +86,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					signed(pki.CertRecord{Serial: 2, Name: "nats", Current: next}, priv), true, nil)
 			},
 			wantFile: next,
+			wantMode: "-rw-r-----",
 		},
 		{
 			name:   "a certificate that the record does not name is replaced",
@@ -96,6 +100,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					), true, nil)
 			},
 			wantFile: current,
+			wantMode: "-rw-r-----",
 		},
 		{
 			name:   "certificates that it trusts already change nothing",
@@ -207,6 +212,11 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 				data, err := avfs.ReadFile(s.appFs, natsCAFile)
 				s.Require().NoError(err)
 				s.Equal(tc.wantFile, data)
+			}
+			if tc.wantMode != "" {
+				info, err := s.appFs.Stat(natsCAFile)
+				s.Require().NoError(err)
+				s.Equal(tc.wantMode, info.Mode().Perm().String())
 			}
 		})
 	}

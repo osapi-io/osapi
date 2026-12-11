@@ -476,7 +476,7 @@ func applyJoin(
 				fs,
 				ca,
 				[]byte(s.CA),
-				0o644,
+				0o640,
 			); err != nil {
 				return cfg, err
 			}

@@ -89,7 +89,7 @@ func (a *Agent) followNATSCert(
 	}
 	have, _ := avfs.ReadFile(a.appFs, file)
 	if !samePEM(have, want) {
-		if err := atomicfile.Write(ctx, a.appFs, file, want, 0o644); err != nil {
+		if err := atomicfile.Write(ctx, a.appFs, file, want, 0o640); err != nil {
 			a.pkiLogger.Warn(
 				"failed to keep the NATS server's certificates",
 				slog.String("error", err.Error()),
