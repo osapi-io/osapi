@@ -2080,8 +2080,8 @@ func (s *ClientPublicTestSuite) TestRefused() {
 			JobsBucket: "jobs", StateBucket: "state", StreamName: "JOBS",
 		})
 		s.Require().NoError(err)
-		log := &auditLog{}
-		c.SetAudit(log)
+		var entries []audit.Entry
+		c.SetAudit(auditLog(s.mockCtrl, &entries, nil))
 		s.mockNATSClient.EXPECT().
 			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
 			Return(uint64(1), nil).Times(3)
@@ -2103,12 +2103,12 @@ func (s *ClientPublicTestSuite) TestRefused() {
 			s.True(ok)
 		}
 
-		s.Require().Len(log.entries, 2)
-		s.Equal(audit.ActorSystem, log.entries[0].Actor)
-		s.Equal("agent.refuse", log.entries[0].Action)
-		s.Equal("m-1", log.entries[0].Target)
-		s.Contains(log.entries[0].RequestSummary, "not the key that the controller admitted")
-		s.Equal("m-2", log.entries[1].Target)
+		s.Require().Len(entries, 2)
+		s.Equal(audit.ActorSystem, entries[0].Actor)
+		s.Equal("agent.refuse", entries[0].Action)
+		s.Equal("m-1", entries[0].Target)
+		s.Contains(entries[0].RequestSummary, "not the key that the controller admitted")
+		s.Equal("m-2", entries[1].Target)
 	})
 	s.Run("an audit entry that cannot be written", func() {
 		c, err := newTrusted(
@@ -2116,15 +2116,15 @@ func (s *ClientPublicTestSuite) TestRefused() {
 			&client.Options{JobsBucket: "jobs", StreamName: "JOBS"},
 		)
 		s.Require().NoError(err)
-		log := &auditLog{err: errors.New("stream down")}
-		c.SetAudit(log)
+		var entries []audit.Entry
+		c.SetAudit(auditLog(s.mockCtrl, &entries, errors.New("stream down")))
 		s.mockNATSClient.EXPECT().
 			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
 			Return(uint64(1), nil)
 		_, ok := client.ExportRefused(s.ctx, c, "j-1",
 			&client.RefusedError{MachineID: "m-1", Hostname: "web-01"})
 		s.True(ok)
-		s.Len(log.entries, 1)
+		s.Len(entries, 1)
 	})
 	s.Run("an error that is not a refusal", func() {
 		_, ok := client.ExportRefused(s.ctx, c, "j-1", client.ErrResponseNotSigned)

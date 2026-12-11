@@ -365,7 +365,8 @@ func (s *PendingPublicTestSuite) TestAudit() {
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 			defer otel.SetTracerProvider(previous)
 
-			log := &auditLog{err: tc.auditErr}
+			var entries []audit.Entry
+			log := auditLog(s.ctrl, &entries, tc.auditErr)
 			if !errors.Is(tc.auditErr, errNoLog) {
 				s.jobs.SetAudit(log)
 			}
@@ -412,7 +413,7 @@ func (s *PendingPublicTestSuite) TestAudit() {
 			}
 
 			if tc.wantEntry == nil {
-				s.Empty(log.entries)
+				s.Empty(entries)
 				if tc.wantSpan == "" {
 					s.Empty(recorder.Ended())
 
@@ -424,8 +425,8 @@ func (s *PendingPublicTestSuite) TestAudit() {
 
 				return
 			}
-			s.Require().Len(log.entries, 1, "one entry for each rollback")
-			got := log.entries[0]
+			s.Require().Len(entries, 1, "one entry for each rollback")
+			got := entries[0]
 			s.Equal(tc.wantEntry.Actor, got.Actor)
 			s.Equal(tc.wantEntry.User, got.User)
 			s.Equal(tc.wantEntry.Action, got.Action)

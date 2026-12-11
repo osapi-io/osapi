@@ -280,21 +280,6 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 	}
 }
 
-// admissions is the admission record of each machine, by its ID.
-type admissions map[string]admission.Record
-
-func (a admissions) Get(
-	_ context.Context,
-	machineID string,
-) (admission.Record, error) {
-	rec, ok := a[machineID]
-	if !ok {
-		return admission.Record{}, admission.ErrNotFound
-	}
-
-	return rec, nil
-}
-
 func (s *MethodsPublicTestSuite) TestKeyMismatch() {
 	admitted := time.Date(2026, 11, 26, 7, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -330,9 +315,12 @@ func (s *MethodsPublicTestSuite) TestKeyMismatch() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			recs := admissions{}
+			recs := mocks.NewMockAdmissions(s.ctrl)
 			if tt.record != nil {
-				recs["m-1"] = *tt.record
+				recs.EXPECT().Get(gomock.Any(), "m-1").Return(*tt.record, nil).AnyTimes()
+			} else {
+				recs.EXPECT().Get(gomock.Any(), "m-1").
+					Return(admission.Record{}, admission.ErrNotFound).AnyTimes()
 			}
 			s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
 				{
