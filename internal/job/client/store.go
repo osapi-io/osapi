@@ -193,7 +193,7 @@ func (c *Client) evictFinished(
 			prefix + "responses." + id + ".>",
 			prefix + "jobs." + id,
 		} {
-			if err := c.purger.PurgeSubject(ctx, stream, subject); err != nil {
+			if err := c.purger.StreamPurgeSubject(ctx, stream, subject); err != nil {
 				return evicted, fmt.Errorf("remove job %s: %w", id, err)
 			}
 		}

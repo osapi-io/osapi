@@ -74,10 +74,13 @@ type ConsumerStore interface {
 
 // StorePurger removes each message of one subject from a stream. A purge
 // writes nothing, so it works on a bucket that is full, where a delete,
-// which writes a marker, is refused.
+// which writes a marker, is refused. A *natsclient.Client is one.
 type StorePurger interface {
-	PurgeSubject(ctx context.Context, stream string, subject string) error
+	StreamPurgeSubject(ctx context.Context, name string, subject string) error
 }
 
 // Ensure natsclient.Client implements NATSClient interface.
 var _ NATSClient = (*natsclient.Client)(nil)
+
+// Ensure natsclient.Client implements StorePurger interface.
+var _ StorePurger = (*natsclient.Client)(nil)

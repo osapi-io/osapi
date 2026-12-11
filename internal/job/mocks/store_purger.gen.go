@@ -40,16 +40,16 @@ func (m *MockStorePurger) EXPECT() *MockStorePurgerMockRecorder {
 	return m.recorder
 }
 
-// PurgeSubject mocks base method.
-func (m *MockStorePurger) PurgeSubject(ctx context.Context, stream, subject string) error {
+// StreamPurgeSubject mocks base method.
+func (m *MockStorePurger) StreamPurgeSubject(ctx context.Context, name, subject string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PurgeSubject", ctx, stream, subject)
+	ret := m.ctrl.Call(m, "StreamPurgeSubject", ctx, name, subject)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// PurgeSubject indicates an expected call of PurgeSubject.
-func (mr *MockStorePurgerMockRecorder) PurgeSubject(ctx, stream, subject any) *gomock.Call {
+// StreamPurgeSubject indicates an expected call of StreamPurgeSubject.
+func (mr *MockStorePurgerMockRecorder) StreamPurgeSubject(ctx, name, subject any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSubject", reflect.TypeOf((*MockStorePurger)(nil).PurgeSubject), ctx, stream, subject)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamPurgeSubject", reflect.TypeOf((*MockStorePurger)(nil).StreamPurgeSubject), ctx, name, subject)
 }

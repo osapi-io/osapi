@@ -142,13 +142,13 @@ func (s *StorePublicTestSuite) TestPutJob() {
 						Return(uint64(0), errFull),
 					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
 						Return(nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
 						Return(nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
 						Return(nil),
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
@@ -173,13 +173,13 @@ func (s *StorePublicTestSuite) TestPutJob() {
 						"status.old.bad.web-01.soon",
 					}, nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
 						Return(nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
 						Return(nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
 						Return(nil),
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
@@ -215,7 +215,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 					Return(uint64(0), errFull).
 					Times(2)
 				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil)
-				s.purger.EXPECT().PurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
+				s.purger.EXPECT().StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("purge refused"))
 			},
 			wantErr: "remove job old: purge refused",
@@ -229,7 +229,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 					Times(3)
 				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil)
 				s.purger.EXPECT().
-					PurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
+					StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					Times(3)
 			},
@@ -245,7 +245,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 						Times(2),
 					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil),
 					s.purger.EXPECT().
-						PurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
+						StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil).
 						Times(3),
 					s.nc.EXPECT().KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
