@@ -387,15 +387,46 @@ func (s *SelfSignedPublicTestSuite) TestTrustLocal() {
 		s.Empty(got.Agent.NATS.Auth.Type)
 		s.Empty(got.Controller.Join.SigningKeyFile)
 	})
-	s.Run("an agent with a join string is left to its join", func() {
-		c := operatorBase()
-		c.Agent.Join = "tls://nats.example.com:4222?token=t&fp=SHA256:aa"
-		c.Agent.NATS.TLS.Enabled = true
-		got := config.TrustLocal(c)
-		s.Empty(got.Agent.NATS.Auth.Type, "no credentials of this host")
-		s.Empty(got.Agent.NATS.TLS.CAFile, "no nats.crt of this host: the join says what it trusts")
-		s.Equal("/etc/osapi/pki/nats-auth/controller.creds", got.Controller.NATS.Auth.CredsFile)
-	})
+	joins := []struct {
+		name         string
+		join         string
+		validateFunc func(got config.Config)
+	}{
+		{
+			name: "an agent with a NATS join string is left to its join",
+			join: "tls://nats.example.com:4222?token=t&fp=SHA256:aa",
+			validateFunc: func(got config.Config) {
+				s.Empty(got.Agent.NATS.Auth.Type)
+				s.Empty(got.Agent.NATS.TLS.CAFile)
+				s.Equal(
+					"/etc/osapi/pki/nats-auth/controller.creds",
+					got.Controller.NATS.Auth.CredsFile,
+				)
+			},
+		},
+		{
+			name: "an agent with an osapi:// join takes the trust of this host",
+			join: "osapi://controller.example.com:8080?token=t&fp=SHA256:00",
+			validateFunc: func(got config.Config) {
+				s.Equal(
+					config.NATSAuth{
+						Type:      "creds",
+						CredsFile: "/etc/osapi/pki/nats-auth/agent.creds",
+					},
+					got.Agent.NATS.Auth,
+				)
+				s.Equal("/etc/osapi/pki/tls/nats.crt", got.Agent.NATS.TLS.CAFile)
+			},
+		},
+	}
+	for _, tt := range joins {
+		s.Run(tt.name, func() {
+			c := operatorBase()
+			c.Agent.Join = tt.join
+			c.Agent.NATS.TLS.Enabled = true
+			tt.validateFunc(config.TrustLocal(c))
+		})
+	}
 	s.Run("a server with its own resolver_file is not self-made", func() {
 		c := operatorBase()
 		c.NATS.Server.Auth.ResolverFile = "/etc/nsc/resolver.conf"

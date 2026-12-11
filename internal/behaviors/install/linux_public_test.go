@@ -735,6 +735,16 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the config of the agent has an osapi:// join and no NATS of its own, it is refused",
+			host: host{files: map[string]string{
+				install.AgentConfig: "agent: {join: 'osapi://controller.example.com:8080?token=t&fp=SHA256:00'}\n",
+			}},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrConfigNoJoin)
+			},
+		},
+		{
 			name: "when the config of the agent has its own ca_file and credentials, it is kept",
 			host: host{ping: "0 10", files: map[string]string{
 				install.AgentConfig: "agent: {nats: {tls: {ca_file: /etc/osapi/ca.pem}, " +
