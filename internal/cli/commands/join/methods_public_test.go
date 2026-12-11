@@ -300,7 +300,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "a tls:// server with no port: the probe dials the port of NATS",
+			name: "a tls:// server with no port: the probe and the string use the port of NATS",
 			validateFunc: func() {
 				s.SetupTest()
 				d := s.deps()
@@ -313,12 +313,32 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 						return "SHA256:ab", nil
 					},
 				)()
-				_, err := join.Create(
+				got, err := join.Create(
 					context.Background(),
 					d,
 					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
 				)
 				s.Require().NoError(err)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				s.Equal("[2001:db8::1]:4222", u.Host)
+			},
+		},
+		{
+			name: "a nats:// server with no port: the string names the port of NATS",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.NATS.Server.URL = "nats://hub.example.com"
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				s.Equal("hub.example.com:4222", u.Host)
 			},
 		},
 		{
