@@ -44,7 +44,7 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "agent"),
 			slog.String("subsystem", "agent"),
-			slog.String("machine_id", "d530664edc1c431eb5ef1e9dfd6617a5"),
+			slog.String("machine_id", "eccbc87e4b5ce2fe28308fd9f2a7baf3"),
 			slog.String("hostname", "web-03"),
 			slog.Int("max_jobs", 10),
 			slog.Any("labels", map[string]string{"group": "web.dev.us-east"}),
@@ -56,9 +56,9 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "agent"),
 			slog.String("subsystem", "agent.heartbeat"),
-			slog.String("machine_id", "d530664edc1c431eb5ef1e9dfd6617a5"),
+			slog.String("machine_id", "eccbc87e4b5ce2fe28308fd9f2a7baf3"),
 			slog.String("hostname", "web-03"),
-			slog.String("key", "agents.d530664edc1c431eb5ef1e9dfd6617a5"),
+			slog.String("key", "agents.eccbc87e4b5ce2fe28308fd9f2a7baf3"),
 			slog.String("ttl", "30s"),
 		},
 	},

@@ -69,7 +69,7 @@ func runGet(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	resp, err := c.Admission.Get(ctx, "d530664edc1c431eb5ef1e9dfd6617a5")
+	resp, err := c.Admission.Get(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3")
 	if err != nil {
 		return err
 	}
@@ -82,7 +82,7 @@ func runDelete(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	if err := c.Admission.Delete(ctx, "d530664edc1c431eb5ef1e9dfd6617a5"); err != nil {
+	if err := c.Admission.Delete(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3"); err != nil {
 		return err
 	}
 	fmt.Println("done")
@@ -97,7 +97,7 @@ func runAdmit(
 ) error {
 	if err := c.Admission.Admit(ctx, client.AdmissionAdmitInput{
 		Fingerprint: "SHA256:1f53dea6...",
-		MachineID:   "d530664edc1c431eb5ef1e9dfd6617a5",
+		MachineID:   "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 	}); err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func runReject(
 	c *client.Client,
 ) error {
 	if err := c.Admission.Reject(ctx, client.AdmissionRejectInput{
-		MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
+		MachineID: "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 		Reason:    "unknown host",
 	}); err != nil {
 		return err
@@ -127,7 +127,7 @@ func runRevoke(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	if err := c.Admission.Revoke(ctx, "d530664edc1c431eb5ef1e9dfd6617a5"); err != nil {
+	if err := c.Admission.Revoke(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3"); err != nil {
 		return err
 	}
 	fmt.Println("done")

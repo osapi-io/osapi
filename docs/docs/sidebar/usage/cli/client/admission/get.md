@@ -11,7 +11,7 @@ osapi client admission get [flags]
 ## Examples
 
 ```bash
-osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5
+osapi client admission get --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3
 ```
 
 ## Result
@@ -19,9 +19,9 @@ osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5
 The command prints:
 
 ```ansi
-$ osapi client admission get --machine-id d530664edc1c431eb5ef1e9dfd6617a5
+$ osapi client admission get --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3
 [1;38;2;0;213;255mAdmission:[0m
-  [38;2;10;143;176mMachine ID:[0m      d530664edc1c431eb5ef1e9dfd6617a5
+  [38;2;10;143;176mMachine ID:[0m      eccbc87e4b5ce2fe28308fd9f2a7baf3
   [38;2;10;143;176mHostname:[0m        web-03
   [38;2;10;143;176mState:[0m           pending
   [38;2;10;143;176mOnline:[0m          yes
@@ -37,7 +37,7 @@ With `--json`, the API's response:
 
 ```json
 {
-  "machine_id": "d530664edc1c431eb5ef1e9dfd6617a5",
+  "machine_id": "eccbc87e4b5ce2fe28308fd9f2a7baf3",
   "hostname": "web-03",
   "state": "pending",
   "online": true,

@@ -13,7 +13,7 @@ osapi client admission delete [flags]
 ## Examples
 
 ```bash
-osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5
+osapi client admission delete --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3
 ```
 
 ## Result
@@ -21,8 +21,8 @@ osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5
 The command prints:
 
 ```ansi
-$ osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5
-[38;2;103;234;147m✓[0m d530664edc1c431eb5ef1e9dfd6617a5 deleted
+$ osapi client admission delete --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3
+[38;2;103;234;147m✓[0m eccbc87e4b5ce2fe28308fd9f2a7baf3 deleted
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -30,7 +30,7 @@ $ osapi client admission delete --machine-id d530664edc1c431eb5ef1e9dfd6617a5
 With `--json`, the command prints:
 
 ```json
-{ "machine_id": "d530664edc1c431eb5ef1e9dfd6617a5", "result": "deleted" }
+{ "machine_id": "eccbc87e4b5ce2fe28308fd9f2a7baf3", "result": "deleted" }
 ```
 
 ## Permission

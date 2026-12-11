@@ -354,7 +354,7 @@ paths:
       x-osapi-examples:
         - doc: Delete a machine
           input:
-            machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+            machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
       x-osapi-method: delete
     get:
       description: Returns one machine's admission record by machine ID.
@@ -417,7 +417,7 @@ paths:
       x-osapi-examples:
         - doc: Get a machine's admission record
           input:
-            machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+            machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
       x-osapi-method: get
   /api/admission/{machine_id}/admit:
     post:
@@ -490,7 +490,7 @@ paths:
         - doc: Admit a pending machine
           input:
             fingerprint: SHA256:1f53dea6...
-            machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+            machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
       x-osapi-method: admit
   /api/admission/{machine_id}/reject:
     post:
@@ -556,7 +556,7 @@ paths:
       x-osapi-examples:
         - doc: Reject a pending machine
           input:
-            machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+            machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
             reason: unknown host
       x-osapi-method: reject
   /api/admission/{machine_id}/revoke:
@@ -617,7 +617,7 @@ paths:
       x-osapi-examples:
         - doc: Revoke an admitted machine
           input:
-            machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+            machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
       x-osapi-method: revoke
   /api/agent:
     get:

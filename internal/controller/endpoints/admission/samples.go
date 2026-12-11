@@ -30,7 +30,7 @@ var (
 	sampleSeen      = time.Date(2026, time.January, 15, 9, 59, 52, 0, time.UTC)
 
 	samplePending = Admission{
-		MachineID:     "d530664edc1c431eb5ef1e9dfd6617a5",
+		MachineID:     "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 		Hostname:      "web-03",
 		State:         "pending",
 		Online:        true,
@@ -45,7 +45,7 @@ var (
 		Items: []Admission{
 			samplePending,
 			{
-				MachineID:     "8f14e45fceea167a5a36dedd4bea2543",
+				MachineID:     "d530664edc1c431eb5ef1e9dfd6617a5",
 				Hostname:      "web-01",
 				State:         "admitted",
 				Online:        true,

@@ -71,7 +71,7 @@ The examples of the method's definition:
 Get a machine's admission record, `go run admission.go get`:
 
 ```go
-resp, err := c.Admission.Get(ctx, "d530664edc1c431eb5ef1e9dfd6617a5")
+resp, err := c.Admission.Get(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3")
 ```
 
 ### Delete
@@ -97,7 +97,7 @@ The examples of the method's definition:
 Delete a machine, `go run admission.go delete`:
 
 ```go
-err := c.Admission.Delete(ctx, "d530664edc1c431eb5ef1e9dfd6617a5")
+err := c.Admission.Delete(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3")
 ```
 
 ### Admit
@@ -125,7 +125,7 @@ Admit a pending machine, `go run admission.go admit`:
 ```go
 err := c.Admission.Admit(ctx, client.AdmissionAdmitInput{
 	Fingerprint: "SHA256:1f53dea6...",
-	MachineID:   "d530664edc1c431eb5ef1e9dfd6617a5",
+	MachineID:   "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 })
 ```
 
@@ -152,7 +152,7 @@ Reject a pending machine, `go run admission.go reject`:
 
 ```go
 err := c.Admission.Reject(ctx, client.AdmissionRejectInput{
-	MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
+	MachineID: "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 	Reason:    "unknown host",
 })
 ```
@@ -179,7 +179,7 @@ The examples of the method's definition:
 Revoke an admitted machine, `go run admission.go revoke`:
 
 ```go
-err := c.Admission.Revoke(ctx, "d530664edc1c431eb5ef1e9dfd6617a5")
+err := c.Admission.Revoke(ctx, "eccbc87e4b5ce2fe28308fd9f2a7baf3")
 ```
 
 ## Types
