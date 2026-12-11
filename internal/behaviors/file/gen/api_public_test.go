@@ -788,6 +788,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a var with a line break, which would add a line to the file, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file",
+				Body:   `{"object_name":"example.conf.tmpl","path":"/etc/osapi/file-example.conf","vars":{"port":"8080\nlisten = 0.0.0.0"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 

@@ -127,7 +127,7 @@ None. Declare them with behavior.Config.
 | owner        | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | User that owns the file; left as written when empty                                                                                                            |
 | group        | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | Group that owns the file; left as written when empty                                                                                                           |
 | content_type | string | no       | one of raw template               | How the object or the content is written: raw as it is, or template rendered with .Facts, .Vars and .Hostname; the object's own when empty, or raw for content |
-| vars         | object | no       |                                   | Variables of a template, as .Vars, each as key=value                                                                                                           |
+| vars         | object | no       |                                   | The vars of a template, as key=value; a value has no line breaks                                                                                               |
 
 ### Output (3)
 
