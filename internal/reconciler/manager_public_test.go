@@ -670,11 +670,16 @@ func (s *ManagerPublicTestSuite) TestStart() {
 						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
 				reconciler.ResetNow()
 
+				// A reconcile writes its result before the status that holds
+				// its error, and the error of the get is the first controller's:
+				// wait for the status of ctl-a too.
 				var got reconciler.Details
 				s.Eventually(func() bool {
 					got, err = ahead.Get(context.Background(), "web")
 
-					return err == nil && len(got.Status.Controllers) == 2 && len(got.Results) == 2
+					return err == nil && len(got.Status.Controllers) == 2 &&
+						len(got.Results) == 2 &&
+						got.Status.Controllers[0].LastErr != ""
 				}, wait, 10*time.Millisecond)
 				s.Equal("ctl-a: boom", got.Status.LastErr)
 				s.Equal("ctl-a", got.Results[0].Controller)
