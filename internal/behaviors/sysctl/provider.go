@@ -56,10 +56,9 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return NewLinuxProvider(h.Logger, h.FS, h.FileState, h.FileStateBucket, h.Exec, h.ID).
+	// The conf files are written by root, through the steps of sysctl, which
+	// hold the paths of sysctl.
+	return NewLinuxProvider(h.Logger, h.FS, managedfile.Through(files, h, Name), h.Exec).
 		WithDir(host.Settings[Settings](h).Dir).
-		WithHost(h).
-		// The conf files are written by root, through the steps of sysctl,
-		// which hold the paths of sysctl.
-		WithFiles(managedfile.Through(files, h, Name)), nil
+		WithHost(h), nil
 }
