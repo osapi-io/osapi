@@ -76,7 +76,9 @@ func (s *LinuxPublicTestSuite) TestInProcess() {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
 			}
 			p, err := host.Build(directory.Behavior, host.Host{
-				Platform: behavior.PlatformDebian, Hostname: "web-01", FS: vfs,
+				Platform: behavior.PlatformDebian,
+				Hostname: func() string { return "web-01" },
+				FS:       vfs,
 			})
 			s.Require().NoError(err)
 			prov := p.(directory.Provider)

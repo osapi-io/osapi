@@ -67,6 +67,8 @@ func (p probe) run(
 		}
 
 		return fmt.Sprintf("%s exit=%d", out.Stdout, out.ExitCode), nil
+	case "name":
+		return p.h.Name(), nil
 	case "store":
 		if _, err := kv.KVPut(ctx, "file-state", "a", []byte("1")); err != nil {
 			return "", err
@@ -140,6 +142,11 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 				behavior.Exits("any-program x", 2),
 				behavior.Ran("any-program", "x"),
 			},
+		},
+		{
+			name: "when the provider reads the name of the host, it is the name of the examples",
+			in:   probeIn{Op: "name"},
+			want: behaviortest.Hostname,
 		},
 		{
 			name: "when a value is put, put again and read",

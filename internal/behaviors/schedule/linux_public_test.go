@@ -288,6 +288,11 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 			facts: func() map[string]any { return map[string]any{"os": "linux"} },
 			want:  "ExecStart=/bin/echo linux\n",
 		},
+		{
+			name: "when the host is renamed after the provider is made, the template renders the new name",
+			text: "/bin/echo {{ .Hostname }}",
+			want: "ExecStart=/bin/echo web-02\n",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -308,10 +313,14 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 				Act(gomock.Any(), gomock.Any(), "t.timer").
 				Return(false, nil).
 				Times(2)
+			name := "web-01"
 			p, err := schedule.NewLinux(host.Host{
 				FS: memfs.New(), Exec: s.exec, Facts: tc.facts, Required: s.required(),
+				Hostname: func() string { return name },
 			})
 			s.Require().NoError(err)
+			// A rename after the build reaches the next create.
+			name = "web-02"
 
 			changed, err := p.Create(context.Background(), schedule.CreateInput{
 				Name: "t", Object: "t.tmpl", Schedule: "daily", Vars: map[string]string{"a": "x"},

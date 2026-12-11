@@ -38,11 +38,10 @@ var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrU
 // linux deploys objects through the object and managedfile building blocks.
 // A template reads the agent's facts, from the host, as .Facts.
 type linux struct {
-	facts    func() map[string]any
-	objects  object.Provider
-	files    managedfile.Provider
-	h        host.Host
-	hostname string
+	facts   func() map[string]any
+	objects object.Provider
+	files   managedfile.Provider
+	h       host.Host
 }
 
 // newLinux is the provider on each Linux host. It uses the
@@ -59,11 +58,10 @@ func newLinux(
 	}
 
 	return &linux{
-		objects:  host.Require[object.Provider](h, object.Behavior),
-		files:    managedfile.Through(files, h, "file"),
-		h:        h,
-		hostname: h.Hostname,
-		facts:    h.Facts,
+		objects: host.Require[object.Provider](h, object.Behavior),
+		files:   managedfile.Through(files, h, "file"),
+		h:       h,
+		facts:   h.Facts,
 	}, nil
 }
 
@@ -101,7 +99,7 @@ func (l *linux) Deploy(
 		content, err = behavior.Render(content, behavior.TemplateData{
 			Facts:    l.factsNow(),
 			Vars:     in.Vars,
-			Hostname: l.hostname,
+			Hostname: l.h.Name(),
 		})
 		if err != nil {
 			return UpdateResult{}, err

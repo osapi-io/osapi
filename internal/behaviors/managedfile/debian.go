@@ -46,11 +46,12 @@ var marshalJSON = json.Marshal
 // debian keeps managed files on the host's filesystem and their records in
 // the file state store, keyed by host and path.
 type debian struct {
-	fs       avfs.VFS
-	state    provider.FileState
-	bucket   string
-	exec     host.Exec
-	hostname string
+	fs     avfs.VFS
+	state  provider.FileState
+	bucket string
+	exec   host.Exec
+	// hostname is the host's name now, which keys each record.
+	hostname func() string
 	// h is the host whose Escalator runs the steps of owner, the behavior
 	// that writes through this provider. With no Escalator, the steps run
 	// in the agent.
@@ -68,7 +69,7 @@ func NewDebian(
 	state provider.FileState,
 	bucket string,
 	exec host.Exec,
-	hostname string,
+	hostname func() string,
 ) Provider {
 	return &debian{
 		fs: fs, state: state, bucket: bucket, exec: exec, hostname: hostname,
@@ -85,7 +86,7 @@ func newDebian(
 		return nil, behavior.ErrUnsupported
 	}
 
-	d := NewDebian(h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Hostname).(*debian)
+	d := NewDebian(h.FS, h.FileState, h.FileStateBucket, h.Exec, h.Name).(*debian)
 	d.h, d.now = h, h.Time
 
 	return d, nil
@@ -189,7 +190,12 @@ func (d *debian) put(
 	if err != nil {
 		return fmt.Errorf("marshal state: %w", err)
 	}
-	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname, state.Path), data); err != nil {
+	if _, err := d.state.KVPut(
+		ctx,
+		d.bucket,
+		StateKey(d.hostname(), state.Path),
+		data,
+	); err != nil {
 		return fmt.Errorf("update state: %w", err)
 	}
 
@@ -205,7 +211,7 @@ func (d *debian) restore(
 	before []byte,
 	cause error,
 ) error {
-	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname, path), before); err != nil {
+	if _, err := d.state.KVPut(ctx, d.bucket, StateKey(d.hostname(), path), before); err != nil {
 		return errors.Join(cause, fmt.Errorf("put back the record of %s: %w", path, err))
 	}
 
@@ -283,7 +289,7 @@ func (d *debian) record(
 	ctx context.Context,
 	path string,
 ) (jetstream.KeyValueEntry, error) {
-	entry, err := d.state.KVGet(ctx, d.bucket, StateKey(d.hostname, path))
+	entry, err := d.state.KVGet(ctx, d.bucket, StateKey(d.hostname(), path))
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil, nil
 	}
@@ -302,7 +308,7 @@ func (d *debian) Remove(
 	ctx context.Context,
 	path string,
 ) (bool, error) {
-	key := StateKey(d.hostname, path)
+	key := StateKey(d.hostname(), path)
 	entry, err := d.record(ctx, path)
 	if err != nil {
 		return false, err

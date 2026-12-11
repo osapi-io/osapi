@@ -181,7 +181,7 @@ func newHost(
 	ctrl := gomock.NewController(h)
 	h.Host = host.Host{
 		Platform: hostPlatform(platform),
-		Hostname: Hostname,
+		Hostname: func() string { return Hostname },
 		// The examples run on an agent that runs a caller's command, as the
 		// integration test's agent does; docker exec needs it.
 		CommandEnabled: true,

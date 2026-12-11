@@ -295,8 +295,13 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 				Return(object.Object{Content: caPEM, SHA256: "abc"}, nil).
 				Times(2)
 			h := host.Host{
-				Platform: behavior.PlatformDebian, FS: s.fs, Exec: s.exec, Escalator: s.esc,
-				FileState: state, FileStateBucket: "file-state", Hostname: "web-01",
+				Platform:        behavior.PlatformDebian,
+				FS:              s.fs,
+				Exec:            s.exec,
+				Escalator:       s.esc,
+				FileState:       state,
+				FileStateBucket: "file-state",
+				Hostname:        func() string { return "web-01" },
 			}
 			files, err := host.Build(managedfile.Behavior, h)
 			s.Require().NoError(err)

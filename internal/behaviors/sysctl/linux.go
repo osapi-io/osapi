@@ -83,7 +83,7 @@ func NewLinuxProvider(
 	stateKV provider.FileState,
 	stateBucket string,
 	execManager host.Exec,
-	hostname string,
+	hostname func() string,
 ) *Linux {
 	return &Linux{
 		logger:      logger.With(slog.String("subsystem", "provider.sysctl")),

@@ -147,6 +147,29 @@ func (s *HostPublicTestSuite) TestTime() {
 	}
 }
 
+func (s *HostPublicTestSuite) TestName() {
+	name := "web-01"
+	tests := []struct {
+		name string
+		h    host.Host
+		want string
+	}{
+		{
+			name: "a host renamed after it is made gives the new name",
+			h:    host.Host{Hostname: func() string { return name }},
+			want: "web-02",
+		},
+		{name: "a host with no hostname gives no name"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			name = "web-02"
+			s.Equal(tc.want, tc.h.Name())
+		})
+	}
+}
+
 func (s *HostPublicTestSuite) TestSettings() {
 	tests := []struct {
 		name string

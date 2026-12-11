@@ -525,6 +525,14 @@ func ExportAgentFacts(
 	return (&agentFacts{agent: a}).get
 }
 
+// ExportAgentHostname returns the hostname that a behavior's host reads,
+// for the agent a. A nil a is an agent that is not made yet.
+func ExportAgentHostname(
+	a *Agent,
+) func() string {
+	return (&agentFacts{agent: a}).hostname
+}
+
 // GetAgentState returns the agent's state field for testing.
 func GetAgentState(
 	a *Agent,
@@ -684,7 +692,6 @@ func ExportProviders(
 		exec:            exec.New(log),
 		platform:        plat,
 		container:       container,
-		hostname:        "test-host",
 		fileState:       fileState,
 		fileStateBucket: "file-state",
 	}

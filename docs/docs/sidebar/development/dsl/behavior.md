@@ -690,11 +690,14 @@ it against the lab with go test -tags integration before you push.
 
 ## The host a provider gets
 
-### `h.Platform, h.Container, h.Hostname`
+### `h.Platform, h.Container, h.Hostname, h.Name()`
 
 The platform of the agent as gohai names it, such as debian or fedora; whether
-the agent runs in a container; and its hostname. The tests build the provider
-once for each platform that the behavior declares, with behaviortest.Hostname.
+the agent runs in a container; and its hostname now. h.Name() reads the hostname
+from h.Hostname. A rename changes the hostname and does not restart the agent,
+thus a provider reads h.Name() in each job, not in its builder. The tests build
+the provider once for each platform that the behavior declares, with
+behaviortest.Hostname.
 
 Use: To choose what a builder returns. A builder that cannot manage the host,
 such as a writer in a container, returns the reader, or ErrUnsupported so the

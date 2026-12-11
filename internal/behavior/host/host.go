@@ -62,8 +62,10 @@ type Host struct {
 	// command that a caller supplies. A method that runs one, such as
 	// docker exec, refuses when it is false.
 	CommandEnabled bool
-	// Hostname is the agent's hostname.
-	Hostname string
+	// Hostname is the agent's hostname now, so that a rename reaches the
+	// next job without a restart. A provider reads it for each job, with
+	// Name.
+	Hostname func() string
 	Logger   *slog.Logger
 	// FS is the filesystem a provider reads and writes through.
 	FS avfs.VFS
@@ -224,6 +226,15 @@ func (h Host) Time() time.Time {
 	}
 
 	return h.Now()
+}
+
+// Name is the host's name now: h.Hostname, or "" when the host gives none.
+func (h Host) Name() string {
+	if h.Hostname == nil {
+		return ""
+	}
+
+	return h.Hostname()
 }
 
 // Exec is what a provider needs of the agent's command runner. It is

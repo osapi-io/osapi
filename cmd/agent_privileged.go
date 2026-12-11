@@ -116,13 +116,12 @@ var agentPrivilegedRunCmd = &cobra.Command{
 	Hidden: true,
 	Args:   cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		hostname, _ := os.Hostname()
 		log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 
 		err := privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
 			cmd.OutOrStdout(), host.Host{
 				Platform: behavior.PlatformName(family.Detect()),
-				Hostname: hostname,
+				Hostname: func() string { name, _ := os.Hostname(); return name },
 				Logger:   log,
 				FS:       osfs.New(),
 				// The step runs as root, so it runs each program itself.
