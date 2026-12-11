@@ -69,7 +69,7 @@ func Run(
 //     returns rather than panics.
 //
 // For each refusal declared with Fails, the call fails with an error that
-// contains its text. And each string input field is probed with hostile
+// contains its text. And each string of the input is probed with hostile
 // values, as checkProbes describes.
 func Check(
 	b *behavior.Behavior,

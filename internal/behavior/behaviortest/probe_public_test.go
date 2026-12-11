@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // conf writes one key's line to its own file under /etc/conf.d and reloads
@@ -50,6 +51,27 @@ type confIn struct {
 type taggedIn struct {
 	Key   string `json:"key"   validate:"alphanum"`
 	Value string `json:"value" validate:"alphanum"`
+}
+
+// listIn is a list and a map, whose strings conf sets: each key of Keys
+// with the value b, and each entry of Vars. note is not exported, so no
+// probe goes in it.
+type listIn struct {
+	Keys []string                `json:"keys"`
+	Vars map[string]secret.Value `json:"vars"`
+	note string
+}
+
+// execIn names a program and its one argument, as command exec does.
+type execIn struct {
+	Program string `json:"program"`
+	Arg     string `json:"arg"`
+}
+
+// reloadIn is a key that reload gets, and a note that no command gets.
+type reloadIn struct {
+	Key  string `json:"key"`
+	Note string `json:"note"`
 }
 
 type confOut struct {
@@ -94,6 +116,41 @@ func setTagged(
 	in taggedIn,
 ) (confOut, error) {
 	return c.set(ctx, in.Key, in.Value)
+}
+
+func setList(
+	ctx context.Context,
+	c conf,
+	in listIn,
+) (confOut, error) {
+	for _, k := range in.Keys {
+		_, _ = c.set(ctx, k, "b")
+	}
+	for k, v := range in.Vars {
+		_, _ = c.set(ctx, k, v.Reveal())
+	}
+
+	return confOut{Changed: true}, nil
+}
+
+func runProgram(
+	ctx context.Context,
+	c conf,
+	in execIn,
+) (confOut, error) {
+	_, err := c.h.Exec.RunCmd(ctx, in.Program, []string{in.Arg})
+
+	return confOut{Changed: true}, err
+}
+
+func reloadKey(
+	ctx context.Context,
+	c conf,
+	in reloadIn,
+) (confOut, error) {
+	_, err := c.h.Exec.RunPrivilegedCmd(ctx, "reload", []string{in.Key})
+
+	return confOut{Changed: true}, err
 }
 
 func setBare(
@@ -169,6 +226,72 @@ func (s *ProbePublicTestSuite) TestProbes() {
 				`with path traversal in Value, "../../../../osapi-probe": it reached a shell script`,
 				`with a new line in Value, "b\nosapi_probe = 1": its line reached /etc/conf.d/a.conf`,
 				`with an option in Value, "--osapi-probe": it reached a shell script`,
+			},
+		},
+		{
+			name: "when the provider trusts a list and a map, each probe that gets through is reported",
+			b: behavior.Define(
+				"list",
+				"List",
+				behavior.Node,
+				behavior.Platform(
+					"debian",
+					func(h host.Host) (conf, error) { return conf{h: h}, nil },
+				),
+				behavior.Write("set", setList).Describe("Set them").
+					Example("A key and a var",
+						listIn{
+							Keys: []string{"a"},
+							Vars: map[string]secret.Value{"c": "d"},
+							note: "x",
+						},
+						confOut{Changed: true},
+						behavior.Wrote("/etc/conf.d/a.conf", "a = b\n"),
+						behavior.Wrote("/etc/conf.d/c.conf", "c = d\n")),
+			),
+			want: []string{
+				`with path traversal in Keys[0], "../../../../osapi-probe": it wrote /osapi-probe.conf, outside the directories the example writes`,
+				`with a new line in Keys[0], "a\nosapi_probe = 1": its line reached`,
+				`with an option in Keys[0], "--osapi-probe": it reached a command as an option: reload --osapi-probe`,
+				`with path traversal in Vars[c], "../../../../osapi-probe": it reached a shell script`,
+				`with path traversal in the key of Vars[c], "../../../../osapi-probe": it wrote /osapi-probe.conf, outside the directories the example writes`,
+				`with a new line in Vars[c], "d\nosapi_probe = 1": its line reached /etc/conf.d/c.conf`,
+				`with a new line in the key of Vars[c], "c\nosapi_probe = 1": its line reached`,
+				`with an option in Vars[c], "--osapi-probe": it reached a shell script`,
+				`with an option in the key of Vars[c], "--osapi-probe": it reached a command as an option: reload --osapi-probe`,
+			},
+		},
+		{
+			name: "when the input names the program, an option in its line is the caller's",
+			b: behavior.Define(
+				"run",
+				"Run",
+				behavior.Node,
+				behavior.Platform(
+					"debian",
+					func(h host.Host) (conf, error) { return conf{h: h}, nil },
+				),
+				behavior.Write("run", runProgram).Describe("Run it").
+					Example("A word", execIn{Program: "echo", Arg: "hi"}, confOut{Changed: true},
+						behavior.Ran("echo", "hi")),
+			),
+		},
+		{
+			name: "when a string of the input is the program but does not name it, its options are reported",
+			b: behavior.Define(
+				"reload",
+				"Reload",
+				behavior.Node,
+				behavior.Platform(
+					"debian",
+					func(h host.Host) (conf, error) { return conf{h: h}, nil },
+				),
+				behavior.Write("reload", reloadKey).Describe("Reload it").
+					Example("A key", reloadIn{Key: "a", Note: "reload"}, confOut{Changed: true},
+						behavior.Ran("reload", "a")),
+			),
+			want: []string{
+				`with an option in Key, "--osapi-probe": it reached a command as an option: reload --osapi-probe`,
 			},
 		},
 		{
