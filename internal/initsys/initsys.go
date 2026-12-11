@@ -142,6 +142,9 @@ func AgentSandbox(
 	return append(Sandbox{
 		User: AgentUser, Groups: groups, StateDirectory: "osapi/agent", StateMode: "0711",
 	}.Lines(),
+		// A program that the agent runs, such as dnf5, writes its state under
+		// HOME. The home of osapi does not exist, and ProtectHome=yes hides it.
+		"Environment=HOME=/var/lib/osapi/agent",
 		"SELinuxContext=-system_u:system_r:osapi_agent_t:s0",
 		"AppArmorProfile=-osapi-agent",
 	)
