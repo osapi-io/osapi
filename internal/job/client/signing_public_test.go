@@ -615,30 +615,64 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 	update := job.OperationType(job.CategoryBehavior + ".hostname.update")
 	renamed, err := json.Marshal(map[string]any{"name": "db-01", "changed": true})
 	s.Require().NoError(err)
+	// registers is the registration of machine-001, with hostname.
+	registers := func(hostname string) func(*jobmocks.MockNATSClient) {
+		return func(nc *jobmocks.MockNATSClient) {
+			data, err := json.Marshal(job.AgentRegistration{
+				MachineID: "machine-001", Hostname: hostname,
+			})
+			s.Require().NoError(err)
+			e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+			e.EXPECT().Value().Return(data).AnyTimes()
+			nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine_001").Return(e, nil)
+		}
+	}
+	completed := &job.Response{
+		Status: types.AgentJobStatusCompleted, Data: renamed,
+		Hostname: "web-01", MachineID: "machine-001",
+	}
 	tests := []struct {
 		name      string
 		req       *job.Request
 		resp      *job.Response
+		registry  func(*jobmocks.MockNATSClient)
 		setupMock func(*jobmocks.MockAgentKeyStore)
 	}{
 		{
-			name: "when a hostname update completes with a new name, the record takes it",
-			req:  &job.Request{Operation: update},
-			resp: &job.Response{
-				Status: types.AgentJobStatusCompleted, Data: renamed,
-				Hostname: "web-01", MachineID: "machine-001",
-			},
+			name:     "when a hostname update completes and the agent registers the new name, the record takes it",
+			req:      &job.Request{Operation: update},
+			resp:     completed,
+			registry: registers("db-01"),
 			setupMock: func(m *jobmocks.MockAgentKeyStore) {
 				m.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "db-01").Return(nil)
 			},
 		},
 		{
-			name: "when the store refuses the rename, the answer still stands",
+			name:     "when the agent still registers its old name, as one that pins agent.hostname, the record keeps it",
+			req:      &job.Request{Operation: update},
+			resp:     completed,
+			registry: registers("web-01"),
+		},
+		{
+			name:     "when the agent registers a third name, the record keeps its name",
+			req:      &job.Request{Operation: update},
+			resp:     completed,
+			registry: registers("db-02"),
+		},
+		{
+			name: "when the registration cannot be read, the record keeps its name",
 			req:  &job.Request{Operation: update},
-			resp: &job.Response{
-				Status: types.AgentJobStatusCompleted, Data: renamed,
-				Hostname: "web-01", MachineID: "machine-001",
+			resp: completed,
+			registry: func(nc *jobmocks.MockNATSClient) {
+				nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine_001").
+					Return(nil, errors.New("kv error"))
 			},
+		},
+		{
+			name:     "when the store refuses the rename, the answer still stands",
+			req:      &job.Request{Operation: update},
+			resp:     completed,
+			registry: registers("db-01"),
 			setupMock: func(m *jobmocks.MockAgentKeyStore) {
 				m.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "db-01").
 					Return(errors.New("kv error"))
@@ -676,8 +710,13 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			if tt.setupMock != nil {
 				tt.setupMock(store)
 			}
-			c, err := newTrusted(jobmocks.NewMockNATSClient(s.mockCtrl), &client.Options{
+			nc := jobmocks.NewMockNATSClient(s.mockCtrl)
+			if tt.registry != nil {
+				tt.registry(nc)
+			}
+			c, err := newTrusted(nc, &client.Options{
 				Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS",
+				RegistryBucket: "registry",
 			})
 			s.Require().NoError(err)
 			c.SetAgentKeyStore(store)
