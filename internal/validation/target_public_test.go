@@ -878,6 +878,23 @@ func (s *TargetPublicTestSuite) TestResolveTarget() {
 			},
 		},
 		{
+			name: "when the hostname of one agent is the machine ID of another, the hostname claims it",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{MachineID: "def456", Hostname: "web-02"},
+							{MachineID: "abc123", Hostname: "def456"},
+						}, nil
+					},
+				)
+			},
+			target: "def456",
+			validateFunc: func(got string) {
+				s.Equal("abc123", got)
+			},
+		},
+		{
 			name: "when target not found returns unchanged",
 			setupLister: func() {
 				validation.RegisterTargetValidator(
