@@ -160,3 +160,5 @@ operate in only mode is in a package that the `fips140=only` job tests. For the
 JetStream store, the job runs the same call that nats-server makes, and expects
 it to fail. When a fix upstream makes that call operate, the test fails until
 the report says so.
+
+<!-- gate test -->
