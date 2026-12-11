@@ -501,7 +501,9 @@ type Need struct {
 	// Field is the Go path of the field below the input, such as "Name" or
 	// "Body.Target".
 	Field string
-	// Rule is the rule as the tag has it, such as "max=255".
+	// Rule is the rule as the tag has it, such as "max=255". A rule on the
+	// keys of a map, between keys and endkeys, has keys: before it, such as
+	// "keys:no_linebreak": the same rule on the values is a different need.
 	Rule string
 }
 
@@ -513,7 +515,9 @@ func (n Need) Key() string {
 }
 
 // Needs is each rule of t's input fields that needs a bad input: each rule
-// but omitempty, dive, keys and endkeys. A min of 1 or less on a string that
+// but omitempty, dive, keys and endkeys. A rule between keys and endkeys is
+// a need of the keys, apart from the same rule on the values, so that each
+// has its own bad input. A min of 1 or less on a string that
 // is optional, in the path or required is not one: its only bad value is
 // empty, which the tag lets through, the route cannot carry, or required
 // refuses first. A path field's required is not one either: the route cannot
@@ -538,11 +542,18 @@ func Needs(
 			continue
 		}
 		tag := f.Tag.Get("validate")
+		keyed := false
 		for _, r := range strings.Split(tag, ",") {
 			name, param, _ := strings.Cut(r, "=")
 			switch {
-			case r == "", name == "omitempty", name == "dive", name == "keys",
-				name == "endkeys", emptyOnly(f, tag, name, param):
+			case name == "keys", name == "endkeys":
+				keyed = name == "keys"
+				continue
+			case r == "", name == "omitempty", name == "dive",
+				emptyOnly(f, tag, name, param):
+				continue
+			case keyed:
+				out = append(out, Need{Field: f.Name, Rule: "keys:" + r})
 				continue
 			case name == "required" && (!withRequired || f.Tag.Get("in") == "path"):
 				continue
