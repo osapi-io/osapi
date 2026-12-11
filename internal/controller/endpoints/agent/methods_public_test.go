@@ -167,11 +167,11 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				Architecture: "arm64", KernelVersion: "6.12", CPUCount: 4,
 				FQDN: "server1.lab", ServiceMgr: "systemd", PackageMgr: "apt",
 				Interfaces: []job.NetworkInterface{{
-					Name: "eth0", IPv4: "10.0.0.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
+					Name: "eth0", IPv4: "192.0.2.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
 				}},
 				PrimaryInterface: "eth0",
 				Routes: []job.Route{{
-					Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0",
+					Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0",
 					Mask: "/0", Metric: 100,
 				}},
 				Facts:           map[string]any{"rack": "a1"},
@@ -207,7 +207,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 					"used is the total less the available, not the cached")
 				s.Equal(4, got.CPUCount)
 				s.Equal([]agent.NetworkInterfaceResponse{{
-					Name: "eth0", IPv4: "10.0.0.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
+					Name: "eth0", IPv4: "192.0.2.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
 				}}, got.Interfaces)
 				s.Equal("eth0", got.PrimaryInterface)
 				s.Equal(100, got.Routes[0].Metric)

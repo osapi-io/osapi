@@ -39,25 +39,31 @@ var linuxHost = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/eth1/ifindex", "3"),
 	behavior.Exists("/sys/class/net/eth1/flags", "0x1003"),
 	behavior.Prints("ip -o -4 route show table main",
-		"default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100\n"+
-			"10.0.0.0/24 dev eth0 proto kernel scope link src 10.0.0.5\n"+
-			"10.20.0.0/16 via 10.0.0.254 dev eth0 proto static metric 50\n"),
+		"default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.5 metric 100\n"+
+			"192.0.2.0/24 dev eth0 proto kernel scope link src 192.0.2.5\n"+
+			"203.0.113.0/24 via 192.0.2.254 dev eth0 proto static metric 50\n"),
 }
 
 // The routes of eth0 on linuxHost.
 var eth0Routes = []Entry{
 	{
 		Destination: "default",
-		Gateway:     "10.0.0.1",
+		Gateway:     "192.0.2.1",
 		Interface:   "eth0",
 		Family:      "inet",
 		Metric:      100,
 		Proto:       "dhcp",
 	},
-	{Destination: "10.0.0.0/24", Interface: "eth0", Family: "inet", Proto: "kernel", Scope: "link"},
 	{
-		Destination: "10.20.0.0/16",
-		Gateway:     "10.0.0.254",
+		Destination: "192.0.2.0/24",
+		Interface:   "eth0",
+		Family:      "inet",
+		Proto:       "kernel",
+		Scope:       "link",
+	},
+	{
+		Destination: "203.0.113.0/24",
+		Gateway:     "192.0.2.254",
 		Interface:   "eth0",
 		Family:      "inet",
 		Metric:      50,
@@ -71,13 +77,13 @@ var eth0Routes = []Entry{
 const (
 	osapi0File = netplan.Dir + "/osapi-osapi0-routes.yaml"
 	routesHead = "network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n"
-	v4YAML     = "        - to: 198.51.100.0/24\n          via: 192.0.2.1\n"
+	v4YAML     = "        - to: 203.0.113.0/24\n          via: 198.51.100.1\n"
 	v6YAML     = "        - to: 2001:db8:1::/48\n          via: 2001:db8::1\n          metric: 200\n"
 )
 
 // v4 and v6 are two routes of osapi0.
 var (
-	v4 = CreateInput{Name: "osapi0", Destination: "198.51.100.0/24", Via: "192.0.2.1"}
+	v4 = CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "198.51.100.1"}
 	v6 = CreateInput{
 		Name:        "osapi0",
 		Destination: "2001:db8:1::/48",
@@ -126,7 +132,7 @@ func refuse(
 		edit  func(*Route)
 		field string
 	}{
-		{"A destination that is not CIDR", func(r *Route) { r.Destination = "10.0.0.0" }, "destination"},
+		{"A destination that is not CIDR", func(r *Route) { r.Destination = "192.0.2.0" }, "destination"},
 		{"A gateway that is not an address", func(r *Route) { r.Via = "gateway" }, "via"},
 		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "metric"},
 		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "metric"},
@@ -204,7 +210,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A route", v4, Result{Destination: v4.Destination, Changed: true},
 			writes(
 				behavior.Wrote(osapi0File, routesHead+v4YAML),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24", Gateway: "192.0.2.1"}),
+				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
 			)...,
 		).
 		Example("A second route, with a metric", v6, Result{Destination: v6.Destination, Changed: true},
@@ -218,17 +224,17 @@ var Behavior = behavior.Register(behavior.Define(
 			append(
 				slices.Clone(osapi0Host),
 				behavior.After(v4),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24", Gateway: "192.0.2.1"}),
+				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
 			)...,
 		).
 		Fails("A default route",
-			CreateInput{Name: "osapi0", Destination: "0.0.0.0/0", Via: "192.0.2.1"},
+			CreateInput{Name: "osapi0", Destination: "0.0.0.0/0", Via: "198.51.100.1"},
 			"default route", osapi0Host...).
 		Fails("A gateway of the other family",
-			CreateInput{Name: "osapi0", Destination: "198.51.100.0/24", Via: "2001:db8::1"},
+			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "2001:db8::1"},
 			"not an address of the family", osapi0Host...).
 		Fails("Another route to a destination osapi has",
-			CreateInput{Name: "osapi0", Destination: "198.51.100.0/24", Via: "192.0.2.2"},
+			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "198.51.100.2"},
 			"update changes it", append(slices.Clone(osapi0Host), behavior.After(v4))...).
 		Fails("An interface in a match that takes other interfaces",
 			CreateInput{
@@ -260,18 +266,18 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A new gateway and metric",
 			UpdateInput{
 				Name:        "osapi0",
-				Destination: "198.51.100.0/24",
-				Via:         "192.0.2.2",
+				Destination: "203.0.113.0/24",
+				Via:         "198.51.100.2",
 				Metric:      10,
 			},
 			Result{Destination: v4.Destination, Changed: true},
 			writes(
 				behavior.After(v4),
 				behavior.Wrote(osapi0File, routesHead+
-					"        - to: 198.51.100.0/24\n          via: 192.0.2.2\n          metric: 10\n"),
+					"        - to: 203.0.113.0/24\n          via: 198.51.100.2\n          metric: 10\n"),
 				behavior.Reads(
 					ListInput{Name: "osapi0"},
-					Entry{Destination: "198.51.100.0/24", Gateway: "192.0.2.2", Metric: 10},
+					Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.2", Metric: 10},
 				),
 			)...,
 		).
@@ -291,7 +297,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(v4),
 				behavior.After(v6),
 				behavior.Wrote(osapi0File, routesHead+v6YAML),
-				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24"}, "destination"),
+				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
 			)...,
 		).
 		Example("The last route", DeleteInput{Name: "osapi0", Destination: v4.Destination},
@@ -301,14 +307,14 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(v4),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
-				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24"}, "destination"),
+				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
 			)...,
 		).
 		Example("A route osapi does not have", DeleteInput{Name: "osapi0", Destination: v4.Destination},
 			Result{Destination: v4.Destination},
-			behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "198.51.100.0/24"}, "destination"),
+			behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
 		).
-		Fails("A destination that is not CIDR", DeleteInput{Name: "osapi0", Destination: "10.0.0.0"},
+		Fails("A destination that is not CIDR", DeleteInput{Name: "osapi0", Destination: "192.0.2.0"},
 			"destination").
 		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot", Destination: v4.Destination},
 			"name").

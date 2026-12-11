@@ -66,7 +66,7 @@ var (
 	}
 	bare = auditstore.Entry{
 		ID: entryID, Timestamp: when, User: "ops@example.com", Roles: []types.Role{types.RoleRead},
-		Method: "GET", Path: "/api/agent", SourceIP: "10.0.0.1", ResponseCode: 200,
+		Method: "GET", Path: "/api/agent", SourceIP: "192.0.2.1", ResponseCode: 200,
 	}
 )
 

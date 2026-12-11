@@ -318,7 +318,7 @@ func (s *EndpointPublicTestSuite) TestInternal() {
 		probe.Answering())
 	s.EqualError(endpoint.Answer(http.StatusServiceUnavailable), "Service Unavailable")
 
-	cause := errors.New("dial tcp 10.0.0.9:16686: refused")
+	cause := errors.New("dial tcp 192.0.2.9:16686: refused")
 	err := endpoint.Internal("failed to read the trace", cause)
 	s.EqualError(err, "failed to read the trace")
 	s.ErrorIs(err, cause)

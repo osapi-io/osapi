@@ -575,7 +575,7 @@ func (s *ServerPublicTestSuite) TestErrorBody() {
 			name:   "when a route fails with a plain error, it is a 500 that tells no detail",
 			method: http.MethodGet,
 			route: func(_ *echo.Context) error {
-				return errors.New("dial tcp 10.0.0.9:4222: refused")
+				return errors.New("dial tcp 192.0.2.9:4222: refused")
 			},
 			wantCode: http.StatusInternalServerError,
 			wantBody: `{"error":"Internal Server Error","reason":"server_error"}`,

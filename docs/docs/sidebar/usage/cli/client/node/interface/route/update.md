@@ -13,7 +13,7 @@ osapi client node interface route update [flags]
 
 ```bash
 # A new gateway and metric
-osapi client node interface route update --target web-01 --name osapi0 --destination 198.51.100.0/24 --via 192.0.2.2 --metric 10
+osapi client node interface route update --target web-01 --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2 --metric 10
 ```
 
 ## Result
@@ -21,10 +21,10 @@ osapi client node interface route update --target web-01 --name osapi0 --destina
 A new gateway and metric, on one host:
 
 ```ansi
-$ osapi client node interface route update --target web-01 --name osapi0 --destination 198.51.100.0/24 --via 192.0.2.2 --metric 10
+$ osapi client node interface route update --target web-01 --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2 --metric 10
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -32,11 +32,11 @@ $ osapi client node interface route update --target web-01 --name osapi0 --desti
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node interface route update --target _all --name osapi0 --destination 198.51.100.0/24 --via 192.0.2.2 --metric 10
+$ osapi client node interface route update --target _all --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2 --metric 10
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  198.51.100.0/24
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -52,7 +52,7 @@ With `--json`, the API's response:
   "results": [
     {
       "changed": true,
-      "destination": "198.51.100.0/24",
+      "destination": "203.0.113.0/24",
       "hostname": "web-01",
       "status": "ok"
     }
@@ -62,23 +62,23 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                  | On the host                                                                                                                                                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A new gateway and metric | runs `netplan generate`; runs `netplan apply`; writes `/etc/netplan/osapi-osapi0-routes.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n        - to: 198.51.100.0/24\n          via: 192.0.2.2\n          metric: 10` |
+| Example                  | On the host                                                                                                                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A new gateway and metric | runs `netplan generate`; runs `netplan apply`; writes `/etc/netplan/osapi-osapi0-routes.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n        - to: 203.0.113.0/24\n          via: 198.51.100.2\n          metric: 10` |
 
 The command fails in these cases:
 
-| Call                                  | Flags                                                                             | Fails with            |
-| ------------------------------------- | --------------------------------------------------------------------------------- | --------------------- |
-| A destination osapi has no route to   | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1`                     | not found             |
-| A rescue delay over 10m               | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --rescue-after 11m`  | from 15s to 10m       |
-| A destination that is not CIDR        | `--name osapi0 --destination 10.0.0.0 --via 192.0.2.1`                            | destination           |
-| A gateway that is not an address      | `--name osapi0 --destination 198.51.100.0/24 --via gateway`                       | via                   |
-| A metric below 0                      | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric -1`         | metric                |
-| A metric over 4294967295              | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --metric 4294967296` | metric                |
-| A name that is not an interface name  | `--name 'eth0;reboot' --destination 198.51.100.0/24 --via 192.0.2.1`              | name                  |
-| A name that is the name of a DNS file | `--name dns-osapi0 --destination 198.51.100.0/24 --via 192.0.2.1`                 | (rule interface_name) |
-| A rescue delay that is not a duration | `--name osapi0 --destination 198.51.100.0/24 --via 192.0.2.1 --rescue-after soon` | rescue_after          |
+| Call                                  | Flags                                                                               | Fails with            |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | --------------------- |
+| A destination osapi has no route to   | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1`                     | not found             |
+| A rescue delay over 10m               | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after 11m`  | from 15s to 10m       |
+| A destination that is not CIDR        | `--name osapi0 --destination 192.0.2.0 --via 198.51.100.1`                          | destination           |
+| A gateway that is not an address      | `--name osapi0 --destination 203.0.113.0/24 --via gateway`                          | via                   |
+| A metric below 0                      | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric -1`         | metric                |
+| A metric over 4294967295              | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric 4294967296` | metric                |
+| A name that is not an interface name  | `--name 'eth0;reboot' --destination 203.0.113.0/24 --via 198.51.100.1`              | name                  |
+| A name that is the name of a DNS file | `--name dns-osapi0 --destination 203.0.113.0/24 --via 198.51.100.1`                 | (rule interface_name) |
+| A rescue delay that is not a duration | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after soon` | rescue_after          |
 
 ## Permission
 
@@ -89,7 +89,7 @@ It needs the `interface:write` permission.
 
 | Flag             | Description                                                                                                                           | Default |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--destination`  | Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default route (required)                                            |         |
+| `--destination`  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route (required)                                        |         |
 | `--metric`       | The metric, from 0 to 4294967295; none when it is 0                                                                                   |         |
 | `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
 | `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |

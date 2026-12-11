@@ -44,7 +44,7 @@ type Key struct {
 	Type        string `json:"type"              doc:"The key type, such as ssh-ed25519"`
 	Fingerprint string `json:"fingerprint"       doc:"The SHA256 fingerprint of the key"`
 	Comment     string `json:"comment,omitempty" doc:"The comment after the key, such as alice@laptop"`
-	Options     string `json:"options,omitempty" doc:"The options before the key, such as from=\"10.0.0.0/8\""`
+	Options     string `json:"options,omitempty" doc:"The options before the key, such as from=\"192.0.2.0/24\""`
 	// Warnings say what the read could not see: the agent, which does not
 	// run as root, read the file through gohai.
 	Warnings []string `json:"warnings,omitempty" doc:"What the read could not see, such as a file that only its user can read" none:"-"`

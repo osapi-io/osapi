@@ -104,7 +104,7 @@ A dummy interface with a static address, `go run interface.go create`:
 
 ```go
 resp, err := c.Interface.Create(ctx, target, client.InterfaceCreateInput{
-	Addresses: []string{"10.0.1.5/24"},
+	Addresses: []string{"198.51.100.5/24"},
 	Name:      "osapi0",
 	Type:      types.InterfaceType("dummy"),
 })
@@ -201,7 +201,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field         | Type            | Description                                                                                                                            |
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
-| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                                                           |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24.                                                                          |
 | `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
 | `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
 | `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |
@@ -258,7 +258,7 @@ A `string`, one of `ethernet`, `dummy`.
 | Field         | Type            | Description                                                                                                                            |
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
-| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 10.0.0.5/24.                                                                           |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24.                                                                          |
 | `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
 | `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
 | `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |

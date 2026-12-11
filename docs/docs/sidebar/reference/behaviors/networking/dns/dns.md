@@ -97,7 +97,7 @@ None. Declare them with behavior.Config.
 | EXAMPLE                                     | INPUT                 | OUTPUT                                                    |
 | ------------------------------------------- | --------------------- | --------------------------------------------------------- |
 | An interface with servers and a domain      | interface_name=osapi0 | servers=\[1.1.1.1 8.8.8.8], search_domains=\[example.com] |
-| A container with no resolvers per interface | interface_name=osapi0 | servers=\[10.0.0.2], search_domains=\[svc.local]          |
+| A container with no resolvers per interface | interface_name=osapi0 | servers=\[192.0.2.2], search_domains=\[svc.local]         |
 
 ## Method update
 

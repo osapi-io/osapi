@@ -59,10 +59,10 @@ func (s *ReaderPublicTestSuite) TestPartial() {
 	}{
 		{
 			name:    "when the routes read and a later read fails",
-			routes:  "10.0.0.0/24 dev eth0 proto kernel scope link src 10.0.0.5\n",
+			routes:  "192.0.2.0/24 dev eth0 proto kernel scope link src 192.0.2.5\n",
 			ifindex: true,
 			want: []route.Entry{{
-				Destination: "10.0.0.0/24", Interface: "eth0", Family: "inet",
+				Destination: "192.0.2.0/24", Interface: "eth0", Family: "inet",
 				Proto: "kernel", Scope: "link",
 				Warnings: []string{"ip neigh show: permission denied"},
 			}},

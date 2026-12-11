@@ -81,11 +81,11 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 			name: "when omitempty fields are absent in JSON",
 			iface: job.NetworkInterface{
 				Name: "wlan0",
-				IPv4: "10.0.0.1",
+				IPv4: "192.0.2.1",
 			},
 			validateFunc: func(result job.NetworkInterface) {
 				suite.Equal("wlan0", result.Name)
-				suite.Equal("10.0.0.1", result.IPv4)
+				suite.Equal("192.0.2.1", result.IPv4)
 				suite.Empty(result.MAC)
 			},
 		},
@@ -236,7 +236,7 @@ func (suite *TypesPublicTestSuite) TestAgentInfoFactsFieldsJSONRoundTrip() {
 				Interfaces: []job.NetworkInterface{
 					{
 						Name:   "eth0",
-						IPv4:   "10.0.0.1",
+						IPv4:   "192.0.2.1",
 						IPv6:   "fe80::1",
 						MAC:    "aa:bb:cc:dd:ee:ff",
 						Family: "dual",
@@ -257,7 +257,7 @@ func (suite *TypesPublicTestSuite) TestAgentInfoFactsFieldsJSONRoundTrip() {
 				suite.Equal("apt", result.PackageMgr)
 				suite.Len(result.Interfaces, 1)
 				suite.Equal("eth0", result.Interfaces[0].Name)
-				suite.Equal("10.0.0.1", result.Interfaces[0].IPv4)
+				suite.Equal("192.0.2.1", result.Interfaces[0].IPv4)
 				suite.Equal("fe80::1", result.Interfaces[0].IPv6)
 				suite.Equal("aa:bb:cc:dd:ee:ff", result.Interfaces[0].MAC)
 				suite.Equal("dual", result.Interfaces[0].Family)

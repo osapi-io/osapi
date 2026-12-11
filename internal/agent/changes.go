@@ -141,7 +141,7 @@ func (a *Agent) loadSeenRegistration(
 }
 
 // primaryAddress is the IPv4 address of the interface of the default route,
-// as the timeline shows it, such as eth0 10.0.0.5.
+// as the timeline shows it, such as eth0 192.0.2.5.
 func primaryAddress(
 	f job.FactsRegistration,
 ) string {

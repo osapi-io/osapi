@@ -222,14 +222,14 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
 		dir := s.T().TempDir()
 		got, err := config.ServerTLS{Enabled: true}.WithSelfSigned(
-			dir, "nats", "tls://nats.example.com:4222", "https://10.0.0.5", "::bad",
+			dir, "nats", "tls://nats.example.com:4222", "https://192.0.2.5", "::bad",
 		)
 		s.Require().NoError(err)
 		s.Equal(filepath.Join(dir, "nats.crt"), got.CertFile)
 		s.Equal(filepath.Join(dir, "nats.key"), got.KeyFile)
 		c := s.cert(got.CertFile)
 		s.ElementsMatch([]string{"localhost", "web-01", "nats.example.com"}, c.DNSNames)
-		s.Len(c.IPAddresses, 3, "127.0.0.1, ::1 and 10.0.0.5")
+		s.Len(c.IPAddresses, 3, "127.0.0.1, ::1 and 192.0.2.5")
 		info, err := os.Stat(got.KeyFile)
 		s.Require().NoError(err)
 		s.Equal(config.NATSKeyMode, info.Mode().Perm())

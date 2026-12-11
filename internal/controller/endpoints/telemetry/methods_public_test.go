@@ -192,11 +192,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			name: "when the backend fails, the caller gets a message without the backend's error",
 			setup: func() {
 				s.reader.EXPECT().Trace(gomock.Any(), traceID).
-					Return(nil, errors.New("dial tcp 10.0.0.9:16686: refused"))
+					Return(nil, errors.New("dial tcp 192.0.2.9:16686: refused"))
 			},
 			validateFunc: func(_ telemetry.TraceResponse, err error) {
 				s.EqualError(err, "failed to read the trace from the tracing backend")
-				s.ErrorContains(errors.Unwrap(err), "10.0.0.9")
+				s.ErrorContains(errors.Unwrap(err), "192.0.2.9")
 			},
 		},
 	}
@@ -290,7 +290,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token: token("trace:read"),
 			setup: func() {
 				s.reader.EXPECT().Trace(gomock.Any(), traceID).
-					Return(nil, errors.New("dial tcp 10.0.0.9:16686: refused"))
+					Return(nil, errors.New("dial tcp 192.0.2.9:16686: refused"))
 			},
 			wantCode: http.StatusInternalServerError,
 			wantBody: `{"error":"failed to read the trace from the tracing backend","reason":"server_error"}`,

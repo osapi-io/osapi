@@ -86,7 +86,7 @@ func (s *MethodsPublicTestSuite) TestReady() {
 		},
 		{
 			name: "when a dependency fails, it answers 503 without the cause, which a probe with no token reads",
-			err:  errors.New("nats: no servers available for connection to nats://10.0.0.9:4222"),
+			err:  errors.New("nats: no servers available for connection to nats://192.0.2.9:4222"),
 			validateFunc: func(got health.ReadyResponse, err error) {
 				var answer *endpoint.AnswerError
 				s.Require().ErrorAs(err, &answer)

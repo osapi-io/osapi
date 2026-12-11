@@ -98,9 +98,9 @@ var Behavior = behavior.Register(behavior.Define(
 				linuxHost...)...,
 		).
 		Example("A container with no resolvers per interface", GetInput{InterfaceName: "osapi0"},
-			Entry{Servers: []string{"10.0.0.2"}, SearchDomains: []string{"svc.local"}},
+			Entry{Servers: []string{"192.0.2.2"}, SearchDomains: []string{"svc.local"}},
 			behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
-			behavior.Exists("/etc/resolv.conf", "nameserver 10.0.0.2\nsearch svc.local\n"),
+			behavior.Exists("/etc/resolv.conf", "nameserver 192.0.2.2\nsearch svc.local\n"),
 			behavior.Live("interface_name", behavior.FactInterface),
 		).
 		Fails("An interface the host does not have", GetInput{InterfaceName: "eth9"}, "not found",

@@ -22,7 +22,7 @@ The behaviors that interface calls, and each call that its examples make.
 
 | CALL                    | SENDS                                                                             | GETS                                                      |
 | ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| interface create        | addresses=\[10.0.1.5/24] name=osapi0 type=dummy                                   | changed=true name=osapi0                                  |
+| interface create        | addresses=\[198.51.100.5/24] name=osapi0 type=dummy                               | changed=true name=osapi0                                  |
 | └─ netplan get          | name=osapi0                                                                       | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
 | └─ netplan update       | content=&lt;8 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
 | · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |

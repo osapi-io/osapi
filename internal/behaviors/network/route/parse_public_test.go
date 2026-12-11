@@ -41,7 +41,7 @@ func (s *ParsePublicTestSuite) TestCheck() {
 	}{
 		{
 			name: "when the route is a network with a gateway of its family",
-			to:   "10.1.0.0/16",
+			to:   "203.0.113.0/24",
 			via:  "192.0.2.1",
 		},
 		{
@@ -59,9 +59,9 @@ func (s *ParsePublicTestSuite) TestCheck() {
 		},
 		{
 			name:    "when the destination does not parse",
-			to:      "10.1.0.0",
+			to:      "203.0.113.0",
 			via:     "192.0.2.1",
-			wantErr: "10.1.0.0 is not a network in CIDR notation: invalid CIDR address: 10.1.0.0",
+			wantErr: "203.0.113.0 is not a network in CIDR notation: invalid CIDR address: 203.0.113.0",
 		},
 	}
 

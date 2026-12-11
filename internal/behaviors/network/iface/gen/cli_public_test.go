@@ -43,11 +43,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"A dummy interface with a static address\" is run",
-			args: []string{"node", "interface", "create", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "10.0.1.5/24"},
+			args: []string{"node", "interface", "create", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "198.51.100.5/24"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   "{\"type\":\"dummy\",\"addresses\":[\"10.0.1.5/24\"]}",
+				Body:   "{\"type\":\"dummy\",\"addresses\":[\"198.51.100.5/24\"]}",
 			},
 		},
 		{
@@ -70,11 +70,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"An interface osapi already configures\" is run",
-			args: []string{"node", "interface", "create", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "10.0.1.5/24"},
+			args: []string{"node", "interface", "create", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "198.51.100.5/24"},
 			want: commandtest.Request{
 				Method: "POST",
 				Path:   "/api/node/server1/interface/osapi0",
-				Body:   "{\"type\":\"dummy\",\"addresses\":[\"10.0.1.5/24\"]}",
+				Body:   "{\"type\":\"dummy\",\"addresses\":[\"198.51.100.5/24\"]}",
 			},
 		},
 		{

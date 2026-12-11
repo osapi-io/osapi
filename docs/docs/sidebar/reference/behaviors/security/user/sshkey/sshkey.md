@@ -92,14 +92,14 @@ None. Declare them with behavior.Config.
 | type        | string | The key type, such as ssh-ed25519                                       |
 | fingerprint | string | The SHA256 fingerprint of the key                                       |
 | comment     | string | The comment after the key, such as alice@laptop                         |
-| options     | string | The options before the key, such as from="10.0.0.0/8"                   |
+| options     | string | The options before the key, such as from="192.0.2.0/24"                 |
 | warnings    | array  | What the read could not see, such as a file that only its user can read |
 
 ### Examples (4)
 
 | EXAMPLE                                           | INPUT          | OUTPUT                                                                                                                                                                                                                                                   |
 | ------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A user with keys                                  | name=osapitest | \[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519] \[comment=other@example, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, options=from="10.0.0.0/8", type=ssh-ed25519]     |
+| A user with keys                                  | name=osapitest | \[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519] \[comment=other@example, fingerprint=SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE, options=from="192.0.2.0/24", type=ssh-ed25519]   |
 | A user outside /home with keys, read as the agent | name=osapitest | \[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519, warnings=\[the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read]] |
 | A user with no keys                               | name=osapitest |                                                                                                                                                                                                                                                          |
 | A host key that gohai cannot read                 | name=osapitest | \[comment=osapitest@example, fingerprint=SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk, type=ssh-ed25519, warnings=\[the agent does not run as root, so the default AuthorizedKeysFile, and only the authorized_keys files that the user can read]] |

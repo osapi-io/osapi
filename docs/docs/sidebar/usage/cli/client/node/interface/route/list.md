@@ -27,10 +27,10 @@ An interface with routes, on one host:
 ```ansi
 $ osapi client node interface route list --target web-01 --name eth0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION   [0m[38;2;10;143;176mGATEWAY     [0m[38;2;10;143;176mINTERFACE  [0m[38;2;10;143;176mFAMILY  [0m[38;2;10;143;176mMETRIC  [0m[38;2;10;143;176mPROTO   [0m[38;2;10;143;176mSCOPE  [0m[38;2;10;143;176mWARNINGS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      default       10.0.0.1    eth0       inet    100     dhcp           -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.0/24               eth0       inet    0       kernel  link   -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      10.20.0.0/16  10.0.0.254  eth0       inet    50      static         -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION     [0m[38;2;10;143;176mGATEWAY      [0m[38;2;10;143;176mINTERFACE  [0m[38;2;10;143;176mFAMILY  [0m[38;2;10;143;176mMETRIC  [0m[38;2;10;143;176mPROTO   [0m[38;2;10;143;176mSCOPE  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      default         192.0.2.1    eth0       inet    100     dhcp           -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      192.0.2.0/24                 eth0       inet    0       kernel  link   -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      203.0.113.0/24  192.0.2.254  eth0       inet    50      static         -
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -40,13 +40,13 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node interface route list --target _all --name eth0
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION   [0m[38;2;10;143;176mGATEWAY     [0m[38;2;10;143;176mINTERFACE  [0m[38;2;10;143;176mFAMILY  [0m[38;2;10;143;176mMETRIC  [0m[38;2;10;143;176mPROTO   [0m[38;2;10;143;176mSCOPE  [0m[38;2;10;143;176mWARNINGS[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      default       10.0.0.1    eth0       inet    100     dhcp           -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      10.0.0.0/24               eth0       inet    0       kernel  link   -
-  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      10.20.0.0/16  10.0.0.254  eth0       inet    50      static         -
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      default       10.0.0.1    eth0       inet    100     dhcp           -
-  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      10.0.0.0/24               eth0       inet    0       kernel  link   -
-  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      10.20.0.0/16  10.0.0.254  eth0       inet    50      static         -
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDESTINATION     [0m[38;2;10;143;176mGATEWAY      [0m[38;2;10;143;176mINTERFACE  [0m[38;2;10;143;176mFAMILY  [0m[38;2;10;143;176mMETRIC  [0m[38;2;10;143;176mPROTO   [0m[38;2;10;143;176mSCOPE  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      default         192.0.2.1    eth0       inet    100     dhcp           -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      192.0.2.0/24                 eth0       inet    0       kernel  link   -
+  [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      203.0.113.0/24  192.0.2.254  eth0       inet    50      static         -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      default         192.0.2.1    eth0       inet    100     dhcp           -
+  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      192.0.2.0/24                 eth0       inet    0       kernel  link   -
+  [38;2;138;138;138mweb-02[0m    [38;2;103;234;147mok[0m      203.0.113.0/24  192.0.2.254  eth0       inet    50      static         -
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -63,7 +63,7 @@ With `--json`, the API's response:
     {
       "destination": "default",
       "family": "inet",
-      "gateway": "10.0.0.1",
+      "gateway": "192.0.2.1",
       "hostname": "web-01",
       "interface": "eth0",
       "metric": 100,
@@ -72,7 +72,7 @@ With `--json`, the API's response:
       "status": "ok"
     },
     {
-      "destination": "10.0.0.0/24",
+      "destination": "192.0.2.0/24",
       "family": "inet",
       "gateway": "",
       "hostname": "web-01",
@@ -83,9 +83,9 @@ With `--json`, the API's response:
       "status": "ok"
     },
     {
-      "destination": "10.20.0.0/16",
+      "destination": "203.0.113.0/24",
       "family": "inet",
-      "gateway": "10.0.0.254",
+      "gateway": "192.0.2.254",
       "hostname": "web-01",
       "interface": "eth0",
       "metric": 50,

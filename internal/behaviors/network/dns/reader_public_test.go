@@ -57,7 +57,7 @@ func (s *ReaderPublicTestSuite) TestGet() {
 		s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 		if resolvConf {
 			s.Require().NoError(fs.WriteFile("/etc/resolv.conf",
-				[]byte("nameserver 10.0.0.2\nsearch svc.local\n"), 0o644))
+				[]byte("nameserver 192.0.2.2\nsearch svc.local\n"), 0o644))
 		} else {
 			s.Require().NoError(fs.MkdirAll("/etc/resolv.conf", 0o755))
 		}
@@ -85,7 +85,7 @@ func (s *ReaderPublicTestSuite) TestGet() {
 			name: "when resolved does not answer, the read of resolv.conf has a warning",
 			call: get(true),
 			want: dns.Entry{
-				Servers: []string{"10.0.0.2"}, SearchDomains: []string{"svc.local"},
+				Servers: []string{"192.0.2.2"}, SearchDomains: []string{"svc.local"},
 				Warnings: []string{"read resolvectl dns: resolved does not answer"},
 			},
 		},

@@ -54,7 +54,7 @@ type InterfaceCreateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// The static addresses, in CIDR notation, such as 10.0.0.5/24.
+	// The static addresses, in CIDR notation, such as 192.0.2.5/24.
 	Addresses []string `json:"addresses,omitempty"`
 
 	// Take an IPv4 address from DHCP.
@@ -119,7 +119,7 @@ type InterfaceUpdateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// The static addresses, in CIDR notation, such as 10.0.0.5/24.
+	// The static addresses, in CIDR notation, such as 192.0.2.5/24.
 	Addresses []string `json:"addresses,omitempty"`
 
 	// Take an IPv4 address from DHCP.

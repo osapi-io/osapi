@@ -50,7 +50,7 @@ With `--json`, the API's response:
       "path": "/api/node/web-01/sysctl/net.ipv4.ip_forward",
       "response_code": 200,
       "duration_ms": 184,
-      "source_ip": "10.0.0.5",
+      "source_ip": "192.0.2.5",
       "operation_id": "UpdateSysctl",
       "trace_id": "26e448c9dbe1c4a8d216a98c675079c9",
       "job_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -78,7 +78,7 @@ With `--json`, the API's response:
       "path": "/api/agent",
       "response_code": 200,
       "duration_ms": 12,
-      "source_ip": "10.0.0.9",
+      "source_ip": "192.0.2.9",
       "operation_id": "GetAgents"
     }
   ]

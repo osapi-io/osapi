@@ -63,7 +63,7 @@ func pendingScenarios() []scenario {
 					name: "create a dummy interface: its first result is pending",
 					cli: []string{
 						"client", "node", "interface", "create", "--target", "{target}", "--json",
-						"--name", "osapi9", "--type", "dummy", "--addresses", "10.98.1.1/24",
+						"--name", "osapi9", "--type", "dummy", "--addresses", "198.51.100.1/24",
 						"--rescue-after", "45s",
 					},
 					checks: []check{
@@ -98,7 +98,7 @@ func pendingScenarios() []scenario {
 					name: "edit the file: the change is pending, then confirmed",
 					cli: []string{
 						"client", "node", "interface", "update", "--target", "{target}", "--json",
-						"--name", "osapi9", "--type", "dummy", "--addresses", "10.98.2.1/24",
+						"--name", "osapi9", "--type", "dummy", "--addresses", "203.0.113.1/24",
 					},
 					checks:  []check{{path: "results[0].status", op: "==", want: "pending"}},
 					capture: map[string]string{"edited": "job_id"},
@@ -117,7 +117,7 @@ func pendingScenarios() []scenario {
 						"--command", "ip -br addr show osapi9",
 					},
 					checks: []check{
-						{path: "results[0].stdout", op: "contains", want: "10.98.2.1/24"},
+						{path: "results[0].stdout", op: "contains", want: "203.0.113.1/24"},
 					},
 				},
 				{

@@ -67,7 +67,7 @@ components:
     InterfaceCreateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 10.0.0.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
           items:
             format: cidr
             type: string
@@ -256,7 +256,7 @@ components:
     InterfaceUpdateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 10.0.0.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
           items:
             format: cidr
             type: string
@@ -606,7 +606,7 @@ paths:
         - doc: A dummy interface with a static address
           input:
             addresses:
-              - 10.0.1.5/24
+              - 198.51.100.5/24
             hostname: web-01
             name: osapi0
             type: dummy

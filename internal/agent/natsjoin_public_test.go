@@ -131,7 +131,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		chain []*x509.Certificate,
 	) {
 		sum := sha256.Sum256(chain[0].Raw)
-		s.cfg.Agent.Join = "tls://10.0.0.1:4222?token=t&fp=SHA256:" + hex.EncodeToString(sum[:])
+		s.cfg.Agent.Join = "tls://192.0.2.1:4222?token=t&fp=SHA256:" + hex.EncodeToString(sum[:])
 		use(
 			id,
 			func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
@@ -399,7 +399,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		},
 		{
 			// A server sends its chain: the leaf and the certificates above
-			// it. The agent dials 10.0.0.1, and checks the name of the
+			// it. The agent dials 192.0.2.1, and checks the name of the
 			// certificate. No CA is kept, so a renewal of the leaf changes
 			// nothing.
 			name: "when a trusted CA issued the certificate it uses the system's roots and its name",

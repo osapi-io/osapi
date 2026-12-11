@@ -39,8 +39,8 @@ type InterfaceRouteCreateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default
-	// route.
+	// Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a
+	// default route.
 	Destination string `json:"destination"`
 
 	// The metric, from 0 to 4294967295; none when it is 0.
@@ -85,8 +85,8 @@ type InterfaceRouteUpdateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// Where the route goes, in CIDR notation, such as 10.0.0.0/8; not a default
-	// route.
+	// Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a
+	// default route.
 	Destination string `json:"destination"`
 
 	// The metric, from 0 to 4294967295; none when it is 0.
@@ -123,7 +123,7 @@ type InterfaceRouteDeleteInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// The destination of the route, in CIDR notation, such as 10.0.0.0/8.
+	// The destination of the route, in CIDR notation, such as 203.0.113.0/24.
 	Destination string `json:"destination"`
 
 	// How long the change stays pending before the rescue rolls it back, from 15s

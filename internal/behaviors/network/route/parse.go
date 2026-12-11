@@ -38,8 +38,8 @@ func toSpec(
 	return spec{To: canon(r.Destination), Via: r.Via, Metric: r.Metric}
 }
 
-// canon is the network of a destination, in one spelling: 10.0.0.5/8 is
-// 10.0.0.0/8, and an IPv6 network is in lower case and compressed. Thus two
+// canon is the network of a destination, in one spelling: 192.0.2.5/24 is
+// 192.0.2.0/24, and an IPv6 network is in lower case and compressed. Thus two
 // spellings of one route are the same route. A destination that does not
 // parse stays as it is, for check and the validate tag to refuse.
 func canon(

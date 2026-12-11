@@ -140,7 +140,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						s.Equal([]job.NetworkInterface{
 							{
 								Name:   "eth0",
-								IPv4:   "10.0.0.5",
+								IPv4:   "192.0.2.5",
 								IPv6:   "fe80::1",
 								MAC:    "02:42:ac:11:00:02",
 								Family: "dual",
@@ -151,12 +151,12 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						s.Equal([]job.Route{
 							{
 								Destination: "0.0.0.0",
-								Gateway:     "10.0.0.1",
+								Gateway:     "192.0.2.1",
 								Interface:   "eth0",
 								Mask:        "/0",
 								Metric:      100,
 							},
-							{Destination: "10.0.0.0", Interface: "eth0", Mask: "/24"},
+							{Destination: "192.0.2.0", Interface: "eth0", Mask: "/24"},
 							{Destination: "127", Gateway: "127.0.0.1", Interface: "lo"},
 						}, reg.Routes, "IPv4 only")
 						return uint64(1), nil

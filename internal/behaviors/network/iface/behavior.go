@@ -54,19 +54,19 @@ var linuxHost = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/lo/flags", "0x9"),
 	behavior.Exists("/sys/class/net/lo/type", "772"),
 	behavior.Prints("ip -o addr show", "1: lo    inet 127.0.0.1/8 scope host lo\n"+
-		"2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global dynamic eth0\n"+
+		"2: eth0    inet 192.0.2.5/24 brd 192.0.2.255 scope global dynamic eth0\n"+
 		"2: eth0    inet6 2001:db8::5/64 scope global\n"+
 		"2: eth0    inet6 fe80::5054:ff:fe12:3456/64 scope link\n"),
 	behavior.Prints("ip -o -4 route show table main",
-		"default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100\n"+
-			"10.0.0.0/24 dev eth0 proto kernel scope link src 10.0.0.5\n"),
+		"default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.5 metric 100\n"+
+			"192.0.2.0/24 dev eth0 proto kernel scope link src 192.0.2.5\n"),
 }
 
 // eth0Entry is eth0 of linuxHost.
 var eth0Entry = Entry{
 	Name: "eth0", State: "up", MAC: "52:54:00:12:34:56", MTU: 1500,
-	IPv4: "10.0.0.5", IPv6: "2001:db8::5",
-	Addresses: []string{"10.0.0.5/24", "2001:db8::5/64", "fe80::5054:ff:fe12:3456/64"},
+	IPv4: "192.0.2.5", IPv6: "2001:db8::5",
+	Addresses: []string{"192.0.2.5/24", "2001:db8::5/64", "fe80::5054:ff:fe12:3456/64"},
 	DHCP4:     true, Primary: true,
 }
 
@@ -79,11 +79,15 @@ const (
 	osapi0File   = netplan.Dir + "/osapi-osapi0.yaml"
 	osapi0YAML   = "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n" +
 		"      dhcp4: false\n      dhcp6: false\n" +
-		"      addresses:\n        - 10.0.1.5/24\n"
+		"      addresses:\n        - 198.51.100.5/24\n"
 )
 
 // osapi0Static is a dummy interface with a static address.
-var osapi0Static = CreateInput{Name: "osapi0", Type: "dummy", Addresses: []string{"10.0.1.5/24"}}
+var osapi0Static = CreateInput{
+	Name:      "osapi0",
+	Type:      "dummy",
+	Addresses: []string{"198.51.100.5/24"},
+}
 
 // osapi0Host is a host with the link of osapi0, which netplan status does
 // not list until netplan manages it.
@@ -122,10 +126,10 @@ func refuse(
 		in    Config
 		field string
 	}{
-		{"An address without a prefix", Config{Addresses: []string{"10.0.1.5"}}, "addresses"},
+		{"An address without a prefix", Config{Addresses: []string{"198.51.100.5"}}, "addresses"},
 		{"More than 16 addresses", Config{Addresses: seventeen}, "addresses"},
 		{"An IPv4 gateway that is not IPv4", Config{Gateway4: "fe80::1"}, "gateway4"},
-		{"An IPv6 gateway that is not IPv6", Config{Gateway6: "10.0.1.1"}, "gateway6"},
+		{"An IPv6 gateway that is not IPv6", Config{Gateway6: "198.51.100.1"}, "gateway6"},
 		{"A rescue delay that is not a duration", Config{RescueAfter: "soon"}, "rescue_after"},
 		{"An MTU below 68", Config{MTU: 10}, "mtu"},
 		{"An MTU above 9000", Config{MTU: 9001}, "mtu"},
@@ -145,7 +149,7 @@ func refuse(
 }
 
 // seventeen is one address more than a config takes.
-var seventeen = strings.Split(strings.Repeat("10.0.1.5/24 ", 17), " ")[:17]
+var seventeen = strings.Split(strings.Repeat("198.51.100.5/24 ", 17), " ")[:17]
 
 // Behavior is the network interfaces of the host. gohai reads them on every
 // platform; a netplan file of osapi's own configures one on the Debian
@@ -215,7 +219,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "osapi0", Changed: true},
 			append(
 				append([]behavior.HostOption{behavior.Wrote(osapi0File, osapi0YAML)}, writes...),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"10.0.1.5/24"}}),
+				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
 			)...,
 		).
 		Example("Each setting",
@@ -246,7 +250,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(
 				slices.Clone(osapi0Host),
 				behavior.After(osapi0Static),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"10.0.1.5/24"}}),
+				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
 			)...,
 		).
 		Fails("An interface in a match that takes other interfaces",
@@ -281,7 +285,7 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(osapi0Static),
 				behavior.Wrote(osapi0File, "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n"+
 					"      dhcp4: true\n      dhcp6: false\n"),
-				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"10.0.1.5/24"}}),
+				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
 			)...,
 		).
 		Fails("An interface osapi does not configure", UpdateInput{Name: "osapi0", DHCP4: true},
