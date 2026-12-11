@@ -28,6 +28,11 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -37,8 +42,10 @@ import (
 type ControlPublicTestSuite struct {
 	suite.Suite
 
-	ctrl *gomock.Controller
-	kv   *mocks.MockKV
+	ctrl     *gomock.Controller
+	kv       *mocks.MockKV
+	recorder *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
 
 func (s *ControlPublicTestSuite) SetupSuite() {
@@ -57,10 +64,42 @@ func (s *ControlPublicTestSuite) TearDownSuite() {
 func (s *ControlPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.kv = mocks.NewMockKV(s.ctrl)
+	s.recorder = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 }
 
 func (s *ControlPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	otel.SetTracerProvider(s.previous)
+}
+
+// request is the ctx of a request that has a span, as the API gives a
+// control method.
+func (s *ControlPublicTestSuite) request() context.Context {
+	ctx, _ := otel.Tracer("test").Start(context.Background(), "request")
+
+	return ctx
+}
+
+// span is the ended span name of the subtest, with its attributes by key,
+// or nil when the subtest ended none.
+func (s *ControlPublicTestSuite) span(
+	name string,
+) (sdktrace.ReadOnlySpan, map[string]string) {
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() != name {
+			continue
+		}
+		attrs := map[string]string{}
+		for _, a := range sp.Attributes() {
+			attrs[string(a.Key)] = a.Value.String()
+		}
+
+		return sp, attrs
+	}
+
+	return nil, nil
 }
 
 // mocked is a manager of the reconciler web on the mock, in leader mode,
@@ -209,6 +248,18 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when it lists, the list is a reconciler.list span in the trace of the request",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound).Times(3)
+			},
+			validateFunc: func([]reconciler.Status) {
+				sp, _ := s.span("reconciler.list")
+				s.Require().NotNil(sp)
+				s.True(sp.Parent().IsValid())
+			},
+		},
+		{
 			name: "when the status cannot be read, it is the error",
 			setup: func() {
 				s.kv.EXPECT().
@@ -248,7 +299,7 @@ func (s *ControlPublicTestSuite) TestList() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			got, err := s.mocked(tc.each).List(context.Background())
+			got, err := s.mocked(tc.each).List(s.request())
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
@@ -379,6 +430,21 @@ func (s *ControlPublicTestSuite) TestGet() {
 			wantErr: errBoom,
 		},
 		{
+			name:       "when it reads, the read is a reconciler.get span that names the reconciler",
+			reconciler: "web",
+			setup: func() {
+				notFound()
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return(nil, jetstream.ErrNoKeysFound)
+			},
+			validateFunc: func(reconciler.Details) {
+				sp, attrs := s.span("reconciler.get")
+				s.Require().NotNil(sp)
+				s.True(sp.Parent().IsValid())
+				s.Equal(map[string]string{"osapi.reconciler.name": "web"}, attrs)
+			},
+		},
+		{
 			name:       "when a result cannot be read, it is the error",
 			reconciler: "web",
 			setup: func() {
@@ -397,7 +463,7 @@ func (s *ControlPublicTestSuite) TestGet() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			got, err := s.mocked(tc.each).Get(context.Background(), tc.reconciler)
+			got, err := s.mocked(tc.each).Get(s.request(), tc.reconciler)
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
@@ -516,6 +582,25 @@ func (s *ControlPublicTestSuite) TestPause() {
 					Return(uint64(0), errBoom)
 
 				s.ErrorIs(s.mocked(false).Pause(context.Background(), "web", true), errBoom)
+			},
+		},
+		{
+			name: "when it pauses, the pause is a reconciler.pause span that names the reconciler, and a failure fails it",
+			validateFunc: func() {
+				s.kv.EXPECT().
+					KVPut(gomock.Any(), reconcileBucket, "control.web.pause", gomock.Any()).
+					Return(uint64(0), errBoom)
+
+				s.Require().Error(s.mocked(false).Pause(s.request(), "web", true))
+
+				sp, attrs := s.span("reconciler.pause")
+				s.Require().NotNil(sp)
+				s.True(sp.Parent().IsValid())
+				s.Equal(codes.Error, sp.Status().Code)
+				s.Equal(map[string]string{
+					"osapi.reconciler.name":   "web",
+					"osapi.reconciler.paused": "true",
+				}, attrs)
 			},
 		},
 	}
@@ -642,6 +727,24 @@ func (s *ControlPublicTestSuite) TestRun() {
 					Return(uint64(0), errBoom)
 
 				s.ErrorIs(s.mocked(false).Run(context.Background(), "web", ""), errBoom)
+			},
+		},
+		{
+			name: "when it runs, the run is a reconciler.run span that names the reconciler and the key",
+			validateFunc: func() {
+				s.kv.EXPECT().KVPut(gomock.Any(), reconcileBucket, "control.web.run", gomock.Any()).
+					Return(uint64(1), nil)
+
+				s.Require().NoError(s.mocked(false).Run(s.request(), "web", "agents.web-01"))
+
+				sp, attrs := s.span("reconciler.run")
+				s.Require().NotNil(sp)
+				s.True(sp.Parent().IsValid())
+				s.Equal(codes.Unset, sp.Status().Code)
+				s.Equal(map[string]string{
+					"osapi.reconciler.name": "web",
+					"osapi.reconciler.key":  "agents.web-01",
+				}, attrs)
 			},
 		},
 	}
