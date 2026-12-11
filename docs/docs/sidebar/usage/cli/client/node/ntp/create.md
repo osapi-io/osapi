@@ -6,11 +6,13 @@ Writes a server line for each server. On the Debian family, it writes
 /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc
 reload sources. On SUSE and the RHEL family, it writes
 /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that
-directory only at its start. The stock config of openSUSE reads /etc/chrony.d.
-The stock config of the RHEL family does not, so the write adds the line confdir
-/etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner
-and its SELinux label, and the line stays after a delete. A file that has the
-same servers does not change, and reports changed: false.
+directory only at its start. systemctl reset-failed chronyd runs before the
+restart, so that a few changes in a row do not reach the start limit of chronyd.
+The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL
+family does not, so the write adds the line confdir /etc/chrony.d to
+/etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux
+label, and the line stays after a delete. A file that has the same servers does
+not change, and reports changed: false.
 
 ```bash
 osapi client node ntp create [flags]
@@ -246,12 +248,12 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                                                   | On the host                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set two servers                                                           | writes `/etc/chrony/sources.d/osapi-ntp.sources`: `server 0.pool.ntp.org iburst\nserver 1.pool.ntp.org iburst`; runs `chronyc reload sources`                                                                                                                                    |
-| Set a server on SUSE                                                      | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; runs `systemctl restart chronyd`                                                                                                                                                                          |
-| Set a server on the RHEL family, whose stock config gets the confdir line | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; writes `/etc/chrony.conf`: `pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\n# osapi: read the servers of osapi in /etc/chrony.d.\nconfdir /etc/chrony.d`; runs `systemctl restart chronyd` |
-| Set a server on the RHEL family, whose config reads /etc/chrony.d already | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; writes `/etc/chrony.conf`: `pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\nconfdir /etc/chrony.d /usr/etc/chrony.d`; runs `systemctl restart chronyd`                                     |
+| Example                                                                   | On the host                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set two servers                                                           | writes `/etc/chrony/sources.d/osapi-ntp.sources`: `server 0.pool.ntp.org iburst\nserver 1.pool.ntp.org iburst`; runs `chronyc reload sources`                                                                                                                                                                           |
+| Set a server on SUSE                                                      | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; runs `systemctl reset-failed chronyd`; runs `systemctl restart chronyd`                                                                                                                                                                          |
+| Set a server on the RHEL family, whose stock config gets the confdir line | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; writes `/etc/chrony.conf`: `pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\n# osapi: read the servers of osapi in /etc/chrony.d.\nconfdir /etc/chrony.d`; runs `systemctl reset-failed chronyd`; runs `systemctl restart chronyd` |
+| Set a server on the RHEL family, whose config reads /etc/chrony.d already | writes `/etc/chrony.d/osapi-ntp.conf`: `server 0.pool.ntp.org iburst`; writes `/etc/chrony.conf`: `pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp\nconfdir /etc/chrony.d /usr/etc/chrony.d`; runs `systemctl reset-failed chronyd`; runs `systemctl restart chronyd`                                     |
 
 The command fails in these cases:
 

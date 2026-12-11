@@ -30,10 +30,13 @@ restart.
 
 On SUSE, Fedora and the RHEL family, osapi writes the file to `/etc/chrony.d`.
 chrony reads that directory through a `confdir` line, and only when it starts.
-Thus the agent restarts chronyd after the file changes. The stock config of
-openSUSE, `/usr/etc/chrony.conf`, has the `confdir` line. The stock config of
-Fedora and RHEL, `/etc/chrony.conf`, does not have it. On these hosts, the first
-`create` or `update` adds these two lines to the end of `/etc/chrony.conf`:
+Thus the agent restarts chronyd after the file changes. Before the restart, it
+runs `systemctl reset-failed chronyd`. This clears the start limit of chronyd,
+which is 5 starts in 10 seconds by default. Thus a few changes in a row do not
+stop chronyd. The stock config of openSUSE, `/usr/etc/chrony.conf`, has the
+`confdir` line. The stock config of Fedora and RHEL, `/etc/chrony.conf`, does
+not have it. On these hosts, the first `create` or `update` adds these two lines
+to the end of `/etc/chrony.conf`:
 
 ```
 # osapi: read the servers of osapi in /etc/chrony.d.

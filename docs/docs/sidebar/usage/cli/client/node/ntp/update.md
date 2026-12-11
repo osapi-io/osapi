@@ -194,11 +194,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                | On the host                                                                                                          |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Replace the servers                    | writes `/etc/chrony/sources.d/osapi-ntp.sources`: `server time.cloudflare.com iburst`; runs `chronyc reload sources` |
-| Replace the servers on SUSE            | writes `/etc/chrony.d/osapi-ntp.conf`: `server time.cloudflare.com iburst`; runs `systemctl restart chronyd`         |
-| Replace the servers on the RHEL family | writes `/etc/chrony.d/osapi-ntp.conf`: `server time.cloudflare.com iburst`; runs `systemctl restart chronyd`         |
+| Example                                | On the host                                                                                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Replace the servers                    | writes `/etc/chrony/sources.d/osapi-ntp.sources`: `server time.cloudflare.com iburst`; runs `chronyc reload sources`                                |
+| Replace the servers on SUSE            | writes `/etc/chrony.d/osapi-ntp.conf`: `server time.cloudflare.com iburst`; runs `systemctl reset-failed chronyd`; runs `systemctl restart chronyd` |
+| Replace the servers on the RHEL family | writes `/etc/chrony.d/osapi-ntp.conf`: `server time.cloudflare.com iburst`; runs `systemctl reset-failed chronyd`; runs `systemctl restart chronyd` |
 
 The command fails in these cases:
 
