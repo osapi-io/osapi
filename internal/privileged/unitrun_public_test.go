@@ -57,6 +57,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		argv    []string
 		noDir   bool
 		missing bool
+		// before gets the path of the standard output before the run.
+		before func(out string)
 		// run is what systemd does: it gets the paths of the three files,
 		// a function that gives the watch of the broker one tick, and a
 		// channel that closes when the broker stops the unit.
@@ -101,6 +103,15 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				return privileged.Output{}, nil
 			},
 			want: privileged.Output{Stdout: "o"},
+		},
+		{
+			name:   "when an output file holds old output, the broker empties it first",
+			argv:   argv,
+			before: func(out string) { _ = os.WriteFile(out, []byte("old"), 0o600) },
+			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
+				return privileged.Output{}, nil
+			},
+			want: privileged.Output{},
 		},
 		{
 			name:         "when the unit ended with more than the limit, it is cut and not stopped",
@@ -161,11 +172,23 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the output cannot be read, it fails",
 			argv: argv,
 			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
+				_ = os.Remove(out)
 				_ = os.Mkdir(out, 0o700)
 
 				return privileged.Output{}, nil
 			},
 			wantErr: "is a directory",
+		},
+		{
+			name: "when an output file is gone, the watch sees no output and the read fails",
+			argv: argv,
+			run: func(_, out, _ string, tick func(), _ <-chan struct{}) (privileged.Output, error) {
+				_ = os.Remove(out)
+				tick()
+
+				return privileged.Output{}, nil
+			},
+			wantErr: "no such file or directory",
 		},
 		{
 			name: "when systemd cannot start the unit, it fails",
@@ -192,6 +215,12 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			missing: true,
 			wantErr: "the standard input of osapi-privileged-x-1-1.service",
 		},
+		{
+			name:    "when an output file cannot be emptied, it fails",
+			argv:    argv,
+			before:  func(out string) { _ = os.Mkdir(out, 0o700) },
+			wantErr: "the output of osapi-privileged-x-1-1.service",
+		},
 	}
 
 	for _, tt := range tests {
@@ -205,6 +234,9 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				runDir = filepath.Join(dir, "none")
 			}
 			base := filepath.Join(dir, "osapi-privileged-x-1-1")
+			if tt.before != nil {
+				tt.before(base + ".out")
+			}
 			// The watch gets a tick only from the test, so no row depends
 			// on timing.
 			ticks := make(chan time.Time)
@@ -246,8 +278,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 				end := slices.Index(got, "--")
 				s.Equal([]string{
 					"--property=StandardInput=file:" + base + ".in",
-					"--property=StandardOutput=truncate:" + base + ".out",
-					"--property=StandardError=truncate:" + base + ".err",
+					"--property=StandardOutput=file:" + base + ".out",
+					"--property=StandardError=file:" + base + ".err",
 				}, got[end-3:end])
 			}
 			s.Len(stops, tt.wantStops)

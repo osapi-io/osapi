@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -88,10 +87,17 @@ func UnitRun(
 		if err := hostFS.WriteFile(in, []byte(stdin), 0o600); err != nil {
 			return Output{}, fmt.Errorf("the standard input of %s: %w", unit, err)
 		}
+		// systemd 239, as on RHEL 8, has no truncate:, so the broker empties
+		// the output files and systemd opens them with file:.
+		for _, p := range []string{out, errOut} {
+			if err := hostFS.WriteFile(p, nil, 0o600); err != nil {
+				return Output{}, fmt.Errorf("the output of %s: %w", unit, err)
+			}
+		}
 		withFiles := slices.Concat(argv[:end], []string{
 			"--property=StandardInput=file:" + in,
-			"--property=StandardOutput=truncate:" + out,
-			"--property=StandardError=truncate:" + errOut,
+			"--property=StandardOutput=file:" + out,
+			"--property=StandardError=file:" + errOut,
 		}, argv[end:])
 		done, watched := make(chan struct{}), make(chan struct{})
 		var over atomic.Bool
@@ -140,13 +146,8 @@ func UnitRun(
 		}
 		room := &budget{left: MaxOutput, over: over.Load()}
 		stdout, outErr := readLimited(out, room)
-		if errors.Is(outErr, fs.ErrNotExist) {
-			// The process of the unit did not start: the exit and the
-			// standard error of BusRun say why.
-			return res, nil
-		}
 		stderr, errErr := readLimited(errOut, room)
-		if err := errors.Join(outErr, ignoreMissing(errErr)); err != nil {
+		if err := errors.Join(outErr, errErr); err != nil {
 			return res, err
 		}
 		res.Stdout, res.Stderr = stdout, stderr+res.Stderr
@@ -194,15 +195,4 @@ func readLimited(
 	_, err = io.Copy(l, io.LimitReader(f, MaxOutput+1))
 
 	return l.String(), errors.Join(err, f.Close())
-}
-
-// ignoreMissing is err, or nil when the file was not there.
-func ignoreMissing(
-	err error,
-) error {
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-
-	return err
 }
