@@ -6,53 +6,45 @@ Thank you for your contribution to osapi.
 
 - Read the [Code of Conduct](CODE_OF_CONDUCT.md). It applies to all
   communication in this repository.
-
 - **Design pages.** The design pages of this repository are in
   [osapi-io/specs](https://github.com/osapi-io/specs), under
   `components/osapi/`. Read them before you change the behavior. When you change
   the behavior, change the design page in the same work. A design page in this
   repository becomes incorrect when the code changes. No check finds the
   difference.
-
-  | When you change                                          | Change this page                  |
-  | -------------------------------------------------------- | --------------------------------- |
-  | `internal/controller/endpoint/`, its generators or rules | `components/osapi/endpoints.md`   |
-  | `internal/behavior/`, `internal/validation/rule/`        | `components/osapi/behaviors.md`   |
-  | an endpoint group under `internal/controller/endpoints/` | the page of that group            |
-  | a permission or a role                                   | `components/osapi/permissions.md` |
-
-  A change to a generator or to a rule is a change to the DSL, also when no
-  person asked for it. Change the page in the same work, and do not wait for a
-  review to find it.
-
-- **Learn the project.** Read these pages in this order:
-
-  1. [Guiding Principles][principles]. The design philosophy and the values of
-     the project.
-  2. [Architecture][system-architecture]. The processes, where the state is, and
-     the behaviors.
-  3. [API Design Guidelines][api-guidelines]. The REST conventions and the
-     structure of an endpoint.
-  4. [How a request runs][job-architecture]. Targets, the KV-first job, the
-     dispatch in the agent, the statuses and broadcast.
-
-- **Keep the descriptions in sync.** Each DSL, the Go SDK and gohai's collectors
-  describe themselves as data, and the binary prints it: `osapi dsl <dsl>`,
-  `osapi sdk` and `osapi agent collector`, each with `list`, `get --name`,
-  `spec get` and `validate`. Change the data (a spec term, a check, a doc
-  comment, an example), never a copy of it. A new part that describes itself
-  gets the four commands in the same change, and `cmd/root_test.go` fails
-  without them. A change to a collector goes in gohai first. The rule is in
-  [Keep the descriptions in sync](https://github.com/osapi-io/specs/blob/main/CONTRIBUTING.md#keep-the-descriptions-in-sync).
-
 - **Examine the work that exists.** Look for a pull request or an issue about
   the change. If you find one, use what it says in your work.
-
 - **No backward compatibility.** When a change makes something old or
   inconsistent, change it or delete it everywhere, in the same change. Do not
   add a deprecated flag, a field for old callers, or a shim for an old setup.
   For a change to the API, open an issue first. Then the maintainers can discuss
   it before you do the work.
+
+## The design of osapi
+
+Read these pages in this order:
+
+1. [Guiding Principles][principles]. The design philosophy and the values of the
+   project.
+2. [Architecture][system-architecture]. The processes, where the state is, and
+   the behaviors.
+3. [API Design Guidelines][api-guidelines]. The REST conventions and the
+   structure of an endpoint.
+4. [How a request runs][job-architecture]. Targets, the KV-first job, the
+   dispatch in the agent, the statuses and broadcast.
+
+In the same work, change the design page of each part that you change:
+
+| When you change                                          | Change this page                  |
+| -------------------------------------------------------- | --------------------------------- |
+| `internal/controller/endpoint/`, its generators or rules | `components/osapi/endpoints.md`   |
+| `internal/behavior/`, `internal/validation/rule/`        | `components/osapi/behaviors.md`   |
+| an endpoint group under `internal/controller/endpoints/` | the page of that group            |
+| a permission or a role                                   | `components/osapi/permissions.md` |
+
+A change to a generator or to a rule is a change to the DSL, also when no person
+asked for it. Change the page in the same work, and do not wait for a review to
+find it.
 
 ## Prerequisites
 
@@ -83,19 +75,6 @@ This repository does not need a plugin or an extension.
 
 Agents read the skills of this repository from `.claude/skills`.
 `.agents/skills` is a link to that directory, for agents that read that path.
-
-The content of each skill is in the embedded skills,
-`internal/skills/resources/`. A file in `.claude/skills/` only points an agent
-to `osapi skill get`. Do not put the procedure there. Thus the skills have one
-source, and the binary serves it.
-
-**A change updates the skills in the same pull request.** A new or changed
-command, flag, DSL option or check changes what a person or an agent can do with
-osapi. Thus it changes each embedded skill that tells about it: the skills that
-`osapi skill install` installs (`skills/`) and the skills for a checkout of
-osapi (`dev-skills/`). Do this also when the feature is not complete. Write in
-the skill what is not built yet, so that an agent stops there.
-[Developing a skill][developing-a-skill] tells how.
 
 ## Setup
 
@@ -252,55 +231,6 @@ just md-fmt-check   # Check formatting
 just md-fmt         # Auto-fix formatting
 ```
 
-mdformat does not format the Docusaurus site under `docs/`. Prettier formats the
-site, through the `docusaurus` module. CI makes sure that this format is correct
-too. If you change a file under `docs/`, run `just docs-fmt-check`.
-
-```bash
-just docs-fmt-check   # Check formatting of the site
-just docs-fmt         # Auto-fix formatting of the site
-```
-
-The CLI reference pages under `docs/docs/sidebar/usage/cli/` are generated from
-the cobra commands. Do not edit them. Change the definition that makes the
-command, or the command in `cmd/` when no definition makes it, then run
-`just cli-docs-generate`:
-
-- Each command under `osapi client` is `<resource> <verb>`, such as
-  `agent facts list` or `node log source list`. The verb is `list`, `get`,
-  `create`, `update` or `delete`, or an action that a CRUD verb does not say,
-  such as `drain`, `exec` or `restart`. A noun is never the verb: list a noun's
-  items with `list` under it. A local command has the same shape, such as
-  `controller role list`. `TestCommandShape` in `cmd/root_test.go` and
-  `osapi dsl command validate` fail on a verb that is not in `command.Verbs` or
-  `command.Actions`, in `internal/cli/command/validate.go`. Add an action there
-  only for a real action.
-- Mark a required flag with `MarkFlagRequired`. `--help` and the page say
-  "(required)" from it, so the flag's help does not.
-- `Short` is one line, and `Long` tells what the command does in a few
-  sentences. `--help` shows both.
-- `Example` has one to three command lines, and no output.
-- The annotations from `internal/cli/reference` are for the page only:
-  `reference.Result` tells when the command returns `changed: true` or `false`
-  and when it fails, `reference.Permission` names the permission that it needs,
-  and `reference.Notes` has more detail. Put a fact in its annotation, not in
-  `Long`. `just test` fails when a page does not agree with its command.
-  `output.md` is the one page in that directory that a person writes.
-- A behavior command is generated from the behavior definition, with its
-  `Short`, `Long`, `Example` and annotations. Change the definition, run
-  `go generate ./internal/behaviors/all`, then `just cli-docs-generate`.
-- A new command that runs in the CLI and calls no API is a local command. Write
-  it with the command DSL, in a group under `internal/cli/commands/`, not as a
-  file in `cmd/`. Start a group with `osapi dsl command create`, then run
-  `go generate ./internal/cli/commands/all` and `just cli-docs-generate`.
-  `osapi dsl command spec get` lists each part of the DSL, and
-  `osapi dsl command validate` checks each group. The `build-a-command` skill
-  has the steps.
-
-```bash
-just cli-docs-generate   # Write the CLI reference pages
-```
-
 Write each page in Simplified Technical English, as
 [the osapi-io constitution](https://github.com/osapi-io/specs/blob/main/CONSTITUTION.md)
 requires.
@@ -349,12 +279,6 @@ A test file has the name of the production file that it tests: `foo.go` has
 test file becomes too large to read, split the production file first. Then each
 test file keeps its production file. `just go-test-name-check` fails a test file
 that has no production file of the same name in its directory.
-
-A test file that holds no tests has the name of what it holds. Do not give it a
-name that tells only that other tests use it. `support`, `fixture` and `helper`
-tell where the code is. `sha256_public_test.go` and `test_agent_public_test.go`
-tell what the files hold. If only one test file uses the code, put the code in
-that file.
 
 ### Go patterns
 
@@ -451,6 +375,17 @@ The rule is for the generators of osapi. oapi-codegen writes the server and the
 client from an OpenAPI spec, and mockgen writes the test doubles. They are
 external tools, and they stay. A generator that writes a different language,
 such as the TypeScript permissions of the UI, does not use jen.
+
+### Descriptions as data
+
+Each DSL, the Go SDK and gohai's collectors describe themselves as data, and the
+binary prints it: `osapi dsl <dsl>`, `osapi sdk` and `osapi agent collector`,
+each with `list`, `get --name`, `spec get` and `validate`. Change the data (a
+spec term, a check, a doc comment, an example), never a copy of it. A new part
+that describes itself gets the four commands in the same change, and
+`cmd/root_test.go` fails without them. A change to a collector goes in gohai
+first. The rule is in
+[Keep the descriptions in sync](https://github.com/osapi-io/specs/blob/main/CONTRIBUTING.md#keep-the-descriptions-in-sync).
 
 ### Test doubles
 
@@ -856,6 +791,11 @@ on an agent that has it off.
 
 ### Test helpers
 
+- A test file that holds no tests has the name of what it holds. Do not give it
+  a name that tells only that other tests use it. `support`, `fixture` and
+  `helper` tell where the code is. `sha256_public_test.go` and
+  `test_agent_public_test.go` tell what the files hold. If only one test file
+  uses the code, put the code in that file.
 - Use `export_test.go` to give the `_test` package access to an unexported
   variable or function. Do not write an internal test or a stub by hand for it.
 - The setter form is `SetXFn(fn)`, with a matching `ResetXFn()`. The setter
@@ -1104,19 +1044,83 @@ just react-lint        # Run ESLint
 ## Documentation
 
 osapi uses [Docusaurus] for its documentation site. The pages are Markdown files
-under `docs/docs/`, wrapped at 80 characters. [Documentation](#documentation)
-under Code style tells how to format them.
+under `docs/docs/`, wrapped at 80 characters.
 
 ```bash
 just docs-start     # Start local docs server
 just docs-build     # Build docs for production
 ```
 
+mdformat does not format the Docusaurus site under `docs/`. Prettier formats the
+site, through the `docusaurus` module. CI makes sure that this format is correct
+too. If you change a file under `docs/`, run `just docs-fmt-check`.
+
+```bash
+just docs-fmt-check   # Check formatting of the site
+just docs-fmt         # Auto-fix formatting of the site
+```
+
+### The CLI reference pages
+
+The CLI reference pages under `docs/docs/sidebar/usage/cli/` are generated from
+the cobra commands. Do not edit them. Change the definition that makes the
+command, or the command in `cmd/` when no definition makes it, then run
+`just cli-docs-generate`:
+
+- Each command under `osapi client` is `<resource> <verb>`, such as
+  `agent facts list` or `node log source list`. The verb is `list`, `get`,
+  `create`, `update` or `delete`, or an action that a CRUD verb does not say,
+  such as `drain`, `exec` or `restart`. A noun is never the verb: list a noun's
+  items with `list` under it. A local command has the same shape, such as
+  `controller role list`. `TestCommandShape` in `cmd/root_test.go` and
+  `osapi dsl command validate` fail on a verb that is not in `command.Verbs` or
+  `command.Actions`, in `internal/cli/command/validate.go`. Add an action there
+  only for a real action.
+- Mark a required flag with `MarkFlagRequired`. `--help` and the page say
+  "(required)" from it, so the flag's help does not.
+- `Short` is one line, and `Long` tells what the command does in a few
+  sentences. `--help` shows both.
+- `Example` has one to three command lines, and no output.
+- The annotations from `internal/cli/reference` are for the page only:
+  `reference.Result` tells when the command returns `changed: true` or `false`
+  and when it fails, `reference.Permission` names the permission that it needs,
+  and `reference.Notes` has more detail. Put a fact in its annotation, not in
+  `Long`. `just test` fails when a page does not agree with its command.
+  `output.md` is the one page in that directory that a person writes.
+- A behavior command is generated from the behavior definition, with its
+  `Short`, `Long`, `Example` and annotations. Change the definition, run
+  `go generate ./internal/behaviors/all`, then `just cli-docs-generate`.
+- A new command that runs in the CLI and calls no API is a local command. Write
+  it with the command DSL, in a group under `internal/cli/commands/`, not as a
+  file in `cmd/`. Start a group with `osapi dsl command create`, then run
+  `go generate ./internal/cli/commands/all` and `just cli-docs-generate`.
+  `osapi dsl command spec get` lists each part of the DSL, and
+  `osapi dsl command validate` checks each group. The `build-a-command` skill
+  has the steps.
+
+```bash
+just cli-docs-generate   # Write the CLI reference pages
+```
+
+## Skills
+
+The content of each skill is in the embedded skills,
+`internal/skills/resources/`. A file in `.claude/skills/` only points an agent
+to `osapi skill get`. Do not put the procedure there. Thus the skills have one
+source, and the binary serves it.
+
+**A change updates the skills in the same pull request.** A new or changed
+command, flag, DSL option or check changes what a person or an agent can do with
+osapi. Thus it changes each embedded skill that tells about it: the skills that
+`osapi skill install` installs (`skills/`) and the skills for a checkout of
+osapi (`dev-skills/`). Do this also when the feature is not complete. Write in
+the skill what is not built yet, so that an agent stops there.
+[Developing a skill][developing-a-skill] tells how.
+
 ## Before you commit
 
 Run `just ready` before you commit. It makes sure that generated code, package
-documentation, format and lint are current. In this repository, it also builds
-the Go binary and the UI. Then your commit agrees with what CI checks:
+documentation, format and lint are current:
 
 ```bash
 just ready
