@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">FIPS 140-3 mode | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="FIPS 140-3 mode | OSAPI"><meta data-rh="true" name="description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><meta data-rh="true" property="og:description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"FIPS 140-3 Mode","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.969d0b54.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.c996c378.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -79,13 +79,9 @@ standard library uses only the module, and does its self-tests at startup.</li>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">GOFIPS140</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">v1.0.0 go build </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> osapi-fips </span><span class="token builtin class-name" style="color:#00d5ff">.</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="fips-140-3-only-mode">FIPS 140-3 only mode<a href="#fips-140-3-only-mode" class="hash-link" aria-label="Direct link to FIPS 140-3 only mode" title="Direct link to FIPS 140-3 only mode" translate="no">​</a></h2>
 <p>With <code>GODEBUG=fips140=only</code>, Go refuses each algorithm that is not approved,
-with an error or a panic. Do not use this mode for osapi now. These parts of
-osapi do not operate in it:</p>
+with an error or a panic. Do not use this mode for osapi now. This part of osapi
+does not operate in it:</p>
 <ul>
-<li class=""><strong>NATS authentication.</strong> osapi signs each NATS JWT with an nkeys Ed25519 key.
-nkeys v0.4.17 makes the key from its seed with a reader that is not
-<code>crypto/rand.Reader</code>, and only mode refuses that. Thus the controller and the
-agents cannot authenticate to NATS (osapi-io/osapi#1527).</li>
 <li class=""><strong>The JetStream store encryption.</strong> With <code>nats.server.jetstream.key_file</code>, the
 embedded NATS server encrypts its store with AES-256-GCM, an approved
 algorithm. But the server makes the GCM with a nonce that it selects, which
@@ -93,8 +89,8 @@ only mode refuses. Thus the server does not make an encrypted stream in only
 mode (osapi-io/osapi#1549). A store with no <code>key_file</code> is not encrypted, and
 operates in only mode.</li>
 </ul>
-<p>The <code>go-fips-test</code> recipe runs the tests of the seal, the NATS vault and the
-agent keys in only mode. CI runs it in the <code>fips140=only</code> job.</p>
+<p>The <code>go-fips-test</code> recipe runs the tests of the seal, the NATS vault, the NATS
+JWTs and the agent keys in only mode. CI runs it in the <code>fips140=only</code> job.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-crypto-of-each-process">The crypto of each process<a href="#the-crypto-of-each-process" class="hash-link" aria-label="Direct link to The crypto of each process" title="Direct link to The crypto of each process" translate="no">​</a></h2>
 <p>FIPS 140-3 mode is a setting of each process, not of the fleet. <code>GODEBUG</code> sets
 it when the process starts. Thus each process reports its own crypto: the
@@ -155,7 +151,7 @@ suites. A client that has no approved suite or group cannot connect.</p>
 </li>
 <li class="">
 <p><strong>Each algorithm that the process uses</strong>, with <code>approved</code> and <code>only_mode</code>. An
-approved algorithm can still fail in only mode, as NATS authentication does.
+approved algorithm can still fail in only mode, as the JetStream store does.
 <code>only_mode</code> says so, and <code>reason</code> names the issue.</p>
 </li>
 <li class="">
@@ -180,10 +176,9 @@ the component could not read a certificate, the expiry of the section is
 <code>unknown</code>, because that certificate can expire first.</li>
 <li class=""><strong>FIPS 140-3:</strong> the mode, and each reason as a sentence, with what closes it.
 A reason can name an issue. In FIPS 140-3 only mode, the NATS server refuses
-two algorithms that FIPS 140-3 approves. The nkeys library signs NATS JWTs
-(osapi-io/osapi#1527), and nats-server makes its own GCM nonce for the
-JetStream store (osapi-io/osapi#1549). Thus the section of the NATS server
-shows both as reasons until those issues close.</li>
+an algorithm that FIPS 140-3 approves: nats-server makes its own GCM nonce for
+an encrypted JetStream store (osapi-io/osapi#1549). Thus the section of the
+NATS server shows it as a reason until that issue closes.</li>
 <li class=""><strong>Certificates:</strong> each certificate that the component serves, from
 <code>pki cert list</code>. Each has its subject, its names, its issuer, its validity and
 the days left. Its expiry is <code>ok</code>, <code>soon</code> (30 days or less), <code>expired</code>, or
@@ -194,9 +189,9 @@ groups, and whether FIPS 140-3 approves them.</li>
 Cryptographic Module, and each algorithm with whether FIPS 140-3 approves it.</li>
 </ul>
 <p>A test holds <code>only_mode</code> to what the code does. Each algorithm that claims to
-operate in only mode is in a package that the <code>fips140=only</code> job tests. For NATS
-authentication and the JetStream store, the job runs the same call that nkeys
-and nats-server make, and expects it to fail. When a fix upstream makes that
-call operate, the test fails until the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/least-privilege"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Least Privilege</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-fips-build" class="table-of-contents__link toc-highlight">The FIPS build</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li><li><a href="#the-tls-section-of-a-component" class="table-of-contents__link toc-highlight">The TLS section of a component</a></li></ul></div></div></div></div></main></div></div></div></div>
+operate in only mode is in a package that the <code>fips140=only</code> job tests. For the
+JetStream store, the job runs the same call that nats-server makes, and expects
+it to fail. When a fix upstream makes that call operate, the test fails until
+the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/least-privilege"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Least Privilege</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-fips-build" class="table-of-contents__link toc-highlight">The FIPS build</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li><li><a href="#the-tls-section-of-a-component" class="table-of-contents__link toc-highlight">The TLS section of a component</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
