@@ -33,7 +33,7 @@ The behaviors that install calls, and each call that its examples make.
 | └─ directory get        | path=/etc/osapi/privileged                              | exists=false path=/etc/osapi/privileged                                      |
 | └─ group get            | name=osapi                                              | gid=999 name=osapi                                                           |
 | └─ sysctl get           | key=net.ipv4.ping_group_range                           | key=net.ipv4.ping_group_range managed=false value="0 2147483647"             |
-| · └─ managedfile get    | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | error: /etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf: not managed       |
+| · └─ managedfile status | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-ne…  |
 | └─ service get          | name=rescue-boot                                        | error: service "rescue-boot": not found                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service      | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
 | └─ service get          | name=privileged.socket                                  | error: service "privileged.socket": not found                                |

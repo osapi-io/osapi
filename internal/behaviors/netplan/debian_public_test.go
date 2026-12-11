@@ -60,6 +60,9 @@ type DebianPublicTestSuite struct {
 	run   *rescuemocks.MockRunner
 	files *managedfilemocks.MockProvider
 	told  int
+	// steps records the calls of the provider to other behaviors, as the
+	// chain of a job records them.
+	steps *behavior.Step
 	// store is the store of the job of the test, and unit the rescue unit that
 	// runs on it.
 	store    *rescue.Store
@@ -492,6 +495,7 @@ func (s *DebianPublicTestSuite) SetupSubTest() {
 	s.run = rescuemocks.NewMockRunner(s.ctrl)
 	s.files = managedfilemocks.NewMockProvider(s.ctrl)
 	s.told = 0
+	s.steps = &behavior.Step{}
 	s.unitCtx, s.stopUnit = context.WithCancel(context.Background())
 }
 
@@ -917,12 +921,31 @@ func (s *DebianPublicTestSuite) TestRemove() {
 			setup: func() {
 				s.files.EXPECT().Read(gomock.Any(), path).
 					Return(managedfile.Record{Path: path, Undeployed: true}, nil)
+				s.files.EXPECT().Exists(gomock.Any(), path).Return(true, nil)
 				s.files.EXPECT().Remove(gomock.Any(), path).Return(false, nil)
 			},
 			validateFunc: func(j *rescue.Job, changed bool, err error) {
 				s.Require().NoError(err)
 				s.False(changed)
 				s.False(j.Began())
+			},
+		},
+		{
+			name: "when osapi has no record of the file, the read of it is no failed step",
+			setup: func() {
+				s.files.EXPECT().Read(gomock.Any(), path).
+					Return(managedfile.Record{}, managedfile.ErrNotManaged)
+				s.files.EXPECT().Exists(gomock.Any(), path).Return(true, nil)
+				s.files.EXPECT().Remove(gomock.Any(), path).Return(false, nil)
+			},
+			validateFunc: func(j *rescue.Job, changed bool, err error) {
+				s.Require().NoError(err)
+				s.False(changed)
+				s.False(j.Began())
+				s.Equal(
+					"(managedfile status, managedfile delete)",
+					types.FormatSteps(s.steps.Wire()),
+				)
 			},
 		},
 	}
@@ -932,7 +955,10 @@ func (s *DebianPublicTestSuite) TestRemove() {
 			s.Require().NoError(s.fs.WriteFile(path, []byte("dns"), 0o600))
 			tc.setup()
 			j := s.job()
-			changed, err := s.provider().Remove(rescue.WithJob(context.Background(), j), path)
+			changed, err := s.provider().Remove(
+				behavior.Record(rescue.WithJob(context.Background(), j), s.steps),
+				path,
+			)
 			tc.validateFunc(j, changed, err)
 		})
 	}

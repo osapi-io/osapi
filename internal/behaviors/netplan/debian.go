@@ -234,10 +234,10 @@ func (d *debian) managed(
 	ctx context.Context,
 	path string,
 ) bool {
-	rec, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
+	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
 
-	return err == nil && !rec.Undeployed
+	return err == nil && st.Deployed
 }
 
 // applyPending writes the file as a pending change: it validates the config
