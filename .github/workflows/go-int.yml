@@ -34,14 +34,19 @@ permissions:
 
 
 # A new push to a pull request cancels its run in progress, so a stale run
-# holds no runner. A push to main is never cancelled.
+# holds no runner. A push to main is never cancelled. A label other than
+# integration runs nothing, so its run has a group of its own and cancels
+# nothing (osapi-io/osapi#2054).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'integration') && github.run_id || github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   integration:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'integration')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'integration') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'integration'))
     runs-on: ubuntu-latest
     # The suite runs one time for each client: the CLI, and the SDK, which
     # gets each request of the CLI through its typed method for the
