@@ -207,14 +207,18 @@ func (t target) Describe(
 	t.s.Description = rule.Sentence(t.s.Description, text)
 }
 
-// Items is the target of the array's items. A schema with no items has
-// nothing to constrain, so the rules go to a schema nobody reads.
+// Items is the target of the array's items, or of the map's values. A
+// schema with neither has nothing to constrain, so the rules go to a schema
+// nobody reads.
 func (t target) Items() rule.Target {
-	if t.s.Items == nil {
+	switch {
+	case t.s.Items != nil:
+		return target{t.s.Items}
+	case t.s.AdditionalProperties != nil:
+		return target{t.s.AdditionalProperties}
+	default:
 		return target{&Schema{}}
 	}
-
-	return target{t.s.Items}
 }
 
 // Keys is the target of each key of the map, its propertyNames.

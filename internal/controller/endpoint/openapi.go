@@ -663,14 +663,18 @@ func (t target) Describe(
 	t.s.Description = rule.Sentence(t.s.Description, text)
 }
 
-// Items is the target of the array's items. A schema with no items has
-// nothing to constrain, so the rules go to a schema nobody reads.
+// Items is the target of the array's items, or of the map's values. A
+// schema with neither has nothing to constrain, so the rules go to a schema
+// nobody reads.
 func (t target) Items() rule.Target {
-	if t.s.Items == nil || t.s.Items.Value == nil {
+	switch values := t.s.AdditionalProperties.Schema; {
+	case t.s.Items != nil && t.s.Items.Value != nil:
+		return target{t.s.Items.Value}
+	case values != nil && values.Value != nil:
+		return target{values.Value}
+	default:
 		return target{&openapi3.Schema{}}
 	}
-
-	return target{t.s.Items.Value}
 }
 
 // Keys is the target of each key of a map. OpenAPI 3.0 has no

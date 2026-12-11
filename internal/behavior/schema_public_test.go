@@ -108,6 +108,11 @@ type diveIn struct {
 	Name string `json:"name" validate:"dive,max=3" doc:"test"`
 }
 
+// valued has rules on the values of a map.
+type valued struct {
+	Vars map[string]string `json:"vars" validate:"omitempty,dive,max=9,test_custom" doc:"test"`
+}
+
 // keyed has rules on the keys of a map.
 type keyed struct {
 	Vars map[string]string `json:"vars" validate:"omitempty,dive,keys,max=9,test_custom,endkeys" doc:"test"`
@@ -125,6 +130,17 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 			t:    reflect.TypeFor[diveIn](),
 			validateFunc: func(sch *behavior.Schema) {
 				s.Nil(sch.Properties["name"].MaxLength)
+			},
+		},
+		{
+			name: "when a map has rules after dive, they are its additionalProperties",
+			t:    reflect.TypeFor[valued](),
+			validateFunc: func(sch *behavior.Schema) {
+				values := sch.Properties["vars"].AdditionalProperties
+				s.Require().NotNil(values.MaxLength)
+				s.Equal(9, *values.MaxLength)
+				s.Equal(`^x+$`, values.Pattern)
+				s.Nil(sch.Properties["vars"].MaxLength)
 			},
 		},
 		{
