@@ -14486,6 +14486,7 @@ components:
             validate: required,startswith=/
         vars:
           additionalProperties:
+            pattern: ^[^\r\n]*$
             type: string
           description: The vars of a template, as key=value; a key or a value has no line breaks
           type: object
@@ -16347,6 +16348,7 @@ components:
             validate: omitempty,account_name
         vars:
           additionalProperties:
+            pattern: ^[^\r\n]*$
             type: string
           description: The vars of a template, as key=value; a key or a value has no line breaks
           type: object
@@ -16476,6 +16478,7 @@ components:
             validate: omitempty,account_name
         vars:
           additionalProperties:
+            pattern: ^[^\r\n]*$
             type: string
           description: The vars of a template, as key=value; a key or a value has no line breaks
           type: object
