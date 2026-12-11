@@ -46,7 +46,9 @@ const (
 	ProtectHome Relax = "ProtectHome"
 	// ProtectKernelModules lets root load and remove a kernel module.
 	ProtectKernelModules Relax = "ProtectKernelModules"
-	// ProtectClock lets root set the clock of the host.
+	// ProtectClock lets root set the clock of the host: the unit keeps
+	// CAP_SYS_TIME and CAP_WAKE_ALARM, and has no filter of the calls that
+	// set a clock.
 	ProtectClock Relax = "ProtectClock"
 	// PrivateDevices lets root read and write each device node.
 	PrivateDevices Relax = "PrivateDevices"
@@ -181,7 +183,8 @@ func writeDir(
 // Unit are the properties of the transient unit that the broker starts
 // for one call or step of b, which writes writes and needs caps: the host
 // read-only but for the directories of writes, the capabilities of caps
-// only, no new privileges, and the sandbox settings that b relaxes off.
+// only, no new privileges, no change of a clock, and the sandbox settings
+// that b relaxes off.
 func (b *Behavior) Unit(
 	writes []string,
 	caps []string,
@@ -206,12 +209,18 @@ func (b *Behavior) Unit(
 		}
 	}
 	slices.Sort(dirs)
-	lines := make([]string, 0, 1+len(dirs)+10)
+	lines := make([]string, 0, 1+len(dirs)+12)
 	lines = append(lines, system)
 	for _, d := range dirs {
 		lines = append(lines, "ReadWritePaths=-"+d)
 	}
 	sorted := slices.Clone(caps)
+	clock := !slices.Contains(all, ProtectClock)
+	if clock {
+		sorted = slices.DeleteFunc(sorted, func(c string) bool {
+			return c == "CAP_SYS_TIME" || c == "CAP_WAKE_ALARM"
+		})
+	}
 	slices.Sort(sorted)
 	lines = append(lines,
 		"CapabilityBoundingSet="+strings.Join(slices.Compact(sorted), " "),
@@ -224,10 +233,15 @@ func (b *Behavior) Unit(
 		on(PrivateDevices),
 		on(ProtectKernelTunables),
 		on(ProtectKernelModules),
-		on(ProtectClock),
 		"ProtectControlGroups=yes",
 		"RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6",
 	)
+	// These are ProtectClock=yes in a form that systemd 239 of RHEL 8 takes:
+	// ProtectClock= needs 245. A call that sets a clock fails with EPERM, as
+	// under ProtectClock, and is not killed.
+	if clock {
+		lines = append(lines, "SystemCallFilter=~@clock", "SystemCallErrorNumber=EPERM")
+	}
 
 	return lines
 }
