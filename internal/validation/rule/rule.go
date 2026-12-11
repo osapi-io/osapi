@@ -210,9 +210,9 @@ func Apply(
 	}
 
 	// m is the map of the last dive, and km the map that keys went into,
-	// whose values follow endkeys. The validator panics on keys that is not
-	// just after dive, and on endkeys with no keys before it, so each is
-	// refused here.
+	// whose values follow endkeys. The validator panics on dive on a type
+	// with no items, on keys that is not just after dive, and on endkeys
+	// with no keys before it, so each is refused here.
 	var (
 		m, km       Target
 		mtyp, kmtyp reflect.Type
@@ -228,14 +228,15 @@ func Apply(
 			for typ.Kind() == reflect.Pointer {
 				typ = typ.Elem()
 			}
+			if k := typ.Kind(); k != reflect.Slice && k != reflect.Array && k != reflect.Map {
+				return false, fmt.Errorf(
+					"validate dive on %s: it must be on a slice, an array or a map", typ)
+			}
 			m, mtyp = nil, nil
 			if typ.Kind() == reflect.Map {
 				m, mtyp = t, typ
 			}
-			t = t.Items()
-			if k := typ.Kind(); k == reflect.Slice || k == reflect.Array || k == reflect.Map {
-				typ = typ.Elem()
-			}
+			t, typ = t.Items(), typ.Elem()
 		case name == "keys" && (m == nil || prev != "dive"):
 			return false, fmt.Errorf("validate keys on %s: it must follow dive on a map", typ)
 		case name == "keys":

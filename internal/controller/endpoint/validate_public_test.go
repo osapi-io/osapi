@@ -73,7 +73,7 @@ type secretIn struct {
 	Env      map[string]secret.Value `json:"env"      validate:"omitempty"`
 	Vars     map[string]secret.Value `json:"vars"`
 	Tags     []string                `json:"tags"     validate:"omitempty,max=3,dive,max=9"`
-	Bare     string                  `json:"bare"     validate:"omitempty,dive,max=9"`
+	Free     map[string]any          `json:"free"     validate:"omitempty,dive,max=9"`
 	Keyed    map[string]string       `json:"keyed"    validate:"omitempty,dive,keys,max=9,endkeys,max=8"`
 }
 
@@ -97,7 +97,7 @@ func (s *ValidatePublicTestSuite) TestSecretAndDiveInTheSpec() {
 		tags := schema.Properties["tags"].Value
 		s.Equal(uint64(3), *tags.MaxItems, "max before dive is the list's")
 		s.Equal(uint64(9), *tags.Items.Value.MaxLength, "max after dive is each item's")
-		s.Nil(schema.Properties["bare"].Value.MaxLength, "dive on a string constrains no item")
+		s.Nil(schema.Properties["free"].Value.AdditionalProperties.Schema)
 		s.Nil(schema.Properties["keyed"].Value.PropertyNames)
 		values := schema.Properties["keyed"].Value.AdditionalProperties.Schema.Value
 		s.Require().NotNil(values.MaxLength)

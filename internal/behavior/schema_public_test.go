@@ -103,9 +103,9 @@ type treeNode struct {
 	Parent   *treeNode  `json:"parent"`
 }
 
-// diveIn has a dive on a field that has no items.
+// diveIn has a dive into the keys of a map, which have no items in the spec.
 type diveIn struct {
-	Name string `json:"name" validate:"dive,max=3" doc:"test"`
+	Vars map[[2]string]string `json:"vars" validate:"dive,keys,dive,max=3,endkeys" doc:"test"`
 }
 
 // valued has rules on the values of a map.
@@ -129,7 +129,7 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 			name: "when the rules after dive have no items, they constrain nothing",
 			t:    reflect.TypeFor[diveIn](),
 			validateFunc: func(sch *behavior.Schema) {
-				s.Nil(sch.Properties["name"].MaxLength)
+				s.Nil(sch.Properties["vars"].PropertyNames.MaxLength)
 			},
 		},
 		{

@@ -50,7 +50,7 @@ message internal/controller/endpoint/scaffold_public_test.go 2
 message internal/controller/endpoint/server/decode_public_test.go 4
 message internal/controller/endpoint/server/server_public_test.go 5
 message internal/controller/endpoint/spec_public_test.go 7
-message internal/controller/endpoint/validate_public_test.go 12
+message internal/controller/endpoint/validate_public_test.go 11
 message internal/controller/endpoints/admission/admission_public_test.go 1
 message internal/controller/endpoints/admission/methods_public_test.go 7
 message internal/controller/endpoints/agent/agent_public_test.go 1
