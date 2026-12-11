@@ -127,8 +127,9 @@ func natsJoin(
 		return nil, errNoNATSURL
 	}
 	q := url.Values{}
-	// The probe of the certificate dials the port of the URL, or the port
-	// of NATS when the URL has none, as nats.go does.
+	// The probe of the certificate and the agent dial the port of the URL,
+	// or the port of NATS when the URL has none, as nats.go does. The join
+	// string names it: the agent refuses a string with no port.
 	port := nats.DefaultPort
 	if p := u.Port(); p != "" {
 		// url.Parse refuses a port that is not digits.
@@ -171,7 +172,12 @@ func natsJoin(
 	return func(token string) string {
 		q.Set("token", token)
 
-		return fmt.Sprintf("%s://%s?%s", u.Scheme, u.Host, q.Encode())
+		return fmt.Sprintf(
+			"%s://%s?%s",
+			u.Scheme,
+			net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port)),
+			q.Encode(),
+		)
 	}, nil
 }
 
