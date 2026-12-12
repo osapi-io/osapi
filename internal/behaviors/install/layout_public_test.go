@@ -151,6 +151,13 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 			body: install.AgentConfigBody(
 				"tls://ops.example.com:4222?token=t",
 				map[string]string{"role": "web"},
+				"",
+			),
+		},
+		{
+			name: "the config of an agent, with a tracing endpoint",
+			body: install.AgentConfigBody(
+				"tls://ops.example.com:4222?token=t", nil, "collector.example.com:4317",
 			),
 		},
 	}

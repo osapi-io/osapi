@@ -281,6 +281,29 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when the file has a tracing endpoint and a host has privileged behaviors, its install gets them",
+			file: "url: https://ops.example.com\n" +
+				"ssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"tracing: hub.example.com:4317\n" +
+				"hosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: 192.0.2.11, roles: [agent], privileged: [sysctl, hostname]}\n",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.10"].got, "sudo -n /usr/local/bin/osapi install "+
+					"--url https://ops.example.com --tracing hub.example.com:4317")
+				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install "+
+					"--agent --join - --privileged sysctl,hostname --tracing hub.example.com:4317")
+			},
+		},
+		{
+			name: "when the tracing endpoint is not host:port, the file is not valid",
+			file: clusterFile + "tracing: hub.example.com\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
 			name: "when each host has the config of an agent, a second run installs nothing",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true, build: thisBuild},

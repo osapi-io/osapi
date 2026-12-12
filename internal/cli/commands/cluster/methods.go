@@ -237,6 +237,12 @@ func apply(
 	if len(h.Labels) > 0 {
 		args = append(args, "--labels", labels(h.Labels))
 	}
+	if len(h.Privileged) > 0 {
+		args = append(args, "--privileged", strings.Join(h.Privileged, ","))
+	}
+	if f.Tracing != "" {
+		args = append(args, "--tracing", f.Tracing)
+	}
 	if _, err := run(ctx, sh, h.Address, args, stdin); err != nil {
 		return "", err
 	}

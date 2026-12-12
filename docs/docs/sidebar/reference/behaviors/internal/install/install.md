@@ -42,11 +42,11 @@ examples make.
 
 ### Types (3)
 
-| NAME                     | INPUT                                                                                    | OUTPUT                                         |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [get](#method-get)       | GetInput &#123; components\*, binary\*, privileged, restart, url &#125;                  | Result &#123; changed, steps, restarted &#125; |
-| [update](#method-update) | UpdateInput &#123; components\*, binary\*, join, privileged, labels, restart, url &#125; | Result &#123; changed, steps, restarted &#125; |
-| [delete](#method-delete) | DeleteInput &#123; components\*, purge &#125;                                            | Result &#123; changed, steps, restarted &#125; |
+| NAME                     | INPUT                                                                                             | OUTPUT                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; components\*, binary\*, privileged, restart, url &#125;                           | Result &#123; changed, steps, restarted &#125; |
+| [update](#method-update) | UpdateInput &#123; components\*, binary\*, join, privileged, labels, tracing, restart, url &#125; | Result &#123; changed, steps, restarted &#125; |
+| [delete](#method-delete) | DeleteInput &#123; components\*, purge &#125;                                                     | Result &#123; changed, steps, restarted &#125; |
 
 ### Settings (0)
 
@@ -110,7 +110,7 @@ None. Declare them with behavior.Config.
 | Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-### Input (7)
+### Input (8)
 
 | FIELD      | TYPE    | REQUIRED | CONSTRAINTS                           | DESCRIPTION                                                                                                                                                                                                                                         |
 | ---------- | ------- | -------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,6 +119,7 @@ None. Declare them with behavior.Config.
 | join       | string  | no       | pattern ^\[^\r\n]\*$, format password | The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value. |
 | privileged | array   | no       |                                       | The behaviors of the enabled list of the root broker; the list stays as it is when empty                                                                                                                                                            |
 | labels     | object  | no       |                                       | The labels of the host, in the new config of the agent                                                                                                                                                                                              |
+| tracing    | string  | no       | pattern ^\[^\r\n]\*$, max length 255  | The OTLP endpoint, host:port, that the agent sends its traces to, in the new config of the agent                                                                                                                                                    |
 | restart    | boolean | no       |                                       | Restart each component, also when nothing of it changed                                                                                                                                                                                             |
 | url        | string  | no       | format uri                            | Where a person reaches the API and the UI of the controller, in the new config of the controller                                                                                                                                                    |
 

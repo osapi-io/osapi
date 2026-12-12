@@ -43,7 +43,9 @@ var Group = command.Register(command.Define(
 			"it runs osapi install\n"+
 			"--url, and makes an admin token. On each other host it runs osapi\n"+
 			"install --agent with a join token of one use, which goes on the\n"+
-			"standard input of the session, never in a file or an argument. A host\n"+
+			"standard input of the session, never in a file or an argument. Each\n"+
+			"install gets the labels and the privileged behaviors of its host, and\n"+
+			"the tracing endpoint of the file. A host\n"+
 			"that has the config of an agent is skipped, so a second run installs\n"+
 			"only a new host. It prints the URL and the admin token.").
 		Example("--file osapi-cluster.yaml").

@@ -309,17 +309,25 @@ func controllerConfig(
 }
 
 // agentConfig is the config of an agent that joins: the join string, the
-// key directory, and the labels of the host. The join string is used one
-// time: after the join, the agent reads its key directory.
+// key directory, the labels of the host, and the OTLP endpoint of its
+// traces, when tracing is not empty. The join string is used one time:
+// after the join, the agent reads its key directory.
 func agentConfig(
 	join string,
 	labels map[string]string,
+	tracing string,
 ) fileItem {
 	agent := map[string]any{"join": join, "pki": map[string]any{"key_dir": AgentKeyDir}}
 	if len(labels) > 0 {
 		agent["labels"] = labels
 	}
-	out, _ := yaml.Marshal(map[string]any{"agent": agent})
+	cfg := map[string]any{"agent": agent}
+	if tracing != "" {
+		cfg["telemetry"] = map[string]any{"tracing": map[string]any{
+			"enabled": true, "exporter": "otlp", "otlp_endpoint": tracing,
+		}}
+	}
+	out, _ := yaml.Marshal(cfg)
 
 	return fileItem{
 		path: AgentConfig, body: comment(out), mode: "0600",
