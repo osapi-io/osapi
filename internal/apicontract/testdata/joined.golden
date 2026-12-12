@@ -783,6 +783,7 @@ schema JobDetailResponse.updated_at = string
 schema JobStats.completed! = integer
 schema JobStats.dlq! = integer
 schema JobStats.failed! = integer
+schema JobStats.not_found! = integer
 schema JobStats.processing! = integer
 schema JobStats.submitted! = integer
 schema JobStats.total! = integer

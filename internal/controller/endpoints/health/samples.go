@@ -67,8 +67,9 @@ var (
 		},
 		Jobs: &JobStats{
 			Total:      128,
-			Completed:  121,
+			Completed:  120,
 			Failed:     3,
+			NotFound:   1,
 			Processing: 1,
 			Submitted:  3,
 		},

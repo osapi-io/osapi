@@ -43,8 +43,9 @@ $ osapi client health status
   [38;2;58;143;20mTotal:[0m       128
   [38;2;58;143;20mSubmitted:[0m   3
   [38;2;58;143;20mProcessing:[0m  1
-  [38;2;58;143;20mCompleted:[0m   121
+  [38;2;58;143;20mCompleted:[0m   120
   [38;2;58;143;20mFailed:[0m      3
+  [38;2;58;143;20mNot found:[0m   1
   [38;2;58;143;20mDLQ:[0m         0
 
 [1;38;2;107;92;255mStreams (1):[0m
@@ -115,8 +116,9 @@ With `--json`, the API's response:
     "total": 128,
     "submitted": 3,
     "processing": 1,
-    "completed": 121,
+    "completed": 120,
     "failed": 3,
+    "not_found": 1,
     "dlq": 0
   },
   "streams": [

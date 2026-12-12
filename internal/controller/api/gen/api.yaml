@@ -12188,6 +12188,10 @@ components:
           description: Number of failed jobs.
           example: 3
           type: integer
+        not_found:
+          description: 'Number of reads that found no item: an answer, not a failure.'
+          example: 1
+          type: integer
         processing:
           description: Number of jobs currently processing.
           example: 2
@@ -12206,6 +12210,7 @@ components:
         - processing
         - completed
         - failed
+        - not_found
         - dlq
       type: object
     KVBucketInfo:
