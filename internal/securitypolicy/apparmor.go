@@ -34,6 +34,14 @@ const Profile = "osapi-agent"
 // can be, as an AppArmor alternation.
 const binDirs = "/{,usr/,usr/local/}{,s}bin/"
 
+// apparmorLinks are the files that a program is a link to on the Debian
+// family. AppArmor checks the run of a program at the path of the file that
+// the link names, not at the path of the link.
+var apparmorLinks = map[string][]string{
+	"netplan": {"/usr/share/netplan/netplan.script"},
+	"sh":      {binDirs + "dash"},
+}
+
 // apparmorNetwork are the network rules of each family of Network and of
 // Listen. An ICMP socket that pings with no root is a datagram socket.
 var apparmorNetwork = map[string][]string{
@@ -122,6 +130,9 @@ func apparmorAgent(
 			add = []string{tree(r.Target) + " rwk,"}
 		case Run:
 			add = []string{binDirs + r.Target + " ix,"}
+			for _, l := range apparmorLinks[r.Target] {
+				add = append(add, l+" ix,")
+			}
 		case Connect:
 			add = []string{tree(r.Target) + " rw,"}
 		case Network, Listen:
