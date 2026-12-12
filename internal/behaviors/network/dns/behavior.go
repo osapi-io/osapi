@@ -175,7 +175,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}),
 		).
 		Fails("No servers and no search domains", UpdateInput{InterfaceName: "osapi0"},
-			"give servers or search domains").
+			"(rule required_without)").
+		Fails("An empty list of servers and an empty list of search domains",
+			UpdateInput{InterfaceName: "osapi0", Servers: []string{}, SearchDomains: []string{}},
+			"servers").
 		Fails("An interface the host does not have, to keep the servers of",
 			UpdateInput{
 				InterfaceName: "eth9",
@@ -221,7 +224,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"rescue_after").
 		Fails("A rescue delay under 15s",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
-			"from 15s to 10m"),
+			"(rule rescue_after)"),
 	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
 		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
@@ -248,5 +251,5 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay that is not a duration",
 			DeleteInput{InterfaceName: "osapi0", RescueAfter: "soon"}, "rescue_after").
 		Fails("A rescue delay under 15s",
-			DeleteInput{InterfaceName: "osapi0", RescueAfter: "5s"}, "from 15s to 10m"),
+			DeleteInput{InterfaceName: "osapi0", RescueAfter: "5s"}, "(rule rescue_after)"),
 ))

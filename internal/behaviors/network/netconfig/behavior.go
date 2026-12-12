@@ -27,8 +27,12 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
+
+// durationPattern is a Go duration, such as 90s or 2m.
+const durationPattern = `^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$`
 
 // Limited is the reason that the network writes run on the Debian family
 // only, for .Limited on each of them.
@@ -129,6 +133,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "netplan"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(NetplanDir+"/"+rescue.NetplanFiles),
+	// rescue_after is the delay that the writes of dns, interface and route
+	// take, which each requires netconfig: the API refuses a delay out of
+	// range, and makes no job.
+	behavior.Validator("rescue_after", rescue.ValidDelay,
+		func(t rule.Target) { t.Pattern(durationPattern) },
+		"is not a duration from 15s to 10m"),
 	// Root writes the netplan files, through these steps, for netconfig and
 	// for each behavior that uses it.
 	behavior.Options(managedfile.Steps(false, NetplanDir+"/"+rescue.NetplanFiles)...),

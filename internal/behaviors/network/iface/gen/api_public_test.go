@@ -828,6 +828,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   `{"name":"osapi0","dhcp4":true,"rescue_after":"5s"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an address without a prefix, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1228,6 +1238,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/osapi0",
 				Body:   `{"type":[]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay over 10m, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   `{"name":"osapi0","dhcp4":true,"rescue_after":"11m"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1657,6 +1677,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/interface/osapi0",
 				Body:   `{"name":"osapi0","rescue_after":"soon"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   `{"name":"osapi0","rescue_after":"5s"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

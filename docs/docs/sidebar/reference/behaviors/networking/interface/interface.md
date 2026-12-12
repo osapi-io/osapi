@@ -178,7 +178,7 @@ None. The method takes no input; its command needs only --target.
 | mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |
 | mac_address  | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                                                |
 | wakeonlan    | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                                                   |
-| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string  | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -225,7 +225,7 @@ None. The method takes no input; its command needs only --target.
 | mtu          | integer | no       | min 68, max 9000                                                             | The MTU, from 68 to 9000                                                                                                              |
 | mac_address  | string  | no       | pattern ^(\[0-9A-Fa-f]&#123;2&#125;:)&#123;5&#125;\[0-9A-Fa-f]&#123;2&#125;$ | The MAC address to set                                                                                                                |
 | wakeonlan    | boolean | no       |                                                                              | Turn on wake-on-LAN                                                                                                                   |
-| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string  | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -260,7 +260,7 @@ None. The method takes no input; its command needs only --target.
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| rescue_after | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

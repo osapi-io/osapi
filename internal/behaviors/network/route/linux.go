@@ -189,6 +189,21 @@ func canon(
 	return n.String()
 }
 
+// notDefault reports whether destination is not a default route: a network
+// with a prefix. A destination that does not parse is not one, for the cidr
+// rule to refuse.
+func notDefault(
+	destination string,
+) bool {
+	_, dest, err := net.ParseCIDR(destination)
+	if err != nil {
+		return true
+	}
+	ones, _ := dest.Mask.Size()
+
+	return ones > 0
+}
+
 // check refuses a default route, which osapi does not write: a wrong one cuts
 // the host off, and the interface behavior sets the gateway. It refuses a
 // gateway of the other family, which the validate tags of the two fields
@@ -201,7 +216,7 @@ func check(
 	if err != nil {
 		return fmt.Errorf("%s is not a network in CIDR notation: %w", r.Destination, err)
 	}
-	if ones, _ := dest.Mask.Size(); ones == 0 {
+	if !notDefault(r.Destination) {
 		return fmt.Errorf("%s is a default route, which osapi does not write: "+
 			"give the interface a gateway with osapi client node interface", r.Destination)
 	}

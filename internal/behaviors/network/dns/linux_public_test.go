@@ -115,6 +115,21 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			provider:  s.unwritten,
 			wantErrIs: behavior.ErrUnsupported,
 		},
+		{
+			// The API refuses an input with neither list; empty lists get past
+			// its rule.
+			name: "when the servers and the search domains are empty, nothing is set",
+			provider: func() dns.Provider {
+				return s.build(
+					host.Host{},
+					netconfigmocks.NewMockProvider(gomock.NewController(s.T())),
+				)
+			},
+			in: dns.UpdateInput{
+				InterfaceName: "eth0", Servers: []string{}, SearchDomains: []string{},
+			},
+			wantErr: "give servers or search domains: nothing to set",
+		},
 	}
 
 	for _, tc := range tests {

@@ -1,0 +1,70 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package dns_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
+	"github.com/osapi-io/osapi/internal/behaviors/network/dns/mocks"
+)
+
+// MethodsPublicTestSuite covers what no example can: a rescue delay out of
+// range in a call that skipped the rule of the API.
+type MethodsPublicTestSuite struct {
+	suite.Suite
+
+	mock *mocks.MockProvider
+}
+
+func (s *MethodsPublicTestSuite) SetupSubTest() {
+	s.mock = mocks.NewMockProvider(gomock.NewController(s.T()))
+}
+
+func (s *MethodsPublicTestSuite) TestUpdate() {
+	s.Run("when the rescue delay is out of range, it is invalid", func() {
+		_, err := dns.Update(
+			context.Background(),
+			s.mock,
+			dns.UpdateInput{
+				InterfaceName: "eth0",
+				Servers:       []string{"192.0.2.53"},
+				RescueAfter:   "5s",
+			},
+		)
+		s.ErrorIs(err, behavior.ErrInvalid)
+	})
+}
+
+func (s *MethodsPublicTestSuite) TestDelete() {
+	s.Run("when the rescue delay is out of range, it is invalid", func() {
+		_, err := dns.Delete(context.Background(), s.mock,
+			dns.DeleteInput{InterfaceName: "eth0", RescueAfter: "11m"})
+		s.ErrorIs(err, behavior.ErrInvalid)
+	})
+}
+
+func TestMethodsPublicTestSuite(t *testing.T) { suite.Run(t, new(MethodsPublicTestSuite)) }

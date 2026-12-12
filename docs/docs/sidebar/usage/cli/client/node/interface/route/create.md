@@ -168,13 +168,13 @@ The command fails in these cases:
 
 | Call                                                 | Flags                                                                               | Fails with                     |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------ |
-| A default route                                      | `--name osapi0 --destination 0.0.0.0/0 --via 198.51.100.1`                          | default route                  |
+| A default route                                      | `--name osapi0 --destination 0.0.0.0/0 --via 198.51.100.1`                          | (rule not_default_route)       |
 | A gateway of the other family                        | `--name osapi0 --destination 203.0.113.0/24 --via 2001:db8::1`                      | not an address of the family   |
 | Another route to a destination osapi has             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2`                     | update changes it              |
 | An interface in a match that takes other interfaces  | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | also takes enp0s2              |
 | An interface in a match that takes it alone, for now | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | any interface it matches later |
 | An interface the host does not have                  | `--name eth9 --destination 203.0.113.0/24 --via 198.51.100.1`                       | not found                      |
-| A rescue delay under 15s                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after 5s`   | from 15s to 10m                |
+| A rescue delay under 15s                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after 5s`   | (rule rescue_after)            |
 | A destination that is not CIDR                       | `--name osapi0 --destination 192.0.2.0 --via 198.51.100.1`                          | destination                    |
 | A gateway that is not an address                     | `--name osapi0 --destination 203.0.113.0/24 --via gateway`                          | via                            |
 | A metric below 0                                     | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric -1`         | metric                         |
