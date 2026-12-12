@@ -92,3 +92,17 @@ type input struct {
 	query  []string
 	body   bool
 }
+
+// resource is one resource of the server: the list or one item of the
+// agents, the jobs or the audit log. Its URI is the path of its GET route
+// under /api, and the query of the route.
+type resource struct {
+	// uri is the URI, or the URI template, such as osapi://job/{id}.
+	uri string
+	// template is true for a URI template.
+	template bool
+	// name and title name the resource in the lists.
+	name, title string
+	// permission is the permission of the GET route.
+	permission authtoken.Permission
+}

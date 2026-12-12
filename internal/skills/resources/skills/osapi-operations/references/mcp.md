@@ -45,6 +45,15 @@ osapi controller token generate --roles read --subject agent@example.com \
   refuses arguments that are not an object, and a value in a secret field. A
   secret field takes only a reference, `secret://<vault>/<key>`. A refused call
   writes no audit entry. The controller logs it with the tool and the subject.
+- The agents, the jobs and the audit log are resources: `osapi://agent`,
+  `osapi://agent/{hostname}`, `osapi://job{?status,limit,offset}`,
+  `osapi://job/{id}`,
+  `osapi://audit{?limit,offset,writes,user,operation,status}` and
+  `osapi://audit/{id}`. A read is the `GET` of the route under `/api`, with its
+  permission: `agent:read`, `job:read` or `audit:read`, which only `admin` and
+  `auditor` have. The lists give only the resources of the permissions of the
+  token. A read of an item that the route does not find is "Resource not found".
+  The span of a read is `resources/read`, with `mcp.resource.uri`.
 - Each call has one audit entry, from its API request. `osapi client audit list`
   shows it as the same request from the CLI. The span of a call,
   `tools/call <tool>`, is the parent of the span of its API request.

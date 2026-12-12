@@ -113,22 +113,13 @@ func (s *Server) request(
 		body = bytes.NewReader(data)
 	}
 
-	u := &url.URL{Path: path, RawPath: raw, RawQuery: query.Encode()}
-	req := httptest.NewRequestWithContext(ctx, t.Method, u.RequestURI(), body)
-	req.Host = c.req.Host
-	req.RemoteAddr = c.req.RemoteAddr
-	req.Header.Set("Authorization", c.req.Header.Get("Authorization"))
-	if t.body {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for _, h := range forwarded {
-		for _, v := range c.req.Header.Values(h) {
-			req.Header.Add(h, v)
-		}
-	}
-	rec := httptest.NewRecorder()
-	s.e.ServeHTTP(rec, req)
-
+	rec := s.send(
+		ctx,
+		c,
+		t.Method,
+		&url.URL{Path: path, RawPath: raw, RawQuery: query.Encode()},
+		body,
+	)
 	res := &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: rec.Body.String()}},
 		IsError: rec.Code >= http.StatusBadRequest,
@@ -145,6 +136,35 @@ func (s *Server) request(
 	}
 
 	return res
+}
+
+// send serves one API request of c, the request to /mcp, on the echo
+// instance of the controller, in the process: with the Authorization
+// header, the host and the address of c, and body as JSON when it is not
+// nil. Thus it goes through each middleware of the API.
+func (s *Server) send(
+	ctx context.Context,
+	c caller,
+	method string,
+	u *url.URL,
+	body io.Reader,
+) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(ctx, method, u.RequestURI(), body)
+	req.Host = c.req.Host
+	req.RemoteAddr = c.req.RemoteAddr
+	req.Header.Set("Authorization", c.req.Header.Get("Authorization"))
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, h := range forwarded {
+		for _, v := range c.req.Header.Values(h) {
+			req.Header.Add(h, v)
+		}
+	}
+	rec := httptest.NewRecorder()
+	s.e.ServeHTTP(rec, req)
+
+	return rec
 }
 
 // arguments are the arguments of a call, an object. No arguments are an
