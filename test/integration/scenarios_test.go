@@ -344,6 +344,27 @@ func revocationScenarios() []scenario {
 					},
 					wait: 30 * time.Second,
 				},
+				{
+					// The conditions reconciler runs in the leader, and sees the
+					// registration of each component. The fixture has no
+					// notifications, so it sends none.
+					name: "the conditions reconciler saw the agent",
+					on:   onFixture,
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"conditions",
+						"--json",
+					},
+					checks: []check{
+						{path: "kind", op: "==", want: "ComponentConditions"},
+						{path: "mode", op: "==", want: "leader"},
+						{path: "results[key=agents.{mid}].outcome", op: "==", want: "done"},
+					},
+					wait: 30 * time.Second,
+				},
 				joinToken("again", "--uses", "1", "--expires", "10m"),
 				{
 					name:   "join again with a new token",

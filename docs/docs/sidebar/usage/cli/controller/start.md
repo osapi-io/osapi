@@ -25,7 +25,7 @@ $ osapi controller start
 [2m10:00AM[0m [92mINF[0m CORS not configured, cross-origin browser requests will be refused [2mcomponent=[0mcontroller [2msubsystem=[0mcontroller.api [2mconfigure=[0mcontroller.api.security.cors.allow_origins
 [2m10:00AM[0m [92mINF[0m metrics cache refresh started [2mcomponent=[0mcontroller [2msubsystem=[0mcontroller.health [2minterval=[0m15s
 [2m10:00AM[0m [92mINF[0m embedded UI enabled [2mcomponent=[0mcontroller [2mpath=[0m/
-[2m10:00AM[0m [92mINF[0m condition watcher started [2mcomponent=[0mcontroller [2msubsystem=[0mcontroller.notify
+[2m10:00AM[0m [92mINF[0m took the lease of a reconciler [2mcomponent=[0mcontroller [2msubsystem=[0mcontroller.reconciler [2mname=[0mconditions
 [2m10:00AM[0m [92mINF[0m metrics server started [2mcomponent=[0mcontroller [2msubsystem=[0mmetrics [2maddr=[0m0.0.0.0:9090
 [2m10:00AM[0m [92mINF[0m http(s) server started [2mcomponent=[0mcontroller [2msubsystem=[0mmetrics [2maddress=[0m[::]:9090
 [2m10:00AM[0m [92mINF[0m starting server [2mcomponent=[0mcontroller [2msubsystem=[0mcontroller.api
@@ -40,7 +40,7 @@ With `--json`, the command prints:
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"CORS not configured, cross-origin browser requests will be refused","component":"controller","subsystem":"controller.api","configure":"controller.api.security.cors.allow_origins"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"metrics cache refresh started","component":"controller","subsystem":"controller.health","interval":"15s"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"embedded UI enabled","component":"controller","path":"/"}
-{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"condition watcher started","component":"controller","subsystem":"controller.notify"}
+{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"took the lease of a reconciler","component":"controller","subsystem":"controller.reconciler","name":"conditions"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"metrics server started","component":"controller","subsystem":"metrics","addr":"0.0.0.0:9090"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"http(s) server started","component":"controller","subsystem":"metrics","address":"[::]:9090"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"starting server","component":"controller","subsystem":"controller.api"}

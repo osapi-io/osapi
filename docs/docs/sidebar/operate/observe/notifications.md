@@ -7,8 +7,8 @@ condition transitions and dispatches events through a pluggable backend.
 ## How it works
 
 Every component (agent, controller, NATS server) evaluates conditions on each
-heartbeat and writes them to the registry KV bucket. A watcher on the controller
-detects transitions:
+heartbeat and writes them to the registry KV bucket. The `conditions` reconciler
+of the controller finds each change:
 
 - **Fired**: a condition becomes active, for example when `DiskPressure` goes
   over the limit
@@ -31,9 +31,9 @@ in logs and alerts.
 | `ComponentUnreachable`  | agent, api, nats | Heartbeat expired (TTL timeout)                           |
 
 Only agents calculate the host conditions. All components calculate the process
-conditions. The watcher sends `ComponentUnreachable` when the TTL of a heartbeat
-expires. It is not in the registration of the component, because the component
-is already gone.
+conditions. The reconciler sends `ComponentUnreachable` when the TTL of a
+heartbeat expires. It is not in the registration of the component, because the
+component is already gone.
 
 ## Notifier backends
 
@@ -77,20 +77,28 @@ to `'0'` to disable re-notification.
 
 ## Configuration
 
-| Key                 | Env Variable                                       | Description                           |
-| ------------------- | -------------------------------------------------- | ------------------------------------- |
-| `enabled`           | `OSAPI_CONTROLLER_NOTIFICATIONS_ENABLED`           | Enable the watcher (default: `false`) |
-| `notifier`          | `OSAPI_CONTROLLER_NOTIFICATIONS_NOTIFIER`          | Backend: `"log"` (default)            |
-| `renotify_interval` | `OSAPI_CONTROLLER_NOTIFICATIONS_RENOTIFY_INTERVAL` | Re-fire interval (default: `"0"`)     |
+| Key                 | Env Variable                                       | Description                               |
+| ------------------- | -------------------------------------------------- | ----------------------------------------- |
+| `enabled`           | `OSAPI_CONTROLLER_NOTIFICATIONS_ENABLED`           | Send the notifications (default: `false`) |
+| `notifier`          | `OSAPI_CONTROLLER_NOTIFICATIONS_NOTIFIER`          | Backend: `"log"` (default)                |
+| `renotify_interval` | `OSAPI_CONTROLLER_NOTIFICATIONS_RENOTIFY_INTERVAL` | Re-fire interval (default: `"0"`)         |
 
 Refer to [Configuration](../plan.md#the-config-file) for the full reference.
 
 ## Architecture
 
-The watcher is a background goroutine in the controller. It watches the registry
-KV bucket with NATS KV Watch. At each update, it compares the previous
-conditions with the current conditions, and sends a `ConditionEvent` for each
-change.
+The `conditions` [reconciler](../../development/reconcilers.md) sends the
+notifications. It runs only in the controller that holds its lease. It watches
+the registry KV bucket. For each key that changes, it reads the registration and
+the record of what it sent, and sends a `ConditionEvent` for each difference.
 
-The watcher can move to a separate process. It needs only access to NATS KV and
-a `Notifier` implementation.
+A key whose TTL ended leaves no key and no delete marker, so the watch does not
+show it. Thus when the reconciler starts in a leader, and each 10 minutes after
+that, it also reads the registry key of each record. It finds a heartbeat that
+expired while no controller ran, or with no change of the key.
+
+The record is in the `reconcile` bucket, at `conditions.<registry key>`. Thus a
+new leader does not send a notification again. A notification that the notifier
+does not send is not in the record, and the next reconcile sends it again. The
+reconciler removes the record of a component 24 hours after its heartbeat
+expired.

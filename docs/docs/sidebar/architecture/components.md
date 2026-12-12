@@ -59,8 +59,10 @@ needs no privileges on a host. It runs these parts:
   [Security](security.md#which-agent-can-answer).
 - **A heartbeat** in the registry. With it, `osapi client health status` shows
   the controller and each of its parts.
-- **A condition watcher.** It sends a notification when the conditions of a
-  component change. Refer to [Observability](observability.md).
+- **The reconcilers.** The `conditions` reconciler sends a notification when the
+  conditions of a component change. Refer to
+  [Reconcilers](../development/reconcilers.md) and
+  [Observability](observability.md).
 - **A metrics server** on its own port, 9090 by default
   (`controller.metrics.port`), with `/metrics`, `/health` and `/health/ready`.
 
