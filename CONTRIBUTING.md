@@ -24,13 +24,11 @@ Thank you for your contribution to osapi.
 
 Read these pages in this order:
 
-1. [Guiding Principles][principles]. The design philosophy and the values of the
-   project.
-2. [Architecture][system-architecture]. The processes, where the state is, and
+1. [Architecture][system-architecture]. The processes, where the state is, and
    the behaviors.
-3. [API Design Guidelines][api-guidelines]. The REST conventions and the
-   structure of an endpoint.
-4. [How a request runs][job-architecture]. Targets, the KV-first job, the
+2. [Building an endpoint][building-an-endpoint]. The structure of an endpoint
+   group, and what osapi makes from its definition.
+3. [How a request runs][job-architecture]. Targets, the KV-first job, the
    dispatch in the agent, the statuses and broadcast.
 
 In the same work, change the design page of each part that you change:
@@ -1199,11 +1197,10 @@ vote or comment on issues, or help answer questions.
 
 Open a [Discussion] on GitHub.
 
-[api-guidelines]: docs/docs/sidebar/architecture/api-guidelines.md
 [avfs]: https://github.com/avfs/avfs
 [building-a-behavior]: docs/docs/sidebar/development/behaviors.md
+[building-an-endpoint]: docs/docs/sidebar/development/endpoints.md
 [bun]: https://bun.sh
-[configuration]: docs/docs/sidebar/usage/configuration.md
 [constitution]: https://github.com/osapi-io/specs/blob/main/CONSTITUTION.md#audit-and-telemetry-are-part-of-the-design
 [conventional commits]: https://www.conventionalcommits.org
 [developing-a-skill]: docs/docs/sidebar/development/skills.md
@@ -1220,7 +1217,6 @@ Open a [Discussion] on GitHub.
 [nats cli]: https://github.com/nats-io/natscli
 [node.js]: https://nodejs.org
 [prettier]: https://prettier.io
-[principles]: docs/docs/sidebar/architecture/principles.md
 [system-architecture]: docs/docs/sidebar/architecture/architecture.md
 [ui-architecture]: docs/docs/sidebar/architecture/ui.md
 [ui-development]: docs/docs/sidebar/development/ui-development.md

@@ -37,3 +37,5 @@ jobs:
       # check here.
       - name: Fail on an address that is not an example
         run: just example-address-check
+      - name: Fail on a dead link of a Markdown file at the root
+        run: just md-link-check

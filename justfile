@@ -84,7 +84,7 @@ test: linux-tune
 # both, so a check that the go module adds later runs here too. In CI the
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
-go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check"
+go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check md-link-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
@@ -247,6 +247,25 @@ example-address-check:
         1) ;;
         *) exit "$rc" ;;
     esac
+
+# Fail on a link of a Markdown file at the root to a file that does not exist
+#
+# Docusaurus fails a dead link of a page, but it does not read the files at the
+# root. CONTRIBUTING.md linked three deleted pages (osapi-io/osapi#2212). The
+# Docusaurus Lint workflow runs this check too.
+md-link-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rc=0
+    links=$(git grep -hoE '(\]\(|\]: )[^ )#<>]+' -- ':(glob)*.md') || rc=$?
+    case "$rc" in
+        0 | 1) rc=0 ;;
+        *) exit "$rc" ;;
+    esac
+    for f in $(echo "$links" | sed -E 's/^\](\(|: )//' | grep -v ':' | sort -u); do
+        [ -e "$f" ] || { echo "missing $f" >&2; rc=1; }
+    done
+    exit "$rc"
 
 # Fail when anything under pkg/ reaches internal/
 #
