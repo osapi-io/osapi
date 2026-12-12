@@ -27,7 +27,6 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -178,7 +178,7 @@ func closed() chan struct{} {
 }
 
 // invalidKeyChars are the characters that a key of a bucket cannot hold.
-var invalidKeyChars = regexp.MustCompile(`[^-/_=.a-zA-Z0-9]`)
+var invalidKeyChars = pattern.New(`[^-/_=.a-zA-Z0-9]`)
 
 // token is key as a part of a key of the reconcile bucket: each character
 // that a key cannot hold is _, and each empty token is _.

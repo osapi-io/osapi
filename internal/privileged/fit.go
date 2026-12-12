@@ -22,9 +22,10 @@ package privileged
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // maxResult is the most bytes of the JSON of the two streams of the result
@@ -38,7 +39,7 @@ const maxResult = MaxOutput - 4<<10
 
 // notKept is the last line of a stream that internal/exec cut, with the
 // bytes that it did not keep.
-var notKept = regexp.MustCompile(`\n\[(\d+) more bytes of output not kept\]\n$`)
+var notKept = pattern.New(`\n\[(\d+) more bytes of output not kept\]\n$`)
 
 // Fit keeps the standard output and the standard error of a command short
 // enough that their JSON is at most maxResult bytes, so that the result of

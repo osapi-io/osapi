@@ -24,14 +24,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // namePattern is the name of a vault, as the rule of Spec.Name has it.
-var namePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+var namePattern = pattern.New(`^[A-Za-z0-9_-]{1,64}$`)
 
 // Reference names a key in a vault: secret://<vault>/<key>.
 type Reference struct {

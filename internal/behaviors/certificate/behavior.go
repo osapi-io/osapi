@@ -28,13 +28,13 @@
 package certificate
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -74,7 +74,7 @@ const (
 // is refused too.
 const caNamePattern = `^[^/%\x00-\x1f\x7f]+$`
 
-var caNameRE = regexp.MustCompile(caNamePattern)
+var caNameRE = pattern.New(caNamePattern)
 
 // withWarnings is e with the warnings of a read in part.
 func withWarnings(

@@ -403,13 +403,13 @@ func (s *PreflightPublicTestSuite) TestDefaultProcessGroups() {
 	tests := []struct {
 		name      string
 		getgroups func() ([]int, error)
-		wantGid   bool
+		wantGID   bool
 		wantErr   string
 	}{
 		{
 			name:      "when read from the process it has the agent's group",
 			getgroups: os.Getgroups,
-			wantGid:   true,
+			wantGID:   true,
 		},
 		{
 			name:      "when the groups cannot be read it returns the error",
@@ -430,7 +430,7 @@ func (s *PreflightPublicTestSuite) TestDefaultProcessGroups() {
 				return
 			}
 			s.Require().NoError(err)
-			s.Equal(tc.wantGid, slices.Contains(groups, os.Getgid()))
+			s.Equal(tc.wantGID, slices.Contains(groups, os.Getgid()))
 		})
 	}
 }

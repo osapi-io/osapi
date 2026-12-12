@@ -35,7 +35,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -56,6 +55,7 @@ import (
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/exec"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -330,7 +330,7 @@ func (h *fakeHost) report(
 
 // tempSuffix is the suffix atomicfile.Write gives the temporary file beside
 // its target, which is a write of the target.
-var tempSuffix = regexp.MustCompile(`\.osapi-\d+-\d+-[0-9a-f]{16}$`)
+var tempSuffix = pattern.New(`\.osapi-\d+-\d+-[0-9a-f]{16}$`)
 
 // checkWrite records a change to p, a write, a removal or a mode change,
 // that is not under a path the behavior declares with behavior.Writes.

@@ -23,7 +23,6 @@ package behavior
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -31,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -208,7 +208,7 @@ var readVerbs = map[string]bool{"list": true, "get": true, "status": true}
 // one of the CLI's actions.
 var writeVerbs = map[string]bool{"create": true, "update": true, "delete": true}
 
-var namePattern = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+var namePattern = pattern.New(`^[a-z][a-z0-9]*$`)
 
 // reservedFields are what the platform puts in every per-host result, so an
 // output type that declares one would collide with it.

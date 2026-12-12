@@ -30,7 +30,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"regexp"
 	"sync"
 	"time"
 
@@ -38,6 +37,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/provider"
 )
 
@@ -53,7 +53,7 @@ const (
 // name is a bucket or a key that a record may have: a letter, a digit, a
 // dot, an underscore or a hyphen. path also refuses "." and "..". Thus a
 // name cannot make a path outside its bucket.
-var name = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+var name = pattern.New(`^[A-Za-z0-9._-]+$`)
 
 // ErrName is a bucket or a key that name refuses.
 var ErrName = errors.New("a bucket or a key has only letters, digits, '.', '_' and '-'")

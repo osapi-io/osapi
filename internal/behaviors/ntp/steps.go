@@ -26,7 +26,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -34,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // chronyConf is the config of chrony that osapi adds the confdir line to.
@@ -126,7 +126,7 @@ func readsConfDir(
 }
 
 // sourceLine is a line of the file of the servers, as content writes it.
-var sourceLine = regexp.MustCompile(`\Aserver ` + serverName + ` iburst\n\z`)
+var sourceLine = pattern.New(`\Aserver ` + serverName + ` iburst\n\z`)
 
 // ErrNotSources is the error of a file of the servers with a line that is
 // not a server line.

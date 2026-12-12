@@ -27,7 +27,6 @@ import (
 	"fmt"
 	gofmt "go/format"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/avfs/avfs"
@@ -35,6 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // hostFS is the filesystem that the generator reads and writes, which a
@@ -43,6 +43,10 @@ var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // allFile registers every endpoint group, one blank import each.
 const allFile = "internal/controller/endpoints/all/all.go"
+
+// scaffoldName is the name of a new scaffold: a lowercase letter, then
+// lowercase letters and digits.
+var scaffoldName = pattern.New(`^[a-z][a-z0-9]*$`)
 
 // Scaffold writes a new group's layout under
 // internal/controller/endpoints/<name>/ in the osapi checkout at root, and
@@ -55,7 +59,7 @@ func Scaffold(
 	name string,
 	doc string,
 ) ([]string, error) {
-	if !regexp.MustCompile(`^[a-z][a-z0-9]*$`).MatchString(name) {
+	if !scaffoldName.MatchString(name) {
 		return nil, fmt.Errorf(
 			"name %q must be lowercase letters and digits, starting with a letter", name)
 	}

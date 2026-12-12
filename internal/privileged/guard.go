@@ -27,13 +27,14 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"golang.org/x/sys/unix"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // ErrNotDeclared is the error of a write that a step does not declare.
@@ -88,7 +89,7 @@ func Guard(
 
 // tempFile is the suffix that atomicfile gives the temporary file beside
 // the path that it writes.
-var tempFile = regexp.MustCompile(`\.osapi-\d+-\d+-[0-9a-f]{16}$`)
+var tempFile = pattern.New(`\.osapi-\d+-\d+-[0-9a-f]{16}$`)
 
 // declared reports whether a pattern of writes matches p, without the
 // suffix of a temporary file of atomicfile.
