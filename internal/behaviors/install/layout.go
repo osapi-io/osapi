@@ -225,13 +225,17 @@ func agentDirs() []dir {
 }
 
 // natsConfig is the config of NATS: the directories of its store and of
-// its keys. Each other key has its default.
+// its keys, and with url, the URL that an agent reaches it at and a listener
+// on each interface, so that an agent of another host joins it. With no
+// url, it listens on loopback only, the default. Each other key has its
+// default.
 func natsConfig(
 	url string,
 ) fileItem {
 	server := map[string]any{"store_dir": NATSStoreDir, "key_dir": NATSKeyDir}
 	if u := natsURL(url); u != "" {
 		server["url"] = u
+		server["host"] = "0.0.0.0"
 	}
 	// Maps of strings marshal with no error.
 	out, _ := yaml.Marshal(map[string]any{"nats": map[string]any{"server": server}})
