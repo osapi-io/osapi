@@ -24,8 +24,24 @@ var clusterApplyCmd = &cobra.Command{
 	Use:   "apply",
 }
 
+var clusterResetCmd = &cobra.Command{
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi cluster reset --file osapi-cluster.yaml\n\x1b[1;38;2;0;213;255mCluster (2):\x1b[0m\n  \x1b[38;2;10;143;176mADDRESS     \x1b[0m\x1b[38;2;10;143;176mROLES                    \x1b[0m\x1b[38;2;10;143;176mSTATE\x1b[0m\n  192.0.2.11  agent                    removed\n  192.0.2.10  nats, controller, agent  removed\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.11\",\n      \"roles\": [\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    },\n    {\n      \"address\": \"192.0.2.10\",\n      \"roles\": [\n        \"nats\",\n        \"controller\",\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    }\n  ]\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi cluster reset --file osapi-cluster.yaml",
+	Long:        "Run this on your computer, with the cluster file of osapi cluster\napply. It connects to each host over SSH, as apply does, and runs\nosapi uninstall --purge: the agents first, and the host of the\ncontroller last. Each host is then new to osapi: its units, its\nconfigs and /var/lib/osapi are gone, but not its users and its groups.\nIt needs no controller. A host with no osapi is skipped. To join an\nagent of the host to a different controller again, delete its\nadmission there.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		file, _ := cmd.Flags().GetString("file")
+
+		return clicommand.Run(cmd, cluster.Group, "reset", cluster.ResetInput{File: file})
+	},
+	Short: "Remove osapi from each host of a cluster file",
+	Use:   "reset",
+}
+
 func init() {
 	clusterApplyCmd.Flags().String("file", "", "The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; and hosts, each with its address, its roles and its labels")
 	_ = clusterApplyCmd.MarkFlagRequired("file")
-	clicommand.AddCommands(cluster.Group, clusterApplyCmd)
+	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
+	_ = clusterResetCmd.MarkFlagRequired("file")
+	clicommand.AddCommands(cluster.Group, clusterApplyCmd, clusterResetCmd)
 }

@@ -43,7 +43,12 @@ hosts:
 
 ```sh
 osapi cluster apply --file osapi-cluster.yaml --json
+osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge on each host
 ```
+
+`osapi cluster reset` removes osapi from each host of the file, the agents first
+and the host of the controller last. It needs no controller, and skips a host
+with no osapi.
 
 The host of the controller also has NATS: the install of the controller reads
 the files that NATS makes on its host. The command copies this binary to a host

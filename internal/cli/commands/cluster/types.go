@@ -36,7 +36,19 @@ type ApplyOutput struct {
 	Hosts []HostResult `                json:"hosts"`
 }
 
-// HostResult is what osapi cluster apply did on one host of the file.
+// ResetInput is the cluster file of osapi cluster reset.
+type ResetInput struct {
+	File string `json:"file" validate:"required" doc:"The cluster file of osapi cluster apply."`
+}
+
+// ResetOutput is what osapi cluster reset did on each host.
+type ResetOutput struct {
+	_     struct{}     `title:"Cluster"`
+	Hosts []HostResult `                json:"hosts"`
+}
+
+// HostResult is what a command of the cluster group did on one host of the
+// file.
 type HostResult struct {
 	Address string    `json:"address"`
 	Roles   []Role    `json:"roles"`
@@ -50,10 +62,12 @@ type HostState string
 const (
 	// HostInstalled is a host that got osapi from this run.
 	HostInstalled HostState = "installed"
-	// HostSkipped is a host that has the config of an agent: a second run
-	// does not install it again. Its agent joined, or waits for its
-	// admission.
+	// HostSkipped is a host that has the config of an agent, which a
+	// second run of apply does not install again, or a host with no osapi,
+	// which reset has nothing to remove from.
 	HostSkipped HostState = "skipped"
+	// HostRemoved is a host whose osapi reset removed.
+	HostRemoved HostState = "removed"
 )
 
 // File is a cluster file: the hosts of osapi, and how to reach them.
