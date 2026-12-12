@@ -49,10 +49,28 @@ func (s *MethodsPublicTestSuite) deps() endpointdsl.Deps {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	got, err := endpointdsl.List(context.Background(), s.deps(), endpointdsl.ListInput{})
-	s.Require().NoError(err)
-	s.Len(got.Items, len(endpoint.All()))
-	s.NotEmpty(got.Items[0].Methods)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it lists each endpoint group with its methods",
+			validateFunc: func() {
+				got, err := endpointdsl.List(
+					context.Background(),
+					s.deps(),
+					endpointdsl.ListInput{},
+				)
+				s.Require().NoError(err)
+				s.Len(got.Items, len(endpoint.All()))
+				s.NotEmpty(got.Items[0].Methods)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
@@ -262,43 +280,105 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	d := s.deps()
 	d.Dir = dir
 
-	got, err := endpointdsl.Create(context.Background(), d,
-		endpointdsl.CreateInput{Name: "gizmo", Description: "Gizmos"})
-	s.Require().NoError(err)
-	s.Equal("gizmo", got.Name)
-	s.NotEmpty(got.Files)
-	s.Contains(
-		got.Next,
-		endpointdsl.Step{Command: "go test ./internal/controller/endpoints/gizmo/..."},
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the name is valid, it writes the group and its next steps",
+			validateFunc: func() {
+				got, err := endpointdsl.Create(context.Background(), d,
+					endpointdsl.CreateInput{Name: "gizmo", Description: "Gizmos"})
+				s.Require().NoError(err)
+				s.Equal("gizmo", got.Name)
+				s.NotEmpty(got.Files)
+				s.Contains(
+					got.Next,
+					endpointdsl.Step{Command: "go test ./internal/controller/endpoints/gizmo/..."},
+				)
+			},
+		},
+		{
+			name: "when the name is not valid, it is an error",
+			validateFunc: func() {
+				_, err := endpointdsl.Create(context.Background(), d,
+					endpointdsl.CreateInput{Name: "Bad", Description: "x"})
+				s.Error(err)
+			},
+		},
+	}
 
-	_, err = endpointdsl.Create(context.Background(), d,
-		endpointdsl.CreateInput{Name: "Bad", Description: "x"})
-	s.Error(err)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	got, err := endpointdsl.Spec(context.Background(), s.deps(), endpointdsl.SpecInput{})
-	s.Require().NoError(err)
-	s.Equal(
-		sdktypes.Append(endpoint.Spec).Sections(),
-		got.Kinds,
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the sections of an endpoint group",
+			validateFunc: func() {
+				got, err := endpointdsl.Spec(
+					context.Background(),
+					s.deps(),
+					endpointdsl.SpecInput{},
+				)
+				s.Require().NoError(err)
+				s.Equal(
+					sdktypes.Append(endpoint.Spec).Sections(),
+					got.Kinds,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
-	got, err := endpointdsl.Validate(context.Background(), s.deps(), endpointdsl.ValidateInput{})
-	s.Require().NoError(err)
-	s.True(got.Valid)
-	s.Equal(len(endpoint.All()), got.Groups)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when each group keeps the rules, it is valid",
+			validateFunc: func() {
+				got, err := endpointdsl.Validate(
+					context.Background(),
+					s.deps(),
+					endpointdsl.ValidateInput{},
+				)
+				s.Require().NoError(err)
+				s.True(got.Valid)
+				s.Equal(len(endpoint.All()), got.Groups)
+			},
+		},
+		{
+			name: "when a group breaks a rule, it fails with the fixes",
+			validateFunc: func() {
+				broken := endpointdsl.Deps{Groups: func() []*endpoint.Group {
+					return []*endpoint.Group{endpoint.Define("Bad", "Bad")}
+				}}
+				got, err := endpointdsl.Validate(
+					context.Background(),
+					broken,
+					endpointdsl.ValidateInput{},
+				)
+				s.ErrorIs(err, command.FailedError{})
+				s.False(got.Valid)
+				s.NotEmpty(got.Fixes)
+			},
+		},
+	}
 
-	broken := endpointdsl.Deps{Groups: func() []*endpoint.Group {
-		return []*endpoint.Group{endpoint.Define("Bad", "Bad")}
-	}}
-	got, err = endpointdsl.Validate(context.Background(), broken, endpointdsl.ValidateInput{})
-	s.ErrorIs(err, command.FailedError{})
-	s.False(got.Valid)
-	s.NotEmpty(got.Fixes)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

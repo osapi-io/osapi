@@ -61,43 +61,67 @@ func (s *MethodsPublicTestSuite) deps() natsauth.Deps {
 // with the same keys, and is audited as an update.
 func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 	ctx := context.Background()
-	s.Run("the files of operator create, again, with --print", func() {
-		var entries []audit.Entry
-		d := s.deps()
-		w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
-		capture := func(_ context.Context, e audit.Entry) error {
-			entries = append(entries, e)
 
-			return nil
-		}
-		gomock.InOrder(
-			w.EXPECT().
-				Write(gomock.Any(), audittest.Action("natsauth.create")).
-				DoAndReturn(capture),
-			w.EXPECT().
-				Write(gomock.Any(), audittest.Action("natsauth.update")).
-				DoAndReturn(capture),
-		)
-		d.Audit = w.Write
-		out := s.T().TempDir()
-		_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Out: out})
-		s.Require().NoError(err)
-		seed, _ := os.ReadFile(filepath.Join(out, "account.nk"))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the files of operator create, again, with --print",
+			validateFunc: func() {
+				var entries []audit.Entry
+				d := s.deps()
+				w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+				capture := func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
 
-		got, err := natsauth.OperatorUpdate(ctx, d, natsauth.UpdateInput{Out: out, Print: true})
-		s.Require().NoError(err)
-		s.Len(got.Files, 15)
-		s.Contains(got.Server, "resolver_preload")
-		after, _ := os.ReadFile(filepath.Join(out, "account.nk"))
-		s.Equal(seed, after)
-		s.Require().Len(entries, 2)
-		s.Equal("natsauth.update", entries[1].Action)
-		s.Equal("type=operator files=15", entries[1].RequestSummary)
-	})
-	s.Run("a directory with no operator setup", func() {
-		_, err := natsauth.OperatorUpdate(ctx, s.deps(), natsauth.UpdateInput{Out: s.T().TempDir()})
-		s.ErrorContains(err, "read operator.nk")
-	})
+					return nil
+				}
+				gomock.InOrder(
+					w.EXPECT().
+						Write(gomock.Any(), audittest.Action("natsauth.create")).
+						DoAndReturn(capture),
+					w.EXPECT().
+						Write(gomock.Any(), audittest.Action("natsauth.update")).
+						DoAndReturn(capture),
+				)
+				d.Audit = w.Write
+				out := s.T().TempDir()
+				_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Out: out})
+				s.Require().NoError(err)
+				seed, _ := os.ReadFile(filepath.Join(out, "account.nk"))
+
+				got, err := natsauth.OperatorUpdate(
+					ctx,
+					d,
+					natsauth.UpdateInput{Out: out, Print: true},
+				)
+				s.Require().NoError(err)
+				s.Len(got.Files, 15)
+				s.Contains(got.Server, "resolver_preload")
+				after, _ := os.ReadFile(filepath.Join(out, "account.nk"))
+				s.Equal(seed, after)
+				s.Require().Len(entries, 2)
+				s.Equal("natsauth.update", entries[1].Action)
+				s.Equal("type=operator files=15", entries[1].RequestSummary)
+			},
+		},
+		{
+			name: "a directory with no operator setup",
+			validateFunc: func() {
+				_, err := natsauth.OperatorUpdate(
+					ctx,
+					s.deps(),
+					natsauth.UpdateInput{Out: s.T().TempDir()},
+				)
+				s.ErrorContains(err, "read operator.nk")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestCreate() {

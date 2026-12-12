@@ -32,7 +32,21 @@ type MethodsTestSuite struct {
 }
 
 func (s *MethodsTestSuite) TestReady() {
-	s.NoError(ready(context.Background()))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is ready",
+			validateFunc: func() {
+				s.NoError(ready(context.Background()))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsTestSuite(t *testing.T) {

@@ -36,25 +36,53 @@ type DocsPalettePublicTestSuite struct {
 // TestDocsPaletteCSS: the light page has the dark tints, which read on
 // white, and the dark page the logo colors, as the UI and the CLI use them.
 func (s *DocsPalettePublicTestSuite) TestDocsPaletteCSS() {
-	css := cli.DocsPaletteCSS()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the light page has the dark tints, and the dark page the logo colors",
+			validateFunc: func() {
+				css := cli.DocsPaletteCSS()
 
-	s.Contains(css, ":root {\n  --osapi-heading-1: #0a8fb0;")
-	s.Contains(css, "[data-theme='dark'] {\n  --osapi-heading-1: #00d5ff;")
-	s.NotContains(css, "--osapi-link")
-	s.Contains(css, "  --osapi-accent: #2300fd;")
-	s.Contains(css, "  --osapi-ok: #67ea94;")
-	s.Contains(css, "  --osapi-warn: #ffd787;")
-	s.Contains(css, "  --osapi-error: #ef4444;")
+				s.Contains(css, ":root {\n  --osapi-heading-1: #0a8fb0;")
+				s.Contains(css, "[data-theme='dark'] {\n  --osapi-heading-1: #00d5ff;")
+				s.NotContains(css, "--osapi-link")
+				s.Contains(css, "  --osapi-accent: #2300fd;")
+				s.Contains(css, "  --osapi-ok: #67ea94;")
+				s.Contains(css, "  --osapi-warn: #ffd787;")
+				s.Contains(css, "  --osapi-error: #ef4444;")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestDocsPaletteTS: the code blocks' palette has the same colors.
 func (s *DocsPalettePublicTestSuite) TestDocsPaletteTS() {
-	ts := cli.DocsPaletteTS()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the palette of the code blocks has the same colors",
+			validateFunc: func() {
+				ts := cli.DocsPaletteTS()
 
-	s.Contains(ts, "export const palette = {")
-	s.Contains(ts, `headings: ["#0a8fb0", "#b030b0", "#b08f00", "#3a8f14", "#5a4cd8"],`)
-	s.Contains(ts, `headings: ["#00d5ff", "#ff00ff", "#ffd100", "#45ae17", "#6b5cff"],`)
-	s.Contains(ts, "} as const;")
+				s.Contains(ts, "export const palette = {")
+				s.Contains(ts, `headings: ["#0a8fb0", "#b030b0", "#b08f00", "#3a8f14", "#5a4cd8"],`)
+				s.Contains(ts, `headings: ["#00d5ff", "#ff00ff", "#ffd100", "#45ae17", "#6b5cff"],`)
+				s.Contains(ts, "} as const;")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestFilesAreCurrent: the docs site's files are what the palette makes.

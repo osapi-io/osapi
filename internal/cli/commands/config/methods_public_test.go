@@ -168,15 +168,47 @@ func (s *MethodsPublicTestSuite) TestFlag() {
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	got, err := config.Spec(context.Background(), config.Deps{}, config.SpecInput{})
-	s.Require().NoError(err)
-	s.Equal(osapiconfig.Spec().Sections(), got.Kinds)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the sections of the config",
+			validateFunc: func() {
+				got, err := config.Spec(context.Background(), config.Deps{}, config.SpecInput{})
+				s.Require().NoError(err)
+				s.Equal(osapiconfig.Spec().Sections(), got.Kinds)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestDefault() {
-	got, err := config.Default(context.Background(), config.Deps{}, config.DefaultInput{})
-	s.Require().NoError(err)
-	s.Equal(osapiconfig.DefaultYAML(), got.Content)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the default config",
+			validateFunc: func() {
+				got, err := config.Default(
+					context.Background(),
+					config.Deps{},
+					config.DefaultInput{},
+				)
+				s.Require().NoError(err)
+				s.Equal(osapiconfig.DefaultYAML(), got.Content)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
