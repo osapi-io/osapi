@@ -646,7 +646,9 @@ purpose goes in `example_address_allow` in the justfile.
 `just prose-check` (`internal/prose`) fails an em dash, and the word "must" in
 capital letters, in a page or in a Go comment. Each Markdown file is a page, a
 generated page too. Change the source of a generated page, and generate it
-again. The check does not read a Go string or a fenced code block.
+again. The check does not read a Go string or a fenced code block. It also fails
+an em dash on each line of the source of the UI, but not in the client that
+orval generates in `ui/src/sdk/gen`.
 
 ### Test layers
 

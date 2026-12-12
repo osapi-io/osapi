@@ -152,6 +152,51 @@ func (s *CheckTestSuite) TestCheck() {
 			},
 		},
 		{
+			name: "when the source of the UI has an em dash in a comment, a string or a component, it is a finding",
+			files: map[string]string{
+				"/a.ts":  "// a " + emDash + " b\nconst s = 'x " + emDash + " y'\n",
+				"/b.tsx": "export const C = () => <p>Saved " + emDash + " now</p>\n",
+			},
+			paths: []string{"/a.ts", "/b.tsx"},
+			validateFunc: func(found []finding, err error) {
+				s.Require().NoError(err)
+				s.Equal([]finding{
+					{path: "/a.ts", line: 1, text: "// a " + emDash + " b"},
+					{path: "/a.ts", line: 2, text: "const s = 'x " + emDash + " y'"},
+					{
+						path: "/b.tsx",
+						line: 1,
+						text: "export const C = () => <p>Saved " + emDash + " now</p>",
+					},
+				}, found)
+			},
+		},
+		{
+			name: "when the source of the UI has a fence in a string, it is not a page",
+			files: map[string]string{
+				"/a.ts": "const md = `\n```\n`\n// after " + emDash + " it\n",
+			},
+			paths: []string{"/a.ts"},
+			validateFunc: func(found []finding, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					[]finding{{path: "/a.ts", line: 4, text: "// after " + emDash + " it"}},
+					found,
+				)
+			},
+		},
+		{
+			name: "when the source of the UI has the word in capitals, nothing is found",
+			files: map[string]string{
+				"/a.tsx": "enum Level { MUST, SHOULD }\nconst s = 'You MUST sign in'\n",
+			},
+			paths: []string{"/a.tsx"},
+			validateFunc: func(found []finding, err error) {
+				s.Require().NoError(err)
+				s.Empty(found)
+			},
+		},
+		{
 			name:  "when a file cannot be read, it returns the error",
 			files: map[string]string{},
 			paths: []string{"/gone.md"},

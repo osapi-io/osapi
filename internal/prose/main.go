@@ -20,9 +20,10 @@
 
 // Command prose fails on an em dash, and on the word must in capital
 // letters, in the prose of the repository: the comments of a Go file, and a
-// Markdown page out of its fenced code blocks. Code style in CONTRIBUTING.md
-// gives the rule. It reads the paths from stdin, one on each line; just
-// prose-check gives it the files that git tracks.
+// Markdown page out of its fenced code blocks. It also fails an em dash in the
+// source of the UI. Code style in CONTRIBUTING.md gives the rule. It reads the
+// paths from stdin, one on each line; just prose-check gives it the files that
+// git tracks.
 package main
 
 import (
