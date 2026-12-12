@@ -80,7 +80,10 @@ An overview of the fleet health:
   Its detail counts the `not_found` jobs apart, because a read that found no
   item is an answer, and that count links to `/admin/jobs?status=not_found`.
 - the health of the controller and the NATS server, with hostnames and resource
-  use
+  use. The controller card and each agent card have a NATS line: the name and
+  the address of the NATS server that the process is on. Its tooltip has the
+  configured URLs, the ID of the server, the other servers that it announced and
+  the time of the last reconnect.
 - the counts of JetStream streams and consumers
 - the use of the KV stores and the object store
 - agent cards with the status, conditions and labels, and drain and undrain

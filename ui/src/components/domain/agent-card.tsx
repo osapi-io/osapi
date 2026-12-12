@@ -14,6 +14,7 @@ import { PendingBadge } from "@/components/domain/pending-changes";
 import { CopyField } from "@/components/ui/copy-field";
 import { MetricValue } from "@/components/ui/metric-value";
 import { KVList } from "@/components/ui/kv-list";
+import { NATSServer } from "@/components/domain/nats-server";
 import { AgentTimeline } from "@/components/domain/agent-timeline";
 import { useAuth } from "@/hooks/use-auth";
 import { formatAgeSince, formatBytes } from "@/lib/format";
@@ -167,6 +168,11 @@ export function AgentCard({
                   </span>
                 </>
               ),
+            ],
+            // The NATS server that the agent is on, from its heartbeat.
+            [
+              "NATS",
+              agent.nats && <NATSServer key="n" connection={agent.nats} />,
             ],
             // The config that the controller holds for the agent, and
             // whether the agent applied it yet.
