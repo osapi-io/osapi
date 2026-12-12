@@ -33,12 +33,12 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"Install the agent again, on a host that has its config\" is run",
-			args: []string{"node", "install", "update", "--target", "server1", "--components", "agent", "--binary", "/usr/local/bin/osapi", "--labels", "group=web"},
+			name: "when the example \"Upgrade the agent to a binary from the object store, on a host that has its config\" is run",
+			args: []string{"node", "install", "update", "--target", "server1", "--components", "agent", "--binary", "/usr/local/bin/osapi", "--labels", "group=web", "--object", "osapi-1.1.0", "--sha256", "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/install",
-				Body:   "{\"components\":[\"agent\"],\"binary\":\"/usr/local/bin/osapi\",\"labels\":{\"group\":\"web\"}}",
+				Body:   "{\"components\":[\"agent\"],\"binary\":\"/usr/local/bin/osapi\",\"labels\":{\"group\":\"web\"},\"object\":\"osapi-1.1.0\",\"sha256\":\"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9\"}",
 			},
 		},
 		{

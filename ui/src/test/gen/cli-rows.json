@@ -6921,7 +6921,7 @@
       ],
       "examples": [
         {
-          "doc": "Install the agent again, on a host that has its config",
+          "doc": "Upgrade the agent to a binary from the object store, on a host that has its config",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -6933,6 +6933,12 @@
                 ],
                 "status": "ok",
                 "steps": [
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/usr/local/bin/osapi",
+                    "method": "update"
+                  },
                   {
                     "behavior": "group",
                     "changed": false,
@@ -7081,6 +7087,12 @@
                 ],
                 "status": "ok",
                 "steps": [
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/usr/local/bin/osapi",
+                    "method": "update"
+                  },
                   {
                     "behavior": "group",
                     "changed": false,
@@ -7238,13 +7250,13 @@
             [
               "web-01",
               "changed",
-              "group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "file, group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
               "osapi-agent"
             ],
             [
               "web-02",
               "changed",
-              "group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "file, group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
               "osapi-agent"
             ]
           ],

@@ -59,9 +59,18 @@ osapi client node install update --target web-01 --components nats,controller --
 osapi client node install delete --target web-01 --components controller --json
 ```
 
+To upgrade osapi on a host, upload the new binary and give the object and its
+SHA-256. The step checks the SHA-256 as root and copies the binary to
+`--binary`. Then it restarts each component, and the agent five seconds after
+the result of the job:
+
+```sh
+osapi client file upload --name osapi-1.1.0 --file ./osapi --json
+osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --object osapi-1.1.0 --sha256 "$(sha256sum ./osapi | cut -d' ' -f1)" --json
+```
+
 It cannot put the first agent on a host: a host with no agent gets one from
-`sudo osapi install --agent`, or from `osapi cluster apply` over SSH. An update
-that restarts the agent of the host can end its job with no result.
+`sudo osapi install --agent`, or from `osapi cluster apply` over SSH.
 
 Most operations on a host are not behaviors yet. Their commands are under
 `osapi client node`, such as `osapi client node service list` and

@@ -404,10 +404,11 @@ func init() {
 	// The JSON Schema each custom validator means, so a behavior's generated
 	// spec validates what the server does. A tag without one fails schema
 	// generation rather than being dropped.
-	// required_without and excluded_with tie one field to another, which the
-	// schema of one field cannot say. The server checks them, and an example's
-	// .Fails proves each.
+	// required_without, required_with and excluded_with tie one field to
+	// another, which the schema of one field cannot say. The server checks
+	// them, and an example's .Fails proves each.
 	rule.Register("required_without", rule.None)
+	rule.Register("required_with", rule.None)
 	rule.Register("excluded_with", rule.None)
 	rule.Register(
 		"interface_name",
@@ -759,6 +760,8 @@ func describe(
 		return "is required"
 	case "required_without":
 		return "is required when " + siblingName(parent, fe.Param()) + " is not given"
+	case "required_with":
+		return "is required when " + siblingName(parent, fe.Param()) + " is given"
 	case "excluded_with":
 		return "give " + name + " or " + siblingName(parent, fe.Param()) + ", not both"
 	case "max":

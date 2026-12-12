@@ -76,22 +76,27 @@ of the NATS server of the host. It restarts a service whose unit or config
 changed, each one when the binary changed, and each one with restart. It runs
 the chain as root, in the privileged step install of the root broker, which is
 root equivalent: a host runs it only when its admin ran sudo osapi agent
-privileged enable --name install. An update that restarts the agent of the host
-can end its job with no result.
+privileged enable --name install. With object and sha256, it first copies a new
+binary from the object store to binary: the agent writes the object in its state
+directory, and the step checks its SHA-256 as root and copies the bytes that it
+checked. When the agent of the host runs the update, the step restarts the agent
+five seconds later, so the agent writes the result of its job first.
 
 It sends `PUT /api/node/{hostname}/install`, and needs the permission
 `install:write`.
 
 The examples of the method's definition:
 
-Install the agent again, on a host that has its config,
-`go run install.go update`:
+Upgrade the agent to a binary from the object store, on a host that has its
+config, `go run install.go update`:
 
 ```go
 resp, err := c.Install.Update(ctx, target, client.InstallUpdateInput{
 	Binary:     "/usr/local/bin/osapi",
 	Components: []client.Part{client.Part("agent")},
 	Labels:     map[string]string{"group": "web"},
+	Object:     "osapi-1.1.0",
+	SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 })
 ```
 
@@ -166,8 +171,10 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Components`        | `[]Part`            | The components to install: nats, controller and agent.                                                                                                                                                                                  |
 | `Join`              | `string`            | The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value. |
 | `Labels`            | `map[string]string` | The labels of the host, in the new config of the agent.                                                                                                                                                                                 |
+| `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
 | `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker; the list stays as it is when empty.                                                                                                                                               |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |
+| `SHA256`            | `string`            | The SHA-256 of the object, which the install checks as root before the copy; give it with object.                                                                                                                                       |
 | `Tracing`           | `string`            | The OTLP endpoint, host:port, that each component sends its traces to, in its new config.                                                                                                                                               |
 | `TracingCaFile`     | `string`            | A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of each component.                                                                                                            |
 | `TracingServerName` | `string`            | The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the new config of each component.                                                                                                      |

@@ -26,12 +26,16 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type StepsTestSuite struct {
@@ -168,6 +172,32 @@ func (s *StepsTestSuite) TestStepInputOf() {
 	}
 }
 
+func (s *StepsTestSuite) TestInstallStep() {
+	tests := []struct {
+		name         string
+		h            host.Host
+		validateFunc func(Result, error)
+	}{
+		{
+			name: "when the chain does not build, it is the error and nothing runs",
+			h: host.Host{
+				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
+				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+			},
+			validateFunc: func(r Result, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Empty(r.Steps)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(installStep(context.Background(), tc.h, UpdateStepInput{}))
+		})
+	}
+}
+
 func (s *StepsTestSuite) TestEscalate() {
 	tests := []struct {
 		name     string
@@ -214,6 +244,120 @@ func (s *StepsTestSuite) TestEscalate() {
 			h := host.Host{FS: memfs.New()}
 			_, err := nested{h: &h}.Escalate(context.Background(), tc.behavior, tc.step, tc.in)
 			s.ErrorContains(err, tc.wantErr)
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestServedInstall() {
+	errBoom := errors.New("boom")
+	in := UpdateInput{
+		Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+		SHA256: "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
+	}
+	tests := []struct {
+		name string
+		// objects is the object store of the host; nil is none.
+		objects      func(*gomock.Controller) host.Objects
+		fs           func() avfs.VFS
+		in           UpdateInput
+		validateFunc func(got *UpdateStepInput, fs avfs.VFS, err error)
+	}{
+		{
+			name: "when the request names an object, the step gets its SHA-256 and the agent " +
+				"removes it after the step",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				o := mocks.NewMockObjects(ctrl)
+				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
+					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
+
+				return o
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Equal(in.SHA256, got.SHA256)
+				s.True(got.Later)
+				_, err = fs.Stat(Staged)
+				s.ErrorIs(err, avfs.ErrNoSuchFileOrDir)
+			},
+		},
+		{
+			name: "when the host has no object store, it is the error",
+			in:   in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.EqualError(err, "the object osapi-1.1.0: this host has no object store")
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when the object cannot be read, it is the error",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				o := mocks.NewMockObjects(ctrl)
+				o.EXPECT().Object(gomock.Any(), gomock.Any()).Return(nil, types.ContentRaw, errBoom)
+
+				return o
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when the state directory of the agent cannot be made, it is the error",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				o := mocks.NewMockObjects(ctrl)
+				o.EXPECT().
+					Object(gomock.Any(), gomock.Any()).
+					Return([]byte("x"), types.ContentRaw, nil)
+
+				return o
+			},
+			fs: func() avfs.VFS {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/var/lib", 0o755))
+				s.Require().NoError(fs.WriteFile(StateDir, nil, 0o600))
+
+				return fs
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Error(err)
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when the request names no object, the step gets no SHA-256",
+			in:   UpdateInput{Components: []Part{Agent}, Binary: "/usr/local/bin/osapi"},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Empty(got.SHA256)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			fs := avfs.VFS(memfs.New())
+			if tc.fs != nil {
+				fs = tc.fs()
+			}
+			var got *UpdateStepInput
+			esc := mocks.NewMockEscalator(ctrl)
+			esc.EXPECT().Escalate(gomock.Any(), name, stepInstall, gomock.Any()).AnyTimes().
+				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
+					si := in.(UpdateStepInput)
+					got = &si
+
+					return []byte(`{"changed":true,"steps":[]}`), nil
+				})
+			h := host.Host{FS: fs, Escalator: esc, Root: mocks.NewMockRoot(ctrl)}
+			if tc.objects != nil {
+				h.Objects = tc.objects(ctrl)
+			}
+			_, err := served{h: h}.Install(context.Background(), tc.in)
+			tc.validateFunc(got, fs, err)
 		})
 	}
 }
