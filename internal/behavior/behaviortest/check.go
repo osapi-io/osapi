@@ -69,7 +69,9 @@ func Run(
 //     nothing;
 //   - with each filesystem, command and store call failing in turn, and
 //     with each store read returning a damaged record in turn, the method
-//     returns rather than panics.
+//     returns rather than panics;
+//   - with a store read failing, the method fails, and not with
+//     behavior.ErrNotFound or behavior.ErrNotManaged.
 //
 // For each refusal declared with Fails, the call fails with an error that
 // contains its text. And each string of the input is probed with hostile
@@ -190,9 +192,15 @@ func checkExample(
 	for i := 1; i <= h.calls-before; i++ {
 		fh, fp, _ := prepare(b, platform, ex)
 		fh.failAt = fh.calls + i
-		if msg := survives(m, fp, ex.Input); msg != "" {
+		_, err := call(m, fp, ex.Input)
+		switch {
+		case panicOf(err) != "":
 			problems = append(problems, behavior.TestFailure(behavior.TestErrors,
-				fmt.Sprintf("with call %d failing: %s", i, msg)))
+				fmt.Sprintf("with call %d failing: %s", i, panicOf(err))))
+		case fh.readFailed && (err == nil || errors.Is(err, behavior.ErrNotFound) ||
+			errors.Is(err, behavior.ErrNotManaged)):
+			problems = append(problems, behavior.TestFailure(behavior.TestStoreRead,
+				fmt.Sprintf("with call %d, a read of a store, failing: it returned %v", i, err)))
 		}
 	}
 

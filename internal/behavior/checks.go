@@ -224,6 +224,7 @@ const (
 	TestCall       = "call"
 	TestPlatforms  = "platforms"
 	TestAbsent     = "absent"
+	TestStoreRead  = "store-read"
 )
 
 // TestChecks are what the tests of every behavior check, when go test runs
@@ -259,6 +260,11 @@ var TestChecks = guide.Checks{
 		Rule:     TestErrors,
 		Requires: "The provider does not panic when a file, command or store call fails, or when the host has no store.",
 		Fix:      "Check each error, and return it. Do not use the zero value of a call that failed. A builder that needs a store returns behavior.ErrUnsupported on a host with no store.",
+	},
+	{
+		Rule:     TestStoreRead,
+		Requires: "When a read of the file-state bucket or the object store fails, the method fails, and not with behavior.ErrNotFound or behavior.ErrNotManaged.",
+		Fix:      "Return the error of the read. Only the answer of the store that the item is absent, such as jetstream.ErrKeyNotFound, is not found.",
 	},
 	{
 		Rule:     TestState,

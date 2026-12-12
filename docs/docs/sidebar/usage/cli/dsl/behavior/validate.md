@@ -194,6 +194,10 @@ checks these. Each failure ends with its fix:
   fails, or when the host has no store. Fix: Check each error, and return it. Do
   not use the zero value of a call that failed. A builder that needs a store
   returns behavior.ErrUnsupported on a host with no store.
+- `store-read`: When a read of the file-state bucket or the object store fails,
+  the method fails, and not with behavior.ErrNotFound or behavior.ErrNotManaged.
+  Fix: Return the error of the read. Only the answer of the store that the item
+  is absent, such as jetstream.ErrKeyNotFound, is not found.
 - `state`: The provider does not panic when a record in the file-state bucket is
   damaged. Fix: Check the record before the provider uses it, and return an
   error when it is not complete.

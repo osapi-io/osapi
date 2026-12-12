@@ -294,6 +294,27 @@ func updateItem(
 	}
 }
 
+// readRecord reads the record of the note. how breaks the rule of a read
+// of a store that fails: "missing" reads the failure as not found, and
+// "empty" as no note.
+func readRecord(
+	how string,
+) func(context.Context, note, getIn) (noteOut, error) {
+	return func(ctx context.Context, n note, _ getIn) (noteOut, error) {
+		entry, err := n.h.FileState.KVGet(ctx, n.h.FileStateBucket, notePath)
+		switch {
+		case err != nil && how == "missing":
+			return noteOut{}, fmt.Errorf("note: %w", behavior.ErrNotFound)
+		case err != nil && how == "empty":
+			return noteOut{}, nil
+		case err != nil:
+			return noteOut{}, err
+		}
+
+		return noteOut{Text: string(entry.Value())}, nil
+	}
+}
+
 // countIn has a key that is not a string.
 type countIn struct {
 	ID int `json:"id"`
@@ -453,6 +474,16 @@ func (s *CheckPublicTestSuite) TestCheck() {
 		}
 	}
 
+	// record is a behavior whose read of its record does what how says.
+	record := func(how string) []behavior.Option {
+		return []behavior.Option{
+			behavior.Write("set", setNote),
+			behavior.Read("get", readRecord(how)).Describe("Get it").
+				Example("The note", getIn{}, noteOut{Text: "hello"},
+					behavior.After(noteIn{Text: "hello"})),
+		}
+	}
+
 	tests := []struct {
 		name     string
 		platform behavior.Option
@@ -517,6 +548,27 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			methods:  item("touch"),
 			want: []string{
 				`an update of name "ax", which the host does not have, changed the host`,
+			},
+		},
+		{
+			name:     "when a read of a store fails, and the method fails with its error",
+			platform: onDebian(nil),
+			methods:  record(""),
+		},
+		{
+			name:     "when a read of a store fails, and the method reports not found",
+			platform: onDebian(nil),
+			methods:  record("missing"),
+			want: []string{
+				"with call 1, a read of a store, failing: it returned note: not found",
+			},
+		},
+		{
+			name:     "when a read of a store fails, and the method reports success",
+			platform: onDebian(nil),
+			methods:  record("empty"),
+			want: []string{
+				"with call 1, a read of a store, failing: it returned <nil>",
 			},
 		},
 		{
