@@ -66,9 +66,27 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *MethodsPublicTestSuite) TestLiveness() {
-	got, err := health.Liveness(context.Background(), health.Deps{}, health.LivenessInput{})
-	s.Require().NoError(err)
-	s.Equal(health.Response{Status: "ok"}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is ok",
+			validateFunc: func() {
+				got, err := health.Liveness(
+					context.Background(),
+					health.Deps{},
+					health.LivenessInput{},
+				)
+				s.Require().NoError(err)
+				s.Equal(health.Response{Status: "ok"}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestReady() {

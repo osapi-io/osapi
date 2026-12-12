@@ -107,15 +107,29 @@ func (s *MethodsPublicTestSuite) deps() jobgroup.Deps {
 // TestSpecStatuses: the spec has an enum for the status of a job and for the
 // status of a job on a host, so a client checks a value when it compiles.
 func (s *MethodsPublicTestSuite) TestSpecStatuses() {
-	doc, err := endpoint.OpenAPI(jobgroup.Group)
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the status of a job and of a job on a host are enums of their own values",
+			validateFunc: func() {
+				doc, err := endpoint.OpenAPI(jobgroup.Group)
+				s.Require().NoError(err)
 
-	job := doc.Components.Schemas["JobStatus"].Value.Enum
-	s.Contains(job, string(types.JobStatusSkipped))
-	s.NotContains(job, string(types.AgentJobStatusTimeout))
-	host := doc.Components.Schemas["AgentJobStatus"].Value.Enum
-	s.Contains(host, string(types.AgentJobStatusTimeout))
-	s.NotContains(host, string(types.JobStatusPartialFailure))
+				job := doc.Components.Schemas["JobStatus"].Value.Enum
+				s.Contains(job, string(types.JobStatusSkipped))
+				s.NotContains(job, string(types.AgentJobStatusTimeout))
+				host := doc.Components.Schemas["AgentJobStatus"].Value.Enum
+				s.Contains(host, string(types.AgentJobStatusTimeout))
+				s.NotContains(host, string(types.JobStatusPartialFailure))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {

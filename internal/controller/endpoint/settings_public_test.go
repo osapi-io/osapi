@@ -41,19 +41,34 @@ type limits struct {
 }
 
 func (s *SettingsPublicTestSuite) TestSettings() {
-	s.Run("a group's settings are its defaults until the config sets them", func() {
-		g := endpoint.Define("node", "The nodes", endpoint.Config(limits{Max: 20}))
-		s.Equal("controller.endpoints.node", g.SettingsKey())
-		s.Equal("limits", g.SettingsType().Name())
-		s.Equal(20, endpoint.Settings[limits](g).Max)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a group's settings are its defaults until the config sets them",
+			validateFunc: func() {
+				g := endpoint.Define("node", "The nodes", endpoint.Config(limits{Max: 20}))
+				s.Equal("controller.endpoints.node", g.SettingsKey())
+				s.Equal("limits", g.SettingsType().Name())
+				s.Equal(20, endpoint.Settings[limits](g).Max)
 
-		g.SetSettings(limits{Max: 50})
-		s.Equal(50, endpoint.Settings[limits](g).Max)
-	})
-	s.Run("a group with no settings has none", func() {
-		g := endpoint.Define("node", "The nodes")
-		s.Nil(g.SettingsType())
-		s.Nil(g.CurrentSettings())
-		s.Zero(endpoint.Settings[limits](g))
-	})
+				g.SetSettings(limits{Max: 50})
+				s.Equal(50, endpoint.Settings[limits](g).Max)
+			},
+		},
+		{
+			name: "a group with no settings has none",
+			validateFunc: func() {
+				g := endpoint.Define("node", "The nodes")
+				s.Nil(g.SettingsType())
+				s.Nil(g.CurrentSettings())
+				s.Zero(endpoint.Settings[limits](g))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

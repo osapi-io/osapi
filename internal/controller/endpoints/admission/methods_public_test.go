@@ -53,18 +53,37 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 // TestSpecAdmissionState: the state filter and the state of a record are
 // the spec's AdmissionState, an enum, so the SDK and the UI get one type.
 func (s *MethodsPublicTestSuite) TestSpecAdmissionState() {
-	doc, err := endpoint.OpenAPI(admission.Group)
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the state filter and the state of a record are the enum AdmissionState",
+			validateFunc: func() {
+				doc, err := endpoint.OpenAPI(admission.Group)
+				s.Require().NoError(err)
 
-	s.NotEmpty(doc.Components.Schemas["AdmissionState"].Value.Enum)
-	s.Equal(
-		"#/components/schemas/AdmissionState",
-		doc.Paths.Find("/api/admission").Get.Parameters.GetByInAndName("query", "state").Schema.Ref,
-	)
-	s.Equal(
-		"#/components/schemas/AdmissionState",
-		doc.Components.Schemas["Admission"].Value.Properties["state"].Ref,
-	)
+				s.NotEmpty(doc.Components.Schemas["AdmissionState"].Value.Enum)
+				s.Equal(
+					"#/components/schemas/AdmissionState",
+					doc.Paths.Find(
+						"/api/admission",
+					).Get.Parameters.GetByInAndName(
+						"query",
+						"state",
+					).Schema.Ref,
+				)
+				s.Equal(
+					"#/components/schemas/AdmissionState",
+					doc.Components.Schemas["Admission"].Value.Properties["state"].Ref,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
@@ -118,118 +137,161 @@ func (s *MethodsPublicTestSuite) TestList() {
 		},
 	}
 
-	s.Run("when the store has records returns each with online and last seen", func() {
-		s.store.EXPECT().List(gomock.Any()).Return(records, nil)
-		s.fleet()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the store has records returns each with online and last seen",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return(records, nil)
+				s.fleet()
 
-		got, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
+				got, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
 
-		s.Require().NoError(err)
-		s.Equal(3, got.TotalItems)
-		s.True(got.Items[0].Online)
-		s.Equal(s.at, *got.Items[0].LastSeen, "an online node's last report is its registry entry")
-		s.NotNil(got.Items[0].AdmittedAt)
-		s.Equal("t1", got.Items[0].JoinToken, "the token that admitted it")
-		s.False(got.Items[1].Online)
-		s.Equal(s.at.Add(-time.Hour), *got.Items[1].LastSeen, "an offline node's is the stored one")
-		s.Nil(got.Items[1].AdmittedAt, "an unset time is absent")
-		s.Nil(got.Items[2].LastSeen, "a node never seen has none")
-		s.Equal(types.AdmissionRevoked, got.Items[2].Previous)
-		s.Equal("SHA256:old", got.Items[2].PreviousFingerprint)
-	})
-
-	s.Run("when a state is given returns only those records", func() {
-		s.store.EXPECT().List(gomock.Any()).Return(records, nil)
-		s.fleet()
-
-		got, err := admission.List(
-			context.Background(),
-			s.deps(),
-			admission.ListInput{State: types.AdmissionPending},
-		)
-
-		s.Require().NoError(err)
-		s.Equal(1, got.TotalItems)
-		s.Equal("m-new", got.Items[0].MachineID)
-	})
-
-	s.Run(
-		"when the registry and the last-seen store cannot be read still returns the records",
-		func() {
-			s.store.EXPECT().List(gomock.Any()).Return(records, nil)
-			s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("kv down"))
-			s.jobs.EXPECT().AgentsLastSeen(gomock.Any()).Return(nil, errors.New("kv down"))
-
-			got, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
-
-			s.Require().NoError(err)
-			s.Equal(3, got.TotalItems)
-			s.False(got.Items[0].Online)
+				s.Require().NoError(err)
+				s.Equal(3, got.TotalItems)
+				s.True(got.Items[0].Online)
+				s.Equal(
+					s.at,
+					*got.Items[0].LastSeen,
+					"an online node's last report is its registry entry",
+				)
+				s.NotNil(got.Items[0].AdmittedAt)
+				s.Equal("t1", got.Items[0].JoinToken, "the token that admitted it")
+				s.False(got.Items[1].Online)
+				s.Equal(
+					s.at.Add(-time.Hour),
+					*got.Items[1].LastSeen,
+					"an offline node's is the stored one",
+				)
+				s.Nil(got.Items[1].AdmittedAt, "an unset time is absent")
+				s.Nil(got.Items[2].LastSeen, "a node never seen has none")
+				s.Equal(types.AdmissionRevoked, got.Items[2].Previous)
+				s.Equal("SHA256:old", got.Items[2].PreviousFingerprint)
+			},
 		},
-	)
+		{
+			name: "when a state is given returns only those records",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return(records, nil)
+				s.fleet()
 
-	s.Run("when there is no job client returns the records without it", func() {
-		s.store.EXPECT().List(gomock.Any()).Return(records, nil)
+				got, err := admission.List(
+					context.Background(),
+					s.deps(),
+					admission.ListInput{State: types.AdmissionPending},
+				)
 
-		got, err := admission.List(
-			context.Background(),
-			admission.Deps{Store: s.store},
-			admission.ListInput{},
-		)
+				s.Require().NoError(err)
+				s.Equal(1, got.TotalItems)
+				s.Equal("m-new", got.Items[0].MachineID)
+			},
+		},
+		{
+			name: "when the registry and the last-seen store cannot be read still returns the records",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return(records, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("kv down"))
+				s.jobs.EXPECT().AgentsLastSeen(gomock.Any()).Return(nil, errors.New("kv down"))
 
-		s.Require().NoError(err)
-		s.Equal(3, got.TotalItems)
-	})
+				got, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
 
-	s.Run("when the store fails is a 500", func() {
-		s.store.EXPECT().List(gomock.Any()).Return(nil, errors.New("kv down"))
+				s.Require().NoError(err)
+				s.Equal(3, got.TotalItems)
+				s.False(got.Items[0].Online)
+			},
+		},
+		{
+			name: "when there is no job client returns the records without it",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return(records, nil)
 
-		_, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
+				got, err := admission.List(
+					context.Background(),
+					admission.Deps{Store: s.store},
+					admission.ListInput{},
+				)
 
-		s.True(internal(err))
-	})
+				s.Require().NoError(err)
+				s.Equal(3, got.TotalItems)
+			},
+		},
+		{
+			name: "when the store fails is a 500",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return(nil, errors.New("kv down"))
+
+				_, err := admission.List(context.Background(), s.deps(), admission.ListInput{})
+
+				s.True(internal(err))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
-	s.Run("when the machine has a record returns it", func() {
-		s.store.EXPECT().
-			Get(gomock.Any(), "m-on").
-			Return(store.Record{MachineID: "m-on", State: types.AdmissionAdmitted}, nil)
-		s.fleet()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the machine has a record returns it",
+			validateFunc: func() {
+				s.store.EXPECT().
+					Get(gomock.Any(), "m-on").
+					Return(store.Record{MachineID: "m-on", State: types.AdmissionAdmitted}, nil)
+				s.fleet()
 
-		got, err := admission.Get(
-			context.Background(),
-			s.deps(),
-			admission.MachineInput{MachineID: "m-on"},
-		)
+				got, err := admission.Get(
+					context.Background(),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-on"},
+				)
 
-		s.Require().NoError(err)
-		s.True(got.Online)
-	})
+				s.Require().NoError(err)
+				s.True(got.Online)
+			},
+		},
+		{
+			name: "when the machine has no record is not found",
+			validateFunc: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-x").Return(store.Record{}, store.ErrNotFound)
 
-	s.Run("when the machine has no record is not found", func() {
-		s.store.EXPECT().Get(gomock.Any(), "m-x").Return(store.Record{}, store.ErrNotFound)
+				_, err := admission.Get(
+					context.Background(),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-x"},
+				)
 
-		_, err := admission.Get(
-			context.Background(),
-			s.deps(),
-			admission.MachineInput{MachineID: "m-x"},
-		)
+				s.True(is(err, admission.ErrNotFound))
+			},
+		},
+		{
+			name: "when the store fails is a 500",
+			validateFunc: func() {
+				s.store.EXPECT().
+					Get(gomock.Any(), "m-x").
+					Return(store.Record{}, errors.New("kv down"))
 
-		s.True(is(err, admission.ErrNotFound))
-	})
+				_, err := admission.Get(
+					context.Background(),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-x"},
+				)
 
-	s.Run("when the store fails is a 500", func() {
-		s.store.EXPECT().Get(gomock.Any(), "m-x").Return(store.Record{}, errors.New("kv down"))
+				s.True(internal(err))
+			},
+		},
+	}
 
-		_, err := admission.Get(
-			context.Background(),
-			s.deps(),
-			admission.MachineInput{MachineID: "m-x"},
-		)
-
-		s.True(internal(err))
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestDecisions() {

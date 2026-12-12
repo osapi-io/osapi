@@ -270,29 +270,45 @@ func (s *HeartbeatPublicTestSuite) TestSubComponents() {
 }
 
 func (s *HeartbeatPublicTestSuite) TestTLSOptions() {
-	s.Run("when TLS is off there is no option", func() {
-		opts, err := controller.ExportTLSOptions(config.Config{})
-		s.Require().NoError(err)
-		s.Empty(opts)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when TLS is off there is no option",
+			validateFunc: func() {
+				opts, err := controller.ExportTLSOptions(config.Config{})
+				s.Require().NoError(err)
+				s.Empty(opts)
+			},
+		},
+		{
+			name: "when TLS is on the API gets the self-signed certificate",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API.TLS.Enabled = true
+				cfg.Controller.PKI.KeyDir = s.T().TempDir()
+				opts, err := controller.ExportTLSOptions(cfg)
+				s.Require().NoError(err)
+				s.Len(opts, 1)
+			},
+		},
+		{
+			name: "when the certificate does not load it is an error",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API.TLS = config.ServerTLS{
+					Enabled:  true,
+					CertFile: "/none.crt",
+					KeyFile:  "/none.key",
+				}
+				_, err := controller.ExportTLSOptions(cfg)
+				s.Error(err)
+			},
+		},
+	}
 
-	s.Run("when TLS is on the API gets the self-signed certificate", func() {
-		var cfg config.Config
-		cfg.Controller.API.TLS.Enabled = true
-		cfg.Controller.PKI.KeyDir = s.T().TempDir()
-		opts, err := controller.ExportTLSOptions(cfg)
-		s.Require().NoError(err)
-		s.Len(opts, 1)
-	})
-
-	s.Run("when the certificate does not load it is an error", func() {
-		var cfg config.Config
-		cfg.Controller.API.TLS = config.ServerTLS{
-			Enabled:  true,
-			CertFile: "/none.crt",
-			KeyFile:  "/none.key",
-		}
-		_, err := controller.ExportTLSOptions(cfg)
-		s.Error(err)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

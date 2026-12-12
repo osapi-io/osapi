@@ -271,30 +271,54 @@ func (s *CertRotationPublicTestSuite) verify(
 }
 
 func (s *CertRotationPublicTestSuite) TestPreviousKey() {
-	s.Run("a record that the controller's previous key signed is its own", func() {
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
-		s.Require().NoError(err)
-		s.keys.SetPreviousControllerPublicKey(pub)
-		s.record(pki.CertRecord{Serial: 5, Name: "nats", Current: []byte("x")}, priv)
-		got, err := s.rotation(true).Status(context.Background())
-		s.Require().NoError(err)
-		s.Equal(pki.CertFingerprint([]byte("x")), got.Current)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a record that the controller's previous key signed is its own",
+			validateFunc: func() {
+				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
+				s.keys.SetPreviousControllerPublicKey(pub)
+				s.record(pki.CertRecord{Serial: 5, Name: "nats", Current: []byte("x")}, priv)
+				got, err := s.rotation(true).Status(context.Background())
+				s.Require().NoError(err)
+				s.Equal(pki.CertFingerprint([]byte("x")), got.Current)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *CertRotationPublicTestSuite) TestNew() {
-	s.Run("when the config has no clock, a request takes the time now", func() {
-		s.noRecord()
-		s.kv.EXPECT().KVCreate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any()).
-			Return(uint64(1), nil)
-		before := time.Now()
-		got, err := certrotation.New(certrotation.Config{
-			KV: s.kv, Bucket: bucket, Serials: serials, Keys: s.keys, Source: s.src,
-			Served: func(context.Context) ([]byte, error) { return s.served, nil },
-		}).Start(context.Background())
-		s.Require().NoError(err)
-		s.WithinRange(got.RequestedAt, before, time.Now())
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the config has no clock, a request takes the time now",
+			validateFunc: func() {
+				s.noRecord()
+				s.kv.EXPECT().KVCreate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any()).
+					Return(uint64(1), nil)
+				before := time.Now()
+				got, err := certrotation.New(certrotation.Config{
+					KV: s.kv, Bucket: bucket, Serials: serials, Keys: s.keys, Source: s.src,
+					Served: func(context.Context) ([]byte, error) { return s.served, nil },
+				}).Start(context.Background())
+				s.Require().NoError(err)
+				s.WithinRange(got.RequestedAt, before, time.Now())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *CertRotationPublicTestSuite) TestStart() {

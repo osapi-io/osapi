@@ -279,30 +279,45 @@ func (s *StorePublicTestSuite) TestRotate() {
 }
 
 func (s *StorePublicTestSuite) TestRotateSubscribe() {
-	s.Run("a subscription that NATS refuses", func() {
-		err := s.watcher.ServeRotate(
-			context.Background(),
-			func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
-				return nil, errors.New("no permission")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a subscription that NATS refuses",
+			validateFunc: func() {
+				err := s.watcher.ServeRotate(
+					context.Background(),
+					func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
+						return nil, errors.New("no permission")
+					},
+				)
+				s.ErrorContains(err, "subscribe to rotations: no permission")
 			},
-		)
-		s.ErrorContains(err, "subscribe to rotations: no permission")
-	})
-	s.Run("a request whose reply subject is not an inbox gets no answer", func() {
-		var handler natsclient.MsgHandler
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		s.Require().NoError(s.watcher.ServeRotate(
-			ctx,
-			func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
-				handler = h
+		},
+		{
+			name: "a request whose reply subject is not an inbox gets no answer",
+			validateFunc: func() {
+				var handler natsclient.MsgHandler
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				s.Require().NoError(s.watcher.ServeRotate(
+					ctx,
+					func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+						handler = h
 
-				return &nats.Subscription{}, nil
+						return &nats.Subscription{}, nil
+					},
+				))
+				// The mock of the connection fails on a Respond.
+				s.NotPanics(
+					func() { handler(ctx, &nats.Msg{Reply: "outside.subject.a", Data: []byte("{}")}) },
+				)
 			},
-		))
-		// The mock of the connection fails on a Respond.
-		s.NotPanics(
-			func() { handler(ctx, &nats.Msg{Reply: "outside.subject.a", Data: []byte("{}")}) },
-		)
-	})
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

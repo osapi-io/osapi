@@ -590,39 +590,55 @@ func (s *MethodsPublicTestSuite) TestJoin() {
 		Signature:     base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte("x"))),
 	}}
 
-	s.Run("when the token admits, the answer is the controller's key", func() {
-		joiner := mocks.NewMockJoiner(s.ctrl)
-		ctrlKey := make(ed25519.PublicKey, ed25519.PublicKeySize)
-		joiner.EXPECT().
-			Join(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, req pki.JoinRequest) (ed25519.PublicKey, error) {
-				s.Equal("osapi_jt_t1.secret", req.Token)
-				s.Equal(pub, req.PublicKey, "the key, decoded from base64")
-				s.Equal("XKEY", req.EncryptionKey)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the token admits, the answer is the controller's key",
+			validateFunc: func() {
+				joiner := mocks.NewMockJoiner(s.ctrl)
+				ctrlKey := make(ed25519.PublicKey, ed25519.PublicKeySize)
+				joiner.EXPECT().
+					Join(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, req pki.JoinRequest) (ed25519.PublicKey, error) {
+						s.Equal("osapi_jt_t1.secret", req.Token)
+						s.Equal(pub, req.PublicKey, "the key, decoded from base64")
+						s.Equal("XKEY", req.EncryptionKey)
 
-				return ctrlKey, nil
-			})
+						return ctrlKey, nil
+					})
 
-		got, err := agent.Join(s.ctx, agent.Deps{Joiner: joiner}, in)
+				got, err := agent.Join(s.ctx, agent.Deps{Joiner: joiner}, in)
 
-		s.Require().NoError(err)
-		s.Equal(base64.StdEncoding.EncodeToString(ctrlKey), got.ControllerPublicKey)
-	})
+				s.Require().NoError(err)
+				s.Equal(base64.StdEncoding.EncodeToString(ctrlKey), got.ControllerPublicKey)
+			},
+		},
+		{
+			name: "when the token does not admit, it is the error",
+			validateFunc: func() {
+				joiner := mocks.NewMockJoiner(s.ctrl)
+				joiner.EXPECT().Join(gomock.Any(), gomock.Any()).Return(nil, jointoken.ErrExpired)
 
-	s.Run("when the token does not admit, it is the error", func() {
-		joiner := mocks.NewMockJoiner(s.ctrl)
-		joiner.EXPECT().Join(gomock.Any(), gomock.Any()).Return(nil, jointoken.ErrExpired)
+				_, err := agent.Join(s.ctx, agent.Deps{Joiner: joiner}, in)
 
-		_, err := agent.Join(s.ctx, agent.Deps{Joiner: joiner}, in)
+				s.ErrorIs(err, jointoken.ErrExpired)
+			},
+		},
+		{
+			name: "when the controller takes no join, it says so",
+			validateFunc: func() {
+				_, err := agent.Join(s.ctx, agent.Deps{}, in)
 
-		s.ErrorIs(err, jointoken.ErrExpired)
-	})
+				s.ErrorIs(err, admission.ErrNoJoinTokens)
+			},
+		},
+	}
 
-	s.Run("when the controller takes no join, it says so", func() {
-		_, err := agent.Join(s.ctx, agent.Deps{}, in)
-
-		s.ErrorIs(err, admission.ErrNoJoinTokens)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpecEnums() {

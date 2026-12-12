@@ -124,146 +124,207 @@ func (s *StorePublicTestSuite) serveJoin(
 }
 
 func (s *StorePublicTestSuite) TestServeJoin() {
-	s.Run("a token that admits gets the controller's key and the agent user", func() {
-		log := &joinLog{}
-		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
-		defer s.watcher.SetAudit(nil)
-		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		ekey, _ := ecdh.P256().GenerateKey(rand.Reader)
-		data, _ := json.Marshal(
-			joinRequestWith("osapi_jt_t1.secret", pki.EncodeEncryptionKey(ekey.PublicKey())))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a token that admits gets the controller's key and the agent user",
+			validateFunc: func() {
+				log := &joinLog{}
+				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
+				defer s.watcher.SetAudit(nil)
+				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+				ekey, _ := ecdh.P256().GenerateKey(rand.Reader)
+				data, _ := json.Marshal(
+					joinRequestWith(
+						"osapi_jt_t1.secret",
+						pki.EncodeEncryptionKey(ekey.PublicKey()),
+					),
+				)
 
-		reply := s.serveJoin(data, nil)
+				reply := s.serveJoin(data, nil)
 
-		s.Empty(reply.Error)
-		s.Len(reply.ControllerPublicKey, 32)
-		s.Equal("agent", reply.NATS.Username)
-		// The password is sealed to the encryption key of the request.
-		s.NotContains(reply.NATS.Password, "pw")
-		password, err := seal.OpenOne(pki.JoinPasswordID("m-1"), reply.NATS.Password,
-			reply.NATS.PasswordFrom, reply.NATS.PasswordKey, ekey)
-		s.Require().NoError(err)
-		s.Equal("pw", password.Reveal())
-		s.Equal(
-			map[string]string{"group": "web"},
-			reply.Labels,
-			"the agent gets the token's labels",
-		)
-		s.Require().Len(log.entries, 1)
-		e := log.entries[0]
-		s.Equal("t1", e.User, "the token's ID, never the token")
-		s.Equal(audit.ActorJoinToken, e.Actor)
-		s.Equal("agent.join", e.Action)
-		s.Equal("m-1", e.Target)
-		s.Equal("NATS", e.Method)
-		s.Equal("osapi.join.request", e.Path)
-		s.Equal("agent.join", e.OperationID)
-		s.Equal(200, e.ResponseCode)
-		s.Equal("machine_id=m-1 hostname=web-01", e.RequestSummary)
-		s.NotContains(e.RequestSummary+e.User, "secret")
-		// The join continues the trace of its message, not of ServeJoin.
-		s.Equal(messageSpan.TraceID().String(), e.TraceID)
-	})
+				s.Empty(reply.Error)
+				s.Len(reply.ControllerPublicKey, 32)
+				s.Equal("agent", reply.NATS.Username)
+				// The password is sealed to the encryption key of the request.
+				s.NotContains(reply.NATS.Password, "pw")
+				password, err := seal.OpenOne(pki.JoinPasswordID("m-1"), reply.NATS.Password,
+					reply.NATS.PasswordFrom, reply.NATS.PasswordKey, ekey)
+				s.Require().NoError(err)
+				s.Equal("pw", password.Reveal())
+				s.Equal(
+					map[string]string{"group": "web"},
+					reply.Labels,
+					"the agent gets the token's labels",
+				)
+				s.Require().Len(log.entries, 1)
+				e := log.entries[0]
+				s.Equal("t1", e.User, "the token's ID, never the token")
+				s.Equal(audit.ActorJoinToken, e.Actor)
+				s.Equal("agent.join", e.Action)
+				s.Equal("m-1", e.Target)
+				s.Equal("NATS", e.Method)
+				s.Equal("osapi.join.request", e.Path)
+				s.Equal("agent.join", e.OperationID)
+				s.Equal(200, e.ResponseCode)
+				s.Equal("machine_id=m-1 hostname=web-01", e.RequestSummary)
+				s.NotContains(e.RequestSummary+e.User, "secret")
+				// The join continues the trace of its message, not of ServeJoin.
+				s.Equal(messageSpan.TraceID().String(), e.TraceID)
+			},
+		},
+		{
+			name: "a token that does not admit gets why, and no user",
+			validateFunc: func() {
+				log := &joinLog{err: errors.New("audit down")}
+				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
+				defer s.watcher.SetAudit(nil)
+				s.watcher.SetJoinTokens(
+					tokensOf{err: jointoken.ErrExpired}.mock(gomock.NewController(s.T())),
+				)
+				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 
-	s.Run("a token that does not admit gets why, and no user", func() {
-		log := &joinLog{err: errors.New("audit down")}
-		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
-		defer s.watcher.SetAudit(nil)
-		s.watcher.SetJoinTokens(
-			tokensOf{err: jointoken.ErrExpired}.mock(gomock.NewController(s.T())),
-		)
-		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				reply := s.serveJoin(data, errors.New("no reply subject"))
 
-		reply := s.serveJoin(data, errors.New("no reply subject"))
+				s.Equal(jointoken.ErrExpired.Error(), reply.Error)
+				s.Require().Len(log.entries, 1)
+				s.Equal(403, log.entries[0].ResponseCode)
+				s.Empty(reply.NATS.Password)
+				s.Empty(reply.ControllerPublicKey)
+			},
+		},
+		{
+			name: "a machine that is admitted but gets no user is told why",
+			validateFunc: func() {
+				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				var handler natsclient.MsgHandler
+				ready := make(chan struct{})
+				var got []byte
+				s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _ *nats.Msg, d []byte) error {
+						got = d
 
-		s.Equal(jointoken.ErrExpired.Error(), reply.Error)
-		s.Require().Len(log.entries, 1)
-		s.Equal(403, log.entries[0].ResponseCode)
-		s.Empty(reply.NATS.Password)
-		s.Empty(reply.ControllerPublicKey)
-	})
+						return nil
+					})
+				ctx, cancel := context.WithCancel(context.Background())
+				done := make(chan error, 1)
+				go func() {
+					done <- s.watcher.ServeJoin(ctx,
+						func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+							handler = h
+							close(ready)
 
-	s.Run("a machine that is admitted but gets no user is told why", func() {
-		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
-		var handler natsclient.MsgHandler
-		ready := make(chan struct{})
-		var got []byte
-		s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, _ *nats.Msg, d []byte) error {
-				got = d
+							return &nats.Subscription{}, nil
+						},
+						func(pki.JoinRequest) (pki.JoinNATS, error) {
+							return pki.JoinNATS{}, errors.New("no user key")
+						})
+				}()
+				<-ready
+				handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: data})
+				cancel()
+				s.Require().NoError(<-done)
+				var reply pki.JoinReply
+				s.Require().NoError(json.Unmarshal(got, &reply))
+				s.Equal("the controller could not give a NATS user: no user key", reply.Error)
+				s.Empty(reply.ControllerPublicKey)
+			},
+		},
+		{
+			name: "a request with no NATS user key admits nothing, and takes no use",
+			validateFunc: func() {
+				calls := 0
+				s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
+				req := joinRequest("osapi_jt_t1.c2VjcmV0")
+				req.NATSUserKey = ""
+				data, _ := json.Marshal(req)
 
-				return nil
-			})
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error, 1)
-		go func() {
-			done <- s.watcher.ServeJoin(ctx,
-				func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
-					handler = h
-					close(ready)
+				reply := s.serveJoin(data, nil)
 
-					return &nats.Subscription{}, nil
-				},
-				func(pki.JoinRequest) (pki.JoinNATS, error) {
-					return pki.JoinNATS{}, errors.New("no user key")
-				})
-		}()
-		<-ready
-		handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: data})
-		cancel()
-		s.Require().NoError(<-done)
-		var reply pki.JoinReply
-		s.Require().NoError(json.Unmarshal(got, &reply))
-		s.Equal("the controller could not give a NATS user: no user key", reply.Error)
-		s.Empty(reply.ControllerPublicKey)
-	})
+				s.Equal("the request has no NATS user key", reply.Error)
+				s.Equal(0, calls)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "a request that is not JSON gets why",
+			validateFunc: func() {
+				log := &joinLog{}
+				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
+				defer s.watcher.SetAudit(nil)
+				reply := s.serveJoin([]byte("{"), nil)
+				s.Require().Len(log.entries, 1)
+				s.Equal(audit.ActorJoinToken, log.entries[0].Actor)
+				s.Empty(log.entries[0].User, "a request that is not JSON names no token")
 
-	s.Run("a request with no NATS user key admits nothing, and takes no use", func() {
-		calls := 0
-		s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
-		req := joinRequest("osapi_jt_t1.c2VjcmV0")
-		req.NATSUserKey = ""
-		data, _ := json.Marshal(req)
+				s.Equal("the join request is not JSON", reply.Error)
+			},
+		},
+		{
+			name: "a reply that fails is logged",
+			validateFunc: func() {
+				var handler natsclient.MsgHandler
+				ready := make(chan struct{})
+				ctx, cancel := context.WithCancel(context.Background())
+				done := make(chan error, 1)
+				go func() {
+					done <- s.watcher.ServeJoin(ctx, func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+						handler = h
+						close(ready)
 
-		reply := s.serveJoin(data, nil)
+						return &nats.Subscription{}, nil
+					}, admission.StaticUser(pki.JoinNATS{}))
+				}()
+				<-ready
+				s.nc.EXPECT().
+					Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nats.ErrMsgNoReply)
+				s.NotPanics(
+					func() { handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: []byte("{")}) },
+				)
+				cancel()
+				s.NoError(<-done)
+			},
+		},
+		{
+			name: "a subscription that fails is the error",
+			validateFunc: func() {
+				err := s.watcher.ServeJoin(
+					context.Background(),
+					func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
+						return nil, errors.New("no permission")
+					},
+					admission.StaticUser(pki.JoinNATS{}),
+				)
 
-		s.Equal("the request has no NATS user key", reply.Error)
-		s.Equal(0, calls)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-	})
+				s.ErrorContains(err, "subscribe to join requests: no permission")
+			},
+		},
+		{
+			name: "a subscription that fails because ctx ended, as at a shutdown, is no error",
+			validateFunc: func() {
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+				err := s.watcher.ServeJoin(
+					ctx,
+					func(ctx context.Context, _, _ string, _ natsclient.MsgHandler) (*nats.Subscription, error) {
+						return nil, ctx.Err()
+					},
+					admission.StaticUser(pki.JoinNATS{}),
+				)
 
-	s.Run("a request that is not JSON gets why", func() {
-		log := &joinLog{}
-		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
-		defer s.watcher.SetAudit(nil)
-		reply := s.serveJoin([]byte("{"), nil)
-		s.Require().Len(log.entries, 1)
-		s.Equal(audit.ActorJoinToken, log.entries[0].Actor)
-		s.Empty(log.entries[0].User, "a request that is not JSON names no token")
+				s.NoError(err)
+			},
+		},
+	}
 
-		s.Equal("the join request is not JSON", reply.Error)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 
-	s.Run("a reply that fails is logged", func() {
-		var handler natsclient.MsgHandler
-		ready := make(chan struct{})
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error, 1)
-		go func() {
-			done <- s.watcher.ServeJoin(ctx, func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
-				handler = h
-				close(ready)
-
-				return &nats.Subscription{}, nil
-			}, admission.StaticUser(pki.JoinNATS{}))
-		}()
-		<-ready
-		s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).Return(nats.ErrMsgNoReply)
-		s.NotPanics(func() { handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: []byte("{")}) })
-		cancel()
-		s.NoError(<-done)
-	})
 	for _, reply := range []string{"", "outside.subject.a", "outside.subject.b"} {
 		s.Run(
 			"a request whose reply subject is "+reply+" is dropped: no answer and no use",
@@ -294,30 +355,4 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 			},
 		)
 	}
-
-	s.Run("a subscription that fails is the error", func() {
-		err := s.watcher.ServeJoin(
-			context.Background(),
-			func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
-				return nil, errors.New("no permission")
-			},
-			admission.StaticUser(pki.JoinNATS{}),
-		)
-
-		s.ErrorContains(err, "subscribe to join requests: no permission")
-	})
-
-	s.Run("a subscription that fails because ctx ended, as at a shutdown, is no error", func() {
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		err := s.watcher.ServeJoin(
-			ctx,
-			func(ctx context.Context, _, _ string, _ natsclient.MsgHandler) (*nats.Subscription, error) {
-				return nil, ctx.Err()
-			},
-			admission.StaticUser(pki.JoinNATS{}),
-		)
-
-		s.NoError(err)
-	})
 }

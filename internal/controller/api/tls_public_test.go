@@ -257,9 +257,28 @@ func TestTLSPublicTestSuite(t *testing.T) {
 
 // TestWithTLS: a server with a TLS config serves HTTPS.
 func (s *TLSPublicTestSuite) TestWithTLS() {
-	c, err := api.TLSConfig(context.Background(), noPending, config.ServerTLS{}, s.T().TempDir())
-	s.Require().NoError(err)
-	s.NotNil(api.New(config.Config{}, slog.Default(), api.WithTLS(c)))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a server with a TLS config serves HTTPS",
+			validateFunc: func() {
+				c, err := api.TLSConfig(
+					context.Background(),
+					noPending,
+					config.ServerTLS{},
+					s.T().TempDir(),
+				)
+				s.Require().NoError(err)
+				s.NotNil(api.New(config.Config{}, slog.Default(), api.WithTLS(c)))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestCertFingerprint is the SHA-256 of the served certificate, of a set
@@ -268,23 +287,49 @@ func (s *TLSPublicTestSuite) TestCertFingerprint() {
 	dir := s.T().TempDir()
 	_, err := api.TLSConfig(context.Background(), noPending, config.ServerTLS{}, dir)
 	s.Require().NoError(err)
-
 	self, err := api.CertFingerprint(config.ServerTLS{}, dir)
 	s.Require().NoError(err)
-	s.Regexp(`^SHA256:[0-9a-f]{64}$`, self)
 
-	set, err := api.CertFingerprint(
-		config.ServerTLS{CertFile: filepath.Join(dir, api.SelfSignedCert)},
-		"/elsewhere",
-	)
-	s.Require().NoError(err)
-	s.Equal(self, set, "the same certificate has the same fingerprint")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when no certificate is set, it is the fingerprint of the self-signed one",
+			validateFunc: func() {
+				s.Regexp(`^SHA256:[0-9a-f]{64}$`, self)
+			},
+		},
+		{
+			name: "when a certificate is set, it is the fingerprint of that certificate",
+			validateFunc: func() {
+				set, err := api.CertFingerprint(
+					config.ServerTLS{CertFile: filepath.Join(dir, api.SelfSignedCert)},
+					"/elsewhere",
+				)
+				s.Require().NoError(err)
+				s.Equal(self, set, "the same certificate has the same fingerprint")
+			},
+		},
+		{
+			name: "when there is no certificate, it is an error",
+			validateFunc: func() {
+				_, err := api.CertFingerprint(config.ServerTLS{}, s.T().TempDir())
+				s.ErrorContains(err, "read the API's certificate")
+			},
+		},
+		{
+			name: "when the certificate is not PEM, it is an error",
+			validateFunc: func() {
+				bad := filepath.Join(dir, "bad.crt")
+				s.Require().NoError(os.WriteFile(bad, []byte("not pem"), 0o600))
+				_, err := api.CertFingerprint(config.ServerTLS{CertFile: bad}, dir)
+				s.ErrorContains(err, "no PEM certificate")
+			},
+		},
+	}
 
-	_, err = api.CertFingerprint(config.ServerTLS{}, s.T().TempDir())
-	s.ErrorContains(err, "read the API's certificate")
-
-	bad := filepath.Join(dir, "bad.crt")
-	s.Require().NoError(os.WriteFile(bad, []byte("not pem"), 0o600))
-	_, err = api.CertFingerprint(config.ServerTLS{CertFile: bad}, dir)
-	s.ErrorContains(err, "no PEM certificate")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

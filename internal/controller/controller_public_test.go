@@ -656,23 +656,35 @@ func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 }
 
 func (s *ControllerPublicTestSuite) TestBackground() {
-	s.Run("when the function fails logs the error", func() {
-		done := make(chan struct{})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the function fails logs the error",
+			validateFunc: func() {
+				done := make(chan struct{})
 
-		controller.ExportBackground(
-			context.Background(),
-			slog.Default(),
-			"test watcher",
-			func(context.Context) error {
-				defer close(done)
-				return errBoom
+				controller.ExportBackground(
+					context.Background(),
+					slog.Default(),
+					"test watcher",
+					func(context.Context) error {
+						defer close(done)
+						return errBoom
+					},
+				)
+
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					s.Fail("the function did not run")
+				}
 			},
-		)
+		},
+	}
 
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			s.Fail("the function did not run")
-		}
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
