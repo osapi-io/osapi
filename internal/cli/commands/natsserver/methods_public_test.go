@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -33,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver/mocks"
 	"github.com/osapi-io/osapi/internal/config"
@@ -47,6 +49,8 @@ type MethodsPublicTestSuite struct {
 // error of Start, the version of the heartbeat, the service of the tracer,
 // the spans that reached it, and whether it stopped.
 type startResult struct {
+	// cfg is the config of the row.
+	cfg     config.Config
 	n       int
 	version string
 	err     error
@@ -61,9 +65,11 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		name           string
 		metrics        bool
 		badMetricsCert bool
-		newErr         error
-		tracerErr      error
-		validateFunc   func(r startResult)
+		// metricsTLS turns on TLS of the metrics server, with no certificate.
+		metricsTLS   bool
+		newErr       error
+		tracerErr    error
+		validateFunc func(r startResult)
 	}{
 		{
 			name:           "when the metrics server is on and its certificate does not load, it is the error",
@@ -79,6 +85,18 @@ func (s *MethodsPublicTestSuite) TestStart() {
 				s.Require().NoError(r.err)
 				s.Equal(1, r.n)
 				s.Equal("v1.2.3", r.version)
+			},
+		},
+		{
+			name:       "when the metrics server makes its certificate, NATS keeps its audit entry",
+			metrics:    true,
+			metricsTLS: true,
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				b, err := os.ReadFile(server.Pending(r.cfg.NATS.Server, nil).File())
+				s.Require().NoError(err)
+				s.Contains(string(b), `"target":"nats-metrics"`)
+				s.Contains(string(b), `"user":"nats"`)
 			},
 		},
 		{
@@ -130,6 +148,11 @@ func (s *MethodsPublicTestSuite) TestStart() {
 				AnyTimes()
 			cfg := config.Config{}
 			cfg.NATS.Server.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
+			if tc.metricsTLS {
+				cfg.NATS.Server.Metrics.TLS = config.ServerTLS{Enabled: true}
+				cfg.NATS.Server.KeyDir = s.T().TempDir()
+				cfg.NATS.Server.StoreDir = s.T().TempDir()
+			}
 			if tc.badMetricsCert {
 				cfg.NATS.Server.Metrics.TLS = config.ServerTLS{
 					Enabled:  true,
@@ -170,7 +193,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 
 			r, err := natsserver.Start(context.Background(), d)
 			tc.validateFunc(startResult{
-				n: len(r.Components), version: version, err: err, service: service,
+				cfg: cfg, n: len(r.Components), version: version, err: err, service: service,
 				spans: spans, stopped: &stopped,
 				cleanup: func() { r.Cleanup(context.Background()) },
 			})

@@ -39,6 +39,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -183,6 +184,30 @@ func startServer(
 	return cfg
 }
 
+// auditEntry is the entry of action in the audit stream of the NATS that
+// cfg names.
+func (s *ControllerPublicTestSuite) auditEntry(
+	cfg config.Config,
+	action string,
+) audit.Entry {
+	nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
+	s.Require().NoError(err)
+	defer bus.Close(nc)
+	ns := cfg.Controller.NATS.Namespace
+	store := audit.NewStreamStore(slog.Default(), nc, bus.AuditStream(ns, cfg.NATS.Audit).Name,
+		ns+"."+cfg.NATS.Audit.Subject)
+	entries, _, err := store.List(context.Background(), 50, 0)
+	s.Require().NoError(err)
+	for _, e := range entries {
+		if e.Action == action {
+			return e
+		}
+	}
+	s.FailNow("no audit entry " + action)
+
+	return audit.Entry{}
+}
+
 // natsOptions are the client options for the NATS that cfg names.
 func natsOptions(
 	cfg config.Config,
@@ -247,6 +272,21 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		{
 			name: "when NATS runs serves the API and answers health checks",
 			cfg:  func() config.Config { return startServer(s.T()) },
+		},
+		{
+			name: "when the API serves TLS with no certificate, it makes api.crt and audits it",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.API.TLS.Enabled = true
+				return cfg
+			},
+			validateFunc: func(cfg config.Config) {
+				s.NoFileExists(controller.Pending(cfg, nil).File())
+				e := s.auditEntry(cfg, "cert.create")
+				s.Equal("api", e.Target)
+				s.Equal("controller", e.User)
+				s.Equal(audit.ActorSystem, e.Actor)
+			},
 		},
 		{
 			name: "when a route is wired wrong does not start",

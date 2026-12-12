@@ -21,22 +21,33 @@
 package api_test
 
 import (
+	"context"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
 )
 
 type TLSPublicTestSuite struct {
 	suite.Suite
+
+	// spans are the spans that a row of TestTLSConfig ended.
+	spans *tracetest.SpanRecorder
 }
 
 // leaf is the certificate of the first PEM block of file.
@@ -71,12 +82,27 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 				info, err := os.Stat(filepath.Join(dir, api.SelfSignedKey))
 				s.Require().NoError(err)
 				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+				pending := s.pending(dir)
+				s.Contains(pending, `"action":"cert.create"`)
+				s.Contains(pending, `"target":"api"`)
+				spans := s.spans.Ended()
+				i := slices.IndexFunc(spans, func(sp sdktrace.ReadOnlySpan) bool {
+					return sp.Name() == "controller.api_cert.create"
+				})
+				s.Require().GreaterOrEqual(i, 0)
+				s.Contains(spans[i].Attributes(),
+					attribute.String("osapi.path", filepath.Join(dir, api.SelfSignedCert)))
+				key, err := os.ReadFile(filepath.Join(dir, api.SelfSignedKey))
+				s.Require().NoError(err)
+				entries, err := audittest.Pending(filepath.Join(dir, "state", "audit.pending"))
+				s.Require().NoError(err)
+				s.Empty(audittest.Leaks(string(key), entries, spans))
 			},
 		},
 		{
 			name: "when the self-signed certificate exists, it is used again",
 			setup: func(dir string) config.ServerTLS {
-				_, err := api.TLSConfig(config.ServerTLS{}, dir)
+				_, err := api.TLSConfig(context.Background(), noPending, config.ServerTLS{}, dir)
 				s.Require().NoError(err)
 				s.Require().NoError(os.WriteFile(filepath.Join(dir, "marker"), nil, 0o600))
 
@@ -89,12 +115,18 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 					"osapi.example.com",
 					"made the first time, with no URL",
 				)
+				s.Empty(s.pending(dir))
 			},
 		},
 		{
 			name: "when a certificate is set, it is served",
 			setup: func(dir string) config.ServerTLS {
-				_, err := api.TLSConfig(config.ServerTLS{}, filepath.Join(dir, "real"))
+				_, err := api.TLSConfig(
+					context.Background(),
+					noPending,
+					config.ServerTLS{},
+					filepath.Join(dir, "real"),
+				)
 				s.Require().NoError(err)
 
 				return config.ServerTLS{
@@ -179,6 +211,10 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			defer api.ResetTLSFns()
+			s.spans = tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
+			defer otel.SetTracerProvider(previous)
 			dir := s.T().TempDir()
 			c := tc.setup(dir)
 			keyDir := dir
@@ -186,6 +222,11 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 				keyDir = filepath.Join(dir, "file", "pki")
 			}
 			_, err := api.TLSConfig(
+				context.Background(),
+				audit.Pending{
+					Dir: filepath.Join(dir, "state"), User: "controller",
+					Log: slog.New(slog.DiscardHandler),
+				},
 				c,
 				keyDir,
 				"https://osapi.example.com:8443",
@@ -197,13 +238,26 @@ func (s *TLSPublicTestSuite) TestTLSConfig() {
 	}
 }
 
+// noPending keeps no audit entry, for a certificate that a row makes first.
+var noPending = audit.Pending{Log: slog.New(slog.DiscardHandler)}
+
+// pending is the pending audit entries of the journal of a row in dir, or ""
+// for none.
+func (s *TLSPublicTestSuite) pending(
+	dir string,
+) string {
+	b, _ := os.ReadFile(filepath.Join(dir, "state", "audit.pending"))
+
+	return string(b)
+}
+
 func TestTLSPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TLSPublicTestSuite))
 }
 
 // TestWithTLS: a server with a TLS config serves HTTPS.
 func (s *TLSPublicTestSuite) TestWithTLS() {
-	c, err := api.TLSConfig(config.ServerTLS{}, s.T().TempDir())
+	c, err := api.TLSConfig(context.Background(), noPending, config.ServerTLS{}, s.T().TempDir())
 	s.Require().NoError(err)
 	s.NotNil(api.New(config.Config{}, slog.Default(), api.WithTLS(c)))
 }
@@ -212,7 +266,7 @@ func (s *TLSPublicTestSuite) TestWithTLS() {
 // certificate or of the self-signed one.
 func (s *TLSPublicTestSuite) TestCertFingerprint() {
 	dir := s.T().TempDir()
-	_, err := api.TLSConfig(config.ServerTLS{}, dir)
+	_, err := api.TLSConfig(context.Background(), noPending, config.ServerTLS{}, dir)
 	s.Require().NoError(err)
 
 	self, err := api.CertFingerprint(config.ServerTLS{}, dir)

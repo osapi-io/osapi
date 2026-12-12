@@ -109,7 +109,8 @@ has an `actor`, the kind of who made the change, an `action` and a `target`. Its
 | `system`     | `controller`                                  | `agent.refuse` (403): the first result of a machine whose signature is not its admitted key                                                                   | the machine ID                                                                 |
 | `system`     | `controller`                                  | `key.rotate`: the switch to the next key of the controller, with the fingerprints of the previous key and the new key                                         | `controller`                                                                   |
 | `system`     | `agent_ttl`                                   | `nats.revocation.remove`: a revocation of a NATS user that is older than `controller.join.agent_ttl`. Two controllers can each write one for the same removal | the public key of the NATS user                                                |
-| `system`     | `nats`                                        | `natsauth.create` and `natsauth.update` of the credentials, `cert.create` of its certificate, `key.create` of the JetStream key, at its first start           | the directory of the credentials, `nats` or `jetstream`                        |
+| `system`     | `nats`                                        | `natsauth.create` and `natsauth.update` of the credentials, `cert.create` of its certificates, `key.create` of the JetStream key, at its first start          | the directory of the credentials, the certificate or `jetstream`               |
+| `system`     | `controller`                                  | `cert.create` of its certificates: at its first start, or a metrics certificate that names an old hostname                                                    | `api` or `controller-metrics`                                                  |
 | `join-token` | the token's ID                                | `agent.join` (200, or 403 when refused)                                                                                                                       | the machine ID                                                                 |
 | `agent`      | the machine ID                                | `agent.enroll.request` (202), the first request of a machine or one with a new key                                                                            | the machine ID                                                                 |
 | `agent`      | the machine ID                                | `agent.nats.renew` (200, or 400, 403, 500 when refused)                                                                                                       | the machine ID                                                                 |
@@ -117,12 +118,16 @@ has an `actor`, the kind of who made the change, an `action` and a `target`. Its
 | `local`      | the user of the operating system of a command | `jointoken.create`, `jointoken.revoke`, `token.generate`, `key.create`, `key.rotate`, `cert.rotate`                                                           | the token's ID, the token's subject, or the name of the key or the certificate |
 | `local`      | the user of the operating system of a command | `natsauth.create`, `nats.setup`                                                                                                                               | the directory, the key file, or the server                                     |
 
-The summary of `cert.create` and `key.create` of NATS names the file. NATS keeps
-the entry of each write of its first start in `audit.pending` in
-`nats.server.store_dir` before the write, and sends it when its audit stream
-exists. A start that fails after the write sends the entry at the next start. An
-entry whose write did not make its file is not sent. A pending file that does
-not parse goes to `audit.pending.bad`, with a warning in the log.
+The target of `cert.create` is the name of the certificate, as
+`osapi pki cert list` shows it, such as `nats-metrics`. The summary of
+`cert.create` and `key.create` names the file. NATS and the controller keep the
+entry of each write of their first start in `audit.pending`, in
+`nats.server.store_dir` or `controller.pki.key_dir`, before the write, and send
+it when the audit stream exists. A start that fails after the write sends the
+entry at the next start. An entry whose write did not make its file is not sent.
+A pending file that does not parse goes to `audit.pending.bad`, with a warning
+in the log. The metrics certificate of an agent has its span and no entry,
+because an agent host keeps no audit log.
 
 A local command connects to NATS as the controller does, and writes its entry to
 the audit stream. An entry never has the token or a secret: only its ID. An

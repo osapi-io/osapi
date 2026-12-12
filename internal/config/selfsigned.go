@@ -115,9 +115,7 @@ func (s ServerTLS) WithSelfSigned(
 		return s, nil
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
-	// A pair that does not load, such as a certificate that a crash cut
-	// short or a key that is gone, is made again: it could never serve.
-	if _, err := tls.LoadX509KeyPair(certFile, keyFile); err != nil {
+	if s.NeedsSelfSigned(dir, name, false) {
 		if err := writeSelfSigned(certFile, keyFile, keyMode(name), urls); err != nil {
 			return s, err
 		}
@@ -125,6 +123,29 @@ func (s ServerTLS) WithSelfSigned(
 	s.CertFile, s.KeyFile = certFile, keyFile
 
 	return s, nil
+}
+
+// NeedsSelfSigned reports whether WithSelfSigned, or WithCurrentSelfSigned
+// when current, writes the self-signed certificate name in dir: TLS is on
+// with no cert_file, and the pair does not load, such as a certificate that
+// a crash cut short or a key that is gone, which could never serve. With
+// current, a certificate that does not name this host's hostname now is
+// written too. A caller audits the write with it.
+func (s ServerTLS) NeedsSelfSigned(
+	dir string,
+	name string,
+	current bool,
+) bool {
+	if !s.Enabled || s.CertFile != "" {
+		return false
+	}
+	certFile, keyFile := SelfSignedFiles(dir, name)
+	if host, _ := SelfSignedHostname(); current && host != "" && !certNames(certFile, host) {
+		return true
+	}
+	_, err := tls.LoadX509KeyPair(certFile, keyFile)
+
+	return err != nil
 }
 
 // WithCurrentSelfSigned is WithSelfSigned, except that a self-signed

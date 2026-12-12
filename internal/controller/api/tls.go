@@ -21,6 +21,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
@@ -31,6 +32,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 )
 
@@ -45,17 +47,31 @@ const (
 )
 
 // TLSConfig is the server's TLS config: the certificate of c, or the
-// self-signed certificate in keyDir, which it makes when it does not exist.
-// A certificate that c names later replaces the self-signed one with no
-// other change. The server reads the files again when they change, at the
-// next handshake: a rotated certificate takes effect with no restart.
+// self-signed certificate in keyDir, which it makes when it does not exist,
+// through p. A certificate that c names later replaces the
+// self-signed one with no other change. The server reads the files again
+// when they change, at the next handshake: a rotated certificate takes
+// effect with no restart.
 func TLSConfig(
+	ctx context.Context,
+	p audit.Pending,
 	c config.ServerTLS,
 	keyDir string,
 	urls ...string,
 ) (*tls.Config, error) {
 	c.Enabled = true
-	c, err := c.WithSelfSigned(keyDir, "api", urls...)
+	write := func(context.Context) (err error) {
+		c, err = c.WithSelfSigned(keyDir, "api", urls...)
+		return err
+	}
+	var err error
+	if c.NeedsSelfSigned(keyDir, "api", false) {
+		certFile, _ := config.SelfSignedFiles(keyDir, "api")
+		err = p.Make(ctx, "controller.api_cert.create", certFile, "cert.create", "api",
+			"file="+certFile, write)
+	} else {
+		err = write(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}

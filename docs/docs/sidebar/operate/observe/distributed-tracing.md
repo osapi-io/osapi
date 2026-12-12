@@ -100,7 +100,10 @@ event.
 | `nats.publish`, `nats.process`                                  | both               | `messaging.destination.name`, the subject                                                                          |
 | `nats.operator.create`, `nats.operator.update`                  | `osapi-nats`       | `osapi.path`. The credentials that NATS makes at its first start, or the revocation files that it adds             |
 | `nats.tls_cert.create`, `nats.jetstream_key.create`             | `osapi-nats`       | `osapi.path`. The certificate or the JetStream key that NATS makes at its first start                              |
-| `nats.audit.pending`                                            | `osapi-nats`       | `osapi.audit.count`. The audit entries of the first-start writes, which NATS sends when the audit stream exists    |
+| `controller.api_cert.create`                                    | `osapi-controller` | `osapi.path`. The self-signed certificate of the API, which the controller makes at its first start                |
+| `metrics.cert.create`                                           | each process       | `osapi.path`. The certificate of a metrics server, at its first start, or for a new hostname                       |
+| `audit.pending`                                                 | `osapi-controller` | `osapi.audit.count`. The audit entries of the first-start writes, which it sends when the audit stream exists      |
+| `audit.pending`                                                 | `osapi-nats`       | `osapi.audit.count`. The audit entries of the first-start writes, which it sends when the audit stream exists      |
 
 Each span has `service.version`, the version of the binary that made it.
 

@@ -18,8 +18,10 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package audittest has what a test of a local command uses to expect its
-// audit entry from a mockgen mocks.MockWriter.
+// Package audittest has what a test uses for the audit log: to expect the
+// audit entry of a local command from a mockgen mocks.MockWriter, to read the
+// pending entries of an audit.Pending, and to find a secret in an entry or a
+// span.
 package audittest
 
 import (
