@@ -27,7 +27,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -39,6 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -323,7 +323,7 @@ func isMutatingMethod(
 }
 
 // routeParam is a parameter of a route of echo, such as :hostname.
-var routeParam = regexp.MustCompile(`:([A-Za-z_][A-Za-z0-9_]*)`)
+var routeParam = pattern.New(`:([A-Za-z_][A-Za-z0-9_]*)`)
 
 // summarizeRequest reads the request body, restores it for the handler, and
 // returns what the audit log should keep of it.

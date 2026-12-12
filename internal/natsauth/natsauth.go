@@ -33,7 +33,6 @@ import (
 	"fmt"
 	iofs "io/fs"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -47,6 +46,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/natsrevoke"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -380,7 +380,7 @@ func readOrMake(
 }
 
 // systemAccount is the system account's line of a resolver file.
-var systemAccount = regexp.MustCompile(`(?m)^system_account: (A[A-Z0-9]+)$`)
+var systemAccount = pattern.New(`(?m)^system_account: (A[A-Z0-9]+)$`)
 
 // writeOperator writes the files of an operator setup with k to dir.
 func writeOperator(

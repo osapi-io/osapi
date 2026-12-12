@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
@@ -482,7 +483,7 @@ func (m FileMode) String() string {
 }
 
 // stepName is the form of the name of a step: a word of a command line.
-var stepName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+var stepName = pattern.New(`^[a-z][a-z0-9-]*$`)
 
 // problems are the problems of the declaration of s.
 func (s *PrivilegedStep) problems() []string {

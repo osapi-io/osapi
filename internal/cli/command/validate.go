@@ -24,7 +24,6 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +32,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -40,7 +40,7 @@ import (
 
 // name is a group, a method, a segment or a word of Under: lowercase
 // letters and digits, starting with a letter.
-var name = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+var name = pattern.New(`^[a-z][a-z0-9]*$`)
 
 // Verbs are the verbs of a resource: each command is <resource> <verb>, and
 // a last word that is not one of these is an action in Actions.

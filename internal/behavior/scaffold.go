@@ -28,7 +28,6 @@ import (
 	gofmt "go/format"
 	"go/token"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -37,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // hostFS is the filesystem that the generator reads and writes, which a
@@ -48,7 +48,7 @@ const allFile = "internal/behaviors/all/all.go"
 
 // scaffoldName is a behavior name or a Go package name of a new behavior:
 // lowercase letters and digits.
-var scaffoldName = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+var scaffoldName = pattern.New(`^[a-z][a-z0-9]*$`)
 
 // Scaffold writes a new behavior's standard layout under
 // internal/behaviors/<package>/, in the osapi checkout at root, and registers it in

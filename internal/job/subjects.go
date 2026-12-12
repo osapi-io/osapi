@@ -46,9 +46,9 @@ package job
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -170,7 +170,7 @@ func SanitizeHostname(
 
 // unsafeNameChars are the characters that a NATS consumer or routing name
 // cannot hold, compiled once: SanitizeHostname runs for each job.
-var unsafeNameChars = regexp.MustCompile(`[^a-zA-Z0-9_]`)
+var unsafeNameChars = pattern.New(`[^a-zA-Z0-9_]`)
 
 // ParseTarget parses a --target value into routing components.
 // Returns routingType ("host", "label", AnyHost, or BroadcastHost), key, and value.

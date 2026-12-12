@@ -22,8 +22,9 @@ package guide
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // Term is one part of a DSL or format: how it is written, what it makes
@@ -146,7 +147,7 @@ var mdxEscapes = strings.NewReplacer(
 // [Configuration](../configuration.md), after the start or a character that
 // is not a letter, a digit or _. Uses[Deps]() has no target, and
 // Settings[T](h) is a call of a generic function, so neither is one.
-var mdLink = regexp.MustCompile(`(?:^|[^\w])(\[([^\[\]]+)\]\(([^()\s]+)\))`)
+var mdLink = pattern.New(`(?:^|[^\w])(\[([^\[\]]+)\]\(([^()\s]+)\))`)
 
 // MDX escapes the characters of s that MDX would parse, outside code spans:
 // osapi-<key>.conf is a tag to MDX, {key} an expression and *x* emphasis.

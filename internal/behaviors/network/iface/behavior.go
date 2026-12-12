@@ -23,13 +23,13 @@
 package iface
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
@@ -38,7 +38,7 @@ import (
 // in hex, split by colons.
 const macPattern = `^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`
 
-var macRE = regexp.MustCompile(macPattern)
+var macRE = pattern.New(macPattern)
 
 // The host of the Linux examples: eth0 has a DHCP address and the default
 // route, and lo is left out of a list.

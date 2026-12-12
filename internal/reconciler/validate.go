@@ -22,11 +22,11 @@ package reconciler
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -134,8 +134,8 @@ func Modes() []Mode {
 }
 
 var (
-	validName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	validPerm = regexp.MustCompile(`^[a-z][a-z0-9-]*:([a-z]+)$`)
+	validName = pattern.New(`^[a-z][a-z0-9-]*$`)
+	validPerm = pattern.New(`^[a-z][a-z0-9-]*:([a-z]+)$`)
 )
 
 // verbs are the verbs of a permission.

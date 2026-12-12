@@ -27,7 +27,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -37,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -588,7 +588,7 @@ func (c *Client) followHostname(
 }
 
 // invalidKeyChars is each character that a NATS key token cannot hold.
-var invalidKeyChars = regexp.MustCompile(`[^a-zA-Z0-9_\-]`)
+var invalidKeyChars = pattern.New(`[^a-zA-Z0-9_\-]`)
 
 // sanitizeKeyForNATS sanitizes a string for use as a NATS key.
 func sanitizeKeyForNATS(

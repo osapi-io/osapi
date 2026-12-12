@@ -23,18 +23,18 @@ package audittest
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // secretLine is a line of a secret that a check looks for: base64, hex or a
 // JWT, with no space, of 16 characters or more. The BEGIN and END lines of a
 // PEM block are not secret, and have spaces.
-var secretLine = regexp.MustCompile(`^[A-Za-z0-9+/=_.-]{16,}$`)
+var secretLine = pattern.New(`^[A-Za-z0-9+/=_.-]{16,}$`)
 
 // piece is the length of the parts of a secret line that Leaks looks for:
 // any part of a line of twice its length, less one, holds one whole piece.

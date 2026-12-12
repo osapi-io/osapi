@@ -25,12 +25,12 @@
 package install
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -87,7 +87,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Software),
 	behavior.CLI,
-	behavior.Validator("sha256_hex", regexp.MustCompile(sumPattern).MatchString,
+	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
 		func(t rule.Target) { t.Pattern(sumPattern) },
 		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
 	behavior.Read("get", Get).
