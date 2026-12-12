@@ -22,4 +22,5 @@ and `controller.client.security.bearer_token`, from
 Durations are Go durations, `30s`, `5m`, `168h`. A `d` suffix is rejected.
 
 `config validate` exits 1 with the field that failed. Fix that field and run it
-again. Do this before you start a component.
+again. Do this before you start a component. It also fails a key that osapi does
+not have, such as a misspelled key, which `start` ignores: the rule `key`.

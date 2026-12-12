@@ -206,6 +206,49 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				s.NotEmpty(got.Fixes["value"])
 			},
 		},
+		{
+			name: "when the file has keys that osapi does not have, a problem names each, by name, and the command fails",
+			deps: s.file(valid + "agent:\n  nosuchkey: 1\n  max_job: 2\n"),
+			validateFunc: func(got config.ValidateOutput, err error) {
+				s.True(errors.Is(err, command.FailedError{}))
+				s.False(got.Valid)
+				s.Require().Len(got.Problems, 2)
+				s.Equal("agent.max_job", got.Problems[0].Key)
+				p := got.Problems[1]
+				s.Equal("key", p.Rule)
+				s.Equal("agent.nosuchkey", p.Key)
+				s.Equal("osapi has no key agent.nosuchkey", p.Message)
+				s.NotEmpty(p.Fix)
+				s.Equal(p.Fix, got.Fixes["key"])
+			},
+		},
+		{
+			name: "when a key is under a key of the type map, such as a label, osapi has it",
+			deps: s.file(valid + "agent:\n  labels:\n    group: web\n"),
+			validateFunc: func(got config.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.True(got.Valid)
+			},
+		},
+		{
+			name: "when a section of the file is empty, it is not a key that osapi does not have",
+			deps: s.file(valid + "agent:\n"),
+			validateFunc: func(got config.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.True(got.Valid)
+			},
+		},
+		{
+			name: "when the file is not there, the only problem is the file",
+			deps: config.Deps{File: func() string {
+				return filepath.Join(s.T().TempDir(), "none.yaml")
+			}},
+			validateFunc: func(got config.ValidateOutput, err error) {
+				s.True(errors.Is(err, command.FailedError{}))
+				s.Len(got.Problems, 1)
+				s.Equal("file", got.Problems[0].Rule)
+			},
+		},
 	}
 
 	for _, tc := range tests {
