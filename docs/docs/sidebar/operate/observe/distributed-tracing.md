@@ -98,6 +98,9 @@ event.
 | `file.write`, `file.remove`, `file.chmod`, `file.chown`         | `osapi-agent`      | `file.path`, and `file.mode`, `file.size`, `file.uid` and `file.gid` where they apply. The content is not recorded |
 | `kv.<op>`, `objectstore.<op>`, `stream.<op>`                    | both               | `db.operation.name`, `db.namespace` (the bucket or the stream), `nats.kv.key` or `nats.object.name`                |
 | `nats.publish`, `nats.process`                                  | both               | `messaging.destination.name`, the subject                                                                          |
+| `nats.operator.create`, `nats.operator.update`                  | `osapi-nats`       | `osapi.path`. The credentials that NATS makes at its first start, or the revocation files that it adds             |
+| `nats.tls_cert.create`, `nats.jetstream_key.create`             | `osapi-nats`       | `osapi.path`. The certificate or the JetStream key that NATS makes at its first start                              |
+| `nats.audit.pending`                                            | `osapi-nats`       | `osapi.audit.count`. The audit entries of the first-start writes, which NATS sends when the audit stream exists    |
 
 Each span has `service.version`, the version of the binary that made it.
 

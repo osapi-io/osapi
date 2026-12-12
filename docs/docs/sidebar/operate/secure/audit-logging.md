@@ -108,13 +108,20 @@ has an `actor`, the kind of who made the change, an `action` and a `target`. Its
 | `system`     | `delete_after`                                | `agent.delete`                                                                                                                                                | the machine ID                                                                 |
 | `system`     | `controller`                                  | `agent.refuse` (403): the first result of a machine whose signature is not its admitted key                                                                   | the machine ID                                                                 |
 | `system`     | `agent_ttl`                                   | `nats.revocation.remove`: a revocation of a NATS user that is older than `controller.join.agent_ttl`. Two controllers can each write one for the same removal | the public key of the NATS user                                                |
-| `system`     | `nats`                                        | `key.create`: the JetStream key that NATS makes at its first start                                                                                            | `jetstream`, with the file in the summary                                      |
+| `system`     | `nats`                                        | `natsauth.create` and `natsauth.update` of the credentials, `cert.create` of its certificate, `key.create` of the JetStream key, at its first start           | the directory of the credentials, `nats` or `jetstream`                        |
 | `join-token` | the token's ID                                | `agent.join` (200, or 403 when refused)                                                                                                                       | the machine ID                                                                 |
 | `agent`      | the machine ID                                | `agent.enroll.request` (202), the first request of a machine or one with a new key                                                                            | the machine ID                                                                 |
 | `agent`      | the machine ID                                | `agent.nats.renew` (200, or 400, 403, 500 when refused)                                                                                                       | the machine ID                                                                 |
 | `agent`      | the machine ID                                | `agent.rename`: a hostname that the agent reported, such as after a rename by hand                                                                            | the machine ID                                                                 |
 | `local`      | the user of the operating system of a command | `jointoken.create`, `jointoken.revoke`, `token.generate`, `key.create`, `key.rotate`, `cert.rotate`                                                           | the token's ID, the token's subject, or the name of the key or the certificate |
 | `local`      | the user of the operating system of a command | `natsauth.create`, `nats.setup`                                                                                                                               | the directory, the key file, or the server                                     |
+
+The summary of `cert.create` and `key.create` of NATS names the file. NATS keeps
+the entry of each write of its first start in `audit.pending` in
+`nats.server.store_dir` before the write, and sends it when its audit stream
+exists. A start that fails after the write sends the entry at the next start. An
+entry whose write did not make its file is not sent. A pending file that does
+not parse goes to `audit.pending.bad`, with a warning in the log.
 
 A local command connects to NATS as the controller does, and writes its entry to
 the audit stream. An entry never has the token or a secret: only its ID. An
