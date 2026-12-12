@@ -171,20 +171,11 @@ const ControllerDir = "/var/lib/osapi/controller"
 // as osapi-controller, and writes only ControllerDir. The install makes
 // ControllerDir with the group osapi-admin, so the unit has no
 // StateDirectory=, which would give each file in it the group
-// osapi-controller at each start. natsTLS
-// is the directory of the certificate of the NATS server on this host, or
-// "" when there is none: the controller rotates that certificate, so the
-// unit joins the group of NATS and may write the directory.
-func ControllerSandbox(
-	natsTLS string,
-) []string {
-	s := Sandbox{User: ControllerUser, ReadWritePaths: []string{ControllerDir}}
-	if natsTLS != "" {
-		s.Groups = []string{NATSUser}
-		s.ReadWritePaths = append(s.ReadWritePaths, natsTLS)
-	}
-
-	return s.Lines()
+// osapi-controller at each start. NATS makes and switches its own
+// certificate, so the controller has no group of NATS and writes no file
+// of it.
+func ControllerSandbox() []string {
+	return Sandbox{User: ControllerUser, ReadWritePaths: []string{ControllerDir}}.Lines()
 }
 
 // The names of the units of the root broker.

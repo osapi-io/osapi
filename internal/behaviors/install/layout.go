@@ -150,8 +150,8 @@ var credentials = []string{
 	accountJWT,
 }
 
-// natsTLS is the directory of the certificate of NATS, which the
-// controller rotates.
+// natsTLS is the directory of the certificate of NATS, which NATS rotates
+// itself. A client on this host reads nats.crt through it as its ca_file.
 var natsTLS = config.NATSTLSDir(NATSKeyDir)
 
 // natsAuth is where NATS makes its credentials at its first start.
@@ -174,12 +174,11 @@ var controllerAuth = filepath.Join(ControllerDir, "nats-auth")
 // root is the directory above the state of each component.
 var root = dir{path: StateDir, mode: "0755", owner: "root", group: "root"}
 
-// natsDirs are the directories of NATS. The controller passes through the
-// state and the key directory to the certificate, which it rotates: the
-// directory of the certificate has the group of NATS, which the unit of the
-// controller joins, and the setgid bit gives each new file that group. The
-// setgid bit of the directory of the JetStream key gives the key the admin
-// group, so pki key list reads it.
+// natsDirs are the directories of NATS. A client on this host passes
+// through the state, the key directory and the directory of the
+// certificate to nats.crt, its ca_file: each has mode 0711. The setgid bit
+// of the directory of the JetStream key gives the key the admin group, so
+// pki key list reads it.
 func natsDirs() []dir {
 	u := initsys.NATSUser
 
@@ -187,7 +186,7 @@ func natsDirs() []dir {
 		root,
 		{NATSStoreDir, "0711", u, u},
 		{NATSKeyDir, "0711", u, u},
-		{natsTLS, "2770", u, u},
+		{natsTLS, "0711", u, u},
 		{natsJetStream, "2750", u, Admin},
 	}
 }
@@ -346,21 +345,16 @@ func natsUnits(
 }
 
 // controllerUnits is the unit of the controller. withNATS is whether NATS
-// runs on this host: then the controller starts after it, joins its group
-// and may write the directory of its certificate.
+// runs on this host: then the controller starts after it.
 func controllerUnits(
 	bin string,
 	withNATS bool,
 ) []unit {
-	tls := ""
-	if withNATS {
-		tls = natsTLS
-	}
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
 		Args:    []string{bin, "-f", ControllerConfig, "controller", "start"},
 		Header:  header,
-		Sandbox: initsys.ControllerSandbox(tls),
+		Sandbox: initsys.ControllerSandbox(),
 	}
 	if withNATS {
 		s.Needs = []string{"osapi-" + natsUnit + ".service"}
