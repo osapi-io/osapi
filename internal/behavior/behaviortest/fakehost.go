@@ -339,7 +339,7 @@ func (h *fakeHost) checkWrite(
 		return
 	}
 	p = tempSuffix.ReplaceAllString(p, "")
-	if !fromAtomicfile() {
+	if !calledFrom("/internal/atomicfile.") {
 		h.report(behavior.TestFailure(behavior.TestFileSpan, fmt.Sprintf(
 			"changes %s through h.FS, so the trace has no file span for it", p)))
 	}
@@ -355,6 +355,20 @@ func (h *fakeHost) checkWrite(
 	}
 	h.report(behavior.TestFailure(behavior.TestWrites,
 		fmt.Sprintf("writes %s but does not declare it with behavior.Writes", p)))
+}
+
+// checkRead records a read, as the agent, of a file that only root can
+// read. A read in a privileged step runs as root, and a collector of gohai
+// declares what it reads that only root can read.
+func (h *fakeHost) checkRead(
+	p string,
+) {
+	if h.setup || h.inStep || !behavior.RootOnly(path.Clean(p)) ||
+		calledFrom("github.com/osapi-io/gohai/") {
+		return
+	}
+	h.report(behavior.TestFailure(behavior.TestReads, fmt.Sprintf(
+		"reads %s as the agent, which only root can read", p)))
 }
 
 // agentDirs are the directories that the agent, as osapi, writes under its
@@ -374,16 +388,19 @@ func agentWritable(
 	return false
 }
 
-// fromAtomicfile reports whether the filesystem call in progress comes from
-// the atomicfile package, which opens the file.write, file.remove and
-// file.chmod spans. A provider that changes a file through h.FS directly
-// makes no span.
-func fromAtomicfile() bool {
+// calledFrom reports whether the filesystem call in progress comes from a
+// package whose path holds pkg. The atomicfile package opens the
+// file.write, file.remove and file.chmod spans: a provider that changes a
+// file through h.FS directly makes no span. A collector of gohai declares
+// each file that only root can read, and reads it only when it can.
+func calledFrom(
+	pkg string,
+) bool {
 	pcs := make([]uintptr, 64)
 	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
 	for {
 		f, more := frames.Next()
-		if strings.Contains(f.Function, "/internal/atomicfile.") {
+		if strings.Contains(f.Function, pkg) {
 			return true
 		}
 		if !more {
@@ -455,6 +472,8 @@ func (h *fakeHost) filesystem() avfs.VFS {
 		case avfs.FnOpenFile:
 			if fp.Flag&(os.O_WRONLY|os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND) != 0 {
 				h.checkWrite(fp.Path)
+			} else {
+				h.checkRead(fp.Path)
 			}
 		case avfs.FnWriteFile, avfs.FnRemove, avfs.FnRemoveAll, avfs.FnChmod, avfs.FnTruncate,
 			avfs.FnChown, avfs.FnLchown, avfs.FnChtimes:

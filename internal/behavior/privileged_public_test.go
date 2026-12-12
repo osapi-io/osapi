@@ -372,6 +372,40 @@ type leakOut struct {
 	Value secret.Value `json:"value"`
 }
 
+func (s *PrivilegedPublicTestSuite) TestRootOnly() {
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "when the path is the shadow file", path: "/etc/shadow", want: true},
+		{name: "when the path is the shadow file of the groups", path: "/etc/gshadow", want: true},
+		{
+			name: "when the path is a private host key of SSH",
+			path: "/etc/ssh/ssh_host_ed25519_key",
+			want: true,
+		},
+		{
+			name: "when the path is a public host key of SSH",
+			path: "/etc/ssh/ssh_host_ed25519_key.pub",
+		},
+		{name: "when the path is the home of root", path: "/root", want: true},
+		{
+			name: "when the path is under the home of root",
+			path: "/root/.ssh/id_ed25519",
+			want: true,
+		},
+		{name: "when the path only starts with /root", path: "/rootfs/etc"},
+		{name: "when everyone can read the path", path: "/etc/passwd"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.RootOnly(tc.path))
+		})
+	}
+}
+
 func (s *PrivilegedPublicTestSuite) TestProblems() {
 	type mapIn struct {
 		M map[string]string `json:"m"`

@@ -258,6 +258,32 @@ func (s *PrivilegedStep) MaxRuntime(
 	return s
 }
 
+// RootOnlyReads are the files that only root can read: the shadow files,
+// the private host keys of SSH, and each path under /root. The agent reads
+// one only in a read step. The fake host of the tests fails a read of one
+// as the agent, and the policy of the agent never lets it read one. A name
+// is a path.Match pattern; a directory names each path under it.
+var RootOnlyReads = []string{
+	"/etc/shadow",
+	"/etc/gshadow",
+	"/etc/ssh/ssh_host_*_key",
+	"/root",
+}
+
+// RootOnly reports whether only root can read p, a clean absolute path: it
+// matches a name of RootOnlyReads, or is under one.
+func RootOnly(
+	p string,
+) bool {
+	for _, r := range RootOnlyReads {
+		if ok, _ := path.Match(r, p); ok || strings.HasPrefix(p, r+"/") {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Read marks a read step: a read that needs a file only root can read,
 // such as the authorized_keys of other users. It writes nothing, and its
 // output has only fixed fields that hold no secret, which validate checks.

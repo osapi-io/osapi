@@ -225,6 +225,7 @@ const (
 	TestPlatforms  = "platforms"
 	TestAbsent     = "absent"
 	TestStoreRead  = "store-read"
+	TestReads      = "reads"
 )
 
 // TestChecks are what the tests of every behavior check, when go test runs
@@ -310,6 +311,11 @@ var TestChecks = guide.Checks{
 		Rule:     TestWrites,
 		Requires: "Each path that the provider writes, removes or changes the mode of is declared, also through a required behavior.",
 		Fix:      "Add a pattern that covers the path to behavior.Writes.",
+	},
+	{
+		Rule:     TestReads,
+		Requires: "No method reads, as the agent, a file that only root can read: /etc/shadow, /etc/gshadow, a private host key of SSH or a path under /root.",
+		Fix:      "Read it in a read step, behavior.Privileged(\"name\", fn).Read(), which runs as root. Read only what the method needs, and give it back in fixed fields that hold no secret.",
 	},
 	{
 		Rule:     TestFileSpan,
