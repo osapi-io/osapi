@@ -70,7 +70,9 @@ func Install(
 	agent := install.UpdateInput{
 		Components: []install.Component{install.Agent}, Binary: bin,
 		Join: in.Join, Privileged: in.Privileged, Labels: in.Labels,
-		Tracing: in.Tracing, Restart: in.Restart,
+		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
+		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+		Restart: in.Restart,
 	}
 	if in.Agent {
 		r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)

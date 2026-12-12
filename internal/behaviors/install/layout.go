@@ -312,24 +312,50 @@ func controllerConfig(
 	}
 }
 
+// tracing is where an agent sends its traces: the OTLP endpoint, and the
+// TLS of the connection, as telemetry.tracing of its config has them.
+type tracing struct {
+	endpoint   string
+	tls        bool
+	serverName string
+	caFile     string
+}
+
+// tracing is the tracing of the new config of the agent of in.
+func (in UpdateInput) tracing() tracing {
+	return tracing{
+		endpoint: in.Tracing, tls: in.TracingTLS,
+		serverName: in.TracingServerName, caFile: in.TracingCAFile,
+	}
+}
+
 // agentConfig is the config of an agent that joins: the join string, the
-// key directory, the labels of the host, and the OTLP endpoint of its
-// traces, when tracing is not empty. The join string is used one time:
-// after the join, the agent reads its key directory.
+// key directory, the labels of the host, and the tracing of t, when it has
+// an endpoint. The join string is used one time: after the join, the
+// agent reads its key directory.
 func agentConfig(
 	join string,
 	labels map[string]string,
-	tracing string,
+	t tracing,
 ) fileItem {
 	agent := map[string]any{"join": join, "pki": map[string]any{"key_dir": AgentKeyDir}}
 	if len(labels) > 0 {
 		agent["labels"] = labels
 	}
 	cfg := map[string]any{"agent": agent}
-	if tracing != "" {
-		cfg["telemetry"] = map[string]any{"tracing": map[string]any{
-			"enabled": true, "exporter": "otlp", "otlp_endpoint": tracing,
-		}}
+	if t.endpoint != "" {
+		trace := map[string]any{"enabled": true, "exporter": "otlp", "otlp_endpoint": t.endpoint}
+		if t.tls || t.serverName != "" || t.caFile != "" {
+			tls := map[string]any{"enabled": t.tls}
+			if t.serverName != "" {
+				tls["server_name"] = t.serverName
+			}
+			if t.caFile != "" {
+				tls["ca_file"] = t.caFile
+			}
+			trace["tls"] = tls
+		}
+		cfg["telemetry"] = map[string]any{"tracing": trace}
 	}
 	out, _ := yaml.Marshal(cfg)
 
