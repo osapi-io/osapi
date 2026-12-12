@@ -270,10 +270,12 @@ host stays on. The module has three sets of rules: the two below, and
 
 - **The mount points.** systemd, in `init_t`, can make and mount on the files
   and the directories of `/etc` that a unit binds, for each type of each path.
-- **The domain transitions.** A program such as `dnf` or `chronyc` changes its
+- **The domain transitions.** A program such as `dnf` or `chpasswd` changes its
   domain when it starts. `NoNewPrivileges=yes` stops that change unless the
   policy allows it with `nnp_transition`. The module allows it for each program
-  that a behavior runs, from the domain that runs the program.
+  that a behavior runs as root: from `init_t` for a unit of a root call, and
+  from `unconfined_service_t` for a step of the broker. A program that the agent
+  runs stays in the domain of the agent, so it needs no transition.
 
 osapi writes the module from the behaviors. A behavior that reads a new path of
 `/etc` changes the module in the same release. A path that has no type in osapi
