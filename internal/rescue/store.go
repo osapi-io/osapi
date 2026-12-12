@@ -1212,8 +1212,9 @@ func (s *Store) makeRescueRoot() error {
 }
 
 // rootOnly refuses dir when it, or a directory above it, is a link, is not
-// a directory, is not owned by root, or a group or other users can write
-// it. Then only root can change the path to dir.
+// a directory, is not owned by root, or other users or a group other than
+// root's can write it. Then only root can change the path to dir. The group
+// of root can write / on some hosts, such as a Fedora on btrfs.
 func (s *Store) rootOnly(
 	dir string,
 ) error {
@@ -1225,8 +1226,9 @@ func (s *Store) rootOnly(
 		if err != nil {
 			return fmt.Errorf("refuse %s: %w", d, err)
 		}
-		if !info.IsDir() || info.Mode().Perm()&0o022 != 0 ||
-			!s.trustedOwner(uint32(s.fs.ToSysStat(info).Uid()), 0) {
+		st, perm := s.fs.ToSysStat(info), info.Mode().Perm()
+		if !info.IsDir() || perm&0o002 != 0 || (perm&0o020 != 0 && st.Gid() != 0) ||
+			!s.trustedOwner(uint32(st.Uid()), 0) {
 			return fmt.Errorf("refuse %s: it must be a directory of root that only root writes", d)
 		}
 		if d == filepath.Dir(d) {
