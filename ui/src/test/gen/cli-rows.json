@@ -17554,6 +17554,14 @@
           "doc": "What it is for",
           "none": "none",
           "kind": "value"
+        },
+        {
+          "name": "seen",
+          "label": "Seen",
+          "doc": "When it was last seen",
+          "render": "time",
+          "none": "never",
+          "kind": "value"
         }
       ],
       "examples": [
@@ -17567,12 +17575,14 @@
                 "name": "web",
                 "note": "api",
                 "port": 8080,
+                "seen": "2026-06-01T11:59:30Z",
                 "since": "2026-05-29T08:00:00Z",
                 "status": "ok",
                 "uptime": 4500
               },
               {
                 "hostname": "web-01",
+                "seen": "0001-01-01T00:00:00Z",
                 "status": "ok"
               },
               {
@@ -17580,12 +17590,14 @@
                 "name": "web",
                 "note": "api",
                 "port": 8080,
+                "seen": "2026-06-01T11:59:30Z",
                 "since": "2026-05-29T08:00:00Z",
                 "status": "ok",
                 "uptime": 4500
               },
               {
                 "hostname": "web-02",
+                "seen": "0001-01-01T00:00:00Z",
                 "status": "ok"
               },
               {
@@ -17602,7 +17614,8 @@
             "SINCE",
             "UPTIME",
             "PORT",
-            "NOTE"
+            "NOTE",
+            "SEEN"
           ],
           "rows": [
             [
@@ -17612,7 +17625,8 @@
               "3d 4h",
               "1h 15m",
               ":8080",
-              "api"
+              "api",
+              "2026-06-01 11:59:30"
             ],
             [
               "web-01",
@@ -17621,7 +17635,8 @@
               "",
               "",
               "",
-              "none"
+              "none",
+              "never"
             ],
             [
               "web-02",
@@ -17630,7 +17645,8 @@
               "3d 4h",
               "1h 15m",
               ":8080",
-              "api"
+              "api",
+              "2026-06-01 11:59:30"
             ],
             [
               "web-02",
@@ -17639,7 +17655,8 @@
               "",
               "",
               "",
-              "none"
+              "none",
+              "never"
             ]
           ],
           "errors": [
