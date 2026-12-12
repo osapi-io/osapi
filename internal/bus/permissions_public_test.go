@@ -245,7 +245,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			},
 		},
 		{
-			name:      "setup makes and updates each stream, and nothing else",
+			name:      "setup makes and updates each stream and writes an audit entry, and nothing else",
 			role:      bus.RoleSetup,
 			namespace: "osapi",
 			validateFunc: func(p bus.Permissions, err error) {
@@ -257,6 +257,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$JS.API.STREAM.CREATE.KV_osapi-secrets",
 					"$JS.API.STREAM.UPDATE.OBJ_osapi-file-objects",
 					"$KV.osapi-agent-registry.agents.server",
+					"osapi.audit.e1",
 				))
 				s.Empty(granted(p.Publish,
 					"$JS.API.STREAM.DELETE.osapi-JOBS",

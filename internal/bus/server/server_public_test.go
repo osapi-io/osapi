@@ -46,8 +46,16 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -108,13 +116,15 @@ func serverNATS(
 }
 
 // newResult is what a row of TestNew checks: the server and the error of
-// New, the config and the directory of the row, and the log of the server.
+// New, the config and the directory of the row, the log of the server, and
+// the spans that New ended.
 type newResult struct {
-	srv *server.Server
-	err error
-	cfg config.NATS
-	dir string
-	log *lockedBuffer
+	srv   *server.Server
+	err   error
+	cfg   config.NATS
+	dir   string
+	log   *lockedBuffer
+	spans *tracetest.SpanRecorder
 }
 
 // operatorNATS is serverNATS in operator mode, with its keys in dir.
@@ -421,12 +431,105 @@ func (s *ServerPublicTestSuite) TestNew() {
 			name: "when the key file cannot be read returns the error",
 			cfg: func(dir string) config.NATS {
 				c := serverNATS(s.T())
-				c.Server.JetStream.KeyFile = filepath.Join(dir, "missing.key")
+				c.Server.JetStream.KeyFile = dir
 				return c
 			},
 			validateFunc: func(r newResult) {
 				s.ErrorContains(r.err, "read the JetStream key")
 				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when the key file does not exist and the store has no stream, it makes the key and audits it",
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, filepath.Join(dir, "js.key"))
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				file := r.cfg.Server.JetStream.KeyFile
+				info, err := os.Stat(file)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
+				b, err := os.ReadFile(file)
+				s.Require().NoError(err)
+				key := strings.TrimSpace(string(b))
+				s.Len(key, 64)
+				s.Equal("SECRET-MARK-2", kvPutGet(s.T(), r.cfg, "secret", "SECRET-MARK-2"))
+
+				entries := auditEntries(s.T(), r.cfg)
+				s.Require().Len(entries, 1)
+				e := entries[0]
+				s.Equal(audit.ActorSystem, e.Actor)
+				s.Equal("nats", e.User)
+				s.Equal("key.create", e.Action)
+				s.Equal("jetstream", e.Target)
+				s.Equal("file="+file, e.RequestSummary)
+				raw, err := json.Marshal(e)
+				s.Require().NoError(err)
+				s.NotContains(string(raw), key)
+
+				var made sdktrace.ReadOnlySpan
+				for _, sp := range r.spans.Ended() {
+					if sp.Name() == "nats.jetstream_key.create" {
+						made = sp
+					}
+				}
+				s.Require().NotNil(made)
+				s.Contains(made.Attributes(), attribute.String("osapi.path", file))
+				for _, sp := range r.spans.Ended() {
+					for _, a := range sp.Attributes() {
+						s.NotContains(a.Value.String(), key)
+					}
+				}
+
+				r.srv.Stop(context.Background())
+				s.False(storeHas(s.T(), r.cfg.Server.StoreDir, "SECRET-MARK-2"))
+			},
+		},
+		{
+			name: "when the key file does not exist and the store has streams, the server does not start",
+			before: func(dir string) {
+				_, err := putAndGet(s.T(), encrypted(s.T(), dir, ""), "plain", "PLAIN-MARK-1")
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, filepath.Join(dir, "js.key"))
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "has streams")
+				s.Nil(r.srv)
+				s.NoFileExists(r.cfg.Server.JetStream.KeyFile)
+			},
+		},
+		{
+			name: "when the store cannot be read for streams returns the error",
+			cfg: func(dir string) config.NATS {
+				c := encrypted(s.T(), dir, filepath.Join(dir, "js.key"))
+				c.Server.StoreDir = filepath.Join(dir, "[")
+				return c
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "read the store")
+				s.Nil(r.srv)
+				s.NoFileExists(r.cfg.Server.JetStream.KeyFile)
+			},
+		},
+		{
+			name: "when the key cannot be written, the server does not start and the span fails",
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, filepath.Join(dir, "missing", "js.key"))
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "make the JetStream key")
+				s.Nil(r.srv)
+				var made sdktrace.ReadOnlySpan
+				for _, sp := range r.spans.Ended() {
+					if sp.Name() == "nats.jetstream_key.create" {
+						made = sp
+					}
+				}
+				s.Require().NotNil(made)
+				s.Equal(codes.Error, made.Status().Code)
 			},
 		},
 		{
@@ -559,10 +662,57 @@ func (s *ServerPublicTestSuite) TestNew() {
 			// it, also as their connections close after Stop.
 			var buf lockedBuffer
 			log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: tc.level}))
+			spans := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			defer otel.SetTracerProvider(previous)
 
 			srv, err := server.New(context.Background(), log, cfg, nil)
 			s.T().Cleanup(func() { stop(srv) })
-			tc.validateFunc(newResult{srv: srv, err: err, cfg: cfg, dir: dir, log: &buf})
+			tc.validateFunc(
+				newResult{srv: srv, err: err, cfg: cfg, dir: dir, log: &buf, spans: spans},
+			)
+		})
+	}
+}
+
+func (s *ServerPublicTestSuite) TestRecordKey() {
+	tests := []struct {
+		name         string
+		err          error
+		validateFunc func(logs string)
+	}{
+		{
+			name: "when the entry is written, nothing is logged",
+			validateFunc: func(logs string) {
+				s.Empty(logs)
+			},
+		},
+		{
+			name: "when the entry is not written, it logs a warning",
+			err:  errors.New("stream down"),
+			validateFunc: func(logs string) {
+				s.Contains(logs, "the JetStream key that NATS made is not in the audit log")
+				s.Contains(logs, "stream down")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			w := mocks.NewMockWriter(gomock.NewController(s.T()))
+			w.EXPECT().Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					s.Equal("key.create", e.Action)
+					s.Equal("jetstream", e.Target)
+					return tc.err
+				})
+			var buf lockedBuffer
+
+			server.ExportRecordKey(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)),
+				w, "/var/lib/osapi/nats/pki/jetstream/jetstream.key")
+
+			tc.validateFunc(buf.String())
 		})
 	}
 }
@@ -690,6 +840,29 @@ func kvPutGet(
 	require.NoError(t, err)
 
 	return string(entry.Value())
+}
+
+// auditEntries are the entries of the audit stream of the running server
+// of cfg.
+func auditEntries(
+	t *testing.T,
+	cfg config.NATS,
+) []audit.Entry {
+	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
+		Host: cfg.Server.Host,
+		Port: cfg.Server.Port,
+		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+		Name: "test",
+	})
+	require.NoError(t, err)
+	defer nc.Close()
+	ns := cfg.Server.Namespace
+	store := audit.NewStreamStore(slog.Default(), nc,
+		bus.AuditStream(ns, cfg.Audit).Name, ns+"."+cfg.Audit.Subject)
+	entries, _, err := store.List(context.Background(), 10, 0)
+	require.NoError(t, err)
+
+	return entries
 }
 
 // startServer runs an embedded server for one test.

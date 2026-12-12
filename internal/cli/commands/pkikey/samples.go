@@ -34,9 +34,14 @@ var (
 			"--fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
 	}
 	sampleJetStream = Key{
-		Name: "jetstream", Kind: KindEncryption, Component: "nats", State: StateOK,
-		File: "/etc/osapi/nats/jetstream.key", Algorithm: "AES-256-GCM", Approved: true,
-		KeyID: "7f3a9c1e5b2d8f40",
+		Name:      "jetstream",
+		Kind:      KindEncryption,
+		Component: "nats",
+		State:     StateOK,
+		File:      "/var/lib/osapi/nats/pki/jetstream/jetstream.key",
+		Algorithm: "AES-256-GCM",
+		Approved:  true,
+		KeyID:     "7f3a9c1e5b2d8f40",
 	}
 	sampleVault = Key{
 		Name:      "vault:default",
