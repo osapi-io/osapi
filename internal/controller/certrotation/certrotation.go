@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,6 +37,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/safefile"
@@ -366,8 +368,27 @@ func (r *Rotation) Step(
 	}
 	r.cfg.Logger.Info("switched the NATS server to its next certificate",
 		slog.String("fingerprint", next))
+	r.record(ctx, "previous="+pki.CertFingerprint(rec.Current)+" current="+next)
 
 	return true, nil
+}
+
+// record writes the audit entry of a switch, with the fingerprints of the
+// certificates in summary and never a key. An entry that does not write is
+// logged: the switch is done.
+func (r *Rotation) record(
+	ctx context.Context,
+	summary string,
+) {
+	if r.cfg.Audit == nil {
+		return
+	}
+	entry := audit.Change(ctx, audit.ActorSystem, "controller", "cert.rotate", "nats",
+		http.StatusOK, summary)
+	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
+		r.cfg.Logger.Warn("failed to write an audit entry",
+			slog.String("action", "cert.rotate"), slog.String("error", err.Error()))
+	}
 }
 
 // promote renames the next files into place: the key first, so that a
