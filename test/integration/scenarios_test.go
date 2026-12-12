@@ -323,6 +323,27 @@ func revocationScenarios() []scenario {
 					name: "delete the admission", on: onFixture,
 					cli: []string{"client", "admission", "delete", "--machine-id", "{mid}"},
 				},
+				{
+					// The stale-machine reconciler runs in the leader, and sees
+					// each admitted machine. The fixture has no delete_after, so
+					// it deletes none.
+					name: "the stale-machine reconciler saw the admission",
+					on:   onFixture,
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"stale-machine",
+						"--json",
+					},
+					checks: []check{
+						{path: "kind", op: "==", want: "StaleMachine"},
+						{path: "mode", op: "==", want: "leader"},
+						{path: "results[key=accepted.{mid}].outcome", op: "==", want: "done"},
+					},
+					wait: 30 * time.Second,
+				},
 				joinToken("again", "--uses", "1", "--expires", "10m"),
 				{
 					name:   "join again with a new token",

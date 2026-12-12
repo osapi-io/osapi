@@ -1074,6 +1074,14 @@ func (s *WatcherPublicTestSuite) TestOperations() {
 			},
 		},
 		{
+			name: "when a stale machine is looked at opens admission.stale_cleanup",
+			span: "admission.stale_cleanup",
+			call: func(w *admission.Watcher, ctx context.Context) error {
+				_, err := w.DeleteStale(ctx, nil, "m-1", time.Hour)
+				return err
+			},
+		},
+		{
 			name: "when a machine is revoked opens admission.revoke",
 			span: "admission.revoke",
 			call: func(w *admission.Watcher, ctx context.Context) error {

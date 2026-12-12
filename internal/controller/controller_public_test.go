@@ -46,6 +46,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
+	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -195,6 +196,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		opts       []controller.Option
 		wantErr    string
 		wantVaults []string
+		// wantStaleAfter is the delete_after that the stale-machine
+		// reconciler gets, with the admission watcher; zero is none.
+		wantStaleAfter time.Duration
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -221,6 +225,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			opts: []controller.Option{
 				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
 			},
+			wantStaleAfter: 720 * time.Hour,
 		},
 		{
 			name: "when the join is in operator mode serves renewals",
@@ -293,9 +298,11 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			name: "when a reconciler takes other deps does not start",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				controller.SetProvideFn(func(hostname.Deps, revocation.Deps) error {
-					return errors.New("the deps of the reconciler are wrong")
-				})
+				controller.SetProvideFn(
+					func(hostname.Deps, revocation.Deps, stalemachine.Deps) error {
+						return errors.New("the deps of the reconciler are wrong")
+					},
+				)
 				return cfg
 			},
 			wantErr: "the deps of the reconciler are wrong",
@@ -435,6 +442,18 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		s.Run(tc.name, func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+			// The deps that the controller gives the reconcilers. A row that
+			// sets its own provide replaces this one.
+			var stale stalemachine.Deps
+			controller.SetProvideFn(func(
+				host hostname.Deps,
+				revoke revocation.Deps,
+				st stalemachine.Deps,
+			) error {
+				stale = st
+
+				return controller.ExportProvide(host, revoke, st)
+			})
 
 			c, err := controller.New(ctx, slog.Default(), tc.cfg(), tc.opts...)
 
@@ -448,6 +467,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.NoError(c.CheckHealth(context.Background()))
 			s.Contains(c.SubComponents(), "controller.api")
 			s.Equal(tc.wantVaults, c.Vaults().Names())
+			s.Equal(tc.wantStaleAfter, stale.After)
+			s.Equal(tc.wantStaleAfter > 0, stale.Admission != nil)
+			s.NotNil(stale.Seen)
 			c.Stop(context.Background())
 		})
 	}

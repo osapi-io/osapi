@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -134,4 +135,152 @@ func (s *AgentSeenPublicTestSuite) TestAgentsLastSeen() {
 		s.Require().NoError(err)
 		s.Empty(got)
 	})
+}
+
+func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
+	at := time.Date(2026, 11, 19, 1, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name         string
+		stateBucket  string
+		setup        func()
+		validateFunc func(time.Time, error)
+	}{
+		{
+			name:        "when the machine reported returns the time",
+			stateBucket: "state",
+			setup: func() {
+				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				text, _ := at.MarshalText()
+				entry.EXPECT().Value().Return(text)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(entry, nil)
+			},
+			validateFunc: func(got time.Time, err error) {
+				s.Require().NoError(err)
+				s.Equal(at, got)
+			},
+		},
+		{
+			name:        "when the machine never reported returns the zero time",
+			stateBucket: "state",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(got time.Time, err error) {
+				s.Require().NoError(err)
+				s.True(got.IsZero())
+			},
+		},
+		{
+			name:        "when the value does not read returns the zero time",
+			stateBucket: "state",
+			setup: func() {
+				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				entry.EXPECT().Value().Return([]byte("yesterday"))
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(entry, nil)
+			},
+			validateFunc: func(got time.Time, err error) {
+				s.Require().NoError(err)
+				s.True(got.IsZero())
+			},
+		},
+		{
+			name:        "when the read fails returns the error",
+			stateBucket: "state",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").
+					Return(nil, errors.New("kv down"))
+			},
+			validateFunc: func(_ time.Time, err error) {
+				s.EqualError(err, "read last seen of m-1: kv down")
+			},
+		},
+		{
+			name: "when there is no state bucket returns the zero time",
+			validateFunc: func(got time.Time, err error) {
+				s.Require().NoError(err)
+				s.True(got.IsZero())
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+
+			got, err := s.client(tt.stateBucket).AgentLastSeen(context.Background(), "m-1")
+
+			tt.validateFunc(got, err)
+		})
+	}
+}
+
+func (s *AgentSeenPublicTestSuite) TestAgentRegistered() {
+	tests := []struct {
+		name           string
+		registryBucket string
+		setup          func()
+		validateFunc   func(bool, error)
+	}{
+		{
+			name:           "when the agent is in the registry returns true",
+			registryBucket: "registry",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+					Return(jobmocks.NewMockKeyValueEntry(s.ctrl), nil)
+			},
+			validateFunc: func(got bool, err error) {
+				s.Require().NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name:           "when the heartbeat expired returns false",
+			registryBucket: "registry",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(got bool, err error) {
+				s.Require().NoError(err)
+				s.False(got)
+			},
+		},
+		{
+			name:           "when the read fails returns the error",
+			registryBucket: "registry",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+					Return(nil, errors.New("kv down"))
+			},
+			validateFunc: func(_ bool, err error) {
+				s.EqualError(err, "read agent m-1: kv down")
+			},
+		},
+		{
+			name: "when there is no registry returns an error",
+			validateFunc: func(_ bool, err error) {
+				s.EqualError(err, "agent registry not configured")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+			c, err := client.New(slog.Default(), s.nc, &client.Options{
+				Timeout: time.Second, JobsBucket: "jobs", RegistryBucket: tt.registryBucket,
+			})
+			s.Require().NoError(err)
+
+			got, err := c.AgentRegistered(context.Background(), "m-1")
+
+			tt.validateFunc(got, err)
+		})
+	}
 }
