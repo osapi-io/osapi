@@ -811,6 +811,40 @@ func (s *StorePublicTestSuite) TestRescue() {
 			},
 		},
 		{
+			name: "when a group other than root's can write a directory above the rescue, it is refused",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.Lchown("/var/lib", 0, 1000))
+				s.Require().NoError(s.fs.Chmod("/var/lib", 0o775))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, _ rescue.Outcome, err error) {
+				s.ErrorContains(err,
+					"refuse /var/lib: it must be a directory of root that only root writes")
+			},
+		},
+		{
+			name: "when only root and its group can write a directory above the rescue, it is taken",
+			setup: func() *rescue.Store {
+				st := s.begun()
+				s.Require().NoError(s.fs.Chmod("/", 0o775))
+				s.run.EXPECT().
+					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+					Return("", nil)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+			},
+		},
+		{
 			name: "when the directory of root above the rescue is a link, it is refused",
 			setup: func() *rescue.Store {
 				st := s.begun()
