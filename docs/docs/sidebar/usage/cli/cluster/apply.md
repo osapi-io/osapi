@@ -1,6 +1,6 @@
 # Apply
 
-Install osapi on each host of a cluster file that has no agent.
+Install or update osapi on each host of a cluster file.
 
 Run this on your computer. It reads the cluster file, checks it, and connects to
 each host over SSH as the user of the file, with its key and then the keys of
@@ -18,9 +18,10 @@ once. On the host of the controller it runs osapi install --url, and makes an
 admin token. On each other host it runs osapi install --agent with a join token
 of one use, which goes on the standard input of the session, never in a file or
 an argument. Each install gets the labels and the privileged behaviors of its
-host, and the tracing of the file, with its TLS. A host that has the config of
-an agent is skipped, so a second run installs only a new host. It prints the URL
-and the admin token.
+host, and the tracing of the file, with its TLS. On a host that has the config
+of an agent, it runs the install again with no join token. Thus a second run
+gives each host the build of this run, and the install restarts each component
+whose binary changed. It prints the URL and the admin token.
 
 ```bash
 osapi cluster apply [flags]
