@@ -292,8 +292,10 @@ func (s *MethodsPublicTestSuite) TestMethodGet() {
 
 func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 	tests := []struct {
-		name         string
-		in           behaviordsl.PrivilegesInput
+		name string
+		in   behaviordsl.PrivilegesInput
+		// host is the platform of this host; empty is the debian of deps.
+		host         behavior.PlatformName
 		validateFunc func(behaviordsl.PrivilegesOutput, error)
 	}{
 		{
@@ -306,6 +308,17 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 				s.Equal([]string{"ProtectKernelTunables=no"}, got.Relaxes)
 				s.Contains(got.Steps[0].Args, "content: data, at most 49152 bytes")
 				s.Contains(got.Steps[0].Unit, "NoNewPrivileges=yes")
+			},
+		},
+		{
+			name: "when no platform is given on a Mac, it is linux, with the steps",
+			in:   behaviordsl.PrivilegesInput{Name: "sysctl"},
+			host: "darwin",
+			validateFunc: func(got behaviordsl.PrivilegesOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("linux", got.Platform)
+				s.Require().NotEmpty(got.Steps)
+				s.Equal("sysctl write", got.Steps[0].Name)
 			},
 		},
 		{
@@ -372,7 +385,11 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(behaviordsl.PrivilegesGet(context.Background(), s.deps(), tc.in))
+			d := s.deps()
+			if tc.host != "" {
+				d.Platform = func() behavior.PlatformName { return tc.host }
+			}
+			tc.validateFunc(behaviordsl.PrivilegesGet(context.Background(), d, tc.in))
 		})
 	}
 }

@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -527,6 +528,8 @@ func stepNames(
 }
 
 // platformOf is the platform that in names, or the platform of this host.
+// The agent runs only on Linux, so on a Mac it is PlatformLinux: darwin gets
+// no provider.
 func platformOf(
 	d Deps,
 	in string,
@@ -534,8 +537,11 @@ func platformOf(
 	if in != "" {
 		return behavior.PlatformName(in)
 	}
+	if p := d.Platform(); p != family.Darwin {
+		return p
+	}
 
-	return d.Platform()
+	return behavior.PlatformLinux
 }
 
 // PrivilegesGet is what enabling the behavior grants on the platform.

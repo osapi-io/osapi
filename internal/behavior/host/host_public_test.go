@@ -278,6 +278,16 @@ func (s *HostPublicTestSuite) TestBuild() {
 			platform: "fedora",
 		},
 		{
+			name: "when only linux is declared and the host is darwin",
+			b: behavior.Define("x", "Writes", behavior.Node,
+				behavior.Platform(behavior.PlatformLinux, func(host.Host) (writer, error) {
+					return writer{dir: "/etc/x"}, nil
+				}),
+				behavior.Read("get", read),
+			),
+			platform: "darwin",
+		},
+		{
 			name:     "when the builder fails",
 			b:        writerB(nil, errors.New("no socket")),
 			platform: "debian",

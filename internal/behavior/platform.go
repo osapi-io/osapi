@@ -159,8 +159,8 @@ func KnownPlatforms() []PlatformName {
 
 // The platforms a behavior can name.
 const (
-	// PlatformLinux is any Linux host: the provider for a host whose own
-	// platform the behavior does not declare. A behavior that works the same
+	// PlatformLinux is any Linux host: the provider for a Linux host whose
+	// own platform the behavior does not declare. A behavior that works the same
 	// on every distribution, such as one reading /proc, declares it once.
 	PlatformLinux PlatformName = "linux"
 	// PlatformDebian is the Debian family, as gohai names it: Debian,
@@ -209,9 +209,8 @@ func (b *Behavior) ExampleRunsOn(
 
 // Provider builds b's provider for platform with h, the host.Host the agent
 // passes: the provider declared for platform itself, or else the one
-// declared for PlatformLinux. The agent runs on Linux only, so every
-// platform name is a Linux distribution. It returns nil and no error when b
-// declares neither.
+// declared for PlatformLinux when platform is not darwin. It returns nil and
+// no error when b declares neither.
 func (b *Behavior) Provider(
 	platform PlatformName,
 	h any,
@@ -280,12 +279,13 @@ func (b *Behavior) RunsOnHost(
 }
 
 // resolve is the provider b declares for platform itself, or else the one
-// declared for PlatformLinux, or nil.
+// declared for PlatformLinux, or nil. PlatformLinux does not serve darwin,
+// the one platform that gohai's family.Detect names and that is not Linux.
 func (b *Behavior) resolve(
 	platform PlatformName,
 ) *PlatformProvider {
 	pp := b.platform(platform)
-	if pp == nil {
+	if pp == nil && platform != family.Darwin {
 		pp = b.platform(PlatformLinux)
 	}
 
