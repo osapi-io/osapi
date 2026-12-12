@@ -20,7 +20,11 @@
 
 package config
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/spf13/viper"
+)
 
 // AllKVBuckets returns all KV bucket configurations declared in the NATS
 // config. Each entry carries a human-readable name and the bucket name from
@@ -45,6 +49,35 @@ func (n NATS) AllKVBuckets() []KVBucketInfo {
 func (n NATS) AllObjectStoreBuckets() []ObjectStoreBucketInfo {
 	return []ObjectStoreBucketInfo{
 		{Name: "file-objects", Key: "nats.objects.bucket", Bucket: n.Objects.Bucket},
+	}
+}
+
+// ReplicasKey is the default of each key of ReplicaKeys: the replicas of
+// each stream and bucket of osapi that sets none of its own, so that an
+// admin of a cluster sets one key, not twelve. A bucket that keeps one
+// replica stops when its server stops, and nothing shows it until then.
+const ReplicasKey = "nats.replicas"
+
+// ReplicaKeys are the replicas of each stream and bucket of osapi, whose
+// default is ReplicasKey.
+var ReplicaKeys = []string{
+	"nats.stream.replicas", "nats.kv.replicas", "nats.dlq.replicas",
+	"nats.audit.replicas", "nats.registry.replicas", "nats.facts.replicas",
+	"nats.state.replicas", "nats.objects.replicas", "nats.file_state.replicas",
+	"nats.secrets.replicas", "nats.enrollment.replicas", "nats.reconcile.replicas",
+}
+
+// defaultReplicas gives the value of ReplicasKey in v to each key of
+// ReplicaKeys that v does not set, as its default. Thus config get and
+// config list show the value in effect, and the config has it.
+func defaultReplicas(
+	v *viper.Viper,
+) {
+	replicas := v.Get(ReplicasKey)
+	for _, key := range ReplicaKeys {
+		if !v.IsSet(key) {
+			v.SetDefault(key, replicas)
+		}
 	}
 }
 
