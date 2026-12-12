@@ -28,6 +28,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -51,6 +52,13 @@ import (
 
 const bucket = "state"
 
+// serials is the reconcile bucket, and serialKey the key in it of the
+// highest serial that a controller wrote.
+const (
+	serials   = "reconcile"
+	serialKey = "certserial.nats"
+)
+
 var errBoom = errors.New("boom")
 
 type CertRotationPublicTestSuite struct {
@@ -68,6 +76,14 @@ type CertRotationPublicTestSuite struct {
 	audit    *auditmocks.MockWriter
 	entries  []audit.Entry
 	auditErr error
+	// serial is the highest serial in the reconcile bucket, which each
+	// controller reads and writes. serialErr fails each read of it, and
+	// serialWriteErr each write.
+	serial         uint64
+	serialErr      error
+	serialWriteErr error
+	// serialRaw, when set, is the value of the key of the serial.
+	serialRaw []byte
 }
 
 func TestCertRotationPublicTestSuite(t *testing.T) {
@@ -96,6 +112,41 @@ func (s *CertRotationPublicTestSuite) SetupTest() {
 			return s.auditErr
 		}).
 		AnyTimes()
+	s.serial, s.serialErr, s.serialWriteErr, s.serialRaw = 0, nil, nil, nil
+	s.kv.EXPECT().KVGet(gomock.Any(), gomock.Any(), serialKey).DoAndReturn(
+		func(context.Context, string, string) (jetstream.KeyValueEntry, error) {
+			if s.serialErr != nil {
+				return nil, s.serialErr
+			}
+			if s.serial == 0 && s.serialRaw == nil {
+				return nil, jetstream.ErrKeyNotFound
+			}
+			value := []byte(strconv.FormatUint(s.serial, 10))
+			if s.serialRaw != nil {
+				value = s.serialRaw
+			}
+			e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+			e.EXPECT().Value().Return(value).AnyTimes()
+			e.EXPECT().Revision().Return(s.serial).AnyTimes()
+
+			return e, nil
+		}).AnyTimes()
+	keep := func(data []byte) (uint64, error) {
+		if s.serialWriteErr != nil {
+			return 0, s.serialWriteErr
+		}
+		s.serial, _ = strconv.ParseUint(string(data), 10, 64)
+
+		return s.serial, nil
+	}
+	s.kv.EXPECT().KVCreate(gomock.Any(), gomock.Any(), serialKey, gomock.Any()).DoAndReturn(
+		func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+			return keep(data)
+		}).AnyTimes()
+	s.kv.EXPECT().KVUpdate(gomock.Any(), gomock.Any(), serialKey, gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+			return keep(data)
+		}).AnyTimes()
 }
 
 func (s *CertRotationPublicTestSuite) SetupSubTest() {
@@ -108,7 +159,7 @@ func (s *CertRotationPublicTestSuite) rotation(
 	bare bool,
 ) *certrotation.Rotation {
 	cfg := certrotation.Config{
-		KV: s.kv, Bucket: bucket, Keys: s.keys, Source: s.src,
+		KV: s.kv, Bucket: bucket, Serials: serials, Keys: s.keys, Source: s.src,
 		Grace: time.Hour, Now: func() time.Time { return s.now },
 	}
 	if !bare {
@@ -240,6 +291,224 @@ func (s *CertRotationPublicTestSuite) TestPreviousKey() {
 	})
 }
 
+// TestEarlierRecord: a record of an earlier rotation that someone writes
+// again is not taken, also by a controller that started again. A controller
+// wrote serial 5 before each controller stopped; the record of serial 3
+// names a next certificate that the host does not have.
+func (s *CertRotationPublicTestSuite) TestEarlierRecord() {
+	tests := []struct {
+		name         string
+		run          func(*certrotation.Rotation) (any, error)
+		validateFunc func(got any, err error)
+	}{
+		{
+			name: "a switch does not run",
+			run: func(r *certrotation.Rotation) (any, error) {
+				return r.Step(context.Background())
+			},
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal(false, got)
+			},
+		},
+		{
+			name: "the status shows the certificate that the server serves",
+			run: func(r *certrotation.Rotation) (any, error) {
+				return r.Status(context.Background())
+			},
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal(certrotation.Status{Current: pki.CertFingerprint(s.current())}, got)
+			},
+		},
+		{
+			name: "a start writes a rotation with a serial above the last one taken",
+			run: func(r *certrotation.Rotation) (any, error) {
+				var written pki.CertRecord
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any(), uint64(3)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+						s.Require().NoError(json.Unmarshal(data, &written))
+						return 4, nil
+					})
+				_, err := r.Start(context.Background())
+
+				return written, err
+			},
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				rec := got.(pki.CertRecord)
+				s.Equal(uint64(6), rec.Serial)
+				s.Equal(s.current(), rec.Current)
+				s.Equal(uint64(6), s.serial)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.serial = 5
+			// A controller that started again.
+			r := s.rotation(true)
+			s.record(pki.CertRecord{
+				Serial: 3, Name: "nats", Current: []byte("old"), Next: []byte("old next"),
+				StartedAt: s.now.Format(time.RFC3339Nano),
+			}, s.keys.PrivateKey())
+
+			tc.validateFunc(tc.run(r))
+		})
+	}
+}
+
+// TestSerial: the highest serial is in the reconcile bucket. A rotation that
+// cannot read it takes no record, and one that cannot write it reports it.
+func (s *CertRotationPublicTestSuite) TestSerial() {
+	tests := []struct {
+		name string
+		// setup sets the record and the bucket of the serial.
+		setup        func()
+		run          func(*certrotation.Rotation) error
+		validateFunc func(error)
+	}{
+		{
+			name: "when the serial does not read, a start is an error",
+			setup: func() {
+				s.record(pki.CertRecord{Serial: 1, Name: "nats", Current: s.current()},
+					s.keys.PrivateKey())
+				s.serialErr = errBoom
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Start(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "read the serial of the certificate record")
+			},
+		},
+		{
+			name: "when the serial does not read, the status is an error",
+			setup: func() {
+				s.record(pki.CertRecord{Serial: 1, Name: "nats", Current: s.current()},
+					s.keys.PrivateKey())
+				s.serialErr = errBoom
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Status(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) { s.ErrorIs(err, errBoom) },
+		},
+		{
+			name: "when the serial does not read, a switch is an error",
+			setup: func() {
+				s.record(pki.CertRecord{Serial: 1, Name: "nats", Current: s.current()},
+					s.keys.PrivateKey())
+				s.serialErr = errBoom
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Step(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) { s.ErrorIs(err, errBoom) },
+		},
+		{
+			name: "when another controller wrote a higher serial meanwhile, it stays",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
+				// The other controller writes while this one makes the next
+				// certificate.
+				old := certrotation.SetMakeCert(nil)
+				certrotation.SetMakeCert(
+					func(ctx context.Context, certFile string, keyFile string) error {
+						s.serial = 9
+
+						return old(ctx, certFile, keyFile)
+					})
+				s.T().Cleanup(func() { certrotation.SetMakeCert(old) })
+				s.kv.EXPECT().
+					KVCreate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Start(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(9), s.serial)
+			},
+		},
+		{
+			// The serial goes first: an earlier record cannot pass while
+			// the record is not written.
+			name: "when the serial does not write, a start writes no record and is an error",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.serialWriteErr = errBoom
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Start(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "write the serial of the certificate record")
+			},
+		},
+		{
+			name: "when the record does not write after the serial, the serial stays above it",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().
+					KVCreate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any()).
+					Return(uint64(0), errBoom)
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Start(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "write the certificate record")
+				s.Equal(uint64(1), s.serial)
+			},
+		},
+		{
+			name: "when the serial does not parse, a start takes no record",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.serialRaw = []byte("x")
+			},
+			run: func(r *certrotation.Rotation) error {
+				_, err := r.Start(context.Background())
+
+				return err
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the serial of the certificate record does not read")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			tc.validateFunc(tc.run(s.rotation(true)))
+		})
+	}
+}
+
 func (s *CertRotationPublicTestSuite) TestNextFiles() {
 	cert, key := certrotation.NextFiles(
 		pki.CertSource{CertFile: "/k/nats.crt", KeyFile: "/k/nats.key"},
@@ -284,6 +553,7 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		s.Empty(got.Agents, "a rotation of the CLI waits for no agents")
 		s.True(written.Rotating())
 		s.Equal(uint64(1), written.Serial)
+		s.Equal(uint64(1), s.serial)
 		s.True(written.SignedWith(s.verify))
 	})
 	s.Run("when a rotation is in progress, it shows it and makes nothing", func() {
