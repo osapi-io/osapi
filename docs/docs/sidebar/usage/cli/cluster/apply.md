@@ -21,8 +21,11 @@ an argument. Each install gets the labels and the privileged behaviors of its
 host, and the tracing of the file, with its TLS. On a host that has the config
 of an agent, it runs the install again with no join token. Thus a second run
 gives each host the build of this run and the labels of the file, and the
-install restarts each component whose binary or config changed. It prints the
-URL and the admin token.
+install restarts each component whose binary or config changed. A host of the
+controller with external runs osapi itself, such as a Mac under launchd: apply
+installs nothing there, needs no agent and no sudo there, and makes the tokens
+with the binary and the config of external. It prints the URL and the admin
+token.
 
 ```bash
 osapi cluster apply [flags]
@@ -73,9 +76,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                               | Default |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, and, for a host of the controller that runs osapi itself, external with the paths of its binary and its config; and binaries, a path for each platform of another OS or CPU (required) |         |
 
 ## Global flags
 

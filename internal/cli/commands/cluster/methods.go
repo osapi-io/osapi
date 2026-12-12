@@ -52,8 +52,8 @@ const adminSubject = "osapi-cluster-apply"
 // install --url on the host of the controller, and osapi install --agent
 // with a join token of one use on each other host. A host that has the
 // config of an agent gets the install again, with no join token: the build
-// of this run, and the values of the file. It gives the URL and a new admin
-// token.
+// of this run, and the values of the file. A host with external gets no
+// install. It gives the URL and a new admin token.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -91,8 +91,8 @@ func Apply(
 			return out, err
 		}
 		if controller == nil {
-			controller = &host{address: h.Address, sh: sh}
-			token, err := adminToken(ctx, sh, h.Address)
+			controller = &host{address: h.Address, sh: sh, osapi: osapiOf(h)}
+			token, err := adminToken(ctx, controller)
 			if err != nil {
 				return out, err
 			}
@@ -106,8 +106,8 @@ func Apply(
 
 // Reset removes osapi from each host of the cluster file over SSH, with
 // osapi uninstall --purge: the agents first, and the host of the
-// controller last. It needs no controller. A host with no osapi is
-// skipped.
+// controller last. It needs no controller. A host with no osapi, or with
+// external, is skipped.
 func Reset(
 	ctx context.Context,
 	d Deps,
@@ -153,6 +153,9 @@ func reset(
 	key []byte,
 	via []sshexec.Hop,
 ) (HostState, error) {
+	if h.External != nil {
+		return HostSkipped, nil
+	}
 	sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 	if err != nil {
 		return "", err
@@ -243,6 +246,7 @@ func keys(
 // on the host of the controller, with --url, and on another host, as an
 // agent, with a join token from controller, nil for the host of the
 // controller. A host that has the config of an agent gets no join token.
+// A host with external gets nothing.
 func apply(
 	ctx context.Context,
 	f File,
@@ -251,6 +255,9 @@ func apply(
 	sh Shell,
 	controller *host,
 ) (HostState, error) {
+	if h.External != nil {
+		return HostSkipped, nil
+	}
 	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
 		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
 	}
@@ -272,7 +279,7 @@ func apply(
 		// The agent has its keys: the install refuses a join string.
 		args = append(args, "--agent")
 	default:
-		join, err := joinToken(ctx, controller.sh, controller.address)
+		join, err := joinToken(ctx, controller)
 		if err != nil {
 			return "", err
 		}
@@ -513,17 +520,28 @@ func platform(
 	return strings.ToLower(os) + "/" + cpu
 }
 
+// osapiOf are the words that run osapi with the config of the controller
+// on h: as root with the config of the install, or with the binary and the
+// config of external, with no sudo.
+func osapiOf(
+	h Host,
+) []string {
+	if h.External != nil {
+		return []string{h.External.Binary, "-f", h.External.Config}
+	}
+
+	return []string{"sudo", "-n", binary, "-f", install.ControllerConfig}
+}
+
 // adminToken makes an admin token with the keys of the controller, on its
 // host.
 func adminToken(
 	ctx context.Context,
-	sh Shell,
-	host string,
+	c *host,
 ) (string, error) {
-	res, err := run(ctx, sh, host, []string{
-		"sudo", "-n", binary, "-f", install.ControllerConfig, "controller", "token", "generate",
-		"--roles", "admin", "--subject", adminSubject, "--json",
-	}, nil)
+	res, err := run(ctx, c.sh, c.address, append(slices.Clone(c.osapi),
+		"controller", "token", "generate", "--roles", "admin", "--subject", adminSubject,
+		"--json"), nil)
 	if err != nil {
 		return "", err
 	}
@@ -531,7 +549,7 @@ func adminToken(
 		Token string `json:"token"`
 	}
 	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Token == "" {
-		return "", fmt.Errorf("on %s, the admin token: %w", host, errOutput)
+		return "", fmt.Errorf("on %s, the admin token: %w", c.address, errOutput)
 	}
 
 	return out.Token, nil
@@ -541,13 +559,11 @@ func adminToken(
 // controller, on its host, and gives its join string.
 func joinToken(
 	ctx context.Context,
-	sh Shell,
-	host string,
+	c *host,
 ) (string, error) {
-	res, err := run(ctx, sh, host, []string{
-		"sudo", "-n", binary, "-f", install.ControllerConfig, "controller", "join", "token",
-		"create", "--uses", "1", "--expires", "10m", "--json",
-	}, nil)
+	res, err := run(ctx, c.sh, c.address, append(slices.Clone(c.osapi),
+		"controller", "join", "token", "create", "--uses", "1", "--expires", "10m", "--json"),
+		nil)
 	if err != nil {
 		return "", err
 	}
@@ -555,7 +571,7 @@ func joinToken(
 		Join string `json:"join"`
 	}
 	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Join == "" {
-		return "", fmt.Errorf("on %s, the join token: %w", host, errOutput)
+		return "", fmt.Errorf("on %s, the join token: %w", c.address, errOutput)
 	}
 
 	return out.Join, nil

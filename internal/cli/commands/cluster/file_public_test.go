@@ -97,6 +97,34 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when the host of the controller runs osapi itself, it needs no agent",
+			file: head + "  - {address: hub, roles: [nats, controller], " +
+				"external: {binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml}}\n" +
+				"  - {address: b, roles: [agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal(&cluster.External{
+					Binary: "/opt/osapi/bin/osapi", Config: "/opt/osapi/hub.yaml",
+				}, f.Hosts[0].External)
+			},
+		},
+		{
+			name: "when a host of an agent has external, it is refused",
+			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
+				"  - {address: b, roles: [agent], external: {binary: /osapi, config: /c.yaml}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "the host b has external: only the host of the controller")
+			},
+		},
+		{
+			name: "when external has a relative path, it is refused",
+			file: head + "  - {address: a, roles: [nats, controller], " +
+				"external: {binary: osapi, config: /c.yaml}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "startswith")
+			},
+		},
+		{
 			name: "when a host has six labels, more than an agent takes, it is refused",
 			file: head + "  - {address: a, roles: [nats, controller, agent], " +
 				"labels: {a: '1', b: '2', c: '3', d: '4', e: '5', f: '6'}}\n",
