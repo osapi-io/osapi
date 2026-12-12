@@ -1,0 +1,360 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/sshexec"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+)
+
+// tracerName names the spans of the cluster commands.
+const tracerName = "osapi-cluster"
+
+// binary is where the command puts osapi on a host.
+const binary = "/usr/local/bin/osapi"
+
+// adminSubject is the subject of the admin token that the command makes.
+const adminSubject = "osapi-cluster-apply"
+
+// Apply puts an agent on each host of the cluster file that has none, over
+// SSH: osapi install --url on the host of the controller, and osapi install
+// --agent with a join token of one use on each other host. A host that has
+// the config of an agent is skipped, so a second run installs only a new
+// host. It gives the URL and a new admin token.
+func Apply(
+	ctx context.Context,
+	d Deps,
+	in ApplyInput,
+) (out ApplyOutput, err error) {
+	stop, err := d.Tracer(ctx, tracerName)
+	if err != nil {
+		return ApplyOutput{}, err
+	}
+	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
+	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
+	defer func() { _ = opspan.End(span, err) }()
+
+	f, err := Load(ctx, d.FS, in.File)
+	if err != nil {
+		return ApplyOutput{}, err
+	}
+	key, err := d.FS.ReadFile(expand(f.SSH.Key, d.Home))
+	if err != nil {
+		return ApplyOutput{}, fmt.Errorf("read the private key: %w", err)
+	}
+
+	out = ApplyOutput{URL: f.URL, Hosts: []HostResult{}}
+	// The host of the controller is first: each other host joins it.
+	var controller *host
+	for _, h := range f.ordered() {
+		sh, err := d.Dial(ctx, h.Address, f.SSH.User, key)
+		if err != nil {
+			return out, err
+		}
+		defer func() { _ = sh.Close() }()
+		state, err := apply(ctx, d, f, h, sh, controller)
+		if err != nil {
+			return out, err
+		}
+		if controller == nil {
+			controller = &host{address: h.Address, sh: sh}
+			token, err := adminToken(ctx, sh, h.Address)
+			if err != nil {
+				return out, err
+			}
+			out.Token = token
+		}
+		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
+	}
+
+	return out, nil
+}
+
+// apply puts osapi on h, through sh, when h has no config of an agent: on
+// the host of the controller, with --url, and on another host, as an agent
+// with a join token from controller, nil for the host of the controller.
+func apply(
+	ctx context.Context,
+	d Deps,
+	f File,
+	h Host,
+	sh Shell,
+	controller *host,
+) (HostState, error) {
+	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
+		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
+	}
+	res, err := try(ctx, sh, h.Address, []string{"sudo", "-n", "test", "-e", install.AgentConfig},
+		nil)
+	if err != nil {
+		return "", err
+	}
+	if res.Code == 0 {
+		return HostSkipped, nil
+	}
+	if err := put(ctx, d, sh, h.Address); err != nil {
+		return "", err
+	}
+	args := []string{"sudo", "-n", binary, "install"}
+	var stdin []byte
+	if controller == nil {
+		args = append(args, "--url", f.URL)
+	} else {
+		join, err := joinToken(ctx, controller.sh, controller.address)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, "--agent", "--join", "-")
+		stdin = []byte(join)
+	}
+	if len(h.Labels) > 0 {
+		args = append(args, "--labels", labels(h.Labels))
+	}
+	if _, err := run(ctx, sh, h.Address, args, stdin); err != nil {
+		return "", err
+	}
+
+	return HostInstalled, nil
+}
+
+// put copies this binary to h, through sh, when the host has no osapi of
+// this build. A host of another OS or CPU needs a binary of its own.
+func put(
+	ctx context.Context,
+	d Deps,
+	sh Shell,
+	host string,
+) error {
+	have, err := hostBuild(ctx, sh, host)
+	if err != nil {
+		return err
+	}
+	if have.Version == d.Version && have.Commit == d.Commit && have.Platform == d.Platform {
+		return nil
+	}
+	if have.Platform != d.Platform {
+		return fmt.Errorf("the host %s is %s, and this binary is %s: run osapi cluster apply "+
+			"from a computer of the same OS and CPU", host, have.Platform, d.Platform)
+	}
+	path, err := d.Binary()
+	if err != nil {
+		return fmt.Errorf("find this binary: %w", err)
+	}
+	data, err := d.FS.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("read this binary: %w", err)
+	}
+	_, err = run(ctx, sh, host, []string{
+		"sudo", "-n", "sh", "-c",
+		"umask 022 && cat > " + binary + ".new && chmod 0755 " + binary + ".new && " +
+			"mv -f " + binary + ".new " + binary,
+	}, data)
+
+	return err
+}
+
+// hostBuild is the build of osapi on the host, or only its platform, from
+// uname, when the host has no osapi.
+func hostBuild(
+	ctx context.Context,
+	sh Shell,
+	host string,
+) (build, error) {
+	res, err := try(ctx, sh, host, []string{binary, "version", "--json"}, nil)
+	if err != nil {
+		return build{}, err
+	}
+	var b build
+	if res.Code == 0 && json.Unmarshal(res.Stdout, &b) == nil {
+		return b, nil
+	}
+	res, err = run(ctx, sh, host, []string{"uname", "-sm"}, nil)
+	if err != nil {
+		return build{}, err
+	}
+
+	return build{Platform: platform(string(res.Stdout))}, nil
+}
+
+// platform is the OS and the CPU of uname -sm, such as linux/amd64.
+func platform(
+	uname string,
+) string {
+	os, cpu, _ := strings.Cut(strings.TrimSpace(uname), " ")
+	switch cpu {
+	case "x86_64":
+		cpu = "amd64"
+	case "aarch64":
+		cpu = "arm64"
+	}
+
+	return strings.ToLower(os) + "/" + cpu
+}
+
+// adminToken makes an admin token with the keys of the controller, on its
+// host.
+func adminToken(
+	ctx context.Context,
+	sh Shell,
+	host string,
+) (string, error) {
+	res, err := run(ctx, sh, host, []string{
+		"sudo", "-n", binary, "-f", install.ControllerConfig, "controller", "token", "generate",
+		"--roles", "admin", "--subject", adminSubject, "--json",
+	}, nil)
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Token == "" {
+		return "", fmt.Errorf("on %s, the admin token: %w", host, errOutput)
+	}
+
+	return out.Token, nil
+}
+
+// joinToken makes a join token of one use with the config of the
+// controller, on its host, and gives its join string.
+func joinToken(
+	ctx context.Context,
+	sh Shell,
+	host string,
+) (string, error) {
+	res, err := run(ctx, sh, host, []string{
+		"sudo", "-n", binary, "-f", install.ControllerConfig, "controller", "join", "token",
+		"create", "--uses", "1", "--expires", "10m", "--json",
+	}, nil)
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Join string `json:"join"`
+	}
+	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Join == "" {
+		return "", fmt.Errorf("on %s, the join token: %w", host, errOutput)
+	}
+
+	return out.Join, nil
+}
+
+// errOutput is the output of a command that the command cannot read.
+var errOutput = errors.New("the output of osapi is not what this binary reads: " +
+	"run osapi cluster apply with the same version as the host")
+
+// run runs the words of a command on host through sh, and fails on a code
+// that is not zero, with its standard error.
+func run(
+	ctx context.Context,
+	sh Shell,
+	host string,
+	words []string,
+	stdin []byte,
+) (sshexec.Result, error) {
+	res, err := try(ctx, sh, host, words, stdin)
+	if err != nil {
+		return res, err
+	}
+	if res.Code != 0 {
+		return res, fmt.Errorf("on %s, %s exited %d: %s", host, strings.Join(words, " "),
+			res.Code, strings.TrimSpace(string(res.Stderr)))
+	}
+
+	return res, nil
+}
+
+// try runs the words of a command on host through sh, with stdin when it
+// is not nil, and gives its exit code. Its span has the host, the words and
+// the exit code, and never the standard input.
+func try(
+	ctx context.Context,
+	sh Shell,
+	host string,
+	words []string,
+	stdin []byte,
+) (res sshexec.Result, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.ssh",
+		attribute.String("osapi.host", host),
+		attribute.String("osapi.command", strings.Join(words, " ")))
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.exit_code", res.Code))
+		_ = opspan.End(span, err)
+	}()
+
+	return sh.Run(ctx, quote(words), stdin)
+}
+
+// quote is words as one command line of a POSIX shell: each word in single
+// quotes, when it has more than letters, digits and -_./:=,@.
+func quote(
+	words []string,
+) string {
+	out := make([]string, 0, len(words))
+	for _, w := range words {
+		if w != "" && strings.Trim(w, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"+
+			"0123456789-_./:=,@") == "" {
+			out = append(out, w)
+
+			continue
+		}
+		out = append(out, "'"+strings.ReplaceAll(w, "'", `'\''`)+"'")
+	}
+
+	return strings.Join(out, " ")
+}
+
+// labels are the labels of a host as the --labels flag of osapi install
+// takes them: key=value, in the order of the keys.
+func labels(
+	m map[string]string,
+) string {
+	keys := slices.Sorted(maps.Keys(m))
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, k+"="+m[k])
+	}
+
+	return strings.Join(out, ",")
+}
+
+// expand is path with ~/ as the home directory.
+func expand(
+	path string,
+	home string,
+) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return home + "/" + rest
+	}
+
+	return path
+}
