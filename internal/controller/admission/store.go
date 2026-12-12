@@ -238,7 +238,7 @@ func (w *Watcher) get(
 	machineID string,
 ) (Record, error) {
 	var rs []Record
-	for _, prefix := range []string{kvPrefix, acceptedKVPrefix, rejectedKVPrefix, revokedKVPrefix} {
+	for _, prefix := range []string{kvPrefix, AcceptedKVPrefix, rejectedKVPrefix, revokedKVPrefix} {
 		r, ok, err := w.read(ctx, prefix+machineID)
 		if err != nil {
 			return Record{}, err
@@ -284,7 +284,7 @@ func (w *Watcher) read(
 	switch {
 	case strings.HasPrefix(key, kvPrefix):
 		state = types.AdmissionPending
-	case strings.HasPrefix(key, acceptedKVPrefix):
+	case strings.HasPrefix(key, AcceptedKVPrefix):
 		state = types.AdmissionAdmitted
 	case strings.HasPrefix(key, rejectedKVPrefix):
 		state = types.AdmissionRejected
@@ -427,7 +427,7 @@ func (w *Watcher) revoke(
 	ctx context.Context,
 	machineID string,
 ) error {
-	r, ok, err := w.read(ctx, acceptedKVPrefix+machineID)
+	r, ok, err := w.read(ctx, AcceptedKVPrefix+machineID)
 	if err != nil {
 		return err
 	}

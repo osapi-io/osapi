@@ -175,7 +175,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 			req := joinRequest("osapi_jt_t1.c2VjcmV0")
 			_, err := s.watcher.Join(context.Background(), req)
 			s.Require().NoError(err)
-			s.put(admission.AcceptedKVPrefix()+"m-1", func() admission.AcceptedAgent {
+			s.put(admission.AcceptedKVPrefix+"m-1", func() admission.AcceptedAgent {
 				r, _ := s.watcher.LookupAgentKey(context.Background(), "m-1")
 				r.JoinToken = "t0"
 
@@ -194,7 +194,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 		s.Require().NoError(err)
-		delete(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		delete(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 		admission.ResetKeyCache(s.watcher)
 
 		_, err = s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
@@ -210,7 +210,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), req)
 
 		s.ErrorIs(err, admission.ErrJoinSignature)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the encryption key is not a P-256 key, nothing is admitted", func() {
@@ -228,7 +228,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), req)
 
 		s.ErrorIs(err, admission.ErrJoinEncryptionKey)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the token does not admit, its error comes back and nothing is admitted", func() {
@@ -239,7 +239,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.ErrorIs(err, jointoken.ErrExpired)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the controller has no store of tokens, it takes no join", func() {
@@ -263,7 +263,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), req)
 
 		s.Require().NoError(err)
-		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 		for key := range s.kv.data {
 			s.NotContains(key, "natsuser.")
 		}
@@ -278,7 +278,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 		s.ErrorContains(err, "read the admission record of m-1")
 		s.Equal(0, calls)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the record cannot be written, it is the error", func() {
@@ -293,13 +293,13 @@ func (s *StorePublicTestSuite) TestJoin() {
 	s.Run("when the record cannot be stored, the token gets its use back", func() {
 		released := []string{}
 		s.watcher.SetJoinTokens(tokensOf{released: &released}.mock(gomock.NewController(s.T())))
-		s.kv.failPut = admission.AcceptedKVPrefix()
+		s.kv.failPut = admission.AcceptedKVPrefix
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.ErrorContains(err, "admit m-1")
 		s.Equal([]string{"t1"}, released)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the use cannot be given back, the join is still the error", func() {
@@ -308,7 +308,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 			released:   &released,
 			releaseErr: errors.New("kv: down"),
 		}.mock(gomock.NewController(s.T())))
-		s.kv.failPut = admission.AcceptedKVPrefix()
+		s.kv.failPut = admission.AcceptedKVPrefix
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
@@ -324,7 +324,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.Require().NoError(err)
-		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 		s.Contains(s.kv.data, "revoked.m-1")
 	})
 

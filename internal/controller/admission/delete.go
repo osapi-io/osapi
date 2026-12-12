@@ -44,7 +44,7 @@ type Seen interface {
 
 // AdmittedKeys is the pattern of the record of each admitted machine in the
 // enrollment bucket: accepted.<machine ID>.
-const AdmittedKeys = acceptedKVPrefix + "*"
+const AdmittedKeys = AcceptedKVPrefix + "*"
 
 // Delete removes a machine from admission, in an admission.delete span: its
 // key, and each record of it. Unlike revoke, it keeps no record, so a machine

@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -51,6 +52,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -424,6 +426,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						natscert.Deps,
 						conditions.Deps,
 						pendingconfirm.Deps,
+						keycache.Deps,
 					) error {
 						return errors.New("the deps of the reconciler are wrong")
 					},
@@ -574,6 +577,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			var cert natscert.Deps
 			var cond conditions.Deps
 			var pending pendingconfirm.Deps
+			var keys keycache.Deps
 			controller.SetProvideFn(func(
 				host hostname.Deps,
 				revoke revocation.Deps,
@@ -582,10 +586,11 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				nc natscert.Deps,
 				c conditions.Deps,
 				p pendingconfirm.Deps,
+				kc keycache.Deps,
 			) error {
-				stale, key, cert, cond, pending = st, k, nc, c, p
+				stale, key, cert, cond, pending, keys = st, k, nc, c, p, kc
 
-				return controller.ExportProvide(host, revoke, st, k, nc, c, p)
+				return controller.ExportProvide(host, revoke, st, k, nc, c, p, kc)
 			})
 
 			cfg := tc.cfg()
@@ -614,6 +619,8 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.Equal("test-agent-registry", cond.Registry)
 			s.Equal("test-reconcile", cond.Records)
 			s.NotNil(pending.Jobs)
+			s.IsType(&admission.Watcher{}, keys.Keys)
+			s.NotNil(keys.Audit)
 			c.Stop(context.Background())
 		})
 	}

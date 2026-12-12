@@ -150,7 +150,7 @@ func (w *Watcher) rotateChecked(
 			Error: "the controller could not rotate: " + err.Error(),
 		}, http.StatusInternalServerError
 	}
-	w.invalidateAgentKey(req.MachineID)
+	w.ForgetAgentKey(req.MachineID)
 
 	return pki.RotateReply{Fingerprint: rotated.Fingerprint}, http.StatusOK
 }

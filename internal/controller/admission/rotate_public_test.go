@@ -144,7 +144,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 			setup: func() {
 				moved := admitted
 				moved.PublicKey, moved.EncryptionKey, moved.Fingerprint = newPub, newEkey, newFP
-				s.put(admission.AcceptedKVPrefix()+"m-1", moved)
+				s.put(admission.AcceptedKVPrefix+"m-1", moved)
 			},
 			data:     request(nil, oldPriv, newPriv),
 			wantFP:   newFP,
@@ -156,7 +156,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 			setup: func() {
 				moved := admitted
 				moved.PublicKey, moved.EncryptionKey, moved.Fingerprint = newPub, newEkey, newFP
-				s.put(admission.AcceptedKVPrefix()+"m-1", moved)
+				s.put(admission.AcceptedKVPrefix+"m-1", moved)
 			},
 			data:     request(nil, oldPriv, otherPriv),
 			wantErr:  "the rotation is not signed by the new key",
@@ -224,7 +224,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 		},
 		{
 			name:     "the new record cannot be stored",
-			setup:    func() { s.kv.failPut = admission.AcceptedKVPrefix() },
+			setup:    func() { s.kv.failPut = admission.AcceptedKVPrefix },
 			data:     request(nil, oldPriv, newPriv),
 			wantErr:  "the controller could not rotate: kv: full",
 			wantCode: 500,
@@ -233,7 +233,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.put(admission.AcceptedKVPrefix()+"m-1", admitted)
+			s.put(admission.AcceptedKVPrefix+"m-1", admitted)
 			s.watcher.SetRotationGracePeriod(tt.grace)
 			log := &joinLog{}
 			s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
@@ -251,7 +251,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 
 			var after admission.AcceptedAgent
 			s.Require().
-				NoError(json.Unmarshal(s.kv.data[admission.AcceptedKVPrefix()+"m-1"], &after))
+				NoError(json.Unmarshal(s.kv.data[admission.AcceptedKVPrefix+"m-1"], &after))
 			s.Equal(tt.wantKey, after.PublicKey)
 			s.Equal(tt.wantSuperseded, after.SupersededKey)
 			s.Equal("UA1", after.NATSUserKey, "the rest of the admission stays")
