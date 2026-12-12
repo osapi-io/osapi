@@ -98,7 +98,9 @@ func New(
 	if err := selfMadeCert(ctx, p, sc); err != nil {
 		return nil, fmt.Errorf("NATS server: %w", err)
 	}
-	opts, err := bus.ServerOptions(sc.Host, sc.Port, sc.StoreDir, sc.Auth, sc.TLS, sc.KeyDir)
+	opts, err := bus.ServerOptions(
+		sc.Host, sc.Port, sc.StoreDir, sc.Auth, sc.TLS, sc.KeyDir, sc.Name,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("NATS server: %w", err)
 	}

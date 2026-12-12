@@ -24,6 +24,7 @@ package bus
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -118,12 +119,13 @@ func AuthOptions(
 // its max_control_line, in operator mode.
 const MaxControlLine = 32 * 1024
 
-// ServerOptions is the embedded server's options: host, port and
+// ServerOptions is the embedded server's options: host, port, name and
 // JetStream, and the authentication serverAuth describes. For operator auth the
 // options start from serverAuth.ResolverFile, read by NATS's own config parser,
 // so the trusted operator, the system account and the preloaded account JWTs
-// are exactly what nsc wrote; the host, port and JetStream settings are laid
-// over them.
+// are exactly what nsc wrote; the host, port, name and JetStream settings are
+// laid over them. An empty name is the host name. Without a name, NATS names
+// the server by its ID, which it makes again at each start.
 func ServerOptions(
 	host string,
 	port int,
@@ -131,6 +133,7 @@ func ServerOptions(
 	serverAuth config.NATSServerAuth,
 	serverTLS config.ServerTLS,
 	keyDir string,
+	name string,
 ) (*natsserver.Options, error) {
 	// With TLS on and no cert_file, the server serves its self-signed
 	// nats.crt in config.NATSTLSDir of keyDir, which it makes at its first
@@ -160,6 +163,7 @@ func ServerOptions(
 
 	opts.Host = host
 	opts.Port = port
+	opts.ServerName = serverName(name)
 	opts.JetStream = true
 	opts.StoreDir = storeDir
 	// With a JetStream key, the store is encrypted with AES-256-GCM, which
@@ -194,6 +198,25 @@ func ServerOptions(
 	}
 
 	return opts, nil
+}
+
+// hostnameFn returns the name of the host (injectable for testing).
+var hostnameFn = os.Hostname
+
+// serverName is name, or the host name when name is empty. When the host
+// name cannot be read, it is empty, and NATS names the server by its ID.
+func serverName(
+	name string,
+) string {
+	if name != "" {
+		return name
+	}
+	hostname, err := hostnameFn()
+	if err != nil {
+		return ""
+	}
+
+	return hostname
 }
 
 // JetStreamKey reads the key of the JetStream store from the file of cfg,
