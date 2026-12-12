@@ -159,6 +159,39 @@ func (s *ReconcilerPublicTestSuite) TestProvide() {
 	}
 }
 
+func (s *ReconcilerPublicTestSuite) TestProvided() {
+	tests := []struct {
+		name         string
+		provide      bool
+		validateFunc func(got any)
+	}{
+		{
+			name:    "when Provide gave deps, it is them",
+			provide: true,
+			validateFunc: func(got any) {
+				s.Equal(deps{Name: "a"}, got)
+			},
+		},
+		{
+			name: "when Provide gave none, it is nil",
+			validateFunc: func(got any) {
+				s.Nil(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			d := reconciler.Define("web", "Does a thing.", handle)
+			if tc.provide {
+				s.Require().NoError(reconciler.Provide(d, func() deps { return deps{Name: "a"} }))
+			}
+
+			tc.validateFunc(d.Provided())
+		})
+	}
+}
+
 func TestReconcilerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReconcilerPublicTestSuite))
 }
