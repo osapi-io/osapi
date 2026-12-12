@@ -50,6 +50,12 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 and the host of the controller last. It needs no controller, and skips a host
 with no osapi.
 
+When this computer cannot reach the hosts, `ssh.jump` names a jump host that the
+command goes through to each host, as `ProxyJump` of OpenSSH does:
+`jump: { address: hub.example.com, user: ops, key: ~/.ssh/id_hub }`. The user
+and the key of the jump host are those of `ssh` when the file gives none. The
+key of the jump host must also be in `~/.ssh/known_hosts`.
+
 The host of the controller also has NATS: the install of the controller reads
 the files that NATS makes on its host. The command copies osapi of this build to
 a host that does not have it: this binary, or for a host of another OS or CPU

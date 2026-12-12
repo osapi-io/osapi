@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -85,10 +85,23 @@ type File struct {
 	Binaries map[string]string `yaml:"binaries"`
 }
 
-// SSH is the user and the private key of the connection to each host.
+// SSH is the user and the private key of the connection to each host, and
+// the jump host that it goes through, if any.
 type SSH struct {
 	User string `yaml:"user" validate:"required"`
 	Key  string `yaml:"key"  validate:"required"`
+	Jump *Jump  `yaml:"jump"`
+}
+
+// Jump is a jump host that the connection to each host goes through, as
+// ProxyJump of OpenSSH, for hosts that this computer cannot reach: its
+// address, a host or host:port, and the user and the private key of the
+// connection to it, which are those of ssh when the file gives none. Its
+// key must be in ~/.ssh/known_hosts, as the key of each host must.
+type Jump struct {
+	Address string `yaml:"address" validate:"required"`
+	User    string `yaml:"user"`
+	Key     string `yaml:"key"`
 }
 
 // Host is one host of a cluster file: its address, a host or host:port,

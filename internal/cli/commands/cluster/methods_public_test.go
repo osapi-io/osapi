@@ -112,6 +112,8 @@ type fakeHost struct {
 	got  []string
 	// stdin is the standard input of each command, by its command.
 	stdin map[string]string
+	// via are the jump hosts that the connection went through.
+	via []sshexec.Hop
 }
 
 // run answers cmd as the host does.
@@ -168,6 +170,7 @@ func (s *MethodsPublicTestSuite) deps(
 	fs := memfs.New()
 	s.Require().NoError(fs.MkdirAll("/home/alice/.ssh", 0o700))
 	s.Require().NoError(fs.WriteFile("/home/alice/.ssh/id_ed25519", []byte("key"), 0o600))
+	s.Require().NoError(fs.WriteFile("/home/alice/.ssh/hub", []byte("hub key"), 0o600))
 	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
 	s.Require().NoError(fs.WriteFile("/usr/local/bin/osapi", []byte("osapi binary"), 0o755))
 	s.Require().NoError(fs.WriteFile("/home/alice/osapi-arm64", []byte("my arm build"), 0o755))
@@ -179,11 +182,18 @@ func (s *MethodsPublicTestSuite) deps(
 	return cluster.Deps{
 		FS:   fs,
 		Home: "/home/alice",
-		Dial: func(_ context.Context, address string, user string, key []byte) (cluster.Shell, error) {
+		Dial: func(
+			_ context.Context,
+			address string,
+			user string,
+			key []byte,
+			via ...sshexec.Hop,
+		) (cluster.Shell, error) {
 			s.Equal("alice", user)
 			s.Equal("key", string(key))
 			h := hosts[address]
 			h.stdin = map[string]string{}
+			h.via = via
 			sh := mocks.NewMockShell(ctrl)
 			sh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.run).AnyTimes()
 			sh.EXPECT().Close().Return(nil).AnyTimes()
@@ -490,12 +500,60 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		{
 			name: "when a host does not connect, it is the error",
 			edit: func(d *cluster.Deps) {
-				d.Dial = func(context.Context, string, string, []byte) (cluster.Shell, error) {
+				d.Dial = func(context.Context, string, string, []byte, ...sshexec.Hop) (cluster.Shell, error) {
 					return nil, errBoom
 				}
 			},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the file has a jump host, each host is reached through it, with its user and its key",
+			file: strings.Replace(
+				clusterFile,
+				"key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com, user: ops, key: ~/.ssh/hub}}",
+				1,
+			),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range hosts {
+					s.Equal(
+						[]sshexec.Hop{
+							{Address: "hub.example.com", User: "ops", Key: []byte("hub key")},
+						},
+						h.via,
+					)
+				}
+			},
+		},
+		{
+			name: "when the jump host has no user and no key, they are those of ssh",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com}}", 1),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					[]sshexec.Hop{{Address: "hub.example.com", User: "alice", Key: []byte("key")}},
+					hosts["192.0.2.11"].via,
+				)
+			},
+		},
+		{
+			name: "when the private key of the jump host cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com, key: /no/such/key}}", 1),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key of the jump host")
+			},
+		},
+		{
+			name: "when the jump host has no address, the file is not valid",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {user: ops}}", 1),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
 			},
 		},
 		{
@@ -616,12 +674,40 @@ func (s *MethodsPublicTestSuite) TestReset() {
 		{
 			name: "when a host does not connect, it is the error",
 			edit: func(d *cluster.Deps) {
-				d.Dial = func(context.Context, string, string, []byte) (cluster.Shell, error) {
+				d.Dial = func(context.Context, string, string, []byte, ...sshexec.Hop) (cluster.Shell, error) {
 					return nil, errBoom
 				}
 			},
 			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the file has a jump host, each host is reached through it",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com}}", 1),
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {build: thisBuild},
+				"192.0.2.11": {build: thisBuild},
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range hosts {
+					s.Equal(
+						[]sshexec.Hop{
+							{Address: "hub.example.com", User: "alice", Key: []byte("key")},
+						},
+						h.via,
+					)
+				}
+			},
+		},
+		{
+			name: "when the private key of the jump host cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com, key: /no/such/key}}", 1),
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key of the jump host")
 			},
 		},
 		{
@@ -661,10 +747,16 @@ func (s *MethodsPublicTestSuite) TestReset() {
 			var dialed []string
 			d := s.deps(hosts, tc.file)
 			dial := d.Dial
-			d.Dial = func(ctx context.Context, address string, user string, key []byte) (cluster.Shell, error) {
+			d.Dial = func(
+				ctx context.Context,
+				address string,
+				user string,
+				key []byte,
+				via ...sshexec.Hop,
+			) (cluster.Shell, error) {
 				dialed = append(dialed, address)
 
-				return dial(ctx, address, user, key)
+				return dial(ctx, address, user, key, via...)
 			}
 			if tc.edit != nil {
 				tc.edit(&d)

@@ -74,9 +74,10 @@ func clusterDeps() cluster.Deps {
 			address string,
 			user string,
 			key []byte,
+			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
 			return sshexec.Dial(ctx, address, user, key,
-				filepath.Join(home, ".ssh", "known_hosts"), sshTimeout)
+				filepath.Join(home, ".ssh", "known_hosts"), sshTimeout, via...)
 		},
 		Binary:   os.Executable,
 		Get:      download,
