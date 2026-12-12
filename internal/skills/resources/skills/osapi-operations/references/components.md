@@ -22,7 +22,32 @@ binary changed; `--restart` restarts each one. When NATS makes no certificate in
 a minute, the install fails: read its log (`journalctl -u osapi-nats`). The
 install copies the NATS credentials that the controller uses from
 `/var/lib/osapi/nats/pki/nats-auth` into `/var/lib/osapi/controller/nats-auth`
-at each run. Install each other agent with a join string ([join.md](join.md)).
+at each run. It then copies `controller.pub`, the key of the controller, into
+the key directory of NATS. Install each other agent with a join string
+([join.md](join.md)).
+
+`osapi cluster apply` installs each host of a cluster file from your computer,
+over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
+the file needs sudo with no password. It runs `osapi install --url` on the host
+of the controller, and `osapi install --agent` with a join token of one use on
+each other host. A host with the config of an agent is skipped, so a second run
+installs only a new host. It prints the URL and an admin token:
+
+```yaml
+url: https://ops.example.com
+ssh: { user: ubuntu, key: ~/.ssh/id_ed25519 }
+hosts:
+  - { address: 192.0.2.10, roles: [nats, controller, agent] }
+  - { address: 192.0.2.11, roles: [agent], labels: { group: web } }
+```
+
+```sh
+osapi cluster apply --file osapi-cluster.yaml --json
+```
+
+The host of the controller also has NATS: the install of the controller reads
+the files that NATS makes on its host. The command copies this binary to a host
+that does not have this build, and refuses a host of another OS or CPU.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

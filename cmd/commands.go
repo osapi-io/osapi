@@ -50,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/chain"
 	"github.com/osapi-io/osapi/internal/cli/commands/clidocs"
+	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/commanddsl"
 	configcmd "github.com/osapi-io/osapi/internal/cli/commands/config"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
@@ -153,6 +154,7 @@ func init() {
 		}
 	})
 	command.Provide(installcmd.Group, installDeps)
+	command.Provide(cluster.Group, clusterDeps)
 	command.Provide(agentpolicy.Group, func() agentpolicy.Deps {
 		return agentpolicy.Deps{
 			Behaviors:  behavior.All,

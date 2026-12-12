@@ -1,0 +1,444 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
+	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/sshexec"
+)
+
+type MethodsPublicTestSuite struct {
+	suite.Suite
+
+	recorder *tracetest.SpanRecorder
+	previous trace.TracerProvider
+}
+
+func TestMethodsPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(MethodsPublicTestSuite))
+}
+
+func (s *MethodsPublicTestSuite) SetupTest() {
+	s.previous = otel.GetTracerProvider()
+	s.recorder = tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+}
+
+func (s *MethodsPublicTestSuite) TearDownTest() {
+	otel.SetTracerProvider(s.previous)
+}
+
+// clusterFile has the host of the controller and one agent with a label.
+const clusterFile = `url: https://ops.example.com
+ssh: {user: alice, key: ~/.ssh/id_ed25519}
+hosts:
+  - {address: 192.0.2.10, roles: [nats, controller, agent]}
+  - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
+`
+
+// thisBuild is the build of the binary of the tests.
+const thisBuild = `{"version":"v1.0.0","commit":"abc","platform":"linux/amd64"}`
+
+// fakeHost is a host of the test: what each command answers, and each
+// command that it got, with its standard input.
+type fakeHost struct {
+	// agent is a host with the config of an agent.
+	agent bool
+	// build is what osapi version --json prints, or "" for no osapi.
+	build string
+	// answers replace the answer of a command that has the key in it.
+	answers map[string]sshexec.Result
+	// fail is the error of the run of a command that has the key in it.
+	fail map[string]error
+	got  []string
+	// stdin is the standard input of each command, by its command.
+	stdin map[string]string
+}
+
+// run answers cmd as the host does.
+func (h *fakeHost) run(
+	_ context.Context,
+	cmd string,
+	stdin []byte,
+) (sshexec.Result, error) {
+	h.got = append(h.got, cmd)
+	if stdin != nil {
+		h.stdin[cmd] = string(stdin)
+	}
+	for k, err := range h.fail {
+		if strings.Contains(cmd, k) {
+			return sshexec.Result{}, err
+		}
+	}
+	for k, res := range h.answers {
+		if strings.Contains(cmd, k) {
+			return res, nil
+		}
+	}
+	switch {
+	case strings.Contains(cmd, "test -e"):
+		if h.agent {
+			return sshexec.Result{}, nil
+		}
+
+		return sshexec.Result{Code: 1}, nil
+	case strings.Contains(cmd, "version --json"):
+		if h.build == "" {
+			return sshexec.Result{Code: 127}, nil
+		}
+
+		return sshexec.Result{Stdout: []byte(h.build)}, nil
+	case cmd == "uname -sm":
+		return sshexec.Result{Stdout: []byte("Linux x86_64\n")}, nil
+	case strings.Contains(cmd, "token generate"):
+		return sshexec.Result{Stdout: []byte(`{"token":"admin-token"}`)}, nil
+	case strings.Contains(cmd, "join token create"):
+		return sshexec.Result{Stdout: []byte(`{"join":"tls://nats.example.com:4222?token=t"}`)}, nil
+	}
+
+	return sshexec.Result{}, nil
+}
+
+func (s *MethodsPublicTestSuite) TestApply() {
+	errBoom := errors.New("boom")
+	tests := []struct {
+		name  string
+		hosts map[string]*fakeHost
+		file  string
+		edit  func(d *cluster.Deps)
+		// validateFunc gets the hosts after the run.
+		validateFunc func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error)
+	}{
+		{
+			name: "when the hosts are new, it installs the controller, then the agent with a join token",
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://ops.example.com", out.URL)
+				s.Equal("admin-token", out.Token)
+				s.Equal([]cluster.HostResult{
+					{
+						Address: "192.0.2.10",
+						State:   cluster.HostInstalled,
+						Roles: []cluster.Role{
+							cluster.RoleNATS,
+							cluster.RoleController,
+							cluster.RoleAgent,
+						},
+					},
+					{
+						Address: "192.0.2.11",
+						State:   cluster.HostInstalled,
+						Roles:   []cluster.Role{cluster.RoleAgent},
+					},
+				}, out.Hosts)
+				ctrl, agent := hosts["192.0.2.10"], hosts["192.0.2.11"]
+				s.Contains(
+					ctrl.got,
+					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
+				)
+				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml "+
+					"controller join token create --uses 1 --expires 10m --json")
+				install := "sudo -n /usr/local/bin/osapi install --agent --join - --labels group=web"
+				s.Contains(agent.got, install)
+				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
+				upload := "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " +
+					"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
+					"/usr/local/bin/osapi'"
+				s.Equal("osapi binary", ctrl.stdin[upload])
+				s.Equal("osapi binary", agent.stdin[upload])
+
+				var root sdktrace.ReadOnlySpan
+				var attrs []string
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.apply" {
+						root = sp
+					}
+					for _, a := range sp.Attributes() {
+						attrs = append(attrs, string(a.Key)+"="+a.Value.String())
+					}
+				}
+				s.Require().NotNil(root)
+				s.Contains(attrs, "osapi.command=sudo -n true")
+				s.Contains(attrs, "osapi.host=192.0.2.11")
+				s.Contains(attrs, "osapi.exit_code=1")
+				s.NotContains(strings.Join(attrs, " "), "token=t")
+				s.NotContains(strings.Join(attrs, " "), "admin-token")
+			},
+		},
+		{
+			name: "when each host has the config of an agent, a second run installs nothing",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, build: thisBuild},
+				"192.0.2.11": {agent: true, build: thisBuild},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("admin-token", out.Token)
+				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
+				s.Equal(cluster.HostSkipped, out.Hosts[1].State)
+				for _, h := range hosts {
+					for _, cmd := range h.got {
+						s.NotContains(cmd, " install ")
+					}
+				}
+			},
+		},
+		{
+			name: "when a host has this build, it gets no copy",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {build: thisBuild},
+				"192.0.2.11": {build: thisBuild},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range hosts {
+					s.Empty(h.stdin[`sudo -n sh -c`])
+					for _, cmd := range h.got {
+						s.NotContains(cmd, "umask")
+					}
+				}
+			},
+		},
+		{
+			name: "when the user needs a password for sudo, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"sudo -n true": {Code: 1, Stderr: []byte("sudo: a password is required")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"on 192.0.2.10, sudo -n true exited 1: sudo: a password is required",
+				)
+				s.ErrorContains(err, "needs sudo with no password")
+			},
+		},
+		{
+			name: "when a host has another CPU, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.10 is linux/arm64, and this binary is linux/amd64",
+				)
+			},
+		},
+		{
+			name: "when the admin token is not in the output, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"token generate": {Stdout: []byte("not json")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the admin token: the output of osapi is not")
+			},
+		},
+		{
+			name: "when the join token is not in the output, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"join token create": {Stdout: []byte(`{}`)},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the join token: the output of osapi is not")
+			},
+		},
+		{
+			name: "when the install fails on the host, it is the error with its standard error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"install --agent": {Code: 1, Stderr: []byte("the agent has no config\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "exited 1: the agent has no config")
+			},
+		},
+		{
+			name: "when a token command fails, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {fail: map[string]error{"token generate": errBoom}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when a join token command fails, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {fail: map[string]error{"join token": errBoom}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when the check of the config of the agent fails, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"test -e": errBoom}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when the read of the build fails, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"version": errBoom}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when uname fails, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"uname": errBoom}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the host is a CPU of another name, it is that name",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux riscv64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "is linux/riscv64")
+			},
+		},
+		{
+			name: "when this binary cannot be found, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Binary = func() (string, error) { return "", errBoom }
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when this binary cannot be read, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Binary = func() (string, error) { return "/no/such/osapi", nil }
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read this binary")
+			},
+		},
+		{
+			name: "when a host does not connect, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Dial = func(context.Context, string, string, []byte) (cluster.Shell, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the private key cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key")
+			},
+		},
+		{
+			name: "when the cluster file is not valid, it is the error",
+			file: "url: https://ops.example.com\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
+			name: "when the tracer does not start, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.recorder.Reset()
+			hosts := map[string]*fakeHost{"192.0.2.10": {}, "192.0.2.11": {}}
+			for addr, h := range tc.hosts {
+				hosts[addr] = h
+			}
+			ctrl := gomock.NewController(s.T())
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/home/alice/.ssh", 0o700))
+			s.Require().NoError(fs.WriteFile("/home/alice/.ssh/id_ed25519", []byte("key"), 0o600))
+			s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+			s.Require().NoError(fs.WriteFile("/usr/local/bin/osapi", []byte("osapi binary"), 0o755))
+			file := clusterFile
+			if tc.file != "" {
+				file = tc.file
+			}
+			s.Require().NoError(fs.WriteFile("/home/alice/cluster.yaml", []byte(file), 0o600))
+			d := cluster.Deps{
+				FS:   fs,
+				Home: "/home/alice",
+				Dial: func(_ context.Context, address string, user string, key []byte) (cluster.Shell, error) {
+					s.Equal("alice", user)
+					s.Equal("key", string(key))
+					h := hosts[address]
+					h.stdin = map[string]string{}
+					sh := mocks.NewMockShell(ctrl)
+					sh.EXPECT().
+						Run(gomock.Any(), gomock.Any(), gomock.Any()).
+						DoAndReturn(h.run).
+						AnyTimes()
+					sh.EXPECT().Close().Return(nil).AnyTimes()
+
+					return sh, nil
+				},
+				Binary:   func() (string, error) { return "/usr/local/bin/osapi", nil },
+				Version:  "v1.0.0",
+				Commit:   "abc",
+				Platform: "linux/amd64",
+				Tracer: func(context.Context, string) (func(context.Context) error, error) {
+					return func(context.Context) error { return nil }, nil
+				},
+			}
+			if tc.edit != nil {
+				tc.edit(&d)
+			}
+			out, err := cluster.Apply(
+				s.T().Context(),
+				d,
+				cluster.ApplyInput{File: "/home/alice/cluster.yaml"},
+			)
+			tc.validateFunc(out, hosts, err)
+		})
+	}
+}
