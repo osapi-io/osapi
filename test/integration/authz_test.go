@@ -56,7 +56,9 @@ type AuthorizationSuite struct {
 func (s *AuthorizationSuite) SetupSuite() {
 	s.dir = tempDir
 	port := apiPort
-	if deployment() {
+	// In the cluster mode the suite's server has no NATS of osapi, which
+	// the read of its certificate needs.
+	if deployment() || natsCluster {
 		f := startFixture(s.T(), true)
 		s.dir, port = f.dir, f.apiPort
 	}

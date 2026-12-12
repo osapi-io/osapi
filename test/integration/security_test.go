@@ -59,7 +59,8 @@ func (s *SecurityDefaultsSuite) SetupSuite() {
 	s.dir, s.apiPort, s.natsPort = tempDir, apiPort, natsPort
 	// A deployment's server, such as the lab's, has its own config: the
 	// suite checks the defaults on a fixture server of its own there.
-	if deployment() {
+	// In the cluster mode the suite's server has no NATS of osapi.
+	if deployment() || natsCluster {
 		f := startFixture(s.T(), true)
 		s.dir, s.apiPort, s.natsPort = f.dir, f.apiPort, f.natsPort
 	}

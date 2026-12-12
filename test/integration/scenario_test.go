@@ -71,6 +71,9 @@ type scenario struct {
 	ownServer bool
 	// rootLinux is a scenario that needs root on Linux with systemd.
 	rootLinux bool
+	// ownNATS is a scenario that reads osapi's NATS server of the suite's
+	// own server, which the cluster mode does not have.
+	ownNATS bool
 	// labOnly is a scenario that runs only against a deployment, such as a
 	// reboot of a lab VM: the CI runner and the suite's own host are not
 	// for it to lose.
