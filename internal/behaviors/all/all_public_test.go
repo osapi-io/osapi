@@ -329,9 +329,7 @@ func (s *AllPublicTestSuite) TestEachProgramRunsThroughHExec() {
 	}
 }
 
-func TestAllPublicTestSuite(
-	t *testing.T,
-) {
+func TestAllPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AllPublicTestSuite))
 }
 

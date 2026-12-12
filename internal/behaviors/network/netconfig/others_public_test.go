@@ -59,8 +59,6 @@ func (s *OthersPublicTestSuite) TestOthers() {
 	}
 }
 
-func TestOthersPublicTestSuite(
-	t *testing.T,
-) {
+func TestOthersPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(OthersPublicTestSuite))
 }

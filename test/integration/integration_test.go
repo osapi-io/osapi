@@ -77,9 +77,7 @@ var (
 	proxy     *specProxy
 )
 
-func TestMain(
-	m *testing.M,
-) {
+func TestMain(m *testing.M) {
 	os.Exit(runSuite(m))
 }
 

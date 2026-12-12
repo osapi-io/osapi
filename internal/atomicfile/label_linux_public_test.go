@@ -145,8 +145,6 @@ func (s *LabelPublicTestSuite) TestReplace() {
 	}
 }
 
-func TestLabelPublicTestSuite(
-	t *testing.T,
-) {
+func TestLabelPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LabelPublicTestSuite))
 }

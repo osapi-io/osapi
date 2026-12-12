@@ -595,8 +595,6 @@ func (s *TelemetryPublicTestSuite) TestSpanName() {
 	}
 }
 
-func TestTelemetryPublicTestSuite(
-	t *testing.T,
-) {
+func TestTelemetryPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TelemetryPublicTestSuite))
 }

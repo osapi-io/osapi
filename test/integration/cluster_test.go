@@ -500,9 +500,7 @@ func (s *ClusterSuite) agentServer() int {
 	return -1
 }
 
-func TestClusterSuite(
-	t *testing.T,
-) {
+func TestClusterSuite(t *testing.T) {
 	suite.Run(t, new(ClusterSuite))
 }
 

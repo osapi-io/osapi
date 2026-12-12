@@ -114,8 +114,6 @@ func (s *LinuxPublicTestSuite) TestReapply() {
 	}
 }
 
-func TestLinuxPublicTestSuite(
-	t *testing.T,
-) {
+func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

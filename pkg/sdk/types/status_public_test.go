@@ -95,8 +95,6 @@ func (s *StatusPublicTestSuite) TestAgentJobStatus() {
 	s.Equal(types.AgentJobStatusSubmitted, types.AgentJobStatus("").Values()[0])
 }
 
-func TestStatusPublicTestSuite(
-	t *testing.T,
-) {
+func TestStatusPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StatusPublicTestSuite))
 }

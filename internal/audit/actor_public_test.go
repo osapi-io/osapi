@@ -38,9 +38,7 @@ type ActorPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestActorPublicTestSuite(
-	t *testing.T,
-) {
+func TestActorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ActorPublicTestSuite))
 }
 

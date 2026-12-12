@@ -336,8 +336,6 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 	}
 }
 
-func TestWriterPublicTestSuite(
-	t *testing.T,
-) {
+func TestWriterPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(WriterPublicTestSuite))
 }

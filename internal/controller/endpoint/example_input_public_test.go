@@ -291,8 +291,6 @@ type specExampleBad struct {
 	Note   string            `json:"note"`
 }
 
-func TestExampleInputPublicTestSuite(
-	t *testing.T,
-) {
+func TestExampleInputPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ExampleInputPublicTestSuite))
 }

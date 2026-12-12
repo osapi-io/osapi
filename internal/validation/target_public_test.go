@@ -1401,8 +1401,6 @@ func (s *TargetPublicTestSuite) TestTargetsOf() {
 	}
 }
 
-func TestTargetPublicTestSuite(
-	t *testing.T,
-) {
+func TestTargetPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TargetPublicTestSuite))
 }

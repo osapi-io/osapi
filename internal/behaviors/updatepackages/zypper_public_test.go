@@ -166,8 +166,6 @@ func (s *ZypperPublicTestSuite) TestRefresh() {
 	}
 }
 
-func TestZypperPublicTestSuite(
-	t *testing.T,
-) {
+func TestZypperPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ZypperPublicTestSuite))
 }

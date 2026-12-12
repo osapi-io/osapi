@@ -37,8 +37,6 @@ func (s *UIPublicTestSuite) TestUIEnabled() {
 	s.False(config.UIConfig{}.UIEnabled(), "the default, true, is in controller start's defaults")
 }
 
-func TestUIPublicTestSuite(
-	t *testing.T,
-) {
+func TestUIPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(UIPublicTestSuite))
 }

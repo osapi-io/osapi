@@ -207,8 +207,6 @@ func (s *ServertestPublicTestSuite) TestJobInput() {
 	s.Contains(servertest.JobInput(want).String(), "after its controller step")
 }
 
-func TestServertestPublicTestSuite(
-	t *testing.T,
-) {
+func TestServertestPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ServertestPublicTestSuite))
 }

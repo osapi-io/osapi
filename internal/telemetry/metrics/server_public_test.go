@@ -619,9 +619,7 @@ func (s *ServerPublicTestSuite) TestBehaviorMetricNames() {
 	s.NotContains(string(body), "osapi_osapi_", "the namespace once")
 }
 
-func TestServerPublicTestSuite(
-	t *testing.T,
-) {
+func TestServerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ServerPublicTestSuite))
 }
 

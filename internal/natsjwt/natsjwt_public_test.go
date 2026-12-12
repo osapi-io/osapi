@@ -43,9 +43,7 @@ type NatsJWTPublicTestSuite struct {
 	keyFile string
 }
 
-func TestNatsJWTPublicTestSuite(
-	t *testing.T,
-) {
+func TestNatsJWTPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(NatsJWTPublicTestSuite))
 }
 

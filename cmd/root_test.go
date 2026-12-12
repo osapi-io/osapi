@@ -46,9 +46,7 @@ type RootTestSuite struct {
 	args []string
 }
 
-func TestRootTestSuite(
-	t *testing.T,
-) {
+func TestRootTestSuite(t *testing.T) {
 	suite.Run(t, new(RootTestSuite))
 }
 

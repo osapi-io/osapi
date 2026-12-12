@@ -1755,9 +1755,7 @@ func (s *AgentPublicTestSuite) TestMergeFacts() {
 	}
 }
 
-func TestAgentPublicTestSuite(
-	t *testing.T,
-) {
+func TestAgentPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AgentPublicTestSuite))
 }
 

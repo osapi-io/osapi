@@ -211,8 +211,6 @@ func (s *SettlePublicTestSuite) TestSettle() {
 	}
 }
 
-func TestSettlePublicTestSuite(
-	t *testing.T,
-) {
+func TestSettlePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SettlePublicTestSuite))
 }

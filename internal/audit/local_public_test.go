@@ -50,9 +50,7 @@ type LocalPublicTestSuite struct {
 	nc *natsclient.Client
 }
 
-func TestLocalPublicTestSuite(
-	t *testing.T,
-) {
+func TestLocalPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LocalPublicTestSuite))
 }
 

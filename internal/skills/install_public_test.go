@@ -357,8 +357,6 @@ func (s *InstallPublicTestSuite) TestInstall() {
 	}
 }
 
-func TestInstallPublicTestSuite(
-	t *testing.T,
-) {
+func TestInstallPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(InstallPublicTestSuite))
 }

@@ -258,7 +258,7 @@ func suiteRunner(
 	name string,
 ) {
 	f.Line()
-	f.Func().Id("Test" + name).Add(params(jen.Id("t").Op("*").Qual("testing", "T"))).Block(
+	f.Func().Id("Test" + name).Params(jen.Id("t").Op("*").Qual("testing", "T")).Block(
 		jen.Qual(suitePath, "Run").Call(jen.Id("t"), jen.New(jen.Id(name))),
 	)
 }

@@ -104,8 +104,6 @@ func (s *KeyringPublicTestSuite) TestNewKeyring() {
 	s.Equal(ring.ID(), ring.Current().ID())
 }
 
-func TestKeyringPublicTestSuite(
-	t *testing.T,
-) {
+func TestKeyringPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeyringPublicTestSuite))
 }

@@ -96,8 +96,6 @@ func (s *VerbPublicTestSuite) TestNewPermission() {
 	}
 }
 
-func TestVerbPublicTestSuite(
-	t *testing.T,
-) {
+func TestVerbPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(VerbPublicTestSuite))
 }

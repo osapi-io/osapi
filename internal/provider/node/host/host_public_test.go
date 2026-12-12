@@ -47,9 +47,7 @@ func (s *HostPublicTestSuite) TearDownSubTest() {
 	}
 }
 
-func TestHostPublicTestSuite(
-	t *testing.T,
-) {
+func TestHostPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HostPublicTestSuite))
 }
 

@@ -591,8 +591,6 @@ type pwIn struct {
 
 func setPassword(context.Context, provider, pwIn) (kvOut, error) { return kvOut{}, nil }
 
-func TestDispatchPublicTestSuite(
-	t *testing.T,
-) {
+func TestDispatchPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DispatchPublicTestSuite))
 }

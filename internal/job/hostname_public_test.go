@@ -132,8 +132,6 @@ func (s *HostnamePublicTestSuite) TestMachineName() {
 	s.Error(err, "no hostname command and no /proc/sys/kernel/hostname")
 }
 
-func TestHostnamePublicTestSuite(
-	t *testing.T,
-) {
+func TestHostnamePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HostnamePublicTestSuite))
 }

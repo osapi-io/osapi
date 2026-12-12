@@ -69,8 +69,6 @@ func (s *DocsPalettePublicTestSuite) TestFilesAreCurrent() {
 	}
 }
 
-func TestDocsPalettePublicTestSuite(
-	t *testing.T,
-) {
+func TestDocsPalettePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DocsPalettePublicTestSuite))
 }

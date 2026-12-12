@@ -186,8 +186,6 @@ func (suite *LogPublicTestSuite) TestLogHandler() {
 	}
 }
 
-func TestLogPublicTestSuite(
-	t *testing.T,
-) {
+func TestLogPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LogPublicTestSuite))
 }

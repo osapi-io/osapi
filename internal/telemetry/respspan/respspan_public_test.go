@@ -175,8 +175,6 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 	}
 }
 
-func TestRespspanPublicTestSuite(
-	t *testing.T,
-) {
+func TestRespspanPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RespspanPublicTestSuite))
 }

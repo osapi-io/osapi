@@ -54,9 +54,7 @@ type SpanPublicTestSuite struct {
 	previous trace.TracerProvider
 }
 
-func TestSpanPublicTestSuite(
-	t *testing.T,
-) {
+func TestSpanPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpanPublicTestSuite))
 }
 

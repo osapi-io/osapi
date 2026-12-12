@@ -33,9 +33,7 @@ type InstallDepsTestSuite struct {
 	suite.Suite
 }
 
-func TestInstallDepsTestSuite(
-	t *testing.T,
-) {
+func TestInstallDepsTestSuite(t *testing.T) {
 	suite.Run(t, new(InstallDepsTestSuite))
 }
 

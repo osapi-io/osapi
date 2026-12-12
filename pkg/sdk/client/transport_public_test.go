@@ -99,8 +99,6 @@ func (s *TransportPublicTestSuite) TestRoundTrip() {
 	}
 }
 
-func TestTransportPublicTestSuite(
-	t *testing.T,
-) {
+func TestTransportPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TransportPublicTestSuite))
 }

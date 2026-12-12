@@ -507,8 +507,6 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 	s.Equal(map[string]any{"r": "f"}, got.Fixes)
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

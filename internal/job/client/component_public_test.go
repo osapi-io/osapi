@@ -43,9 +43,7 @@ type ComponentPublicTestSuite struct {
 	nc   *jobmocks.MockNATSClient
 }
 
-func TestComponentPublicTestSuite(
-	t *testing.T,
-) {
+func TestComponentPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ComponentPublicTestSuite))
 }
 

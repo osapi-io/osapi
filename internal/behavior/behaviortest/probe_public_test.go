@@ -346,8 +346,6 @@ func (s *ProbePublicTestSuite) TestProbes() {
 	}
 }
 
-func TestProbePublicTestSuite(
-	t *testing.T,
-) {
+func TestProbePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProbePublicTestSuite))
 }

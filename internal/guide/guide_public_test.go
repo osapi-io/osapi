@@ -194,8 +194,6 @@ func (s *GuidePublicTestSuite) TestMarkdown() {
 	s.Contains(page, "### `` json:\"`x`\" ``", "a name with a backtick gets a longer fence")
 }
 
-func TestGuidePublicTestSuite(
-	t *testing.T,
-) {
+func TestGuidePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GuidePublicTestSuite))
 }

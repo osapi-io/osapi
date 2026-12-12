@@ -82,9 +82,7 @@ func (s *APIPublicTestSuite) TestRoutes() {
 	}
 }
 
-func TestAPIPublicTestSuite(
-	t *testing.T,
-) {
+func TestAPIPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(APIPublicTestSuite))
 }
 

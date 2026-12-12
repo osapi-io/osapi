@@ -35,8 +35,6 @@ func (s *MethodsTestSuite) TestReady() {
 	s.NoError(ready(context.Background()))
 }
 
-func TestMethodsTestSuite(
-	t *testing.T,
-) {
+func TestMethodsTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsTestSuite))
 }

@@ -47,9 +47,7 @@ type NatsAuthPublicTestSuite struct {
 	cfg config.NATS
 }
 
-func TestNatsAuthPublicTestSuite(
-	t *testing.T,
-) {
+func TestNatsAuthPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(NatsAuthPublicTestSuite))
 }
 

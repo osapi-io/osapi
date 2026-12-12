@@ -199,8 +199,6 @@ func (s *ProviderPublicTestSuite) TestMethodErrors() {
 	}
 }
 
-func TestProviderPublicTestSuite(
-	t *testing.T,
-) {
+func TestProviderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProviderPublicTestSuite))
 }

@@ -562,8 +562,6 @@ func isString(
 	}
 }
 
-func TestDocPublicTestSuite(
-	t *testing.T,
-) {
+func TestDocPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DocPublicTestSuite))
 }

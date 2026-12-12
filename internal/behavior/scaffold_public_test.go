@@ -666,8 +666,6 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 	}
 }
 
-func TestScaffoldPublicTestSuite(
-	t *testing.T,
-) {
+func TestScaffoldPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ScaffoldPublicTestSuite))
 }

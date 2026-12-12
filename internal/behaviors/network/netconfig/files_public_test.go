@@ -465,9 +465,7 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 	}
 }
 
-func TestFilesPublicTestSuite(
-	t *testing.T,
-) {
+func TestFilesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FilesPublicTestSuite))
 }
 

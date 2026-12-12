@@ -91,8 +91,6 @@ func (s *PendingPublicTestSuite) TestPending() {
 	}
 }
 
-func TestPendingPublicTestSuite(
-	t *testing.T,
-) {
+func TestPendingPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PendingPublicTestSuite))
 }

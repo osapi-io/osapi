@@ -163,8 +163,6 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 	}
 }
 
-func TestBehaviorPublicTestSuite(
-	t *testing.T,
-) {
+func TestBehaviorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BehaviorPublicTestSuite))
 }

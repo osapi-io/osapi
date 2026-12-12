@@ -1010,8 +1010,6 @@ func (s *BehaviorSmokeSuite) follow(
 	return got
 }
 
-func TestBehaviorSmokeSuite(
-	t *testing.T,
-) {
+func TestBehaviorSmokeSuite(t *testing.T) {
 	suite.Run(t, new(BehaviorSmokeSuite))
 }

@@ -226,8 +226,6 @@ func (s *AgentPublicTestSuite) TestRoutes() {
 	}
 }
 
-func TestAgentPublicTestSuite(
-	t *testing.T,
-) {
+func TestAgentPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AgentPublicTestSuite))
 }

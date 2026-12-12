@@ -782,8 +782,6 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 	}
 }
 
-func TestLinuxPublicTestSuite(
-	t *testing.T,
-) {
+func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

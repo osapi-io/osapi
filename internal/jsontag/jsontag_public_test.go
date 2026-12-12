@@ -56,9 +56,7 @@ type JSONTagPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestJSONTagPublicTestSuite(
-	t *testing.T,
-) {
+func TestJSONTagPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(JSONTagPublicTestSuite))
 }
 

@@ -618,8 +618,6 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 	})
 }
 
-func TestPendingPublicTestSuite(
-	t *testing.T,
-) {
+func TestPendingPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PendingPublicTestSuite))
 }

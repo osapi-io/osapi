@@ -785,8 +785,6 @@ func (s *ValidatePublicTestSuite) TestCommandFlags() {
 	)
 }
 
-func TestValidatePublicTestSuite(
-	t *testing.T,
-) {
+func TestValidatePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ValidatePublicTestSuite))
 }

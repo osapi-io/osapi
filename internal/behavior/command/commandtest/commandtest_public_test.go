@@ -107,8 +107,6 @@ func (s *CommandtestPublicTestSuite) TestSent() {
 	}
 }
 
-func TestCommandtestPublicTestSuite(
-	t *testing.T,
-) {
+func TestCommandtestPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CommandtestPublicTestSuite))
 }

@@ -205,8 +205,6 @@ func (s *LinuxPublicTestSuite) TestCreate() {
 	}
 }
 
-func TestLinuxPublicTestSuite(
-	t *testing.T,
-) {
+func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

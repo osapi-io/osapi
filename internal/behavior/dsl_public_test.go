@@ -112,8 +112,6 @@ func (s *DSLPublicTestSuite) TestChain() {
 	}
 }
 
-func TestDSLPublicTestSuite(
-	t *testing.T,
-) {
+func TestDSLPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DSLPublicTestSuite))
 }

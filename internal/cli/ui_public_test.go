@@ -238,9 +238,7 @@ func (suite *UIPublicTestSuite) TestShapes() {
 	}
 }
 
-func TestUIPublicTestSuite(
-	t *testing.T,
-) {
+func TestUIPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(UIPublicTestSuite))
 }
 

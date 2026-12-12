@@ -224,8 +224,6 @@ func (s *SecurityDefaultsSuite) violates(
 	}
 }
 
-func TestSecurityDefaultsSuite(
-	t *testing.T,
-) {
+func TestSecurityDefaultsSuite(t *testing.T) {
 	suite.Run(t, new(SecurityDefaultsSuite))
 }

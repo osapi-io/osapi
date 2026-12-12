@@ -599,9 +599,7 @@ func dig(
 	return current
 }
 
-func TestSummaryPublicTestSuite(
-	t *testing.T,
-) {
+func TestSummaryPublicTestSuite(t *testing.T) {
 	t.Parallel()
 	suite.Run(t, new(SummaryPublicTestSuite))
 }

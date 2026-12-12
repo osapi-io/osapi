@@ -272,9 +272,7 @@ func (s *RegistrationPublicTestSuite) TestSigningBytesNilRegistration() {
 	s.False(job.VerifyRegistration(nil, s.pub))
 }
 
-func TestRegistrationPublicTestSuite(
-	t *testing.T,
-) {
+func TestRegistrationPublicTestSuite(t *testing.T) {
 	t.Parallel()
 	suite.Run(t, new(RegistrationPublicTestSuite))
 }

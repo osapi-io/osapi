@@ -176,8 +176,6 @@ func (s *VaultPublicTestSuite) TestCheck() {
 	s.NoError(plain.Check(vault.Spec{Name: "default", KeyFile: "bad"}), "a type with no check")
 }
 
-func TestVaultPublicTestSuite(
-	t *testing.T,
-) {
+func TestVaultPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(VaultPublicTestSuite))
 }

@@ -171,8 +171,6 @@ func (s *FlagsPublicTestSuite) TestBindFlagAs() {
 	}
 }
 
-func TestFlagsPublicTestSuite(
-	t *testing.T,
-) {
+func TestFlagsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FlagsPublicTestSuite))
 }

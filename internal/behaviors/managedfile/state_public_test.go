@@ -56,8 +56,6 @@ func (s *StatePublicTestSuite) TestStateKey() {
 	}
 }
 
-func TestStatePublicTestSuite(
-	t *testing.T,
-) {
+func TestStatePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StatePublicTestSuite))
 }

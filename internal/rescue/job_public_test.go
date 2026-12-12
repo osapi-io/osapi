@@ -370,8 +370,6 @@ func (s *JobPublicTestSuite) TestDelay() {
 	})
 }
 
-func TestJobPublicTestSuite(
-	t *testing.T,
-) {
+func TestJobPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(JobPublicTestSuite))
 }

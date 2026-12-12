@@ -62,8 +62,6 @@ func (s *MethodsPublicTestSuite) TestList() {
 	}
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

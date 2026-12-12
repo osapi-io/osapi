@@ -57,8 +57,6 @@ func (s *TypesPublicTestSuite) TestUsed() {
 	}
 }
 
-func TestTypesPublicTestSuite(
-	t *testing.T,
-) {
+func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }
