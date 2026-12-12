@@ -53,6 +53,18 @@ func SetSourceDir(
 	return func() { sourceDir = previous }
 }
 
+// SetPrivilegedCollectors sets the packages of the collectors of gohai
+// that declare what they read that only root can read, and returns a
+// function that puts the list back.
+func SetPrivilegedCollectors(
+	packages []string,
+) func() {
+	previous := privilegedCollectors
+	privilegedCollectors = func() []string { return packages }
+
+	return func() { privilegedCollectors = previous }
+}
+
 // ExportClock is the time the fake host's clock gives.
 func ExportClock() time.Time {
 	return newHost(&behavior.Behavior{Name: "clock"}, "linux").Time()

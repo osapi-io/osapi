@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -69,6 +70,15 @@ func (p probe) run(
 		return fmt.Sprintf("%s exit=%d", out.Stdout, out.ExitCode), nil
 	case "name":
 		return p.h.Name(), nil
+	case "shadow":
+		_, _ = p.h.FS.ReadFile("/etc/shadow")
+
+		return "", nil
+	case "users":
+		// gohai's users collector reads /etc/shadow when it can.
+		_, err := users.NewWith(p.h.Sources()).Collect(ctx, nil)
+
+		return "", err
 	case "store":
 		if _, err := kv.KVPut(ctx, "file-state", "a", []byte("1")); err != nil {
 			return "", err
@@ -113,7 +123,10 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 		in      probeIn
 		want    string
 		options []behavior.HostOption
-		wantErr string
+		// declared, when set, are the packages of the collectors of gohai
+		// that declare what they read that only root can read.
+		declared []string
+		wantErr  string
 	}{
 		{
 			name:    "when a command is given input, it is recorded",
@@ -157,6 +170,21 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 			want: "a=2 rev=2 zero=true",
 		},
 		{
+			name:    "when the agent reads a file that only root can read",
+			in:      probeIn{Op: "shadow"},
+			wantErr: "reads /etc/shadow as the agent, which only root can read",
+		},
+		{
+			name: "when a collector of gohai reads it, the collector declares it",
+			in:   probeIn{Op: "users"},
+		},
+		{
+			name:     "when a collector of gohai reads it and does not declare it",
+			in:       probeIn{Op: "users"},
+			declared: []string{"github.com/osapi-io/gohai/pkg/gohai/collectors/ssh."},
+			wantErr:  "reads /etc/shadow as the agent, which only root can read",
+		},
+		{
 			name: "when a key is not there, the read says so",
 			in:   probeIn{Op: "missing"},
 			want: "missing=true",
@@ -165,6 +193,9 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.declared != nil {
+				defer behaviortest.SetPrivilegedCollectors(tc.declared)()
+			}
 			b := behavior.Define("probe", "Reaches the fake host", behavior.Node,
 				behavior.Platform("debian", func(h host.Host) (probe, error) {
 					if h.FileState == nil {
@@ -185,7 +216,6 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 			if tc.wantErr != "" {
 				s.Require().NotEmpty(problems)
 				s.Contains(problems[0], tc.wantErr)
-				s.Contains(problems[0], "Watch")
 
 				return
 			}
@@ -259,12 +289,15 @@ func save(
 	return in.Text, atomicfile.Write(ctx, h.FS, "/etc/esc", []byte(in.Text), 0o644)
 }
 
-// peek answers with in.Text, as a read step does.
+// peek answers with in.Text, as a read step does. It reads /etc/shadow,
+// which only root can read, as a read step can.
 func peek(
 	_ context.Context,
-	_ host.Host,
+	h host.Host,
 	in saveIn,
 ) (string, error) {
+	_, _ = h.FS.ReadFile("/etc/shadow")
+
 	return in.Text, nil
 }
 
@@ -325,7 +358,7 @@ func (s *FakeHostPublicTestSuite) TestEscalate() {
 			want: []string{"a read runs the privileged step esc save, which is not a read step"},
 		},
 		{
-			name: "when a read runs a read step",
+			name: "when a read runs a read step, which reads a file that only root can read",
 			method: behavior.Read("get", escalate).Describe("Get").
 				Example("Peek", escIn{Step: "peek", Text: "hi"}, escOut{Text: "hi"}).
 				NotAFact("it asks for a step"),

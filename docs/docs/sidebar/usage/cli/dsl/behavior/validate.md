@@ -226,6 +226,11 @@ checks these. Each failure ends with its fix:
 - `writes`: Each path that the provider writes, removes or changes the mode of
   is declared, also through a required behavior. Fix: Add a pattern that covers
   the path to behavior.Writes.
+- `reads`: No method reads, as the agent, a file that only root can read: the
+  shadow files, the rules of sudo, a private key of SSH or of TLS, or a path
+  under /root. behavior.RootOnlyReads lists them. Fix: Read it in a read step,
+  behavior.Privileged("name", fn).Read(), which runs as root. Read only what the
+  method needs, and give it back in fixed fields that hold no secret.
 - `file-span`: Each change to a file goes through the atomicfile package, which
   writes it atomically and makes its file.write, file.remove or file.chmod span.
   Fix: For a file that osapi manages, require managedfile and call it with
