@@ -48,7 +48,12 @@ func (s *SysctlService) List(
 // SysctlCreateInput is the input of SysctlService.Create. A field of the path
 // goes in the path, and each other field in the body.
 type SysctlCreateInput struct {
-	// Parameter name, such as net.ipv4.ip_forward.
+	// Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter
+	// that makes the kernel run a program as root, or that weakens a defense of
+	// the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*,
+	// kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*,
+	// kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr,
+	// fs.protected_*, fs.suid_dumpable.
 	Key string `json:"key"`
 
 	// Value to set.

@@ -76,10 +76,12 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Fails("A name that is not a hostname", UpdateInput{Name: "web 01;reboot"},
-			"invalid hostname").
+			"dns_name").
 		Fails("A name longer than 253 characters", UpdateInput{Name: strings.Repeat("a", 254)},
-			"invalid hostname").
-		Fails("No name", UpdateInput{}, "invalid hostname"),
+			"max").
+		Fails("No name", UpdateInput{}, "required").
+		Fails("A label of 64 characters", UpdateInput{Name: strings.Repeat("a", 64) + ".example.com"},
+			"dns_name"),
 ))
 
 // named is a host that an earlier update named name: hostname prints

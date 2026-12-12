@@ -1013,6 +1013,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/certificate",
+				Body:   `{"name":"-r","object":"internal-ca.pem"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent no object, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1429,6 +1439,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/certificate/-r",
+				Body:   `{"name":"-r"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name with a space, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1774,6 +1794,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node//certificate/internal-ca",
 				Body:   `{"name":"internal-ca"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/certificate/-r",
+				Body:   `{"name":"-r"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

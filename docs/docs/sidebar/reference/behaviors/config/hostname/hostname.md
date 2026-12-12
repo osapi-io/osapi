@@ -108,9 +108,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                     | DESCRIPTION                         |
-| ----- | ------ | -------- | ------------------------------- | ----------------------------------- |
-| name  | string | yes      | format hostname, max length 253 | The hostname to set, such as web-01 |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                            | DESCRIPTION                                                                                                                                       |
+| ----- | ------ | -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9.-]\*$, max length 253 | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. |
 
 ### Output (2)
 

@@ -172,10 +172,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (2)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS               | DESCRIPTION                                                                                      |
-| ------ | ------ | -------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_-]+$ | The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt             |
-| object | string | yes      | min length 1              | The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it |
+| FIELD  | TYPE   | REQUIRED | CONSTRAINTS    | DESCRIPTION                                                                                      |
+| ------ | ------ | -------- | -------------- | ------------------------------------------------------------------------------------------------ |
+| name   | string | yes      | pattern ^\[^-] | The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt             |
+| object | string | yes      | min length 1   | The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it |
 
 ### Output (2)
 
@@ -210,10 +210,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (2)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS               | DESCRIPTION                                                          |
-| ------ | ------ | -------- | ------------------------- | -------------------------------------------------------------------- |
-| name   | string | yes      | pattern ^\[a-zA-Z0-9_-]+$ | The CA that osapi deployed, such as internal-ca                      |
-| object | string | no       | min length 1              | The object that has the PEM; the one it was deployed from when empty |
+| FIELD  | TYPE   | REQUIRED | CONSTRAINTS    | DESCRIPTION                                                          |
+| ------ | ------ | -------- | -------------- | -------------------------------------------------------------------- |
+| name   | string | yes      | pattern ^\[^-] | The CA that osapi deployed, such as internal-ca                      |
+| object | string | no       | min length 1   | The object that has the PEM; the one it was deployed from when empty |
 
 ### Output (2)
 
@@ -248,9 +248,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS               | DESCRIPTION                                     |
-| ----- | ------ | -------- | ------------------------- | ----------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$ | The CA that osapi deployed, such as internal-ca |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS    | DESCRIPTION                                     |
+| ----- | ------ | -------- | -------------- | ----------------------------------------------- |
+| name  | string | yes      | pattern ^\[^-] | The CA that osapi deployed, such as internal-ca |
 
 ### Output (2)
 

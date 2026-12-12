@@ -8,7 +8,7 @@
 export interface CertificateCreateRequest {
   /**
      * The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt
-     * @pattern ^[a-zA-Z0-9_-]+$
+     * @pattern ^[^-]
      */
   name: string;
   /**

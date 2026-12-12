@@ -79,9 +79,9 @@ None. Declare them with behavior.Config.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS | DESCRIPTION                    |
-| ----- | ------ | -------- | ----------- | ------------------------------ |
-| path  | string | yes      | pattern ^/  | Absolute path of the directory |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS | DESCRIPTION                                                                                           |
+| ----- | ------ | -------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| path  | string | yes      | pattern ^/  | Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. |
 
 ### Output (5)
 
@@ -117,12 +117,12 @@ None. Declare them with behavior.Config.
 
 ### Input (4)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                       | DESCRIPTION                                                                                                      |
-| ----- | ------ | -------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| path  | string | yes      | pattern ^/                        | Absolute path of the directory; the parents that are not there are made with 0755                                |
-| mode  | string | yes      | pattern ^\[0-7]&#123;3,4&#125;$   | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes |
-| owner | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | User that owns the directory; root for a new one, and left as it is when empty                                   |
-| group | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | Group that owns the directory; root for a new one, and left as it is when empty                                  |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                         | DESCRIPTION                                                                                                                                              |
+| ----- | ------ | -------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| path  | string | yes      | pattern ^/                          | Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end. |
+| mode  | string | yes      | pattern ^\[02]?\[0-7]&#123;3&#125;$ | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes                                         |
+| owner | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$   | User that owns the directory; root for a new one, and left as it is when empty                                                                           |
+| group | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$   | Group that owns the directory; root for a new one, and left as it is when empty                                                                          |
 
 ### Output (2)
 
@@ -156,10 +156,10 @@ None. Declare them with behavior.Config.
 
 ### Input (2)
 
-| FIELD     | TYPE    | REQUIRED | CONSTRAINTS | DESCRIPTION                                                                          |
-| --------- | ------- | -------- | ----------- | ------------------------------------------------------------------------------------ |
-| path      | string  | yes      | pattern ^/  | Absolute path of the directory                                                       |
-| recursive | boolean | no       |             | Also remove what the directory holds; without it, only an empty directory is removed |
+| FIELD     | TYPE    | REQUIRED | CONSTRAINTS | DESCRIPTION                                                                                           |
+| --------- | ------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| path      | string  | yes      | pattern ^/  | Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. |
+| recursive | boolean | no       |             | Also remove what the directory holds; without it, only an empty directory is removed                  |
 
 ### Output (2)
 

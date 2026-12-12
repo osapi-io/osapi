@@ -13,7 +13,7 @@ export interface DirectoryUpdateRequest {
   group?: string;
   /**
      * Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes
-     * @pattern ^[0-7]{3,4}$
+     * @pattern ^[02]?[0-7]{3}$
      */
   mode: string;
   /**
@@ -22,7 +22,7 @@ export interface DirectoryUpdateRequest {
      */
   owner?: string;
   /**
-     * Absolute path of the directory; the parents that are not there are made with 0755
+     * Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end.
      * @pattern ^/
      */
   path: string;

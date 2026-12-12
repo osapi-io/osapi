@@ -115,11 +115,11 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                      | Flags                                                                      | Fails with                |
-| ------------------------- | -------------------------------------------------------------------------- | ------------------------- |
-| A name with a space       | `--name 'a b'`                                                             | name                      |
-| A name that is an option  | `--name --now`                                                             | not a valid schedule name |
-| A name over 64 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                      |
+| Call                      | Flags                                                                      | Fails with |
+| ------------------------- | -------------------------------------------------------------------------- | ---------- |
+| A name with a space       | `--name 'a b'`                                                             | name       |
+| A name that is an option  | `--name --now`                                                             | no_option  |
+| A name over 64 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name       |
 
 ## Permission
 

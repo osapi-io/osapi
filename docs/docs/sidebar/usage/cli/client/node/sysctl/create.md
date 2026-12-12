@@ -76,15 +76,17 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                                    | Flags                                                 | Fails with                    |
-| ------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| No key                                                  | `--value 1`                                           | key must not be empty         |
-| A key that is not a parameter name                      | `--key ../etc/passwd --value 1`                       | invalid sysctl key            |
-| A key that would read as a flag                         | `--key -w --value 1`                                  | invalid sysctl key            |
-| A key that would be a hidden file                       | `--key .hidden --value 1`                             | invalid sysctl key            |
-| No value                                                | `--key vm.swappiness`                                 | value must not be empty       |
-| A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'` | line breaks                   |
-| A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`              | refuses this kernel parameter |
+| Call                                                    | Flags                                                                                                                                               | Fails with              |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| No key                                                  | `--value 1`                                                                                                                                         | key must not be empty   |
+| A key that is not a parameter name                      | `--key ../etc/passwd --value 1`                                                                                                                     | invalid sysctl key      |
+| A key that would read as a flag                         | `--key -w --value 1`                                                                                                                                | invalid sysctl key      |
+| A key that would be a hidden file                       | `--key .hidden --value 1`                                                                                                                           | invalid sysctl key      |
+| No value                                                | `--key vm.swappiness`                                                                                                                               | value must not be empty |
+| A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'`                                                                                               | sysctl_value            |
+| A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`                                                                                                            | sysctl_settable         |
+| A key over 128 characters                               | `--key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --value 1` | max                     |
+| A value that sysctl does not set, such as a path        | `--key vm.swappiness --value /bin/sh`                                                                                                               | sysctl_value            |
 
 ## Permission
 

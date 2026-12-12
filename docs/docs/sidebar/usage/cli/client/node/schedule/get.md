@@ -64,12 +64,12 @@ With `--json`, the API's response:
 
 The command fails in these cases:
 
-| Call                                 | Flags                                                                      | Fails with                |
-| ------------------------------------ | -------------------------------------------------------------------------- | ------------------------- |
-| A schedule that osapi did not deploy | `--name osapitest`                                                         | not found                 |
-| A name with a space                  | `--name 'a b'`                                                             | name                      |
-| A name that is an option             | `--name --now`                                                             | not a valid schedule name |
-| A name over 64 characters            | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name                      |
+| Call                                 | Flags                                                                      | Fails with |
+| ------------------------------------ | -------------------------------------------------------------------------- | ---------- |
+| A schedule that osapi did not deploy | `--name osapitest`                                                         | not found  |
+| A name with a space                  | `--name 'a b'`                                                             | name       |
+| A name that is an option             | `--name --now`                                                             | no_option  |
+| A name over 64 characters            | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name       |
 
 ## Permission
 

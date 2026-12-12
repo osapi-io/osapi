@@ -15,11 +15,11 @@ components:
     DirectoryDeleteRequest:
       properties:
         path:
-          description: Absolute path of the directory
+          description: 'Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
         recursive:
           description: Also remove what the directory holds; without it, only an empty directory is removed
           type: boolean
@@ -119,10 +119,10 @@ components:
             validate: omitempty,account_name
         mode:
           description: Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes
-          pattern: ^[0-7]{3,4}$
+          pattern: ^[02]?[0-7]{3}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,file_mode
+            validate: required,file_mode,dir_mode
         owner:
           description: User that owns the directory; root for a new one, and left as it is when empty
           pattern: ^[a-z_][a-z0-9_-]*\$?$
@@ -130,11 +130,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: Absolute path of the directory; the parents that are not there are made with 0755
+          description: 'Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       required:
         - path
         - mode
@@ -285,10 +285,11 @@ paths:
           name: path
           required: true
           schema:
+            description: 'It is absolute and clean: no . or .. part, no // and no / at its end.'
             pattern: ^/
             type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       responses:
         "200":
           content:

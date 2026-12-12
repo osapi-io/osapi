@@ -80,6 +80,7 @@ The command fails in these cases:
 | --------------------------------------- | ----------------------------- | ---------- |
 | A process that the host does not have   | `--pid 99999 --signal TERM`   | not found  |
 | A process ID below 1                    | `--pid -1 --signal TERM`      | min        |
+| The init process                        | `--pid 1 --signal TERM`       | min        |
 | A process ID above the largest of Linux | `--pid 4194305 --signal TERM` | max        |
 | A signal that osapi does not send       | `--pid 1234 --signal STOP`    | enum       |
 
@@ -92,7 +93,7 @@ It needs the `process:execute` permission.
 
 | Flag           | Description                                                                                  | Default |
 | -------------- | -------------------------------------------------------------------------------------------- | ------- |
-| `--pid`        | The process ID, such as 1234 (required)                                                      |         |
+| `--pid`        | The process ID, such as 1234; not 1, init (required)                                         |         |
 | `--signal`     | The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2) (required) |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                            |         |
 

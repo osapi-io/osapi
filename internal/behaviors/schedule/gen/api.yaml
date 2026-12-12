@@ -18,10 +18,10 @@ components:
       required: true
       schema:
         maxLength: 64
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,max=64,resource_name
+        validate: required,max=64,resource_name,no_option
   schemas:
     ContentType:
       description: 'ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent''s facts.'
@@ -88,10 +88,10 @@ components:
         name:
           description: The schedule, and the name of its units, such as backup for osapi-backup.timer
           maxLength: 64
-          pattern: ^[a-zA-Z0-9_-]+$
+          pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=64,resource_name
+            validate: required,max=64,resource_name,no_option
         object:
           description: The object that holds the command, from osapi client file upload
           maxLength: 255

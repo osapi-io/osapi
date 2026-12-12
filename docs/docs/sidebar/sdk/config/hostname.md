@@ -99,9 +99,9 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### HostnameUpdateInput
 
-| Field  | Type     | Description                          |
-| ------ | -------- | ------------------------------------ |
-| `Name` | `string` | The hostname to set, such as web-01. |
+| Field  | Type     | Description                                                                                                                                       |
+| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name` | `string` | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. |
 
 ### RowStatus
 

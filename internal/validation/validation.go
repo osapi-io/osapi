@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -107,6 +108,13 @@ const accountNameMaxLength = 32
 // and dots are rejected, so the name cannot escape the directory it is
 // written into.
 var resourceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// dirModePattern is the mode of a directory: three or four octal digits,
+// with no setuid or sticky bit, so the first of four is 0 or 2.
+var dirModePattern = regexp.MustCompile(`^[02]?[0-7]{3}$`)
+
+// envNamePattern is the name of an environment variable.
+var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // natsNamePattern matches a name NATS accepts for a KV or Object Store
 // bucket: letters, digits, underscores, and hyphens. It is the rule nats.go
@@ -361,6 +369,32 @@ func init() {
 		return PackageNamePattern.MatchString(fl.Field().String())
 	})
 
+	// no_option refuses a value that starts with a dash, which a program
+	// reads as an option when the value becomes its argument.
+	_ = instance.RegisterValidation("no_option", func(fl validator.FieldLevel) bool {
+		return !strings.HasPrefix(fl.Field().String(), "-")
+	})
+
+	// dir_mode refuses the mode of a directory with a setuid (4000) or a
+	// sticky (1000) bit: a directory takes only the setgid bit (2000).
+	_ = instance.RegisterValidation("dir_mode", func(fl validator.FieldLevel) bool {
+		return dirModePattern.MatchString(fl.Field().String())
+	})
+
+	// clean_path refuses a path that is not absolute and clean: with a . or
+	// .. part, a // or a / at its end.
+	_ = instance.RegisterValidation("clean_path", func(fl validator.FieldLevel) bool {
+		p := fl.Field().String()
+
+		return path.IsAbs(p) && path.Clean(p) == p
+	})
+
+	// env_name is the name of an environment variable that an env file takes
+	// as one: letters, digits and _, not starting with a digit.
+	_ = instance.RegisterValidation("env_name", func(fl validator.FieldLevel) bool {
+		return envNamePattern.MatchString(fl.Field().String())
+	})
+
 	// no_linebreak rejects values containing a carriage return or line feed,
 	// which would let the value inject additional lines into a config file.
 	_ = instance.RegisterValidation("no_linebreak", func(fl validator.FieldLevel) bool {
@@ -384,6 +418,13 @@ func init() {
 	rule.Register("timezone_name", rule.Pattern(TimezonePattern.String()))
 	rule.Register("package_version", rule.Pattern(PackageVersionPattern.String()))
 	rule.Register("no_linebreak", rule.Pattern(`^[^\r\n]*$`))
+	rule.Register("no_option", rule.Pattern(`^[^-]`))
+	rule.Register("dir_mode", rule.Pattern(dirModePattern.String()))
+	rule.Register("clean_path", rule.All(
+		rule.Pattern(`^/`),
+		rule.Describe("It is absolute and clean: no . or .. part, no // and no / at its end."),
+	))
+	rule.Register("env_name", rule.Pattern(envNamePattern.String()))
 	rule.Register("file_mode", rule.Pattern(`^[0-7]{3,4}$`))
 	// base64 is the validator's own rule, standard base64 with padding, which
 	// OpenAPI names the format byte.
@@ -585,6 +626,25 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	"no_linebreak": func(_ context.Context, _ validator.FieldError) string {
 		return "value must not contain line breaks"
+	},
+	"no_option": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q starts with a dash, which a program reads as an option", fe.Value())
+	},
+	"dir_mode": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q has a setuid or sticky bit: a directory takes only setgid (2000)",
+			fe.Value(),
+		)
+	},
+	"clean_path": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not an absolute, clean path", fe.Value())
+	},
+	"env_name": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q is not an environment variable name (expected: %s)",
+			fe.Value(),
+			envNamePattern.String(),
+		)
 	},
 	"account_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

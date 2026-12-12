@@ -692,6 +692,16 @@ func (s *APIPublicTestSuite) TestSignalValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent the init process, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/process/1/signal",
+				Body:   `{"pid":1,"signal":"TERM"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a process ID above the largest of Linux, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,

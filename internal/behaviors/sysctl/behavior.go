@@ -69,6 +69,18 @@ var Behavior = behavior.Register(behavior.Define(
 		func(t rule.Target) { t.Pattern(keyPattern) },
 		"is not a valid sysctl key: it starts with a letter or a digit, "+
 			"and has only letters, digits, dots, underscores and hyphens"),
+	// sysctl_value and sysctl_settable are what the steps of sysctl allow as
+	// root, so the API refuses the rest and sends no job.
+	behavior.Validator("sysctl_value", confValue.MatchString,
+		func(t rule.Target) { t.Pattern(`^` + stepValue + `$`) },
+		"is not a value that sysctl sets: it starts with a letter, a digit or _, and has "+
+			"up to 64 letters, digits, _, dots, spaces and tabs"),
+	behavior.Validator("sysctl_settable", func(k string) bool { return checkRefused(k) == nil },
+		func(t rule.Target) {
+			t.Describe("osapi does not set a parameter that makes the kernel run a program as " +
+				"root, or that weakens a defense of the host: " + strings.Join(refused, ", ") + ".")
+		},
+		"is a kernel parameter that osapi refuses to set"),
 	behavior.Read("list", List).
 		Describe("List the kernel's parameters and which osapi manages").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current "+
@@ -146,10 +158,14 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Key: ".hidden", Value: "1"}, "invalid sysctl key").
 		Fails("No value", CreateInput{Key: "vm.swappiness"}, "value must not be empty").
 		Fails("A value on two lines",
-			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks").
+			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value").
 		Fails("A parameter that makes the kernel run a program as root",
 			CreateInput{Key: "kernel.core_pattern", Value: "core"},
-			"refuses this kernel parameter"),
+			"sysctl_settable").
+		Fails("A key over 128 characters",
+			CreateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
+		Fails("A value that sysctl does not set, such as a path",
+			CreateInput{Key: "vm.swappiness", Value: "/bin/sh"}, "sysctl_value"),
 	behavior.Write("update", Update).AdminOnly().Key("key").
 		Describe("Set a kernel parameter, manage it, and apply it").
 		Explain("The same as create, addressed by the parameter: osapi manages the parameter "+
@@ -179,8 +195,12 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A key holding a value",
 			UpdateInput{Key: "vm.swappiness=1", Value: "1"}, "invalid sysctl key").
 		Fails("No value", UpdateInput{Key: "vm.swappiness"}, "value must not be empty").
+		Fails("A key over 128 characters",
+			UpdateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
+		Fails("A parameter that makes the kernel run a program as root",
+			UpdateInput{Key: "kernel.core_pattern", Value: "core"}, "sysctl_settable").
 		Fails("A value on two lines",
-			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "line breaks"),
+			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").
 		Describe("Stop the management of a kernel parameter").
 		Explain("Sets the parameter back to the value on the # Before: line of the file that "+
