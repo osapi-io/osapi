@@ -32,7 +32,8 @@ type Client struct {
 
 // Hop is a jump host that a connection goes through, as ProxyJump of
 // OpenSSH: its address, a host or host:port, and the user and the private
-// key, a PEM, of the connection to it.
+// key, a PEM, of the connection to it. With no key, the connection uses only
+// the keys of the SSH agent.
 type Hop struct {
 	Address string
 	User    string
