@@ -103,12 +103,16 @@ var (
 var programNeeds = map[string][]Rule{
 	// chronyc asks chronyd on a Unix socket.
 	// apt reads its config, not the credentials in /etc/apt/auth.conf.d,
-	// and runs dpkg for the architecture of the host, with the tables of
-	// dpkg.
+	// its pins, its cache of the packages and the packages that it installed
+	// as a dependency, and runs dpkg for the architecture of the host, with
+	// the tables of dpkg.
 	"apt": {
 		{Access: Read, Target: "/etc/apt/apt.conf"},
 		{Access: Read, Target: "/etc/apt/apt.conf.d"},
+		{Access: Read, Target: "/etc/apt/preferences.d"},
 		{Access: Read, Target: "/usr/share/dpkg"},
+		{Access: Read, Target: "/var/cache/apt"},
+		{Access: Read, Target: "/var/lib/apt/extended_states"},
 		{Access: Run, Target: "dpkg"},
 	},
 	"chronyc":    {{Access: Network, Target: "unix"}},
@@ -145,12 +149,14 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/sys/devices"},
 	},
 	// netplan is Python: it reads its modules and the path of Python. Its
-	// status asks systemd-networkd, on D-Bus and through networkctl.
+	// status asks systemd-networkd, on D-Bus, through networkctl and through
+	// busctl.
 	"netplan": {
 		{Access: Bus, Target: "org.freedesktop.network1"},
 		{Access: Read, Target: "/run/systemd/netif"},
 		{Access: Read, Target: "/usr/local/lib"},
 		{Access: Read, Target: "/usr/share/netplan"},
+		{Access: Run, Target: "busctl"},
 		{Access: Run, Target: "networkctl"},
 	},
 	// nmcli reads the profiles and the devices of NetworkManager.
