@@ -26,6 +26,7 @@ package agentcmd
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -39,7 +40,10 @@ import (
 const bootReason = "the host started again before the controller confirmed the change"
 
 // Rescue rolls back the pending change of in.Job, or each one with in.All.
-// A change that the controller confirmed first has nothing to roll back.
+// A change that the controller confirmed first has nothing to roll back. It
+// starts the tracer of the agent, as agent start does, so its span gets to
+// the exporter of telemetry.tracing. A tracer that does not start is a
+// warning: a rollback does not wait on its telemetry.
 func Rescue(
 	ctx context.Context,
 	d Deps,
@@ -48,6 +52,13 @@ func Rescue(
 	target := in.Job
 	if in.All {
 		target = "all"
+	}
+	if stop, err := d.Tracer(ctx, "osapi-agent"); err != nil {
+		d.Logger.Warn("the rescue sends no span: the tracer did not start",
+			slog.String("error", err.Error()))
+	} else {
+		// This runs after the span ends, so the tracer sends it.
+		defer func() { _ = stop(ctx) }()
 	}
 	ctx, span := opspan.Root(ctx, "osapi-agent", "pending.rescue_command",
 		attribute.String("osapi.job.id", target))

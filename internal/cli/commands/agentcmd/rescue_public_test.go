@@ -23,6 +23,8 @@ package agentcmd_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -88,11 +90,24 @@ func (s *RescuePublicTestSuite) TestRescue() {
 		// check is whether the agent asked for the check of a new config.
 		check bool
 		// notify is whether the command can tell systemd.
-		notify       bool
+		notify bool
+		// tracerErr is the error of the tracer of the agent.
+		tracerErr    error
 		wantReady    bool
 		wantTarget   string
 		validateFunc func(agentcmd.RescueOutput, error)
 	}{
+		{
+			name:       "when the tracer cannot start, the change is still rolled back, with no span",
+			in:         agentcmd.RescueInput{Job: rescueJob},
+			pending:    true,
+			tracerErr:  errors.New("no exporter"),
+			wantTarget: rescueJob,
+			validateFunc: func(got agentcmd.RescueOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{rescueJob}, got.RolledBack)
+			},
+		},
 		{
 			name:       "when the job's change is pending, it is rolled back and audited",
 			in:         agentcmd.RescueInput{Job: rescueJob},
@@ -249,10 +264,27 @@ func (s *RescuePublicTestSuite) TestRescue() {
 			if !tc.notify {
 				notify = nil
 			}
+			// The tracer of the deps is the global provider, as
+			// tracing.InitTracer sets it. stopped is the spans that had
+			// ended when the rescue stopped the tracer, or -1 for no stop.
 			recorder := tracetest.NewSpanRecorder()
 			previous := otel.GetTracerProvider()
-			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 			defer otel.SetTracerProvider(previous)
+			service, stopped := "", -1
+			tracer := func(_ context.Context, name string) (func(context.Context) error, error) {
+				if tc.tracerErr != nil {
+					return nil, tc.tracerErr
+				}
+				service = name
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+
+				return func(context.Context) error {
+					stopped = len(recorder.Ended())
+					return nil
+				}, nil
+			}
 			var entries []audit.Entry
 			w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
 			w.EXPECT().Write(gomock.Any(), audittest.Action("pending.rescue")).
@@ -263,8 +295,10 @@ func (s *RescuePublicTestSuite) TestRescue() {
 				}).
 				AnyTimes()
 
-			got, err := agentcmd.Rescue(ctx,
-				agentcmd.Deps{FS: s.fs, Runner: s.run, Audit: w.Write, Notify: notify}, tc.in)
+			got, err := agentcmd.Rescue(ctx, agentcmd.Deps{
+				FS: s.fs, Runner: s.run, Audit: w.Write, Notify: notify, Tracer: tracer,
+				Logger: slog.New(slog.DiscardHandler),
+			}, tc.in)
 
 			tc.validateFunc(got, err)
 			if tc.wantReady {
@@ -273,8 +307,15 @@ func (s *RescuePublicTestSuite) TestRescue() {
 				s.Empty(told)
 			}
 			spans := recorder.Ended()
-			s.NotEmpty(spans)
-			s.Equal("pending.rescue_command", spans[len(spans)-1].Name())
+			if tc.tracerErr != nil {
+				s.Empty(spans)
+				s.Equal(-1, stopped)
+			} else {
+				s.Equal("osapi-agent", service)
+				s.Require().NotEmpty(spans)
+				s.Equal("pending.rescue_command", spans[len(spans)-1].Name())
+				s.Equal(len(spans), stopped)
+			}
 			if tc.wantTarget == "" {
 				s.Empty(entries)
 
