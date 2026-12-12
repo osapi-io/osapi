@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">2. NATS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="2. NATS | OSAPI"><meta data-rh="true" name="description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><meta data-rh="true" property="og:description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"2. NATS","item":"https://osapi-io.github.io/osapi/sidebar/operate/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.cc1af3a8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -142,12 +142,42 @@ fingerprint of the certificate, and an agent refuses a server with a
 different certificate.</p>
 </li>
 <li class="">
-<p>As an option, encrypt the store on the disk:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key create </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> jetstream </span><span class="token parameter variable" style="color:#6b5cff">-f</span><span class="token plain"> /etc/osapi/osapi.yaml</span><br></div></code></pre></div></div>
-<p>It writes the key to <code>nats.server.jetstream.key_file</code>. The server encrypts
-the store with AES-256-GCM. Keep a copy of the key apart from the backup of
-<code>nats.server.store_dir</code>: without it, the server cannot read the store and
-does not start. osapi does not rotate this key.</p>
+<p>As an option, encrypt the store on the disk. Do this before the first start
+of NATS, because NATS makes the key only for a store that has no stream.
+Before the install, write <code>/etc/osapi/nats.yaml</code> with a key file in the
+directory that the install makes for it. The install keeps a config that the
+host has, so also give it the settings that the install writes:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token key atrule" style="color:#ff00ff">nats</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token key atrule" style="color:#ff00ff">server</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token key atrule" style="color:#ff00ff">store_dir</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> /var/lib/osapi/nats</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token key atrule" style="color:#ff00ff">key_dir</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> /var/lib/osapi/nats/pki</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token key atrule" style="color:#ff00ff">url</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> tls</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//ops.example.com</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token number" style="color:#6b5cff">4222</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token key atrule" style="color:#ff00ff">jetstream</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token key atrule" style="color:#ff00ff">key_file</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> /var/lib/osapi/nats/pki/jetstream/jetstream.key</span><br></div></code></pre></div></div>
+<p>At its first start, NATS makes a random key in the file, with mode 0640, and
+encrypts the store with AES-256-GCM. The directory gives the key the group
+<code>osapi-admin</code>, so <code>osapi pki key get --name jetstream</code> shows its ID with no
+root. The audit log has the key as <code>key.create</code>, with the actor <code>system</code> and
+the user <code>nats</code>, and never the key. When the file does not exist and the
+store has streams, the server does not start: a new key cannot read the
+streams, so osapi does not replace a lost key. Keep a copy of the key apart
+from the backup of <code>nats.server.store_dir</code>: without it, the server cannot
+read the store and does not start. osapi does not rotate this key.</p>
+<p>To encrypt a store that already has streams, write the key yourself. At its
+next start, NATS encrypts each stream and bucket of the plain store with the
+key:</p>
+<ol>
+<li class="">
+<p>Stop NATS:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> systemctl stop osapi-nats</span><br></div></code></pre></div></div>
+</li>
+<li class="">
+<p>Write a random key of 32 bytes, as hex, with the owner <code>osapi-nats</code>, the
+group <code>osapi-admin</code> and the mode 0640:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">key</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">/var/lib/osapi/nats/pki/jetstream/jetstream.key</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">openssl rand </span><span class="token parameter variable" style="color:#6b5cff">-hex</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">32</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">|</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">tee</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100">&quot;</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> /dev/null</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">chown</span><span class="token plain"> osapi-nats:osapi-admin </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100">&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">chmod</span><span class="token plain"> 0640 </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100">&quot;</span><br></div></code></pre></div></div>
+</li>
+<li class="">
+<p>Set <code>nats.server.jetstream.key_file</code> to that file in
+<code>/etc/osapi/nats.yaml</code>, and start NATS:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> systemctl start osapi-nats</span><br></div></code></pre></div></div>
+</li>
+</ol>
+<p>Keep a copy of the key before you start NATS. After the start, the store is
+encrypted, and a lost key makes it unreadable.</p>
 <p>A store that an osapi before osapi-io/osapi#1528 encrypted uses
 ChaCha20-Poly1305, and the server does not open it with AES-256-GCM. Stop
 NATS and the controller, remove <code>nats.server.store_dir</code>, and start them

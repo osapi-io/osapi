@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.cc1af3a8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -315,10 +315,12 @@ host stays on. The module has three sets of rules: the two below, and
 <ul>
 <li class=""><strong>The mount points.</strong> systemd, in <code>init_t</code>, can make and mount on the files
 and the directories of <code>/etc</code> that a unit binds, for each type of each path.</li>
-<li class=""><strong>The domain transitions.</strong> A program such as <code>dnf</code> or <code>chronyc</code> changes its
+<li class=""><strong>The domain transitions.</strong> A program such as <code>dnf</code> or <code>chpasswd</code> changes its
 domain when it starts. <code>NoNewPrivileges=yes</code> stops that change unless the
 policy allows it with <code>nnp_transition</code>. The module allows it for each program
-that a behavior runs, from the domain that runs the program.</li>
+that a behavior runs as root: from <code>init_t</code> for a unit of a root call, and
+from <code>unconfined_service_t</code> for a step of the broker. A program that the agent
+runs stays in the domain of the agent, so it needs no transition.</li>
 </ul>
 <p>osapi writes the module from the behaviors. A behavior that reads a new path of
 <code>/etc</code> changes the module in the same release. A path that has no type in osapi
@@ -336,9 +338,10 @@ runs, under the sandbox of <a href="#the-agents-unit" class="">its unit</a>. A h
 of its family: SELinux on Fedora, RHEL and openSUSE, and AppArmor on Debian and
 Ubuntu.</p>
 <p>osapi writes the two policies from one list of rules. Each rule is a read or a
-write of a path, a program that the agent runs, a connection to the socket of
-the broker, or a socket of the network. The list comes from what the code
-declares:</p>
+write of a path, a program that the agent runs, a connection to a socket, a
+socket of the network, a call on D-Bus, the size of each filesystem, a watch of
+a directory, or a change to the process of the agent. The list comes from what
+the code declares:</p>
 
 
 
@@ -368,7 +371,50 @@ declares:</p>
 
 
 
-<table><thead><tr><th>Declaration</th><th>Rules</th></tr></thead><tbody><tr><td>The files and the commands that gohai reads</td><td>read, run</td></tr><tr><td>The programs that each behavior runs</td><td>run</td></tr><tr><td>The config and the state of the agent</td><td>read, write</td></tr><tr><td>The socket of the broker</td><td>connect</td></tr><tr><td>The NATS server and the interfaces of the host</td><td>tcp, udp, netlink</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Declaration</th><th>Rules</th></tr></thead><tbody><tr><td>The files and the commands that gohai reads</td><td>read, run</td></tr><tr><td>The programs that each behavior runs</td><td>run</td></tr><tr><td>What each of those programs needs, such as rpm its database</td><td>each kind</td></tr><tr><td>The files that each behavior writes, which it reads again</td><td>read</td></tr><tr><td>What the code of a behavior reads, such as <code>/etc/sysctl.conf</code></td><td>read</td></tr><tr><td>The config and the state of the agent</td><td>read, write</td></tr><tr><td>The enabled list and the rescues of the broker</td><td>read</td></tr><tr><td>The name service and the certificates that TLS trusts</td><td>read</td></tr><tr><td>The socket of the broker</td><td>connect</td></tr><tr><td>The NATS server, the interfaces of the host and ping</td><td>tcp, udp, netlink, icmp</td></tr><tr><td>The metrics server of the agent</td><td>listen</td></tr><tr><td>The CPU limit of its unit, which the Go runtime reads</td><td>read</td></tr><tr><td>The process group of each program that the agent runs</td><td>process</td></tr></tbody></table>
+<p>The needs of a program and of the code of a behavior are in <code>programNeeds</code> and
+<code>behaviorNeeds</code> of <code>internal/securitypolicy</code>. For example, <code>df</code> reads the size
+of each filesystem, <code>systemctl</code> calls systemd on D-Bus, and <code>lsblk</code> reads
+<code>/sys/devices</code> and the database of udev. A read of a path is a read of each path
+below it, also when a path below it has a different SELinux type. Thus a read of
+<code>/proc</code> is a read of the <code>/proc</code> of each process.</p>
+<p>An SELinux type can cover files that the agent does not read. The agent reads
+the public keys of the host in <code>/etc/ssh</code>, and their type, <code>sshd_key_t</code>, is also
+the type of the private keys of the host. Thus on SELinux only the mode of a
+private key keeps it closed to the agent. The AppArmor profile names each public
+key.</p>
 <p>A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
@@ -548,11 +594,18 @@ of the controller.</p>
 
 
 
-<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>2770</td><td><code>nats.crt</code> and <code>nats.key</code>, with the group <code>osapi-nats</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the vault key, <code>secrets.key</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
-<p>The set-group-ID bit of <code>controller</code>, <code>pki</code> and <code>nats-auth</code> gives each new file
-the group <code>osapi-admin</code>. Each key in them has mode 0640, the private keys too,
-so an admin runs <code>osapi pki key get --name controller</code>,
-<code>osapi pki key get --name vault:default</code>, <code>osapi controller token generate</code> and
+
+
+
+
+
+
+<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>2770</td><td><code>nats.crt</code> and <code>nats.key</code>, with the group <code>osapi-nats</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/jetstream</code></td><td><code>osapi-nats</code></td><td>2750</td><td>the key of the JetStream store, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the vault key, <code>secrets.key</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
+<p>The set-group-ID bit of <code>controller</code>, <code>pki</code> and <code>nats-auth</code> of the controller,
+and of <code>jetstream</code> of NATS, gives each new file the group <code>osapi-admin</code>. Each
+key in them has mode 0640, the private keys too, so an admin runs
+<code>osapi pki key get --name controller</code>, <code>osapi pki key get --name vault:default</code>,
+<code>osapi pki key get --name jetstream</code>, <code>osapi controller token generate</code> and
 <code>osapi controller join token create</code> with no root. No admin command reads the
 keys in the <code>nats-auth</code> of NATS, so they stay with NATS.</p>
 <p>The controller cannot read the directory of NATS. Two things cross the two

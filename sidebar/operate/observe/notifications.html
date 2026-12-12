@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Notifications | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/observe/notifications"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Notifications | OSAPI"><meta data-rh="true" name="description" content="OSAPI monitors component health through condition evaluation and notifies when"><meta data-rh="true" property="og:description" content="OSAPI monitors component health through condition evaluation and notifies when"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/notifications"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/notifications" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/notifications" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Notifications","item":"https://osapi-io.github.io/osapi/sidebar/operate/observe/notifications"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.cc1af3a8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -17,8 +17,8 @@ conditions change. The notification system watches the registry KV bucket for
 condition transitions and dispatches events through a pluggable backend.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">How it works<a href="#how-it-works" class="hash-link" aria-label="Direct link to How it works" title="Direct link to How it works" translate="no">​</a></h2>
 <p>Every component (agent, controller, NATS server) evaluates conditions on each
-heartbeat and writes them to the registry KV bucket. A watcher on the controller
-detects transitions:</p>
+heartbeat and writes them to the registry KV bucket. The <code>conditions</code> reconciler
+of the controller finds each change:</p>
 <ul>
 <li class=""><strong>Fired</strong>: a condition becomes active, for example when <code>DiskPressure</code> goes
 over the limit</li>
@@ -69,11 +69,11 @@ in logs and alerts.</p>
 
 
 
-<table><thead><tr><th>Condition</th><th>Components</th><th>Description</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>agent</td><td>Host memory usage exceeds threshold (default 90%)</td></tr><tr><td><code>HighLoad</code></td><td>agent</td><td>Load average exceeds CPU count × multiplier (default 2.0)</td></tr><tr><td><code>DiskPressure</code></td><td>agent</td><td>Any disk usage exceeds threshold (default 90%)</td></tr><tr><td><code>ProcessMemoryPressure</code></td><td>agent, api, nats</td><td>Process RSS exceeds configured byte threshold</td></tr><tr><td><code>ProcessHighCPU</code></td><td>agent, api, nats</td><td>Process CPU usage exceeds configured percent threshold</td></tr><tr><td><code>ComponentUnreachable</code></td><td>agent, api, nats</td><td>Heartbeat expired (TTL timeout)</td></tr></tbody></table>
+<table><thead><tr><th>Condition</th><th>Components</th><th>Description</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>agent</td><td>Host memory usage exceeds threshold (default 90%)</td></tr><tr><td><code>HighLoad</code></td><td>agent</td><td>Load average exceeds CPU count × multiplier (default 2.0)</td></tr><tr><td><code>DiskPressure</code></td><td>agent</td><td>Any disk usage exceeds threshold (default 90%)</td></tr><tr><td><code>ProcessMemoryPressure</code></td><td>agent, controller, nats</td><td>Process RSS exceeds configured byte threshold</td></tr><tr><td><code>ProcessHighCPU</code></td><td>agent, controller, nats</td><td>Process CPU usage exceeds configured percent threshold</td></tr><tr><td><code>ComponentUnreachable</code></td><td>agent, controller, nats</td><td>Heartbeat expired (TTL timeout)</td></tr></tbody></table>
 <p>Only agents calculate the host conditions. All components calculate the process
-conditions. The watcher sends <code>ComponentUnreachable</code> when the TTL of a heartbeat
-expires. It is not in the registration of the component, because the component
-is already gone.</p>
+conditions. The reconciler sends <code>ComponentUnreachable</code> when the TTL of a
+heartbeat expires. It is not in the registration of the component, because the
+component is already gone.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="notifier-backends">Notifier backends<a href="#notifier-backends" class="hash-link" aria-label="Direct link to Notifier backends" title="Direct link to Notifier backends" translate="no">​</a></h2>
 <p>The notification system uses a pluggable <code>Notifier</code> interface. Currently one
 backend is available:</p>
@@ -121,14 +121,21 @@ to <code>&#x27;0&#x27;</code> to disable re-notification.</p>
 
 
 
-<table><thead><tr><th>Key</th><th>Env Variable</th><th>Description</th></tr></thead><tbody><tr><td><code>enabled</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_ENABLED</code></td><td>Enable the watcher (default: <code>false</code>)</td></tr><tr><td><code>notifier</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_NOTIFIER</code></td><td>Backend: <code>&quot;log&quot;</code> (default)</td></tr><tr><td><code>renotify_interval</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_RENOTIFY_INTERVAL</code></td><td>Re-fire interval (default: <code>&quot;0&quot;</code>)</td></tr></tbody></table>
+<table><thead><tr><th>Key</th><th>Env Variable</th><th>Description</th></tr></thead><tbody><tr><td><code>enabled</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_ENABLED</code></td><td>Send the notifications (default: <code>false</code>)</td></tr><tr><td><code>notifier</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_NOTIFIER</code></td><td>Backend: <code>&quot;log&quot;</code> (default)</td></tr><tr><td><code>renotify_interval</code></td><td><code>OSAPI_CONTROLLER_NOTIFICATIONS_RENOTIFY_INTERVAL</code></td><td>Re-fire interval (default: <code>&quot;0&quot;</code>)</td></tr></tbody></table>
 <p>Refer to <a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a> for the full reference.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="architecture">Architecture<a href="#architecture" class="hash-link" aria-label="Direct link to Architecture" title="Direct link to Architecture" translate="no">​</a></h2>
-<p>The watcher is a background goroutine in the controller. It watches the registry
-KV bucket with NATS KV Watch. At each update, it compares the previous
-conditions with the current conditions, and sends a <code>ConditionEvent</code> for each
-change.</p>
-<p>The watcher can move to a separate process. It needs only access to NATS KV and
-a <code>Notifier</code> implementation.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/observe/metrics"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Metrics</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/troubleshoot"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Troubleshoot</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#conditions" class="table-of-contents__link toc-highlight">Conditions</a></li><li><a href="#notifier-backends" class="table-of-contents__link toc-highlight">Notifier backends</a><ul><li><a href="#log-default" class="table-of-contents__link toc-highlight">Log (default)</a></li><li><a href="#future-backends" class="table-of-contents__link toc-highlight">Future backends</a></li></ul></li><li><a href="#re-notification" class="table-of-contents__link toc-highlight">Re-notification</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#architecture" class="table-of-contents__link toc-highlight">Architecture</a></li></ul></div></div></div></div></main></div></div></div></div>
+<p>The <code>conditions</code> <a class="" href="/osapi/sidebar/development/reconcilers">reconciler</a> sends the
+notifications. It runs only in the controller that holds its lease. It watches
+the registry KV bucket. For each key that changes, it reads the registration and
+the record of what it sent, and sends a <code>ConditionEvent</code> for each difference.</p>
+<p>A key whose TTL ended leaves no key and no delete marker, so the watch does not
+show it. Thus when the reconciler starts in a leader, and each 10 minutes after
+that, it also reads the registry key of each record. It finds a heartbeat that
+expired while no controller ran, or with no change of the key.</p>
+<p>The record is in the <code>reconcile</code> bucket, at <code>conditions.&lt;registry key&gt;</code>. Thus a
+new leader does not send a notification again. A notification that the notifier
+does not send is not in the record, and the next reconcile sends it again. The
+reconciler removes the record of a component 24 hours after its heartbeat
+expired.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/observe/metrics"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Metrics</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/troubleshoot"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Troubleshoot</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#conditions" class="table-of-contents__link toc-highlight">Conditions</a></li><li><a href="#notifier-backends" class="table-of-contents__link toc-highlight">Notifier backends</a><ul><li><a href="#log-default" class="table-of-contents__link toc-highlight">Log (default)</a></li><li><a href="#future-backends" class="table-of-contents__link toc-highlight">Future backends</a></li></ul></li><li><a href="#re-notification" class="table-of-contents__link toc-highlight">Re-notification</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#architecture" class="table-of-contents__link toc-highlight">Architecture</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

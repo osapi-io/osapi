@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a reconciler | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/reconcilers"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a reconciler | OSAPI"><meta data-rh="true" name="description" content="A reconciler is a loop of the controller. It makes the observed state of osapi"><meta data-rh="true" property="og:description" content="A reconciler is a loop of the controller. It makes the observed state of osapi"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a reconciler","item":"https://osapi-io.github.io/osapi/sidebar/development/reconcilers"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.cc1af3a8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -64,6 +64,13 @@ state, and fixes the difference. Its result tells the framework what to do next:
 <table><thead><tr><th>The handler returns</th><th>The framework</th></tr></thead><tbody><tr><td><code>Result{}</code>, nil</td><td>Forgets the key until it changes or the resync</td></tr><tr><td><code>Result{RequeueAfter: d}</code></td><td>Runs the key again after <code>d</code></td></tr><tr><td>an error</td><td>Runs the key again after a backoff of 1 s to 5 min</td></tr><tr><td><code>reconciler.Ended(err)</code></td><td>Runs the key again only when the key changes</td></tr></tbody></table>
 <p>A handler must be safe to run again with the same key. The resync runs each key
 again, and a key can change while the handler runs.</p>
+<p>A key of a watched bucket whose TTL ended leaves no delete marker. The handler
+runs for it as for each other key. When the reconcile ends with no error and the
+key is in no watched bucket, the framework forgets the key and removes its
+result. Thus the resync does not run the key again, and its result does not
+stay. A run that the handler puts in the queue again, or that a resync put in
+the queue while the key ran, also reads the key, and writes no result while the
+key is gone.</p>
 <p>The framework runs each reconcile in a root span, <code>reconciler.reconcile</code>, with
 the name of the reconciler and the key as attributes. An error of the handler
 marks the span failed. Thus the ctx of the handler has a span: start the span of
