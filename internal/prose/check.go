@@ -52,7 +52,9 @@ func (f finding) String() string {
 // check reads each file of paths and returns each line of prose that has an
 // em dash or the word must in capital letters. The prose of a Go file is its
 // comments. The prose of a page, each other file, is its text out of the
-// fenced code blocks.
+// fenced code blocks. The rule for the source of the UI, a .ts or a .tsx
+// file, names only the em dash, in a comment and in the text that a person
+// reads. Code has no em dash, so each line of the file is read for it.
 func check(
 	vfs avfs.VFS,
 	paths []string,
@@ -63,9 +65,12 @@ func check(
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", p, err)
 		}
-		if path.Ext(p) == ".go" {
+		switch path.Ext(p) {
+		case ".go":
 			out = append(out, comments(p, src)...)
-		} else {
+		case ".ts", ".tsx":
+			out = append(out, lines(p, src)...)
+		default:
 			out = append(out, page(p, src)...)
 		}
 	}
@@ -78,6 +83,21 @@ func bad(
 	line string,
 ) bool {
 	return strings.Contains(line, emDash) || must.MatchString(line)
+}
+
+// lines returns each line of src that has an em dash.
+func lines(
+	name string,
+	src []byte,
+) []finding {
+	var out []finding
+	for i, line := range strings.Split(string(src), "\n") {
+		if strings.Contains(line, emDash) {
+			out = append(out, finding{path: name, line: i + 1, text: strings.TrimSpace(line)})
+		}
+	}
+
+	return out
 }
 
 // comments returns each line of a comment of the Go source src, // or /* */,
