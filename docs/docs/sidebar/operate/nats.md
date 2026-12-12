@@ -186,7 +186,10 @@ Do these steps on the host of NATS and the controller.
 
 ## Your NATS
 
-This part is for the administrator of a NATS server that osapi does not run.
+This part is for the administrator of a NATS server that osapi does not run. Use
+it for a cluster too. osapi's NATS server is one server: it refuses to start
+when its `resolver_file` has a `cluster` block, a route, a `gateway` block or a
+remote of a `leafnodes` block: each one connects the server to other servers.
 Your server needs:
 
 - **JetStream**, on the account of osapi.
