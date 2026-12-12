@@ -390,6 +390,21 @@ the agent's unit, and the command restarts the agent.
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
 
+When `enable` or `disable` changes the list, it writes the audit entry
+`agent.privileged.enable` or `agent.privileged.disable`, as `agent rescue` does,
+on a host that reaches the audit log. It also writes a journal entry with the
+identifier `osapi-privileged`, as the broker does for each request, which an
+agent host with no connection to the audit log keeps. In the journal entry,
+`OSAPI_RUN` is `enable` or `disable`, `OSAPI_BEHAVIOR` is the behaviors that the
+command adds or removes, and `OSAPI_REQUESTED_BY` is the user of `sudo`. The
+entry also has the result and the trace. Each command makes the root span
+`agent.privileged.enable` or `agent.privileged.disable`, with the behaviors in
+`osapi.privileged.behaviors`:
+
+```bash
+journalctl SYSLOG_IDENTIFIER=osapi-privileged OSAPI_RUN=enable
+```
+
 Some behaviors are equal to root when they are enabled. `file` writes the path
 that its caller names, as root, so it can write each file of the host. `package`
 runs the scripts of a package as root. `docker` and `image` control the Docker
