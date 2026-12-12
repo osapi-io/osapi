@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; and hosts, each with its address, its roles and its labels."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -78,6 +78,11 @@ type File struct {
 	SSH SSH `yaml:"ssh"`
 	// Hosts are the hosts of the cluster.
 	Hosts []Host `yaml:"hosts" validate:"required,min=1,dive"`
+	// Binaries are the binaries of osapi for a host of another OS or CPU
+	// than this binary, by platform, linux/amd64 or linux/arm64, to a
+	// path. A platform with none gets the binary of the release of this
+	// binary.
+	Binaries map[string]string `yaml:"binaries"`
 }
 
 // SSH is the user and the private key of the connection to each host.

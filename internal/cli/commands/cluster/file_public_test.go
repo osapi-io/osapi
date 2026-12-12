@@ -122,6 +122,14 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when binaries has a platform that a release has no binary of, it is refused",
+			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
+				"binaries: {darwin/arm64: /osapi}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "binaries has darwin/arm64: give linux/amd64 or linux/arm64")
+			},
+		},
+		{
 			name: "when a host is in the file two times, it is refused",
 			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
 				"  - {address: a, roles: [agent]}\n",

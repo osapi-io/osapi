@@ -46,6 +46,8 @@ type Deps struct {
 	Commit  string
 	// Platform is the OS and the CPU of this binary, such as linux/amd64.
 	Platform string
+	// Get downloads the file at url, such as a binary of a release.
+	Get func(ctx context.Context, url string) ([]byte, error)
 	// Tracer starts the tracer of the service name, and returns what stops
 	// it.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)

@@ -22,6 +22,8 @@ package cluster
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -192,7 +194,7 @@ func apply(
 	if res.Code == 0 {
 		return HostSkipped, nil
 	}
-	if err := put(ctx, d, sh, h.Address); err != nil {
+	if err := put(ctx, d, f, sh, h.Address); err != nil {
 		return "", err
 	}
 	args := []string{"sudo", "-n", binary, "install"}
@@ -217,11 +219,13 @@ func apply(
 	return HostInstalled, nil
 }
 
-// put copies this binary to h, through sh, when the host has no osapi of
-// this build. A host of another OS or CPU needs a binary of its own.
+// put copies osapi of this build to h, through sh, when the host does not
+// have it: this binary, or for a host of another OS or CPU the binary of
+// binaries in the file, or of the release of this binary.
 func put(
 	ctx context.Context,
 	d Deps,
+	f File,
 	sh Shell,
 	host string,
 ) error {
@@ -229,20 +233,12 @@ func put(
 	if err != nil {
 		return err
 	}
-	if have.Version == d.Version && have.Commit == d.Commit && have.Platform == d.Platform {
+	if have.Version == d.Version && have.Commit == d.Commit {
 		return nil
 	}
-	if have.Platform != d.Platform {
-		return fmt.Errorf("the host %s is %s, and this binary is %s: run osapi cluster apply "+
-			"from a computer of the same OS and CPU", host, have.Platform, d.Platform)
-	}
-	path, err := d.Binary()
+	data, err := binaryFor(ctx, d, f, have.Platform)
 	if err != nil {
-		return fmt.Errorf("find this binary: %w", err)
-	}
-	data, err := d.FS.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read this binary: %w", err)
+		return fmt.Errorf("the host %s, %s: %w", host, have.Platform, err)
 	}
 	_, err = run(ctx, sh, host, []string{
 		"sudo", "-n", "sh", "-c",
@@ -251,6 +247,83 @@ func put(
 	}, data)
 
 	return err
+}
+
+// binaryFor is the binary of osapi of this build for platform: the path of
+// binaries in the file, this binary on its own platform, or else the
+// binary of the release of this binary, with the checksum of the release.
+func binaryFor(
+	ctx context.Context,
+	d Deps,
+	f File,
+	platform string,
+) ([]byte, error) {
+	if path, ok := f.Binaries[platform]; ok {
+		data, err := d.FS.ReadFile(expand(path, d.Home))
+		if err != nil {
+			return nil, fmt.Errorf("read the binary of binaries: %w", err)
+		}
+
+		return data, nil
+	}
+	if platform == d.Platform {
+		path, err := d.Binary()
+		if err != nil {
+			return nil, fmt.Errorf("find this binary: %w", err)
+		}
+		data, err := d.FS.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read this binary: %w", err)
+		}
+
+		return data, nil
+	}
+
+	return download(ctx, d, platform)
+}
+
+// releases is where the binaries of each release of osapi are.
+const releases = "https://github.com/osapi-io/osapi/releases/download/"
+
+// download is the binary of platform from the release of this binary, when
+// its SHA-256 is the one that checksums.txt of the release gives. The check
+// finds a damaged or a cut download. It does not prove who made the release:
+// checksums.txt comes from the same release, with no signature.
+func download(
+	ctx context.Context,
+	d Deps,
+	platform string,
+) ([]byte, error) {
+	// The tag of a release has a v, and the version of its binary has none.
+	version := strings.TrimPrefix(d.Version, "v")
+	name := "osapi_" + version + "_" + strings.ReplaceAll(platform, "/", "_")
+	base := releases + "v" + version + "/"
+	sums, err := d.Get(ctx, base+"checksums.txt")
+	if err != nil {
+		return nil, fmt.Errorf("download the checksums of the release %s: %w: "+
+			"give the binary of %s in binaries of the cluster file", d.Version, err, platform)
+	}
+	want := ""
+	for line := range strings.SplitSeq(string(sums), "\n") {
+		if sum, file, ok := strings.Cut(strings.TrimSpace(line), "  "); ok && file == name {
+			want = sum
+		}
+	}
+	if want == "" {
+		return nil, fmt.Errorf("the release %s has no %s: give the binary of %s in binaries "+
+			"of the cluster file", d.Version, name, platform)
+	}
+	data, err := d.Get(ctx, base+name)
+	if err != nil {
+		return nil, fmt.Errorf("download %s: %w", name, err)
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != want {
+		return nil, fmt.Errorf("%s does not have the SHA-256 of checksums.txt of the release %s",
+			name, d.Version)
+	}
+
+	return data, nil
 }
 
 // hostBuild is the build of osapi on the host, or only its platform, from

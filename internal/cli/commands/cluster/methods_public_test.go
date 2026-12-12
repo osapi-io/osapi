@@ -22,6 +22,8 @@ package cluster_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"testing"
@@ -68,8 +70,33 @@ hosts:
   - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
 `
 
+// release are the files of the release v1.0.0, by URL: its checksums and
+// its binaries. The binary of a release has the version 1.0.0, with no v.
+var release = map[string]string{
+	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/checksums.txt": "" +
+		"0000000000000000000000000000000000000000000000000000000000000000  osapi_1.0.0_linux_amd64\n" +
+		sha256Hex("arm binary") + "  osapi_1.0.0_linux_arm64\n" +
+		sha256Hex("not this") + "  osapi_1.0.0_linux_s390x\n",
+	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/osapi_1.0.0_linux_arm64": "arm binary",
+	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/osapi_1.0.0_linux_s390x": "changed",
+}
+
+// sha256Hex is the SHA-256 of s, as hex.
+func sha256Hex(
+	s string,
+) string {
+	sum := sha256.Sum256([]byte(s))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// upload is the command that copies a binary to a host.
+const upload = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " +
+	"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
+	"/usr/local/bin/osapi'"
+
 // thisBuild is the build of the binary of the tests.
-const thisBuild = `{"version":"v1.0.0","commit":"abc","platform":"linux/amd64"}`
+const thisBuild = `{"version":"1.0.0","commit":"abc","platform":"linux/amd64"}`
 
 // fakeHost is a host of the test: what each command answers, and each
 // command that it got, with its standard input.
@@ -143,6 +170,7 @@ func (s *MethodsPublicTestSuite) deps(
 	s.Require().NoError(fs.WriteFile("/home/alice/.ssh/id_ed25519", []byte("key"), 0o600))
 	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
 	s.Require().NoError(fs.WriteFile("/usr/local/bin/osapi", []byte("osapi binary"), 0o755))
+	s.Require().NoError(fs.WriteFile("/home/alice/osapi-arm64", []byte("my arm build"), 0o755))
 	if file == "" {
 		file = clusterFile
 	}
@@ -162,8 +190,15 @@ func (s *MethodsPublicTestSuite) deps(
 
 			return sh, nil
 		},
-		Binary:   func() (string, error) { return "/usr/local/bin/osapi", nil },
-		Version:  "v1.0.0",
+		Binary: func() (string, error) { return "/usr/local/bin/osapi", nil },
+		Get: func(_ context.Context, url string) ([]byte, error) {
+			if data, ok := release[url]; ok {
+				return []byte(data), nil
+			}
+
+			return nil, errors.New("404 Not Found")
+		},
+		Version:  "1.0.0",
 		Commit:   "abc",
 		Platform: "linux/amd64",
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
@@ -214,9 +249,6 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				install := "sudo -n /usr/local/bin/osapi install --agent --join - --labels group=web"
 				s.Contains(agent.got, install)
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
-				upload := "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " +
-					"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
-					"/usr/local/bin/osapi'"
 				s.Equal("osapi binary", ctrl.stdin[upload])
 				s.Equal("osapi binary", agent.stdin[upload])
 
@@ -286,15 +318,89 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when a host has another CPU, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+			name: "when a host has another CPU, it gets the binary of the release of this build",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
+				s.Equal("osapi binary", hosts["192.0.2.10"].stdin[upload])
+			},
+		},
+		{
+			name: "when the file has a binary of the platform, the host gets it",
+			file: clusterFile + "binaries: {linux/arm64: ~/osapi-arm64}\n",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("my arm build", hosts["192.0.2.11"].stdin[upload])
+			},
+		},
+		{
+			name: "when the binary of the file cannot be read, it is the error",
+			file: clusterFile + "binaries: {linux/arm64: /no/such/osapi}\n",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
 			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(
 					err,
-					"the host 192.0.2.10 is linux/arm64, and this binary is linux/amd64",
+					"the host 192.0.2.11, linux/arm64: read the binary of binaries",
 				)
+			},
+		},
+		{
+			name: "when the release has no binary of the platform, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux riscv64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the release 1.0.0 has no osapi_1.0.0_linux_riscv64: "+
+					"give the binary of linux/riscv64 in binaries")
+			},
+		},
+		{
+			name: "when the binary of the release does not have its checksum, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux s390x\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"osapi_1.0.0_linux_s390x does not have the SHA-256 of checksums.txt",
+				)
+			},
+		},
+		{
+			name: "when the release has no checksums, it is the error",
+			edit: func(d *cluster.Deps) { d.Version = "9.9.9" },
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "download the checksums of the release 9.9.9: 404 Not Found")
+			},
+		},
+		{
+			name: "when the binary of the release does not download, it is the error",
+			edit: func(d *cluster.Deps) {
+				get := d.Get
+				d.Get = func(ctx context.Context, url string) ([]byte, error) {
+					if strings.HasSuffix(url, "_linux_arm64") {
+						return nil, errBoom
+					}
+
+					return get(ctx, url)
+				}
+			},
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
@@ -361,15 +467,6 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"uname": errBoom}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when the host is a CPU of another name, it is that name",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
-				"uname -sm": {Stdout: []byte("Linux riscv64\n")},
-			}}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "is linux/riscv64")
 			},
 		},
 		{
