@@ -28,6 +28,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -300,6 +301,75 @@ func (s *ManagerPublicTestSuite) TearDownSuite() {
 	reconciler.ResetWaits()
 }
 
+// expires runs a reconciler of a bucket whose keys expire after a second,
+// with a resync of 30 ms, and puts a key in it. The key has its result
+// first. Its handler puts the key in the queue again, after 100 ms, the
+// first requeue times that it finds the key gone. After the key expires,
+// which leaves no delete marker, the reconciler does not know the key, its
+// result is gone, and nothing runs it again.
+func (s *ManagerPublicTestSuite) expires(
+	nc *natsclient.Client,
+	result string,
+	requeue int32,
+	opts ...reconciler.Option,
+) {
+	ctx := context.Background()
+	s.Require().NoError(nc.KVCreateOrUpdate(ctx, jetstream.KeyValueConfig{
+		Bucket: "expiring", TTL: time.Second, Storage: jetstream.MemoryStorage,
+	}))
+	c := &calls{}
+	var requeued atomic.Int32
+	d := reconciler.Define("web", "Does a thing.",
+		func(ctx context.Context, _ struct{}, r reconciler.Request) (reconciler.Result, error) {
+			c.add(ctx, r.Key)
+			defer c.done()
+			_, err := nc.KVGet(ctx, "expiring", r.Key)
+			if errors.Is(err, jetstream.ErrKeyNotFound) && requeued.Load() < requeue {
+				requeued.Add(1)
+
+				return reconciler.Result{RequeueAfter: 100 * time.Millisecond}, nil
+			}
+
+			return reconciler.Result{}, nil
+		},
+		append(opts,
+			reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+			reconciler.Resync(30*time.Millisecond))...)
+	m, err := reconciler.New(reconciler.Config{
+		KV: nc, Bucket: reconcileBucket, Host: "controller-01",
+		Buckets:     map[reconciler.Bucket]string{reconciler.BucketRegistry: "expiring"},
+		Log:         slog.New(slog.DiscardHandler),
+		Definitions: []*reconciler.Definition{d},
+	})
+	s.Require().NoError(err)
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	m.Start(runCtx)
+	_, err = nc.KVPut(ctx, "expiring", "agents.web-01", []byte("{}"))
+	s.Require().NoError(err)
+	s.Eventually(func() bool {
+		_, err := nc.KVGet(ctx, reconcileBucket, result)
+
+		return err == nil && statusOf(m, "web").Keys == 1
+	}, wait, 10*time.Millisecond)
+
+	s.Eventually(func() bool {
+		_, err := nc.KVGet(ctx, reconcileBucket, result)
+
+		return errors.Is(err, jetstream.ErrKeyNotFound) && statusOf(m, "web").Keys == 0 &&
+			requeued.Load() == requeue
+	}, wait, 10*time.Millisecond)
+	n := c.count("agents.web-01")
+	s.Never(
+		func() bool { return c.count("agents.web-01") > n+1 },
+		400*time.Millisecond,
+		10*time.Millisecond,
+	)
+	_, err = nc.KVGet(ctx, reconcileBucket, result)
+	s.ErrorIs(err, jetstream.ErrKeyNotFound)
+	s.Zero(statusOf(m, "web").Keys)
+}
+
 func (s *ManagerPublicTestSuite) TestNew() {
 	type empty struct{}
 	tests := []struct {
@@ -515,6 +585,24 @@ func (s *ManagerPublicTestSuite) TestStart() {
 
 				s.Eventually(func() bool { return c.count("agents.web-01") >= 3 },
 					wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a key expires with no delete marker, the leader forgets it and removes its result",
+			validateFunc: func(nc *natsclient.Client) {
+				s.expires(nc, "result.web.agents.web-01", 0)
+			},
+		},
+		{
+			name: "when the handler puts a key that expired in the queue again, its result does not come back",
+			validateFunc: func(nc *natsclient.Client) {
+				s.expires(nc, "result.web.agents.web-01", 2)
+			},
+		},
+		{
+			name: "when a key expires with no delete marker, each controller forgets it and removes its result",
+			validateFunc: func(nc *natsclient.Client) {
+				s.expires(nc, "result.web.controller-01.agents.web-01", 0, reconciler.Each())
 			},
 		},
 		{
