@@ -27,6 +27,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -67,6 +68,10 @@ func (suite *BusPublicTestSuite) SetupTest() {
 
 func (suite *BusPublicTestSuite) TearDownTest() {
 	suite.ctrl.Finish()
+}
+
+func (suite *BusPublicTestSuite) TearDownSubTest() {
+	bus.ResetHostnameFn()
 }
 
 func (suite *BusPublicTestSuite) TestClose() {
@@ -224,12 +229,23 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 	suite.Require().NoError(os.WriteFile(blocked, nil, 0o600))
 	none := config.NATSServerAuth{Type: "none"}
 
+	named := filepath.Join(suite.T().TempDir(), "named.conf")
+	content, err := os.ReadFile(resolver)
+	suite.Require().NoError(err)
+	suite.Require().NoError(
+		os.WriteFile(named, append([]byte("server_name: from-the-file\n"), content...), 0o600),
+	)
+
 	tests := []struct {
 		name string
 		auth config.NATSServerAuth
 		tls  config.ServerTLS
 		// dataDir is the data directory of the server.
-		dataDir      string
+		dataDir string
+		// serverName is the name that the config gives the server.
+		serverName string
+		// hostname replaces the read of the host name, when it is set.
+		hostname     func() (string, error)
 		wantErr      string
 		validateFunc func(*natsserver.Options)
 	}{
@@ -240,6 +256,38 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 				suite.Len(o.TrustedOperators, 1)
 				suite.Equal(sysAccount, o.SystemAccount)
 				suite.NotNil(o.AccountResolver)
+			},
+		},
+		{
+			name:       "when the config names the server, it is the name of the server",
+			auth:       config.NATSServerAuth{Type: "none"},
+			serverName: "hub",
+			validateFunc: func(o *natsserver.Options) {
+				suite.Equal("hub", o.ServerName)
+			},
+		},
+		{
+			name:     "when the config names no server, the name is the host name",
+			auth:     config.NATSServerAuth{Type: "none"},
+			hostname: func() (string, error) { return "web-01", nil },
+			validateFunc: func(o *natsserver.Options) {
+				suite.Equal("web-01", o.ServerName)
+			},
+		},
+		{
+			name:     "when the host name cannot be read, NATS names the server by its ID",
+			auth:     config.NATSServerAuth{Type: "none"},
+			hostname: func() (string, error) { return "", errors.New("no host name") },
+			validateFunc: func(o *natsserver.Options) {
+				suite.Empty(o.ServerName)
+			},
+		},
+		{
+			name:       "when operator, the name of the config wins over the resolver file's",
+			auth:       config.NATSServerAuth{Type: "operator", ResolverFile: named},
+			serverName: "hub",
+			validateFunc: func(o *natsserver.Options) {
+				suite.Equal("hub", o.ServerName)
 			},
 		},
 		{
@@ -323,6 +371,10 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
+			if tc.hostname != nil {
+				bus.SetHostnameFn(tc.hostname)
+			}
+
 			got, err := bus.ServerOptions(
 				"0.0.0.0",
 				4222,
@@ -330,6 +382,7 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 				tc.auth,
 				tc.tls,
 				tc.dataDir,
+				tc.serverName,
 			)
 
 			if tc.wantErr != "" {

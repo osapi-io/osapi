@@ -387,7 +387,15 @@ func (s *PermissionsPublicTestSuite) TestApplyRoles() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			opts, err := bus.ServerOptions("127.0.0.1", 4222, "", tt.auth, config.ServerTLS{}, "")
+			opts, err := bus.ServerOptions(
+				"127.0.0.1",
+				4222,
+				"",
+				tt.auth,
+				config.ServerTLS{},
+				"",
+				"",
+			)
 			s.Require().NoError(err)
 			tt.validateFunc(opts, bus.ApplyRoles(opts, tt.auth, "osapi", s.cfg))
 		})
