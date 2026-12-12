@@ -13,6 +13,8 @@ interface CountProps {
   kind: string;
   /** Show the number alone, where a label already says what it counts. */
   bare?: boolean;
+  /** The text after the number, when it is not kind, such as "not found". */
+  label?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ interface CountProps {
  * is dim, and a count above zero takes its kind's tone from the count tones
  * of the catalog: the CLI's CountTones.
  */
-export function Count({ n, kind, bare }: CountProps) {
+export function Count({ n, kind, bare, label }: CountProps) {
   const { countTones } = useCatalog();
   const tone = countTones[kind.toLowerCase()];
   return (
@@ -32,7 +34,7 @@ export function Count({ n, kind, bare }: CountProps) {
       >
         {n}
       </span>
-      {!bare && ` ${kind}`}
+      {!bare && ` ${label ?? kind}`}
     </span>
   );
 }

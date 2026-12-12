@@ -34,6 +34,12 @@ describe("hostOutcome", () => {
     ).toBe(RowStatus.pending);
   });
 
+  test("a read that found no item is not_found, though it carries text", () => {
+    expect(
+      hostOutcome({ status: RowStatus.not_found, error: "no such unit" }),
+    ).toBe(RowStatus.not_found);
+  });
+
   test("a host with an error is failed", () => {
     expect(hostOutcome({ status: RowStatus.failed, error: "boom" })).toBe(
       RowStatus.failed,
@@ -50,6 +56,17 @@ describe("hostOutcomes", () => {
         { hostname: "b", status: RowStatus.ok, changed: true },
       ]),
     ).toEqual([RowStatus.timeout, "changed"]);
+  });
+
+  test("not_found is worse than skipped and better than a timeout", () => {
+    expect(
+      hostOutcomes([
+        { hostname: "a", status: RowStatus.skipped },
+        { hostname: "a", status: RowStatus.not_found },
+        { hostname: "b", status: RowStatus.not_found },
+        { hostname: "b", status: RowStatus.timeout },
+      ]),
+    ).toEqual([RowStatus.not_found, RowStatus.timeout]);
   });
 });
 

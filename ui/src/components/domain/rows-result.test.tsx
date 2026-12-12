@@ -92,6 +92,33 @@ describe("GenericRowsResult", () => {
     expect(container.querySelectorAll(".pl-9").length).toBe(0);
   });
 
+  test("a host where a read found no item is not found, not failed", () => {
+    const { container } = render(
+      <WithCatalog>
+        <GenericRowsResult
+          data={{
+            results: [
+              {
+                hostname: "web-01",
+                status: "not_found",
+                error: "no such unit",
+              },
+            ],
+          }}
+          def={{ ...ping, kind: "read", http_method: "GET" }}
+          noun="service get"
+        />
+      </WithCatalog>,
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("1 host: 1 not found");
+    expect(text).toContain("web-01not found");
+    expect(text).toContain("no such unit");
+    expect(text).not.toContain("failed");
+    expect(container.querySelector(".text-status-error")).toBeNull();
+    expect(container.querySelector(".text-status-pending")).not.toBeNull();
+  });
+
   test("a pending host is pending, with its text, and not failed", () => {
     const write: CatalogMethod = {
       ...ping,
