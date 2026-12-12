@@ -51,8 +51,12 @@ and the host of the controller last. It needs no controller, and skips a host
 with no osapi.
 
 The host of the controller also has NATS: the install of the controller reads
-the files that NATS makes on its host. The command copies this binary to a host
-that does not have this build, and refuses a host of another OS or CPU.
+the files that NATS makes on its host. The command copies osapi of this build to
+a host that does not have it: this binary, or for a host of another OS or CPU
+the path that `binaries` of the file gives, such as
+`binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads the
+binary of the release of this build. The `checksums.txt` of the same release
+finds a damaged download. It does not prove who made the release.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

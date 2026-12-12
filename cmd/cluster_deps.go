@@ -22,6 +22,9 @@ package cmd
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,6 +36,30 @@ import (
 
 // sshTimeout bounds the connection to a host and its handshake.
 const sshTimeout = 30 * time.Second
+
+// maxDownload bounds a download of a binary of a release.
+const maxDownload = 512 << 20
+
+// download is the file at url, such as a binary of a release of osapi.
+func download(
+	ctx context.Context,
+	url string,
+) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+	}
+
+	return io.ReadAll(io.LimitReader(resp.Body, maxDownload))
+}
 
 // clusterDeps are the Deps of osapi cluster apply: SSH to the hosts of the
 // file, with the known_hosts of the user.
@@ -52,6 +79,7 @@ func clusterDeps() cluster.Deps {
 				filepath.Join(home, ".ssh", "known_hosts"), sshTimeout)
 		},
 		Binary:   os.Executable,
+		Get:      download,
 		Version:  appVersion(),
 		Commit:   commit,
 		Platform: runtime.GOOS + "/" + runtime.GOARCH,
