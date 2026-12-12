@@ -103,9 +103,7 @@ func (s *SpecPublicTestSuite) TestValid() {
 	}
 }
 
-func TestSpecPublicTestSuite(
-	t *testing.T,
-) {
+func TestSpecPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpecPublicTestSuite))
 }
 

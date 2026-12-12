@@ -153,8 +153,6 @@ func (s *BeforePublicTestSuite) TestSetByBefore() {
 	}
 }
 
-func TestBeforePublicTestSuite(
-	t *testing.T,
-) {
+func TestBeforePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BeforePublicTestSuite))
 }

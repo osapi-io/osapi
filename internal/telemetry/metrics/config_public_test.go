@@ -212,9 +212,7 @@ func (s *ConfigPublicTestSuite) TestFromConfig() {
 	s.ErrorContains(noExporterErr, "exporter error")
 }
 
-func TestConfigPublicTestSuite(
-	t *testing.T,
-) {
+func TestConfigPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ConfigPublicTestSuite))
 }
 

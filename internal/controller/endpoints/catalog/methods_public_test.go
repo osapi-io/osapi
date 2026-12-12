@@ -188,8 +188,6 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 	s.Contains(kinds, string(types.KindAction))
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

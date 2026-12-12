@@ -121,8 +121,6 @@ func (s *OpenPublicTestSuite) TestCheckKey() {
 	}
 }
 
-func TestOpenPublicTestSuite(
-	t *testing.T,
-) {
+func TestOpenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(OpenPublicTestSuite))
 }

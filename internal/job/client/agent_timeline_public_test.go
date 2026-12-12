@@ -407,8 +407,6 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 	}
 }
 
-func TestAgentTimelinePublicTestSuite(
-	t *testing.T,
-) {
+func TestAgentTimelinePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AgentTimelinePublicTestSuite))
 }

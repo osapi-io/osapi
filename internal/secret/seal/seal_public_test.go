@@ -412,8 +412,6 @@ func (s *SealPublicTestSuite) TestOpenerContext() {
 	s.Same(o, seal.OpenerFrom(seal.WithOpener(context.Background(), o)))
 }
 
-func TestSealPublicTestSuite(
-	t *testing.T,
-) {
+func TestSealPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SealPublicTestSuite))
 }

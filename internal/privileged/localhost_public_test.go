@@ -42,9 +42,7 @@ type LocalHostPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestLocalHostPublicTestSuite(
-	t *testing.T,
-) {
+func TestLocalHostPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LocalHostPublicTestSuite))
 }
 

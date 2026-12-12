@@ -122,8 +122,6 @@ func (s *LeaksPublicTestSuite) TestLeaks() {
 	}
 }
 
-func TestLeaksPublicTestSuite(
-	t *testing.T,
-) {
+func TestLeaksPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LeaksPublicTestSuite))
 }

@@ -210,8 +210,6 @@ func (f roundTripperFunc) RoundTrip(
 	return f(r)
 }
 
-func TestClientPublicTestSuite(
-	t *testing.T,
-) {
+func TestClientPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ClientPublicTestSuite))
 }

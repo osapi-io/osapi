@@ -107,8 +107,6 @@ func (suite *ResponsePublicTestSuite) TestTraceID() {
 	})
 }
 
-func TestResponsePublicTestSuite(
-	t *testing.T,
-) {
+func TestResponsePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ResponsePublicTestSuite))
 }

@@ -45,9 +45,7 @@ type SetupPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestSetupPublicTestSuite(
-	t *testing.T,
-) {
+func TestSetupPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SetupPublicTestSuite))
 }
 

@@ -464,8 +464,6 @@ func (s *ExamplesTestSuite) TestValue() {
 	}
 }
 
-func TestExamplesTestSuite(
-	t *testing.T,
-) {
+func TestExamplesTestSuite(t *testing.T) {
 	suite.Run(t, new(ExamplesTestSuite))
 }

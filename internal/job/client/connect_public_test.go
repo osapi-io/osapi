@@ -49,9 +49,7 @@ type ConnectPublicTestSuite struct {
 	previous trace.TracerProvider
 }
 
-func TestConnectPublicTestSuite(
-	t *testing.T,
-) {
+func TestConnectPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ConnectPublicTestSuite))
 }
 

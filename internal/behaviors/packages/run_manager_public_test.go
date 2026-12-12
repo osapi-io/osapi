@@ -103,8 +103,6 @@ func (s *RunManagerPublicTestSuite) TestRunManager() {
 	}
 }
 
-func TestRunManagerPublicTestSuite(
-	t *testing.T,
-) {
+func TestRunManagerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RunManagerPublicTestSuite))
 }

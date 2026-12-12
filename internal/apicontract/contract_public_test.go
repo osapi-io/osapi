@@ -184,9 +184,7 @@ components:
 	}
 }
 
-func TestContractPublicTestSuite(
-	t *testing.T,
-) {
+func TestContractPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ContractPublicTestSuite))
 }
 

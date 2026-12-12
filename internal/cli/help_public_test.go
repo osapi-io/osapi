@@ -340,9 +340,7 @@ func (suite *HelpPublicTestSuite) TestExitCode() {
 	}
 }
 
-func TestHelpPublicTestSuite(
-	t *testing.T,
-) {
+func TestHelpPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HelpPublicTestSuite))
 }
 

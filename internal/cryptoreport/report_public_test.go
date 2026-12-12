@@ -320,8 +320,6 @@ func (s *ReportPublicTestSuite) TestReasons() {
 	}
 }
 
-func TestReportPublicTestSuite(
-	t *testing.T,
-) {
+func TestReportPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReportPublicTestSuite))
 }

@@ -62,9 +62,7 @@ func (suite *TypesPublicTestSuite) TestSubjectConstants() {
 	}
 }
 
-func TestTypesPublicTestSuite(
-	t *testing.T,
-) {
+func TestTypesPublicTestSuite(t *testing.T) {
 	t.Parallel()
 	suite.Run(t, new(TypesPublicTestSuite))
 }

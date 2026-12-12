@@ -190,8 +190,6 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 	}
 }
 
-func TestHealthPublicTestSuite(
-	t *testing.T,
-) {
+func TestHealthPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HealthPublicTestSuite))
 }

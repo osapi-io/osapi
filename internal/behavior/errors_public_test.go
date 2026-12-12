@@ -51,8 +51,6 @@ func (s *ErrorsPublicTestSuite) TestIgnoreNotFound() {
 	}
 }
 
-func TestErrorsPublicTestSuite(
-	t *testing.T,
-) {
+func TestErrorsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ErrorsPublicTestSuite))
 }

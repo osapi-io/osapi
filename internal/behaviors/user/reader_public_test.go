@@ -129,8 +129,6 @@ func (s *ReaderPublicTestSuite) TestHashCreate() {
 	}
 }
 
-func TestReaderPublicTestSuite(
-	t *testing.T,
-) {
+func TestReaderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReaderPublicTestSuite))
 }

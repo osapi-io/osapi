@@ -223,8 +223,6 @@ func (s *MetricsRefreshPublicTestSuite) TestStopMetricsRefresh() {
 	}
 }
 
-func TestMetricsRefreshPublicTestSuite(
-	t *testing.T,
-) {
+func TestMetricsRefreshPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MetricsRefreshPublicTestSuite))
 }

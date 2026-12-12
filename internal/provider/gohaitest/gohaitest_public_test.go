@@ -34,9 +34,7 @@ type GohaitestPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestGohaitestPublicTestSuite(
-	t *testing.T,
-) {
+func TestGohaitestPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GohaitestPublicTestSuite))
 }
 

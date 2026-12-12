@@ -206,8 +206,6 @@ func unencodable() *openapi3.T {
 	return doc
 }
 
-func TestSpecgenPublicTestSuite(
-	t *testing.T,
-) {
+func TestSpecgenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpecgenPublicTestSuite))
 }

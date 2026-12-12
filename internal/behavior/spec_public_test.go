@@ -367,8 +367,6 @@ func (s *SpecPublicTestSuite) TestTestChecks() {
 	}
 }
 
-func TestSpecPublicTestSuite(
-	t *testing.T,
-) {
+func TestSpecPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpecPublicTestSuite))
 }

@@ -131,8 +131,6 @@ func (s *MainTestSuite) TestRun() {
 	}
 }
 
-func TestMainTestSuite(
-	t *testing.T,
-) {
+func TestMainTestSuite(t *testing.T) {
 	suite.Run(t, new(MainTestSuite))
 }

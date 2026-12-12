@@ -56,9 +56,7 @@ type BusPublicTestSuite struct {
 	ctrl *gomock.Controller
 }
 
-func TestBusPublicTestSuite(
-	t *testing.T,
-) {
+func TestBusPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BusPublicTestSuite))
 }
 

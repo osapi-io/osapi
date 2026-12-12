@@ -61,8 +61,6 @@ func (s *EndpointPublicTestSuite) TestRegisterGroup() {
 	}
 }
 
-func TestEndpointPublicTestSuite(
-	t *testing.T,
-) {
+func TestEndpointPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(EndpointPublicTestSuite))
 }

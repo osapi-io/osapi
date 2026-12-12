@@ -2433,9 +2433,7 @@ func (s *StorePublicTestSuite) TestSpans() {
 	)
 }
 
-func TestStorePublicTestSuite(
-	t *testing.T,
-) {
+func TestStorePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StorePublicTestSuite))
 }
 

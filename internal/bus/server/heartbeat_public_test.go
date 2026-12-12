@@ -39,9 +39,7 @@ type HeartbeatPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestHeartbeatPublicTestSuite(
-	t *testing.T,
-) {
+func TestHeartbeatPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HeartbeatPublicTestSuite))
 }
 

@@ -320,8 +320,6 @@ func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {
 	}
 }
 
-func TestProcessorBehaviorPublicTestSuite(
-	t *testing.T,
-) {
+func TestProcessorBehaviorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProcessorBehaviorPublicTestSuite))
 }

@@ -247,8 +247,6 @@ func (s *RunnerPublicTestSuite) TestSpans() {
 	}
 }
 
-func TestRunnerPublicTestSuite(
-	t *testing.T,
-) {
+func TestRunnerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RunnerPublicTestSuite))
 }

@@ -102,8 +102,6 @@ func (s *MountLinuxTestSuite) TestMountKey() {
 	}
 }
 
-func TestMountLinuxTestSuite(
-	t *testing.T,
-) {
+func TestMountLinuxTestSuite(t *testing.T) {
 	suite.Run(t, new(MountLinuxTestSuite))
 }

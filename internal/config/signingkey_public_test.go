@@ -336,8 +336,6 @@ func (s *SigningKeyPublicTestSuite) noTempFile(
 	}
 }
 
-func TestSigningKeyPublicTestSuite(
-	t *testing.T,
-) {
+func TestSigningKeyPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SigningKeyPublicTestSuite))
 }

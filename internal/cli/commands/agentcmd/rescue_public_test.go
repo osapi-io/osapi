@@ -335,8 +335,6 @@ func (s *RescuePublicTestSuite) TestRescue() {
 	}
 }
 
-func TestRescuePublicTestSuite(
-	t *testing.T,
-) {
+func TestRescuePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RescuePublicTestSuite))
 }

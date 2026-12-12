@@ -107,8 +107,6 @@ func (s *ScopePublicTestSuite) TestSees() {
 	}
 }
 
-func TestScopePublicTestSuite(
-	t *testing.T,
-) {
+func TestScopePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ScopePublicTestSuite))
 }

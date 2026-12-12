@@ -382,7 +382,7 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 		),
 	)
 	f.Line()
-	f.Func().Id("Test" + suite).Add(paramList(jen.Id("t").Op("*").Qual("testing", "T"))).Block(
+	f.Func().Id("Test" + suite).Params(jen.Id("t").Op("*").Qual("testing", "T")).Block(
 		jen.Qual(suitePath, "Run").Call(jen.Id("t"), jen.New(jen.Id(suite))),
 	)
 

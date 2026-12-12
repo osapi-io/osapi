@@ -748,8 +748,6 @@ func (s *BehaviorcmdPublicTestSuite) TestExampleFlags() {
 	}
 }
 
-func TestBehaviorcmdPublicTestSuite(
-	t *testing.T,
-) {
+func TestBehaviorcmdPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BehaviorcmdPublicTestSuite))
 }

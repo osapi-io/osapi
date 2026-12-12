@@ -69,9 +69,7 @@ type NATSJoinPublicTestSuite struct {
 	cfg config.Config
 }
 
-func TestNATSJoinPublicTestSuite(
-	t *testing.T,
-) {
+func TestNATSJoinPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(NATSJoinPublicTestSuite))
 }
 

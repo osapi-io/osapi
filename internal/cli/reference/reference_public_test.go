@@ -37,9 +37,7 @@ type ReferencePublicTestSuite struct {
 	suite.Suite
 }
 
-func TestReferencePublicTestSuite(
-	t *testing.T,
-) {
+func TestReferencePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReferencePublicTestSuite))
 }
 

@@ -234,8 +234,6 @@ func (s *InitTracerPublicTestSuite) TestInitTracer() {
 	}
 }
 
-func TestInitTracerPublicTestSuite(
-	t *testing.T,
-) {
+func TestInitTracerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(InitTracerPublicTestSuite))
 }

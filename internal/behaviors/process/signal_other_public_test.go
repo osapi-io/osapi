@@ -36,9 +36,7 @@ type SignalOtherPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestSignalOtherPublicTestSuite(
-	t *testing.T,
-) {
+func TestSignalOtherPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SignalOtherPublicTestSuite))
 }
 

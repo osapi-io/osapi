@@ -40,9 +40,7 @@ type StepsPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestStepsPublicTestSuite(
-	t *testing.T,
-) {
+func TestStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StepsPublicTestSuite))
 }
 

@@ -181,8 +181,6 @@ func (s *ChecksPublicTestSuite) TestProblemString() {
 	s.Equal("no key", config.Problem{Message: "no key"}.String())
 }
 
-func TestChecksPublicTestSuite(
-	t *testing.T,
-) {
+func TestChecksPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ChecksPublicTestSuite))
 }

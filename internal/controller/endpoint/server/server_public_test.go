@@ -728,8 +728,6 @@ func (s *ServerPublicTestSuite) TestHandler() {
 	}
 }
 
-func TestServerPublicTestSuite(
-	t *testing.T,
-) {
+func TestServerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ServerPublicTestSuite))
 }

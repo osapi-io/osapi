@@ -584,8 +584,6 @@ func (s *FactsPublicTestSuite) TestAgentFactsMachineID() {
 	}
 }
 
-func TestFactsPublicTestSuite(
-	t *testing.T,
-) {
+func TestFactsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FactsPublicTestSuite))
 }

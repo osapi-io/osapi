@@ -325,9 +325,7 @@ func (s *SeedPublicTestSuite) TestDefaultReadEmbeddedFile() {
 	}
 }
 
-func TestSeedPublicTestSuite(
-	t *testing.T,
-) {
+func TestSeedPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SeedPublicTestSuite))
 }
 

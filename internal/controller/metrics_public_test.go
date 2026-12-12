@@ -55,9 +55,7 @@ type MetricsPublicTestSuite struct {
 	jobs *jobmocks.MockJobClient
 }
 
-func TestMetricsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMetricsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MetricsPublicTestSuite))
 }
 

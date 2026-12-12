@@ -43,8 +43,6 @@ func (s *MethodsPublicTestSuite) TestVersion() {
 	s.Equal(want, got)
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

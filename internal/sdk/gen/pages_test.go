@@ -296,8 +296,6 @@ func (s *PagesTestSuite) TestRunPages() {
 	}
 }
 
-func TestPagesTestSuite(
-	t *testing.T,
-) {
+func TestPagesTestSuite(t *testing.T) {
 	suite.Run(t, new(PagesTestSuite))
 }

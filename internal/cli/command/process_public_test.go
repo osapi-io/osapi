@@ -295,8 +295,6 @@ func (s *ProcessPublicTestSuite) TestFlag() {
 	s.Equal([]string{"agent.max_jobs", "agent.hostname"}, m.ConfigKeys())
 }
 
-func TestProcessPublicTestSuite(
-	t *testing.T,
-) {
+func TestProcessPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProcessPublicTestSuite))
 }

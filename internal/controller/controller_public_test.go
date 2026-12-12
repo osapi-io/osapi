@@ -72,9 +72,7 @@ func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
 }
 
-func TestControllerPublicTestSuite(
-	t *testing.T,
-) {
+func TestControllerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ControllerPublicTestSuite))
 }
 

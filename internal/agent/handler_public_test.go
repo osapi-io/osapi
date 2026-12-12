@@ -1999,9 +1999,7 @@ func (s *HandlerPublicTestSuite) TestKeepAlive() {
 	}
 }
 
-func TestHandlerPublicTestSuite(
-	t *testing.T,
-) {
+func TestHandlerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HandlerPublicTestSuite))
 }
 

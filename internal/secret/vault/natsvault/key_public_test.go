@@ -250,8 +250,6 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 	}
 }
 
-func TestKeyPublicTestSuite(
-	t *testing.T,
-) {
+func TestKeyPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeyPublicTestSuite))
 }

@@ -542,9 +542,7 @@ func (s *KeyStorePublicTestSuite) makeAcceptedJSON(
 	return data
 }
 
-func TestKeyStorePublicTestSuite(
-	t *testing.T,
-) {
+func TestKeyStorePublicTestSuite(t *testing.T) {
 	// Not parallel: this package's tests swap package-level seams, and a
 	// parallel suite races them over those globals.
 	suite.Run(t, new(KeyStorePublicTestSuite))

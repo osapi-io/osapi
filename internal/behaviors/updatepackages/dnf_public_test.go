@@ -166,8 +166,6 @@ func (s *DNFPublicTestSuite) TestRefresh() {
 	}
 }
 
-func TestDNFPublicTestSuite(
-	t *testing.T,
-) {
+func TestDNFPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DNFPublicTestSuite))
 }

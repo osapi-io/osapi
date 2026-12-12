@@ -134,8 +134,6 @@ func (s *LiteralTestSuite) TestLiteral() {
 	}
 }
 
-func TestLiteralTestSuite(
-	t *testing.T,
-) {
+func TestLiteralTestSuite(t *testing.T) {
 	suite.Run(t, new(LiteralTestSuite))
 }

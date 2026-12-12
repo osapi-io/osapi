@@ -289,8 +289,6 @@ func (s *PingerPublicTestSuite) TestPing() {
 	}
 }
 
-func TestPingerPublicTestSuite(
-	t *testing.T,
-) {
+func TestPingerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PingerPublicTestSuite))
 }

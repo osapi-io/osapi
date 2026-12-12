@@ -45,9 +45,7 @@ type SystemdTestSuite struct {
 	close func() error
 }
 
-func TestSystemdTestSuite(
-	t *testing.T,
-) {
+func TestSystemdTestSuite(t *testing.T) {
 	suite.Run(t, new(SystemdTestSuite))
 }
 

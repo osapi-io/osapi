@@ -58,8 +58,6 @@ func (s *ProviderPublicTestSuite) TestNewLinux() {
 	}
 }
 
-func TestProviderPublicTestSuite(
-	t *testing.T,
-) {
+func TestProviderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProviderPublicTestSuite))
 }

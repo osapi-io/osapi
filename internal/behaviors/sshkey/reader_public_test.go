@@ -114,8 +114,6 @@ func (s *ReaderPublicTestSuite) TestFingerprint() {
 	}
 }
 
-func TestReaderPublicTestSuite(
-	t *testing.T,
-) {
+func TestReaderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReaderPublicTestSuite))
 }

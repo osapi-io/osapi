@@ -39,8 +39,6 @@ func (s *ActorPublicTestSuite) TestActor() {
 	s.Equal("ops@example.com", vault.Actor(vault.WithActor(ctx, "ops@example.com")))
 }
 
-func TestActorPublicTestSuite(
-	t *testing.T,
-) {
+func TestActorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ActorPublicTestSuite))
 }

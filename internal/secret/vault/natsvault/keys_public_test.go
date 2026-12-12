@@ -121,8 +121,6 @@ func (s *KeysPublicTestSuite) TestLoad() {
 	}
 }
 
-func TestKeysPublicTestSuite(
-	t *testing.T,
-) {
+func TestKeysPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeysPublicTestSuite))
 }

@@ -580,9 +580,7 @@ func (s *SecretPublicTestSuite) TestUnresolved() {
 	)
 }
 
-func TestSecretPublicTestSuite(
-	t *testing.T,
-) {
+func TestSecretPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SecretPublicTestSuite))
 }
 

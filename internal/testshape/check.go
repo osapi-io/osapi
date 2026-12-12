@@ -46,6 +46,7 @@ const (
 	ruleRunner  = "runner"
 	ruleTable   = "table"
 	ruleSuite   = "suite"
+	ruleEntry   = "entry"
 	// ruleWarning is a finding that does not fail the check.
 	ruleWarning = "warning"
 )
@@ -53,6 +54,7 @@ const (
 // rules are the rules that a directive can name.
 var rules = map[string]bool{
 	ruleMethod: true, ruleMessage: true, ruleRunner: true, ruleTable: true, ruleSuite: true,
+	ruleEntry: true,
 }
 
 // httpSuffixes are the suffixes of a test method that tests a function
@@ -341,6 +343,15 @@ func checkFile(
 		if !ok || fd.Body == nil {
 			continue
 		}
+		if !allowed.covers(ruleEntry, fd) && isTest(fd) &&
+			fset.Position(fd.Type.Func).Line != fset.Position(fd.Body.Lbrace).Line {
+			out = append(out, finding{
+				pos:  fset.Position(fd.Name.Pos()),
+				rule: ruleEntry,
+				text: fmt.Sprintf("%s is on more than one line: write a test entry point on "+
+					"one line, as go test shows it", fd.Name.Name),
+			})
+		}
 		if !allowed.covers(ruleRunner, fd) && notRunner(fd) {
 			out = append(out, finding{
 				pos:  fset.Position(fd.Name.Pos()),
@@ -514,13 +525,21 @@ func embedsSuite(
 	return false
 }
 
+// isTest is whether fd is an entry point that go test calls: a function
+// whose name starts with Test, TestMain too.
+func isTest(
+	fd *ast.FuncDecl,
+) bool {
+	return fd.Recv == nil && strings.HasPrefix(fd.Name.Name, "Test")
+}
+
 // notRunner is whether fd is a test function, which go test runs, that
 // does more than run a suite: suite.Run, after t.Parallel() or not.
 // TestMain is not a test.
 func notRunner(
 	fd *ast.FuncDecl,
 ) bool {
-	if fd.Recv != nil || !strings.HasPrefix(fd.Name.Name, "Test") || fd.Name.Name == "TestMain" {
+	if !isTest(fd) || fd.Name.Name == "TestMain" {
 		return false
 	}
 	stmts := fd.Body.List

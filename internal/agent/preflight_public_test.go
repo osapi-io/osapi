@@ -54,9 +54,7 @@ type PreflightPublicTestSuite struct {
 	appFs       avfs.VFS
 }
 
-func TestPreflightPublicTestSuite(
-	t *testing.T,
-) {
+func TestPreflightPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PreflightPublicTestSuite))
 }
 
