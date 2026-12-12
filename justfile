@@ -215,9 +215,11 @@ go-fips-test:
 
 # Fail on a test that breaks the Test file conventions of CONTRIBUTING.md
 #
-# It fails a second test method for one function, and a custom assertion
-# message. internal/testshape/known.txt holds the breaks that the repository
-# had when the check came: osapi-io/osapi#2021 and #2022 remove them.
+# It fails a second test method for one function, a custom assertion
+# message, a test method with no table, a Test function that does more than
+# run its suite, and a second suite in a file. internal/testshape/known.txt
+# holds the breaks that the repository had when each rule came:
+# osapi-io/osapi#2021, #2022 and #1941 remove them.
 test-shape-check:
     go run ./internal/testshape
 

@@ -43,22 +43,18 @@ func TestValidatePublicTestSuite(
 	suite.Run(t, new(ValidatePublicTestSuite))
 }
 
-type ValidateDistributionPublicTestSuite struct {
-	suite.Suite
-}
-
-func (suite *ValidateDistributionPublicTestSuite) TearDownTest() {
+func (suite *ValidatePublicTestSuite) TearDownTest() {
 	cli.ResetPlatformFn()
 	_ = os.Unsetenv("IGNORE_LINUX")
 }
 
-func (suite *ValidateDistributionPublicTestSuite) TestReadPlatform() {
+func (suite *ValidatePublicTestSuite) TestReadPlatform() {
 	info, err := cli.ExportReadPlatform()
 	suite.Require().NoError(err)
 	suite.NotEmpty(info.OS)
 }
 
-func (suite *ValidateDistributionPublicTestSuite) TestValidateDistribution() {
+func (suite *ValidatePublicTestSuite) TestValidateDistribution() {
 	tests := []struct {
 		name        string
 		ignoreLinux bool
@@ -122,12 +118,6 @@ func (suite *ValidateDistributionPublicTestSuite) TestValidateDistribution() {
 			suite.NoError(err)
 		})
 	}
-}
-
-func TestValidateDistributionPublicTestSuite(
-	t *testing.T,
-) {
-	suite.Run(t, new(ValidateDistributionPublicTestSuite))
 }
 
 func (suite *ValidatePublicTestSuite) TestIsOSFamilySupported() {
