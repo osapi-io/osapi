@@ -173,9 +173,7 @@ func (r *runner) runNow(
 
 		return
 	}
-	for _, k := range r.keys() {
-		q.add(k)
-	}
+	r.requeue(q)
 }
 
 // Details are a reconciler's status and the result of the last reconcile

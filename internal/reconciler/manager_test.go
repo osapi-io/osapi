@@ -146,8 +146,10 @@ func (s *ManagerTestSuite) TestReconcile() {
 		// a key that a reconcile forgot and put in the queue again.
 		unknown   bool
 		forgotten bool
-		// requeue is a handler that puts the key in the queue again.
+		// requeue is a handler that puts the key in the queue again, and
+		// resync a resync that puts it in the queue while it runs.
 		requeue      bool
+		resync       bool
 		setup        func(kv *mocks.MockKV)
 		validateFunc func(r *runner)
 	}{
@@ -221,6 +223,20 @@ func (s *ManagerTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name:   "when a resync puts a gone key in the queue while it runs, it stays forgotten for that run",
+			resync: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().
+					KVGet(gomock.Any(), "registry", key).
+					Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web."+key).Return(nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+				s.True(r.forgotten[key])
+			},
+		},
+		{
 			name:      "when a forgotten key is still gone at its next run, its result is not written",
 			unknown:   true,
 			forgotten: true,
@@ -282,10 +298,15 @@ func (s *ManagerTestSuite) TestReconcile() {
 			if tc.setup != nil {
 				tc.setup(kv)
 			}
+			q := newQueue()
+			defer q.stop()
 			d := Define("web", "Does a thing.",
 				func(context.Context, struct{}, Request) (Result, error) {
 					if tc.cancel {
 						cancel()
+					}
+					if tc.resync {
+						q.add(key)
 					}
 					if tc.requeue {
 						return Result{RequeueAfter: time.Hour}, nil
@@ -312,7 +333,7 @@ func (s *ManagerTestSuite) TestReconcile() {
 				r.forgotten[key] = true
 			}
 
-			r.reconcile(ctx, newQueue(), key)
+			r.reconcile(ctx, q, key)
 
 			tc.validateFunc(r)
 		})
