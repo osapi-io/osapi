@@ -64,6 +64,9 @@ func Run(
 //   - each declared effect holds: a file written or removed, a command run;
 //   - a write that reports changed declares at least one effect;
 //   - a write run a second time reports changed: false;
+//   - an update that has a key, with the key changed to name an item that
+//     the host does not have, returns behavior.ErrNotFound and changes
+//     nothing;
 //   - with each filesystem, command and store call failing in turn, and
 //     with each store read returning a damaged record in turn, the method
 //     returns rather than panics.
@@ -96,6 +99,9 @@ func Check(
 					problems = append(problems, where+": "+p)
 				}
 				if p := checkNoStores(b, m, pp.Name, ex); p != "" {
+					problems = append(problems, where+": "+p)
+				}
+				if p := checkAbsent(b, m, pp.Name, ex); p != "" {
 					problems = append(problems, where+": "+p)
 				}
 			}
@@ -393,6 +399,51 @@ func checkNoStores(
 			behavior.TestErrors,
 			"it panicked on a host with no stores: "+msg,
 		)
+	}
+
+	return ""
+}
+
+// checkAbsent runs an update that has a key on the host of ex, with the key
+// changed to name an item that the host does not have. The update must
+// return behavior.ErrNotFound and change no file and no record.
+func checkAbsent(
+	b *behavior.Behavior,
+	m *behavior.Method,
+	platform behavior.PlatformName,
+	ex behavior.Example,
+) string {
+	if m.Verb != types.VerbWrite || m.Name != "update" || m.KeyField == "" {
+		return ""
+	}
+	var in map[string]any
+	data, _ := json.Marshal(secret.Plain(ex.Input))
+	_ = json.Unmarshal(data, &in)
+	key, ok := in[m.KeyField].(string)
+	if !ok {
+		return ""
+	}
+	absent := key + "x"
+	in[m.KeyField] = absent
+	// checkExample reports a host that it cannot set up.
+	h, p, problem := prepare(b, platform, ex)
+	if problem != "" {
+		return ""
+	}
+	before, revision := files(h), h.revision
+	_, err := call(m, p, in)
+	switch {
+	case !errors.Is(err, behavior.ErrNotFound):
+		return behavior.TestFailure(behavior.TestAbsent, fmt.Sprintf(
+			"an update of %s %q, which the host does not have, returned %v, want behavior.ErrNotFound",
+			m.KeyField,
+			absent,
+			err,
+		))
+	case len(changed(before, files(h))) > 0 || h.revision != revision:
+		return behavior.TestFailure(behavior.TestAbsent, fmt.Sprintf(
+			"an update of %s %q, which the host does not have, changed the host",
+			m.KeyField, absent))
 	}
 
 	return ""

@@ -23,6 +23,8 @@ package behaviortest_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -254,6 +256,54 @@ func installByFile(
 	return pkgOut{Changed: true}, nil
 }
 
+// itemDir holds the items that updateItem changes, one file each.
+const itemDir = "/var/lib/osapi/agent/items/"
+
+// itemIn names the item that an update changes, by the key of its path.
+type itemIn struct {
+	Name string `json:"name" validate:"alphanum"`
+	Text string `json:"text"`
+}
+
+// updateItem writes the text of the item that in names. how breaks the
+// rule of an update of an item that the host does not have: "create" makes
+// the item, and "touch" makes it and still returns behavior.ErrNotFound.
+func updateItem(
+	how string,
+) func(context.Context, note, itemIn) (noteOut, error) {
+	return func(ctx context.Context, n note, in itemIn) (noteOut, error) {
+		path := itemDir + in.Name
+		old, err := n.h.FS.ReadFile(path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && how == "":
+			return noteOut{}, fmt.Errorf("item %q: %w", in.Name, behavior.ErrNotFound)
+		case errors.Is(err, fs.ErrNotExist) && how == "touch":
+			_ = atomicfile.Write(ctx, n.h.FS, path, []byte(in.Text), 0o644)
+
+			return noteOut{}, behavior.ErrNotFound
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
+			return noteOut{}, err
+		case err == nil && string(old) == in.Text:
+			return noteOut{Text: in.Text}, nil
+		}
+		if err := atomicfile.Write(ctx, n.h.FS, path, []byte(in.Text), 0o644); err != nil {
+			return noteOut{}, err
+		}
+
+		return noteOut{Text: in.Text, Changed: true}, nil
+	}
+}
+
+// countIn has a key that is not a string.
+type countIn struct {
+	ID int `json:"id"`
+}
+
+// updateCount changes nothing.
+func updateCount(context.Context, note, countIn) (noteOut, error) {
+	return noteOut{}, nil
+}
+
 type CheckPublicTestSuite struct {
 	suite.Suite
 }
@@ -393,6 +443,16 @@ func (s *CheckPublicTestSuite) TestCheck() {
 		}
 	}
 
+	// item is a behavior whose update changes an item that how says.
+	item := func(how string) []behavior.Option {
+		return []behavior.Option{
+			behavior.Write("update", updateItem(how)).Key("name").Describe("Update it").
+				Example("An item", itemIn{Name: "a", Text: "new"},
+					noteOut{Text: "new", Changed: true},
+					behavior.Exists(itemDir+"a", "old"), behavior.Wrote(itemDir+"a", "new")),
+		}
+	}
+
 	tests := []struct {
 		name     string
 		platform behavior.Option
@@ -433,6 +493,50 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					Example("The note", getIn{}, noteOut{Text: "hello"},
 						behavior.After(noteIn{Text: "hello"}),
 						behavior.Prints("cat /var/lib/osapi/agent/note", "hello")),
+			},
+		},
+		{
+			name:     "when an update of an item that the host does not have is not found",
+			platform: onDebian(nil),
+			programs: []behavior.Option{behavior.Writes(itemDir + "*")},
+			methods:  item(""),
+		},
+		{
+			name:     "when an update makes an item that the host does not have",
+			platform: onDebian(nil),
+			programs: []behavior.Option{behavior.Writes(itemDir + "*")},
+			methods:  item("create"),
+			want: []string{
+				`an update of name "ax", which the host does not have, returned <nil>, want behavior.ErrNotFound`,
+			},
+		},
+		{
+			name:     "when an update of an item that the host does not have changes the host",
+			platform: onDebian(nil),
+			programs: []behavior.Option{behavior.Writes(itemDir + "*")},
+			methods:  item("touch"),
+			want: []string{
+				`an update of name "ax", which the host does not have, changed the host`,
+			},
+		},
+		{
+			name:     "when the host of an update cannot be set up, only its example says so",
+			platform: onDebian(nil),
+			programs: []behavior.Option{behavior.Writes(itemDir + "*")},
+			methods: []behavior.Option{
+				behavior.Write("update", updateItem("")).Key("name").
+					Example("An item", itemIn{Name: "a", Text: "new"}, noteOut{},
+						behavior.After(42)),
+			},
+			want: []string{"no method takes int"},
+		},
+		{
+			name:     "when the key of an update is not a string, it is not changed",
+			platform: onDebian(nil),
+			programs: []behavior.Option{},
+			methods: []behavior.Option{
+				behavior.Write("update", updateCount).Key("id").
+					Example("A count", countIn{ID: 1}, noteOut{}),
 			},
 		},
 		{

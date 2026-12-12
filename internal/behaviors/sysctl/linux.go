@@ -147,7 +147,8 @@ func (d *Linux) Create(
 
 // Update sets a parameter and manages it, whether or not osapi managed it
 // before, as Create does. Idempotent: if the content hasn't changed, Changed
-// is false.
+// is false. A parameter that Get does not find is not found: an update does
+// not make one.
 func (d *Linux) Update(
 	ctx context.Context,
 	entry Entry,
@@ -165,6 +166,10 @@ func (d *Linux) Update(
 	}
 
 	if err := validateValue(entry.Value); err != nil {
+		return nil, fmt.Errorf("sysctl update: %w", err)
+	}
+
+	if _, err := d.Get(ctx, entry.Key); err != nil {
 		return nil, fmt.Errorf("sysctl update: %w", err)
 	}
 

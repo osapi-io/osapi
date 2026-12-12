@@ -154,7 +154,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Set a kernel parameter, manage it, and apply it").
 		Explain("The same as create, addressed by the parameter: osapi manages the parameter "+
 			"from then on whether it did before or not. Setting the value it already has "+
-			"reports changed: false.").
+			"reports changed: false. A parameter that the kernel does not have, and that "+
+			"osapi does not manage, is not found: create it.").
 		Example("Lower swappiness",
 			UpdateInput{Key: "vm.swappiness", Value: "10"},
 			MutationResult{Key: "vm.swappiness", Changed: true},
@@ -166,7 +167,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A parameter osapi did not manage",
 			UpdateInput{Key: "vm.swappiness", Value: "10"},
 			MutationResult{Key: "vm.swappiness", Changed: true},
-			behavior.Wrote(conf("vm.swappiness"), "vm.swappiness = 10\n"),
+			behavior.Exists(proc("vm.swappiness"), "60\n"),
+			behavior.ExistsAfter("sysctl -e -w vm.swappiness=10", proc("vm.swappiness"), "10\n"),
+			behavior.Wrote(conf("vm.swappiness"), BeforePrefix+"60\nvm.swappiness = 10\n"),
 			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
 			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
 		).

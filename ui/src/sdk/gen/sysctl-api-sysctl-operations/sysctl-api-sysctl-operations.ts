@@ -377,7 +377,7 @@ export const getPutNodeSysctlUrl = (hostname: string,
 }
 
 /**
- * The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false.
+ * The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false. A parameter that the kernel does not have, and that osapi does not manage, is not found: create it.
  * @summary Set a kernel parameter, manage it, and apply it
  */
 export const putNodeSysctl = async (hostname: string,

@@ -137,6 +137,19 @@ func (suite *LinuxPublicTestSuite) recordFirst() {
 		Return(uint64(1), nil)
 }
 
+// has gives fs the kernel parameter net.ipv4.ip_forward, and expects the
+// read of its record that an update makes before it writes, which finds
+// none.
+func (suite *LinuxPublicTestSuite) has(
+	fs avfs.VFS,
+) {
+	suite.Require().NoError(fs.MkdirAll(sysctl.ProcDir+"/net/ipv4", 0o755))
+	suite.Require().
+		NoError(fs.WriteFile(sysctl.ProcDir+"/net/ipv4/ip_forward", []byte("1\n"), 0o644))
+	suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+		Return(nil, jetstream.ErrKeyNotFound)
+}
+
 func (suite *LinuxPublicTestSuite) TestWithDir() {
 	tests := []struct {
 		name     string
@@ -789,6 +802,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				suite.has(suite.memFs)
 				suite.firstWrite()
 				suite.mockStateKV.EXPECT().
 					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
@@ -804,6 +818,26 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				suite.NoError(err)
 				suite.Equal("net.ipv4.ip_forward", result.Key)
 				suite.True(result.Changed)
+			},
+		},
+		{
+			name: "when the kernel has no such parameter and osapi does not manage it",
+			entry: sysctl.Entry{
+				Key:   "net.ipv4.ip_forward",
+				Value: "0",
+			},
+			setup: func() {
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(
+				result *sysctl.UpdateResult,
+				err error,
+			) {
+				suite.ErrorIs(err, behavior.ErrNotFound)
+				suite.Nil(result)
+				_, statErr := suite.memFs.Stat("/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf")
+				suite.ErrorIs(statErr, os.ErrNotExist)
 			},
 		},
 		{
@@ -941,6 +975,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "1",
 			},
 			setup: func() {
+				suite.has(suite.memFs)
 				suite.recordFirst()
 				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 					Return(nil, jetstream.ErrKeyNotFound)
@@ -974,6 +1009,8 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				baseFs := memfs.New()
+				suite.has(baseFs)
 				suite.firstWrite()
 				// The write of the file fails, so the record is put back as
 				// undeployed.
@@ -982,7 +1019,6 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						return strings.Contains(string(v), "undeployed_at")
 					})).
 					Return(uint64(1), nil)
-				baseFs := memfs.New()
 				vfs := failfs.New(baseFs)
 				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
@@ -1024,6 +1060,8 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 				Value: "0",
 			},
 			setup: func() {
+				baseFs := memfs.New()
+				suite.has(baseFs)
 				suite.firstWrite()
 				// The write of the file fails, so the record is put back as
 				// undeployed.
@@ -1032,15 +1070,14 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						return strings.Contains(string(v), "undeployed_at")
 					})).
 					Return(uint64(1), nil)
-				baseFs := memfs.New()
 				suite.Require().NoError(baseFs.MkdirAll("/etc/sysctl.d", 0o755))
 				vfs := failfs.New(baseFs)
 				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
-					_ *failfs.FailParam,
+					fp *failfs.FailParam,
 				) error {
-					if fn == avfs.FnOpenFile {
+					if fn == avfs.FnOpenFile && !strings.HasPrefix(fp.Path, sysctl.ProcDir) {
 						return errors.New("write failed")
 					}
 
