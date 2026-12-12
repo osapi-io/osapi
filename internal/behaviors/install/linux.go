@@ -361,6 +361,10 @@ func (r *run) nats(
 	if err := r.account(ctx, initsys.NATSUser); err != nil {
 		return err
 	}
+	// The directory of the JetStream key has the admin group.
+	if err := r.group(ctx, Admin); err != nil {
+		return err
+	}
 	if err := r.dirs(ctx, natsDirs()); err != nil {
 		return err
 	}
