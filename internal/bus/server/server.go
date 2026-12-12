@@ -71,10 +71,12 @@ type Server struct {
 	// deregistered. Both are nil while no heartbeat runs.
 	hbCancel context.CancelFunc
 	hbDone   chan struct{}
-	// follower follows the rotation of the controller's key while the
-	// heartbeat runs, when followKey is true.
+	// follower follows the rotation of the controller's key, and certs the
+	// rotation of the server's certificate, while the heartbeat runs, when
+	// followKey is true.
 	follower  controllerkey.Follower
 	followKey bool
+	certs     CertFollower
 }
 
 // New starts the embedded NATS server that cfg.Server describes, connects to
@@ -173,7 +175,15 @@ func New(
 		slog.String("auth.type", sc.Auth.Type),
 	)
 
-	follower, followKey := keyFollower(log, sc, cfg, nc, w)
+	follower, keys, followKey := keyFollower(log, sc, cfg, nc, w)
+	var certs CertFollower
+	if followKey {
+		certs = CertFollower{
+			Log: log, KV: nc, Bucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
+			Verify: keys.VerifyWithGrace, TLS: sc.TLS,
+			Dir: config.NATSTLSDir(sc.KeyDir), Pending: p, Audit: w,
+		}
+	}
 
 	return &Server{
 		log:            log,
@@ -183,6 +193,7 @@ func New(
 		registryBucket: registryBucket(sc.Namespace, cfg),
 		follower:       follower,
 		followKey:      followKey,
+		certs:          certs,
 	}, nil
 }
 
@@ -353,13 +364,18 @@ func selfMadeJetStreamKey(
 
 // selfMadeCert makes the self-signed certificate of the server in the tls of
 // its key directory, as a write of p, when bus.ServerOptions
-// would make it.
+// would make it. It first finishes a switch to the next certificate that
+// stopped between its two renames: else the pair that does not load reads
+// as no certificate, and a new one that no agent trusts replaces it.
 func selfMadeCert(
 	ctx context.Context,
 	p audit.Pending,
 	sc config.NATSServer,
 ) error {
 	dir := config.NATSTLSDir(sc.KeyDir)
+	if err := finishSwitch(dir); err != nil {
+		return err
+	}
 	if !sc.TLS.NeedsSelfSigned(dir, "nats", false) {
 		return nil
 	}
