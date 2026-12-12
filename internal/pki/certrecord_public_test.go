@@ -21,10 +21,18 @@
 package pki_test
 
 import (
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
+	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -95,6 +103,24 @@ func (s *CertRecordPublicTestSuite) TestSignedWith() {
 			key:          pub,
 			validateFunc: isFalse,
 		},
+		{
+			name:         "when its switch changed, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Switch = pki.SwitchGrace },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its requested_at changed, it is not",
+			mutate:       func(r *pki.CertRecord) { r.RequestedAt = "2026-12-12T00:00:00Z" },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its refused changed, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Refused = "the cert_file of the operator" },
+			key:          pub,
+			validateFunc: isFalse,
+		},
 	}
 
 	for _, tc := range tests {
@@ -139,6 +165,145 @@ func (s *CertRecordPublicTestSuite) TestRotating() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.validateFunc(tt.rec.Rotating())
+		})
+	}
+}
+
+func (s *CertRecordPublicTestSuite) TestRequested() {
+	tests := []struct {
+		name         string
+		rec          pki.CertRecord
+		validateFunc func(got bool)
+	}{
+		{
+			name:         "when it asks for a rotation and has no next, it is a request",
+			rec:          pki.CertRecord{Current: certPEM("a"), RequestedAt: "t"},
+			validateFunc: func(got bool) { s.True(got) },
+		},
+		{
+			name: "when NATS offered the next certificate, it is not",
+			rec: pki.CertRecord{
+				Current: certPEM("a"), Next: certPEM("b"), RequestedAt: "t",
+			},
+			validateFunc: func(got bool) { s.False(got) },
+		},
+		{
+			name:         "when no one asked, it is not",
+			rec:          pki.CertRecord{Current: certPEM("a")},
+			validateFunc: func(got bool) { s.False(got) },
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(tt.rec.Requested())
+		})
+	}
+}
+
+// selfSigned is a PEM certificate of the public key of key.
+func (s *CertRecordPublicTestSuite) selfSigned(
+	key crypto.Signer,
+) []byte {
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "nats.example.com"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	s.Require().NoError(err)
+
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+}
+
+func (s *CertRecordPublicTestSuite) TestOffer() {
+	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	s.Require().NoError(err)
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	s.Require().NoError(err)
+	_, edKey, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	ecCert, rsaCert, edCert := s.selfSigned(ecKey), s.selfSigned(rsaKey), s.selfSigned(edKey)
+	offer := pki.CertOffer{Serial: 3, Next: certPEM("next")}
+
+	tests := []struct {
+		name string
+		// key signs the offer, and cert checks it.
+		key          crypto.Signer
+		cert         []byte
+		mutate       func(*pki.CertOffer)
+		validateFunc func(signErr error, got bool)
+	}{
+		{
+			name: "when the key of an ECDSA certificate signed it, the certificate checks it",
+			key:  ecKey, cert: ecCert,
+			validateFunc: func(err error, got bool) {
+				s.Require().NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name: "when the key of an RSA certificate signed it, the certificate checks it",
+			key:  rsaKey, cert: rsaCert,
+			validateFunc: func(err error, got bool) {
+				s.Require().NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name: "when the key of another certificate signed it, it is not signed",
+			key:  rsaKey, cert: ecCert,
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when its serial changed, it is not signed",
+			key:  ecKey, cert: ecCert,
+			mutate:       func(o *pki.CertOffer) { o.Serial = 4 },
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			// A next certificate that is not the signed one would make the
+			// controller sign a certificate of someone else.
+			name: "when its next certificate changed, it is not signed",
+			key:  ecKey, cert: ecCert,
+			mutate:       func(o *pki.CertOffer) { o.Next = certPEM("other") },
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when its refused changed, it is not signed",
+			key:  ecKey, cert: ecCert,
+			mutate:       func(o *pki.CertOffer) { o.Refused = "the cert_file of the operator" },
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when the certificate is not PEM, it checks nothing",
+			key:  ecKey, cert: []byte("no PEM"),
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when the certificate does not parse, it checks nothing",
+			key:  ecKey, cert: certPEM("no DER"),
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when the certificate has an Ed25519 key, it checks nothing",
+			key:  ecKey, cert: edCert,
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when the key cannot sign a digest, the sign is an error",
+			key:  edKey, cert: edCert,
+			validateFunc: func(err error, _ bool) { s.Error(err) },
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			o := offer
+			err := o.Sign(tt.key)
+			if tt.mutate != nil {
+				tt.mutate(&o)
+			}
+			tt.validateFunc(err, o.SignedBy(tt.cert))
 		})
 	}
 }

@@ -140,9 +140,11 @@ func RolePermissions(
 			p.admin(s)
 		}
 		p.kv(n.registry)
-		// The embedded server reads the record of the controller's key in
-		// the state bucket. It writes nothing there.
+		// The embedded server reads the records of the controller's key and
+		// of the rotation of its certificate in the state bucket. It writes
+		// only its offer of the next certificate there.
 		p.consume(kvStream(n.state))
+		p.add("$KV.", n.state, "."+pki.NATSCertOfferKey)
 		// The embedded server writes the audit entry of the JetStream key
 		// that it makes at its first start, and of each key file that it
 		// keeps.
