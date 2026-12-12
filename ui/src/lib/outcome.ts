@@ -11,9 +11,10 @@ import {
 export type HostOutcome = RowStatus | "changed";
 
 /**
- * hostOutcome is the outcome of one host's result. A skipped, timed-out or
- * pending host carries an error, so its status is read first: none is a
- * failure. A pending change waits for the controller's confirm.
+ * hostOutcome is the outcome of one host's result. A skipped, not_found,
+ * timed-out or pending host carries an error, so its status is read first:
+ * none is a failure. not_found is a read that found no item, an answer. A
+ * pending change waits for the controller's confirm.
  */
 export function hostOutcome(r: {
   status?: RowStatus;
@@ -22,6 +23,7 @@ export function hostOutcome(r: {
   exit_code?: number;
 }): HostOutcome {
   if (r.status === RowStatus.skipped) return RowStatus.skipped;
+  if (r.status === RowStatus.not_found) return RowStatus.not_found;
   if (r.status === RowStatus.timeout) return RowStatus.timeout;
   if (r.status === RowStatus.pending) return RowStatus.pending;
   if (r.status === RowStatus.failed || r.error) return RowStatus.failed;
@@ -33,6 +35,7 @@ const worst: HostOutcome[] = [
   RowStatus.failed,
   RowStatus.timeout,
   RowStatus.pending,
+  RowStatus.not_found,
   RowStatus.skipped,
   "changed",
   RowStatus.ok,

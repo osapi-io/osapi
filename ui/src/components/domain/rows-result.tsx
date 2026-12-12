@@ -111,10 +111,12 @@ export function GenericRowsResult({
           matches(search, ...rowText(shown, r)),
         );
         if (search && visible.length === 0 && !host.error) return null;
-        // A skipped, timed-out or pending host carries an error, but it did
-        // not fail. A pending host waits for the confirm of the controller.
+        // A skipped, not_found, timed-out or pending host carries an error,
+        // but it did not fail. A pending host waits for the confirm of the
+        // controller.
         const status: RowStatus =
           host.status === RowStatus.skipped ||
+          host.status === RowStatus.not_found ||
           host.status === RowStatus.timeout ||
           host.status === RowStatus.pending
             ? host.status
@@ -132,7 +134,7 @@ export function GenericRowsResult({
               status={status}
               detail={
                 status !== RowStatus.ok
-                  ? status
+                  ? status.replace("_", " ")
                   : def.http_method !== "GET"
                     ? host.changed
                       ? "changed"
@@ -142,12 +144,15 @@ export function GenericRowsResult({
             />
             {host.error &&
               status !== RowStatus.skipped &&
+              status !== RowStatus.not_found &&
               status !== RowStatus.pending && (
                 <HostError>{host.error}</HostError>
               )}
-            {/* A skipped host says why, as the CLI does under Details. */}
+            {/* A skipped or not_found host says why, as the CLI does under
+                Details. */}
             {host.error &&
               (status === RowStatus.skipped ||
+                status === RowStatus.not_found ||
                 status === RowStatus.pending) && (
                 <Text variant="muted" as="p" className="px-4 pb-2">
                   {host.error}

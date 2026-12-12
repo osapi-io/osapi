@@ -187,7 +187,12 @@ export const testCatalog: CatalogResponse = {
     { id: "PostFile", permission: "file:write" },
   ],
   status_tones: { ok: "ok", ready: "ok", skipped: "warn", failed: "err" },
-  count_tones: { completed: "ok", skipped: "warn", failed: "err" },
+  count_tones: {
+    completed: "ok",
+    skipped: "warn",
+    not_found: "warn",
+    failed: "err",
+  },
   host_families: ["debian", "rhel", "fedora", "suse"],
   targets: [
     {
@@ -249,7 +254,7 @@ export const testCatalog: CatalogResponse = {
     "body",
     "short=",
   ],
-  outcomes: ["ok", "changed", "skipped", "timeout", "failed"],
+  outcomes: ["ok", "changed", "skipped", "not_found", "timeout", "failed"],
 };
 
 /** The test catalog, indexed as useCatalog gives it. */

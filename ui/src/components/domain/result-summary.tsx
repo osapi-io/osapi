@@ -26,7 +26,7 @@ export function ResultSummary({ outcomes, jobId }: ResultSummaryProps) {
       {parts.map(([o, c], i) => (
         <span key={o}>
           {i > 0 && ", "}
-          <Count n={c} kind={o} />
+          <Count n={c} kind={o} label={o.replace("_", " ")} />
         </span>
       ))}
       {jobId && (
