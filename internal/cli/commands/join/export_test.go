@@ -39,6 +39,10 @@ func SetNATSRoots(
 	return func() { natsRoots = old }
 }
 
+// NATSChain is how create reads the certificate of the NATS server, which
+// SetNATSChain does not change.
+var NATSChain = natsChain
+
 // SetNATSChain swaps how create reads the certificate of the NATS server,
 // and returns a func that puts it back.
 func SetNATSChain(

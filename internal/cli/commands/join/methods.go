@@ -100,9 +100,13 @@ var natsRoots *x509.CertPool
 // natsChainTimeout is the longest that natsChain waits for the connection.
 const natsChainTimeout = 10 * time.Second
 
-// natsChain is the chain of the certificate of a NATS server of opts, which
-// it connects to as the user of opts, the bootstrap user, to read it. Tests
-// swap it.
+// errChainRead stops the TLS handshake of the probe when it has the chain
+// of the server.
+var errChainRead = errors.New("the chain of the certificate is read")
+
+// natsChain is the chain of the certificate of a NATS server of opts. The
+// probe stops in the TLS handshake, before CONNECT, so it sends nothing,
+// and no credentials, to a server that it did not check. Tests swap it.
 var natsChain = func(
 	ctx context.Context,
 	opts *natsclient.Options,
@@ -114,18 +118,21 @@ var natsChain = func(
 	// The probe only reads the certificate, and returns the error of its
 	// connection: the logs of the connection would only add to the output
 	// of the command.
-	nc, err := bus.Dial(ctx, slog.New(slog.DiscardHandler), opts)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"%w at %s: %w",
-			errNATSFingerprint,
-			strings.Join(opts.URLs, ","),
-			err,
-		)
+	// chainTLS stops each handshake, so Dial never gives a connection.
+	_, err := bus.Dial(ctx, slog.New(slog.DiscardHandler), opts)
+	// nats.go tries each server, and returns the error of the last one:
+	// errChainRead, or no servers when the last one is down. The chain of
+	// any server that answered is the answer.
+	if len(chain) > 0 {
+		return chain, nil
 	}
-	bus.Close(nc)
 
-	return chain, nil
+	return nil, fmt.Errorf(
+		"%w at %s: %w",
+		errNATSFingerprint,
+		strings.Join(opts.URLs, ","),
+		err,
+	)
 }
 
 // joinTrust sets in q how the agent trusts the NATS server of chain, as
@@ -250,21 +257,11 @@ func natsJoin(
 			return nil, err
 		}
 		q.Set("creds", base64.RawURLEncoding.EncodeToString(creds))
-		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: creds}
 	} else if user, _ := d.Config.JoinUsers(); user.Username != "" {
+		// With auth callout there is no join user, and the string carries
+		// no user: the agent connects with its token.
 		q.Set("user", user.Username)
 		q.Set("pass", user.Password)
-		opts.Auth = natsclient.AuthOptions{
-			AuthType: natsclient.UserPassAuth,
-			Username: user.Username,
-			Password: user.Password,
-		}
-	} else if c := d.Config.Controller.Join.Callout; c.IssuerKeyFile != "" {
-		// With auth callout the string carries no user: the agent connects
-		// with its token. This command reads the server's certificate as
-		// the callout user, which the callout does not decide, as the
-		// controller connects as it.
-		opts.Auth = bus.AuthOptions(c.Auth)
 	}
 	// The string carries the namespace also when it is empty: an agent
 	// takes its own config's only when the string has none (#1563).
@@ -432,17 +429,19 @@ func bootstrapCreds(
 
 // chainTLS is the TLS config of the connection that reads the NATS
 // server's certificate, with tlspolicy's suites and groups: it puts the
-// chain of the certificate in chain, which joinTrust checks, and it sends
-// nothing.
+// chain of the certificate in chain, which joinTrust checks, and stops the
+// handshake with errChainRead.
 func chainTLS(
 	chain *[]*x509.Certificate,
 ) *tls.Config {
 	c := tlspolicy.Client()
-	c.InsecureSkipVerify = true //nolint:gosec // reads the certificate only
+	// VerifyConnection checks nothing and stops each handshake, so no
+	// connection is made with a certificate that nothing checked.
+	c.InsecureSkipVerify = true //nolint:gosec // the handshake always stops
 	c.VerifyConnection = func(cs tls.ConnectionState) error {
 		*chain = cs.PeerCertificates
 
-		return nil
+		return errChainRead
 	}
 
 	return c
