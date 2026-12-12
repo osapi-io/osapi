@@ -70,10 +70,13 @@ func (s *ServerPublicTestSuite) TearDownTest() {
 // got is the API request that a route of the test received.
 type got struct {
 	method, path, query, body, auth, remote, forwardedFor string
+	// raw is the path as the request sent it, with its escapes.
+	raw string
 }
 
 // auth is the check of the tokens of the test: write has the permissions of
-// sysctl and user:write, and read only sysctl:read.
+// sysctl and user:write, read only sysctl:read, and follow the permissions
+// of the resources.
 func auth(
 	header string,
 ) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
@@ -84,6 +87,10 @@ func auth(
 		}, nil
 	case "Bearer read":
 		return "bob", map[authtoken.Permission]bool{"sysctl:read": true}, nil
+	case "Bearer follow":
+		return "carol", map[authtoken.Permission]bool{
+			"agent:read": true, "job:read": true, "audit:read": true,
+		}, nil
 	}
 
 	return "", nil, &endpoint.ErrorResponse{
@@ -147,6 +154,7 @@ func (s *ServerPublicTestSuite) TestMount() {
 					method: http.MethodPost, path: "/api/node/web-01/sysctl",
 					body: `{"key":"net.ipv4.ip_forward","value":"1"}`, auth: "Bearer write",
 					remote: "192.0.2.1:4242", forwardedFor: "198.51.100.7",
+					raw: "/api/node/web-01/sysctl",
 				}, received[0])
 				result, _ := resp["result"].(map[string]any)
 				s.NotContains(result, "isError")
@@ -257,6 +265,115 @@ func (s *ServerPublicTestSuite) TestMount() {
 			},
 		},
 		{
+			name:   "when the lists of the resources give only those of the permissions of the token",
+			method: http.MethodPost,
+			token:  "read",
+			body:   rpc("resources/list", `{}`),
+			validateFunc: func(_ int, resp map[string]any, _ []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				result, _ := resp["result"].(map[string]any)
+				s.Empty(result["resources"])
+			},
+		},
+		{
+			name:   "when a token with the permissions of the resources lists the agents",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/list", `{}`),
+			validateFunc: func(_ int, resp map[string]any, _ []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				result, _ := resp["result"].(map[string]any)
+				list := result["resources"].([]any)
+				s.Require().Len(list, 1)
+				s.Equal("osapi://agent", list[0].(map[string]any)["uri"])
+			},
+		},
+		{
+			name:   "when a token with the permissions of the resources lists the templates",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/templates/list", `{}`),
+			validateFunc: func(_ int, resp map[string]any, _ []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				result, _ := resp["result"].(map[string]any)
+				templates := result["resourceTemplates"].([]any)
+				uris := make([]string, 0, len(templates))
+				for _, t := range templates {
+					uris = append(uris, t.(map[string]any)["uriTemplate"].(string))
+				}
+				s.ElementsMatch([]string{
+					"osapi://agent/{hostname}",
+					"osapi://job{?status,limit,offset}",
+					"osapi://job/{id}",
+					"osapi://audit{?limit,offset,writes,user,operation,status}",
+					"osapi://audit/{id}",
+				}, uris)
+			},
+		},
+		{
+			name:   "when a read of a resource is the GET of its route",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/read", `{"uri":"osapi://agent/web-01"}`),
+			validateFunc: func(_ int, resp map[string]any, received []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				s.Require().Len(received, 1)
+				s.Equal(got{
+					method:       http.MethodGet,
+					path:         "/api/agent/web-01",
+					auth:         "Bearer follow",
+					remote:       "192.0.2.1:4242",
+					forwardedFor: "198.51.100.7",
+					raw:          "/api/agent/web-01",
+				}, received[0])
+				result, _ := resp["result"].(map[string]any)
+				contents := result["contents"].([]any)
+				s.Require().Len(contents, 1)
+				s.Equal("application/json", contents[0].(map[string]any)["mimeType"])
+				s.Contains(contents[0].(map[string]any)["text"], "web-01")
+				var reads []string
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "resources/read" {
+						reads = append(reads, attrs(sp)...)
+					}
+				}
+				s.ElementsMatch([]string{
+					"mcp.method.name=resources/read", "mcp.resource.uri=osapi://agent/web-01",
+				}, reads)
+			},
+		},
+		{
+			name:   "when a part of the URI of a resource has a /, it is one segment of the path",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/read", `{"uri":"osapi://agent/web-01%2Fx"}`),
+			validateFunc: func(_ int, _ map[string]any, received []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				// Not escaped, the / makes two segments of the path.
+				s.Require().Len(received, 1)
+				s.Equal("/api/agent/web-01%2Fx", received[0].raw)
+			},
+		},
+		{
+			name:   "when a read of a list takes the query of its template",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/read", `{"uri":"osapi://audit?limit=5"}`),
+			validateFunc: func(_ int, resp map[string]any, received []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				s.Require().Len(received, 1)
+				s.Equal("/api/audit", received[0].path)
+				s.Equal("limit=5", received[0].query)
+				e, _ := resp["error"].(map[string]any)
+				s.Contains(e["message"], "the audit log is admin only")
+			},
+		},
+		{
+			name:   "when a read of an item that the route does not find is a resource not found",
+			method: http.MethodPost,
+			token:  "follow",
+			body:   rpc("resources/read", `{"uri":"osapi://job/nosuch"}`),
+			validateFunc: func(_ int, resp map[string]any, received []got, _ string, _ []sdktrace.ReadOnlySpan) {
+				s.Require().Len(received, 1)
+				e, _ := resp["error"].(map[string]any)
+				s.Equal("Resource not found", e["message"])
+			},
+		},
+		{
 			name:   "when a GET of /mcp gets 405, because no session streams",
 			method: http.MethodGet,
 			token:  "read",
@@ -278,12 +395,21 @@ func (s *ServerPublicTestSuite) TestMount() {
 				received = append(received, got{
 					method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(body),
 					auth: r.Header.Get("Authorization"), remote: r.RemoteAddr,
-					forwardedFor: r.Header.Get("X-Forwarded-For"),
+					forwardedFor: r.Header.Get("X-Forwarded-For"), raw: r.URL.EscapedPath(),
 				})
-				if c.QueryParam("prefix") == "bad" {
+				switch {
+				case c.QueryParam("prefix") == "bad":
 					return c.JSON(http.StatusBadRequest, map[string]string{
 						"error": "the prefix is not valid", "reason": "invalid_request",
 					})
+				case r.URL.Path == "/api/agent/web-01":
+					return c.JSON(http.StatusOK, map[string]string{"hostname": "web-01"})
+				case r.URL.Path == "/api/audit":
+					return c.JSON(http.StatusForbidden, map[string]string{
+						"error": "the audit log is admin only", "reason": "forbidden",
+					})
+				case r.URL.Path == "/api/job/nosuch":
+					return c.JSON(http.StatusNotFound, map[string]string{"error": "no such job"})
 				}
 
 				return c.JSON(http.StatusOK, map[string]any{
@@ -294,6 +420,9 @@ func (s *ServerPublicTestSuite) TestMount() {
 			e.GET("/api/node/:hostname/sysctl", record)
 			e.GET("/api/node/:hostname/sysctl/:key", record)
 			e.PUT("/api/node/:hostname/user/:name/password", record)
+			e.GET("/api/agent/:hostname", record)
+			e.GET("/api/audit", record)
+			e.GET("/api/job/:id", record)
 			var logs bytes.Buffer
 			mcp.New(slog.New(slog.NewTextHandler(&logs, nil)), e, behavior.All(), auth).Mount()
 
