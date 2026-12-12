@@ -3,8 +3,9 @@
 Get job details and status.
 
 Retrieve details of a specific job by its ID. A job whose target is outside the
-target scope of the token is not found. The arguments of command exec and the
-command line of command shell are only their length and their SHA-256.
+target scope of the token is not found. The arguments of command exec, the
+command line of command shell and the command of docker exec and docker create
+are only their length and their SHA-256.
 
 ```bash
 osapi client job get [flags]

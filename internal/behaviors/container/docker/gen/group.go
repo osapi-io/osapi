@@ -86,7 +86,7 @@ type DockerCreateRequest struct {
 	Image     string                  `doc:"The image to run, such as alpine:3.20; docker pulls it when the host does not have it" json:"image" validate:"required,image_ref,max=512"`
 	HostName  string                  `doc:"The hostname inside the container" json:"container_hostname,omitempty" validate:"omitempty,dns_name,max=253"`
 	DNS       []string                `doc:"The DNS servers of the container" json:"dns,omitempty" validate:"omitempty,dive,ip"`
-	Command   []string                `doc:"The command, in place of the image's own" json:"command,omitempty" validate:"omitempty"`
+	Command   []string                `doc:"The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON" json:"command,omitempty" validate:"omitempty"`
 	Env       map[string]secret.Value `doc:"The environment variables of the container" json:"env,omitempty" validate:"omitempty,dive,keys,env_name,endkeys"`
 	Ports     []string                `doc:"The published ports, each host:container, such as 8080:80" json:"ports,omitempty" validate:"omitempty,dive,port_mapping"`
 	Volumes   []string                `doc:"The bind mounts, each host:container, such as /srv/data:/data" json:"volumes,omitempty" validate:"omitempty,dive,volume_mapping"`
@@ -196,7 +196,7 @@ type ExecRequest struct {
 
 // DockerExecRequest is the body of docker exec.
 type DockerExecRequest struct {
-	Command    []string                `doc:"The command and its arguments" json:"command" validate:"required,min=1"`
+	Command    []string                `doc:"The command and its arguments. A record keeps only the length and the SHA-256 of its JSON" json:"command" validate:"required,min=1"`
 	Env        map[string]secret.Value `doc:"Environment variables for the command" json:"env,omitempty" validate:"omitempty,dive,keys,env_name,endkeys"`
 	WorkingDir string                  `doc:"The directory the command runs in" json:"working_dir,omitempty" validate:"omitempty,startswith=/"`
 }

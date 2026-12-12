@@ -41,6 +41,11 @@ that state. **stop** waits `timeout` seconds before docker kills the container.
 standard error and the exit code. An exit code that is not 0 is a result, not a
 failure.
 
+The audit entry of the request keeps only the length and the SHA-256 of the JSON
+of the `command` of exec and of create, such as `["ls","-la"]`. The answers of
+`osapi client job get` and `job list`, and the journal entry of the root broker,
+do the same.
+
 **pull** pulls an image. It returns the image ID and its size in bytes. A pull
 that gets no new image reports `changed: false`.
 
