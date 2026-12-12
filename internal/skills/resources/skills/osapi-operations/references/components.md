@@ -56,6 +56,12 @@ runs work for, as `osapi install --privileged` does, such as
 that each new agent sends its traces to, such as
 `tracing: collector.example.com:4317`.
 
+The connection to each host offers `ssh.key`, and then the keys of the SSH agent
+at `SSH_AUTH_SOCK`. With no `key` in the file, it offers only the keys of the
+SSH agent. A key with a passphrase works only through the SSH agent: add it with
+`ssh-add`. An SSH agent that gives no keys, such as a locked one or the socket
+of a shell that ended, is logged, and the key of the file connects.
+
 When this computer cannot reach the hosts, `ssh.jump` names a jump host that the
 command goes through to each host, as `ProxyJump` of OpenSSH does:
 `jump: { address: hub.example.com, user: ops, key: ~/.ssh/id_hub }`. The user

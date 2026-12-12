@@ -30,6 +30,8 @@ import (
 	"runtime"
 	"time"
 
+	"golang.org/x/crypto/ssh/agent"
+
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
 )
@@ -74,10 +76,14 @@ func clusterDeps() cluster.Deps {
 			address string,
 			user string,
 			key []byte,
+			ag agent.Agent,
 			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
-			return sshexec.Dial(ctx, address, user, key,
+			return sshexec.Dial(ctx, address, user, key, ag,
 				filepath.Join(home, ".ssh", "known_hosts"), sshTimeout, via...)
+		},
+		Agent: func() (agent.Agent, func() error) {
+			return sshexec.Agent(os.Getenv("SSH_AUTH_SOCK"))
 		},
 		Binary:   os.Executable,
 		Get:      download,

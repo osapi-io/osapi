@@ -21,6 +21,7 @@
 package sshexec_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -28,6 +29,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -38,6 +40,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"github.com/osapi-io/osapi/internal/sshexec"
@@ -54,6 +57,8 @@ type SSHExecPublicTestSuite struct {
 	ended chan struct{}
 	// rsaKey is the RSA key of the host.
 	rsaKey ssh.PublicKey
+	// client is the private key of the client, which the server accepts.
+	client ed25519.PrivateKey
 }
 
 func TestSSHExecPublicTestSuite(t *testing.T) {
@@ -79,6 +84,9 @@ func (s *SSHExecPublicTestSuite) SetupTest() {
 	s.rsaKey = rsaSigner.PublicKey()
 	_, clientPriv, err := ed25519.GenerateKey(rand.Reader)
 	s.Require().NoError(err)
+	s.client = clientPriv
+	clientPub, err := ssh.NewPublicKey(clientPriv.Public())
+	s.Require().NoError(err)
 	block, err := ssh.MarshalPrivateKey(clientPriv, "")
 	s.Require().NoError(err)
 	s.key = pem.EncodeToMemory(block)
@@ -91,10 +99,17 @@ func (s *SSHExecPublicTestSuite) SetupTest() {
 	s.Require().NoError(os.WriteFile(s.knownHosts, []byte(line+"\n"), 0o600))
 
 	cfg := &ssh.ServerConfig{
-		PublicKeyCallback: func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) {
+		PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+			if !bytes.Equal(key.Marshal(), clientPub.Marshal()) {
+				return nil, errors.New("not the key of the client")
+			}
+
 			return nil, nil
 		},
 	}
+	// A host of the tests stops at three failed keys, as a host with a low
+	// MaxAuthTries does.
+	cfg.MaxAuthTries = 3
 	cfg.AddHostKey(hostSigner)
 	cfg.AddHostKey(ecdsaSigner)
 	cfg.AddHostKey(rsaSigner)
@@ -110,6 +125,106 @@ func (s *SSHExecPublicTestSuite) SetupSubTest() {
 
 func (s *SSHExecPublicTestSuite) TearDownSubTest() {
 	s.TearDownTest()
+}
+
+// keyring is an SSH agent in this process with keys.
+func (s *SSHExecPublicTestSuite) keyring(
+	keys ...ed25519.PrivateKey,
+) agent.Agent {
+	ring := agent.NewKeyring()
+	for _, k := range keys {
+		s.Require().NoError(ring.Add(agent.AddedKey{PrivateKey: k}))
+	}
+
+	return ring
+}
+
+// lockedRing is an SSH agent with the key of the client, locked.
+func (s *SSHExecPublicTestSuite) lockedRing() agent.Agent {
+	ring := agent.NewKeyring()
+	s.Require().NoError(ring.Add(agent.AddedKey{PrivateKey: s.client}))
+	s.Require().NoError(ring.Lock([]byte("secret")))
+
+	return ring
+}
+
+// deadAgent is the agent of a socket that nothing listens at.
+func (s *SSHExecPublicTestSuite) deadAgent() agent.Agent {
+	ag, closeAgent := sshexec.Agent(filepath.Join(s.T().TempDir(), "none"))
+	s.Require().NoError(closeAgent())
+
+	return ag
+}
+
+// locked is the key of the client with a passphrase.
+func (s *SSHExecPublicTestSuite) locked() []byte {
+	block, err := ssh.MarshalPrivateKeyWithPassphrase(s.client, "", []byte("secret"))
+	s.Require().NoError(err)
+
+	return pem.EncodeToMemory(block)
+}
+
+func (s *SSHExecPublicTestSuite) TestAgent() {
+	tests := []struct {
+		name         string
+		socket       func() string
+		validateFunc func(ag agent.Agent, closeAgent func() error)
+	}{
+		{
+			name:   "when no socket is given, there is no agent",
+			socket: func() string { return "" },
+			validateFunc: func(ag agent.Agent, closeAgent func() error) {
+				s.Nil(ag)
+				s.NoError(closeAgent())
+			},
+		},
+		{
+			name: "when an agent listens at the socket, it gives its keys",
+			socket: func() string {
+				// A temp dir of the test is too long a path for a socket.
+				dir, err := os.MkdirTemp("", "ag")
+				s.Require().NoError(err)
+				s.T().Cleanup(func() { _ = os.RemoveAll(dir) })
+				socket := filepath.Join(dir, "s")
+				l, err := net.Listen("unix", socket)
+				s.Require().NoError(err)
+				s.T().Cleanup(func() { _ = l.Close() })
+				ring := s.keyring(s.client)
+				go func() {
+					for {
+						conn, err := l.Accept()
+						if err != nil {
+							return
+						}
+						go func() { _ = agent.ServeAgent(ring, conn) }()
+					}
+				}()
+
+				return socket
+			},
+			validateFunc: func(ag agent.Agent, closeAgent func() error) {
+				keys, err := ag.Signers()
+				s.Require().NoError(err)
+				s.Len(keys, 1)
+				s.NoError(closeAgent())
+			},
+		},
+		{
+			name:   "when nothing listens at the socket, the keys of the agent are the error",
+			socket: func() string { return filepath.Join(s.T().TempDir(), "none") },
+			validateFunc: func(ag agent.Agent, closeAgent func() error) {
+				_, err := ag.Signers()
+				s.ErrorContains(err, "connect to the SSH agent at ")
+				s.NoError(closeAgent())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(sshexec.Agent(tc.socket()))
+		})
+	}
 }
 
 // localhost is the address of the server by a name that known_hosts does
@@ -224,6 +339,7 @@ func (s *SSHExecPublicTestSuite) TestDial() {
 		key          func() []byte
 		knownHosts   func() string
 		via          func() []sshexec.Hop
+		agent        func() agent.Agent
 		validateFunc func(c *sshexec.Client, err error)
 	}{
 		{
@@ -321,6 +437,114 @@ func (s *SSHExecPublicTestSuite) TestDial() {
 			},
 		},
 		{
+			name: "when no key is given and the agent has the key, it connects with the agent",
+			key:  func() []byte { return nil },
+			agent: func() agent.Agent {
+				return s.keyring(s.client)
+			},
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name:  "when no key is given and the agent does not have the key, the host refuses it",
+			key:   func() []byte { return nil },
+			agent: func() agent.Agent { return s.keyring() },
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "unable to authenticate")
+			},
+		},
+		{
+			name: "when no key and no agent is given, it is the error",
+			key:  func() []byte { return nil },
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "no key for "+s.addr+": give a private key, or an SSH agent")
+			},
+		},
+		{
+			name: "when the key has a passphrase and no agent is given, it says to add it to an agent",
+			key:  s.locked,
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "the private key of "+s.addr+" has a passphrase: "+
+					"add it to an SSH agent")
+			},
+		},
+		{
+			name: "when the key has a passphrase and the agent has the key, it connects with the agent",
+			key:  s.locked,
+			agent: func() agent.Agent {
+				return s.keyring(s.client)
+			},
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name:  "when the agent cannot give its keys, it is the error",
+			key:   func() []byte { return nil },
+			agent: func() agent.Agent { return s.lockedRing() },
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "read the keys of the SSH agent: agent: locked")
+			},
+		},
+		{
+			name:  "when the agent is locked and the key is given, the key connects",
+			agent: func() agent.Agent { return s.lockedRing() },
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name:  "when nothing listens at the socket of the agent and the key is given, the key connects",
+			agent: s.deadAgent,
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name:  "when nothing listens at the socket of the agent and no key is given, it is the error",
+			key:   func() []byte { return nil },
+			agent: s.deadAgent,
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "connect to the SSH agent at ")
+			},
+		},
+		{
+			name: "when the agent has more wrong keys than the host tries, the key goes first and connects",
+			agent: func() agent.Agent {
+				// The server of x/crypto counts a refused key only after
+				// MaxAuthTries of them, so the agent has more than two times
+				// MaxAuthTries.
+				wrong := make([]ed25519.PrivateKey, 0, 7)
+				for range 7 {
+					_, k, err := ed25519.GenerateKey(rand.Reader)
+					s.Require().NoError(err)
+					wrong = append(wrong, k)
+				}
+
+				return s.keyring(wrong...)
+			},
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name: "when the jump host has no key, the agent reaches it",
+			via:  func() []sshexec.Hop { return []sshexec.Hop{{Address: s.addr, User: "bob"}} },
+			agent: func() agent.Agent {
+				return s.keyring(s.client)
+			},
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.NoError(c.Close())
+			},
+		},
+		{
 			name: "when the key of the jump host is not in known_hosts, it is refused",
 			via: func() []sshexec.Hop {
 				return []sshexec.Hop{{Address: s.localhost(), User: "bob", Key: s.key}}
@@ -384,8 +608,12 @@ func (s *SSHExecPublicTestSuite) TestDial() {
 			if tc.via != nil {
 				via = tc.via()
 			}
+			var ag agent.Agent
+			if tc.agent != nil {
+				ag = tc.agent()
+			}
 			tc.validateFunc(
-				sshexec.Dial(s.T().Context(), addr, "alice", key, known, time.Second, via...),
+				sshexec.Dial(s.T().Context(), addr, "alice", key, ag, known, time.Second, via...),
 			)
 		})
 	}
@@ -456,6 +684,7 @@ func (s *SSHExecPublicTestSuite) TestRun() {
 				s.addr,
 				"alice",
 				s.key,
+				nil,
 				s.knownHosts,
 				time.Second,
 			)

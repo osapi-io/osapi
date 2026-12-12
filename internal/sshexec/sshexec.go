@@ -29,11 +29,13 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"slices"
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
@@ -41,15 +43,17 @@ import (
 const port = "22"
 
 // Dial connects to address, a host or host:port, as user with the private
-// key key, a PEM, through each jump host of via, the first one first. The
-// key of each host, and of each jump host, must be in the known_hosts file
-// knownHosts: a session carries a join string and an admin token, so a host
-// that it cannot check is refused.
+// key key, a PEM, and with the keys of the SSH agent ag when it is not nil,
+// through each jump host of via, the first one first. The key of each host,
+// and of each jump host, must be in the known_hosts file knownHosts: a
+// session carries a join string and an admin token, so a host that it
+// cannot check is refused.
 func Dial(
 	ctx context.Context,
 	address string,
 	user string,
 	key []byte,
+	ag agent.Agent,
 	knownHosts string,
 	timeout time.Duration,
 	via ...Hop,
@@ -61,7 +65,7 @@ func Dial(
 	var c *Client
 	from := ""
 	for _, h := range append(slices.Clone(via), Hop{Address: address, User: user, Key: key}) {
-		next, err := hop(ctx, c, from, h, hostKeys, timeout)
+		next, err := hop(ctx, c, from, h, ag, hostKeys, timeout)
 		if err != nil {
 			if c != nil {
 				_ = c.Close()
@@ -85,12 +89,13 @@ func hop(
 	through *Client,
 	from string,
 	h Hop,
+	ag agent.Agent,
 	hostKeys ssh.HostKeyCallback,
 	timeout time.Duration,
 ) (*Client, error) {
-	signer, err := ssh.ParsePrivateKey(h.Key)
+	signers, err := signersOf(ctx, h, ag)
 	if err != nil {
-		return nil, fmt.Errorf("read the private key of %s: %w", h.Address, err)
+		return nil, err
 	}
 	addr := h.Address
 	if _, _, err := net.SplitHostPort(addr); err != nil {
@@ -111,7 +116,7 @@ func hop(
 	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, &ssh.ClientConfig{
 		User:              h.User,
-		Auth:              []ssh.AuthMethod{ssh.PublicKeys(signer)},
+		Auth:              []ssh.AuthMethod{ssh.PublicKeysCallback(signers)},
 		HostKeyCallback:   hostKeys,
 		HostKeyAlgorithms: hostKeyAlgorithms(hostKeys, addr, conn.RemoteAddr()),
 		Timeout:           timeout,
@@ -123,6 +128,96 @@ func hop(
 	}
 
 	return &Client{c: ssh.NewClient(c, chans, reqs)}, nil
+}
+
+// signersOf gives the keys that the connection to h offers: the key of h
+// first, and then each key of the SSH agent ag. The key of h goes first, so
+// that a host does not stop at its MaxAuthTries on the keys of the SSH
+// agent. A key with a passphrase is left to the SSH agent, which has it
+// unlocked. An SSH agent that gives no keys, such as a locked one or one at
+// a socket that nothing listens at, is logged, and the key of h alone
+// connects: it fails only when nothing can sign.
+func signersOf(
+	ctx context.Context,
+	h Hop,
+	ag agent.Agent,
+) (func() ([]ssh.Signer, error), error) {
+	var own []ssh.Signer
+	if len(h.Key) > 0 {
+		signer, err := ssh.ParsePrivateKey(h.Key)
+		var pass *ssh.PassphraseMissingError
+		switch {
+		case errors.As(err, &pass) && ag == nil:
+			return nil, fmt.Errorf("the private key of %s has a passphrase: "+
+				"add it to an SSH agent, and give the agent in SSH_AUTH_SOCK", h.Address)
+		case errors.As(err, &pass):
+		case err != nil:
+			return nil, fmt.Errorf("read the private key of %s: %w", h.Address, err)
+		default:
+			own = append(own, signer)
+		}
+	}
+	if len(own) == 0 && ag == nil {
+		return nil, fmt.Errorf(
+			"no key for %s: give a private key, or an SSH agent in SSH_AUTH_SOCK",
+			h.Address,
+		)
+	}
+
+	return func() ([]ssh.Signer, error) {
+		if ag == nil {
+			return own, nil
+		}
+		keys, err := ag.Signers()
+		if err != nil && len(own) > 0 {
+			slog.WarnContext(
+				ctx,
+				"the SSH agent gives no keys: the private key of the file connects",
+				"host",
+				h.Address,
+				"error",
+				err,
+			)
+
+			return own, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read the keys of the SSH agent: %w", err)
+		}
+
+		return append(slices.Clone(own), keys...), nil
+	}, nil
+}
+
+// Agent is the SSH agent that listens at socket, the path that
+// SSH_AUTH_SOCK names, and what ends the connection to it. It is nil for an
+// empty socket. When nothing listens at the socket, such as the socket of a
+// shell that ended, it is an SSH agent whose keys are that error, so that a
+// private key still connects.
+func Agent(
+	socket string,
+) (agent.Agent, func() error) {
+	if socket == "" {
+		return nil, func() error { return nil }
+	}
+	conn, err := net.Dial("unix", socket)
+	if err != nil {
+		return noAgent{err: fmt.Errorf("connect to the SSH agent at %s: %w", socket, err)},
+			func() error { return nil }
+	}
+
+	return agent.NewClient(conn), conn.Close
+}
+
+// noAgent is an SSH agent that gives no keys, only the error of why.
+type noAgent struct {
+	agent.Agent
+	err error
+}
+
+// Signers is the error of the SSH agent.
+func (a noAgent) Signers() ([]ssh.Signer, error) {
+	return nil, a.err
 }
 
 // Run runs cmd in a new session of c, with stdin on its standard input

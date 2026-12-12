@@ -31,10 +31,12 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
@@ -114,6 +116,10 @@ type fakeHost struct {
 	stdin map[string]string
 	// via are the jump hosts that the connection went through.
 	via []sshexec.Hop
+	// key is the private key of the connection.
+	key string
+	// sshAgent is the SSH agent of the connection.
+	sshAgent agent.Agent
 }
 
 // run answers cmd as the host does.
@@ -187,13 +193,13 @@ func (s *MethodsPublicTestSuite) deps(
 			address string,
 			user string,
 			key []byte,
+			ag agent.Agent,
 			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
 			s.Equal("alice", user)
-			s.Equal("key", string(key))
 			h := hosts[address]
 			h.stdin = map[string]string{}
-			h.via = via
+			h.via, h.key, h.sshAgent = via, string(key), ag
 			sh := mocks.NewMockShell(ctrl)
 			sh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.run).AnyTimes()
 			sh.EXPECT().Close().Return(nil).AnyTimes()
@@ -211,6 +217,9 @@ func (s *MethodsPublicTestSuite) deps(
 		Version:  "1.0.0",
 		Commit:   "abc",
 		Platform: "linux/amd64",
+		Agent: func() (agent.Agent, func() error) {
+			return nil, func() error { return nil }
+		},
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
 			return func(context.Context) error { return nil }, nil
 		},
@@ -219,6 +228,8 @@ func (s *MethodsPublicTestSuite) deps(
 
 func (s *MethodsPublicTestSuite) TestApply() {
 	errBoom := errors.New("boom")
+	// opened and closed count the SSH agents of a row that counts them.
+	var opened, closed int
 	tests := []struct {
 		name  string
 		hosts map[string]*fakeHost
@@ -261,6 +272,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
 				s.Equal("osapi binary", ctrl.stdin[upload])
 				s.Equal("osapi binary", agent.stdin[upload])
+				s.Equal("key", ctrl.key)
+				s.Equal("key", agent.key)
 
 				var root sdktrace.ReadOnlySpan
 				var attrs []string
@@ -523,7 +536,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		{
 			name: "when a host does not connect, it is the error",
 			edit: func(d *cluster.Deps) {
-				d.Dial = func(context.Context, string, string, []byte, ...sshexec.Hop) (cluster.Shell, error) {
+				d.Dial = func(
+					context.Context, string, string, []byte, agent.Agent, ...sshexec.Hop,
+				) (cluster.Shell, error) {
 					return nil, errBoom
 				}
 			},
@@ -548,6 +563,101 @@ func (s *MethodsPublicTestSuite) TestApply() {
 						},
 						h.via,
 					)
+				}
+			},
+		},
+		{
+			name: "when the file names no key, the connection to each host has none, for the SSH agent",
+			file: strings.Replace(clusterFile, "ssh: {user: alice, key: ~/.ssh/id_ed25519}",
+				"ssh: {user: alice}", 1),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range hosts {
+					s.Empty(h.key)
+				}
+			},
+		},
+		{
+			name: "when the SSH agent is there, each connection has it, and its span says so with no key",
+			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
+				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com}}", 1),
+			edit: func(d *cluster.Deps) {
+				d.Agent = func() (agent.Agent, func() error) {
+					return agent.NewKeyring(), func() error { return nil }
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.NotNil(hosts["192.0.2.11"].sshAgent)
+				var dials []string
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() != "cluster.dial" {
+						continue
+					}
+					var attrs []string
+					for _, a := range sp.Attributes() {
+						attrs = append(attrs, string(a.Key)+"="+a.Value.String())
+					}
+					dials = append(dials, strings.Join(attrs, " "))
+				}
+				s.Equal([]string{
+					"osapi.host=192.0.2.10 osapi.jump_hosts=[\"hub.example.com\"] osapi.ssh_agent=true",
+					"osapi.host=192.0.2.11 osapi.jump_hosts=[\"hub.example.com\"] osapi.ssh_agent=true",
+				}, dials)
+			},
+		},
+		{
+			name: "when the SSH agent gives no keys, the span of each connection says why",
+			edit: func(d *cluster.Deps) {
+				d.Agent = func() (agent.Agent, func() error) {
+					ring := agent.NewKeyring()
+					s.Require().NoError(ring.Lock([]byte("secret")))
+
+					return ring, func() error { return nil }
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				var dials int
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.dial" {
+						dials++
+						s.Contains(sp.Attributes(), attribute.Bool("osapi.ssh_agent", false))
+						s.Contains(sp.Attributes(),
+							attribute.String("osapi.ssh_agent_error", "agent: locked"))
+					}
+				}
+				s.Equal(2, dials)
+			},
+		},
+		{
+			name: "when the SSH agent is there, the connection to each host closes it",
+			edit: func(d *cluster.Deps) {
+				d.Agent = func() (agent.Agent, func() error) {
+					opened++
+
+					return agent.NewKeyring(), func() error {
+						closed++
+
+						return nil
+					}
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, opened)
+				s.Equal(opened, closed)
+			},
+		},
+		{
+			name: "when no SSH agent is there, the span of each connection says so",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Nil(hosts["192.0.2.11"].sshAgent)
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.dial" {
+						s.Contains(sp.Attributes(), attribute.Bool("osapi.ssh_agent", false))
+					}
 				}
 			},
 		},
@@ -697,7 +807,9 @@ func (s *MethodsPublicTestSuite) TestReset() {
 		{
 			name: "when a host does not connect, it is the error",
 			edit: func(d *cluster.Deps) {
-				d.Dial = func(context.Context, string, string, []byte, ...sshexec.Hop) (cluster.Shell, error) {
+				d.Dial = func(
+					context.Context, string, string, []byte, agent.Agent, ...sshexec.Hop,
+				) (cluster.Shell, error) {
 					return nil, errBoom
 				}
 			},
@@ -775,11 +887,12 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				address string,
 				user string,
 				key []byte,
+				ag agent.Agent,
 				via ...sshexec.Hop,
 			) (cluster.Shell, error) {
 				dialed = append(dialed, address)
 
-				return dial(ctx, address, user, key, via...)
+				return dial(ctx, address, user, key, ag, via...)
 			}
 			if tc.edit != nil {
 				tc.edit(&d)
