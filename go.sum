@@ -693,8 +693,8 @@ github.com/onsi/gomega v1.17.0/go.mod h1:HnhC7FXeEQY45zxNK3PPoIUhzk/80Xly9PcubAl
 github.com/onsi/gomega v1.19.0/go.mod h1:LY+I3pBVzYsTBU1AnDwOSxaYi9WoWiqgwooUqq9yPro=
 github.com/onsi/gomega v1.42.1 h1:iN1rCUX+44NZ1Dc97MPoeFYbFR0vh8zxoxMFwKdyZ6I=
 github.com/onsi/gomega v1.42.1/go.mod h1:REff/hsDsodHoKlWsP2mAPhu1+5/6hVYNf9rIEBpeSg=
-github.com/osapi-io/gohai v1.25.0 h1:efLLFi1D4XsyX/dze+pdOxsh2xP8dFmVUNEpGQECLic=
-github.com/osapi-io/gohai v1.25.0/go.mod h1:qNFtzyqg/f/nntDH7ejQtNqgVkQvq9FSSW5EgAw1+Is=
+github.com/osapi-io/gohai v1.25.1 h1:I4FQw/HXupno2DmTLO75L6ueHm/osnn42t3PRmOkws8=
+github.com/osapi-io/gohai v1.25.1/go.mod h1:qNFtzyqg/f/nntDH7ejQtNqgVkQvq9FSSW5EgAw1+Is=
 github.com/osapi-io/nats-client v1.9.0 h1:yr2MJcrdS9pJZQLJ0c0ESTBh4UbfoExrpMAk1+0N3RA=
 github.com/osapi-io/nats-client v1.9.0/go.mod h1:wbpNIW1YgKUt44bipxI/6W6iO6jd6HMOI9UugwDLV8U=
 github.com/osapi-io/nats-server v1.3.1 h1:keM5vaA+QU/6xMjPQvCTwuV+HkmOMMZ5bsQmwy/ssk8=
