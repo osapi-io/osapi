@@ -68,9 +68,9 @@ so each role sees it.
 ## Pages
 
 The routes are in `ui/src/App.tsx`. The navbar has Dashboard, Behaviors and
-Plans. The Admin menu has Audit Log, Admission, Jobs, Roles and Traces. A page
-that needs a permission that the session does not have shows that the permission
-is missing.
+Plans. The Admin menu has Audit Log, Admission, Jobs, Secrets, Roles and Traces.
+A page that needs a permission that the session does not have shows that the
+permission is missing.
 
 ### Dashboard (`/`)
 
@@ -174,6 +174,28 @@ The job queue and its history, with a status filter. You can retry or delete a
 job. `/admin/jobs/:id` shows the detail of one job above the list, such as the
 job of a step's result on the Plans page. The detail shows the target of the
 job, such as `_all` or a label, and each host that answered.
+
+### Secrets (`/admin/secrets`)
+
+The keys of the vaults of the controller. The page writes a value, and it never
+shows a value, because no answer of the API has one.
+
+- A picker selects a vault. Each option shows the type of the vault and whether
+  it answers. Under the picker, the page shows the targets of the vault, or
+  "each host" for a vault with no targets.
+- A table lists the keys of the vault with the columns of
+  `osapi client secret list`: the key, the version, when it changed and who
+  changed it.
+- A form writes a value to a new key, or writes a new version of a key in the
+  table. Its value field is a password field, and it is empty again after each
+  write.
+- The delete button of a row deletes the key after you confirm it. A request
+  that uses the reference of the key then fails.
+
+The page needs `secret:read`. The form and the delete button need
+`secret:write`. [Secrets](../operate/secure/secrets.md) tells how osapi keeps a
+secret, and [Configuration](../operate/controller.md#secrets-vault) tells how to
+add a vault.
 
 ### Roles (`/admin/roles`)
 
