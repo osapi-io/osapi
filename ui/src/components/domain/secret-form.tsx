@@ -13,7 +13,8 @@ interface SecretFormProps {
 /**
  * SecretForm writes the value of a key of a vault. The value field is a
  * password field, and it is empty again after each write: the page never
- * holds a value longer than one write, and the API never gives one back.
+ * holds a value longer than one write. The page calls no method that
+ * answers a value; only secret reveal, with secret:reveal, gives one.
  */
 export function SecretForm({ initialKey = "", onWrite }: SecretFormProps) {
   const [key, setKey] = useState(initialKey);
