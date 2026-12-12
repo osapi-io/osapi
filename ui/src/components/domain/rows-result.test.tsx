@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { render } from "@testing-library/react";
 import { GenericRowsResult } from "@/components/domain/rows-result";
 import type { CatalogMethod } from "@/lib/catalog";
+import { RowStatus } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
+import cliRows from "@/test/gen/cli-rows.json";
 
 const col = (name: string, label: string) => ({
   name,
@@ -79,7 +81,7 @@ describe("GenericRowsResult", () => {
         />
       </WithCatalog>,
     );
-    expect(container.textContent).toContain("changed");
+    expect(container.textContent).toContain("web-01changed");
     expect(container.querySelectorAll(".pl-9").length).toBe(0);
   });
 
@@ -115,4 +117,141 @@ describe("GenericRowsResult", () => {
     expect(container.querySelector(".text-status-error")).toBeNull();
     expect(container.querySelector(".text-status-pending")).not.toBeNull();
   });
+});
+
+// The rows that the CLI prints for the response of the fleet to each
+// example of each method of a behavior: ui/gen writes them, and
+// go-generate-check fails when they are stale.
+
+interface CLIRows {
+  behavior: string;
+  name: string;
+  kind: CatalogMethod["kind"];
+  http_method: string;
+  columns: CatalogMethod["columns"];
+  examples: {
+    doc: string;
+    response: Record<string, unknown>;
+    headers: string[];
+    rows: string[][];
+    errors: { hostname: string; status: string; message: string }[];
+  }[];
+}
+
+// The words of a cell, in order: a cell of the CLI puts the values of an
+// object on one line, and names the items of a list.
+const words = (cell: string) => cell.split(/[\s,]+/).filter(Boolean);
+
+// inOrder is whether each word is in text, each after the one before it.
+const inOrder = (want: string[], text: string) => {
+  let at = 0;
+  for (const w of want) {
+    const i = text.indexOf(w, at);
+    if (i < 0) return false;
+    at = i + w.length;
+  }
+  return true;
+};
+
+// The pairs of a row of the UI: the value of each label.
+const pairsOf = (row: Element) => {
+  const pairs: Record<string, string> = {};
+  for (const kv of row.children) {
+    const [label, value] = [...kv.children];
+    if (kv.children.length === 2 && label.textContent?.endsWith(":")) {
+      pairs[label.textContent.slice(0, -1)] = value.textContent ?? "";
+    }
+  }
+  return pairs;
+};
+
+describe("GenericRowsResult and the CLI", () => {
+  // The CLI prints a time in UTC there, so the UI does here, and only here.
+  const tz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "UTC";
+  });
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  });
+  for (const m of cliRows as unknown as CLIRows[]) {
+    const def: CatalogMethod = {
+      ...ping,
+      name: m.name,
+      kind: m.kind,
+      http_method: m.http_method,
+      columns: m.columns,
+    };
+    const shown = m.columns.filter((c) => c.name !== "changed");
+    for (const ex of m.examples) {
+      // A value or a list of values is the text of the CLI's cell. An object
+      // and a list of objects are a layout: the UI labels the fields of an
+      // object, and gives each item of a list its own line. Thus each word
+      // of the CLI's cell is in the UI's field or row, in order.
+      test(`${m.behavior} ${m.name}: ${ex.doc}`, () => {
+        const { container } = render(
+          <WithCatalog>
+            <GenericRowsResult data={ex.response} def={def} noun={m.name} />
+          </WithCatalog>,
+        );
+        // A cell is read by its place: the CLI's headers are its columns.
+        expect(ex.headers).toEqual([
+          "HOSTNAME",
+          "STATUS",
+          ...shown.map((c) => c.label.toUpperCase()),
+        ]);
+        const hosts = new Set([
+          ...ex.rows.map((r) => r[0]),
+          ...ex.errors.map((e) => e.hostname),
+        ]);
+        expect(
+          [...container.querySelectorAll("[data-host]")]
+            .map((h) => h.getAttribute("data-host"))
+            .sort(),
+        ).toEqual([...hosts].sort());
+        for (const e of ex.errors) {
+          const host = container.querySelector(`[data-host="${e.hostname}"]`);
+          const text = host?.textContent ?? "";
+          expect(text).toContain(e.status === "err" ? "failed" : e.status);
+          expect(text).toContain(e.message);
+        }
+        for (const hostname of new Set(ex.rows.map((r) => r[0]))) {
+          const host = container.querySelector(`[data-host="${hostname}"]`)!;
+          const cli = ex.rows.filter((r) => r[0] === hostname);
+          // The CLI's status of the host is changed or ok. The header of an
+          // ok host says unchanged, or counts its rows.
+          const detail = (host.firstElementChild?.textContent ?? "").slice(
+            hostname.length,
+          );
+          expect(detail === "changed").toBe(
+            cli.some((r) => r[1] === "changed"),
+          );
+          expect(Object.values(RowStatus)).not.toContain(detail);
+          // A row with no field is only its host's header in the UI.
+          const want = cli.filter((r) => r.slice(2).some((c) => c !== ""));
+          const rows = [...host.querySelectorAll(".pl-9")];
+          expect(rows.length).toBe(want.length);
+          want.forEach((r, i) => {
+            const pairs = pairsOf(rows[i]);
+            shown.forEach((c, j) => {
+              const cell = r[j + 2];
+              const label = c.label.toLowerCase();
+              if (c.kind === "list") {
+                expect(inOrder(words(cell), rows[i].textContent ?? "")).toBe(
+                  true,
+                );
+              } else if (c.kind === "object") {
+                expect(inOrder(words(cell), pairs[label] ?? "")).toBe(true);
+              } else {
+                expect({ [label]: pairs[label] ?? "" }).toEqual({
+                  [label]: cell,
+                });
+              }
+            });
+          });
+        }
+      });
+    }
+  }
 });
