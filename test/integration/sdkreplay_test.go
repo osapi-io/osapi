@@ -82,7 +82,7 @@ func reportSDK() int {
 }
 
 // directPort is the port of the proxy without the spec, which runDirect
-// calls in the SDK mode: a refusal can break the spec.
+// calls: a refusal can break the spec.
 var directPort int
 
 func init() {
@@ -122,9 +122,9 @@ func (p *specProxy) replay(
 	r *http.Request,
 	checked bool,
 ) {
-	var base http.RoundTripper = &certTransport{
+	var base http.RoundTripper = jobRecorder{next: &certTransport{
 		file: filepath.Join(keyDirOf(tempDir, "controller"), "api.crt"),
-	}
+	}}
 	if checked {
 		base = checkedTransport{p: p, next: base}
 	}

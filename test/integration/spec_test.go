@@ -84,11 +84,12 @@ func startSpecProxy(
 	}
 
 	p := &specProxy{router: router}
+	recorder := jobRecorder{next: &certTransport{
+		file: filepath.Join(keyDirOf(tempDir, "controller"), "api.crt"),
+	}}
 	forward := httputil.NewSingleHostReverseProxy(target)
 	forward.ModifyResponse = p.checkResponse
-	forward.Transport = &certTransport{
-		file: filepath.Join(keyDirOf(tempDir, "controller"), "api.crt"),
-	}
+	forward.Transport = recorder
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -106,23 +107,29 @@ func startSpecProxy(
 			forward.ServeHTTP(w, r)
 		}))
 	}()
-	if sdkMode {
-		// runDirect's refusals go through the SDK too, with no check of the
-		// spec, which a refusal can break.
-		direct, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			p.Close()
+	// runDirect's refusals go through the proxy too, with no check of the
+	// spec, which a refusal can break: through the SDK in the SDK mode. The
+	// recorder gets the job of each.
+	direct, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		p.Close()
 
-			return nil, 0, err
-		}
-		p.listeners = append(p.listeners, direct)
-		directPort = direct.Addr().(*net.TCPAddr).Port
-		go func() {
-			_ = http.Serve(direct, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				p.replay(w, r, false)
-			}))
-		}()
+		return nil, 0, err
 	}
+	p.listeners = append(p.listeners, direct)
+	directPort = direct.Addr().(*net.TCPAddr).Port
+	unchecked := httputil.NewSingleHostReverseProxy(target)
+	unchecked.Transport = recorder
+	go func() {
+		_ = http.Serve(direct, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if sdkMode {
+				p.replay(w, r, false)
+
+				return
+			}
+			unchecked.ServeHTTP(w, r)
+		}))
+	}()
 
 	return p, l.Addr().(*net.TCPAddr).Port, nil
 }
