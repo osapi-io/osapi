@@ -921,6 +921,36 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a parameter that makes the kernel run a program as root, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"kernel.core_pattern","value":"core"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a key over 128 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","value":"1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a value that sysctl does not set, such as a path, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"vm.swappiness","value":"/bin/sh"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1275,6 +1305,26 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   `{"key":"vm.swappiness","value":""}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a key over 128 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				Body:   `{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","value":"1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a parameter that makes the kernel run a program as root, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/kernel.core_pattern",
+				Body:   `{"key":"kernel.core_pattern","value":"core"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

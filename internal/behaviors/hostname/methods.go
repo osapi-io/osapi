@@ -22,14 +22,6 @@ package hostname
 
 import (
 	"context"
-	"fmt"
-	"regexp"
-)
-
-// hostnamePattern is a hostname as RFC 1123 allows it: labels of letters, digits and
-// hyphens, with no hyphen at either end, up to 63 characters, joined by dots.
-var hostnamePattern = regexp.MustCompile(
-	`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$`,
 )
 
 // Get is the host's name.
@@ -52,11 +44,6 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
-	// The API checked the name, but the provider passes it to hostnamectl,
-	// so it is checked again here.
-	if len(in.Name) > 253 || !hostnamePattern.MatchString(in.Name) {
-		return Result{}, fmt.Errorf("invalid hostname %q", in.Name)
-	}
 	changed, err := p.SetHostname(ctx, in.Name)
 	if err != nil {
 		return Result{}, err

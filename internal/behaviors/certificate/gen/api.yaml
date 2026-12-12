@@ -7,10 +7,10 @@ components:
       name: name
       required: true
       schema:
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,resource_name
+        validate: required,resource_name,no_option
     CertificateGetName:
       description: The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one
       in: path
@@ -28,10 +28,10 @@ components:
       name: name
       required: true
       schema:
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,resource_name
+        validate: required,resource_name,no_option
     Hostname:
       description: 'Target: _all, _any, hostname, or label (group:web.dev).'
       in: path
@@ -63,10 +63,10 @@ components:
       properties:
         name:
           description: The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt
-          pattern: ^[a-zA-Z0-9_-]+$
+          pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,resource_name
+            validate: required,resource_name,no_option
         object:
           description: The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it
           minLength: 1

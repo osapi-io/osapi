@@ -457,6 +457,15 @@ func (s *APIPublicTestSuite) TestGetValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/schedule/--now",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name over 64 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -1011,6 +1020,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/schedule",
+				Body:   `{"name":"--now","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name over 64 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1494,6 +1513,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/schedule/--now",
+				Body:   `{"name":"--now"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name over 64 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1827,6 +1856,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/schedule/a%20b",
 				Body:   `{"name":"a b"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a name that is an option, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/schedule/--now",
+				Body:   `{"name":"--now"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

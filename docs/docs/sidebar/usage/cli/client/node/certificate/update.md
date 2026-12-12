@@ -206,11 +206,11 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                           | Flags            | Fails with       |
-| ------------------------------ | ---------------- | ---------------- |
-| A CA that osapi did not deploy | `--name nothing` | not found        |
-| A name that is an option       | `--name -r`      | not a valid name |
-| A name with a space            | `--name 'a b'`   | resource_name    |
+| Call                           | Flags            | Fails with    |
+| ------------------------------ | ---------------- | ------------- |
+| A CA that osapi did not deploy | `--name nothing` | not found     |
+| A name that is an option       | `--name -r`      | no_option     |
+| A name with a space            | `--name 'a b'`   | resource_name |
 
 ## Permission
 

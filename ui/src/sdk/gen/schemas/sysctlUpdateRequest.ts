@@ -8,7 +8,7 @@
 export interface SysctlUpdateRequest {
   /**
      * Value to set
-     * @pattern ^[^\r\n]*$
+     * @pattern ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$
      */
   value: string;
 }

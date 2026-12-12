@@ -119,9 +119,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                  |
-| ----- | ------ | -------- | ---------------------------------------- | ---------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The schedule, such as backup |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                   | DESCRIPTION                  |
+| ----- | ------ | -------- | ----------------------------- | ---------------------------- |
+| name  | string | yes      | pattern ^\[^-], max length 64 | The schedule, such as backup |
 
 ### Output (4)
 
@@ -157,7 +157,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                                                                          |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                                | The schedule, and the name of its units, such as backup for osapi-backup.timer                                       |
+| name         | string | yes      | pattern ^\[^-], max length 64                                           | The schedule, and the name of its units, such as backup for osapi-backup.timer                                       |
 | object       | string | yes      | min length 1, max length 255                                            | The object that holds the command, from osapi client file upload                                                     |
 | schedule     | string | yes      | pattern ^\[A-Za-z0-9\*.,:/~+_]\[A-Za-z0-9\*.,:/~+_ -]&#123;0,254&#125;$ | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily                                |
 | user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; root when empty                                                                        |
@@ -201,7 +201,7 @@ None. The method takes no input; its command needs only --target.
 
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                               |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| name         | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64                                | The schedule, such as backup                                              |
+| name         | string | yes      | pattern ^\[^-], max length 64                                           | The schedule, such as backup                                              |
 | object       | string | no       | min length 1, max length 255                                            | The object of the command; the schedule's own when empty                  |
 | schedule     | string | no       | pattern ^\[A-Za-z0-9\*.,:/~+_]\[A-Za-z0-9\*.,:/~+_ -]&#123;0,254&#125;$ | A new calendar; the schedule's own when empty                             |
 | user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; the schedule's own when empty               |
@@ -241,9 +241,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                              | DESCRIPTION                  |
-| ----- | ------ | -------- | ---------------------------------------- | ---------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9_-]+$, max length 64 | The schedule, such as backup |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                   | DESCRIPTION                  |
+| ----- | ------ | -------- | ----------------------------- | ---------------------------- |
+| name  | string | yes      | pattern ^\[^-], max length 64 | The schedule, such as backup |
 
 ### Output (2)
 

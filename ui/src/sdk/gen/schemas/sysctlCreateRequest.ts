@@ -7,14 +7,15 @@
 
 export interface SysctlCreateRequest {
   /**
-     * Parameter name, such as net.ipv4.ip_forward
+     * Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable.
      * @minLength 1
+     * @maxLength 128
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
      */
   key: string;
   /**
      * Value to set
-     * @pattern ^[^\r\n]*$
+     * @pattern ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$
      */
   value: string;
 }

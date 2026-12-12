@@ -211,10 +211,10 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### SysctlCreateInput
 
-| Field   | Type     | Description                                  |
-| ------- | -------- | -------------------------------------------- |
-| `Key`   | `string` | Parameter name, such as net.ipv4.ip_forward. |
-| `Value` | `string` | Value to set.                                |
+| Field   | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Key`   | `string` | Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper._, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc._, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable. |
+| `Value` | `string` | Value to set.                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### SysctlEntry
 

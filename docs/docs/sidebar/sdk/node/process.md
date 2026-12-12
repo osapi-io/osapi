@@ -140,7 +140,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field    | Type     | Description                                                                |
 | -------- | -------- | -------------------------------------------------------------------------- |
-| `PID`    | `int`    | The pid of the path. The process ID, such as 1234.                         |
+| `PID`    | `int`    | The pid of the path. The process ID, such as 1234; not 1, init.            |
 | `Signal` | `Signal` | Signal is a signal that osapi sends to a process, by its name without SIG. |
 
 ### RowStatus

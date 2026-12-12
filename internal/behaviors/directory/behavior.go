@@ -73,7 +73,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(made),
 		).
 		Example("A path with no directory", GetInput{Path: dir}, Entry{Path: dir}).
-		Fails("A relative path", GetInput{Path: "var/lib/x"}, "startswith"),
+		Fails("A relative path", GetInput{Path: "var/lib/x"}, "clean_path"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Make a directory, or give it its mode, owner and group").
 		Explain("Makes the directory, with the parents that are not there, or keeps the one "+
@@ -101,9 +101,12 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.MadeDir(dir, "0700"),
 			behavior.Reads(GetInput{Path: dir}, Entry{Path: dir, Exists: true, Mode: "0700"}),
 		).
-		Fails("A relative path", UpdateInput{Path: "var/lib/x", Mode: "0755"}, "startswith").
+		Fails("A relative path", UpdateInput{Path: "var/lib/x", Mode: "0755"}, "clean_path").
 		Fails("A mode that is not octal", UpdateInput{Path: dir, Mode: "rwx"}, "file_mode").
-		Fails("A setuid bit", UpdateInput{Path: dir, Mode: "4755"}, "setuid").
+		Fails("A setuid bit", UpdateInput{Path: dir, Mode: "4755"}, "dir_mode").
+		Fails("A sticky bit", UpdateInput{Path: dir, Mode: "1777"}, "dir_mode").
+		Fails("A path that is not clean", UpdateInput{Path: "/var/lib/../x", Mode: "0755"},
+			"clean_path").
 		Fails("An owner that is not a user name",
 			UpdateInput{Path: dir, Mode: "0755", Owner: "-x"}, "account_name").
 		Fails("A group that is not a group name",
@@ -137,7 +140,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A path with no directory", DeleteInput{Path: dir}, Result{Path: dir},
 			behavior.ReadsNone(GetInput{Path: dir}, Entry{Path: dir, Exists: true}, "exists"),
 		).
-		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "startswith").
+		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "clean_path").
 		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "of the system").
 		Fails("A directory under a tree of the system", DeleteInput{Path: "/usr/lib"},
 			"of the system"),

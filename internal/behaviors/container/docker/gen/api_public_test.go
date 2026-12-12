@@ -808,6 +808,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent an environment variable name that docker does not take as one, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker",
+				Body:   `{"name":"osapitest","image":"alpine:3.20","env":{"1X":"a"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an image that is an option, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -2128,6 +2138,16 @@ func (s *APIPublicTestSuite) TestExecValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/docker/osapitest/exec",
 				Body:   `{"name":"osapitest","command":null}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an environment variable name that docker does not take as one, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/exec",
+				Body:   `{"name":"osapitest","command":["env"],"env":{"1X":"a"}}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

@@ -49,7 +49,7 @@ type DirectoryUpdateInput struct {
 	Owner string `json:"owner,omitempty"`
 
 	// Absolute path of the directory; the parents that are not there are made with
-	// 0755.
+	// 0755. It is absolute and clean: no . or .. part, no // and no / at its end.
 	Path string `json:"path"`
 }
 
@@ -77,7 +77,8 @@ func (s *DirectoryService) Update(
 // DirectoryDeleteInput is the input of DirectoryService.Delete. A field of the
 // path goes in the path, and each other field in the body.
 type DirectoryDeleteInput struct {
-	// Absolute path of the directory.
+	// Absolute path of the directory. It is absolute and clean: no . or .. part,
+	// no // and no / at its end.
 	Path string `json:"path"`
 
 	// Also remove what the directory holds; without it, only an empty directory is

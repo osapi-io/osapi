@@ -116,7 +116,7 @@ The command fails in these cases:
 
 | Call            | Flags              | Fails with |
 | --------------- | ------------------ | ---------- |
-| A relative path | `--path var/lib/x` | startswith |
+| A relative path | `--path var/lib/x` | clean_path |
 
 ## Permission
 

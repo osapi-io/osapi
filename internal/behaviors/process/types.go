@@ -32,9 +32,10 @@ type GetInput struct {
 }
 
 // SignalInput is the signal to send, and the process to send it to. The
-// PID has the limit of GetInput.
+// PID has the upper limit of GetInput, and is 2 or more: 1 is init, which
+// osapi does not signal.
 type SignalInput struct {
-	PID    int          `json:"pid"    validate:"required,min=1,max=4194304" doc:"The process ID, such as 1234"                   telemetry:"attr"`
+	PID    int          `json:"pid"    validate:"required,min=2,max=4194304" doc:"The process ID, such as 1234; not 1, init"      telemetry:"attr"`
 	Signal types.Signal `json:"signal" validate:"required,enum"              doc:"The signal: TERM, KILL, HUP, INT, USR1 or USR2" telemetry:"attr"`
 }
 

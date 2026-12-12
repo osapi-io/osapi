@@ -97,18 +97,6 @@ func newWriter(
 	}, nil
 }
 
-// check refuses a name that starts with a dash, which a person reads as an
-// option.
-func check(
-	name string,
-) error {
-	if strings.HasPrefix(name, "-") {
-		return fmt.Errorf("%q is not a valid name for a CA", name)
-	}
-
-	return nil
-}
-
 // path is the file of the CA name that osapi deploys.
 func (w *writer) path(
 	name string,
@@ -162,9 +150,6 @@ func (w *writer) Deploy(
 	obj string,
 	create bool,
 ) (bool, error) {
-	if err := check(name); err != nil {
-		return false, err
-	}
 	path := w.path(name)
 	rec, owned, err := w.owned(ctx, path)
 	if err != nil {
@@ -216,9 +201,6 @@ func (w *writer) Remove(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if err := check(name); err != nil {
-		return false, err
-	}
 	path := w.path(name)
 	rec, owned, err := w.owned(ctx, path)
 	if err != nil || !owned {

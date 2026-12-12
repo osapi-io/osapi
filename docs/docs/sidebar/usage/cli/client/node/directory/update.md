@@ -165,9 +165,11 @@ The command fails in these cases:
 
 | Call                             | Flags                                                            | Fails with   |
 | -------------------------------- | ---------------------------------------------------------------- | ------------ |
-| A relative path                  | `--path var/lib/x --mode 0755`                                   | startswith   |
+| A relative path                  | `--path var/lib/x --mode 0755`                                   | clean_path   |
 | A mode that is not octal         | `--path /var/lib/osapi-directory-example --mode rwx`             | file_mode    |
-| A setuid bit                     | `--path /var/lib/osapi-directory-example --mode 4755`            | setuid       |
+| A setuid bit                     | `--path /var/lib/osapi-directory-example --mode 4755`            | dir_mode     |
+| A sticky bit                     | `--path /var/lib/osapi-directory-example --mode 1777`            | dir_mode     |
+| A path that is not clean         | `--path /var/lib/../x --mode 0755`                               | clean_path   |
 | An owner that is not a user name | `--path /var/lib/osapi-directory-example --mode 0755 --owner -x` | account_name |
 | A group that is not a group name | `--path /var/lib/osapi-directory-example --mode 0755 --group -x` | account_name |
 

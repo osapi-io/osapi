@@ -94,12 +94,12 @@ components:
     HostnameUpdateRequest:
       properties:
         name:
-          description: The hostname to set, such as web-01
-          format: hostname
+          description: The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
           maxLength: 253
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=253,hostname
+            validate: required,max=253,dns_name
       required:
         - name
       type: object
