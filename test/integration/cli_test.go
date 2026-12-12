@@ -250,11 +250,10 @@ func runDirect(
 ) (string, string, int) {
 	cmd := exec.Command(binaryPath, append([]string{"-f", configPath}, args...)...)
 	cmd.Dir = dir
-	direct := controllerURL
-	if sdkMode {
-		direct = fmt.Sprintf("http://127.0.0.1:%d", directPort)
-	}
-	cmd.Env = append(clientEnv(), "OSAPI_CONTROLLER_CLIENT_URL="+direct)
+	cmd.Env = append(
+		clientEnv(),
+		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_URL=http://127.0.0.1:%d", directPort),
+	)
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
