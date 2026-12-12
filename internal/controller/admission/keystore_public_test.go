@@ -565,6 +565,59 @@ func (s *KeyStorePublicTestSuite) existing() []byte {
 	return data
 }
 
+func (s *KeyStorePublicTestSuite) TestForgetAgentKey() {
+	record, err := json.Marshal(admission.AcceptedAgent{
+		MachineID: "machine-001",
+		Hostname:  "web-01",
+		PublicKey: s.pubKey,
+	})
+	s.Require().NoError(err)
+	// read expects one read of the record from the store.
+	read := func() {
+		m := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+		m.EXPECT().Value().Return(record)
+		s.mockKV.EXPECT().
+			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+			Return(m, nil)
+	}
+
+	tests := []struct {
+		name string
+		// cache reads the record into the cache before the forget.
+		cache        bool
+		validateFunc func(forgot bool)
+	}{
+		{
+			name:  "when the cache has the key, it drops it and the next lookup reads the store",
+			cache: true,
+			validateFunc: func(forgot bool) {
+				s.True(forgot)
+				read()
+				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the cache does not have the key, it reports none",
+			validateFunc: func(forgot bool) {
+				s.False(forgot)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.cache {
+				read()
+				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+			}
+
+			tc.validateFunc(s.watcher.ForgetAgentKey("machine-001"))
+		})
+	}
+}
+
 func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 	tests := []struct {
 		name         string

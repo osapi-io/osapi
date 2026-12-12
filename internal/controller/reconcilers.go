@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -59,6 +60,7 @@ func provide(
 	cert natscert.Deps,
 	cond conditions.Deps,
 	pending pendingconfirm.Deps,
+	keys keycache.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
@@ -71,6 +73,7 @@ func provide(
 			pendingconfirm.Reconciler,
 			func() pendingconfirm.Deps { return pending },
 		),
+		reconciler.Provide(keycache.Reconciler, func() keycache.Deps { return keys }),
 	)
 }
 
@@ -113,6 +116,9 @@ func startReconcilers(
 	cond := conditions.Deps{Store: conn.NATS, Registry: conn.RegistryBucket, Records: kv.Bucket}
 	cond.Notifier, cond.Renotify = notifier(log, cfg.Controller.Notifications)
 	pending := pendingconfirm.Deps{Jobs: conn.Jobs}
+	// The key cache of this controller follows the enrollment bucket, so a
+	// change that another controller makes reaches it.
+	keys := keycache.Deps{Keys: enrolled.watcher, Audit: auditLog}
 	if err := provideFn(
 		hostname.Deps{Jobs: conn.Jobs},
 		revoke,
@@ -121,6 +127,7 @@ func startReconcilers(
 		cert,
 		cond,
 		pending,
+		keys,
 	); err != nil {
 		return nil, err
 	}

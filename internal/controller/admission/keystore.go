@@ -66,7 +66,7 @@ var (
 func acceptedKey(
 	machineID string,
 ) string {
-	return acceptedKVPrefix + machineID
+	return AcceptedKVPrefix + machineID
 }
 
 // recordAgentKey stores an accepted agent's public keys, keyed by machine ID,
@@ -127,7 +127,7 @@ func (w *Watcher) recordAgentKey(
 		)
 	}
 
-	w.invalidateAgentKey(pending.MachineID)
+	w.ForgetAgentKey(pending.MachineID)
 
 	return nil
 }
@@ -204,7 +204,7 @@ func (w *Watcher) RenameAgentKey(
 		return fmt.Errorf("rename accepted agent %s: %w", machineID, err)
 	}
 
-	w.invalidateAgentKey(machineID)
+	w.ForgetAgentKey(machineID)
 
 	return nil
 }
@@ -222,7 +222,7 @@ func (w *Watcher) refuseHeldHostname(
 		return fmt.Errorf("list admitted machines: %w", err)
 	}
 	for _, key := range keys {
-		other, ok := strings.CutPrefix(key, acceptedKVPrefix)
+		other, ok := strings.CutPrefix(key, AcceptedKVPrefix)
 		if !ok || other == machineID {
 			continue
 		}
@@ -257,7 +257,7 @@ func (w *Watcher) RemoveAgentKey(
 		return fmt.Errorf("remove accepted agent %s: %w", machineID, err)
 	}
 
-	w.invalidateAgentKey(machineID)
+	w.ForgetAgentKey(machineID)
 
 	return nil
 }
@@ -310,9 +310,10 @@ func (w *Watcher) cachedAgentKey(
 	return &cached, true
 }
 
-// cacheAgentKey stores a copy of a record for later lookups. The cache is
-// invalidated by acceptance and removal, never by elapsed time: a time-based
-// entry would leave a removed agent verifying until it expired.
+// cacheAgentKey stores a copy of a record for later lookups. A change of the
+// record in the enrollment bucket drops it, from any controller, never
+// elapsed time: a time-based entry would leave a removed agent verifying
+// until it expired.
 func (w *Watcher) cacheAgentKey(
 	machineID string,
 	record *AcceptedAgent,
@@ -338,13 +339,19 @@ func (w *Watcher) keyCacheGeneration() uint64 {
 	return w.keyCacheGen
 }
 
-// invalidateAgentKey drops a machine ID's cached record.
-func (w *Watcher) invalidateAgentKey(
+// ForgetAgentKey drops a machine ID's cached record, and reports whether the
+// cache had one. The next lookup reads the record from the enrollment
+// bucket. The keycache reconciler calls it for each change of a record in
+// the bucket, so a change that another controller makes reaches this one.
+func (w *Watcher) ForgetAgentKey(
 	machineID string,
-) {
+) bool {
 	w.keyCacheMu.Lock()
 	defer w.keyCacheMu.Unlock()
 
+	_, cached := w.keyCache[machineID]
 	delete(w.keyCache, machineID)
 	w.keyCacheGen++
+
+	return cached
 }

@@ -219,7 +219,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 		s.Equal("the request has no NATS user key", reply.Error)
 		s.Equal(0, calls)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("a request that is not JSON gets why", func() {

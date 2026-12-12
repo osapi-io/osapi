@@ -43,7 +43,7 @@ func (s *StorePublicTestSuite) admitted(
 	machineID string,
 	at time.Time,
 ) {
-	s.put(admission.AcceptedKVPrefix()+machineID, admission.AcceptedAgent{
+	s.put(admission.AcceptedKVPrefix+machineID, admission.AcceptedAgent{
 		MachineID: machineID, Hostname: "web-" + machineID, Fingerprint: s.fp, AcceptedAt: at,
 	})
 }
@@ -70,11 +70,11 @@ func (s *StorePublicTestSuite) TestDelete() {
 		s.ErrorIs(s.watcher.Delete(context.Background(), "m-x"), admission.ErrNotFound)
 	})
 
-	for _, prefix := range []string{admission.AcceptedKVPrefix(), admission.RevokedKVPrefix()} {
+	for _, prefix := range []string{admission.AcceptedKVPrefix, admission.RevokedKVPrefix()} {
 		s.Run("when the "+prefix+" record cannot be deleted returns the error", func() {
 			kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failDelete: prefix}
 			data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
-			kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
+			kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 			w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
 			s.ErrorContains(w.Delete(context.Background(), "m-1"), "kv: down")
@@ -197,7 +197,7 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 			name: "when the record does not read deletes nothing",
 			setup: func(*admissionMocks.MockSeen) {
 				s.admitted("m-1", s.at.Add(-48*time.Hour))
-				s.kv.failGet = admission.AcceptedKVPrefix()
+				s.kv.failGet = admission.AcceptedKVPrefix
 			},
 			validateFunc: func(_ time.Duration, err error, log *joinLog, deleted int64) {
 				s.ErrorContains(err, "kv: down")
@@ -236,7 +236,7 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 			name: "when the delete fails returns the error and writes no audit entry",
 			setup: func(seen *admissionMocks.MockSeen) {
 				s.admitted("m-1", s.at.Add(-48*time.Hour))
-				s.kv.failDelete = admission.AcceptedKVPrefix()
+				s.kv.failDelete = admission.AcceptedKVPrefix
 				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
 				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(time.Time{}, nil)
 			},
