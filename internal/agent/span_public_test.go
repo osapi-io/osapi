@@ -150,7 +150,7 @@ func (s *SpanPublicTestSuite) TestRecordOutcome() {
 			},
 		},
 		{
-			name: "when the item is not found adds an event and is not an error",
+			name: "when a read does not find the item adds an event and is not an error",
 			response: job.Response{
 				Status:    types.AgentJobStatusFailed,
 				Error:     "service not found",
@@ -166,6 +166,21 @@ func (s *SpanPublicTestSuite) TestRecordOutcome() {
 					map[string]string{"job.error": "service not found"},
 					attrs(span.Events()[0].Attributes),
 				)
+			},
+		},
+		{
+			name: "when a write does not find the item marks the span as an error",
+			response: job.Response{
+				Status:    types.AgentJobStatusFailed,
+				Error:     "service not found",
+				ErrorCode: job.ErrorCodeNotFound,
+			},
+			requestType: types.JobTypeModify,
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(map[string]string{"job.status": "failed"}, attrs(span.Attributes()))
+				s.Equal(codes.Error, span.Status().Code)
+				s.Equal("service not found", span.Status().Description)
+				s.Empty(span.Events())
 			},
 		},
 		{
