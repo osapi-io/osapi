@@ -162,6 +162,11 @@ var natsAuth = config.NATSAuthDir(NATSKeyDir)
 // file that does not exist.
 var natsJetStream = filepath.Join(NATSKeyDir, "jetstream")
 
+// controllerPub is the public key of the controller, which the controller
+// makes in its key directory at its first start, and which the install
+// copies to the key directory of NATS.
+const controllerPub = "controller.pub"
+
 // controllerAuth is the copy of the credentials of NATS that the
 // controller uses.
 var controllerAuth = filepath.Join(ControllerDir, "nats-auth")
