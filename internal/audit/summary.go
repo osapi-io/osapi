@@ -72,7 +72,10 @@ func SensitiveFields() map[string]bool {
 }
 
 // Summarize returns what a request asked for, in a form an audit log can keep:
-// the JSON body with sensitive values replaced and the whole thing capped.
+// the JSON body with sensitive values replaced, each field of digests by its
+// length and its SHA-256 (behavior.Digest), and the whole thing capped.
+// digests are the fields tagged audit:"digest" of the operation of the
+// request, such as args of command exec.
 //
 // A body that is not JSON is described rather than stored, because an audit entry
 // is not the place to keep an arbitrary upload. An empty body summarizes to
@@ -80,6 +83,7 @@ func SensitiveFields() map[string]bool {
 func Summarize(
 	body []byte,
 	contentType string,
+	digests []string,
 ) string {
 	if len(body) == 0 {
 		return ""
@@ -92,6 +96,13 @@ func Summarize(
 	var parsed any
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return fmt.Sprintf("[unparsable json, %d bytes]", len(body))
+	}
+	if fields, ok := parsed.(map[string]any); ok {
+		for _, name := range digests {
+			if v, ok := fields[name]; ok {
+				fields[name] = behavior.Digest(v)
+			}
+		}
 	}
 
 	// marshalJSON is the package's existing seam, in stream_store.go. Reaching

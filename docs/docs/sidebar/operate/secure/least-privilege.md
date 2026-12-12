@@ -689,10 +689,10 @@ osapi does not use root for a ping.
 
 - **A broker for the controller and the NATS server.** They need no root, so
   they have no broker.
-- **`command exec`, `command shell` and `docker exec`.** `command exec` and
-  `command shell` run a command that the caller gives, as `osapi`, without root.
-  `docker exec` runs through a privileged step of `docker`, which is root
-  equivalent. `agent.command.enabled` turns them on, and only the admin role has
-  their permissions.
+- **`command exec`, `command shell` and `docker exec`.** Each runs a command
+  that the caller gives, as root, through a privileged step that is root
+  equivalent: `run` of `command` and `exec` of `docker`. A command never runs as
+  `osapi`. Only a host whose enabled list names `command` runs them, and only
+  the admin role has their permissions.
 - **The rule for a new behavior.** `osapi dsl behavior spec get` gives the rule
   that a behavior obeys to declare its calls and steps.

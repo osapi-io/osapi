@@ -87,7 +87,7 @@ export const getGetJobsUrl = (params?: GetJobsParams,) => {
 }
 
 /**
- * Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs.
+ * Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
  * @summary List jobs
  */
 export const getJobs = async (params?: GetJobsParams, options?: Parameters<typeof apiFetch>[1]): Promise<getJobsResponse> => {
@@ -213,7 +213,7 @@ export const getGetJobByIDUrl = (id: string,) => {
 }
 
 /**
- * Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found.
+ * Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
  * @summary Get job detail
  */
 export const getJobByID = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getJobByIDResponse> => {

@@ -36,6 +36,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	jobgroup "github.com/osapi-io/osapi/internal/controller/endpoints/job"
@@ -160,6 +161,31 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when a job ran command exec, its arguments are their length and their SHA-256",
+			setup: func() {
+				j := queued()
+				j.Operation = map[string]any{
+					"type": "behavior.command.exec",
+					"data": map[string]any{"command": "curl", "args": []any{"marker"}},
+				}
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatus(""), client.DefaultPageSize, 0, gomock.Nil()).
+					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
+			},
+			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				data, _ := got.Items[0].Operation.Data.(map[string]any)
+				s.Equal("curl", data["command"])
+				s.Equal("(10 bytes, sha256 "+
+					"cafd8c2aed7df1215aba869a0ae5b6f06b9b8f354aa09461fbe8433ac3f84c7a)",
+					data["args"])
+				body, err := json.Marshal(got)
+				s.Require().NoError(err)
+				s.NotContains(string(body), "marker")
+			},
+		},
+		{
 			name: "when the caller gives a status, a limit and an offset, it reads that page",
 			in:   jobgroup.ListInput{Status: "failed", Limit: 3, Offset: 6},
 			setup: func() {
@@ -281,6 +307,28 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Require().Len(got.Timeline, 2)
 				s.Equal("2026-11-17T08:00:00Z", got.Timeline[0].Timestamp)
 				s.Equal("boom", got.Timeline[1].Error)
+			},
+		},
+		{
+			name: "when the job ran command shell, its answer holds no part of the command",
+			setup: func() {
+				qj := queued()
+				qj.Operation = map[string]any{
+					"type": "behavior.command.shell",
+					"data": map[string]any{"command": "echo marker", "cwd": "/tmp"},
+				}
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(got jobgroup.DetailResponse, err error) {
+				s.Require().NoError(err)
+				data, _ := got.Operation.Data.(map[string]any)
+				s.Equal("/tmp", data["cwd"])
+				s.Equal("(11 bytes, sha256 "+
+					"d08e644fd55ce07ba6e7b030e5cdd5181ec48150a490dd6af8231825beebcaae)",
+					data["command"])
+				body, err := json.Marshal(got)
+				s.Require().NoError(err)
+				s.NotContains(string(body), "marker")
 			},
 		},
 		{

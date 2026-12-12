@@ -41,9 +41,6 @@ agent:
   metrics:
     enabled: true
     port: 9091
-  # Command exec, command shell and docker exec. On here, for development and tests. The default is off.
-  command:
-    enabled: true
   # PKI enrollment and job verification. Always on: the agent asks to join
   # at its first start, and takes jobs once the controller admits it. The
   # key directory is not the controller's, because the agent keeps the

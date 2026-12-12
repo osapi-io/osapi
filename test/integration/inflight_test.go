@@ -117,7 +117,6 @@ func (s *InFlightSuite) TestJobOutlivesNewLabels() {
 	s.Require().Zero(code)
 
 	r := <-done
-	skipIfCommandOff(s.T(), r.out)
 	s.T().Logf("%s%s", r.stderr, r.out)
 	s.Require().Zero(r.code)
 	var body struct {

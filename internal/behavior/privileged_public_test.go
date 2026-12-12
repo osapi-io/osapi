@@ -307,6 +307,9 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 	chmod := behavior.Privileged("chmod", func(context.Context, string, modeIn) (int, error) {
 		return 0, nil
 	}).Arg("mode", `[0-7]{4}`)
+	argv := behavior.Privileged("run", func(context.Context, string, listIn) (int, error) {
+		return 0, nil
+	}).Data("words", 64).Data("env", 8)
 	tests := []struct {
 		name string
 		step *behavior.PrivilegedStep
@@ -330,6 +333,17 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 			step: list,
 			in:   listIn{Words: []string{"ls", "cat"}, Env: []byte("A=1")},
 			want: map[string]string{"words": "[ls, cat]", "env": "(secret, 3 bytes)"},
+		},
+		{
+			name: "when a list is data, it is one digest of its JSON, not a digest of each item",
+			step: argv,
+			in:   listIn{Words: []string{"hi", "there"}, Env: []byte("A=1")},
+			want: map[string]string{
+				"words": "(14 bytes, sha256 " +
+					"26f11752635611b723aa38ccecd776526391eecaa05ff6199d2a3c2bc80e5373)",
+				"env": "(3 bytes, sha256 " +
+					"f1d316d330440dea46d96ad43f6562ff9411c1b84700794dcd584f18146a18f6)",
+			},
 		},
 		{
 			name: "when a field is a mode, it is octal, as chmod takes it",

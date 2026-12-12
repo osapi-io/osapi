@@ -713,17 +713,16 @@ under it. A step that fails stops its scenario. The scenarios are the join with
 a token and its refusals, the admission changes, the rotation of the agent's
 keys and of the controller's key, a sealed secret that a job opens, the agent's
 service, which runs as root on Linux only, a signal to a process that a command
-starts, a command on an agent that has commands off, and a reboot. A scenario
-with `labOnly` runs only against a deployment such as the lab, because it takes
-its target down: the reboot never runs on the CI runner. `fixtureAgent` sets
-keys of a fixture agent's config, such as `command.enabled: false`. Do not write
-a flow as a test method of its own: add a scenario. The exception is a case that
-sends a request that the CLI cannot make, such as a token that is expired or
-that another key signed: it is a test method that sends raw HTTP, such as
-`TestBadTokens` in `authz_allow_test.go`. `TestEachStepIsACommand`, in
-`scenario_test.go`, has no build tag. It fails for a step whose command or flag
-does not exist, for an unknown check, and for a placeholder that no step before
-it keeps.
+starts, and a reboot. A scenario with `labOnly` runs only against a deployment
+such as the lab, because it takes its target down: the reboot never runs on the
+CI runner. `fixtureAgent` sets keys of a fixture agent's config, such as
+`metrics.enabled: false`. Do not write a flow as a test method of its own: add a
+scenario. The exception is a case that sends a request that the CLI cannot make,
+such as a token that is expired or that another key signed: it is a test method
+that sends raw HTTP, such as `TestBadTokens` in `authz_allow_test.go`.
+`TestEachStepIsACommand`, in `scenario_test.go`, has no build tag. It fails for
+a step whose command or flag does not exist, for an unknown check, and for a
+placeholder that no step before it keeps.
 
 The fixture runs where the suite runs. Thus against a deployment such as the
 lab, the `host` commands and `SecurityDefaultsSuite` run against a fixture. Each
@@ -810,9 +809,9 @@ OSAPI_INTEGRATION_TARGET=ubuntu-1 \
 just go-unit-int
 ```
 
-Against the lab, the agents keep their own config. The lab's agents have
-`agent.command.enabled` on, so the command tests run there. A command test skips
-on an agent that has it off.
+Against the lab, the agents keep their own config. The lab installs each agent
+with each behavior enabled, `command` too, so the command tests run there as
+root.
 
 ### Test helpers
 

@@ -388,9 +388,8 @@ func startServiceAgent() error {
 }
 
 // addAgentSettings gives the installed config the agent settings of the
-// suite's config, such as agent.command.enabled, which the tests of
-// command exec need. The join keeps the NATS settings and the key
-// directory, so those stay as the install wrote them.
+// suite's config, such as the metrics server. The join keeps the NATS
+// settings and the key directory, so those stay as the install wrote them.
 func addAgentSettings() error {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "test", "integration", "osapi.yaml"))
 	if err != nil {

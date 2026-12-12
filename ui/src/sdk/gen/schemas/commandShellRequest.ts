@@ -7,12 +7,12 @@
 
 export interface CommandShellRequest {
   /**
-     * The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log
+     * The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256
      * @minLength 1
      * @pattern ^[^-]
      */
   command: string;
-  /** The directory to run it in; the agent's own when empty */
+  /** The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB */
   cwd?: string;
   /**
      * Seconds to let it run before it is stopped, up to 300; 30 when 0

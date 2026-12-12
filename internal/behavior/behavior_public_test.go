@@ -71,6 +71,19 @@ func readLeaky(
 	return entry{}, nil
 }
 
+// digestIn has a field that a record keeps only as its digest.
+type digestIn struct {
+	Args []string `json:"args,omitempty" validate:"omitempty" doc:"test" audit:"digest"`
+}
+
+func readDigest(
+	_ context.Context,
+	_ testProvider,
+	_ digestIn,
+) (entry, error) {
+	return entry{}, nil
+}
+
 // readBare takes a bare string, which has no fields to make flags of.
 func readBare(
 	_ context.Context,

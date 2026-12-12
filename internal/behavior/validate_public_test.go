@@ -958,6 +958,20 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			wantRules: []string{behavior.RuleTag},
 		},
 		{
+			name: "when an input field is a digest and a span attribute",
+			b: behavior.Define(
+				"sysctl",
+				"x",
+				behavior.Node,
+				onLinux,
+				behavior.Read("get", func(context.Context, testProvider, badDigestIn) (entry, error) {
+					return entry{}, nil
+				}).
+					Describe("Get"),
+			),
+			wantRules: []string{behavior.RuleTag},
+		},
+		{
 			name: "when an output field has the old secret tag, which is not a key",
 			b: behavior.Define(
 				"sysctl",
@@ -1310,6 +1324,10 @@ type badKeyOut struct {
 	Entries []struct {
 		Key string `json:"key" doc:"The \"key\"" secrte:"true" `
 	} `json:"entries" doc:"The entries"`
+}
+
+type badDigestIn struct {
+	Key string `json:"key" validate:"required" doc:"The key" audit:"digest" telemetry:"attr"`
 }
 
 type badKeyIn struct {

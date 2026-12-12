@@ -1095,7 +1095,7 @@ paths:
       x-osapi-program: true
   /api/audit:
     get:
-      description: Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries.
+      description: Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
       operationId: GetAuditLogs
       parameters:
         - description: Maximum number of entries to return.
@@ -1211,7 +1211,7 @@ paths:
       x-osapi-method: list
   /api/audit/{id}:
     get:
-      description: Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found.
+      description: Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
       operationId: GetAuditLogByID
       parameters:
         - description: The audit entry ID.
@@ -1280,7 +1280,7 @@ paths:
       x-osapi-method: get
   /api/audit/export:
     get:
-      description: 'Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope.'
+      description: 'Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope. The arguments of command exec and the command line of command shell are only their length and their SHA-256.'
       operationId: GetAuditExport
       parameters:
         - description: 'The next of the page before: the page has the entries after it. Empty for the first page.'
@@ -1927,7 +1927,7 @@ paths:
       x-osapi-method: status
   /api/job:
     get:
-      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs.
+      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
       operationId: GetJobs
       parameters:
         - description: Filter jobs by status.
@@ -2062,7 +2062,7 @@ paths:
             id: 550e8400-e29b-41d4-a716-446655440000
       x-osapi-method: delete
     get:
-      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found.
+      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
       operationId: GetJobByID
       parameters:
         - description: UUID of the job to retrieve.
@@ -3909,7 +3909,7 @@ paths:
       x-osapi-method: update
   /api/node/{hostname}/command/exec:
     post:
-      description: 'Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. Only the admin role may run it, and the agent runs it only where agent.command.enabled is true.'
+      description: 'Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. It runs as root through the root broker, on a host whose enabled list names command (osapi agent privileged enable --name command). Only the admin role may run it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the JSON of the arguments.'
       operationId: PostNodeCommandExec
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -3989,7 +3989,7 @@ paths:
       x-osapi-method: exec
   /api/node/{hostname}/command/shell:
     post:
-      description: 'Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec''s command:execute: a token that may run a program may not open a shell. Only the admin role gets it.'
+      description: 'Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec''s command:execute: a token that may run a program may not open a shell. Only the admin role gets it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the command line.'
       operationId: PostNodeCommandShell
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4699,7 +4699,7 @@ paths:
             state: stopped
       x-osapi-method: list
     post:
-      description: 'Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. An agent with agent.command.enabled false refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker''s standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.'
+      description: 'Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. A host whose enabled list does not name command refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker''s standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.'
       operationId: PostNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4896,7 +4896,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/docker/{name}/exec:
     post:
-      description: 'Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. An agent with agent.command.enabled false refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].'
+      description: 'Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. A host whose enabled list does not name command (osapi agent privileged enable --name command) refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].'
       operationId: PostNodeDockerExec
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -13812,24 +13812,24 @@ components:
     CommandExecRequest:
       properties:
         args:
-          description: Its arguments, each one word, such as -la /tmp
+          description: Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON
           items:
             type: string
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,jsonmax=56320
         command:
-          description: The program, a name on the agent's PATH or a path, such as ls
+          description: The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB
           minLength: 1
           pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,startsnotwith=-
+            validate: required,min=1,startsnotwith=-,jsonmax=4096
         cwd:
-          description: The directory to run it in; the agent's own when empty
+          description: The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,jsonmax=4096
         timeout:
           description: Seconds to let it run before it is stopped, up to 300; 30 when 0
           maximum: 300
@@ -13889,17 +13889,17 @@ components:
     CommandShellRequest:
       properties:
         command:
-          description: The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log
+          description: The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256
           minLength: 1
           pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,startsnotwith=-
+            validate: required,min=1,startsnotwith=-,jsonmax=56320
         cwd:
-          description: The directory to run it in; the agent's own when empty
+          description: The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,jsonmax=4096
         timeout:
           description: Seconds to let it run before it is stopped, up to 300; 30 when 0
           maximum: 300

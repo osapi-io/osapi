@@ -22,6 +22,12 @@ The commands for them are under `osapi client`, such as
 `endpoint list` shows has one flag for each input field of its method, named as
 the field is in JSON, with `_` as `-`.
 
+The answers of `osapi client job get` and `job list`, and the entries of
+`osapi client audit get` and `audit list`, give the length and the SHA-256 of
+the command line of `command shell`, and of the JSON of the arguments of
+`command exec`, such as `["-la","/tmp"]`, not the text. To prove which command
+ran, compare its SHA-256 with the hash.
+
 The permission of each method is in `dsl endpoint get --json`. A token without
 it gets 403. Reads need `<group>:read` and changes need `<group>:write`, unless
 the method names a different one.

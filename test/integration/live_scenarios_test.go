@@ -33,10 +33,14 @@ func liveWriteScenarios() []scenario {
 			name: "a signal stops a process that a command started", writeOp: "PROCESS",
 			steps: []step{
 				{
-					name: "start a sleep in its own session",
+					// The unit of the command ends each process that the command
+					// starts, so the sleep runs in a unit of its own.
+					name: "start a sleep in its own unit",
 					cli: []string{
 						"client", "node", "command", "shell", "--target", "{target}", "--json",
-						"--command", "setsid sleep 300 </dev/null >/dev/null 2>&1 & printf %s $!",
+						"--command", "u=osapi-int-sleep-$$; systemd-run --quiet --collect " +
+							"--unit=$u sleep 300 && " +
+							"printf %s \"$(systemctl show --property=MainPID --value $u)\"",
 					},
 					checks:  []check{{path: "results[0].stdout", op: "nonempty"}},
 					capture: map[string]string{"pid": "results[0].stdout"},
@@ -93,50 +97,6 @@ func liveWriteScenarios() []scenario {
 					"--pid", "{pid}", "--signal", "KILL", "--json",
 				},
 			}},
-		},
-		{
-			name:             "an agent with commands off refuses a command, with the reason",
-			writeOp:          "COMMAND",
-			fixture:          true,
-			fixtureAutoAdmit: true,
-			fixtureAgent:     map[string]any{"command": map[string]any{"enabled": false}},
-			steps: []step{
-				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
-				ready("the agent is Ready"),
-				{
-					// A host's refusal is a row of the result, not the exit code.
-					name: "command exec is refused",
-					on:   onFixture,
-					cli: []string{
-						"client", "node", "command", "exec", "--target", "{host}",
-						"--command", "true", "--json",
-					},
-					checks: []check{
-						{path: "results[0].status", op: "==", want: "failed"},
-						{
-							path: "results[0].error",
-							op:   "contains",
-							want: "command execution is disabled",
-						},
-					},
-				},
-				{
-					name: "command shell is refused",
-					on:   onFixture,
-					cli: []string{
-						"client", "node", "command", "shell", "--target", "{host}",
-						"--command", "true", "--json",
-					},
-					checks: []check{
-						{path: "results[0].status", op: "==", want: "failed"},
-						{
-							path: "results[0].error",
-							op:   "contains",
-							want: "command execution is disabled",
-						},
-					},
-				},
-			},
 		},
 		{
 			name: "a reboot of a lab VM brings its agent back on a new boot", writeOp: "POWER",

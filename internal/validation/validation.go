@@ -23,6 +23,7 @@ package validation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -299,6 +300,20 @@ func init() {
 		return err == nil
 	})
 
+	// jsonmax=N refuses a value whose JSON, as encoding/json writes it, is
+	// over N bytes: each <, > and & is 6 bytes. The input of a privileged
+	// step is at most 64 KiB of JSON, so a field that goes to a step gets a
+	// limit, and a request past it gets 400, not a failure at the broker.
+	_ = instance.RegisterValidation("jsonmax", func(fl validator.FieldLevel) bool {
+		limit, err := strconv.Atoi(fl.Param())
+		if err != nil {
+			return false
+		}
+		b, err := json.Marshal(fl.Field().Interface())
+
+		return err == nil && len(b) <= limit
+	})
+
 	// calendar validates a calendar of systemd's OnCalendar=; CalendarPattern
 	// says what it permits. The agent checks it with systemd-analyze too.
 	_ = instance.RegisterValidation("calendar", func(fl validator.FieldLevel) bool {
@@ -461,6 +476,8 @@ func init() {
 	rule.Register("ssh_fingerprint", rule.Pattern(sshFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
+	// The limit of jsonmax is in the doc of the field.
+	rule.Register("jsonmax", rule.None)
 	// A pattern cannot say what these check: a target the controller
 	// resolves, a known fact key, a duration that a
 	// parser reads, or a length that is config. The spec shows the type.
@@ -548,6 +565,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"%q is not a valid file mode (expected three or four octal digits, e.g., 0644)",
 			fe.Value(),
 		)
+	},
+	"jsonmax": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("its JSON is over %s bytes", fe.Param())
 	},
 	"calendar": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

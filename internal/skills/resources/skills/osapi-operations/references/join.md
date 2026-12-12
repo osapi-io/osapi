@@ -38,6 +38,14 @@ sudo osapi agent privileged enable --name docker --json
 sudo osapi agent privileged disable --name docker --json
 ```
 
+`command` is the one opt-in of each command that a caller names: command exec
+and command shell, which run as root, and docker exec. Enable it only on a host
+where a root command is acceptable:
+
+```sh
+sudo osapi agent privileged enable --name command --json
+```
+
 On a host where SELinux is enabled, the install of the agent loads the SELinux
 module of osapi, which lets systemd start the units of the broker. Read the
 module, and whether the host has it loaded:

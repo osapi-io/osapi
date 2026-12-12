@@ -147,6 +147,31 @@ func (s *HostPublicTestSuite) TestTime() {
 	}
 }
 
+func (s *HostPublicTestSuite) TestRunsCommands() {
+	tests := []struct {
+		name string
+		h    host.Host
+		want bool
+	}{
+		{
+			name: "a host whose enabled list names command runs a caller's command",
+			h:    host.Host{CommandEnabled: func() bool { return true }},
+			want: true,
+		},
+		{
+			name: "a host whose enabled list does not name command runs none",
+			h:    host.Host{CommandEnabled: func() bool { return false }},
+		},
+		{name: "a host with no reader of the enabled list runs none"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.h.RunsCommands())
+		})
+	}
+}
+
 func (s *HostPublicTestSuite) TestName() {
 	name := "web-01"
 	tests := []struct {

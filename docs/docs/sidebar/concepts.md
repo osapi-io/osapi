@@ -99,8 +99,9 @@ The agent never runs as root. Each behavior declares the calls and the steps
 that need root. A root broker on the host runs them, and only for the behaviors
 that an admin enabled there. The agent cannot change that list.
 
-Parts of this are built. Command exec and docker exec are off until you set
-`agent.command.enabled: true`. The other parts are in
+Parts of this are built. Command exec and docker exec run as root, through the
+broker, only on a host whose enabled list names `command`. The other parts are
+in
 [the plan](https://github.com/osapi-io/specs/blob/main/components/osapi/least-privilege.md).
 
 ## Not built yet: workflows

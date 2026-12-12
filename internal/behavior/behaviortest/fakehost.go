@@ -187,9 +187,9 @@ func newHost(
 	h.Host = host.Host{
 		Platform: hostPlatform(platform),
 		Hostname: func() string { return Hostname },
-		// The examples run on an agent that runs a caller's command, as the
-		// integration test's agent does; docker exec needs it.
-		CommandEnabled: true,
+		// The examples run on a host that enables command, as the hosts of
+		// the integration test do; docker exec needs it.
+		CommandEnabled: func() bool { return true },
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:             h.filesystem(),
 		Exec:           h.commands(ctrl),
