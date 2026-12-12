@@ -12,6 +12,8 @@ export interface JobStats {
   dlq: number;
   /** Number of failed jobs. */
   failed: number;
+  /** Number of reads that found no item: an answer, not a failure. */
+  not_found: number;
   /** Number of jobs currently processing. */
   processing: number;
   /** Number of jobs that no agent has taken. */

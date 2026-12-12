@@ -103,6 +103,9 @@ type JobStats struct {
 	// Number of failed jobs.
 	Failed int `json:"failed"`
 
+	// Number of reads that found no item: an answer, not a failure.
+	NotFound int `json:"not_found"`
+
 	// Number of jobs currently processing.
 	Processing int `json:"processing"`
 

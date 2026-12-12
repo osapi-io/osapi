@@ -226,7 +226,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				JobStatsFn: func(_ context.Context) (*health.JobMetrics, error) {
 					return &health.JobMetrics{
 						Total: 100, Submitted: 5, Processing: 2,
-						Completed: 90, Failed: 3, DLQ: 0,
+						Completed: 89, Failed: 3, NotFound: 1, DLQ: 0,
 					}, nil
 				},
 				AgentStatsFn: func(_ context.Context) (*health.AgentMetrics, error) {
@@ -271,7 +271,9 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Require().NotNil(r.Jobs)
 				s.Equal(100, r.Jobs.Total)
 				s.Equal(5, r.Jobs.Submitted)
-				s.Equal(90, r.Jobs.Completed)
+				s.Equal(89, r.Jobs.Completed)
+				s.Equal(3, r.Jobs.Failed)
+				s.Equal(1, r.Jobs.NotFound)
 
 				s.Require().NotNil(r.Agents)
 				s.Equal(3, r.Agents.Total)
