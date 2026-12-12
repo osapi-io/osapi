@@ -107,16 +107,28 @@ var secretPaths = []string{"/etc/shadow", "/etc/gshadow"}
 // program.
 var programNeeds = map[string][]Rule{
 	// chronyc asks chronyd on a Unix socket.
-	"chronyc": {{Access: Network, Target: "unix"}},
-	"df":      {{Access: Statfs, Target: "/"}},
+	// apt reads its config, not the credentials in /etc/apt/auth.conf.d,
+	// and runs dpkg for the architecture of the host, with the tables of
+	// dpkg.
+	"apt": {
+		{Access: Read, Target: "/etc/apt/apt.conf"},
+		{Access: Read, Target: "/etc/apt/apt.conf.d"},
+		{Access: Read, Target: "/usr/share/dpkg"},
+		{Access: Run, Target: "dpkg"},
+	},
+	"chronyc":    {{Access: Network, Target: "unix"}},
+	"df":         {{Access: Statfs, Target: "/"}},
+	"dpkg":       {{Access: Read, Target: "/etc/dpkg"}},
+	"dpkg-query": {{Access: Read, Target: "/var/lib/dpkg"}},
 	// getent asks systemd for the users and the groups that it makes.
 	"getent":      {{Access: Connect, Target: "/run/systemd/userdb"}},
 	"hostnamectl": {{Access: Bus, Target: "org.freedesktop.hostname1"}},
-	"dpkg-query":  {{Access: Read, Target: "/var/lib/dpkg"}},
-	// ip drops its capabilities, and reads the names of its tables.
+	// ip drops its capabilities, and reads the names of its tables and of
+	// the network namespaces.
 	"ip": {
 		{Access: Process, Target: "setcap"},
 		{Access: Read, Target: "/etc/iproute2"},
+		{Access: Read, Target: "/run/netns"},
 		{Access: Read, Target: "/usr/share/iproute2"},
 	},
 	"journalctl": {
@@ -287,7 +299,10 @@ func Model(
 			add(n.Access, n.Target, "behavior "+b.Name)
 		}
 	}
-	for _, r := range slices.Clone(rules) {
+	// A need can be the run of another program, such as dpkg for apt, so
+	// the loop reads the rules that it adds too.
+	for i := 0; i < len(rules); i++ {
+		r := rules[i]
 		if r.Access != Run {
 			continue
 		}
