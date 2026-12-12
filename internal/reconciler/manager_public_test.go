@@ -302,11 +302,16 @@ func (s *ManagerPublicTestSuite) TearDownSuite() {
 }
 
 // expires runs a reconciler of a bucket whose keys expire after a second,
-// with a resync of 30 ms, and puts a key in it. The key has its result
-// first. Its handler puts the key in the queue again, after 100 ms, the
-// first requeue times that it finds the key gone. After the key expires,
-// which leaves no delete marker, the reconciler does not know the key, its
-// result is gone, and nothing runs it again.
+// and puts a key in it. The key has its result first. After the key
+// expires, which leaves no delete marker, the reconciler does not know the
+// key, its result is gone, and nothing runs it again.
+//
+// With requeue zero, the resync, each 30 ms, runs the expired key. With
+// requeue above zero, the reconciler has no resync: the test waits for the
+// expiry, and asks for a run of the key. Its handler finds the key gone and
+// puts it in the queue again, after 100 ms, requeue times. Thus the handler
+// and the manager read the key after it expired, and the row does not
+// depend on when it expires.
 func (s *ManagerPublicTestSuite) expires(
 	nc *natsclient.Client,
 	result string,
@@ -319,6 +324,10 @@ func (s *ManagerPublicTestSuite) expires(
 	}))
 	c := &calls{}
 	var requeued atomic.Int32
+	resync := reconciler.Resync(30 * time.Millisecond)
+	if requeue > 0 {
+		resync = reconciler.Resync(0)
+	}
 	d := reconciler.Define("web", "Does a thing.",
 		func(ctx context.Context, _ struct{}, r reconciler.Request) (reconciler.Result, error) {
 			c.add(ctx, r.Key)
@@ -334,7 +343,7 @@ func (s *ManagerPublicTestSuite) expires(
 		},
 		append(opts,
 			reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
-			reconciler.Resync(30*time.Millisecond))...)
+			resync)...)
 	m, err := reconciler.New(reconciler.Config{
 		KV: nc, Bucket: reconcileBucket, Host: "controller-01",
 		Buckets:     map[reconciler.Bucket]string{reconciler.BucketRegistry: "expiring"},
@@ -353,16 +362,35 @@ func (s *ManagerPublicTestSuite) expires(
 		return err == nil && statusOf(m, "web").Keys == 1
 	}, wait, 10*time.Millisecond)
 
+	if requeue > 0 {
+		s.Eventually(func() bool {
+			_, err := nc.KVGet(ctx, "expiring", "agents.web-01")
+
+			return errors.Is(err, jetstream.ErrKeyNotFound)
+		}, wait, 10*time.Millisecond)
+		before := c.count("agents.web-01")
+		s.Require().NoError(m.Run(ctx, "web", "agents.web-01"))
+		// The run that the test asked for, each run that the handler asked
+		// for, and the run after the last one, which asks for none.
+		s.Eventually(func() bool {
+			return c.count("agents.web-01") == before+int(requeue)+1
+		}, wait, 10*time.Millisecond)
+	}
 	s.Eventually(func() bool {
 		_, err := nc.KVGet(ctx, reconcileBucket, result)
 
 		return errors.Is(err, jetstream.ErrKeyNotFound) && statusOf(m, "web").Keys == 0 &&
 			requeued.Load() == requeue
 	}, wait, 10*time.Millisecond)
+	// A resync that put the key in the queue while its last run ran gives
+	// one more run, which writes no result.
 	n := c.count("agents.web-01")
+	if requeue == 0 {
+		n++
+	}
 	s.Never(
-		func() bool { return c.count("agents.web-01") > n+1 },
-		400*time.Millisecond,
+		func() bool { return c.count("agents.web-01") > n },
+		300*time.Millisecond,
 		10*time.Millisecond,
 	)
 	_, err = nc.KVGet(ctx, reconcileBucket, result)

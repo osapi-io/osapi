@@ -301,11 +301,7 @@ func (r *runner) term(
 		go r.every(ctx, src.Every, func() { q.add(Tick) })
 	}
 	if r.def.Resync > 0 {
-		go r.every(ctx, r.def.Resync, func() {
-			for _, k := range r.keys() {
-				q.add(k)
-			}
-		})
+		go r.every(ctx, r.def.Resync, func() { r.requeue(q) })
 	}
 	var wg sync.WaitGroup
 	for range max(r.def.Workers, 1) {
@@ -389,24 +385,25 @@ func (r *runner) drain(
 	}
 }
 
-// keys are the keys that the sources of the reconciler saw, and Tick for a
-// reconciler with an Every source.
-func (r *runner) keys() []string {
+// requeue puts each key that the sources of the reconciler saw in q, and
+// Tick for a reconciler with an Every source. It holds the lock of the keys
+// while it puts them, so a reconcile that forgets a key sees whether this
+// put it in the queue.
+func (r *runner) requeue(
+	q *queue,
+) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make([]string, 0, len(r.known)+1)
 	for k := range r.known {
-		out = append(out, k)
+		q.add(k)
 	}
 	for _, src := range r.def.Sources {
 		if src.Every > 0 {
-			out = append(out, Tick)
+			q.add(Tick)
 
 			break
 		}
 	}
-
-	return out
 }
 
 // work reconciles each key of q, while the reconciler is not paused, until
@@ -492,7 +489,7 @@ func (r *runner) reconcile(
 	// its result, so the resync does not run it and its result does not
 	// stay. A run that the handler put in the queue again reads it again.
 	if err == nil && (known || forgotten) && !fresh && r.gone(ctx, key) {
-		r.forget(ctx, key, res.RequeueAfter > 0)
+		r.forget(ctx, q, key)
 
 		return
 	}
@@ -530,18 +527,19 @@ func (r *runner) gone(
 }
 
 // forget drops key from the keys that the reconciler saw, unless a watch put
-// it again, and removes its result. A key that runs again stays forgotten
-// until a reconcile finds it in its bucket, or ends with no run after it.
+// it again, and removes its result. A key that runs again, as its handler
+// asked or as a resync put it in q while it ran, stays forgotten until a
+// reconcile finds it in its bucket, or ends with no run after it.
 func (r *runner) forget(
 	ctx context.Context,
+	q *queue,
 	key string,
-	again bool,
 ) {
 	r.mu.Lock()
 	if !r.fresh[key] {
 		delete(r.known, key)
 	}
-	if again {
+	if q.scheduled(key) {
 		r.forgotten[key] = true
 	} else {
 		delete(r.forgotten, key)

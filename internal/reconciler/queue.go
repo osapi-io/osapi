@@ -128,6 +128,17 @@ func (q *queue) addAfter(
 	})
 }
 
+// scheduled tells whether key runs again: it is in the queue, it changed
+// while it ran, or it waits for its time.
+func (q *queue) scheduled(
+	key string,
+) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	return q.queued[key] || q.dirty[key] || q.timers[key] != nil
+}
+
 // get waits for a key, and marks it as running. It is false when ctx ends.
 func (q *queue) get(
 	ctx context.Context,

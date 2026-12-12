@@ -46,8 +46,9 @@ A key of a watched bucket whose TTL ended leaves no delete marker. The handler
 runs for it as for each other key. When the reconcile ends with no error and the
 key is in no watched bucket, the framework forgets the key and removes its
 result. Thus the resync does not run the key again, and its result does not
-stay. A run that the handler puts in the queue again also reads the key, and
-writes no result while the key is gone.
+stay. A run that the handler puts in the queue again, or that a resync put in
+the queue while the key ran, also reads the key, and writes no result while the
+key is gone.
 
 The framework runs each reconcile in a root span, `reconciler.reconcile`, with
 the name of the reconciler and the key as attributes. An error of the handler
