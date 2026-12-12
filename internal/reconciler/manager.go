@@ -212,13 +212,19 @@ type runner struct {
 	def  *Definition
 	deps any
 
-	mu      sync.Mutex
-	q       *queue
-	known   map[string]bool
-	paused  bool
-	gate    chan struct{}
-	lastRun time.Time
-	lastErr string
+	mu    sync.Mutex
+	q     *queue
+	known map[string]bool
+	// fresh is each key of known that a watch put since its last
+	// reconcile: it is in its bucket, so the reconcile does not read it.
+	fresh map[string]bool
+	// forgotten is each key that a reconcile forgot, and whose handler put
+	// it in the queue again: its next reconcile reads it again too.
+	forgotten map[string]bool
+	paused    bool
+	gate      chan struct{}
+	lastRun   time.Time
+	lastErr   string
 }
 
 // run runs the reconciler until ctx ends: always in ModeEach, and while
@@ -276,7 +282,7 @@ func (r *runner) term(
 ) {
 	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
-	r.q, r.known = q, map[string]bool{}
+	r.q, r.known, r.fresh, r.forgotten = q, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	r.mu.Unlock()
 	defer func() {
 		q.stop()
@@ -370,8 +376,10 @@ func (r *runner) drain(
 			r.mu.Lock()
 			if entry.Operation() == jetstream.KeyValuePut {
 				r.known[entry.Key()] = true
+				r.fresh[entry.Key()] = true
 			} else {
 				delete(r.known, entry.Key())
+				delete(r.fresh, entry.Key())
 			}
 			r.mu.Unlock()
 			// A delete goes in the queue too: its reconcile sees that the
@@ -439,6 +447,10 @@ func (r *runner) reconcile(
 	ctx, span := opspan.Root(ctx, tracerName, "reconciler.reconcile",
 		attribute.String("osapi.reconciler.name", r.def.Name),
 		attribute.String("osapi.reconciler.key", key))
+	r.mu.Lock()
+	known, fresh, forgotten := r.known[key], r.fresh[key], r.forgotten[key]
+	delete(r.fresh, key)
+	r.mu.Unlock()
 	var err error
 	defer func() { _ = opspan.End(span, err) }()
 	var res Result
@@ -475,11 +487,71 @@ func (r *runner) reconcile(
 	r.mu.Lock()
 	r.lastRun, r.lastErr = out.Time, out.Error
 	r.mu.Unlock()
+	// A key whose TTL ended leaves no delete marker, so the watch does not
+	// forget it: the reconcile that finds it gone forgets it, and removes
+	// its result, so the resync does not run it and its result does not
+	// stay. A run that the handler put in the queue again reads it again.
+	if err == nil && (known || forgotten) && !fresh && r.gone(ctx, key) {
+		r.forget(ctx, key, res.RequeueAfter > 0)
+
+		return
+	}
+	if err == nil && forgotten {
+		// The key is in its bucket again.
+		r.mu.Lock()
+		delete(r.forgotten, key)
+		r.mu.Unlock()
+	}
 	data, _ := json.Marshal(out)
 	if _, werr := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
 		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
 		r.m.cfg.Log.Warn("write the result of a reconcile", slog.String("name", r.def.Name),
 			slog.String("error", werr.Error()))
+	}
+}
+
+// gone is whether key, which a watch put, is in none of the buckets that
+// the reconciler watches. A read that fails is not gone.
+func (r *runner) gone(
+	ctx context.Context,
+	key string,
+) bool {
+	for _, src := range r.def.Sources {
+		if src.Bucket == "" {
+			continue
+		}
+		_, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Buckets[src.Bucket], key)
+		if !errors.Is(err, jetstream.ErrKeyNotFound) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// forget drops key from the keys that the reconciler saw, unless a watch put
+// it again, and removes its result. A key that runs again stays forgotten
+// until a reconcile finds it in its bucket, or ends with no run after it.
+func (r *runner) forget(
+	ctx context.Context,
+	key string,
+	again bool,
+) {
+	r.mu.Lock()
+	if !r.fresh[key] {
+		delete(r.known, key)
+	}
+	if again {
+		r.forgotten[key] = true
+	} else {
+		delete(r.forgotten, key)
+	}
+	r.mu.Unlock()
+	if err := r.m.cfg.KV.KVDelete(ctx, r.m.cfg.Bucket,
+		keyResult+r.def.Name+r.own()+"."+token(key)); err != nil {
+		r.m.cfg.Log.Warn("remove the result of a key that is gone",
+			slog.String("name", r.def.Name), slog.String("key", key),
+			slog.String("error", err.Error()))
 	}
 }
 

@@ -143,6 +143,7 @@ type KV interface {
 		revision uint64,
 	) (uint64, error)
 	KVKeys(ctx context.Context, bucket string, filters ...string) ([]string, error)
+	KVDelete(ctx context.Context, bucket string, key string) error
 	KVWatch(
 		ctx context.Context,
 		bucket string,

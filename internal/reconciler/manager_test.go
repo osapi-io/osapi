@@ -22,12 +22,16 @@ package reconciler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/reconciler/mocks"
 )
 
 type ManagerTestSuite struct {
@@ -47,7 +51,10 @@ func runnerOf(
 		})
 	m := &Manager{cfg: Config{Log: slog.New(slog.DiscardHandler)}, now: time.Now}
 
-	return &runner{m: m, def: d, deps: struct{}{}, gate: closed(), known: map[string]bool{}}
+	return &runner{
+		m: m, def: d, deps: struct{}{}, gate: closed(),
+		known: map[string]bool{}, fresh: map[string]bool{}, forgotten: map[string]bool{},
+	}
 }
 
 func (s *ManagerTestSuite) TestToken() {
@@ -126,21 +133,188 @@ func (s *ManagerTestSuite) TestWork() {
 }
 
 func (s *ManagerTestSuite) TestReconcile() {
+	const key = "agents.web-01"
+	errDown := errors.New("kv down")
+
 	tests := []struct {
 		name string
+		// cancel is a handler that cancels ctx.
+		cancel bool
+		// fresh is a key that a watch put since its last reconcile.
+		fresh bool
+		// unknown is a key that the reconciler does not know, and forgotten
+		// a key that a reconcile forgot and put in the queue again.
+		unknown   bool
+		forgotten bool
+		// requeue is a handler that puts the key in the queue again.
+		requeue      bool
+		setup        func(kv *mocks.MockKV)
+		validateFunc func(r *runner)
 	}{
-		{name: "when ctx ends in the handler, no result is written"},
+		{
+			name:   "when ctx ends in the handler, no result is written",
+			cancel: true,
+			validateFunc: func(r *runner) {
+				s.True(r.lastRun.IsZero())
+			},
+		},
+		{
+			name: "when a key that a watch put is gone from its bucket, it is forgotten and its result removed",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().
+					KVGet(gomock.Any(), "registry", key).
+					Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web."+key).Return(nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+				s.False(r.lastRun.IsZero())
+			},
+		},
+		{
+			name: "when the result of a key that is gone does not remove, the key is still forgotten",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().
+					KVGet(gomock.Any(), "registry", key).
+					Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web."+key).Return(errDown)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+			},
+		},
+		{
+			name: "when the key is in its bucket, its result is written and it stays",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), "registry", key).
+					Return(mocks.NewMockKeyValueEntry(gomock.NewController(s.T())), nil)
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "result.web."+key, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(r *runner) {
+				s.True(r.known[key])
+			},
+		},
+		{
+			name: "when the read of the key fails, it is not gone",
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), "registry", key).Return(nil, errDown)
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "result.web."+key, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(r *runner) {
+				s.True(r.known[key])
+			},
+		},
+		{
+			name:    "when the handler puts a gone key in the queue again, it stays forgotten for that run",
+			requeue: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().
+					KVGet(gomock.Any(), "registry", key).
+					Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web."+key).Return(nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+				s.True(r.forgotten[key])
+			},
+		},
+		{
+			name:      "when a forgotten key is still gone at its next run, its result is not written",
+			unknown:   true,
+			forgotten: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().
+					KVGet(gomock.Any(), "registry", key).
+					Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web."+key).Return(nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+				s.Empty(r.forgotten)
+			},
+		},
+		{
+			name:      "when a forgotten key is in its bucket again, its result is written and it is not forgotten",
+			unknown:   true,
+			forgotten: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), "registry", key).
+					Return(mocks.NewMockKeyValueEntry(gomock.NewController(s.T())), nil)
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "result.web."+key, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.forgotten)
+			},
+		},
+		{
+			name:    "when the key is not known, as at a run or a delete marker, it is not read",
+			unknown: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "result.web."+key, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(r *runner) {
+				s.Empty(r.known)
+			},
+		},
+		{
+			name:  "when a watch put the key since its last reconcile, it is not read",
+			fresh: true,
+			setup: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "result.web."+key, gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(r *runner) {
+				s.True(r.known[key])
+				s.Empty(r.fresh)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			ctx, cancel := context.WithCancel(context.Background())
-			r := runnerOf(cancel)
+			defer cancel()
+			kv := mocks.NewMockKV(gomock.NewController(s.T()))
+			if tc.setup != nil {
+				tc.setup(kv)
+			}
+			d := Define("web", "Does a thing.",
+				func(context.Context, struct{}, Request) (Result, error) {
+					if tc.cancel {
+						cancel()
+					}
+					if tc.requeue {
+						return Result{RequeueAfter: time.Hour}, nil
+					}
 
-			// The manager has no KV: a write of a result would panic.
-			r.reconcile(ctx, newQueue(), "a")
+					return Result{}, nil
+				},
+				Watch(BucketRegistry, "agents.>"),
+				Every(time.Hour),
+			)
+			m := &Manager{cfg: Config{
+				KV: kv, Bucket: "reconcile", Buckets: map[Bucket]string{BucketRegistry: "registry"},
+				Log: slog.New(slog.DiscardHandler),
+			}, now: time.Now}
+			r := &runner{
+				m: m, def: d, deps: struct{}{}, gate: closed(),
+				known: map[string]bool{}, fresh: map[string]bool{key: tc.fresh},
+				forgotten: map[string]bool{},
+			}
+			if !tc.unknown {
+				r.known[key] = true
+			}
+			if tc.forgotten {
+				r.forgotten[key] = true
+			}
 
-			s.True(r.lastRun.IsZero())
+			r.reconcile(ctx, newQueue(), key)
+
+			tc.validateFunc(r)
 		})
 	}
 }
