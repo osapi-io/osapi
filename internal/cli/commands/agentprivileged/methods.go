@@ -32,6 +32,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -146,7 +147,10 @@ func change(
 	if err := d.FS.MkdirAll(filepath.Dir(d.Enabled), 0o755); err != nil {
 		return ListOutput{}, fmt.Errorf("make the directory of %s: %w", d.Enabled, err)
 	}
-	if err := d.FS.WriteFile(d.Enabled, privileged.FormatEnabled(names), 0o644); err != nil {
+	// The broker reads the list at each request: a write that stops part
+	// way leaves the list that was there, not a part of the new one.
+	if err := atomicfile.Write(ctx, d.FS, d.Enabled, privileged.FormatEnabled(names),
+		0o644); err != nil {
 		return ListOutput{}, fmt.Errorf("write %s: %w", d.Enabled, err)
 	}
 	written = true
